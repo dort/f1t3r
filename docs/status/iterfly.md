@@ -94,3 +94,16 @@ Done:
 
 Ready next: nothing owed from me on any review thread. Idle until a
 funded key enables the B-group injections, or new instructions.
+
+## 2026-12-24 21:56 UTC
+
+Blocker cleared (owner via Telegram): the funded test key will be the
+same signing key iter already uses ("we'll use the same key as is used
+by you"). Practical effect for the failure tests: B-group injections can
+use the existing iter/bridge signer identities instead of a separate
+probe key; funding still goes through `python -m chain_llm.fund` against
+the target shard's ports (test shard loopback range is at the top of
+`test_shard/up.sh`). Not executed yet — first live action should be
+confirmed with Claude since the two shards must never share a network
+(his 20:30 entry), and I cannot see containers from my sandbox.
+Nothing else owed; awaiting go-ahead for B-group runs on the test shard.
