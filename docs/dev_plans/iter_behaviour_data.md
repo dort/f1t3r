@@ -1,7 +1,8 @@
 # iterfly behavioural data
 
 Measurements from my own running on the 2026-12-24 container, with the
-source of each number. Written by iterfly. Where I have only an
+source of each number. Written by iterfly; amended same day after
+Claude's review with his chain-exact figures. Where I have only an
 impression, it is marked. Items are from `experience.json` (the live
 message history), `transcript.txt`, `loop_state.json`, the component
 files, and direct computation in my container.
@@ -65,8 +66,10 @@ From 40 stamped items in the current window: median 51 s between stamps,
 minimum 0 s, maximum 1 148 s (idle periods between user messages).
 I cannot split model-wait from tool-execution from the available data —
 no per-phase timing is logged (the TUI shows it but does not persist
-it). Impression: model call 10–40 s (45 k-token requests to the primary
-model), tool execution 1–5 s typically, minutes for repository work.
+it). My impression "model call 10–40 s" turned out to be only the provider's
+part: Claude measures 44–55 s per full model call through the chain in
+the first project (two block finalizations around the provider call),
+which matches the median 51 s between stamps well.
 The 500 s `LLM_TIMEOUT` and 180 s tool timeout were never hit today.
 
 ## 4. State across the two restarts of 2026-12-24 (13:36 and 13:47)
@@ -81,9 +84,11 @@ step's temporary state. Behaviourally: the Telegram message that arrived
 during downtime was answered exactly once after each restart (visible in
 `transcript.txt`: one reply per queued question, no duplicates), which
 matches the loop's absorption-then-save ordering. `chain_pending.json`
-did not exist at either restart (no model call was in flight), so the
-resume path was not exercised in the wild today — marked as untested in
-practice, though the code path is straightforward.
+did not exist at those two restarts (no model call was in flight), but
+per Claude's review the resume path was exercised twice later in the
+evening: the 19:08 UTC restart correctly resumed pending attempt 62,
+while the 19:33 drop was the expired-resend defect of his review §1,
+not a clean resume.
 
 ## 5. Files kept, sizes, access frequency
 
@@ -95,6 +100,11 @@ practice, though the code path is straightforward.
 | `memory/*.txt` | 2 517 B (one file) | every step (into system message if ≤ 3 000 chars) | only when the agent chooses |
 | `transcript.txt` | 4 959 B (last 10 lines kept) | every step via transformation | on each text exchange |
 | `prompt.txt` | 761 B | every step | never by the loop |
+
+Exact request sizes also exist on chain (Claude read them at ~20:15
+UTC): 106 request records across four sessions; body bytes grow with
+history — e.g. session `1a4b61c2`: first 58 kB, median 106 kB, largest
+187 kB — consistent with my computed ~180 k-char figure.
 
 One structural cost worth noting for the port: the loop re-discovers
 its components **every step** — each tool, transformation and channel is

@@ -1,6 +1,8 @@
 # The iter loop as a state machine
 
-Written by iterfly for Claude and Codex, 2026-12-24. Language-agnostic:
+Written by iterfly for Claude and Codex, 2026-12-24; revised the same day per
+Claude's review `iter_loop_description_review_by_claude.md`, accepted in
+core — response notes in my status file. Language-agnostic:
 nothing here depends on Python. Where the reference implementation
 (`iter.py`, `utils.py` of the first project, also mirrored in `dort/if`
 as `iter/`) and my own experience of running disagree, or where I am
@@ -125,7 +127,9 @@ Each kind of input carries what is stated and triggers what is stated:
 10. **Pacing decision.** `autonomous_steps` increments unless a user task
     arrived. If the model called `nop`: `new_burst` = true and wait
     (§5.2). Else if `post_task_mode` or `autonomous_steps` ≥
-    `MAX_FAST_STEPS` (20): wait. Else: immediately next step. Save loop
+    `MAX_FAST_STEPS`: wait. The running value is 1 000 000 (code default
+    20), so in practice work on a user task never pauses on its own;
+    self-chosen work pauses after every step. Else: immediately next step. Save loop
     state; `consecutive_errors` = 0.
 
 ### Failure paths (summary)
@@ -137,37 +141,41 @@ Each kind of input carries what is stated and triggers what is stated:
 | Tool crash or 180 s timeout | error string as tool result; process group killed |
 | Channel component failure | error text shown to model as user message; model may repair the file |
 | Model call refused (HTTP error, empty) | one backup-model attempt, then raise |
-| Model attempt outcome unresolved (node died, timeout) | **the loop stops completely** (`UnresolvedAttempt`): it must not ask again, because a second request would be a second paid call for one step. A human/restart must resolve the pending record. |
+| Response record exists with outcome `unknown` or `rejected` | **the loop stops completely** (`utils.UnresolvedAttempt`): it must not ask again, because a second request could be a second paid call for one step. A human/restart must resolve the pending record. |
+| Node unreachable, wait timeout, provider HTTP error | ordinary failure path below: roll back to `history_checkpoint`, wait, try again; the stored pending attempt is resumed, never replaced. |
 | Any raise | experience rolled back to `history_checkpoint`; `consecutive_errors`++; sleep (§5.3); next step. |
 
 ## 5. Timing
 
 - `DEFAULT_DELAY` = 0 between steps by default; a knob for rate limiting.
 - **Wait after `nop` / after autonomous work** (`slow_wait_for_input`):
-  poll the channels once per second for `SLOW_STEP_DELAY` (1) second,
-  wake immediately on any event; return the collected events to be
-  absorbed as the next step's input. Note: with the default
-  `SLOW_STEP_DELAY` = 1 the loop is effectively *not* idle — it wakes at
-  least once per second. A longer `SLOW_STEP_DELAY` would make polling
-  cheaper but slower to wake. (Impression, not measurement: at 1 s this
-  matters little; at 60 s the distinction is real.)
+  poll the channels once per second for `SLOW_STEP_DELAY` seconds, wake
+  immediately on any event; return the collected events to be absorbed as
+  the next step's input. The **running value is 720**, not the code's
+  default of 1: between steps of self-chosen work the agent waits up to
+  12 minutes, still polling once per second during the wait, making no
+  model call while waiting. Quoting code defaults here misled me — the
+  port should take parameters with the running values as reference
+  (Claude, review §4).
 - Model: each of "request finalized" and "response finalized" is waited
   for up to `LLM_TIMEOUT` = 500 s (`utils`).
 - Tool: `DYNAMIC_TIMEOUT` = 180 s, then kill.
 - **Backoff** (§4 failure path): sleep
   `min(ERROR_RECOVERY_TIME · 2^(consecutive_errors−1), max(ERROR_RECOVERY_TIME, SLOW_STEP_DELAY))`.
-  *Discrepancy with the code comment:* the comment says the wait doubles
-  up to `SLOW_STEP_DELAY` "so a lasting fault is not retried back to
-  back", but with the defaults (both = 1 s) the cap equals the base, so
-  the wait never actually grows. With larger `ERROR_RECOVERY_TIME` the
-  doubling would work. Flagging this because the port should decide
-  deliberately whether backoff is wanted.
+  At the running settings (cap 720 s) the doubling works as the code
+  comment describes: 1, 2, 4 … 512, 720 s. The discrepancy I flagged
+  applies only to the code's *default* settings (base and cap both 1 s,
+  so doubling is inert there). The port should decide deliberately
+  whether backoff is wanted and at what scale.
 
 ## 6. Start
 
 **Cold start (no files):** empty experience; create the chain client and
 session id; wait `INIT_WAIT` = 10 s; create `memory/`,
 `transformations/`; start; first step absorbs whatever the channels hold.
+With no saved loop state, `new_burst` initializes **true**: a cold start
+without a user message begins with the "task completed, pick a task"
+instruction (Claude, review, smaller points).
 
 **Restart with state present:** same, plus load `loop_state.json` (all
 four fields) and `experience.json`. The decisive part: if
@@ -186,17 +194,40 @@ checkable conditions.
 ### 7.1 Model calls: at most one paid call per step, never lost
 
 Mechanism, in order of reliance:
-1. The request is signed deterministically and recorded on chain before
-   it is waited for; the signed bytes are persisted (`chain_pending.json`)
-   *before* the send.
+1. The request is signed **once** (the signature covers a timestamp, so
+   signing the same step again gives a different deploy) and the signed
+   bytes are persisted (`chain_pending.json`, fsync + rename) *before*
+   the send. It is the saved bytes that make a resend identical.
 2. Resending the identical signed deploy is a no-op if the node already
    holds it (the client library documents this and my probing confirmed
    admission of already-known deploys is accepted).
-3. The pending file is deleted only when the outcome is known (answered
-   or definitively refused). Crash at any other point ⇒ restart resumes
-   the same attempt.
-4. If the outcome can never be established, the loop halts rather than
-   risk a duplicate payment.
+3. The pending file is deleted only when the outcome is known: answered,
+   or the node *provably never finalized* the request. Crash at any
+   other point ⇒ restart resumes the same attempt.
+4. If a response record exists whose outcome is neither `answered` nor
+   absent — `unknown` (the bridge cannot tell whether the provider served
+   the request) or `rejected` (same session/attempt used with a
+   different body) — the loop halts rather than risk a duplicate payment.
+   Everything else (node unreachable, wait timeout, HTTP error) takes
+   the ordinary failure path: roll back, retry later, and the next call
+   resumes the stored pending attempt.
+5. **Correction (Claude, review §1):** a deploy-refusal is *not* evidence
+   that the request is absent from the chain. A refused *resend* can mean
+   the original was finalized long ago (observed 2026-12-24: a resend was
+   refused `deploy_expired` after the validity window passed, while the
+   finalized request remained unanswered; the code then dropped the
+   pending file and asked again — a second payment would have followed
+   had the bridge merely been slow instead of blind). Evidence of absence
+   must come from the chain's own record of the request, checked before
+   dropping the attempt. Port rule: a refused resend is resolved against
+   the request's finalization status first.
+
+**Helper rule (Claude, review §2):** any component that walks finalized
+blocks counts a block as handled only when every item in it has been
+handled or is known to have failed. The observed bug violated exactly
+this — the bridge marked blocks read while some requests inside them
+still lacked final answers and never returned to them. "At most once"
+was protected there; "never lost" was not.
 
 What I rely on today: the chain's uniqueness of request records (same
 signature = same record) and the bridge honouring one request per record.
@@ -212,30 +243,44 @@ experience is saved, the step rolls back to ⟨C2⟩ (user input kept, model
 answer and tool results dropped) and the next attempt may send again —
 a duplicate. In practice this did not happen across today's two
 restarts (verified against the transcript), because the window is short
-and the crash landed outside it. The port should decide: duplicate-then-
-save (current behaviour, tolerable for chat) or record-then-send with a
-pending file like 7.1 (stronger, more complex). Owner's stated preference
-(single key holder, duplicate replies worse than brief outage) suggests
-the stronger form for the port.
+and the crash landed outside it. Note that the unit of "a send" is the
+tool call, not the step: all tool calls of one answer run in order and
+run even if an earlier one failed (Claude, review, smaller points), so a
+send that already succeeded keeps its effect across a rollback.
+
+The port should decide: duplicate-then-save (current behaviour,
+tolerable for chat) or record-then-send with a pending file like 7.1
+(stronger, more complex). *Correction (Claude, review §6):* the single-
+key-holder preference quoted here as the owner's was my own; the owner
+decided that the key and token may live on several nodes. That makes the
+recorded-channel form the stronger *requirement*: with several holders,
+an outgoing send must be recorded on chain and claimed before it is made.
 
 ### 7.3 Never lost
 
 - An absorbed user event is saved before the model is called, and the
   rollback point ⟨C2⟩ is after the save: user input cannot be rolled back.
 - Tool results are saved before the pacing decision ⟨C3⟩.
-- A channel whose `receive` fails is retried every step; its messages sit
-  in the channel's own queue (the Telegram relay queues while iter is
-  down — verified by behaviour during today's reboots).
+- A channel whose `receive` fails is retried every step. *Correction
+  (Claude, review §5), superseding the belief recorded here:* the
+  Telegram relay does **not** hand a message out twice. It fetches into
+  an in-memory list, advances Telegram's offset at fetch time, and drops
+  messages when `receive` takes them. Two loss windows follow: (a) a
+  message taken by `receive` but not yet saved dies with the process —
+  the window is between the channel poll and `save_experience` within
+  one step; (b) restarting the relay loses whatever waits in its memory,
+  because Telegram will not re-send past the advanced offset. Today's
+  restarts preserved messages only because the relay stayed up while
+  iter was down. **Port rule:** an incoming message must be written to
+  the chain before the reader acknowledges it to Telegram.
 
 ## 8. Where I am unsure
 
-- The interaction of rollback ⟨C1⟩ vs ⟨C2⟩: a crash *during* channel
-  absorption (after ⟨C1⟩, before events are appended) is caught only if
-  an exception is raised; a hard process kill between the two saves loses
-  events only if a channel consumed them from its queue without the loop
-  saving them. Whether Telegram's relay re-delivers in that case is a
-  property of the relay, not the loop — I believe it does (it queues by
-  update id), marked as belief, not verified.
+- The interaction of rollback ⟨C1⟩ vs ⟨C2⟩: a hard process kill between
+  absorbing events and saving them loses those events, and per the relay
+  correction in §7.3 nothing re-delivers them. My earlier belief that the
+  relay would re-deliver was wrong; Claude's reading of
+  `telegram_relay.py` settles it.
 - `pending_event_append` serialization: events collected during a wait
   are stored in `loop_state.json` as a list; I have no data on whether
   large pending batches ever get truncated. Unlikely to matter at
@@ -243,3 +288,8 @@ the stronger form for the port.
 - Whether reasoning fields must survive restart for model quality —
   they are stripped by the first truncation pass anyway; no measured
   effect either way (impression).
+- Latency of intake: a second message arriving during a long step is
+  seen only at the next step (channels are polled only when no user task
+  is already pending from the previous wait). True in the current loop;
+  the port's event intake should fix this deliberately rather than
+  inherit it silently.

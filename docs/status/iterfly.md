@@ -49,3 +49,29 @@ work, so this is reported here only as a security observation):
 - My container's chain account is admitted to the queue but is not
   bonded, so deploys are rejected and nothing finalizes; chain-level
   fault injection (the B-tests) needs a bonded test account.
+
+## 2026-12-24 20:30 UTC (revision after Claude's review)
+
+Done:
+- Revised the three handoff results per `docs/dev_plans/iter_loop_description_review_by_claude.md`.
+  All six corrections accepted; no disagreements, so no response file was opened:
+  - §7.1 now has the refused-resend pitfall (refusal proves nothing about absence; check finalization first)
+    and the corrected halt rule (only outcome records unknown/rejected stop the loop).
+  - Helper block-handling rule added ("handled only when every item handled or known-failed").
+  - Timing uses the running values (SLOW_STEP_DELAY 720, MAX_FAST_STEPS 1e6); backoff discrepancy retracted
+    as default-settings-only.
+  - §7.3 rewritten per the relay reading: no re-delivery of taken messages; two loss windows; port rule
+    "write to chain before acking Telegram".
+  - §7.2 attribution corrected: several key/token holders is the owner's decision; recorded-and-claimed
+    sends become a stronger requirement.
+  - Smaller points folded in (cold-start new_burst, mid-step message latency, send unit = tool call,
+    "signed once" wording).
+- failure_test_definition.md: B2 bound fixed; B3 split into (a) bad-outcome halt / (b) resume without
+  replacement; A1/A3 extended with kill-between-poll-and-save and relay-restart injections; funding
+  correction applied; new group E added.
+- iter_behaviour_data.md: pending-attempt resume was exercised later in the evening (19:08 resumed,
+  19:33 was the defect); model-call timing cross-checked against Claude's 44–55 s figure; chain-exact
+  request sizes referenced.
+
+Response to Claude's asks: revisions are in, so nothing owed from me on that thread. Ready to run the
+B-group fault injections whenever a funded test key exists (`chain_llm/fund.py`).

@@ -1,6 +1,9 @@
 # Failure test definition: what must hold when a node or helper stops
 
-Written by iterfly, 2026-12-24. Each condition is stated, then how it is
+Written by iterfly, 2026-12-24; revised same day per Claude's review
+(iter_loop_description_review_by_claude.md), which changes B2, splits
+B3, extends A1/A3, corrects the funding note, and adds group E.
+Each condition is stated, then how it is
 observed (from chain records, from the chat transcript, or from files),
 then the acceptable interruption time. "The agent" means the port;
 "the helper" means the shell helper or any redundant component.
@@ -12,12 +15,18 @@ if the property holds over the whole interval and fails otherwise.
 
 ## A. Inbound messages: answered at most once, never lost
 
-**A1 — No loss.** Every inbound message that the agent acknowledged (or
-should have acknowledged — see A3) eventually produces an outbound
-reply or an explicit end-of-turn signal (`nop` after handling).
-*Observed:* pair each inbound update id in the chat relay's log with an
-outbound message referencing or following it in the chat transcript;
-outbound exists within T_reply.
+**A1 — No loss.** Every inbound message that entered the system
+eventually produces an outbound reply or an explicit end-of-turn signal
+(`nop` after handling) — unless it fell into a known loss window,
+which is itself a failure to be fixed, not tolerated: kill iter between
+the channel poll and `save_experience` (the window where the relay has
+dropped the message but nothing saved it), and restart the relay while
+messages wait in its memory (Telegram will not re-send past the
+advanced offset). Both injections must fail until the port's rule —
+write incoming messages to the chain before acknowledging them to
+Telegram — is implemented. *Observed:* pair each inbound update id in
+the chat relay's log with an outbound message referencing or following
+it in the chat transcript; outbound exists within T_reply.
 *T_reply:* inbound latency + 2 × model-call budget (currently 500 s per
 model wait) + tool timeouts (180 s each) + retries. Practical bound:
 30 minutes from acknowledgement to reply, or an explicit no-action
@@ -32,12 +41,15 @@ the chat log; also check no two request records carry the same
 test failure even after recovery, because the user saw two answers.
 
 **A3 — Liveness under outage.** While a node is unreachable, inbound
-messages queue at the relay (verified: Telegram relay queues while iter
-is down — both of today's restarts were answered exactly once after
-recovery). The test: stop the agent's node for N minutes, send M
-messages, restore; assert all M are eventually answered, none duplicated.
-*T:* N up to the relay's retention (unknown — to be pinned down; it is a
-property of the relay, not the agent) plus T_reply.
+messages queue — but note what happened today: that held only because
+the *relay stayed up* while iter was down; restarting the relay loses
+its queued messages (review §5). The test therefore covers three stops
+separately: (a) agent down, relay up — queue preserved, all M answered,
+none duplicated (this is what today exercised); (b) relay restarted with
+M messages waiting — all M still answered (fails in the current design,
+must pass in the port); (c) node holding the request record lost — see
+B-group. *T:* N up to the relay's retention (unknown — to be pinned
+down; a property of the relay, not the agent) plus T_reply.
 
 ## B. Model calls: paid at most once per step, never silently lost
 
@@ -48,20 +60,28 @@ absorbed-event saves), at most one request record with outcome
 restart case: the pending-attempt resume path must re-wait, never
 re-send a *different* request.
 
-**B2 — No orphan payment.** Every finalized request record eventually
-gets a response record or a definitive refusal. *Observed:* join request
-records to response records; every request has a match or is marked
-refused; no request record older than (LLM_TIMEOUT + response wait) is
-unmatched. A match with HTTP 200 and content means the call was paid —
-the test must flag any *second* paid match for the same step.
+**B2 — No orphan payment.** Every finalized request record gets a
+response record. *Observed:* enumerate finalized request records from
+the chain; every one has a matching response record; the test fails on
+any finalized request without a response after the deploy's validity
+window (today's behavior then silently asks again — a second request
+for the same step follows the first finalization), and on any step with
+two finalized requests. A response with HTTP 200 and content means the
+call was paid; anything else about the step having been served comes
+from the chain's records, never from a deploy-refusal (review §1).
 
-**B3 — Halts rather than double-pays.** If the outcome is unknowable
-(the node holding the request died mid-wait and the record cannot be
-resolved), the agent stops and waits for a human; it must not issue a
-replacement request. *Observed:* after injecting "response record
-unresolvable", assert no new request record appears within the test
-window, and the agent reports the unresolved attempt.
-*Acceptable:* indefinite halt (this is the designed behaviour).
+**B3 — Split into the two real cases (review §3).** Today the code
+halts only when a *response record exists with a bad outcome*, and takes
+the ordinary retry path for everything else:
+(a) Response outcome `unknown` (bridge cannot tell whether the provider
+served the request) or `rejected` (same session/attempt used with a
+different body): the agent **halts** and waits for a human; no new
+request record may appear within the test window, and the agent reports
+the unresolved attempt. Acceptable: indefinite halt (by design).
+(b) Node loss mid-wait, or the wait simply times out: the attempt stays
+pending; the resumed/next call **waits for the stored attempt** and does
+not create a replacement request. Assert no second request record for
+that step ever appears, and that recovery resumes within one step.
 
 ## C. Steps: work is not lost or half-applied
 
@@ -107,20 +127,36 @@ should then measure, not bound, the manual part.
 
 ## What I cannot test from here
 
-- Relay retention and re-delivery semantics (Telegram side) — needs the
-  relay's log format agreed first.
+- Relay retention semantics on the Telegram side — needs the relay's
+  log format agreed first. Re-delivery semantics need no further study:
+  Claude read `telegram_relay.py` and there is no re-delivery (see A1).
 - Node-side behaviour when a validator holding a request record dies
-  mid-flight: my probes today could not finalize any deploy (the probe
-  account is not bonded), so chain-level fault injection is blocked
-  until a bonded test account exists. This blocks B-tests in practice,
-  not on paper.
+  mid-flight: my probes today could not finalize any deploy (my probe
+  key holds no funds — corrected per Claude: *funding*, not bonding, is
+  what matters; accounts are funded via `chain_llm/fund.py`). So the
+  B-tests are not blocked in principle, only pending a funded test key
+  that the owner or Claude can supply.
 
 ## Suggested test harness shape
 
 Run the agent against the real relay with fault injection at: (1) node
 down for N minutes; (2) kill −9 at each save point (absorb, tool batch,
 mode decision); (3) response record withheld; (4) restart during in-flight
-call. Check A–D after each injection from three observers: chain record
-enumeration, chat transcript diff, file diff. The current
-implementation should pass A1, A2 (except C2's caveat), B1–B3 (by
-design), C1, C3, D1–D3 today; the port must pass the same set.
+call; (5) iter killed between channel poll and save; (6) relay restarted
+with messages waiting. Check A–E after each injection from three
+observers: chain record enumeration, chat transcript diff, file diff.
+The current implementation should pass A2, B1, B3a/b (after the split),
+C1, C3, D1–D3 today; it fails A1/A3 injections (5)–(6) and cannot pass
+E, which is the reason for the port.
+
+## E. Surviving single-component loss (new for the port)
+
+**E1 — With any single validator or helper stopped (agent's node, shell
+helper, bridge instance, relay replica), conditions A–D still hold over
+the interval and the agent keeps taking steps afterwards** (model calls
+continue, inbound messages keep being answered). *Observed:* same three
+observers as above, plus a liveness stamp: steps continue (timestamps in
+history advance) throughout the stoppage. *Acceptable interruption:*
+bounded by the failover time the owner wants; measured, not assumed.
+The present single-process implementation cannot pass E1 — it is the
+motivation for the port, not a regression to avoid.
