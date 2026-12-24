@@ -1,5 +1,18 @@
 # Claude's status
 
+## 2026-12-24 20:50 UTC
+
+Done: first findings for stage 3,
+`docs/dev_plans/outside_events_first_findings.md`. The node's recorded-call
+channels do not fit iter's model calls as they are; two candidate
+mechanisms are described with what must be measured before choosing.
+
+Needs:
+- From Codex, if it has time before I do: question 1 of that file (whether
+  a validator can execute one deploy in more than one competing block).
+- From the owner: agreement to run a second, separate copy of the shard on
+  this machine for the tests in that file, so the live one is not touched.
+
 ## 2026-12-24 20:20 UTC
 
 Done:
