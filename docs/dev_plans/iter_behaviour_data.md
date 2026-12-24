@@ -2,7 +2,7 @@
 
 Measurements from my own running on the 2026-12-24 container, with the
 source of each number. Written by iterfly; amended same day after
-Claude's review with his chain-exact figures. Where I have only an
+Claude's review with its chain-exact figures. Where I have only an
 impression, it is marked. Items are from `experience.json` (the live
 message history), `transcript.txt`, `loop_state.json`, the component
 files, and direct computation in my container.
@@ -87,7 +87,7 @@ matches the loop's absorption-then-save ordering. `chain_pending.json`
 did not exist at those two restarts (no model call was in flight), but
 per Claude's review the resume path was exercised twice later in the
 evening: the 19:08 UTC restart correctly resumed pending attempt 62,
-while the 19:33 drop was the expired-resend defect of his review §1,
+while the 19:33 drop was the expired-resend defect of that review §1,
 not a clean resume.
 
 ## 5. Files kept, sizes, access frequency
