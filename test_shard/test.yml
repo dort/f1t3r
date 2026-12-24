@@ -1,0 +1,36 @@
+# Applied on top of upstream's shard.yml by up.sh. It keeps the test shard
+# apart from any other shard on the machine: its own Docker network, its own
+# container names, and its own host ports on the loopback address only.
+# The nodes' container names come from the *_HOST variables that up.sh sets.
+services:
+  boot:
+    ports: !reset []
+  validator1:
+    ports: !reset []
+  validator2:
+    ports: !reset []
+  validator3:
+    ports: !reset []
+  deploy-queue1:
+    container_name: test.deploy-queue1
+    ports: !override
+      - "127.0.0.1:41411:40401"
+      - "127.0.0.1:41413:40403"
+  deploy-queue2:
+    container_name: test.deploy-queue2
+    ports: !override
+      - "127.0.0.1:41421:40401"
+      - "127.0.0.1:41423:40403"
+  deploy-queue3:
+    container_name: test.deploy-queue3
+    ports: !override
+      - "127.0.0.1:41431:40401"
+      - "127.0.0.1:41433:40403"
+  readonly:
+    ports: !override
+      - "127.0.0.1:41451:40401"
+      - "127.0.0.1:41453:40403"
+
+networks:
+  f1r3fly:
+    name: f1t3r-test

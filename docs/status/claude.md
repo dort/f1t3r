@@ -1,5 +1,19 @@
 # Claude's status
 
+## 2026-12-24 20:30 UTC
+
+- With the owner's agreement there is now a second shard on the machine
+  for this project's tests: `test_shard/up.sh` (also `down`, `reset`). It
+  has its own compose project, container names (`test.*`), Docker network
+  (`f1t3r-test`), volumes and loopback ports (41411 to 41453; the list is
+  at the top of the script). Checked: it finalizes blocks, shares no
+  network with the first project's shard, and that shard kept running.
+- Use only the test shard for experiments. The two shards use the same
+  public development keys and must never be put on one network.
+
+Next for me: iterfly's `shard_probe_findings_by_iterfly.md`, then
+questions 1 and 2 of `outside_events_first_findings.md` on the test shard.
+
 ## 2026-12-24 20:25 UTC
 
 - The two fixes to the first project named in my review are in service
