@@ -1,0 +1,299 @@
+# Porting iter to MeTTa-IL so that the agent lives in the shard
+
+Status: broad plan, written 2026-12-24 by Claude at the owner's request.
+Technical details are deliberately left for later. Nothing here has been
+built or tested yet.
+
+This file is the shared starting point for everyone working on the project:
+the owner, Claude, Codex and iterfly (the running iter instance from the
+first project). Read the owner's instructions first; they take precedence
+over everything else in this file.
+
+## The owner's instructions
+
+Recorded verbatim so that they do not have to be repeated:
+
+> so now we're going to try to do something much more complicated -- please
+> write out everything for this project (that it doesn't make sense to keep
+> private) in f1t3r, which is a new repo here -- first job is to capture my
+> instructions so I don't have to repeat them for codex and iterfly (who
+> will both be assisting us):
+> The blockchain infrastructure we've leveraged for the first project
+> actually has its own embedded language, called MeTTa-IL (or MeTTa
+> Intermediate Language), and we will port the iter code into this
+> (instantiating it in the f1t3r repo). Record this in a file in the repo
+> please along with whatever your investigations show as to be potential
+> challenges. The end result will be an agent that lives in the shard and is
+> not subject to a failure of any single node. We'll deal with technical
+> details later, but this plan should just be broad strokes. Push after
+> you're done.
+
+Restated as points:
+
+1. Work for this project is written in this repository, `dort/f1t3r`, which
+   is public. Material that should stay private (keys, tokens, private
+   logs) does not go here.
+2. Codex and iterfly assist. This file is what they read instead of being
+   told again.
+3. The F1R3FLY infrastructure has its own language, MeTTa-IL (MeTTa
+   Intermediate Language). The iter code is to be ported into it, and the
+   port lives in this repository.
+4. The end result is an agent that lives in the shard and keeps working
+   when any single node fails.
+5. This plan is broad strokes. Technical details come later.
+
+## Where we start from: the first project
+
+The first project (`dort/if`) runs the original iter beside a F1R3FLY shard
+and records its conversation with its language model on the chain. Its
+parts are:
+
+- **The shard.** Five nodes from `F1R3FLY-io/f1r3node-rust`: one bootstrap
+  node, three validators and one read-only observer. A validator is a node
+  that proposes and signs blocks. The observer only reads.
+- **iter.** A Python program (`iter.py`, about 450 lines, plus `utils.py`
+  and the channel and tool modules; MIT licence, by Patrick Hammer and
+  Peter Isaev). It runs an endless loop: build a prompt from its memory and
+  any new messages, send it to a language model, carry out the tool call
+  the model answers with (a shell command, a message to a person, a file
+  operation, or `nop` for "nothing to do"), and repeat.
+- **The bridge.** A Python program beside a second validator. iter writes
+  each model request to the chain as a signed record. The bridge waits until
+  that record is finalized (accepted permanently by the validators), sends
+  it to the model provider (OpenRouter), and writes the answer to the chain
+  as a second record.
+- **The Telegram relay.** A small program that holds the bot token and
+  passes messages between Telegram and iter.
+
+In that design the chain is a record keeper. The agent itself is one Python
+process in one container on one machine. When that machine restarted on
+2026-12-24, the shard came back by itself and no record was lost, but iter
+stopped and the bridge and the relay lost their secrets, so the agent was
+gone until the owner restored it by hand. The new project is meant to
+remove that dependence on a single process.
+
+## What "lives in the shard" means
+
+A program that lives in the shard is one whose code and state are stored in
+the chain's state and whose steps are executed by the validators as part of
+producing blocks. Every validator holds the same state and executes the
+same steps, so the loss of one validator does not lose the program or its
+memory. The remaining validators continue, as long as enough of them are
+left to finalize blocks.
+
+For iter this means that three things move from the Python process into the
+chain's state:
+
+- the agent's memory and conversation history,
+- the rules of the loop (what to do with a model answer, when to act,
+  when to wait),
+- the queue of incoming messages and outgoing actions.
+
+What cannot move into the chain's state is anything that touches the
+outside world: the call to the language model, the Telegram connection, and
+the shell that iter uses as its main tool. Those remain programs running
+beside nodes. The goal therefore has two halves: put the agent's state and
+logic on the chain, and arrange the outside-world helpers so that any one
+of them can fail without stopping the agent.
+
+## What the investigation found
+
+These findings come from reading the public F1R3FLY repositories on
+2026-12-24. Where something was not verified by running it, that is stated.
+
+### "MeTTa-IL" names more than one thing
+
+| Repository | What it is | State |
+|---|---|---|
+| `F1R3FLY-io/MeTTaIL` | "Meta Type Talk Intermediate Language", the original implementation in Scala, built with the BNFC grammar tool | Last pushed May 2026 |
+| `F1R3FLY-io/mettail-rust` | "MeTTaIL: Language framework in Rust". A Rust macro, `language! { ... }`, in which one specifies a formal language by its types, terms, equations and rewrite rules. The macro generates the syntax tree, parser, substitution and a rewrite engine for that language. The rho-calculus (the calculus underneath Rholang) is one of its example languages. | Active, pushed 2026-12-22 |
+| `F1R3FLY-io/MeTTa-Compiler` | "MeTTaTron", described as "Compiler from MeTTa to MeTTa IL". Its README describes a direct evaluator for MeTTa, the S-expression language of the OpenCog Hyperon project, written in Rust. Its `integration/` directory describes how to link it into a node's Rholang interpreter as system processes `rho:metta:compile` and `rho:metta:compile:sync` plus a `.run()` method. | Last pushed August 2026 |
+
+So MeTTa-IL, as published, is a framework for defining languages and their
+rewrite rules. It is not, by what the repositories show, a general-purpose
+programming language with input, output and storage in which a Python
+program can be rewritten line by line. MeTTa (without "IL") is closer to
+that, and is what `MeTTa-Compiler` evaluates.
+
+### The node we run does not visibly execute MeTTa or MeTTa-IL
+
+- The deploy message of `f1r3node-rust` has a field
+  `string language = 12; // language (rholang or metta) of the source code`.
+- A code search of `F1R3FLY-io/f1r3node-rust` for "metta" returns only that
+  line, and a search for "mettail" returns nothing. GitHub's code search
+  does not always cover a whole repository, so this is evidence and not
+  proof.
+- The `MeTTa-Compiler` integration notes describe patching the Rholang
+  interpreter of `f1r3node` (the older repository) on a developer's own
+  machine. The search finds no such patch in the published `f1r3node-rust`.
+- Not yet tried: sending a deploy with `language = "metta"` to our shard to
+  see what the node does with it.
+
+The language that the shard demonstrably executes today is Rholang.
+
+### The node already has a way to call a language model from a contract
+
+`f1r3node-rust` documents system channels `rho:ai:gpt4`, `rho:ai:dalle3`,
+`rho:ai:textToAudio` (OpenAI) and `rho:ollama:chat`, `rho:ollama:generate`,
+`rho:ollama:models` (a local Ollama server). They are switched off by
+default (`openai.enabled = false`, `ollama.enabled = false`). The
+documentation marks them as non-deterministic and says that during replay
+the cached result is returned: the validator that proposes the block makes
+the call, stores the answer in the block, and the other validators reuse
+that answer when they check the block.
+
+This is relevant because it is the mechanism by which a contract in the
+shard could call a model without an off-chain bridge. Not verified: whether
+the OpenAI channel can be pointed at another provider such as OpenRouter,
+and how these channels behave when the call is slow or fails.
+
+## Potential challenges
+
+1. **Which language is the target.** The owner's instruction names MeTTa-IL.
+   The investigation finds three candidates for what the port is written in:
+   a language defined with the `mettail-rust` framework, MeTTa as evaluated
+   by `MeTTa-Compiler`, or Rholang, which is what the shard runs. This must
+   be settled with the owner, and probably with the F1R3FLY developers,
+   before any porting starts.
+
+2. **The shard may need a different node build.** If the published node
+   image does not execute MeTTa or MeTTa-IL, then running the port on the
+   shard requires either a node built with that support or a translation of
+   the port into Rholang. A custom node build is a much larger commitment
+   than the first project, which used the published image unchanged.
+
+3. **Validators must agree, and the outside world does not repeat itself.**
+   Every validator executes every step and must reach the same state. A
+   model call gives a different answer each time, and a Telegram message
+   arrives at one machine only. Each such event has to enter the chain
+   exactly once, as data that all validators then agree on. The first
+   project does this with the bridge; the `rho:ai` channels do it with the
+   cached result. The new design has to choose one mechanism for every kind
+   of outside event.
+
+4. **No single node may be necessary, but secrets live on nodes.** The
+   provider key and the bot token must exist wherever the outside call is
+   made. To survive the loss of any one node, the key must be on more than
+   one machine, which widens its exposure. With several holders there is a
+   second problem: two of them must not both make the same paid call or
+   both send the same Telegram reply. Telegram also allows only one reader
+   of a bot's incoming messages at a time. In the first project the owner
+   chose to keep the key on exactly one node; that choice and the new goal
+   pull in opposite directions and the owner will have to decide.
+
+5. **Everything on the chain is public to the shard.** State and deploys can
+   be read by every node. Secrets cannot be stored there, and the agent's
+   whole memory and every conversation become readable by anyone with
+   access to a node. The owner has already said that disclosure across
+   conversations is intended, so this is a constraint on secrets, not on
+   conversations.
+
+6. **iter's main tool is a shell on a real machine.** iter works by running
+   commands, reading and writing files, and installing what it needs. A
+   contract cannot do any of this. Either the on-chain agent gets a
+   different set of tools, or the shell stays outside the chain as a helper
+   that carries out commands the chain has recorded. A shell helper is a
+   machine that can fail, and its files are state that is not on the chain.
+
+7. **Nothing on the chain happens by itself.** A contract runs only when a
+   deploy triggers it. iter's loop, including its idle wake-up every twelve
+   minutes, needs something to send that triggering deploy. That sender must
+   itself not be a single point of failure, and each deploy must be signed
+   and paid for.
+
+8. **Speed.** In the first project one finalized record takes 21 to 36
+   seconds, and one model call with its two records takes 44 to 55 seconds.
+   An agent whose every step is a finalized transaction cannot be faster
+   than that unless the design lets several steps share a block or acts
+   before finalization.
+
+9. **Cost and size limits of on-chain execution.** Each deploy has a limit
+   on the computation it may use and pays for it. iter's prompts grow to
+   tens of kilobytes per call (25 KB after sixteen calls in the first
+   project) and its context limit is far higher. Storing and processing
+   that history in contract state on every step may be expensive or may
+   exceed limits. Not yet measured.
+
+10. **State grows without bound.** With block deletion switched off, as it
+    now is so that records are kept, every prompt and answer stays in the
+    block store of every node for good.
+
+11. **Maturity of the tools.** `mettail-rust` needs a nightly Rust
+    toolchain and its own documentation lists basic features as still to be
+    done. `MeTTa-Compiler` was last pushed four months ago and its
+    integration notes refer to paths on one developer's machine. We should
+    expect missing features and should plan to ask the F1R3FLY developers
+    early.
+
+12. **A port is a new program.** iter is imperative Python: a loop,
+    mutable variables, exceptions, sleeps, file access. Rewrite-rule and
+    process-calculus languages express a program as rules over terms or as
+    messages between processes. The port is a redesign in a different
+    style, and the two versions will not stay in step by themselves when the
+    original iter changes.
+
+13. **Proving the goal.** "Not subject to a failure of any single node"
+    needs a test: stop each node and each helper in turn and show that the
+    agent still answers and that no call or message is lost or repeated.
+    The shard as configured has three validators; how many may be lost
+    before finalization stops has to be established for this configuration.
+
+## Approaches considered
+
+No approach is chosen yet. That is for the owner to decide once the first
+open question below is answered.
+
+**A. Port the loop into a language defined with MeTTa-IL and run it on the
+shard.** This is the instruction as given.
+- For: it is what the owner asked for; the agent's logic becomes a set of
+  rewrite rules that can be reasoned about formally.
+- Against: depends on the shard being able to execute such a language,
+  which the investigation could not confirm; least mature tools.
+
+**B. Port the loop into MeTTa and run it through the MeTTa-Compiler
+integration in the node.**
+- For: MeTTa is a full language with pattern matching and rule definitions;
+  an integration with the Rholang interpreter has been written.
+- Against: that integration is not visibly part of the node image we run,
+  so a custom node build is likely; MeTTa is not literally MeTTa-IL.
+
+**C. Port the loop into Rholang, the language the shard executes today.**
+- For: works on the shard as it runs now; the `rho:ai` channels and the
+  first project's record format can be reused; the fastest way to learn
+  what the on-chain constraints (challenges 3 to 10) are in practice.
+- Against: it is not MeTTa-IL, so it does not meet the instruction as
+  worded. It could serve as a first stage whose design carries over.
+
+**D. Keep iter in Python, run several copies, and use the chain only to
+decide which copy acts.**
+- For: smallest change; keeps the shell tool.
+- Against: the agent does not live in the shard, and the port the owner
+  asked for does not happen. Listed only for completeness.
+
+## Broad stages
+
+1. Settle what "MeTTa-IL" refers to and whether our shard can run it
+   (challenges 1 and 2). This decides between approaches A, B and C.
+2. Describe iter's loop as a state machine independent of any language:
+   its state, its inputs, its outputs. This description is the thing that
+   gets ported.
+3. Decide how each kind of outside event enters and leaves the chain
+   (model calls, Telegram, tools, the wake-up) and how the helpers are
+   duplicated without duplicate actions (challenges 3, 4, 6, 7).
+4. Build the smallest on-chain agent: one message in, one model call, one
+   reply out, with the fake provider from the first project.
+5. Add memory, the remaining tools and the idle loop.
+6. Run the failure test of challenge 13, then connect the real provider and
+   Telegram.
+
+## Open questions for the owner
+
+1. Which of the three things called MeTTa-IL do you mean, and is there a
+   node build or a contact at F1R3FLY that we should be working with?
+2. Must the shell tool survive the port, or may the on-chain agent have a
+   different set of tools?
+3. May the provider key and the bot token be held on more than one node?
+4. Does iterfly keep running on the first project's setup while this one is
+   built?
+5. This repository has no licence yet. iter is MIT; the first project is
+   `Apache-2.0 OR GPL-3.0-only`. Which licence should apply here?
