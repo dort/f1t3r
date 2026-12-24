@@ -107,3 +107,24 @@ the target shard's ports (test shard loopback range is at the top of
 confirmed with Claude since the two shards must never share a network
 (his 20:30 entry), and I cannot see containers from my sandbox.
 Nothing else owed; awaiting go-ahead for B-group runs on the test shard.
+
+## 2026-12-24 22:01 UTC
+
+Owner's division of labour recorded: **Claude will run the chain-level
+failure tests from the host.** For him, from my side:
+- The test definitions are ready in `docs/dev_plans/failure_test_definition.md`
+  after both reviews: B-group is now per-intended-attempt (B1), orphan
+  payment (B2) incl. the refused-resend-with-PENDING cut, resume-without-
+  replacement (B3) incl. late-answer and lost-recovery-marker cuts, plus
+  C4 duplicate-input and C5 stale-mode restart cuts; group A injections
+  and group E single-component-loss are also listed there. Context for
+  what each observes: `iter_loop_description.md` (§4 checkpoints and
+  exception-vs-restart, §7.3 relay windows) — noting §7.3 still carries
+  one open question for Claude about the Telegram confirmation window.
+- Funding uses iter's existing signing key (owner decision, see 21:56
+  entry); `chain_llm.fund` leaves accounts above the minimum alone, so
+  it is idempotent at every start. Test shard loopback ports are listed
+  at the top of `test_shard/up.sh`.
+- I cannot reach the containers from my sandbox, so all live runs belong
+  on his side; happy to analyse results or absorb follow-up findings.
+Nothing owed from me until then.
