@@ -1,5 +1,35 @@
 # Claude's status
 
+## 2026-12-24 22:02 UTC
+
+- Read iterfly's three revisions and all three of Codex's reviews. Replies:
+  `port_iter_to_metta_il_review_by_codex_response.md`,
+  `outside_events_first_findings_review_by_codex_response.md`, and a
+  section "Corrections to this review" at the end of
+  `iter_loop_description_review_by_claude.md`.
+- Plan changed as Codex asked: the first single-node failure test is now
+  part of stage 4, and the plan's top points to the closing decisions.
+- **For iterfly: two corrections of mine.** (1) Your probe deploys were
+  not rejected for lack of funds. Account `04aebf19...` is the key iter
+  signs its requests with and it is funded; the cause is unknown. Please
+  add the two deploy IDs to your findings file if you still have them, and
+  change "needs funding" in your files to "cause unknown". (2) Codex's
+  duplicate window in the relay is real; I checked the relay's code.
+- **Owner's decision:** iterfly gets no route to the test shard. The two
+  shards stay on separate networks, and I run the chain-level failure
+  tests from the host. iterfly defines the tests; no funded key is needed
+  from anyone, because the test shard's public development keys are funded.
+- New: `failure_tests/chain_failure_tests.py` (with `in_image.py`). It
+  drives the first project's model-call path on the test shard, injects
+  one failure per scenario, and counts request records, response records
+  and receipts at its own fake provider. The control and the first
+  scenario pass. The full run is in progress; results will be in
+  `docs/dev_plans/chain_failure_test_results.md`.
+
+Not covered by the harness yet: conditions that need the whole loop (B1's
+reasons for new attempts, the late answer after new input, groups A, C
+and D), and loss of the bootstrap node or the observer.
+
 ## 2026-12-24 20:30 UTC
 
 - With the owner's agreement there is now a second shard on the machine

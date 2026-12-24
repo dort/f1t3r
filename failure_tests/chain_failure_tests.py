@@ -1,0 +1,411 @@
+#!/usr/bin/env python3
+"""Chain-level failure tests of the first project's model-call path, run on the test shard.
+
+Each scenario makes model calls for one named step the way iter does (iter's
+own `utils.chat_completion`, through a request record and the bridge), injects
+one failure, and then counts three things independently:
+
+  requests   finalized request records for the step, read from the observer
+  responses  finalized response records that answer those requests
+  receipts   POSTs for the step that reached this script's own fake provider
+
+The conditions checked are B2, B3(a) and B3(b) of
+docs/dev_plans/failure_test_definition.md, plus what a stopped validator does
+to progress (condition E1).
+
+Runs on the host and needs only the standard library. The parts that need the
+first project's libraries run in its `if-iter` image (see in_image.py). Nothing
+here touches the live shard: every address is a test shard address, and only
+containers named `test.*` are stopped.
+
+Usage:
+    test_shard/up.sh
+    failure_tests/chain_failure_tests.py --if-checkout PATH [--only NAME ...] [--work DIR]
+"""
+import argparse
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+UPSTREAM = HERE.parent / "test_shard" / "upstream" / "docker"
+ITER_NODE, BRIDGE_NODE = "127.0.0.1:41411", "127.0.0.1:41421"   # deploy queues of test.validator1 and test.validator2
+OBSERVER_HTTP = "http://127.0.0.1:41453"
+PROVIDER_PORT = 8189
+VALIDITY_BLOCKS = 300   # a deploy is accepted for this many blocks after the block number it was signed against
+STEP = re.compile(rb"failure-test-step:([A-Za-z0-9-]+)")
+
+
+# ---------------------------------------------------------------- fake provider
+
+class Provider(BaseHTTPRequestHandler):
+    """Counts every POST before deciding how to treat it. `behaviours[step]` lists what to do with
+    the step's successive POSTs: "answer", "hang-up" (close the connection without a reply, after the
+    request has been received) or ("delay", seconds). A step with nothing listed is answered."""
+    receipts, behaviours, lock = [], {}, threading.Lock()
+
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        step = STEP.search(body)
+        step = step.group(1).decode() if step else None
+        with self.lock:
+            planned = self.behaviours.get(step, [])
+            behaviour = planned.pop(0) if planned else "answer"
+            number = len(self.receipts) + 1
+            self.receipts.append({"receipt": number, "time": time.time(), "step": step, "behaviour": str(behaviour),
+                                  "session": self.headers.get("X-Session"), "attempt": self.headers.get("X-Attempt"),
+                                  "request_deploy_id": self.headers.get("X-Request-Deploy-Id")})
+        if behaviour == "hang-up":
+            self.connection.shutdown(socket.SHUT_RDWR)
+            self.close_connection = True
+            return
+        if isinstance(behaviour, tuple):
+            time.sleep(behaviour[1])
+        answer = json.dumps({
+            "id": f"receipt-{number}", "object": "chat.completion", "created": 0, "model": "fake",
+            "choices": [{"index": 0, "finish_reason": "stop",
+                         "message": {"role": "assistant", "content": f"receipt-{number}"}}],
+            "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}}).encode()
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(answer)))
+            self.end_headers()
+            self.wfile.write(answer)
+        except OSError:
+            pass  # the caller has gone; the receipt above already records that the request arrived
+
+    def log_message(self, *arguments):
+        pass
+
+
+def receipts_for(step):
+    with Provider.lock:
+        return [r for r in Provider.receipts if r["step"] == step]
+
+
+# ---------------------------------------------------------------- processes in the image
+
+class Run:
+    def __init__(self, if_checkout, work):
+        self.if_checkout, self.work = if_checkout, work
+        self.names = 0
+        self.keys = json.loads(self.image(["keys"]))
+        self.results = []
+
+    def docker_command(self, name, cwd, env, arguments):
+        command = ["docker", "run", "--rm", "--network", "host", "--name", name,
+                   "-u", f"{os.getuid()}:{os.getgid()}", "-e", "PYTHONDONTWRITEBYTECODE=1", "-e", "HOME=/tmp",
+                   "-v", f"{self.if_checkout}:/if:ro", "-v", f"{UPSTREAM}:/upstream:ro",
+                   "-v", f"{HERE}:/tests:ro", "-v", f"{self.work}:/work", "-w", cwd]
+        for key, value in env.items():
+            command += ["-e", f"{key}={value}"]
+        return command + ["--entrypoint", "python", "if-iter"] + arguments
+
+    def new_name(self, role):
+        self.names += 1
+        return f"failure-test-{role}-{os.getpid()}-{self.names}"
+
+    def image(self, arguments):
+        """Runs one in_image.py command to its end and returns what it printed."""
+        done = subprocess.run(self.docker_command(self.new_name("query"), "/work", {}, ["/tests/in_image.py"] + arguments),
+                              capture_output=True, text=True)
+        if done.returncode != 0:
+            raise RuntimeError(f"in_image.py {arguments[0]} failed: {done.stderr[-800:]}")
+        return done.stdout
+
+    def height(self):
+        return int(self.image(["height"]))
+
+    def finalized_height(self):
+        with urllib.request.urlopen(OBSERVER_HTTP + "/api/last-finalized-block", timeout=10) as reply:
+            return json.load(reply)["blockInfo"]["blockNumber"]
+
+    def step_records(self, step, from_height):
+        """(request records of the step, response records answering them) finalized since from_height."""
+        found = json.loads(self.image(["records", "--from-height", str(from_height)]))
+        requests = [r for r in found if r["kind"] == "request" and r["step"] == step]
+        ids = {r["deploy_id"] for r in requests}
+        return requests, [r for r in found if r["kind"] == "response" and r["request"] in ids]
+
+    def start_call(self, scenario, step, timeout_seconds, stop_after_release=False):
+        """Starts one model call for the step. The directory scenario/caller holds the stored attempt."""
+        (self.work / scenario / "caller").mkdir(parents=True, exist_ok=True)
+        name = self.new_name("caller")
+        env = {"CHAIN_NODE_GRPC_ADDRESS": ITER_NODE, "CHAIN_SIGNING_KEY_FILE": "/work/iter.key",
+               "CHAIN_BRIDGE_PUBLIC_KEY": self.keys["bridge"], "LLM_TIMEOUT": str(timeout_seconds), "LLM_MODEL": "fake"}
+        arguments = ["/tests/in_image.py", "call", "--step", step] + (["--stop-after-release"] if stop_after_release else [])
+        output = open(self.work / scenario / f"{name}.out", "w+")
+        process = subprocess.Popen(self.docker_command(name, f"/work/{scenario}/caller", env, arguments),
+                                   stdout=output, stderr=subprocess.STDOUT)
+        process.container, process.output = name, output
+        return process
+
+    def outcome(self, process, timeout_seconds):
+        """Waits for a call to end and returns the JSON line it printed, or how it ended without one."""
+        try:
+            code = process.wait(timeout=timeout_seconds)
+        except subprocess.TimeoutExpired:
+            self.kill(process)
+            return {"result": "still waiting when the test stopped it"}
+        process.output.seek(0)
+        lines = [line for line in process.output.read().splitlines() if line.startswith("{")]
+        return json.loads(lines[-1]) if lines else {"result": f"process ended with code {code} and no report"}
+
+    def call(self, scenario, step, timeout_seconds, **options):
+        return self.outcome(self.start_call(scenario, step, timeout_seconds, **options), timeout_seconds * 2 + 120)
+
+    def kill(self, process):
+        """Stops a process at once, with no chance to clean up (SIGKILL)."""
+        subprocess.run(["docker", "kill", process.container], capture_output=True)
+        process.wait()
+
+    def start_bridge(self, scenario, from_height):
+        (self.work / scenario).mkdir(parents=True, exist_ok=True)
+        name = self.new_name("bridge")
+        arguments = ["-m", "chain_llm.bridge", "--state-dir", f"/work/{scenario}/bridge-state",
+                     "--node-grpc-address", BRIDGE_NODE, "--signing-key-file", "/work/bridge.key",
+                     "--iter-public-key", self.keys["iter"], "--start-height", str(from_height),
+                     "--provider-url", f"http://127.0.0.1:{PROVIDER_PORT}/chat/completions", "--send-attempt-headers"]
+        process = subprocess.Popen(self.docker_command(name, "/if", {"PYTHONPATH": "/if"}, arguments),
+                                   stdout=open(self.work / scenario / "bridge.log", "a"), stderr=subprocess.STDOUT)
+        process.container = name
+        return process
+
+    def pending_file(self, scenario):
+        return (self.work / scenario / "caller" / "chain_pending.json").exists()
+
+    def report(self, scenario, condition, holds, observed):
+        self.results.append({"scenario": scenario, "condition": condition, "holds": holds, "observed": observed})
+        print(f"{'HOLDS   ' if holds else 'VIOLATED'} {scenario}: {condition}\n         {observed}", flush=True)
+
+    def counts(self, scenario, step, from_height):
+        requests, responses = self.step_records(step, from_height)
+        receipts = receipts_for(step)
+        text = (f"{len(requests)} request record(s), {len(responses)} response record(s) "
+                f"{[r['outcome'] for r in responses]}, {len(receipts)} provider receipt(s)")
+        return requests, responses, receipts, text
+
+
+def wait_until(description, condition, timeout_seconds, poll_seconds=3):
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        if condition():
+            return True
+        time.sleep(poll_seconds)
+    print(f"         timed out waiting for: {description}", flush=True)
+    return False
+
+
+def container(action, name):
+    subprocess.run(["docker", action, name], check=True, capture_output=True)
+
+
+def wait_healthy(name, timeout_seconds=300):
+    def healthy():
+        done = subprocess.run(["docker", "inspect", "-f", "{{.State.Health.Status}}", name], capture_output=True, text=True)
+        return done.stdout.strip() == "healthy"
+    return wait_until(f"{name} healthy", healthy, timeout_seconds)
+
+
+def finalization_advances(run, seconds):
+    """How many blocks were finalized in the next `seconds` seconds."""
+    before = run.finalized_height()
+    time.sleep(seconds)
+    return run.finalized_height() - before
+
+
+# ---------------------------------------------------------------- scenarios
+
+def control(run):
+    """No failure. One call."""
+    scenario, step, start = "control", f"control-{os.getpid()}", run.height()
+    bridge = run.start_bridge(scenario, start)
+    began = time.monotonic()
+    result = run.call(scenario, step, 240)
+    seconds = time.monotonic() - began
+    run.kill(bridge)
+    requests, responses, receipts, text = run.counts(scenario, step, start)
+    run.report(scenario, "one call gives one request record, one response record and one provider receipt",
+               result["result"] == "answered" and (len(requests), len(responses), len(receipts)) == (1, 1, 1),
+               f"{text}; call {result['result']} after {seconds:.0f} s")
+
+
+def caller_killed_mid_wait(run):
+    """B3(b): the calling process is killed after its request is finalized and before the answer exists."""
+    scenario, step, start = "caller-killed", f"caller-killed-{os.getpid()}", run.height()
+    first = run.start_call(scenario, step, 600)
+    wait_until("the request record is finalized", lambda: run.step_records(step, start)[0], 240)
+    run.kill(first)
+    kept = run.pending_file(scenario)
+    bridge = run.start_bridge(scenario, start)
+    result = run.call(scenario, step, 240)   # a new process, as after a restart of iter
+    run.kill(bridge)
+    requests, responses, receipts, text = run.counts(scenario, step, start)
+    run.report(scenario, "B3(b): after the caller is killed mid-wait, the restarted caller waits for the stored "
+               "attempt and no second request is made",
+               kept and result["result"] == "answered" and (len(requests), len(receipts)) == (1, 1),
+               f"{text}; stored attempt kept after the kill: {kept}; restarted call: {result}")
+
+
+def provider_hangs_up(run):
+    """B3(a): the provider receives the request and the connection closes without a reply."""
+    scenario, step, start = "provider-hangs-up", f"hang-up-{os.getpid()}", run.height()
+    with Provider.lock:
+        Provider.behaviours[step] = ["hang-up"]
+    bridge = run.start_bridge(scenario, start)
+    first = run.call(scenario, step, 240)
+    requests, responses, receipts, text = run.counts(scenario, step, start)
+    run.report(scenario, "B3(a): an unknown outcome is recorded on chain and the caller stops with UnresolvedAttempt",
+               first.get("type") == "UnresolvedAttempt" and [r["outcome"] for r in responses] == ["unknown"]
+               and len(receipts) == 1, f"{text}; call: {first}")
+    second = run.call(scenario, step, 240)   # what the next invocation of the loop does for the same step
+    run.kill(bridge)
+    requests, responses, receipts, text = run.counts(scenario, step, start)
+    run.report(scenario, "B3(a): after an unknown outcome, the next call for the same step makes no new request",
+               (len(requests), len(receipts)) == (1, 1),
+               f"{text}; stored attempt kept after the first call: {first.get('pending_file_kept')}; second call: {second}")
+
+
+def bridge_killed_after_provider_accepted(run):
+    """B3(a): the bridge is killed after the provider received the request and before the answer was saved."""
+    scenario, step, start = "bridge-killed", f"bridge-killed-{os.getpid()}", run.height()
+    with Provider.lock:
+        Provider.behaviours[step] = [("delay", 600)]
+    bridge = run.start_bridge(scenario, start)
+    caller = run.start_call(scenario, step, 300)
+    wait_until("the provider receives the request", lambda: receipts_for(step), 300)
+    run.kill(bridge)
+    bridge = run.start_bridge(scenario, start)
+    result = run.outcome(caller, 400)
+    time.sleep(30)   # window in which a second request would appear
+    run.kill(bridge)
+    requests, responses, receipts, text = run.counts(scenario, step, start)
+    run.report(scenario, "B3(a): the restarted bridge does not call the provider again; it records the outcome "
+               "as unknown and the caller stops",
+               result.get("type") == "UnresolvedAttempt" and [r["outcome"] for r in responses] == ["unknown"]
+               and (len(requests), len(receipts)) == (1, 1), f"{text}; call: {result}")
+
+
+def caller_stopped_after_release(run):
+    """B3(b), lost recovery marker: the caller stops after the answer was read and the stored attempt deleted,
+    before anything was done with the answer."""
+    scenario, step, start = "stopped-after-release", f"released-{os.getpid()}", run.height()
+    bridge = run.start_bridge(scenario, start)
+    first = run.call(scenario, step, 240, stop_after_release=True)
+    second = run.call(scenario, step, 240)
+    run.kill(bridge)
+    requests, responses, receipts, text = run.counts(scenario, step, start)
+    run.report(scenario, "B3(b): a stop between deleting the stored attempt and using the answer does not lead to "
+               "a second request for the same step",
+               (len(requests), len(receipts)) == (1, 1), f"{text}; first call: {first}; second call: {second}")
+
+
+def node_lost(run, scenario, stopped, description):
+    """B3(b) and E1: one validator is stopped while a request waits for its answer."""
+    step, start = f"{scenario}-{os.getpid()}", run.height()
+    caller = run.start_call(scenario, step, 90)
+    wait_until("the request record is finalized", lambda: run.step_records(step, start)[0], 240)
+    container("stop", stopped)
+    stopped_at = time.monotonic()
+    try:
+        bridge = run.start_bridge(scenario, start)
+        first = run.outcome(caller, 400)
+        finalized = finalization_advances(run, 60)
+        during = run.call(scenario, step, 90)     # a retry made while the validator is still stopped
+        requests, responses, receipts, text = run.counts(scenario, step, start)
+        answered_during = during["result"] == "answered" or first["result"] == "answered"
+        run.report(scenario, f"E1: with {description} stopped, the call is still answered",
+                   answered_during,
+                   f"{text} after {time.monotonic() - stopped_at:.0f} s of outage; blocks finalized in 60 s of the "
+                   f"outage: {finalized}; call in flight: {first}; retry during the outage: {during}")
+    finally:
+        container("start", stopped)
+    wait_healthy(stopped)
+    wait_until("finalization advances again", lambda: finalization_advances(run, 20) > 0, 600, poll_seconds=1)
+    after = run.call(scenario, step, 300)
+    run.kill(bridge)
+    requests, responses, receipts, text = run.counts(scenario, step, start)
+    run.report(scenario, f"B3(b): across the loss and return of {description}, the step is answered with one "
+               "request and one provider receipt",
+               after["result"] == "answered" and (len(requests), len(receipts)) == (1, 1),
+               f"{text}; call after the validator returned: {after}")
+
+
+def callers_node_lost(run):
+    node_lost(run, "callers-node-lost", "test.validator1", "the caller's validator")
+
+
+def bridges_node_lost(run):
+    node_lost(run, "bridges-node-lost", "test.validator2", "the bridge's validator")
+
+
+def third_node_lost(run):
+    node_lost(run, "third-node-lost", "test.validator3", "the validator that neither the caller nor the bridge uses")
+
+
+def unanswered_past_validity(run):
+    """B2: a finalized request stays unanswered until its deploy can no longer be resent."""
+    scenario, step, start = "unanswered-past-validity", f"expired-{os.getpid()}", run.height()
+    first = run.start_call(scenario, step, 600)
+    wait_until("the request record is finalized", lambda: run.step_records(step, start)[0], 240)
+    run.kill(first)
+    target = run.height() + VALIDITY_BLOCKS + 10
+    print(f"         waiting for block {target} (the deploy's validity ends {VALIDITY_BLOCKS} blocks after it was signed)",
+          flush=True)
+    wait_until(f"block {target}", lambda: run.height() >= target, 3 * 3600, poll_seconds=30)
+    resend = run.call(scenario, step, 40)     # no bridge is running: the resend is refused and the wait times out
+    kept = run.pending_file(scenario)
+    bridge = run.start_bridge(scenario, start)
+    final = run.call(scenario, step, 300)
+    run.kill(bridge)
+    requests, responses, receipts, text = run.counts(scenario, step, start)
+    run.report(scenario, "B2: a finalized request whose deploy has expired is still answered, with one request "
+               "and one provider receipt",
+               kept and final["result"] == "answered" and (len(requests), len(responses), len(receipts)) == (1, 1, 1),
+               f"{text}; call after expiry, no bridge: {resend}; stored attempt kept: {kept}; call with bridge: {final}")
+
+
+SCENARIOS = {"control": control, "caller-killed": caller_killed_mid_wait, "provider-hangs-up": provider_hangs_up,
+             "bridge-killed": bridge_killed_after_provider_accepted, "stopped-after-release": caller_stopped_after_release,
+             "callers-node-lost": callers_node_lost, "bridges-node-lost": bridges_node_lost,
+             "third-node-lost": third_node_lost, "unanswered-past-validity": unanswered_past_validity}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--if-checkout", type=Path, required=True, help="checkout of the first project (dort/if)")
+    parser.add_argument("--only", nargs="+", choices=SCENARIOS, help="run only these scenarios")
+    parser.add_argument("--work", type=Path, help="directory for logs and state (default: a new temporary directory)")
+    arguments = parser.parse_args()
+    work = arguments.work or Path(tempfile.mkdtemp(prefix="chain-failure-tests-"))
+    work.mkdir(parents=True, exist_ok=True)
+    ThreadingHTTPServer.daemon_threads = True   # a delayed answer must not keep the script alive
+    server = ThreadingHTTPServer(("127.0.0.1", PROVIDER_PORT), Provider)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    run = Run(arguments.if_checkout.resolve(), work.resolve())
+    try:
+        for name in arguments.only or SCENARIOS:
+            print(f"--- {name}", flush=True)
+            SCENARIOS[name](run)
+    finally:
+        leftover = subprocess.run(["docker", "ps", "-q", "--filter", f"name=failure-test-.*-{os.getpid()}-"],
+                                  capture_output=True, text=True).stdout.split()
+        if leftover:
+            subprocess.run(["docker", "kill"] + leftover, capture_output=True)
+        (work / "results.json").write_text(json.dumps({"results": run.results, "receipts": Provider.receipts}, indent=1))
+    print(f"logs and results kept in {work}")
+    return 0 if all(result["holds"] for result in run.results) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

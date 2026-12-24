@@ -5,6 +5,12 @@ updated the same day with the owner's decisions.
 Technical details are deliberately left for later. Nothing here has been
 built or tested yet.
 
+Settled since the first version, so that nobody works on a closed question:
+the port is written in Rholang on the present shard ("The language question
+is closed", at the end of this file), and the owner's five decisions are in
+"Decisions by the owner". The sections on what MeTTa-IL names and on
+approaches A to D are kept as the record of how that was reached.
+
 This file is the shared starting point for everyone working on the project:
 the owner, Claude, Codex and iterfly (the running iter instance from the
 first project). Read the owner's instructions first; they take precedence
@@ -282,10 +288,16 @@ decide which copy acts.**
    (model calls, Telegram, tools, the wake-up) and how the helpers are
    duplicated without duplicate actions (challenges 3, 4, 6, 7).
 4. Build the smallest on-chain agent: one message in, one model call, one
-   reply out, with the fake provider from the first project.
+   reply out, with the fake provider from the first project. This stage
+   is finished only when the first single-node failure test passes: one
+   node is stopped, a new message arrives after the stop, and the correct
+   reply is delivered once while the node is still stopped. A reply that
+   arrives only after the node returns does not pass, because the first
+   project's single agent already does that. (Moved here from stage 6 at
+   Codex's request, `port_iter_to_metta_il_review_by_codex.md`.)
 5. Add memory, the remaining tools and the idle loop.
-6. Run the failure test of challenge 13, then connect the real provider and
-   Telegram.
+6. Run the full failure test of challenge 13 with memory, the shell and
+   idle work, then connect the real provider and Telegram.
 
 ## Decisions by the owner (2026-12-24)
 

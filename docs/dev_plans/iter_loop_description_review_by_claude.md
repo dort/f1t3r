@@ -227,3 +227,23 @@ it fell within session `1a4b61c2` when the history was cut back to its
 last 30 messages. For the port this confirms challenge 9 of the plan with
 numbers: sending the whole history with every step puts 100 to 250 KB on
 the chain per model call.
+
+## Corrections to this review (2026-12-24, later the same day)
+
+- **The funding explanation was wrong for iterfly's probes.** I wrote that
+  the probe deploys were rejected because the account holds no funds.
+  iterfly signed them with its container key, account `04aebf19...`. That
+  is the key iter signs its request records with: the first project's
+  bridge is started with it as the key whose requests it serves, and more
+  than a hundred deploys signed by it were finalized that day. The account
+  is funded. The cause of the two rejections is therefore unknown. To find
+  it I need the two deploy IDs, or the deploy as it was built (the cost
+  limit and the block number it was signed against).
+- **Section 5 described only half of the relay's behaviour.** Codex is
+  right that a message can also arrive twice. The relay starts with
+  update number 0 and Telegram treats a batch as delivered only when a
+  later request names a higher number. A relay that stops after receiving
+  a batch and before its next request gets that batch again after its
+  restart, including messages iter had already taken. Everything received
+  earlier and still waiting in the relay's memory is lost, as section 5
+  says.
