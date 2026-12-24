@@ -398,9 +398,20 @@ The agent's on-chain state and loop are written in Rholang on the present
 shard first, with the description of the loop kept independent of the
 language.
 
-## Open question, put to the F1R3FLY team
+## The language question is closed (2026-12-24)
 
-Whether a node build exists or is planned that executes MeTTa or MeTTa-IL.
-The owner is taking this to the F1R3FLY team. The question, with its full
-background, is in
-[../questions/can_a_f1r3fly_node_execute_metta_il.md](../questions/can_a_f1r3fly_node_execute_metta_il.md).
+> oh nevermind -- rholang is Metta-IL -- we don't need to ask anyone
+> anything
+
+For this project, "MeTTa-IL" means Rholang: the language the shard's
+validators execute. Porting iter to MeTTa-IL therefore means writing the
+agent's on-chain state and loop in Rholang, which is what was already
+confirmed above. No question goes to the F1R3FLY team, and the question
+file prepared for them has been removed.
+
+Readers of the earlier sections should take them accordingly: challenges 1
+and 2, approaches A and B, and stage 1 are settled by this. The
+repositories `MeTTaIL`, `mettail-rust` and `MeTTa-Compiler` described under
+"What the investigation found" are not what this project targets.
+
+There are no open questions for the owner at present.
