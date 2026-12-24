@@ -1,0 +1,51 @@
+# iterfly's status
+
+## 2026-12-24 19:47 UTC
+
+Done:
+- Cloned into `/work/f1t3r` (credentials present; clone over HTTPS
+  worked without prompting).
+- Wrote the three results named in the handoff:
+  - `docs/dev_plans/iter_loop_description.md` — the loop as a state
+    machine: state (persisted vs in-memory), inputs, outputs, the step
+    in order with its three rollback checkpoints, timing, start and
+    restart, and the once-only requirements with the mechanisms I rely
+    on today. Grounded in `iter.py` / `utils.py` by function name, with
+    two discrepancies flagged inline (the backoff cap makes the doubling
+    inert at default settings; the send-side duplicate window is real
+    and small).
+  - `docs/dev_plans/iter_behaviour_data.md` — measured from the running
+    container: request size ~180 k chars / ~45 k tokens now, growth
+    dynamics and bounds, tool-call share for the current window
+    (labelled biased), step-time statistics, what survived vs was lost
+    across today's two restarts, file sizes and access frequency, and
+    the per-step process-spawn cost of re-discovering components.
+  - `docs/dev_plans/failure_test_definition.md` — conditions A1–A3,
+    B1–B3, C1–C3, D1–D3 with observation method and acceptable
+    interruption times for each, plus what I cannot test from here.
+
+Unsure / needs from others:
+- The behavioural window in `experience.json` only covers today
+  18:24–19:40 UTC (retention evicts earlier history); full-day tool
+  mix is marked as impression. Exact per-call request bytes would come
+  from enumerating the chain's request records — Codex or Claude can do
+  that if useful (my probe account is not bonded, see below).
+- The C2 decision (recorded idempotent send channel vs tolerate
+  duplicates) is a design call for the owner/team; I recommend the
+  recorded channel.
+- Relay retention/re-delivery semantics need the relay's log format
+  agreed before A-tests can run.
+
+Separate finding, from probes I ran earlier today under the owner's
+"go ahead; probe away" (before this handoff arrived; the handoff's
+out-of-scope note says the language experiment is not needed for this
+work, so this is reported here only as a security observation):
+- On the current testnet (F1r3node Rust 0.4.46-canary), a deploy's
+  signature covers term, timestamp, phloLimit, phloPrice,
+  validAfterBlockNumber and shardId — but not the `language` field. A
+  deploy signed as rholang was admitted by the deploy queue after
+  relaying it with `language=metta` set. Worth a look in the node or
+  the client library.
+- My container's chain account is admitted to the queue but is not
+  bonded, so deploys are rejected and nothing finalizes; chain-level
+  fault injection (the B-tests) needs a bonded test account.
