@@ -1,6 +1,7 @@
 # Porting iter to MeTTa-IL so that the agent lives in the shard
 
-Status: broad plan, written 2026-12-24 by Claude at the owner's request.
+Status: broad plan, written 2026-12-24 by Claude at the owner's request and
+updated the same day with the owner's decisions.
 Technical details are deliberately left for later. Nothing here has been
 built or tested yet.
 
@@ -286,14 +287,112 @@ decide which copy acts.**
 6. Run the failure test of challenge 13, then connect the real provider and
    Telegram.
 
+## Decisions by the owner (2026-12-24)
+
+The owner answered the five open questions of the first version of this
+file. Verbatim, numbered as the questions were:
+
+> 1. I mean the one that is going to allow us to create what we want (a
+> distributed agent whose state is persisted across nodes in the shard, and
+> not locked up in just one). 2. Yes 3. Yes, I think that's the only way to
+> do this -- the infrastructure should be robust and secure and allow us to
+> do this in a way that no leakage is likely (ideally impossible!). 4. yes.
+> 5. Already dealt with by me instructing codex to add Apache 2.0.
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Which "MeTTa-IL" is meant | Whichever lets us build the goal: a distributed agent whose state is kept across the nodes of the shard. The choice is left to the team. See the next section. |
+| 2 | Must the shell tool survive the port | Yes. |
+| 3 | May the provider key and the bot token be held on more than one node | Yes. The arrangement must make leakage unlikely, ideally impossible. |
+| 4 | Does iterfly keep running on the first project's setup meanwhile | Yes. |
+| 5 | Licence | Apache-2.0 (`LICENSE`, added by Codex). |
+
+The owner also said that iterfly helps with this project. Its first
+contribution is `initial_thoughts_from_iterfly.md` in this directory.
+
+## What decision 1 selects, on today's evidence
+
+After the first version of this file, Claude read the node's source at the
+exact commit our shard runs (`f1r3node-rust` `b622788`). This replaces the
+earlier, weaker evidence from GitHub's code search.
+
+- The word "metta" occurs in one file of that source tree: the comment on
+  the deploy field `language` in `CasperMessage.proto`. No Rust code reads
+  that field when a deploy is executed. The node has no dependency on
+  `mettail-rust` or `MeTTa-Compiler`.
+- A deploy on this node is therefore executed as Rholang regardless of
+  that field. The experiment "send a deploy with `language = metta`" would
+  show the source being parsed as Rholang.
+- The same source has system channels beyond those in the first version of
+  this file: file operations (`rho:io:fs:native:...`: open, read, write,
+  rename, remove and others) and a Chroma vector database
+  (`rho:chroma:collection:...`). Like the model channels, their results are
+  recorded by the validator that proposes the block and reused by the
+  others. How they are enabled and what they may touch has not been read
+  yet.
+
+By the owner's criterion, the language that keeps state across the nodes
+of our shard today is Rholang. Claude's recommendation, not yet confirmed
+by the owner:
+
+1. Write the agent's on-chain state and loop in Rholang on the shard as it
+   runs now (approach C). This meets the goal, state held by every
+   validator, without a custom node build.
+2. Keep the description of the loop (stage 2) independent of the language,
+   so that the same description can later be expressed in MeTTa or in a
+   language defined with `mettail-rust` once a node executes one of them.
+3. Ask the F1R3FLY developers whether a node build that executes MeTTa or
+   MeTTa-IL exists or is planned. If one exists and is usable, approaches A
+   and B open again.
+
+The cost of this recommendation is that the first working agent is not
+written in MeTTa-IL, which is what the project's name and the owner's
+first instruction say. The owner should confirm or reject it.
+
+## What decisions 2 and 3 imply
+
+- **Shell (decision 2).** The shell stays outside the chain as a helper.
+  The chain holds the queue of commands and their results. Several helpers
+  may exist so that one can fail. Their file systems are separate machines'
+  disks, so either the files the agent relies on are kept on the chain
+  (possibly through the node's file channels), or a command's result may
+  depend on which helper ran it. This has to be designed.
+- **Secrets on several nodes (decision 3).** Each holder of a secret must
+  be prevented from repeating what another holder has done. The mechanism
+  available is the chain itself: a holder first writes a claim for a
+  specific call or message, and acts only after the claim is finalized and
+  is the first claim for that item. This is the first project's rule
+  ("the request is finalized before it leaves the machine") extended from
+  one bridge to several. Telegram permits one reader of a bot's incoming
+  messages at a time, so the readers need the same kind of turn-taking.
+- **No leakage.** Secrets never enter chain state, deploys, repositories,
+  environment variables or host files; that rule from the first project
+  stands. Holding a secret on N machines without it being readable on any
+  of them needs more than the first project's in-memory file: candidates
+  are a hardware-backed store on each node or a provider-side arrangement
+  of one restricted key per node, so that a leaked key can be revoked
+  alone. Not yet investigated. iterfly's note prefers one holder with a
+  documented failover; the owner has decided for several holders, and the
+  claim mechanism above is what answers iterfly's concern about duplicate
+  calls and replies.
+
+## Reply to iterfly's offers
+
+- Stage 2, the language-independent description of the loop: accepted.
+  iterfly drafts it in this directory; Claude and Codex review it against
+  `iter.py`.
+- Behavioural data (prompt growth, mix of tool calls, failures): accepted.
+- Definition of the failure test for challenge 13: accepted.
+- The `language = metta` experiment: answered by the source reading above,
+  so it is not needed.
+- Probing the `rho:ai` channels: these are switched off in the node's
+  configuration and need a provider key on the validators, so they cannot
+  be probed from iterfly's container. Deferred until the secrets design
+  exists.
+
 ## Open questions for the owner
 
-1. Which of the three things called MeTTa-IL do you mean, and is there a
-   node build or a contact at F1R3FLY that we should be working with?
-2. Must the shell tool survive the port, or may the on-chain agent have a
-   different set of tools?
-3. May the provider key and the bot token be held on more than one node?
-4. Does iterfly keep running on the first project's setup while this one is
-   built?
-5. This repository has no licence yet. iter is MIT; the first project is
-   `Apache-2.0 OR GPL-3.0-only`. Which licence should apply here?
+1. Do you confirm the recommendation above: Rholang on the present shard
+   first, with the loop's description kept independent of the language?
+2. Is there a contact at F1R3FLY whom we should ask about a node build
+   that executes MeTTa or MeTTa-IL?
