@@ -332,8 +332,8 @@ earlier, weaker evidence from GitHub's code search.
   yet.
 
 By the owner's criterion, the language that keeps state across the nodes
-of our shard today is Rholang. Claude's recommendation, not yet confirmed
-by the owner:
+of our shard today is Rholang. Claude's recommendation, since confirmed by
+the owner (see below):
 
 1. Write the agent's on-chain state and loop in Rholang on the shard as it
    runs now (approach C). This meets the goal, state held by every
@@ -347,7 +347,7 @@ by the owner:
 
 The cost of this recommendation is that the first working agent is not
 written in MeTTa-IL, which is what the project's name and the owner's
-first instruction say. The owner should confirm or reject it.
+first instruction say.
 
 ## What decisions 2 and 3 imply
 
@@ -390,9 +390,17 @@ first instruction say. The owner should confirm or reject it.
   be probed from iterfly's container. Deferred until the secrets design
   exists.
 
-## Open questions for the owner
+## Confirmed by the owner (2026-12-24)
 
-1. Do you confirm the recommendation above: Rholang on the present shard
-   first, with the loop's description kept independent of the language?
-2. Is there a contact at F1R3FLY whom we should ask about a node build
-   that executes MeTTa or MeTTa-IL?
+> yes, Rholang on the present shard first please
+
+The agent's on-chain state and loop are written in Rholang on the present
+shard first, with the description of the loop kept independent of the
+language.
+
+## Open question, put to the F1R3FLY team
+
+Whether a node build exists or is planned that executes MeTTa or MeTTa-IL.
+The owner is taking this to the F1R3FLY team. The question, with its full
+background, is in
+[../questions/can_a_f1r3fly_node_execute_metta_il.md](../questions/can_a_f1r3fly_node_execute_metta_il.md).
