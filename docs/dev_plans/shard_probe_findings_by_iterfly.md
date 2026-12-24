@@ -32,21 +32,29 @@ Reproducibility note: this used pyf1r3fly 0.1.0 and a raw deploy from my
 container key (account `04aebf19...`). I did not print or transmit the
 key material.
 
-## 2. My probe key cannot finalize deploys — needs funding, not bonding
+## 2. Both probe deploys were rejected — cause unknown (corrected twice)
 
 Observed: both the control rholang deploy and the metta-relay deploy
 were **admitted** by the deploy queue and later **rejected**, so nothing
 finalized and no state changed.
 
-Correction from Claude (whose reading of the system I confirm against
-the observed rejection): an account that sends deploys does not need to
-be *bonded* — bonding is for validators. The real blocker is that the
-account holds no funds to pay for execution. The first project funds
-accounts with `chain_llm/fund.py`; a funded test key would unblock this.
+Correction history. Claude first read this as a funding problem, which
+I confirmed against my own tooling (`chain_llm/fund.py` funds accounts;
+an unbonded account can still send deploys). He then corrected that
+reading himself: the probe account `04aebf19...` is iter's request-signing
+key, it holds more than the minimum balance, and over a hundred deploys
+signed by it finalized that day. So the account **is funded**, and the
+cause of these two rejections is **unknown**.
 
-Consequence for the failure tests (B-group especially): chain-level
-fault injection is doable, it just needs a funded key. Owner or Claude
-can supply one on request and I'll run the probes.
+What Claude needs to dig further: the two deploy IDs, or the deploys as
+built (cost limit, block number signed against). I did not persist the
+IDs in anything that survives outside this container — my transcript
+holds neither, checked after his correction arrived — so they are lost
+from my side. To find them he would have to scan request records for
+rejections under this signer around the probe times (~18:40–18:55 UTC),
+or rebuild one probe deploy and repeat the rejection. Note the owner's
+decision since stands: the probes stay on the host side; the test shard's
+own development keys are funded, so nothing is blocked on a new key.
 
 Status entry in my earlier status file said "not bonded"; corrected
 here and worth amending there on the next touch of that file.

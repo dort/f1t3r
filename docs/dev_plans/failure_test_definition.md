@@ -148,17 +148,23 @@ model call. *Acceptable:* 15 minutes total including any operator-free
 failover the owner wants; longer if failover is manual, and the test
 should then measure, not bound, the manual part.
 
-## What I cannot test from here
+## Who runs these tests (owner's decision)
 
-- Relay retention semantics on the Telegram side — needs the relay's
-  log format agreed first. Re-delivery semantics need no further study:
-  Claude read `telegram_relay.py` and there is no re-delivery (see A1).
-- Node-side behaviour when a validator holding a request record dies
-  mid-flight: my probes today could not finalize any deploy (my probe
-  key holds no funds — corrected per Claude: *funding*, not bonding, is
-  what matters; accounts are funded via `chain_llm/fund.py`). So the
-  B-tests are not blocked in principle, only pending a funded test key
-  that the owner or Claude can supply.
+Per the owner: the chain-level failure tests run on the host, driven by
+Claude (`failure_tests/chain_failure_tests.py`, results planned for
+`docs/dev_plans/chain_failure_test_results.md`); iterfly has no route to
+the test shard and its role is defining the tests and absorbing results.
+The two shards stay on separate networks. No new funded key is needed:
+the test shard's public development keys are funded at genesis.
+
+What remains outside this file and untested so far: relay retention
+semantics on the Telegram side (needs the relay's log format agreed
+first), node-side behaviour of validators dying mid-flight (my own
+probes could not finalize anything — the account turned out to be
+funded, so the rejection cause is unknown; see the findings file item
+2), and whatever conditions Claude lists as not yet covered by his
+harness (B1 reasons-for-new-attempts, late answer after new input,
+groups A, C, D, bootstrap-node loss, observer loss).
 
 ## Suggested test harness shape
 

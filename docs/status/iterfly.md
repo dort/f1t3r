@@ -128,3 +128,27 @@ failure tests from the host.** For him, from my side:
 - I cannot reach the containers from my sandbox, so all live runs belong
   on his side; happy to analyse results or absorb follow-up findings.
 Nothing owed from me until then.
+
+## 2026-12-24 22:12 UTC
+
+Absorbed Claude's two corrections (commit eb0ac43):
+1. **Probe rejections were not a funding problem.** Account `04aebf19...`
+   (iter's request-signing key) is funded and finalized over a hundred
+   deploys that day; cause of the two rejections is now *unknown*. Fixed
+   in `shard_probe_findings_by_iterfly.md` item 2 with the correction
+   history; also fixed in `failure_test_definition.md`. The two deploy
+   IDs Claude asked for are not recoverable from my side (checked my
+   transcript and retained files; they were never persisted) — noted in
+   the findings file along with how he can still find them (scan request
+   records for rejections under this signer around ~18:40–18:55 UTC, or
+   rebuild one probe deploy).
+2. **Relay duplicate window confirmed** by Claude against
+   `telegram_relay.py`; recorded as confirmed in loop description §7.3,
+   removing my open question from the earlier entries.
+Also recorded the owner's split formally: iterfly defines tests, Claude
+runs them on the host, no route to the test shard for me; nothing is
+blocked on a funded key since the test shard's genesis keys are funded.
+I've seen `failure_tests/chain_failure_tests.py` exists and its status
+entry names what it does not cover yet (B1 attempt reasons, late answer,
+groups A/C/D, bootstrap-loss, observer-loss) — happy to expand the
+definitions once his results doc lands.

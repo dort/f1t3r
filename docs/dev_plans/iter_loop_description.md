@@ -320,7 +320,11 @@ an outgoing send must be recorded on chain and claimed before it is made.
   behaviour needs testing too. **Port rule:** persist each source update
   id and its disposition on the chain before confirming the processed
   prefix, and make intake idempotent by update id so the duplicate
-  window closes.
+  window closes. Confirmed (Claude, against `telegram_relay.py`, after
+  raising this question): the duplicate window is real — a relay that
+  stops after receiving a batch and before its next request gets that
+  batch again on restart, including messages already taken; everything
+  still buffered in its memory when it stops is lost.
 
 ## 8. Where I am unsure
 
