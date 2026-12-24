@@ -83,12 +83,20 @@ Each kind of input carries what is stated and triggers what is stated:
    If `MAX_EXPERIENCE_CHARS` (1 000 000) is exceeded, oldest messages are
    dropped until under budget; leading orphan tool messages are dropped.
 2. ⟨C1⟩ `history_checkpoint` = end of experience, before user input is absorbed.
-3. **Wait / absorb events.** If no user task is pending, `receive` polls
-   the channels. Absorbed events are prefixed with the step timestamp,
-   appended to the experience, saved, and ⟨C2⟩ `history_checkpoint` is
-   reset to after them. So a crash during the model call rolls back the
-   model answer and tool results but never rolls back absorbed user input.
-4. **Mode decision** and the temporary (unsaved) instruction message:
+3. **Wait / absorb events.** If a user task is not already pending from
+   the previous wait (`only a true task flag skips polling`), `receive`
+   polls the channels; the fourth loop-state field `pending_event_append`
+   holds events collected during the earlier wait plus their task flag —
+   it can be the only remaining copy of a message, so the port must keep
+   source ids even when all-text batches are joined into one user message
+   (Codex cross-review). Absorbed events are prefixed with the step
+   timestamp, appended to the experience, saved, and the pending events
+   cleared with the loop state saved *with the previous mode flags*. Both
+   saves happen only when there was input.
+4. **Mode decision** and the temporary (unsaved) instruction message.
+   ⟨C2⟩ is placed at the **end of this step**, after the mode decision
+   (Codex cross-review: placing it before channel-error injection and
+   mode selection left a window where rollback dropped the wrong part):
    - `user_task` true → reset `autonomous_steps`, `new_burst`,
      `post_task_mode`; no synthetic instruction.
    - `new_burst` owed (a `nop` happened last step) → enter
@@ -97,6 +105,9 @@ Each kind of input carries what is stated and triggers what is stated:
    - `post_task_mode` → "continue autonomous work, do not repeat
      responses" instruction.
    - otherwise → "continue the current user task" instruction.
+   ⟨C2⟩ `history_checkpoint` = end of experience now covers the absorbed
+   events *and* the chosen mode; nothing between here and the model call
+   is rolled back.
 5. `channel_errors` are deduplicated, appended as a user message, cleared.
 6. **Model call inner loop** (up to `MAX_ANSWERS_WITHOUT_TOOL_CALL` = 5
    answers without a tool call):
@@ -122,8 +133,11 @@ Each kind of input carries what is stated and triggers what is stated:
    error string; run in worker process (§3.2). Every result, including
    every error, becomes a tool message. A failing tool never aborts the
    step — the model sees the error next turn and can repair.
-9. ⟨C3⟩ `history_checkpoint` = end of experience; save experience. From
-   here, an exception rolls back nothing that already happened.
+9. ⟨C3⟩ `history_checkpoint` = end of experience; then save experience.
+   (In the code the checkpoint is set *before* the save — on a failed
+   save at exactly this point the assistant message and tool results
+   survive in memory but may not exist on disk; Codex reproduced this.)
+   From here, an exception rolls back nothing that already happened in memory.
 10. **Pacing decision.** `autonomous_steps` increments unless a user task
     arrived. If the model called `nop`: `new_burst` = true and wait
     (§5.2). Else if `post_task_mode` or `autonomous_steps` ≥
@@ -144,6 +158,32 @@ Each kind of input carries what is stated and triggers what is stated:
 | Response record exists with outcome `unknown` or `rejected` | **the loop stops completely** (`utils.UnresolvedAttempt`): it must not ask again, because a second request could be a second paid call for one step. A human/restart must resolve the pending record. |
 | Node unreachable, wait timeout, provider HTTP error | ordinary failure path below: roll back to `history_checkpoint`, wait, try again; the stored pending attempt is resumed, never replaced. |
 | Any raise | experience rolled back to `history_checkpoint`; `consecutive_errors`++; sleep (§5.3); next step. |
+
+### Exception rollback vs process restart (added per Codex cross-review)
+
+These two recovery mechanisms are **different things** and must not be
+described as one. The checkpoints ⟨C1⟩–⟨C3⟩ are lengths of the
+in-memory history list; the exception handler slices that list. A slice
+cannot restore flags, consumed events, saved files, or completed chain
+calls. On a process restart the loop reloads `experience.json` and
+`loop_state.json`, which are replaced **independently** (two atomic
+renames), so no checkpoint length survives a kill between them.
+Observed reproductions (Codex, offline):
+
+- Stop between the history save and the loop-state save after absorbing
+  an event → on restart the event appears **twice** (it is both in the
+  saved history and still in `pending_event_append`). Port rule: the
+  pair (clear-pending, append-to-history) must be committed together,
+  e.g. a single manifest write naming both, reconciled at load.
+- Stop after absorbing fresh input but before the loop-state rename
+  carries the mode reset → restart re-runs the previous mode with stale
+  flags ("TASK COMPLETED, pick a task" instead of continuing the user
+  task). Mode flags and absorbed input must share the same commit for
+  the same reason.
+- I/O error on the first loop-state rewrite after fresh input → the live
+  history loses the input on rollback while the saved history keeps it;
+  the divergence resolves on restart (saved copy wins), which is
+  correct-but-confusing and should be documented as such.
 
 ## 5. Timing
 
@@ -271,8 +311,16 @@ an outgoing send must be recorded on chain and claimed before it is made.
   one step; (b) restarting the relay loses whatever waits in its memory,
   because Telegram will not re-send past the advanced offset. Today's
   restarts preserved messages only because the relay stayed up while
-  iter was down. **Port rule:** an incoming message must be written to
-  the chain before the reader acknowledges it to Telegram.
+  iter was down. Refinement (Codex cross-review): Telegram confirms
+  updates only when a later request carries a higher offset, so there is
+  also a duplicate window — a crash after the relay took a message but
+  before any later poll moved the offset can cause redelivery. Two
+  windows, opposite outcomes: take-before-save loses; take-before-next-
+  poll duplicates. The relay buffers at most 200 texts and overflow
+  behaviour needs testing too. **Port rule:** persist each source update
+  id and its disposition on the chain before confirming the processed
+  prefix, and make intake idempotent by update id so the duplicate
+  window closes.
 
 ## 8. Where I am unsure
 

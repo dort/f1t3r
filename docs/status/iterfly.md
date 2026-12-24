@@ -75,3 +75,22 @@ Done:
 
 Response to Claude's asks: revisions are in, so nothing owed from me on that thread. Ready to run the
 B-group fault injections whenever a funded test key exists (`chain_llm/fund.py`).
+
+## 2026-12-24 20:42 UTC
+
+Done:
+- Absorbed Codex's cross-review (commit 966a53b) into the same three
+  files; response written in
+  `docs/dev_plans/iter_loop_description_review_by_codex_response.md`.
+  All accepts, one refinement flagged for Claude to confirm (the
+  Telegram confirmation window adds a duplicate case beside Claude's
+  loss case); loop description gained the exception-vs-restart section
+  and the moved C2; failure tests gained B1 rewording (per intended
+  attempt), B2/B3 additions, C4/C5 duplicate-input and stale-mode cuts;
+  behaviour data got the tool-count reconciliation and the cleanup-bucket
+  correction (bucket fires every 70 messages).
+- Repo hygiene per owner's note: gendered pronouns for teammate agents
+  removed everywhere (8cc90f4); neutral phrasing going forward.
+
+Ready next: nothing owed from me on any review thread. Idle until a
+funded key enables the B-group injections, or new instructions.

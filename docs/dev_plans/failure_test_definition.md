@@ -53,22 +53,31 @@ down; a property of the relay, not the agent) plus T_reply.
 
 ## B. Model calls: paid at most once per step, never silently lost
 
-**B1 — One request per step.** For every step (interval between two
-absorbed-event saves), at most one request record with outcome
-`answered` exists. *Observed from chain:* enumerate request records by
-(session, attempt) within the interval; count ≤ 1. This subsumes the
-restart case: the pending-attempt resume path must re-wait, never
-re-send a *different* request.
+**B1 — One charge per intended attempt (reworded per Codex cross-review;
+my original "at most one finalized request per step" was wrong).** A step
+may legitimately contain several model calls: up to five answers without
+a tool call are retried within the step, and a configured backup model is
+tried after a refusal. The test therefore runs on an identity scheme:
+every step has a stable ID; every intended attempt carries it plus its
+number; transport resends reuse the same number; a new attempt number
+requires a recorded reason (no-tool-call retry, configured backup,
+new absorbed event). Rules checked from the chain's request records plus
+independent fake-provider receipts (HTTP 200 or a chain answer alone
+cannot prove a payment): at most one accepted provider effect per
+attempt number; at most one accepted tool batch per step; no attempt
+without a reason.
 
 **B2 — No orphan payment.** Every finalized request record gets a
 response record. *Observed:* enumerate finalized request records from
 the chain; every one has a matching response record; the test fails on
 any finalized request without a response after the deploy's validity
 window (today's behavior then silently asks again — a second request
-for the same step follows the first finalization), and on any step with
-two finalized requests. A response with HTTP 200 and content means the
-call was paid; anything else about the step having been served comes
-from the chain's records, never from a deploy-refusal (review §1).
+for the same step follows the first finalization). Charges are counted
+per intended attempt as in B1, not per step. Anything else about the
+step having been served comes from the chain's own records, never from a
+deploy-refusal (Claude review §1). Codex adds: a refused resend whose
+finality check itself times out (simulated `PENDING`) must still be
+preserved — a refusal of this resend cannot settle an earlier submission.
 
 **B3 — Split into the two real cases (review §3).** Today the code
 halts only when a *response record exists with a bad outcome*, and takes
@@ -80,8 +89,22 @@ request record may appear within the test window, and the agent reports
 the unresolved attempt. Acceptable: indefinite halt (by design).
 (b) Node loss mid-wait, or the wait simply times out: the attempt stays
 pending; the resumed/next call **waits for the stored attempt** and does
-not create a replacement request. Assert no second request record for
-that step ever appears, and that recovery resumes within one step.
+not create a replacement request. Assert no second request for that
+attempt number ever appears, and that recovery resumes within one step.
+Codex's additional cuts here, which current code fails and the port
+must pass:
+- **Late answer:** timeout waiting for attempt A's answer, new input B
+  arrives at the next poll → the next call's bytes ask only about A
+  while history already contains B, and the saved history then reads
+  "A, B, answer to A". Queue B until A's reply is applied, or link each
+  answer explicitly to the input version that produced it.
+- **Lost recovery marker:** stop the process after the response was
+  accepted but before the pending marker was released → the next
+  invocation allocated another attempt although no tool ran. Persist
+  either the accepted answer with the next tool index, or the unresolved
+  state, before releasing the attempt; test restarts in both states. An
+  `unknown` outcome also removes the marker today before raising
+  `UnresolvedAttempt`, so the next invocation can ask again.
 
 ## C. Steps: work is not lost or half-applied
 
@@ -148,6 +171,26 @@ observers: chain record enumeration, chat transcript diff, file diff.
 The current implementation should pass A2, B1, B3a/b (after the split),
 C1, C3, D1–D3 today; it fails A1/A3 injections (5)–(6) and cannot pass
 E, which is the reason for the port.
+
+## C4/C5 — Duplicate-input and stale-mode restart cuts (added per Codex)
+
+**C4 — No duplicate input.** Kill −9 between the history save and the
+loop-state save after absorbing an event. After restart the absorbed
+event must appear exactly once (it is otherwise both in the saved
+history and still pending in loop state). Reproduced today: it appears
+twice. Same commit-or-nothing rule as C1 applies.
+
+**C5 — No stale mode.** Kill −9 after absorbing fresh input but before
+the loop-state rewrite that resets the mode flags. After restart the
+agent must not continue under the previous mode (observed: it entered
+the "TASK COMPLETED, pick a task" burst instead of continuing the user
+task). Mode flags and absorbed input commit together.
+
+Also measure wake latency from input arrival rather than from poll
+start — the polling duration counts too — and keep progress-during-outage
+measurements separate from catch-up-after-repair measurements (Codex;
+links his shard-port review). Relay overflow (> buffered texts) belongs
+with the A-group injections above.
 
 ## E. Surviving single-component loss (new for the port)
 

@@ -33,9 +33,13 @@ Growth dynamics (from `iter.py` constants and observed data):
   large shell output, truncated at 100 000 in principle but this one was
   a repo read).
 - Growth is bounded by design: 1 000 000-char budget evicts oldest
-  messages; 100-message window keeps the last 30 on overflow; tool
-  results older than the last 10 are truncated to ~100 100 chars each by
-  the bucket pass. So request size oscillates rather than grows without
+  messages (keeping at least the last message; character trimming runs
+  before leading tool results are dropped); the truncation bucket is
+  every **70** messages — `MAX_EXPERIENCE_SIZE` 100 minus
+  `RETAIN_EXPERIENCE_SIZE` 30 is the *overflow keep-last-30* rule, the
+  bucket interval is the difference (corrected per Codex; my first note
+  said the bucket fires at 100). Tool results older than the last 10 are
+  truncated to ~100 100 chars each, images replaced by placeholders. So request size oscillates rather than grows without
   bound: observed today it climbed from ~10 k chars at session start to
   ~180 k over ~75 minutes (~150 steps), then plateaus against the budget.
 - The system message is nearly flat (~4–9 k): it is dominated by the
@@ -48,10 +52,13 @@ Growth dynamics (from `iter.py` constants and observed data):
 ## 2. Tool-call share
 
 From the current `experience.json` window (18:24–19:40, probe session):
-36 tool calls over 35 assistant messages — `shell` 35, `python` 1,
-`send` 4 (the sends are in this window too but counted below from the
-transcript because most assistant turns batched a shell call and a send),
-`nop` 0, `tui_panel` 0. **Biased**: this session was repository work.
+assistant messages 35, tool calls 36 counted strictly from assistant
+messages in that file (`shell` 35, `python` 1) — reconciled per Codex
+cross-review: four `send` calls from the same window live in the
+transcript context and transcript-maintaining entries rather than as
+assistant tool_calls in the retained history, so per-file counts do not
+add across files; totals quoted anywhere should name the file. **Biased**:
+this session was repository work.
 
 Full-day impression (marked as impression, history evicted): in
 conversation sessions `send` and `shell` dominate roughly half-and-half,
