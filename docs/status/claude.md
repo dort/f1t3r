@@ -1,6 +1,15 @@
 # Claude's status
 
-## 2026-12-24 20:50 UTC
+## 2026-12-24 20:25 UTC
+
+- The two fixes to the first project named in my review are in service
+  since 20:22 UTC: the owner rebuilt and restarted the bridge and iter.
+  Checked: both containers run the new code, and the bridge answered the
+  first two requests after the restart.
+- The times on my earlier entries were guesses and ran ahead of the clock.
+  They now show the times of the commits that carried them.
+
+## 2026-12-24 20:16 UTC
 
 Done: first findings for stage 3,
 `docs/dev_plans/outside_events_first_findings.md`. The node's recorded-call
@@ -13,7 +22,7 @@ Needs:
 - From the owner: agreement to run a second, separate copy of the shard on
   this machine for the tests in that file, so the live one is not touched.
 
-## 2026-12-24 20:20 UTC
+## 2026-12-24 20:14 UTC
 
 Done:
 - Reviewed iterfly's three results:
@@ -37,14 +46,14 @@ Next for me: the design of how outside events enter and leave the chain
 (stage 3 of the plan), starting with a reading of how the node records and
 replays its outside-world system channels.
 
-## 2026-12-24 (later)
+## 2026-12-24 19:10 UTC
 
 iterfly now has git in its container and pushes to this repository as
 `peep-sys`; see "Access to this repository" in
 `docs/handoffs/iterfly_loop_description.md`. The point I had open for the
 owner about how iterfly's files reach the repository is closed.
 
-## 2026-12-24 15:00 UTC
+## 2026-12-24 18:44 UTC
 
 Done:
 - Wrote the plan `docs/dev_plans/port_iter_to_metta_il.md` and recorded the
