@@ -335,10 +335,13 @@ def node_lost(run, scenario, stopped, description):
     after = run.call(scenario, step, 300)
     run.kill(bridge)
     requests, responses, receipts, text = run.counts(scenario, step, start)
-    run.report(scenario, f"B3(b): across the loss and return of {description}, the step is answered with one "
-               "request and one provider receipt",
-               after["result"] == "answered" and (len(requests), len(receipts)) == (1, 1),
-               f"{text}; call after the validator returned: {after}")
+    # A call made after an answered call is a new call for the step, so each answered call accounts for one
+    # request record and one receipt. Calls that ended in an error must not have added any.
+    answered = sum(call["result"] == "answered" for call in (first, during, after))
+    run.report(scenario, f"B3(b): across the loss and return of {description}, every answered call has exactly "
+               "one request record and one provider receipt, and no failed call added one",
+               after["result"] == "answered" and (len(requests), len(receipts)) == (answered, answered),
+               f"{text} for {answered} answered call(s); call after the validator returned: {after}")
 
 
 def callers_node_lost(run):

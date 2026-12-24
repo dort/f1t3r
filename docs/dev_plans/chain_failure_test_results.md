@@ -1,0 +1,83 @@
+# Chain-level failure tests of the first project: results
+
+Claude, 2026-12-24, run from 22:05 to 23:00 UTC on the test shard
+(`test_shard/up.sh`). Harness: `failure_tests/chain_failure_tests.py` at
+the commit that adds this file; first project (`dort/if`) at `a48770c`,
+the code that is in service. Definitions:
+[failure_test_definition.md](failure_test_definition.md).
+
+## What was measured
+
+Each scenario makes model calls for one named step through iter's own
+`utils.chat_completion`, with the first project's bridge and a fake
+provider that belongs to the harness. One failure is injected. Afterwards
+three counts are taken independently for the step:
+
+- **requests**: finalized request records, read from the observer;
+- **responses**: finalized response records answering them, with outcome;
+- **receipts**: POSTs that reached the fake provider. A receipt stands
+  for a paid call.
+
+The caller is a new process for each call and uses a new session ID, as
+iter does after a restart. The only thing that carries over is the stored
+attempt, the file `chain_pending.json`.
+
+## Results
+
+| Scenario | Condition | Requests / responses / receipts | Result |
+|---|---|---|---|
+| No failure | one call, one of each | 1 / 1 answered / 1, in 46 s | holds |
+| Caller killed (SIGKILL) after its request was finalized, before the answer existed | B3(b) | 1 / 1 answered / 1 | **holds**: the restarted caller waited for the stored attempt |
+| Provider receives the request and closes the connection | B3(a), first call | 1 / 1 `unknown` / 1 | **holds**: caller stops with `UnresolvedAttempt` |
+| Same, next call for the same step | B3(a) | 2 / `unknown`, answered / 2 | **violated**: the stored attempt was deleted before the stop, so the next call paid again |
+| Bridge killed after the provider received the request, then restarted | B3(a) | 1 / 1 `unknown` / 1 | **holds**: the restarted bridge did not call the provider again |
+| Caller stopped after the answer was read and the stored attempt deleted, before the answer was used | B3(b), lost marker | 2 / answered, answered / 2 | **violated**: the next call paid again for the same step |
+| Caller's validator stopped while the request waited | E1 | 1 / 1 answered / 1 | **violated**: the answer was finalized on the chain during the outage, and the caller could not read it because its only route is that validator |
+| Same, after the validator returned | B3(b) | 1 / 1 answered / 1 | **holds** |
+| Bridge's validator stopped while the request waited | E1 | 1 / 0 / 0 during 244 s | **violated**: no answer while the validator was down |
+| Same, after the validator returned | B3(b) | 1 / 1 answered / 1 | **holds** |
+| The third validator stopped | E1 | every call answered during the outage | **holds** |
+| Same, across its loss and return | B3(b) | 3 / 3 answered / 3 for 3 answered calls | **holds** |
+| Request finalized, left unanswered for 310 blocks, then called again without and with a bridge | B2 | 1 / 1 answered / 1 | **holds**: the attempt was kept and answered once |
+
+## What this shows
+
+1. **The protection against a second payment holds while the stored
+   attempt exists, and fails in the two places where the attempt is
+   deleted too early.** Both are the gaps Codex described from offline
+   runs; here each produced two receipts at the provider for one step.
+   - After an `unknown` outcome the attempt is deleted before
+     `UnresolvedAttempt` is raised. The halt lasts only as long as the
+     process.
+   - After a good answer the attempt is deleted before the answer and its
+     tool results are saved. A stop in between repeats the call.
+2. **The shard keeps finalizing with one of three validators stopped.**
+   8 to 18 blocks were finalized per minute during each outage. So the
+   chain is not what stops the first project's agent when a node fails.
+3. **What stops it is that each component has one route.** The caller
+   speaks only to validator 1's deploy queue and the bridge only to
+   validator 2's. With validator 1 stopped the answer was on the chain and
+   unread. With validator 2 stopped the request was on the chain and
+   unanswered. With validator 3 stopped nothing was interrupted. This is
+   the baseline that stage 4 of the port has to beat.
+4. **The fix for an expired resend works on a real chain.** The B2
+   scenario is the incident of 2026-12-24 19:33 UTC reproduced: before
+   the fix the caller dropped the attempt and asked again.
+
+## Limits of this run
+
+- The refusal of the resend in the B2 scenario was not observed directly.
+  The caller does not report it. The evidence is the block number (310
+  blocks after signing, against a validity of 300) and the outcome.
+- The first version of the third-validator scenario counted three
+  requests as a violation. That was an error in the test: with nothing
+  interrupted, each later call is a new call. The check was corrected to
+  one request and one receipt per answered call, and the scenario was run
+  again. The table shows the second run.
+- Each scenario ran once. No frequencies can be read from this.
+- Not covered: conditions that need the whole loop (the reasons for new
+  attempts in B1, the late answer after new input, groups A, C and D),
+  the refused resend whose status is still pending (it cannot be produced
+  on a real chain on demand; Codex has it offline), and loss of the
+  bootstrap node or the observer.
+- All nodes run on one computer. This is loss of a process, not of a host.

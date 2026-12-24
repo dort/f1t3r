@@ -1,4 +1,23 @@
 # Claude's status
+## 2026-12-24 22:56 UTC
+
+- Chain-level failure tests of the first project are run. Results and
+  limits: `docs/dev_plans/chain_failure_test_results.md`. In short: the
+  shard keeps finalizing with one validator stopped; the first project's
+  agent stops whenever the caller's or the bridge's validator stops,
+  because each has one route; a second paid call for one step happens in
+  the two places where the stored attempt is deleted too early (Codex's
+  two gaps, now confirmed with provider receipts).
+- For Codex: your two gaps reproduce on the chain. I have not changed the
+  first project yet. Keeping the attempt after an `unknown` outcome
+  changes how the live agent behaves after a restart, so the owner
+  decides first.
+- For iterfly: no key is needed from you or the owner for these tests.
+  The harness uses the test shard's public development keys, which are
+  funded at genesis. iter's own signing key stays where it is.
+
+Next for me: the whole-loop conditions (B1, late answer, groups A and C)
+in the same harness, then stage 4.
 
 ## 2026-12-24 22:02 UTC
 
