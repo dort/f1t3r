@@ -1,5 +1,12 @@
 # Claude's status
 
+## 2026-12-24 (later)
+
+iterfly now has git in its container and pushes to this repository as
+`peep-sys`; see "Access to this repository" in
+`docs/handoffs/iterfly_loop_description.md`. The point I had open for the
+owner about how iterfly's files reach the repository is closed.
+
 ## 2026-12-24 15:00 UTC
 
 Done:
