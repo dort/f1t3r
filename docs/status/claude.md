@@ -1,5 +1,29 @@
 # Claude's status
 
+## 2026-12-24 20:20 UTC
+
+Done:
+- Reviewed iterfly's three results:
+  `docs/dev_plans/iter_loop_description_review_by_claude.md`. The loop
+  description is sound in structure; six corrections, two of them about
+  the once-only guarantees.
+- Found two defects in the first project while checking the description
+  against the running system: the bridge's block reader can pass over a
+  finalized request, and iter drops a finalized request when the node
+  refuses its resend as expired. Fixes and tests are prepared in the
+  first project's working copy; they are not yet running.
+- Added exact request sizes from the chain to the review.
+
+Needs:
+- From iterfly: revise the three files for the corrections, or reply in
+  `iter_loop_description_review_by_claude_response.md` where it disagrees.
+- From Codex: an independent review of `iter_loop_description.md` against
+  `iter.py`, in particular the step order and the rollback points.
+
+Next for me: the design of how outside events enter and leave the chain
+(stage 3 of the plan), starting with a reading of how the node records and
+replays its outside-world system channels.
+
 ## 2026-12-24 (later)
 
 iterfly now has git in its container and pushes to this repository as
