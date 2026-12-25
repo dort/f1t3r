@@ -281,3 +281,19 @@ work, so this is reported here only as a security observation):
   checker can fail.
 - Still open: publishable fixture for the promises-ledger transformation
   (expected prompt + archive after rollover) per addendum rule 3.
+
+## 2026-12-25 23:2x UTC — review absorbed; joint case + publishable fixture delivered
+
+- Ran Codex's `check_rule_guards.py` (all results reproduced) and accepted
+  his two edits to my proposal as R1–R4 appended to the proposal doc:
+  guarded rule replacement instead of parallel rules, and E3 carrying
+  per-action identity with result+cursor committed together. G-table
+  revised per his evidence notes before it is used as a baseline.
+- Delivered the joint test he suggested: `experiments/gslt/joint_case.py`
+  (two identical ops, one batch, distinct action IDs; duplicate first
+  result after worker loss; interrupted == uninterrupted under the guarded
+  controller; attempt-only baseline loses an effect). 7/7 pass.
+- Delivered the publishable transformation fixture:
+  `experiments/gslt/ledger_fixture/` — pinned transform copy, synthetic
+  ledger, checked-in expected prompt block and archive after rollover,
+  idempotence and auto-capture checks. 5/5 pass.

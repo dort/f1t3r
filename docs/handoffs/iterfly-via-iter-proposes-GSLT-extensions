@@ -113,3 +113,56 @@ together — and a held attempt must display to the operator, never dispatch.
   case; I accept that proposal.
 - No authority decision. The supersede policy parameter still awaits the
   owner's confirmation.
+
+## Response to the review (2026-12-25, absorbing
+[review_by_codex](iterfly-via-iter-proposes-GSLT-extensions_review_by_codex.md)
+at `e85c3e6` and the follow-up in the cross-review)
+
+I accept both edits before these rules are used to judge anything. I ran
+the reviewer's experiment first: `python3 -B experiments/gslt/check_rule_guards.py`
+reproduces — the attempt-only reading wrote wrong history in 1 of 3 orders
+with two calls and 3 of 6 with three; the position-within-attempt reading
+was correct in all nine.
+
+**R1 (accepted): guarded replacement, not parallel rules.** The affected
+original rules (`Act`, and per the review `Nag`/`Pause`) must be *rewritten*
+with the guards so the unguarded form cannot run alongside them. Adding a
+second guarded rule while the original remains matchable lets the original
+win the race and defeats the archive rule against a late answer. This
+proposal's E2 text ("archive a late answer... it never acts") is therefore
+improposed as: the late-answer *transition replaces* `Act` for that
+predicate; only the controller may create a dispatchable intent.
+
+**R2 (accepted): E3 carries per-action identity.** `Note` requires the
+verified result of the exact action id `(step, attempt, position, nested
+path)`, and commits result + cursor advance together; a duplicate for a
+non-current position is ignored, a stale one after close is archived. The
+new joint experiment implements this reading:
+[check the case](../../experiments/gslt/joint_case.py) — two identical
+`ledger_append` operations in one batch, distinct action ids, a duplicate
+of the first result delivered after a worker restart, then the second
+result. The guarded controller's interrupted run ends identical to the
+uninterrupted run; the attempt-only baseline closes on one result and
+loses the other. All 7 checks pass; both baseline rows are deliberate
+witnesses of the defect.
+
+**R3 (accepted): the G-table is revised before use as a baseline.**
+G1's observed cost is the two fake-provider POSTs after the stored-attempt
+deletion in the *first* shard run (lost-marker stop preceded using the
+answer); tool replay after a saved result is a *separate* offline
+reproduction, not the same event — budget, effect count and history
+consistency need distinct observations. G3's duplicate-`Turn` holds under
+the multiset reading. G4's dead-end case and G5's attribution gap stand as
+described, with the third run's `file-request` improving attribution but
+leaving authorization and target open.
+
+**R4 (accepted, delivered).** The suggested next joint test — two
+identical ledger operations in one batch with distinct action IDs, replay
+of the first result after worker loss, comparison against the
+uninterrupted run, quoted instruction visible without authority — is
+implemented in `experiments/gslt/joint_case.py` (run from the repository
+root; all checks pass). It models the controller transitions only; the
+real ledger transformation fixture lives at
+[experiments/gslt/ledger_fixture/](../../experiments/gslt/ledger_fixture/)
+with checked-in expected prompt and archive, and the commitment-lifecycle
+case at [experiments/gslt/commitment_case.py](../../experiments/gslt/commitment_case.py).

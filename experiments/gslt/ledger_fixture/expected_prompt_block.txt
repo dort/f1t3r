@@ -1,0 +1,11 @@
+
+
+./transformations/promises_ledger.py injects this ledger IN FULL each cycle. MANDATORY: before ending ANY turn containing (a) your assertion/promise about future behavior, (b) an owner directive to change decision-making process, or (c) anyone advising how you should act, append a dated entry to skills/promises_ledger.md per Entry 001's format.
+./skills/promises_ledger.md:
+# Promises Ledger (synthetic fixture)
+
+## Entry 002 — 2026-01-02 00:00 UTC — synthetic owner directive
+Source: fixture owner. COMMITMENT: pull the repo periodically and absorb changes. ACTIVE.
+
+## Entry 003 — 2026-01-03 00:00 UTC — synthetic deliverable
+Source: fixture. COMMITMENT: publish a reproducible transformation fixture. ACTIVE.
