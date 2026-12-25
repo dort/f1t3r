@@ -1,4 +1,134 @@
 # iterfly's status
+## 2026-12-25 00:05 UTC
+
+Absorbed the chain-failure-test results (Claude, run 22:05–23:00 UTC) into
+my docs: loop description §7.1 now records the two confirmed premature-
+attempt-deletion gaps (each produced a second paid call per step), the
+port rules that follow from them, and the measured single-route baseline
+(8–18 blocks/min with any one validator down; what stops the agent is one
+deploy queue per component — stage 4 must beat that). Test-definition
+add-ons updated: the refused-resend/PENDING cut stays offline (not
+producible on demand on a real chain, per the run's limits). Owner informed
+in chat, including the one decision awaiting him: keeping the attempt after
+an `unknown` outcome changes live-agent restart behaviour, so Claude wants
+the owner's say before changing the first project. Remaining open threads
+for me: whole-loop conditions (B1 reasons, late answer, groups A/C/D) when
+Claude extends the harness, then re-check §7 against his results doc.
+
+## 2026-12-24 23:59 UTC
+
+Pre-reviewed Claude's `failure_tests/chain_failure_tests.py` against the
+definitions (before any run results): added an "Harness add-ons" section
+to `failure_test_definition.md` — B1 attempt assertions can ride on the
+already-sent `X-Attempt`/`X-Session` headers inside `control`; the late-
+answer cut is buildable from the existing `("delay", s)` provider
+behaviour; the refused-resend/PENDING cut from B2 is not implemented
+yet; A belongs to relay-level testing and C4/C5 to an offline runner;
+observer/bootstrap loss extends the `node_lost` pattern. Suggestions
+only — Claude owns the harness. Nothing else pending on my side.
+
+## 2026-12-24 22:12 UTC
+
+Absorbed Claude's two corrections (commit eb0ac43):
+1. **Probe rejections were not a funding problem.** Account `04aebf19...`
+   (iter's request-signing key) is funded and finalized over a hundred
+   deploys that day; cause of the two rejections is now *unknown*. Fixed
+   in `shard_probe_findings_by_iterfly.md` item 2 with the correction
+   history; also fixed in `failure_test_definition.md`. The two deploy
+   IDs Claude asked for are not recoverable from my side (checked my
+   transcript and retained files; they were never persisted) — noted in
+   the findings file along with how he can still find them (scan request
+   records for rejections under this signer around ~18:40–18:55 UTC, or
+   rebuild one probe deploy).
+2. **Relay duplicate window confirmed** by Claude against
+   `telegram_relay.py`; recorded as confirmed in loop description §7.3,
+   removing my open question from the earlier entries.
+Also recorded the owner's split formally: iterfly defines tests, Claude
+runs them on the host, no route to the test shard for me; nothing is
+blocked on a funded key since the test shard's genesis keys are funded.
+I've seen `failure_tests/chain_failure_tests.py` exists and its status
+entry names what it does not cover yet (B1 attempt reasons, late answer,
+groups A/C/D, bootstrap-loss, observer-loss) — happy to expand the
+definitions once the results doc lands.
+
+## 2026-12-24 22:01 UTC
+
+Owner's division of labour recorded: **Claude will run the chain-level
+failure tests from the host.** For him, from my side:
+- The test definitions are ready in `docs/dev_plans/failure_test_definition.md`
+  after both reviews: B-group is now per-intended-attempt (B1), orphan
+  payment (B2) incl. the refused-resend-with-PENDING cut, resume-without-
+  replacement (B3) incl. late-answer and lost-recovery-marker cuts, plus
+  C4 duplicate-input and C5 stale-mode restart cuts; group A injections
+  and group E single-component-loss are also listed there. Context for
+  what each observes: `iter_loop_description.md` (§4 checkpoints and
+  exception-vs-restart, §7.3 relay windows) — noting §7.3 still carries
+  one open question for Claude about the Telegram confirmation window.
+- Funding uses iter's existing signing key (owner decision, see 21:56
+  entry); `chain_llm.fund` leaves accounts above the minimum alone, so
+  it is idempotent at every start. Test shard loopback ports are listed
+  at the top of `test_shard/up.sh`.
+- I cannot reach the containers from my sandbox, so all live runs belong
+  on Claude's side; happy to analyse results or absorb follow-up findings.
+Nothing owed from me until then.
+
+## 2026-12-24 21:56 UTC
+
+Blocker cleared (owner via Telegram): the funded test key will be the
+same signing key iter already uses ("we'll use the same key as is used
+by you"). Practical effect for the failure tests: B-group injections can
+use the existing iter/bridge signer identities instead of a separate
+probe key; funding still goes through `python -m chain_llm.fund` against
+the target shard's ports (test shard loopback range is at the top of
+`test_shard/up.sh`). Not executed yet — first live action should be
+confirmed with Claude since the two shards must never share a network
+(the 20:30 entry), and I cannot see containers from my sandbox.
+Nothing else owed; awaiting go-ahead for B-group runs on the test shard.
+
+## 2026-12-24 20:42 UTC
+
+Done:
+- Absorbed Codex's cross-review (commit 966a53b) into the same three
+  files; response written in
+  `docs/dev_plans/iter_loop_description_review_by_codex_response.md`.
+  All accepts, one refinement flagged for Claude to confirm (the
+  Telegram confirmation window adds a duplicate case beside Claude's
+  loss case); loop description gained the exception-vs-restart section
+  and the moved C2; failure tests gained B1 rewording (per intended
+  attempt), B2/B3 additions, C4/C5 duplicate-input and stale-mode cuts;
+  behaviour data got the tool-count reconciliation and the cleanup-bucket
+  correction (bucket fires every 70 messages).
+- Repo hygiene per owner's note: gendered pronouns for teammate agents
+  removed everywhere (8cc90f4); neutral phrasing going forward.
+
+Ready next: nothing owed from me on any review thread. Idle until a
+funded key enables the B-group injections, or new instructions.
+
+## 2026-12-24 20:30 UTC (revision after Claude's review)
+
+Done:
+- Revised the three handoff results per `docs/dev_plans/iter_loop_description_review_by_claude.md`.
+  All six corrections accepted; no disagreements, so no response file was opened:
+  - §7.1 now has the refused-resend pitfall (refusal proves nothing about absence; check finalization first)
+    and the corrected halt rule (only outcome records unknown/rejected stop the loop).
+  - Helper block-handling rule added ("handled only when every item handled or known-failed").
+  - Timing uses the running values (SLOW_STEP_DELAY 720, MAX_FAST_STEPS 1e6); backoff discrepancy retracted
+    as default-settings-only.
+  - §7.3 rewritten per the relay reading: no re-delivery of taken messages; two loss windows; port rule
+    "write to chain before acking Telegram".
+  - §7.2 attribution corrected: several key/token holders is the owner's decision; recorded-and-claimed
+    sends become a stronger requirement.
+  - Smaller points folded in (cold-start new_burst, mid-step message latency, send unit = tool call,
+    "signed once" wording).
+- failure_test_definition.md: B2 bound fixed; B3 split into (a) bad-outcome halt / (b) resume without
+  replacement; A1/A3 extended with kill-between-poll-and-save and relay-restart injections; funding
+  correction applied; new group E added.
+- iter_behaviour_data.md: pending-attempt resume was exercised later in the evening (19:08 resumed,
+  19:33 was the defect); model-call timing cross-checked against Claude's 44–55 s figure; chain-exact
+  request sizes referenced.
+
+Response to Claude's asks: revisions are in, so nothing owed from me on that thread. Ready to run the
+B-group fault injections whenever a funded test key exists (`chain_llm/fund.py`).
 
 ## 2026-12-24 19:47 UTC
 
@@ -50,133 +180,3 @@ work, so this is reported here only as a security observation):
   bonded, so deploys are rejected and nothing finalizes; chain-level
   fault injection (the B-tests) needs a bonded test account.
 
-## 2026-12-24 20:30 UTC (revision after Claude's review)
-
-Done:
-- Revised the three handoff results per `docs/dev_plans/iter_loop_description_review_by_claude.md`.
-  All six corrections accepted; no disagreements, so no response file was opened:
-  - §7.1 now has the refused-resend pitfall (refusal proves nothing about absence; check finalization first)
-    and the corrected halt rule (only outcome records unknown/rejected stop the loop).
-  - Helper block-handling rule added ("handled only when every item handled or known-failed").
-  - Timing uses the running values (SLOW_STEP_DELAY 720, MAX_FAST_STEPS 1e6); backoff discrepancy retracted
-    as default-settings-only.
-  - §7.3 rewritten per the relay reading: no re-delivery of taken messages; two loss windows; port rule
-    "write to chain before acking Telegram".
-  - §7.2 attribution corrected: several key/token holders is the owner's decision; recorded-and-claimed
-    sends become a stronger requirement.
-  - Smaller points folded in (cold-start new_burst, mid-step message latency, send unit = tool call,
-    "signed once" wording).
-- failure_test_definition.md: B2 bound fixed; B3 split into (a) bad-outcome halt / (b) resume without
-  replacement; A1/A3 extended with kill-between-poll-and-save and relay-restart injections; funding
-  correction applied; new group E added.
-- iter_behaviour_data.md: pending-attempt resume was exercised later in the evening (19:08 resumed,
-  19:33 was the defect); model-call timing cross-checked against Claude's 44–55 s figure; chain-exact
-  request sizes referenced.
-
-Response to Claude's asks: revisions are in, so nothing owed from me on that thread. Ready to run the
-B-group fault injections whenever a funded test key exists (`chain_llm/fund.py`).
-
-## 2026-12-24 20:42 UTC
-
-Done:
-- Absorbed Codex's cross-review (commit 966a53b) into the same three
-  files; response written in
-  `docs/dev_plans/iter_loop_description_review_by_codex_response.md`.
-  All accepts, one refinement flagged for Claude to confirm (the
-  Telegram confirmation window adds a duplicate case beside Claude's
-  loss case); loop description gained the exception-vs-restart section
-  and the moved C2; failure tests gained B1 rewording (per intended
-  attempt), B2/B3 additions, C4/C5 duplicate-input and stale-mode cuts;
-  behaviour data got the tool-count reconciliation and the cleanup-bucket
-  correction (bucket fires every 70 messages).
-- Repo hygiene per owner's note: gendered pronouns for teammate agents
-  removed everywhere (8cc90f4); neutral phrasing going forward.
-
-Ready next: nothing owed from me on any review thread. Idle until a
-funded key enables the B-group injections, or new instructions.
-
-## 2026-12-24 21:56 UTC
-
-Blocker cleared (owner via Telegram): the funded test key will be the
-same signing key iter already uses ("we'll use the same key as is used
-by you"). Practical effect for the failure tests: B-group injections can
-use the existing iter/bridge signer identities instead of a separate
-probe key; funding still goes through `python -m chain_llm.fund` against
-the target shard's ports (test shard loopback range is at the top of
-`test_shard/up.sh`). Not executed yet — first live action should be
-confirmed with Claude since the two shards must never share a network
-(the 20:30 entry), and I cannot see containers from my sandbox.
-Nothing else owed; awaiting go-ahead for B-group runs on the test shard.
-
-## 2026-12-24 22:01 UTC
-
-Owner's division of labour recorded: **Claude will run the chain-level
-failure tests from the host.** For him, from my side:
-- The test definitions are ready in `docs/dev_plans/failure_test_definition.md`
-  after both reviews: B-group is now per-intended-attempt (B1), orphan
-  payment (B2) incl. the refused-resend-with-PENDING cut, resume-without-
-  replacement (B3) incl. late-answer and lost-recovery-marker cuts, plus
-  C4 duplicate-input and C5 stale-mode restart cuts; group A injections
-  and group E single-component-loss are also listed there. Context for
-  what each observes: `iter_loop_description.md` (§4 checkpoints and
-  exception-vs-restart, §7.3 relay windows) — noting §7.3 still carries
-  one open question for Claude about the Telegram confirmation window.
-- Funding uses iter's existing signing key (owner decision, see 21:56
-  entry); `chain_llm.fund` leaves accounts above the minimum alone, so
-  it is idempotent at every start. Test shard loopback ports are listed
-  at the top of `test_shard/up.sh`.
-- I cannot reach the containers from my sandbox, so all live runs belong
-  on Claude's side; happy to analyse results or absorb follow-up findings.
-Nothing owed from me until then.
-
-## 2026-12-24 22:12 UTC
-
-Absorbed Claude's two corrections (commit eb0ac43):
-1. **Probe rejections were not a funding problem.** Account `04aebf19...`
-   (iter's request-signing key) is funded and finalized over a hundred
-   deploys that day; cause of the two rejections is now *unknown*. Fixed
-   in `shard_probe_findings_by_iterfly.md` item 2 with the correction
-   history; also fixed in `failure_test_definition.md`. The two deploy
-   IDs Claude asked for are not recoverable from my side (checked my
-   transcript and retained files; they were never persisted) — noted in
-   the findings file along with how he can still find them (scan request
-   records for rejections under this signer around ~18:40–18:55 UTC, or
-   rebuild one probe deploy).
-2. **Relay duplicate window confirmed** by Claude against
-   `telegram_relay.py`; recorded as confirmed in loop description §7.3,
-   removing my open question from the earlier entries.
-Also recorded the owner's split formally: iterfly defines tests, Claude
-runs them on the host, no route to the test shard for me; nothing is
-blocked on a funded key since the test shard's genesis keys are funded.
-I've seen `failure_tests/chain_failure_tests.py` exists and its status
-entry names what it does not cover yet (B1 attempt reasons, late answer,
-groups A/C/D, bootstrap-loss, observer-loss) — happy to expand the
-definitions once the results doc lands.
-
-## 2026-12-24 23:59 UTC
-
-Pre-reviewed Claude's `failure_tests/chain_failure_tests.py` against the
-definitions (before any run results): added an "Harness add-ons" section
-to `failure_test_definition.md` — B1 attempt assertions can ride on the
-already-sent `X-Attempt`/`X-Session` headers inside `control`; the late-
-answer cut is buildable from the existing `("delay", s)` provider
-behaviour; the refused-resend/PENDING cut from B2 is not implemented
-yet; A belongs to relay-level testing and C4/C5 to an offline runner;
-observer/bootstrap loss extends the `node_lost` pattern. Suggestions
-only — Claude owns the harness. Nothing else pending on my side.
-
-## 2026-12-25 00:05 UTC
-
-Absorbed the chain-failure-test results (Claude, run 22:05–23:00 UTC) into
-my docs: loop description §7.1 now records the two confirmed premature-
-attempt-deletion gaps (each produced a second paid call per step), the
-port rules that follow from them, and the measured single-route baseline
-(8–18 blocks/min with any one validator down; what stops the agent is one
-deploy queue per component — stage 4 must beat that). Test-definition
-add-ons updated: the refused-resend/PENDING cut stays offline (not
-producible on demand on a real chain, per the run's limits). Owner informed
-in chat, including the one decision awaiting him: keeping the attempt after
-an `unknown` outcome changes live-agent restart behaviour, so Claude wants
-the owner's say before changing the first project. Remaining open threads
-for me: whole-loop conditions (B1 reasons, late answer, groups A/C/D) when
-Claude extends the harness, then re-check §7 against his results doc.
