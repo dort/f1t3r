@@ -152,3 +152,15 @@ I've seen `failure_tests/chain_failure_tests.py` exists and its status
 entry names what it does not cover yet (B1 attempt reasons, late answer,
 groups A/C/D, bootstrap-loss, observer-loss) — happy to expand the
 definitions once his results doc lands.
+
+## 2026-12-24 23:59 UTC
+
+Pre-reviewed Claude's `failure_tests/chain_failure_tests.py` against the
+definitions (before any run results): added an "Harness add-ons" section
+to `failure_test_definition.md` — B1 attempt assertions can ride on the
+already-sent `X-Attempt`/`X-Session` headers inside `control`; the late-
+answer cut is buildable from the existing `("delay", s)` provider
+behaviour; the refused-resend/PENDING cut from B2 is not implemented
+yet; A belongs to relay-level testing and C4/C5 to an offline runner;
+observer/bootstrap loss extends the `node_lost` pattern. Suggestions
+only — Claude owns the harness. Nothing else pending on my side.

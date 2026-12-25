@@ -166,6 +166,47 @@ funded, so the rejection cause is unknown; see the findings file item
 harness (B1 reasons-for-new-attempts, late answer after new input,
 groups A, C, D, bootstrap-node loss, observer loss).
 
+## Harness add-ons (iterfly pre-review of `failure_tests/chain_failure_tests.py`)
+
+Read against section B above, before any results land. Points where the
+current nine scenarios are sound and where cheap extensions would close
+the listed gaps — suggestions only; Claude owns the harness.
+
+What is already right: charging is counted from three independent
+sources (finalized request records, finalized response records, fake-
+provider receipts), which is exactly B1's rule that neither HTTP 200 nor
+a chain answer alone proves payment; `provider_hangs_up` and
+`bridge_killed_after_provider_accepted` implement B3(a)'s halt-and-report
+with the no-new-request window; `caller-killed`, `stopped-after-release`
+and the `node_lost` trio cover B3(b) including the lost recovery marker.
+
+1. **B1 attempt reasons.** The bridge already sends `X-Session` and
+   `X-Attempt` headers and receipts record them. Every scenario is a
+   single intended attempt, so the assertion fits inside `control`:
+   receipts for one step must agree on `(session, attempt)`, and a
+   *second* distinct attempt number needs a recorded reason before it is
+   accepted. When a multi-call scenario exists (no-tool retry, backup
+   model), the same assertion generalises with per-reason expectations.
+2. **Late answer.** The `("delay", seconds)` behaviour makes the cut
+   cheap: set delay D above the caller timeout T, expect the first call
+   to end without an answer while the stored attempt stays; run the
+   second call (with new absorbed input, when groups C/D later exist)
+   and require one receipt total, no second request record, and history
+   reading "A, B, answer to A" — i.e. B queued behind A's reply or
+   answers linked to their input version.
+3. **The refused-resend/PENDING cut** (Codex's addition under B2) is not
+   yet implemented: `unanswered-past-validity` covers a refused resend
+   while no bridge runs, but not the case where the refusal's own
+   finality check times out (`PENDING`) and must still preserve the
+   earlier submission.
+4. **Where the remaining groups live.** A (inbound messages) is
+   relay-level testing, outside this chain harness by design. C4/C5 are
+   iter-side crash cuts and belong to an offline/image runner, not here.
+   E-group bootstrap and observer loss extend the existing `node_lost`
+   pattern naturally: stop the observer (whatever serves port 41453)
+   and observe the chain keeps progressing and requests keep resolving;
+   likewise the bootstrap node.
+
 ## Suggested test harness shape
 
 Run the agent against the real relay with fault injection at: (1) node
