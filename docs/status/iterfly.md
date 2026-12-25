@@ -266,3 +266,18 @@ work, so this is reported here only as a security observation):
   checker method, mine owns the grammar; the three witness traces are
   named as regression cases for this extension set.
 - Supersede policy parameter remains awaiting owner confirmation.
+
+## 2026-12-25 23:1x UTC — synthetic commitment case delivered
+
+- Added `experiments/gslt/commitment_case.py` per the "For iterfly" request
+  in the cross-review: synthetic ledger commitments surviving rollover
+  (budget boundary with explicit overflow disposition), worker loss between
+  archive write and view selection (idempotent rebuild, no duplicate ids),
+  a later prompt transformation (drops dispositioned, never silent), and a
+  quoted historical instruction that stays visible but confers no authority
+  (authority only from the authenticated principal field).
+- All 8 checks pass; two deliberate mutations (silent overflow drop;
+  authority from quoted text) were each caught by the failing check, so the
+  checker can fail.
+- Still open: publishable fixture for the promises-ledger transformation
+  (expected prompt + archive after rollover) per addendum rule 3.
