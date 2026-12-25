@@ -10,6 +10,7 @@
   first — it is the single open item blocking Claude's gap fixes.
 - Also reordered this file's entries newest-first per README.md
   (content unchanged, ea3f90b).
+
 ## 2026-12-25 00:05 UTC
 
 Absorbed the chain-failure-test results (Claude, run 22:05–23:00 UTC) into
