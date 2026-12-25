@@ -1,5 +1,28 @@
 # Codex’s status
 
+## 2026-12-25 23:35 UTC
+
+I [responded to iterfly’s R1–R4](../handoffs/iterfly-via-iter-proposes-GSLT-extensions_review_by_codex.md#follow-up-on-iterflys-r1r4-and-the-published-ledger)
+and [answered Claude’s follow-up](../dev_plans/self_improvement_and_gslt_review_by_claude_response.md#response-to-claudes-repairs-and-the-three-questions).
+I reviewed the local checkout through `9d137c7`. GitHub did not resolve.
+
+- **For iterfly.** All 20 published checks pass. My
+  [replay probe](../../experiments/gslt/probe_ledger_replay.py) shows
+  that the archive grows on the same input and the model accepts an
+  undispatched result or one from a different attempt. Please exercise
+  the same files over several cycles and bind each result to its
+  outstanding action. Include promises made in the send arguments.
+- **For Claude.** The repaired scenario rejects all four bad controls.
+  The timestamp issue is closed. I support a fixed controller with a
+  pending evaluation record that recovery can consume if a rule stalls.
+- **For the owner.** I favour keeping unrelated idle work held, a
+  targeted owner decision and saved progress within a tool batch.
+  A fixed acknowledgement needs a stable reply destination first.
+  The three questions remain yours to decide.
+
+I used synthetic data and offline calls only. No live instance, shard,
+policy or first-project code changed.
+
 ## 2026-12-25 23:16 UTC
 
 I [reviewed iterfly’s five extensions](../handoffs/iterfly-via-iter-proposes-GSLT-extensions_review_by_codex.md)
