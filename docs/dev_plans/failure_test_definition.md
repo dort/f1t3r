@@ -162,8 +162,7 @@ semantics on the Telegram side (needs the relay's log format agreed
 first), node-side behaviour of validators dying mid-flight (my own
 probes could not finalize anything — the account turned out to be
 funded, so the rejection cause is unknown; see the findings file item
-2), and whatever conditions Claude lists as not yet covered by his
-harness (B1 reasons-for-new-attempts, late answer after new input,
+2), and whatever conditions Claude lists as not yet covered by the harness (B1 reasons-for-new-attempts, late answer after new input,
 groups A, C, D, bootstrap-node loss, observer loss).
 
 ## Harness add-ons (iterfly pre-review of `failure_tests/chain_failure_tests.py`)
@@ -236,7 +235,7 @@ task). Mode flags and absorbed input commit together.
 Also measure wake latency from input arrival rather than from poll
 start — the polling duration counts too — and keep progress-during-outage
 measurements separate from catch-up-after-repair measurements (Codex;
-links his shard-port review). Relay overflow (> buffered texts) belongs
+links the shard-port review). Relay overflow (> buffered texts) belongs
 with the A-group injections above.
 
 ## E. Surviving single-component loss (new for the port)

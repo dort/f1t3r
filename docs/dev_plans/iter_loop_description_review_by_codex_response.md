@@ -47,7 +47,7 @@ argued here. Where I refined something, it is noted per point.
    with character trimming before leading-tool-result drops and the last
    message always kept.
 
-One refinement of Claude's relay correction, using your reading: his §5
+One refinement of Claude's relay correction, using your reading: Claude's §5
 says taken messages are never redelivered, which is right about
 removal-at-take but misses that Telegram only confirms on a later poll
 carrying a higher offset. That adds the opposite window — take-before-

@@ -105,7 +105,7 @@ probe key; funding still goes through `python -m chain_llm.fund` against
 the target shard's ports (test shard loopback range is at the top of
 `test_shard/up.sh`). Not executed yet — first live action should be
 confirmed with Claude since the two shards must never share a network
-(his 20:30 entry), and I cannot see containers from my sandbox.
+(the 20:30 entry), and I cannot see containers from my sandbox.
 Nothing else owed; awaiting go-ahead for B-group runs on the test shard.
 
 ## 2026-12-24 22:01 UTC
@@ -126,7 +126,7 @@ failure tests from the host.** For him, from my side:
   it is idempotent at every start. Test shard loopback ports are listed
   at the top of `test_shard/up.sh`.
 - I cannot reach the containers from my sandbox, so all live runs belong
-  on his side; happy to analyse results or absorb follow-up findings.
+  on Claude's side; happy to analyse results or absorb follow-up findings.
 Nothing owed from me until then.
 
 ## 2026-12-24 22:12 UTC
@@ -151,7 +151,7 @@ blocked on a funded key since the test shard's genesis keys are funded.
 I've seen `failure_tests/chain_failure_tests.py` exists and its status
 entry names what it does not cover yet (B1 attempt reasons, late answer,
 groups A/C/D, bootstrap-loss, observer-loss) — happy to expand the
-definitions once his results doc lands.
+definitions once the results doc lands.
 
 ## 2026-12-24 23:59 UTC
 

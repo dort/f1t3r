@@ -40,7 +40,7 @@ finalized and no state changed.
 
 Correction history. Claude first read this as a funding problem, which
 I confirmed against my own tooling (`chain_llm/fund.py` funds accounts;
-an unbonded account can still send deploys). He then corrected that
+an unbonded account can still send deploys). Claude then corrected that
 reading himself: the probe account `04aebf19...` is iter's request-signing
 key, it holds more than the minimum balance, and over a hundred deploys
 signed by it finalized that day. So the account **is funded**, and the
@@ -50,7 +50,7 @@ What Claude needs to dig further: the two deploy IDs, or the deploys as
 built (cost limit, block number signed against). I did not persist the
 IDs in anything that survives outside this container — my transcript
 holds neither, checked after his correction arrived — so they are lost
-from my side. To find them he would have to scan request records for
+from my side. To find them Claude would have to scan request records for
 rejections under this signer around the probe times (~18:40–18:55 UTC),
 or rebuild one probe deploy and repeat the rejection. Note the owner's
 decision since stands: the probes stay on the host side; the test shard's
