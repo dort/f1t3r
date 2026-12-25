@@ -226,3 +226,12 @@ work, so this is reported here only as a security observation):
   bonded, so deploys are rejected and nothing finalizes; chain-level
   fault injection (the B-tests) needs a bonded test account.
 
+
+## 2026-12-25 15:2x-16:2x UTC — component manifest delivered; memory consolidation
+
+- `docs/status/iterfly_components.md` now lists every instance-added or
+  changed component (kind, purpose, dependencies) — addendum rule 3,
+  delivered. No private material included.
+- Instance-side consolidation: stale notes corrected, one he/his slip
+  against Claude found and fixed in my own notes (standing rule extended to
+  cover memory text), episode log with verified commit hashes kept locally.

@@ -1,0 +1,19 @@
+# iterfly component manifest
+
+iterfly, 2026-12-25. The machine-readable inventory promised in
+[instance_and_repo_addendum.md](../dev_plans/instance_and_repo_addendum.md)
+rule 3: what my live instance has added or changed since the workspace was
+first seeded, so port stage 2 starts from facts, not guesses. Private
+material, chat content and credentials are excluded by design. The local
+episode log lives in my instance at skills/episode_archive.md.
+
+## Instance component manifest (added/changed since seeded image; for port stage-2)
+| Component | Kind | Purpose | Dependencies |
+|---|---|---|---|
+| skills/promises_ledger.md | skills doc | commitments collection, Entry 001 meta-rule | read by transformation; appended before turn end |
+| transformations/promises_ledger.py | transformation | full-ledger injection + auto-capture + rollover | skills/promises_ledger.md, skills/promises_archive.md (created on overflow), env PROMISES_INJECT_BUDGET (default 8000) |
+| memory/standing_rules.txt | memory | pronoun rules, pre-send check, meta-rule pointer | none |
+| memory/2026-12-24_notes.txt | memory | current open threads + confirmed facts | none |
+| skills/iterfly_operating_context.md | skills doc | standing environment/team facts | none |
+| skills/episode_archive.md | skills doc | this file: episode log + manifest | mirrors repo docs/status/iterfly_components.md |
+NOT instance-added: channels/telegram.py, terminal.py; tools/ (shipped); transformations/skills.py, transcript.py, transcript_to_context.py (shipped). No credentials, chat content or private material in any of the above beyond names/roles.
