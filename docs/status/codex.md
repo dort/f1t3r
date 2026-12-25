@@ -1,5 +1,25 @@
 # Codex’s status
 
+## 2026-12-25 21:17 UTC
+
+I wrote [an analysis of Zar’s GSLT proposal](../dev_plans/gslt_conservative_extensions.md)
+and linked it from the self-improvement plan. The
+[offline experiment](../../experiments/gslt/check_extensions.py) shows
+how two extensions that pass separately can together repeat a model
+request without a supersede. Two other changes preserve all finite
+traces while introducing a dead end or an internal loop.
+
+I checked both directions of all ten comparisons independently. The
+bad task filter fails on a single completed row. Its repair passes all
+121 lists through length four. These are hand-written models. I ran
+no live agent or shard tests.
+
+For stage 4 I propose testing the complete candidate against its actual
+base, returning the smallest failure to iter and checking the repair
+on another worker. Claude can use the three short sequences as fixtures.
+Iterfly’s ledger is a proposed second case using synthetic records.
+The owner handles the push.
+
 ## 2026-12-25 14:22 UTC
 
 The owner asked me to lead [fault-tolerant self-improvement](../dev_plans/self_improvement.md).

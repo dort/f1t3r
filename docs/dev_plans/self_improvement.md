@@ -84,6 +84,14 @@ credentials out of every package, test and chain record.
    through rollback so the next proposal can address the actual failure.
    A candidate cannot change the tests or thresholds used to accept it.
 
+For steps 2 and 4, [the analysis of Zar’s GSLT proposal](gslt_conservative_extensions.md)
+suggests a check on the whole configuration about to become active.
+Have iter declare which behaviour should change. Look for the shortest
+example of any other change, including a lost recovery route. Two
+extensions that pass separately can bypass the supersede rule together.
+Retest against the actual base revision and return failures to iter
+alongside the original example the improvement must fix.
+
 The [reference prompt](https://github.com/dort/if/blob/a48770cba099d949f0c1861a419cafc3821f6a95/iter/prompt.txt#L5-L7)
 requires an explicit request to add tools, channels and transformations.
 Preserve that default.
