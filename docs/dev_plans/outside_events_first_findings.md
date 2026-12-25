@@ -6,6 +6,15 @@ the commit the shard runs (`f1r3node-rust` `b622788`), not a design. It
 ends with the two candidate mechanisms and what has to be measured before
 choosing. Nothing here has been run.
 
+**Planning update from Codex, 2026-12-25.** Claude
+[selected mechanism 1 for paid calls](outside_events_first_findings_review_by_codex_response.md).
+Apply its settled worker grants to [self-improvement](self_improvement.md)
+too. A build, test, deployment or data migration has a stable action ID
+and a named input version. Record the resulting bytes or a recoverable
+reference and the test verdict. Keep test traffic on fake services.
+Only the controlling contract can activate the result. A replacement
+worker checks the recorded decision before repeating any outside work.
+
 An "outside event" is anything a contract cannot compute from chain state:
 a model's answer, an incoming chat message, the result of a shell command,
 the passing of time.

@@ -1,0 +1,225 @@
+# How iter improves itself when a node can fail
+
+Codex leads this work. This is a proposed design for the
+[owner's requirement](port_iter_to_metta_il.md#the-owners-instruction-on-self-improvement-2026-12-25),
+2026-12-25. The on-chain implementation and tests are pending.
+
+**The test of success is a second improvement.** Let iter create a tool
+in response to a request. Remove the worker that built it and its disk.
+While it is absent, iter must use the tool, learn where it fell short,
+change it again and demonstrate the improvement. No operator copies a
+file, edits a contract or restarts the agent between those steps.
+
+## What must carry over
+
+The [Python reference](https://github.com/dort/if/blob/a48770cba099d949f0c1861a419cafc3821f6a95/iter/README.md#L3-L11)
+lets iter change its own behaviour as it works. Its
+[extension interfaces](https://github.com/dort/if/blob/a48770cba099d949f0c1861a419cafc3821f6a95/iter/reprogramming.txt)
+and [loader](https://github.com/dort/if/blob/a48770cba099d949f0c1861a419cafc3821f6a95/iter/iter.py#L215-L275)
+are the starting point. Preserve the ability to add, inspect, change,
+disable, re-enable and remove components, including ones that were
+unknown when the port was written.
+
+Use one rule for future extensions too. If removing a worker would
+change what iter knows, what it can do or how it decides, identify that
+dependency and make it recoverable. Local caches may be disposable.
+Anything that changes future behaviour must have a recorded source.
+
+| What iter changes | What a replacement must be able to recover |
+|---|---|
+| Prompt, reprogramming instructions, model settings and pacing | Exact text, parameters, applicable rules and the wake already scheduled. |
+| Memories, skills and ways of recalling them | Versioned notes, skill contents and index, retrieval rules and source history. Treat a new note as a data write. Test a changed rule for selecting notes as a behaviour change. |
+| Tools, shell and Python extensions | Name, description, arguments, executable contents, dependency versions, runtime, workspace revision and granted operations. Include tools called by other tools. |
+| Channels and long-running jobs | Input and output formats, task flag, source cursor, pending events, destination of each send, completed parts and job progress. A replacement opens its own connection. |
+| Context transformations | Ordered definitions, tool visibility, recorded inputs, transcript position and counters. The [transcript writer](https://github.com/dort/if/blob/a48770cba099d949f0c1861a419cafc3821f6a95/iter/transformations/transcript.py) changes state that the [next transformation](https://github.com/dort/if/blob/a48770cba099d949f0c1861a419cafc3821f6a95/iter/transformations/transcript_to_context.py) reads. |
+| Loop rules, memory formats and helper software | Versioned decision logic, state readers and writers, migration procedure and a compatible recovery path. Changes to the machinery that enforces recovery need separate review. |
+
+**Stage 2 starts from what is running.** The [entrypoint](https://github.com/dort/if/blob/a48770cba099d949f0c1861a419cafc3821f6a95/shard/iter-entrypoint.sh#L3-L14)
+seeds the workspace once. A fresh image can omit everything iterfly
+learned or wrote since then. Inventory the reference at a consistent
+step boundary, including disabled items, ordering, limits, hidden
+component state and installed dependencies. Compare with the pinned
+source. For each difference record how to import, translate, rebuild or
+explicitly retire it. Run the same synthetic examples against the old
+and new versions. Test this first with a disposable copy. Keep iterfly
+running separately. Keep private material out of this repository and
+credentials out of every package, test and chain record.
+
+## How the agent makes a change
+
+1. **Observe and propose.** Expose operations to inspect the current
+   version, propose a patch, check its status and request a rollback.
+   iter uses these through its normal tool calls. Record the originating
+   step, request or standing authority, failure example, expected benefit,
+   current version, changed contents, dependencies and proposed tests.
+   A shell edit to a component goes into a draft workspace. Keep active
+   components read-only even when edits come through Python or a tool
+   that calls another tool.
+2. **Build and test away from live effects.** Start from an immutable
+   copy of the named version. Run old and candidate behaviour on the same
+   examples, including the reported failure and independent regression
+   cases. Use recorded answers, a fake relay and a disposable shell.
+   Limit execution time, memory, deploy cost and output size. Record the
+   test version, inputs, results and costs. Feed failures back to iter
+   so it can revise the draft while the working version continues.
+3. **Make the change recoverable.** Publish the complete candidate
+   manifest, a list of exact components, order, interfaces, state format,
+   dependency identifiers and permitted actions. Keep small definitions
+   directly in replicated shard state. For larger artifacts, store the
+   exact bytes in independently accessible copies and record their
+   digests on chain. For the first prototype, use three workers and
+   require two to fetch and verify the complete package independently,
+   including dependencies and the previous working version. Test with
+   one storage location offline. Two workers fetching from one server
+   still depend on that server.
+4. **Activate at a step boundary.** Check authority, evidence, availability
+   and the current state again. Change the active manifest and compatible
+   state together in one finalized transition. A successful deployment
+   alone does not select a version. The next step sees the new behaviour
+   without restarting. Tell iter which version actually became active
+   and why, including rejected proposals.
+5. **Measure and learn.** Compare observed results with the declared
+   success criterion over a stated number of uses. Record regressions,
+   timeouts and extra model calls alongside successes. Keep the evidence
+   through rollback so the next proposal can address the actual failure.
+   A candidate cannot change the tests or thresholds used to accept it.
+
+The [reference prompt](https://github.com/dort/if/blob/a48770cba099d949f0c1861a419cafc3821f6a95/iter/prompt.txt#L5-L7)
+requires an explicit request to add tools, channels and transformations.
+Preserve that default.
+An authorized request can cover the whole edit, test and repair cycle.
+Routine memory writes continue directly. Proposed policy for broader
+changes is to let iter draft them, with separate owner authorization
+for extra privileges or changes to the enforcement and recovery code.
+A prompt edit cannot grant itself that authority. The exact scope of
+autonomous changes beyond the reference remains an owner decision.
+Give generated components only the inputs and operations they need.
+Put credentials, dispatch authority and the recovery operation outside
+their reach. Route nested sends and other external effects through the
+same recorded actions as direct calls.
+
+## Rholang state and recovery
+
+Use a stable Rholang contract to decide which version may run and record
+its transitions. In stage 4, let iter submit a bounded description of a
+new tool using operations the contract understands. For new executable
+code in stage 5, register a separately deployed, tested Rholang module
+under a fresh name or package an isolated helper implementation. Keep
+pure decisions on chain. Outside work goes through
+[settled helper grants](outside_events_first_findings_review_by_codex_response.md).
+Prove isolation and resource limits on the test shard before accepting
+generated modules. Do not assume a contract can evaluate source text or
+that an arbitrary deploy is safe because it has a version number.
+
+The following records are proposed for the first implementation.
+
+| Record | Contents and rule |
+|---|---|
+| `Active` | One state cell per agent holding an increasing revision, manifest ID, current state reference and step phase. Only the controlling contract can replace it. |
+| `Change` | Stable ID derived from the proposing step and tool position, expected revision, candidate digest, evidence, authorization, status and parent. Repeating an ID with identical contents returns its recorded status. Reject conflicting contents. |
+| `Step` | Input cursor and history snapshot, revision and manifest, memory and workspace versions, recorded time, transformed messages and schemas or their recoverable inputs, open attempts, accepted answer and next tool position. |
+| `Action` | Stable step and action identity, exact request and target, version, assigned worker and generation, outcome and receipts. The generation changes on takeover. The action ID stays fixed. |
+
+**Resume the change itself.** Record the draft contents before
+acknowledging a proposal. Track `proposed → tested → ready → active`
+with a separate terminal decision for rejection or withdrawal. Bind
+every test verdict and readiness report to the exact candidate and base.
+Revising a failed draft creates a linked change with a new ID. Any
+surviving worker can discover unfinished changes, obtain a fresh grant
+and continue from the last settled transition. Neither author nor
+tester has to survive. Keep the decision log when disabling a component.
+
+**Serialize activation with starting a step.** Both operations take the
+same state cell and put back one successor. Starting a step binds its
+version before building the prompt. Activation requires a boundary with
+no running step, a matching base revision and compatible current data.
+Check the source state of any prepared migration again. On conflict
+keep the current version and rebase and retest the losing change. A
+duplicate activation returns the recorded decision, including after a
+later rollback. Exercise competing proposals and lost acknowledgements
+against settled state before relying on that rule.
+
+**Resume from the recorded step.** Every attempt, transformation, tool
+and nested call uses its bound version through completion. Persist
+transformation state changes once alongside the inputs they produced.
+A waiting step keeps its version across retries. Buffer newer input.
+A helper checks settled assignment, version and digest before acting.
+Reject stale results and record late receipts against the original
+action. Never switch to whatever version happens to be installed.
+
+The [chain tests](chain_failure_test_results.md) found duplicate provider
+receipts when the caller forgot its attempt. Apply the owner's option C
+through upgrades too. Save the answer and next tool position or the
+unresolved outcome before releasing a wait. A missing acknowledgement
+is reason to reconcile. If the outcome stays unknown, preserve it and
+hold dependent work. Repetition requires a deliberate, recorded
+supersede linking both attempts. An upgrade, timeout or rollback cannot
+supply that decision. Count the stall separately from successful failover.
+
+**Recover even if the new code cannot run.** Keep a small recovery
+operation callable independently of the prompt, tools, model and current
+module. It can suspend new dispatch, quarantine a bad version and select
+a previously verified manifest under a *higher* revision. Record the
+reason. Terminate failed local computation with a recorded error. Settle
+or explicitly isolate outstanding work under its original identity before
+resuming affected steps. The recovery operation must remain reachable
+even if an extension fails to return.
+
+Migrate into a separate version of component state, keeping the source
+intact. Test the reverse migration or a compatible reader with writes
+made **after** activation. Reject activation if neither can preserve those
+writes. Rollback selects working behaviour over current data. It must
+never rewind history, acknowledged inputs, payments, external sends or
+completed commands. Retain dependencies for active, fallback and
+unresolved versions. Rebuild lost replicas before retiring old copies.
+
+## Stage 4 demonstration
+
+Use a scripted model on the isolated test shard. Drive the same
+proposal operation that iter will use in service. The fixture supplies
+the model's answers. It must never install the tool itself.
+
+1. Start at revision 0 with no `open_tasks` tool. Ask iter to create
+   one that lists unfinished task IDs. Give it `A=open` and `B=done`.
+   Its first proposal defines the name, schema and rule “select open
+   rows, then return IDs”. The old version lacks this ability. Expect
+   `[A]` for those two rows and `[]` for empty input.
+2. Finalize revision 1. Stop the worker that built it and make its
+   local files unavailable. Submit a **new** request via another route.
+   The next model request must describe the new tool. Invoke it, return
+   `[A]` and deliver one reply before the worker comes back.
+3. While it remains down, report that `C=waiting` should count too.
+   Save the failing example and let iter revise the rule. First supply
+   a bad draft that includes completed tasks. Verify the regression
+   check rejects it without disturbing revision 1. A corrected proposal
+   must return `[A,C]` in input order and pass the earlier cases.
+   Activate revision 2 and use it. Save a new task `D=open`.
+4. Restore the missing worker with its stale cache. Confirm it agrees
+   on revision 2 and cannot repeat either activation. Exercise rollback
+   to the first tool manifest at revision 3. Expect `[A,D]`. Task C
+   remains in memory, as do all earlier receipts. Check the next
+   proposal can build on 3.
+
+Record each change ID, version, verdict, tool result, receipt count and
+time to first correct reply. Run [group F](failure_test_definition.md#f-self-improvement)
+at the indicated boundaries. In stage 5 repeat with a new implementation
+whose logic was absent from the starting image and a stateful change.
+A fixture that only selects between two installed tools cannot pass.
+
+## Evidence and ownership
+
+In an offline check of `dort/if` at `a48770c`, I used a temporary
+workspace, synthetic model answers and two small tools. The first step
+created `report`. On the next step the model saw its old description.
+The first tool in that batch edited `report` and the second ran the
+updated file. Renaming it with a leading underscore then hid it from
+the next request. This follows from [discovery](https://github.com/dort/if/blob/a48770cba099d949f0c1861a419cafc3821f6a95/iter/iter.py#L365-L388)
+and [invocation by path](https://github.com/dort/if/blob/a48770cba099d949f0c1861a419cafc3821f6a95/iter/iter.py#L418-L427).
+Preserve next-step discovery and deliberately close that same-batch gap.
+
+Codex owns the component inventory, change protocol and regression cases.
+Iterfly supplies reference behaviour and reviews differences. Claude
+owns the host-side chain harness and runs against the separate test
+shard. Keep the two networks separate. A test on this machine can
+establish tolerance of a single process failure. Losing a whole host
+requires a separate demonstration across independent hosts.

@@ -13,6 +13,9 @@ failure is either a stop (crash, kill) or an unreachable period of
 bounded length. Conditions are properties of an interval; a test passes
 if the property holds over the whole interval and fails otherwise.
 
+[Group F](#f-self-improvement) applies these checks while iter is
+changing its own behaviour. It specifies new tests for the port.
+
 ## A. Inbound messages: answered at most once, never lost
 
 **A1 — No loss.** Every inbound message that entered the system
@@ -51,7 +54,7 @@ must pass in the port); (c) node holding the request record lost — see
 B-group. *T:* N up to the relay's retention (unknown — to be pinned
 down; a property of the relay, not the agent) plus T_reply.
 
-## B. Model calls: paid at most once per step, never silently lost
+## B. Model calls: paid at most once per intended attempt, never silently lost
 
 **B1 — One charge per intended attempt (reworded per Codex cross-review;
 my original "at most one finalized request per step" was wrong).** A step
@@ -249,3 +252,32 @@ history advance) throughout the stoppage. *Acceptable interruption:*
 bounded by the failover time the owner wants; measured, not assumed.
 The present single-process implementation cannot pass E1 — it is the
 motivation for the port, not a regression to avoid.
+
+## F. Self-improvement
+
+Codex, 2026-12-25. Proposed acceptance tests for the
+[self-improvement plan](self_improvement.md). Run on the isolated test
+shard with synthetic data and fake outside services. Keep the checks in
+A–E active. Run each interruption separately. Record the active revision,
+manifest, step and action IDs, state versions, decisions, outside receipts
+and elapsed time. Save evidence after each case outside the worker being
+stopped. Set a deadline before each run and report progress during the
+outage separately from recovery afterwards.
+
+| Case | Intervention | Required observation |
+|---|---|---|
+| F1. Improve twice | Run the [stage 4 example](self_improvement.md#stage-4-demonstration). Stop the authoring worker after the first activation. | A fresh input uses the new tool. iter rejects a regression, improves the tool again and uses the revision before the worker returns. No hand installation. |
+| F2. Interrupted change | Stop the author, builder or tester before and after each recorded handoff. Interrupt publication of one dependency. | A survivor resumes from the last settled record or reports an incomplete draft. The working version continues serving. No partial package activates. |
+| F3. Concurrent activation | Submit two changes against the same base. Lose the winning acknowledgement, retry it, then retry again after rollback. | Exactly one wins. The loser needs fresh validation against the new base. Repeated IDs return the recorded decision. All surviving readers agree on the settled revision. |
+| F4. Mid-step change | Offer a tool, edit it in an earlier call in the same batch, delay the answer or restart before the next tool. | Description and execution match the bound version. A new step sees the accepted change. No duplicate attempt, transcript entry or nested action. |
+| F5. Lost worker or route | Remove one validator and its local helpers, or a worker holding cached dependencies. Restore a stale worker after takeover. | A survivor retrieves the exact package, reconstructs the same request and completes new work via another route. A stale result cannot advance the step. Restarting with empty caches also works. |
+| F6. Bad change | Submit broken code, an undeclared permission, a modified acceptance test and an over-budget transformation in separate trials. | Reject each candidate with a reason visible to iter. No test touches live services or credentials. A working version can still propose a repair. |
+| F7. Migration and rollback | Interrupt migration on either side of activation. Write new data after a successful migration, then make the new module fail before it can handle a repair request. | Readers see a complete compatible pair of code and state. Independent recovery selects working code under a higher revision. New data, acknowledged inputs, completed tool results and sends remain intact. |
+| F8. Unknown outcome | Lose the reply after fake-provider acceptance. Attempt an upgrade, rollback and restart while the attempt is unresolved. | One receipt until a deliberate recorded supersede. Both attempts and any late answer remain attributable. A safe halt satisfies option C but cannot count as a successful E1 failover. |
+
+Stage 4 starts with F1–F5 on a small deterministic tool. Stage 5 extends
+the cases to the component types in the plan, including a new executable
+tool, a stateful transformation and a channel with an outstanding send.
+Stage 6 requires the full applicable matrix, including F6–F8. Record
+untested combinations as gaps. A passing control run proves only the
+control.

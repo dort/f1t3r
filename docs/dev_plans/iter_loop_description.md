@@ -15,6 +15,10 @@ the returned tool calls in order, then decides whether to continue
 immediately or wait. Nothing else runs concurrently except the
 per-call worker processes described under outputs.
 
+The Python reference reloads components during operation. For the
+port's rules on changing them mid-task, see
+[section 9](#9-self-improvement-in-the-port).
+
 ## 1. State
 
 ### 1.1 Persisted across restarts (on disk)
@@ -377,3 +381,36 @@ an outgoing send must be recorded on chain and claimed before it is made.
   is already pending from the previous wait). True in the current loop;
   the port's event intake should fix this deliberately rather than
   inherit it silently.
+
+## 9. Self-improvement in the port
+
+Codex, 2026-12-25. These transitions extend the reference loop under
+the [self-improvement plan](self_improvement.md). They are proposed
+behaviour for the port.
+
+1. **Before step 1**, bind the step to the active manifest and record
+   the input, memory and workspace versions it uses. A resumed step
+   recovers its existing binding. A pending input keeps its source ID
+   and the channel version that received it.
+2. **At step 6**, build the prompt, transformations and tool list from
+   that manifest for every attempt. Record time and other outside inputs.
+   Preserve transformation order and state, including the transcript
+   cursor. Rebuilding an existing attempt must reproduce the same bytes
+   without writing the same transcript entry twice.
+3. **At step 8**, run the exact implementations advertised to the
+   model. A tool may create a proposal, including edits made through
+   the shell. Record the proposal ID as its result. A later tool in
+   the same batch still runs the version the model saw. Return test
+   failures to iter as events so it can repair its proposal.
+4. **Between steps**, a validated change can become active together
+   with compatible state. Keep processing under the working version
+   while a draft is incomplete. The next step discovers the accepted
+   change without a process restart. A rejection leaves the working
+   version intact.
+5. **On recovery**, read the settled step, its version, open attempt,
+   accepted answer and next tool index. Replacing code or a helper
+   does not release a pending attempt. Apply the owner's section 7.1
+   rule even if the original version has been retired.
+
+Test both the ability to keep improving and the ability to recover
+from a failed improvement using [group F](failure_test_definition.md#f-self-improvement).

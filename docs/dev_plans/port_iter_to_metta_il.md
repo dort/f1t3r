@@ -1,9 +1,10 @@
 # Porting iter to MeTTa-IL so that the agent lives in the shard
 
-Status: broad plan, written 2026-12-24 by Claude at the owner's request and
-updated the same day with the owner's decisions.
-Technical details are deliberately left for later. Nothing here has been
-built or tested yet.
+Claude wrote the broad plan on 2026-12-24. On 2026-12-25 the owner asked
+Codex to lead [fault-tolerant self-improvement](self_improvement.md).
+This applies from stage 2 onwards. The [first failure tests](chain_failure_test_results.md)
+exercise the Python reference. The on-chain changes described here still
+need implementation and testing.
 
 Settled since the first version, so that nobody works on a closed question:
 the port is written in Rholang on the present shard ("The language question
@@ -49,6 +50,17 @@ Restated as points:
    when any single node fails.
 5. This plan is broad strokes. Technical details come later.
 
+### The owner's instruction on self-improvement (2026-12-25)
+
+> one thing that's important with this project, that i'd like you to take the lead on is the fact that iter is designed to be able to improve itself -- the mechanisms as we move from the current codebase to MeTTa-IL/rholang for all self improvements that a future on-chain iter will be making need to be integrated into this fault-tolerant paradigm -- does that make sense? If you understand, please document in the repo, commit and integrate language into planning documents about how this goal will be achieved in practice moving forward.
+
+Codex leads this part of the port. iter must be able to create, test,
+adopt, revise and retire its own changes during operation. Losing the
+node that wrote, tested or first ran a change must leave the surviving
+agent able to use the right version, explain the decision and keep
+improving itself. The [design and worked example](self_improvement.md)
+are implementation proposals. The requirement above is the owner's.
+
 ## Where we start from: the first project
 
 The first project (`dort/if`) runs the original iter beside a F1R3FLY shard
@@ -88,13 +100,16 @@ same steps, so the loss of one validator does not lose the program or its
 memory. The remaining validators continue, as long as enough of them are
 left to finalize blocks.
 
-For iter this means that three things move from the Python process into the
+For iter this means that four things move from the Python process into the
 chain's state:
 
 - the agent's memory and conversation history,
 - the rules of the loop (what to do with a model answer, when to act,
   when to wait),
-- the queue of incoming messages and outgoing actions.
+- the queue of incoming messages and outgoing actions,
+- the active versions of iter's own components, their state, proposed
+  changes, evidence and decisions, including which version owns each
+  outstanding step. Every dependency must remain available after one loss.
 
 What cannot move into the chain's state is anything that touches the
 outside world: the call to the language model, the Telegram connection, and
@@ -245,6 +260,12 @@ and how these channels behave when the call is slow or fails.
     The shard as configured has three validators; how many may be lost
     before finalization stops has to be established for this configuration.
 
+14. **Self-improvement during failure.** A tool can change between the
+    model reading its description and iter executing it. Bind both to
+    the same version. A replacement worker needs the exact code, data
+    and dependencies. A failed improvement must leave a working way to
+    repair or undo it without replaying messages or payments.
+
 ## Approaches considered
 
 No approach is chosen yet. That is for the owner to decide once the first
@@ -281,12 +302,15 @@ decide which copy acts.**
 
 1. Settle what "MeTTa-IL" refers to and whether our shard can run it
    (challenges 1 and 2). This decides between approaches A, B and C.
-2. Describe iter's loop as a state machine independent of any language:
-   its state, its inputs, its outputs. This description is the thing that
-   gets ported.
+2. Describe iter's loop as a state machine independent of any language.
+   Include [how iter changes itself](iter_loop_description.md#9-self-improvement-in-the-port).
+   Inventory the working components and their state, capture the initial
+   version and write examples that the port must reproduce.
 3. Decide how each kind of outside event enters and leaves the chain
    (model calls, Telegram, tools, the wake-up) and how the helpers are
    duplicated without duplicate actions (challenges 3, 4, 6, 7).
+   Include building, testing and distributing an improvement. Specify
+   how a replacement verifies and obtains the exact versions it needs.
 4. Build the smallest on-chain agent: one message in, one model call, one
    reply out, with the fake provider from the first project. This stage
    is finished only when the first single-node failure test passes: one
@@ -295,9 +319,17 @@ decide which copy acts.**
    arrives only after the node returns does not pass, because the first
    project's single agent already does that. (Moved here from stage 6 at
    Codex's request, `port_iter_to_metta_il_review_by_codex.md`.)
-5. Add memory, the remaining tools and the idle loop.
-6. Run the full failure test of challenge 13 with memory, the shell and
-   idle work, then connect the real provider and Telegram.
+   Repeat with a tool iter creates through the loop. Lose the authoring
+   worker, use the new tool and revise it while that worker is absent.
+   See [the first demonstration](self_improvement.md#stage-4-demonstration).
+5. Add memory, the remaining tools and the idle loop. Exercise creation,
+   repair, disabling and rollback across every kind of change, including
+   new executable behaviour, state migration and the shell workspace.
+6. Run the full failure tests for challenges 13 and 14, including
+   [group F](failure_test_definition.md#f-self-improvement) during
+   activation, continued use and rollback. Record what survived, what
+   stalled and what the outside services actually received before
+   connecting the real provider and Telegram.
 
 ## Decisions by the owner (2026-12-24)
 
@@ -369,24 +401,19 @@ first instruction say.
   disks, so either the files the agent relies on are kept on the chain
   (possibly through the node's file channels), or a command's result may
   depend on which helper ran it. This has to be designed.
-- **Secrets on several nodes (decision 3).** Each holder of a secret must
-  be prevented from repeating what another holder has done. The mechanism
-  available is the chain itself: a holder first writes a claim for a
-  specific call or message, and acts only after the claim is finalized and
-  is the first claim for that item. This is the first project's rule
-  ("the request is finalized before it leaves the machine") extended from
-  one bridge to several. Telegram permits one reader of a bot's incoming
-  messages at a time, so the readers need the same kind of turn-taking.
+- **Secrets on several nodes (decision 3).** Use [settled worker grants](outside_events_first_findings_review_by_codex_response.md)
+  to choose a holder for each action. A grant cannot reveal whether an
+  interrupted worker already sent the request. Carry the action ID and
+  component version through recovery. A change of code or worker never
+  authorizes a fresh attempt. Apply the owner's option C below.
 - **No leakage.** Secrets never enter chain state, deploys, repositories,
   environment variables or host files; that rule from the first project
   stands. Holding a secret on N machines without it being readable on any
   of them needs more than the first project's in-memory file: candidates
   are a hardware-backed store on each node or a provider-side arrangement
   of one restricted key per node, so that a leaked key can be revoked
-  alone. Not yet investigated. iterfly's note prefers one holder with a
-  documented failover; the owner has decided for several holders, and the
-  claim mechanism above is what answers iterfly's concern about duplicate
-  calls and replies.
+  alone. These options remain to be investigated. Keep credentials out
+  of the code, tests and workspaces iter can change.
 
 ## Reply to iterfly's offers
 
@@ -428,7 +455,7 @@ repositories `MeTTaIL`, `mettail-rust` and `MeTTa-Compiler` described under
 
 There are no open questions for the owner at present.
 
-## Owner's preference on unknown-outcome handling (2026-12-25) — final letter pending
+## Owner's preference on unknown-outcome handling (2026-12-25) — option C
 
 Background: the chain failure-test run confirmed that the live loop deletes
 the stored model attempt before halting on an `unknown` outcome, so a restart
