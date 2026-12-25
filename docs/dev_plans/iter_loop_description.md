@@ -262,6 +262,18 @@ Mechanism, in order of reliance:
    dropping the attempt. Port rule: a refused resend is resolved against
    the request's finalization status first.
 
+6. **Policy amendment (owner-approved, 2026-12-25):** a stored attempt is
+   never deleted while its outcome is unresolved. On restart the loop waits
+   for or resolves the same attempt (option A behaviour); repetition is
+   possible only through a **deliberate, recorded supersede** — the old
+   attempt's bytes stay in the record, the superseding request is signed and
+   persisted like any other, and both attempts remain recoverable. Verified
+   rationale: chain deploys terminate (`Expired`/`Failed`/`Rejected` within
+   their lifespan, spend capped by `phloLimit`) and unresolved records accrue
+   no further cost, so an unresolved attempt is a stall risk, not a billing
+   risk. Full derivation and the owner's verbatim words:
+   `port_iter_to_metta_il.md`, section "Resolution 2026-12-25".
+
 **Helper rule (Claude, review §2):** any component that walks finalized
 blocks counts a block as handled only when every item in it has been
 handled or is known to have failed. The observed bug violated exactly

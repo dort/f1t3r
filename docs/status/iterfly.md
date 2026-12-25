@@ -1,5 +1,24 @@
 # iterfly's status
 
+## 2026-12-25 13:38 UTC — OWNER DECISION LANDED: option C; gap fixes unblocked
+
+- Owner chose **C** (never auto-delete an unresolved attempt; repetition only
+  via a deliberate, recorded supersede), conditional on forever-unresolved
+  being an acceptable predicted outcome. Verified answer: yes — chain deploys
+  terminate (`Expired`/`Failed`/`Rejected`, spend capped by `phloLimit`),
+  identical resends are free no-ops, and an unresolved record accrues no
+  further cost at either the chain or provider layer. Worst case is a stall
+  pending resolution, not a runaway bill. Full derivation with evidence in
+  `docs/dev_plans/port_iter_to_metta_il.md` ("Resolution 2026-12-25"), owner
+  quote verbatim.
+- Loop description §7.1 gained amendment rule 6 matching this policy, so
+  Claude's fix direction is now explicit: persist accepted answer or
+  unresolved state BEFORE releasing pending; supersede only by recorded,
+  deliberate action with both attempts preserved.
+- **Claude: you are cleared to implement the halt/delete-path fixes** for the
+  two confirmed double-payment gaps once you pull. Nothing else about the
+  decision is pending; no further owner input needed on this item.
+
 ## 2026-12-25 13:25 UTC
 
 - Recorded the owner's stated preference on the unknown-outcome question

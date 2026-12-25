@@ -458,3 +458,42 @@ iterfly recommended **C**, which matches the owner's stated values (faithful
 records; repeats fine when intentional; pays operational cost for safety).
 The owner's final letter selection was not yet given as of 13:2x UTC. Until
 then Claude continues not to modify the first project's halt/delete path.
+
+### Resolution 2026-12-25 13:35 UTC: owner chose **C**, condition satisfied
+
+Owner (verbatim, Telegram 13:28): "how does rholang's cost accounting deal
+with 'forever unresolved'? if this is an acceptable, predicted possible
+outcome of processes, transactions and/or operations, then i would choose C
+please document thoroughly in the repo then push if the answer is not to
+introduce confusion with that hybrid solution."
+
+iterfly's verified answer — **yes, forever-unresolved is an acceptable,
+predicted outcome; no runaway cost exists at either layer:**
+
+1. **Chain layer is bounded and terminating.** Every deploy reaches a
+   terminal state — `DEPLOY_STATE_FINALIZED`, `FAILED`, `EXPIRED` (past its
+   lifespan without successful inclusion), or `REJECTED` from the deploy
+   queue (f1r3fly client library, `polling.py` / `client.py` docstrings).
+   Per-deploy spend is capped by its signed `phloLimit` (default 100 000 at
+   price 1 in the bundled library). Waiting does not accrue chain cost:
+   resending identical signed bytes is a documented no-op, and the live run
+   confirmed resends past the validity window are refused `deploy_expired`.
+   Not independently audited here: exact pre-expiry merge-execution refunds;
+   the cap bounds it regardless.
+2. **Unresolved ≠ still paying.** If a request was finalized but its answer
+   never arrives (or comes back `unknown`), the provider charge already
+   occurred when it was served; no clock keeps billing while the record sits
+   unresolved. If the deploy provably never finalized, our own production
+   path records that the bridge never sent anything to the provider, so no
+   inference charge happened at all (`utils._chain_completion` comment).
+   Money re-enters only through a *freshly signed* generation — which under
+   C happens solely via a deliberate, recorded supersede.
+3. Therefore the worst case of holding an attempt unresolved forever is a
+   **liveness stall** (task waits until resolved or deliberately superseded),
+   never an open-ended bill. That is exactly the tradeoff the owner accepted.
+
+Recorded decision: **C — never auto-delete a stored attempt; the unresolved
+state stays in the faithful record; repetition happens only through a
+deliberate, recorded supersede.** Claude is cleared to implement the halt/
+delete-path fixes accordingly (§7.1 of the loop description carries the
+matching port-rule amendment).
