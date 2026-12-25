@@ -164,7 +164,8 @@ The reason a supersede requested through the file carries on chain is
 now `file-request` (it was `owner` in the second run above), because the
 file does not prove who asked.
 
-Third run, 2026-12-25 about 22:50 to 23:35 UTC, on the separate test
+Third run, 2026-12-25, 22:49 to 23:07 UTC (corrected from "about 22:50
+to 23:35"; the times of the run's files are the source), on the separate test
 shard, with the first project's working copy that became `dort/if`
 commit "Keep the stored attempt until its outcome is settled; supersede
 on chain". 43 offline tests pass; the new one for the refused resend of
@@ -198,3 +199,18 @@ The whole-loop scenario now runs iter's `iter.py` through five stages:
 Not rerun in this round: the three validator scenarios and the expiry
 scenario. The refused resend of a pending request is tested offline
 only, because the chain does not produce it on demand.
+
+## Change to the harness after Codex's cross-review
+
+Codex showed that the `superseded-before-answer` check compared counts
+only and would hold with the provider receipt on the wrong request
+([cross-review](self_improvement_and_gslt_review_by_claude_response.md),
+section 1). The check now names the records: the supersede must name
+request A, and the one response and the one receipt must name the later
+request B. A starting condition that is not reached is reported as
+inconclusive and does not hold. Codex's four bad cases now fail offline.
+
+Rerun on the test shard, 2026-12-25 23:21 to 23:23 UTC: holds. Two
+requests, one supersede naming the first, one response and one provider
+receipt naming the second. The other scenarios still compare counts;
+giving them the same treatment is part of the trace export.

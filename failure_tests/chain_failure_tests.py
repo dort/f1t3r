@@ -328,21 +328,38 @@ def caller_stopped_before_save(run):
 
 
 def superseded_before_answer(run):
-    """A finalized request is superseded before any bridge has answered it. The bridge must not send it."""
+    """A finalized request A is superseded before any bridge has answered it. The bridge must not send A.
+    The check names the records: the supersede must name A, and the response and the only provider receipt
+    must name the later request B. Counts alone would also be met with the receipt on A (Codex's control,
+    self_improvement_and_gslt_review_by_claude_response.md, section 1)."""
     scenario, step, start = "superseded-before-answer", f"superseded-{os.getpid()}", run.height()
     first = run.start_call(scenario, step, 600)
-    wait_until("the request record is finalized", lambda: run.step_records(step, start)[0], 240)
+    finalized = wait_until("the request record is finalized", lambda: run.step_records(step, start)[0], 240)
     run.kill(first)
+    if not finalized:
+        run.report(scenario, "supersede: a superseded request is never sent to the provider (INCONCLUSIVE: "
+                   "the starting condition was not reached)", False, "request A was not finalized in 240 s")
+        return
+    request_a = run.step_records(step, start)[0][0]["deploy_id"]
     superseded = run.call(scenario, step, 240, supersede="file-request")
     bridge = run.start_bridge(scenario, start)
     second = run.call(scenario, step, 240)
     time.sleep(30)   # window in which the bridge would still send the superseded request
     run.kill(bridge)
     requests, responses, receipts, text = run.counts(scenario, step, start)
-    run.report(scenario, "supersede: a superseded request is never sent to the provider; the new request is "
-               "answered once",
-               second["result"] == "answered" and (len(requests), len(responses), len(receipts)) == (2, 1, 1),
-               f"{text}; supersede: {superseded}; call after it: {second}")
+    supersedes = [r for r in run.step_records(step, start)[1] if r["kind"] == "supersede"]
+    later = [r["deploy_id"] for r in requests if r["deploy_id"] != request_a]
+    identities = (superseded.get("result") == "superseded" and len(later) == 1
+                  and [r["request"] for r in supersedes] == [request_a]
+                  and [r["request"] for r in responses] == later
+                  and [r["request_deploy_id"] for r in receipts] == later)
+    run.report(scenario, "supersede: the supersede record names request A, A is never sent to the provider, and "
+               "the one response and the one provider receipt name the later request B",
+               second["result"] == "answered" and identities,
+               f"{text}; A = {request_a[:16]}, later request(s) {[r[:16] for r in later]}, supersede names "
+               f"{[r['request'][:16] for r in supersedes]}, response names {[r['request'][:16] for r in responses]}, "
+               f"receipt names {[str(r['request_deploy_id'])[:16] for r in receipts]}; supersede: {superseded}; "
+               f"call after it: {second}")
 
 
 def node_lost(run, scenario, stopped, description):

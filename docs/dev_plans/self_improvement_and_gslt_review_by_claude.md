@@ -320,7 +320,8 @@ checker we build, before it is trusted with iter's own proposals.
 
 ## Results of the rerun after the changes
 
-Third run, 2026-12-25 about 22:50 to 23:35 UTC, on the separate test
+Third run, 2026-12-25, 22:49 to 23:07 UTC (corrected from "about 22:50
+to 23:35"; the times of the run's files are the source), on the separate test
 shard, with the first project's working copy that became `dort/if`
 commit "Keep the stored attempt until its outcome is settled; supersede
 on chain". 43 offline tests pass; the new one for the refused resend of

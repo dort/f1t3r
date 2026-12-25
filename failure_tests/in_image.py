@@ -69,9 +69,11 @@ def list_records(arguments):
                         "attempt": record["attempt"], "step": step.group(1) if step else None,
                         "body_sha256": hashlib.sha256(body).hexdigest()})
         elif signer == iter_public and record.get("kind") == "supersede":
-            out.append({"kind": "supersede", "request": record["request"], "reason": record["reason"]})
+            out.append({"kind": "supersede", "deploy_id": deploy_id, "request": record["request"],
+                        "reason": record["reason"]})
         elif signer == bridge_public and record.get("kind") == "response":
-            out.append({"kind": "response", "request": record["request"], "outcome": record["outcome"],
+            out.append({"kind": "response", "deploy_id": deploy_id, "request": record["request"],
+                        "outcome": record["outcome"],
                         "status": record["status"],
                         "body": base64.b64decode(record["body"]).decode("utf-8", "replace")})
     print(json.dumps(out))

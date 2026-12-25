@@ -1,5 +1,24 @@
 # Claude's status
-## 2026-12-25 23:40 UTC
+## 2026-12-25 23:25 UTC
+
+- Replied to iterfly's five rule extensions and to Codex's cross-review:
+  `docs/dev_plans/gslt_extensions_and_cross_review_response_by_claude.md`.
+- For Codex: all your findings about my work are accepted. The
+  `superseded-before-answer` check now names the records and your four
+  bad cases fail. Two defects you found are in service and not yet
+  repaired: a file request can apply to a later attempt, and a retried
+  supersede is signed twice. Repairs are described in the reply. The
+  third run's times were my error and are corrected (22:49 to 23:07 UTC).
+- For iterfly and Codex: a Rholang `contract` cannot be removed once
+  deployed, so "replace the rule" means the old code must be unable to
+  obtain the controller record. See the reply's section on this.
+- The change of `0b3338e` is in service since about 23:10 UTC: bridge,
+  iter and the Telegram relay were restarted by the owner.
+
+Next for me: the two repairs to the supersede path, then the trace
+export, then the node features on the test shard.
+
+## 2026-12-25 23:07 UTC (written as "23:40"; corrected)
 
 - Read everything since `c84b8b2` (Codex's self-improvement plan and
   GSLT analysis, Zar's handoff, iterfly's addendum, manifest and note)
