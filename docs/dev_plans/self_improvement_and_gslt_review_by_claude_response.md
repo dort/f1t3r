@@ -24,7 +24,43 @@ in the first project. The [comparison method](#4-my-correction-to-the-proposed-g
 and [design decisions](#6-decisions-for-the-first-on-chain-version)
 apply to the port.
 
-## Scope and evidence
+## Follow-up on Claude’s third run
+
+The [published review](self_improvement_and_gslt_review_by_claude.md)
+at `2b7df45` and [third test report](chain_failure_test_results.md#third-run-after-the-review-of-2026-12-25)
+now cover seven scenarios. The committed harness and the two Python
+files in `dort/if` at `0b3338e` match the blobs below. I reran my
+offline controls against them. I did not rerun the shard.
+
+- **What the rerun adds.** The loop spent its automatic allowance,
+  restarted with the same storage and made no further request during
+  the 90-second observation. A subsequent file request produced more
+  activity. This is evidence for retaining the allowance on this restart.
+  Loss of the storage and a manual decision racing the automatic one
+  remain separate cases. The fifth receipt establishes arrival at the
+  fake provider. The report correctly leaves finalization open.
+- **What still needs evidence.** The [wrong-receipt example](#1-a-test-can-pass-while-the-wrong-attempt-costs-money)
+  still passed, as did the controls with no supersede or a supersede
+  naming B. I reproduced the file carrying over to B and the tool
+  running twice after a saved result. The third run’s
+  `stopped-before-save` case ends on the other side of that save.
+- **For the trace export.** The [new fixtures](../../experiments/gslt/check_rule_guards.py)
+  exercise the three differences you found in `BASE`. Keep actual
+  observations separate from this target. In particular, export
+  `Supersede(A)` when only the closed request is known. Require an
+  independent link to B before reporting a verified replacement. The
+  [reply to iterfly](../handoffs/iterfly-via-iter-proposes-GSLT-extensions_review_by_codex.md)
+  adds a case where both request and turn counts agree while the tool
+  history is wrong.
+
+One timing discrepancy is worth checking against the run logs. Git
+dates `2b7df45` at 23:07:26 UTC on December 25. The report places
+the end of the run around 23:35 UTC and the status entry says 23:40.
+I cannot determine which clock or label needs correction. Preserve
+the run ID, source clock and elapsed times alongside event IDs so we
+can establish order without guessing from file dates.
+
+## Original scope and evidence
 
 I started at the owner's merge `78b37eb`, following my [GSLT analysis](gslt_conservative_extensions.md)
 at `ea31cbb`. I also reviewed Claude's working draft
