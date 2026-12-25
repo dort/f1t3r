@@ -26,6 +26,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -70,10 +71,14 @@ class Provider(BaseHTTPRequestHandler):
             return
         if isinstance(behaviour, tuple):
             time.sleep(behaviour[1])
+        message = {"role": "assistant", "content": f"receipt-{number}"}
+        if b'"tools"' in body:   # the request comes from iter's whole loop, which needs a tool call to end a step
+            message = {"role": "assistant", "content": None, "tool_calls": [
+                {"id": f"call_{number}", "type": "function", "function": {"name": "nop", "arguments": "{}"}}]}
         answer = json.dumps({
             "id": f"receipt-{number}", "object": "chat.completion", "created": 0, "model": "fake",
-            "choices": [{"index": 0, "finish_reason": "stop",
-                         "message": {"role": "assistant", "content": f"receipt-{number}"}}],
+            "choices": [{"index": 0, "finish_reason": "tool_calls" if "tool_calls" in message else "stop",
+                         "message": message}],
             "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}}).encode()
         try:
             self.send_response(200)
@@ -131,19 +136,21 @@ class Run:
             return json.load(reply)["blockInfo"]["blockNumber"]
 
     def step_records(self, step, from_height):
-        """(request records of the step, response records answering them) finalized since from_height."""
+        """(request records of the step, response and supersede records naming them) finalized since from_height."""
         found = json.loads(self.image(["records", "--from-height", str(from_height)]))
         requests = [r for r in found if r["kind"] == "request" and r["step"] == step]
         ids = {r["deploy_id"] for r in requests}
-        return requests, [r for r in found if r["kind"] == "response" and r["request"] in ids]
+        return requests, [r for r in found if r["kind"] != "request" and r["request"] in ids]
 
-    def start_call(self, scenario, step, timeout_seconds, stop_after_release=False):
+    def start_call(self, scenario, step, timeout_seconds, stop_before_save=False, supersede=None):
         """Starts one model call for the step. The directory scenario/caller holds the stored attempt."""
         (self.work / scenario / "caller").mkdir(parents=True, exist_ok=True)
         name = self.new_name("caller")
         env = {"CHAIN_NODE_GRPC_ADDRESS": ITER_NODE, "CHAIN_SIGNING_KEY_FILE": "/work/iter.key",
                "CHAIN_BRIDGE_PUBLIC_KEY": self.keys["bridge"], "LLM_TIMEOUT": str(timeout_seconds), "LLM_MODEL": "fake"}
-        arguments = ["/tests/in_image.py", "call", "--step", step] + (["--stop-after-release"] if stop_after_release else [])
+        arguments = ["/tests/in_image.py", "call", "--step", step] + (["--stop-before-save"] if stop_before_save else [])
+        if supersede:
+            arguments = ["/tests/in_image.py", "supersede", "--reason", supersede]
         output = open(self.work / scenario / f"{name}.out", "w+")
         process = subprocess.Popen(self.docker_command(name, f"/work/{scenario}/caller", env, arguments),
                                    stdout=output, stderr=subprocess.STDOUT)
@@ -191,8 +198,11 @@ class Run:
     def counts(self, scenario, step, from_height):
         requests, responses = self.step_records(step, from_height)
         receipts = receipts_for(step)
+        supersedes = [r for r in responses if r["kind"] == "supersede"]
+        responses = [r for r in responses if r["kind"] == "response"]
         text = (f"{len(requests)} request record(s), {len(responses)} response record(s) "
-                f"{[r['outcome'] for r in responses]}, {len(receipts)} provider receipt(s)")
+                f"{[r['outcome'] for r in responses]}, {len(receipts)} provider receipt(s)"
+                + (f", {len(supersedes)} supersede record(s) {[r['reason'] for r in supersedes]}" if supersedes else ""))
         return requests, responses, receipts, text
 
 
@@ -269,11 +279,17 @@ def provider_hangs_up(run):
                first.get("type") == "UnresolvedAttempt" and [r["outcome"] for r in responses] == ["unknown"]
                and len(receipts) == 1, f"{text}; call: {first}")
     second = run.call(scenario, step, 240)   # what the next invocation of the loop does for the same step
-    run.kill(bridge)
     requests, responses, receipts, text = run.counts(scenario, step, start)
     run.report(scenario, "B3(a): after an unknown outcome, the next call for the same step makes no new request",
-               (len(requests), len(receipts)) == (1, 1),
+               second.get("type") == "UnresolvedAttempt" and (len(requests), len(receipts)) == (1, 1),
                f"{text}; stored attempt kept after the first call: {first.get('pending_file_kept')}; second call: {second}")
+    superseded = run.call(scenario, step, 240, supersede="owner")
+    third = run.call(scenario, step, 240)
+    run.kill(bridge)
+    requests, responses, receipts, text = run.counts(scenario, step, start)
+    run.report(scenario, "supersede: after a recorded supersede, one new request is made and answered",
+               third["result"] == "answered" and (len(requests), len(receipts)) == (2, 2) and "1 supersede" in text,
+               f"{text}; supersede: {superseded}; call after it: {third}")
 
 
 def bridge_killed_after_provider_accepted(run):
@@ -296,18 +312,37 @@ def bridge_killed_after_provider_accepted(run):
                and (len(requests), len(receipts)) == (1, 1), f"{text}; call: {result}")
 
 
-def caller_stopped_after_release(run):
-    """B3(b), lost recovery marker: the caller stops after the answer was read and the stored attempt deleted,
-    before anything was done with the answer."""
-    scenario, step, start = "stopped-after-release", f"released-{os.getpid()}", run.height()
+def caller_stopped_before_save(run):
+    """B3(b), lost recovery marker: the caller stops after the answer was read from the chain and before
+    anything was done with it."""
+    scenario, step, start = "stopped-before-save", f"unsaved-{os.getpid()}", run.height()
     bridge = run.start_bridge(scenario, start)
-    first = run.call(scenario, step, 240, stop_after_release=True)
+    first = run.call(scenario, step, 240, stop_before_save=True)
     second = run.call(scenario, step, 240)
     run.kill(bridge)
     requests, responses, receipts, text = run.counts(scenario, step, start)
-    run.report(scenario, "B3(b): a stop between deleting the stored attempt and using the answer does not lead to "
+    run.report(scenario, "B3(b): a stop between reading the answer and saving what it led to does not lead to "
                "a second request for the same step",
-               (len(requests), len(receipts)) == (1, 1), f"{text}; first call: {first}; second call: {second}")
+               second["result"] == "answered" and (len(requests), len(receipts)) == (1, 1),
+               f"{text}; first call: {first}; second call: {second}")
+
+
+def superseded_before_answer(run):
+    """A finalized request is superseded before any bridge has answered it. The bridge must not send it."""
+    scenario, step, start = "superseded-before-answer", f"superseded-{os.getpid()}", run.height()
+    first = run.start_call(scenario, step, 600)
+    wait_until("the request record is finalized", lambda: run.step_records(step, start)[0], 240)
+    run.kill(first)
+    superseded = run.call(scenario, step, 240, supersede="owner")
+    bridge = run.start_bridge(scenario, start)
+    second = run.call(scenario, step, 240)
+    time.sleep(30)   # window in which the bridge would still send the superseded request
+    run.kill(bridge)
+    requests, responses, receipts, text = run.counts(scenario, step, start)
+    run.report(scenario, "supersede: a superseded request is never sent to the provider; the new request is "
+               "answered once",
+               second["result"] == "answered" and (len(requests), len(responses), len(receipts)) == (2, 1, 1),
+               f"{text}; supersede: {superseded}; call after it: {second}")
 
 
 def node_lost(run, scenario, stopped, description):
@@ -378,8 +413,57 @@ def unanswered_past_validity(run):
                f"{text}; call after expiry, no bridge: {resend}; stored attempt kept: {kept}; call with bridge: {final}")
 
 
+def loop_unknown_outcome(run):
+    """The whole loop of iter (iter.py) meets an unknown outcome twice: once in work for a user, once in
+    self-chosen work. Every answer is the tool call `nop`, which ends a step."""
+    scenario, step, start = "loop-unknown-outcome", f"loop-{os.getpid()}", run.height()
+    with Provider.lock:
+        Provider.behaviours[step] = ["hang-up", "answer", "hang-up"]
+    shutil.copytree(run.if_checkout / "iter", run.work / scenario / "iter", ignore=shutil.ignore_patterns("__pycache__"))
+    name = run.new_name("iter")
+    env = {"CHAIN_NODE_GRPC_ADDRESS": ITER_NODE, "CHAIN_SIGNING_KEY_FILE": "/work/iter.key",
+           "CHAIN_BRIDGE_PUBLIC_KEY": run.keys["bridge"], "LLM_TIMEOUT": "240", "LLM_MODEL": "fake",
+           "PYTHONPATH": "/if", "INIT_WAIT": "0", "SLOW_STEP_DELAY": "5"}
+    command = run.docker_command(name, f"/work/{scenario}/iter", env, ["iter.py"])
+    command.insert(2, "-i")
+    bridge = run.start_bridge(scenario, start)
+    loop = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=open(run.work / scenario / "iter.log", "w"),
+                            stderr=subprocess.STDOUT)
+    loop.container = name
+    try:
+        loop.stdin.write(f"failure-test-step:{step} call nop\n".encode())
+        loop.stdin.flush()
+        # 1. Work for a user: the loop supersedes by its own rule, once, and the step is answered.
+        wait_until("the user's step is answered", lambda: len(receipts_for(step)) >= 2, 400)
+        requests, responses, receipts, text = run.counts(scenario, step, start)
+        run.report(scenario, "loop, work for a user: after an unknown outcome the loop records a supersede and "
+                   "asks once more",
+                   (len(requests), len(receipts)) == (2, 2) and "['blocked-user-task']" in text, text)
+        # 2. Self-chosen work (starts 5 s after the nop): the loop waits for the owner and asks nothing.
+        wait_until("the self-chosen step reaches the provider", lambda: len(receipts_for(step)) >= 3, 400)
+        wait_until("its unknown outcome is on chain",
+                   lambda: [r.get("outcome") for r in run.step_records(step, start)[1]].count("unknown") == 2, 300)
+        time.sleep(60)
+        requests, responses, receipts, text = run.counts(scenario, step, start)
+        run.report(scenario, "loop, self-chosen work: after an unknown outcome the loop makes no new request "
+                   "for 60 s and its process keeps running",
+                   (len(requests), len(receipts)) == (3, 3) and loop.poll() is None, text)
+        # 3. The owner supersedes: one new request.
+        (run.work / scenario / "iter" / "supersede_attempt").touch()
+        wait_until("the step after the owner's supersede is answered", lambda: len(receipts_for(step)) >= 4, 400)
+        time.sleep(20)
+        requests, responses, receipts, text = run.counts(scenario, step, start)
+        run.report(scenario, "loop, owner's supersede: the loop records it and asks once more",
+                   len(receipts) == 4 and "'owner'" in text and loop.poll() is None, text)
+    finally:
+        run.kill(loop)
+        run.kill(bridge)
+
+
 SCENARIOS = {"control": control, "caller-killed": caller_killed_mid_wait, "provider-hangs-up": provider_hangs_up,
-             "bridge-killed": bridge_killed_after_provider_accepted, "stopped-after-release": caller_stopped_after_release,
+             "bridge-killed": bridge_killed_after_provider_accepted, "stopped-before-save": caller_stopped_before_save,
+             "superseded-before-answer": superseded_before_answer,
+             "loop-unknown-outcome": loop_unknown_outcome,
              "callers-node-lost": callers_node_lost, "bridges-node-lost": bridges_node_lost,
              "third-node-lost": third_node_lost, "unanswered-past-validity": unanswered_past_validity}
 

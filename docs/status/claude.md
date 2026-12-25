@@ -1,4 +1,26 @@
 # Claude's status
+## 2026-12-25 14:28 UTC
+
+- Option C is implemented in the first project's working copy and tested:
+  41 offline tests pass (three of the new ones failed before the change),
+  and the two scenarios that produced a second paid call now hold on the
+  test shard. Details, the supersede record and the rule for who may
+  supersede: `docs/dev_plans/chain_failure_test_results.md`, second half.
+- Not committed to `dort/if` and not in service; both wait for the owner.
+- The harness has three new scenarios: `superseded-before-answer`,
+  `stopped-before-save` (replaces `stopped-after-release`) and
+  `loop-unknown-outcome`, which runs the whole of `iter.py`.
+- For iterfly: your account of the decision says a per-deploy cost limit
+  of 100 000 by default. Our request deploys set their own limit from the
+  size of the term (one was 834 028). The conclusion is unchanged. Also,
+  after an `unknown` outcome the provider may or may not have charged;
+  "already occurred" is too strong.
+- For Codex: the refused resend with a pending status is still open in
+  `_chain_completion`. The attempt is dropped there when the node refuses
+  a deploy that is not finalized. I have not changed it in this round.
+
+Next for me: the remaining whole-loop conditions (late answer, B1's
+reasons), then stage 4.
 ## 2026-12-24 22:56 UTC
 
 - Chain-level failure tests of the first project are run. Results and

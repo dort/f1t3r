@@ -81,3 +81,76 @@ attempt, the file `chain_pending.json`.
   on a real chain on demand; Codex has it offline), and loss of the
   bootstrap node or the observer.
 - All nodes run on one computer. This is loss of a process, not of a host.
+
+## Second run, 2026-12-25: after the stored-attempt change
+
+Run from 14:05 to 14:30 UTC on the test shard against the first project's
+working copy (not yet committed to `dort/if`, not in service). The change
+follows the owner's choice of option C (`port_iter_to_metta_il.md`,
+"Resolution 2026-12-25") and the owner's answer on who may supersede,
+recorded in the next section.
+
+| Scenario | Requests / responses / receipts | Result |
+|---|---|---|
+| No failure | 1 / 1 answered / 1, in 36 s | holds |
+| Caller killed after its request was finalized | 1 / 1 answered / 1 | holds |
+| Provider receives the request and closes the connection; two calls follow | 1 / 1 `unknown` / 1 | **holds (was violated)**: both calls stop, the attempt is kept |
+| Same, then a supersede with reason `owner`, then a call | 2 / `unknown`, answered / 2, one supersede record | holds: one deliberate, recorded repeat |
+| Caller stopped after the answer was read and before it was used | 1 / 1 answered / 1 | **holds (was violated)**: the restarted caller read the same answer again |
+| Request finalized, superseded before any bridge ran, then bridge started and a new call made | 2 / 1 answered / 1 | holds: the bridge never sent the superseded request |
+| Whole loop (`iter.py`), unknown outcome in work for a user | 2 / 2 receipts, supersede `blocked-user-task` | holds: the loop superseded once by its rule and the step was answered |
+| Whole loop, unknown outcome in self-chosen work | no new request in 60 s, process still running | holds: the loop waits for the owner |
+| Whole loop, owner's supersede file created | one more request, supersede `owner` | holds |
+
+The scenario "stopped after release" of the first run is now "stopped
+before save": the attempt is no longer deleted when the answer is read, so
+the stop is injected between reading the answer and using it.
+
+Not rerun: the three validator scenarios, the bridge-killed scenario and
+the expiry scenario. The change does not touch the code they exercise
+except the release of the attempt after an answer, which the control and
+the caller-killed scenario cover.
+
+## How the stored attempt is handled now (first project, and the rule for the port)
+
+1. The stored attempt is deleted in three places only: after the answer
+   and its tool results are saved; when an answer is replaced on purpose
+   within a step (no tool call, or a refusal followed by the backup
+   model); and when the provider's answer is on chain and unusable (an
+   HTTP error status), which is a known outcome.
+2. With outcome `unknown` or `rejected` the attempt stays, across
+   restarts. Asking again needs a **supersede record** on chain, signed by
+   iter, naming the old request and a reason. The new request is sent only
+   after that record is finalized. The bridge treats a superseded request
+   as closed and never sends it to the provider.
+3. Who supersedes. The owner's words (2026-12-25): "it will mainly be (a)
+   [the owner], but i don't want to rule out the possiblity that in some
+   cases (b) might be possible -- if iter is waiting on a very important
+   answer that a more complex problem depends on (and further work is
+   blocked), then iter should have the ability to make an extra call --
+   but the expectation is that not ever single 'lost answer' would need to
+   be retrieved by iter".
+   iter cannot judge importance at that moment, because judging is itself
+   a model call. So the rule uses what the loop already knows:
+   - work on a user's task: the loop supersedes once per step by itself
+     (reason `blocked-user-task`);
+   - self-chosen work: the loop waits. A new user message while it waits
+     makes it supersede (reason `new-user-input`), unless it already
+     superseded once in this step;
+   - everything else: the owner (`shard/supersede-attempt.sh`, reason
+     `owner`). While waiting, the loop keeps running, keeps collecting
+     incoming messages, and has sent one fixed notice to its channels.
+   **This rule is Claude's reading of the owner's words and awaits the
+   owner's confirmation.**
+
+Known limits of the change:
+
+- If iter stops after a tool ran and before the save, the restarted loop
+  reads the same answer (no new payment) and runs that answer's tools
+  again. Recording which tool calls already ran is left to the port.
+- The reason `owner` means "requested through the file in iter's work
+  directory". iter's own shell could create that file. The record is
+  faithful about a supersede having happened, not about who asked.
+- "Once per step" for the loop's own supersede is counted in memory and
+  starts again after a restart of iter.
+

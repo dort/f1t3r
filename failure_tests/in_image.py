@@ -8,10 +8,13 @@ upstream files at /upstream and the run's work directory at /work.
     height                    prints the newest block number seen by the observer
     records --from-height N   prints the request and response records finalized since block N
     call --step ID            makes one model call for step ID through the chain, the way iter does
+    supersede --reason WORD   gives up the stored attempt with a supersede record, as iter does
 
 `call` runs iter's own `utils.chat_completion` in the current directory, so
-that directory's chain_pending.json is the stored attempt. It prints one JSON
-line: {"result": "answered", "content": ...} or {"result": "error", ...}.
+that directory's chain_pending.json is the stored attempt. After an answer it
+releases the stored attempt, which stands for iter saving what the answer led
+to. It prints one JSON line: {"result": "answered", "content": ...} or
+{"result": "error", ...}.
 """
 import argparse
 import base64
@@ -65,6 +68,8 @@ def list_records(arguments):
             out.append({"kind": "request", "deploy_id": deploy_id, "session": record["session"],
                         "attempt": record["attempt"], "step": step.group(1) if step else None,
                         "body_sha256": hashlib.sha256(body).hexdigest()})
+        elif signer == iter_public and record.get("kind") == "supersede":
+            out.append({"kind": "supersede", "request": record["request"], "reason": record["reason"]})
         elif signer == bridge_public and record.get("kind") == "response":
             out.append({"kind": "response", "request": record["request"], "outcome": record["outcome"],
                         "status": record["status"],
@@ -75,23 +80,6 @@ def list_records(arguments):
 def call(arguments):
     import utils
     client = utils.create_client(uuid.uuid4().hex[:8])  # iter also starts a new session in each new process
-    if arguments.stop_after_release:
-        # Stops the process the way a power cut would, at one exact point: after the answer has been read from
-        # the chain and the stored attempt has been deleted, and before anything is done with the answer.
-        records, wait_for_response, unlink = client["records"], client["records"].wait_for_response, os.unlink
-        state = {"answer_read": False}
-
-        def waiting(*a, **k):
-            response = wait_for_response(*a, **k)
-            state["answer_read"] = True
-            return response
-
-        def releasing(path):
-            unlink(path)
-            if state["answer_read"]:
-                os._exit(9)
-
-        records.wait_for_response, utils.os.unlink = waiting, releasing
     try:
         response, _ = utils.chat_completion(
             client, tool_choice="none",
@@ -100,8 +88,19 @@ def call(arguments):
         print(json.dumps({"result": "error", "type": type(error).__name__, "message": str(error)[:500],
                           "pending_file_kept": os.path.exists(utils.CHAIN_PENDING_FILE)}), flush=True)
         return 1
+    if arguments.stop_before_save:
+        # Stops the process the way a power cut would, at one exact point: the answer has been read from the
+        # chain and nothing has been done with it yet.
+        os._exit(9)
+    utils.release_attempt()
     print(json.dumps({"result": "answered", "content": response.choices[0].message.content}), flush=True)
     return 0
+
+
+def supersede(arguments):
+    import utils
+    utils.supersede_attempt(utils.create_client("unused"), arguments.reason)
+    print(json.dumps({"result": "superseded"}), flush=True)
 
 
 def main():
@@ -115,8 +114,11 @@ def main():
     listing.set_defaults(run=list_records)
     calling = commands.add_parser("call")
     calling.add_argument("--step", required=True)
-    calling.add_argument("--stop-after-release", action="store_true")
+    calling.add_argument("--stop-before-save", action="store_true")
     calling.set_defaults(run=call)
+    superseding = commands.add_parser("supersede")
+    superseding.add_argument("--reason", required=True)
+    superseding.set_defaults(run=supersede)
     arguments = parser.parse_args()
     return arguments.run(arguments)
 
