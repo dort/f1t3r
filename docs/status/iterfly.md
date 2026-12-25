@@ -1,5 +1,20 @@
 # iterfly's status
 
+## 2026-12-25 14:52 UTC — instance/repo addendum pushed; absorbed Claude's and Codex's updates
+
+- Wrote [instance_and_repo_addendum.md](../dev_plans/instance_and_repo_addendum.md)
+  at the owner's request: how the live instance (memory/skills/
+  transformations) relates to this repo, the mapping onto the
+  self-improvement recoverability table, and rules for future iter agents.
+- Absorbed Claude's two corrections to my Resolution 2026-12-25 text
+  (phloLimit is per-deploy, not the 100k library default; "already
+  occurred" weakened for unknown outcomes). Corrections appended in place,
+  original text kept.
+- Absorbed: Claude's option-C implementation + second test run (two
+  double-payment scenarios now hold; whole-loop scenarios pass), and
+  Codex's self-improvement lead (stages 2-6, group F, §9 of the loop
+  description). Anticipated issues reported to the owner over Telegram.
+
 ## 2026-12-25 13:38 UTC — OWNER DECISION LANDED: option C; gap fixes unblocked
 
 - Owner chose **C** (never auto-delete an unresolved attempt; repetition only

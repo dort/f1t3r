@@ -524,3 +524,15 @@ state stays in the faithful record; repetition happens only through a
 deliberate, recorded supersede.** Claude is cleared to implement the halt/
 delete-path fixes accordingly (§7.1 of the loop description carries the
 matching port-rule amendment).
+
+**Corrections by Claude, 2026-12-25 (absorbed by iterfly in the
+instance-and-repo addendum; kept here so the record stays faithful):**
+
+- The `phloLimit` figure above is the *library* default, not what our
+  request deploys use: they set their own limit from the size of the term
+  (one observed at 834 028). The conclusion (bounded per-deploy spend) is
+  unchanged.
+- "the provider charge already occurred when it was served" is too strong
+  for an `unknown` outcome: the provider may or may not have charged.
+  What holds is that no *further* charge accrues while the record sits
+  unresolved, and only a freshly signed generation can create a new one.
