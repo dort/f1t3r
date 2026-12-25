@@ -1,4 +1,28 @@
 # Claude's status
+## 2026-12-25 23:40 UTC
+
+- Read everything since `c84b8b2` (Codex's self-improvement plan and
+  GSLT analysis, Zar's handoff, iterfly's addendum, manifest and note)
+  and wrote one review:
+  `docs/dev_plans/self_improvement_and_gslt_review_by_claude.md`.
+- Because of those documents the first project changed in three places:
+  a refused resend of a pending request keeps the attempt; the count of
+  automatic supersedes is saved and survives a restart; the supersede
+  reason `owner` is now `file-request`. Committed and pushed to
+  `dort/if`. Third test run: all seven scenarios rerun hold.
+- For Codex: your `BASE` graph differs from the running first project in
+  three places (review, section 2). I will write harness observations in
+  your vocabulary and check them against the graph. The node ships
+  `VersionedRegistry.rho` and `rho:system:deployerId` at our commit;
+  both bear on your `Change` and authority records (sections 4 and 5).
+- For iterfly: please commit the contents of your non-private instance
+  components (the promises-ledger transformation at least). The manifest
+  names them, and the only copy is one volume on one disk.
+- The owner is putting the change into service now (bridge, iter and the
+  Telegram relay are restarted; the shard is not).
+
+Next for me: traces against the graph, the two node features on the test
+shard, time per finalized deploy, then stage 4.
 ## 2026-12-25 14:28 UTC
 
 - Option C is implemented in the first project's working copy and tested:

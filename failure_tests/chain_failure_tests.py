@@ -283,7 +283,7 @@ def provider_hangs_up(run):
     run.report(scenario, "B3(a): after an unknown outcome, the next call for the same step makes no new request",
                second.get("type") == "UnresolvedAttempt" and (len(requests), len(receipts)) == (1, 1),
                f"{text}; stored attempt kept after the first call: {first.get('pending_file_kept')}; second call: {second}")
-    superseded = run.call(scenario, step, 240, supersede="owner")
+    superseded = run.call(scenario, step, 240, supersede="file-request")
     third = run.call(scenario, step, 240)
     run.kill(bridge)
     requests, responses, receipts, text = run.counts(scenario, step, start)
@@ -333,7 +333,7 @@ def superseded_before_answer(run):
     first = run.start_call(scenario, step, 600)
     wait_until("the request record is finalized", lambda: run.step_records(step, start)[0], 240)
     run.kill(first)
-    superseded = run.call(scenario, step, 240, supersede="owner")
+    superseded = run.call(scenario, step, 240, supersede="file-request")
     bridge = run.start_bridge(scenario, start)
     second = run.call(scenario, step, 240)
     time.sleep(30)   # window in which the bridge would still send the superseded request
@@ -414,47 +414,75 @@ def unanswered_past_validity(run):
 
 
 def loop_unknown_outcome(run):
-    """The whole loop of iter (iter.py) meets an unknown outcome twice: once in work for a user, once in
-    self-chosen work. Every answer is the tool call `nop`, which ends a step."""
+    """The whole loop of iter (iter.py) meets an unknown outcome three times: twice in a row in work for a
+    user, with a restart of the loop in between, and once in self-chosen work. Every answer is the tool
+    call `nop`, which ends a step."""
     scenario, step, start = "loop-unknown-outcome", f"loop-{os.getpid()}", run.height()
     with Provider.lock:
-        Provider.behaviours[step] = ["hang-up", "answer", "hang-up"]
+        Provider.behaviours[step] = ["hang-up", "hang-up", "answer", "hang-up"]
     shutil.copytree(run.if_checkout / "iter", run.work / scenario / "iter", ignore=shutil.ignore_patterns("__pycache__"))
-    name = run.new_name("iter")
     env = {"CHAIN_NODE_GRPC_ADDRESS": ITER_NODE, "CHAIN_SIGNING_KEY_FILE": "/work/iter.key",
            "CHAIN_BRIDGE_PUBLIC_KEY": run.keys["bridge"], "LLM_TIMEOUT": "240", "LLM_MODEL": "fake",
            "PYTHONPATH": "/if", "INIT_WAIT": "0", "SLOW_STEP_DELAY": "5"}
-    command = run.docker_command(name, f"/work/{scenario}/iter", env, ["iter.py"])
-    command.insert(2, "-i")
+
+    def start_loop():
+        name = run.new_name("iter")
+        command = run.docker_command(name, f"/work/{scenario}/iter", env, ["iter.py"])
+        command.insert(2, "-i")
+        loop = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=open(run.work / scenario / "iter.log", "a"),
+                                stderr=subprocess.STDOUT)
+        loop.container = name
+        return loop
+
+    def unknown_outcomes():
+        return [r.get("outcome") for r in run.step_records(step, start)[1]].count("unknown")
+
+    def request_file():
+        (run.work / scenario / "iter" / "supersede_attempt").touch()
+
     bridge = run.start_bridge(scenario, start)
-    loop = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=open(run.work / scenario / "iter.log", "w"),
-                            stderr=subprocess.STDOUT)
-    loop.container = name
+    loop = start_loop()
     try:
         loop.stdin.write(f"failure-test-step:{step} call nop\n".encode())
         loop.stdin.flush()
-        # 1. Work for a user: the loop supersedes by its own rule, once, and the step is answered.
-        wait_until("the user's step is answered", lambda: len(receipts_for(step)) >= 2, 400)
+        # 1. Work for a user: the loop supersedes by its own rule, once. The repeated request ends as
+        #    unknown too, and the loop then waits.
+        wait_until("the repeated request reaches the provider", lambda: len(receipts_for(step)) >= 2, 400)
+        wait_until("its unknown outcome is on chain", lambda: unknown_outcomes() == 2, 300)
+        time.sleep(60)
         requests, responses, receipts, text = run.counts(scenario, step, start)
-        run.report(scenario, "loop, work for a user: after an unknown outcome the loop records a supersede and "
-                   "asks once more",
-                   (len(requests), len(receipts)) == (2, 2) and "['blocked-user-task']" in text, text)
-        # 2. Self-chosen work (starts 5 s after the nop): the loop waits for the owner and asks nothing.
-        wait_until("the self-chosen step reaches the provider", lambda: len(receipts_for(step)) >= 3, 400)
-        wait_until("its unknown outcome is on chain",
-                   lambda: [r.get("outcome") for r in run.step_records(step, start)[1]].count("unknown") == 2, 300)
+        run.report(scenario, "loop, work for a user: after an unknown outcome the loop records one supersede and "
+                   "asks once more; after a second unknown outcome it makes no new request for 60 s",
+                   (len(requests), len(receipts)) == (2, 2) and "['blocked-user-task']" in text
+                   and loop.poll() is None, text)
+        # 2. The loop is killed and started again: the one automatic supersede of this step stays spent.
+        run.kill(loop)
+        loop = start_loop()
+        time.sleep(90)
+        requests, responses, receipts, text = run.counts(scenario, step, start)
+        run.report(scenario, "loop, restart while waiting: the restarted loop records no second automatic "
+                   "supersede and makes no new request for 90 s",
+                   (len(requests), len(receipts)) == (2, 2) and "['blocked-user-task']" in text
+                   and loop.poll() is None, text)
+        # 3. A supersede is requested through the file: one new request, answered.
+        request_file()
+        wait_until("the step after the requested supersede is answered", lambda: len(receipts_for(step)) >= 3, 400)
+        # 4. Self-chosen work (starts 5 s after the nop): the loop waits and asks nothing.
+        wait_until("the self-chosen step reaches the provider", lambda: len(receipts_for(step)) >= 4, 400)
+        wait_until("its unknown outcome is on chain", lambda: unknown_outcomes() == 3, 300)
         time.sleep(60)
         requests, responses, receipts, text = run.counts(scenario, step, start)
         run.report(scenario, "loop, self-chosen work: after an unknown outcome the loop makes no new request "
                    "for 60 s and its process keeps running",
-                   (len(requests), len(receipts)) == (3, 3) and loop.poll() is None, text)
-        # 3. The owner supersedes: one new request.
-        (run.work / scenario / "iter" / "supersede_attempt").touch()
-        wait_until("the step after the owner's supersede is answered", lambda: len(receipts_for(step)) >= 4, 400)
+                   (len(requests), len(receipts)) == (4, 4) and text.count("'file-request'") == 1
+                   and loop.poll() is None, text)
+        # 5. A supersede is requested through the file: one new request.
+        request_file()
+        wait_until("the step after the requested supersede is answered", lambda: len(receipts_for(step)) >= 5, 400)
         time.sleep(20)
         requests, responses, receipts, text = run.counts(scenario, step, start)
-        run.report(scenario, "loop, owner's supersede: the loop records it and asks once more",
-                   len(receipts) == 4 and "'owner'" in text and loop.poll() is None, text)
+        run.report(scenario, "loop, supersede requested through the file: the loop records it and asks once more",
+                   len(receipts) == 5 and text.count("'file-request'") == 2 and loop.poll() is None, text)
     finally:
         run.kill(loop)
         run.kill(bridge)

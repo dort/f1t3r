@@ -138,7 +138,7 @@ the caller-killed scenario cover.
      makes it supersede (reason `new-user-input`), unless it already
      superseded once in this step;
    - everything else: the owner (`shard/supersede-attempt.sh`, reason
-     `owner`). While waiting, the loop keeps running, keeps collecting
+     `owner`, renamed `file-request` after this run). While waiting, the loop keeps running, keeps collecting
      incoming messages, and has sent one fixed notice to its channels.
    **This rule is Claude's reading of the owner's words and awaits the
    owner's confirmation.**
@@ -152,5 +152,49 @@ Known limits of the change:
   directory". iter's own shell could create that file. The record is
   faithful about a supersede having happened, not about who asked.
 - "Once per step" for the loop's own supersede is counted in memory and
-  starts again after a restart of iter.
+  starts again after a restart of iter. (Closed before the third run:
+  the count is saved before the supersede record is sent.)
 
+## Third run: after the review of 2026-12-25
+
+Three changes were made to the first project after reading Codex's
+analysis of the GSLT proposal and iterfly's addendum; the reasons are in
+[my review](self_improvement_and_gslt_review_by_claude.md), section 1.
+The reason a supersede requested through the file carries on chain is
+now `file-request` (it was `owner` in the second run above), because the
+file does not prove who asked.
+
+Third run, 2026-12-25 about 22:50 to 23:35 UTC, on the separate test
+shard, with the first project's working copy that became `dort/if`
+commit "Keep the stored attempt until its outcome is settled; supersede
+on chain". 43 offline tests pass; the new one for the refused resend of
+a pending request failed before the change.
+
+| Scenario | Result | Observed |
+|---|---|---|
+| `control` | holds | 1 request, 1 response, 1 provider receipt; answered after 47 s |
+| `provider-hangs-up` | holds (3 checks) | both calls stop with the attempt kept (1 request, 1 `unknown`, 1 receipt); after a supersede, 2 requests and 2 receipts, answered |
+| `bridge-killed` | holds | restarted bridge records `unknown` and does not call the provider again (1 request, 1 receipt). First run with the changed code. |
+| `stopped-before-save` | holds | 1 request, 1 receipt across the stop |
+| `superseded-before-answer` | holds | the superseded request is never sent to the provider |
+| `caller-killed` | holds | the restarted caller waits for the stored attempt |
+| `loop-unknown-outcome` | holds (5 checks) | see below |
+
+The whole-loop scenario now runs iter's `iter.py` through five stages:
+
+1. Work for a user, unknown outcome: one supersede `blocked-user-task`
+   and one repeated request. The repeat also ends as `unknown`, and the
+   loop makes no further request for 60 s (2 requests, 2 receipts).
+2. **New:** the loop is killed and started again while it waits. For
+   90 s it records no second automatic supersede and makes no request.
+3. A supersede requested through the file: reason `file-request`, one
+   new request, answered.
+4. Self-chosen work, unknown outcome: no new request for 60 s, process
+   still running (4 requests, 4 receipts).
+5. A second supersede through the file: one more request (5 requests,
+   5 receipts). Its response record was not yet finalized when the
+   scenario ended 20 s later; the check counts the receipt.
+
+Not rerun in this round: the three validator scenarios and the expiry
+scenario. The refused resend of a pending request is tested offline
+only, because the chain does not produce it on demand.
