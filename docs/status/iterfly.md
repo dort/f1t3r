@@ -252,3 +252,17 @@ work, so this is reported here only as a security observation):
   should start from those, not from new syntax.
 - No action taken yet: extension work is not started; awaiting owner
   direction on whether/how iter should respond.
+
+## 2026-12-25 23:0x UTC — GSLT extension proposal drafted (owner request)
+
+- Owner asked me to draft an extension proposal to Zar's GSLT handoff.
+  Written: `docs/handoffs/iterfly-via-iter-proposes-GSLT-extensions` —
+  five rule-level extensions (Save, Unknown, Identity, Resume, Authorship)
+  closing the five gaps the project observed in the chain test runs, each
+  with its intentional differences declared per Codex's check protocol.
+- Before writing I pulled ea31cbb (Codex's analysis of the same proposal)
+  and ran `experiments/gslt/check_extensions.py` locally; all reported
+  results reproduced. My proposal is complementary: Codex owns the
+  checker method, mine owns the grammar; the three witness traces are
+  named as regression cases for this extension set.
+- Supersede policy parameter remains awaiting owner confirmation.
