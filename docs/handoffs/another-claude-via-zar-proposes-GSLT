@@ -1,0 +1,12 @@
+Zar had a Claude instance of his try to figure out how Iter could look as a GSLT:
+
+
+  Hear  : (Event e), (Turn m), (Past h)   ~> (Past (Add (User e) h)), (Turn Think)
+  Ask   : (Turn Think), (At n), (Past h)  ~> (AskModel n h), (At (Next n)), (Past h)
+  Act   : (Answer n (Wants c))            ~> (RunTool n c)
+  Note  : (Result n c o), (Past h)        ~> (Past (Add (Did c o) h)), (Turn Think)
+  Nag   : (Answer n (Says t)), (Past h)   ~> (Past (Add (Nagged t) h)), (Turn Think)
+  Pause : (Answer n Rests), (Past h)      ~> (Past (Add Rested h)), (Turn Rest)
+
+
+Zar's additional comment was that an Iter agent could propose extensions to this as well, which one could check for how conservative they might be.
