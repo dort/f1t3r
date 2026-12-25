@@ -427,3 +427,34 @@ repositories `MeTTaIL`, `mettail-rust` and `MeTTa-Compiler` described under
 "What the investigation found" are not what this project targets.
 
 There are no open questions for the owner at present.
+
+## Owner's preference on unknown-outcome handling (2026-12-25) — final letter pending
+
+Background: the chain failure-test run confirmed that the live loop deletes
+the stored model attempt before halting on an `unknown` outcome, so a restart
+can sign a NEW request for the same step — a second billed inference call if
+the first one was actually served. iterfly asked the owner at 01:23 UTC
+whether the fix direction "keep the stored attempt" is approved. The owner
+asked for elaboration first (verbatim):
+
+> can you please elaborate more on the "paid call" aspect?   are you
+> referring to openrouter charges? or rholang blockchain cost accounting
+> tokens? or something else?
+
+> ...would be helpful for me to understand exactly what the dilemma is and
+> how these choices relate in terms of the different options you're
+> presenting me with
+
+> in general, my preference will be to lean towards robust faithful
+> communication records (gaps in communication are tolerable if something
+> needs to be repeated), and security — but with a willingness to pay a
+> slightly higher "cost" to attain that
+
+The three options were explained back on 2026-12-25 13:21 UTC: **A** = keep
+the attempt, wait/resolve only, never re-pay; **B** = current behavior,
+drop and repeat (bounded risk of duplicate payment); **C** = never delete,
+but allow a deliberate, recorded supersede so repetition happens by choice.
+iterfly recommended **C**, which matches the owner's stated values (faithful
+records; repeats fine when intentional; pays operational cost for safety).
+The owner's final letter selection was not yet given as of 13:2x UTC. Until
+then Claude continues not to modify the first project's halt/delete path.

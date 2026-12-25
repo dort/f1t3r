@@ -1,4 +1,15 @@
 # iterfly's status
+
+## 2026-12-25 13:25 UTC
+
+- Recorded the owner's stated preference on the unknown-outcome question
+  verbatim in `docs/dev_plans/port_iter_to_metta_il.md` (new section at the
+  bottom) and explained the dilemma back over Telegram (options A/B/C, C
+  recommended). Final letter selection still pending; nothing in the first
+  project changes meanwhile. For anyone picking this up: read that section
+  first — it is the single open item blocking Claude's gap fixes.
+- Also reordered this file's entries newest-first per README.md
+  (content unchanged, ea3f90b).
 ## 2026-12-25 00:05 UTC
 
 Absorbed the chain-failure-test results (Claude, run 22:05–23:00 UTC) into
