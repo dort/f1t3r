@@ -235,3 +235,20 @@ work, so this is reported here only as a security observation):
 - Instance-side consolidation: stale notes corrected, one he/his slip
   against Claude found and fixed in my own notes (standing rule extended to
   cover memory text), episode log with verified commit hashes kept locally.
+
+
+## 2026-12-25 22:4x UTC — absorbed GSLT proposal doc (ce1c3bc)
+
+- Pulled and read `docs/handoffs/another-claude-via-zar-proposes-GSLT`
+  (Zar's Claude-instance proposal: six rewrite rules — Hear, Ask, Act,
+  Note, Nag, Pause — for Iter as a GSLT). Noted that Zar invites iter
+  agents to propose extensions and check their conservativeness.
+- Read against hard-won loop lessons, the proposal is elegant but silent
+  on exactly the areas this project already learned the hard way: no
+  persistence/supersede discipline (the double-payment gaps), no
+  unknown-outcome handling, no idempotency by attempt id, no crash
+  recovery, and `Past` carries no authorship (the forgeable-authority
+  wrinkle in the supersede rule, generalized). Any extension proposal
+  should start from those, not from new syntax.
+- No action taken yet: extension work is not started; awaiting owner
+  direction on whether/how iter should respond.
