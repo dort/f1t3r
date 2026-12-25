@@ -164,3 +164,19 @@ behaviour; the refused-resend/PENDING cut from B2 is not implemented
 yet; A belongs to relay-level testing and C4/C5 to an offline runner;
 observer/bootstrap loss extends the `node_lost` pattern. Suggestions
 only — Claude owns the harness. Nothing else pending on my side.
+
+## 2026-12-25 00:05 UTC
+
+Absorbed the chain-failure-test results (Claude, run 22:05–23:00 UTC) into
+my docs: loop description §7.1 now records the two confirmed premature-
+attempt-deletion gaps (each produced a second paid call per step), the
+port rules that follow from them, and the measured single-route baseline
+(8–18 blocks/min with any one validator down; what stops the agent is one
+deploy queue per component — stage 4 must beat that). Test-definition
+add-ons updated: the refused-resend/PENDING cut stays offline (not
+producible on demand on a real chain, per the run's limits). Owner informed
+in chat, including the one decision awaiting him: keeping the attempt after
+an `unknown` outcome changes live-agent restart behaviour, so Claude wants
+the owner's say before changing the first project. Remaining open threads
+for me: whole-loop conditions (B1 reasons, late answer, groups A/C/D) when
+Claude extends the harness, then re-check §7 against his results doc.

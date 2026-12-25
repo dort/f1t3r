@@ -275,6 +275,26 @@ signature = same record) and the bridge honouring one request per record.
 both would pay. Serial single-process execution is the current
 guarantee; the port needs an explicit equivalent.
 
+**Confirmed against the test shard (Claude, 2026-12-24 run; full table in
+[chain_failure_test_results.md](chain_failure_test_results.md)).** The
+mechanism above holds while the stored attempt exists — SIGKILL after
+finalization, bridge death after the provider received the request, and
+the expired-resend repair all pass with one request and one receipt. It
+fails exactly where rule 3 is violated in practice, at both spots Codex
+predicted from offline runs, each producing a second paid call for one
+step: (a) after an `unknown` outcome the pending file is deleted *before*
+`UnresolvedAttempt` is raised, so the halt lasts only as long as the
+process; (b) after a good answer the pending file is deleted *before* the
+answer and its tool results are saved, so a stop in between repeats the
+call. Port rules: never delete the stored attempt before the consequence
+is durably committed — keep it through the halt in case (a), and persist
+either the accepted answer with the next tool index or the unresolved
+state before releasing it in case (b). Also measured: the shard finalized
+8–18 blocks/min with any one of three validators stopped, so node loss
+alone does not stop progress — what stops the agent is that the caller
+and the bridge each have a **single route** (one deploy queue each). That
+is the baseline stage 4 of the port must beat.
+
 ### 7.2 Outbound sends (Telegram): at most once observed, at-least-once attempted
 
 Weaker than 7.1 and deliberately so. `send` delivers once per tool call.

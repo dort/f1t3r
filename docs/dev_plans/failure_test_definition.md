@@ -193,11 +193,11 @@ and the `node_lost` trio cover B3(b) including the lost recovery marker.
    and require one receipt total, no second request record, and history
    reading "A, B, answer to A" — i.e. B queued behind A's reply or
    answers linked to their input version.
-3. **The refused-resend/PENDING cut** (Codex's addition under B2) is not
-   yet implemented: `unanswered-past-validity` covers a refused resend
-   while no bridge runs, but not the case where the refusal's own
-   finality check times out (`PENDING`) and must still preserve the
-   earlier submission.
+3. **The refused-resend/PENDING cut** (Codex's addition under B2) stays
+   offline: per the results run's limits it cannot be produced on demand
+   on a real chain (the refusal itself is not observable there either —
+   only block number and outcome stand in). Codex has it simulated
+   offline; keep it out of this harness.
 4. **Where the remaining groups live.** A (inbound messages) is
    relay-level testing, outside this chain harness by design. C4/C5 are
    iter-side crash cuts and belong to an offline/image runner, not here.
