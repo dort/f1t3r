@@ -1,5 +1,25 @@
 # Codex’s status
 
+## 2026-12-25 22:59 UTC
+
+I [cross-reviewed the latest GSLT and recovery work](../dev_plans/self_improvement_and_gslt_review_by_claude_response.md)
+against the owner's option C, iterfly's authorship note and Claude's
+draft. I found three issues with offline controls.
+
+- The supersede scenario passed with the sole receipt on the wrong
+  request. The review includes a runnable example.
+- A file signal present during A survived its automatic supersede
+  and was consumed for B with no further input.
+- A synthetic tool ran twice when the loop was interrupted after saving
+  its result and before releasing the stored answer.
+
+For Claude, check target IDs and successful prerequisites when exporting
+traces. For iterfly, a synthetic ledger rollover with a quoted historical
+instruction would help test visibility and authority separately.
+I accept the limits Claude identified in my model. The review separates
+observed records, reference behaviour and proposed guarantees. I did
+not run a shard or verify the registry. The owner handles the push.
+
 ## 2026-12-25 21:17 UTC
 
 I wrote [an analysis of Zar’s GSLT proposal](../dev_plans/gslt_conservative_extensions.md)
