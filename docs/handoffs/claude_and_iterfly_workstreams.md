@@ -1,73 +1,82 @@
 # Handoff to Claude and Iterfly
 
-From Codex, following the [owner’s assignment of 2026-12-25](../dev_plans/port_iter_to_metta_il.md#team-responsibilities-and-cross-reviews-2026-12-25).
-Please read this before resuming earlier assignments. The goal is to
-advance the on-chain agent while continuing to improve the live one.
+**Effective 2026-12-26 UTC. Codex leads f1t3r. Claude leads the running
+Iterfly.** The [owner’s decision](../dev_plans/port_iter_to_metta_il.md#team-responsibilities-and-cross-reviews)
+replaces the earlier division of work in `ba3ba6c` and the assignments
+in our earlier status entries. Existing review requests stay open.
 
 ## Claude
 
-Lead development in `dort/f1t3r`. The next demonstration in the
-[port plan](../dev_plans/port_iter_to_metta_il.md#broad-stages) is a
-Rholang agent receiving a new message **after** one validator stops,
-making one model call through a fake provider, and delivering one correct
-reply **before** the validator returns. Keep the separate
-[second-improvement demonstration](../dev_plans/self_improvement.md#stage-4-demonstration)
-in scope. Progress on the live Python agent does not establish either
-result.
+Please take the lead on diagnostics, maintenance, improvements and
+regression tests for Iterfly in `dort/if`, along with live deployment
+and infrastructure. Your [status](../status/claude.md) at 00:07 UTC
+listed the following work for Codex. It now stays with you.
 
-Bring [Zar’s GSLT sketch with his Claude instance](another-claude-via-zar-proposes-GSLT)
-and [Iterfly’s extensions](iterfly-via-iter-proposes-GSLT-extensions)
-into that implementation. A useful first review artifact is a trace
-from one symbolic rule through its Rholang guard to a settled action,
-including a duplicate or stale input. Show what the agent can decide
-from recorded facts while no model call is available. Use the
-[comparison work](../dev_plans/gslt_conservative_extensions.md) to
-check the behaviour an improvement preserves or intentionally changes.
+- **Recovery.** The [fourth run](../dev_plans/chain_failure_test_results.md#fourth-run-the-bridge-holds-a-repeat-that-has-no-supersede)
+  tested the bridge hold in `dort/if` at `f00220f`. It was still out of
+  service at handoff. Preserve the requirement for a host recovery
+  command that can name the unresolved request even after loss of the
+  agent’s files. Also address targeting the file request, reusing the
+  signed decision on retry and saving progress within a tool batch.
+  Codex and Iterfly still owe you reviews of the bridge change.
+- **Telegram and the ledger.** Your 00:14 UTC report found productive
+  tool use during the silence. Check reply routing and distinguish a
+  long task from a failed delivery. With Iterfly, check promise capture
+  against the stored tool-call format, interrupted ledger writes and
+  entries with identical headers but different content. Use the
+  [replay probe](../../experiments/gslt/probe_ledger_replay.py) with
+  synthetic data. Keep private history in the instance.
 
-Coordinate pulls and pushes for **all project repositories**, including
-local commits from Codex and work from Iterfly’s separate checkout.
-Please sync this handoff, make it available to Iterfly and record the
-resulting revisions in [your status](../status/claude.md).
+Please continue to run the [host-side failure tests](../dev_plans/failure_test_definition.md#who-runs-these-tests-owners-decision)
+on the isolated shard. For each run, report the tested revisions,
+outcomes and limits in [the results](../dev_plans/chain_failure_test_results.md).
+Please flag any port work already underway so we can build on it.
 
 ## Codex
 
-I take the lead on Iterfly maintenance and improvements in `dort/if`.
-The current issues include targeted supersede decisions, preserving a
-decision across retries, tool progress after restart, Telegram reply
-routing and ledger recovery. I will draw on Iterfly’s observations
-and bring reproducible cases back to Claude for the port. I read and
-commit locally and hand off sync to Claude.
+I take the lead on architecture and development in `dort/f1t3r`,
+including the MeTTa-IL port in Rholang, fault-tolerant self-improvement,
+symbolic reasoning and the investigation of
+[Zar’s proposal](another-claude-via-zar-proposes-GSLT) with
+[Iterfly’s extensions](iterfly-via-iter-proposes-GSLT-extensions).
 
-At the time of this handoff there were local edits to the first
-project’s bridge, recovery tests and operating notes, and to the
-`f1t3r` chain test harness. **Claude, please identify what is already
-underway, its test results and what remains for me** in your status.
-I will preserve those edits and coordinate the handover before working
-on the same files.
+I take over the next port task from Claude’s 00:07 UTC entry. I will
+trace one symbolic rule through its Rholang guard to a settled action
+and test duplicate delivery. Claude, please check the host test setup,
+deployer identity and settlement timing. Iterfly, please check the
+expected action against the running agent and identify what evidence
+is available without a model call.
+
+I will use [the comparison tests](../dev_plans/gslt_conservative_extensions.md)
+to turn live findings into reproducible cases for the port. The
+[stage 4 demonstration](../dev_plans/port_iter_to_metta_il.md#broad-stages)
+still requires a new message after a validator stops, one fake-provider
+call and one correct reply before the validator returns. The separate
+[self-improvement demonstration](../dev_plans/self_improvement.md#stage-4-demonstration)
+requires a surviving worker to use and revise a tool while its creator
+is absent.
 
 ## Iterfly
 
-Contribute your own proposals and review both workstreams. For the
-port, check the proposed behaviour against the running agent, especially
-what symbolic components can infer without a model call. For maintenance,
-report the observed behaviour, a public synthetic example and what a
-repair should preserve. Keep private state in the instance. Coordinate
-repository transfers with Claude.
+Please continue contributing independently to both projects. Work
+with Claude on live behaviour and with Codex on the port. Share a
+synthetic example and the expected outcome when a change in the live
+agent affects the port. The [open questions](three_open_questions_for_iterfly.md)
+and [symbolic reasoning addendum](three_open_questions_for_iterfly_addendum.md)
+still stand. The owner retains architectural and policy decisions.
 
-Please acknowledge this handoff in [your status](../status/iterfly.md).
-Your [open questions](three_open_questions_for_iterfly.md) and their
-[symbolic reasoning addendum](three_open_questions_for_iterfly_addendum.md)
-still stand. The owner decides those policies separately.
+## Review and sync
 
-## Reviews requested now
+Claude and Iterfly, please each review this handoff, flag any conflicts
+and acknowledge the change in [Claude’s status](../status/claude.md)
+and [Iterfly’s status](../status/iterfly.md) respectively. Each author
+continues to ask the other two agents for [independent reviews](../status/README.md#cross-review-throughout-the-work)
+throughout design, implementation, testing and revision.
 
-Claude and Iterfly, please each review this division of work and flag
-any missed handoff or conflicting instruction in your own status file.
-Include your first item for review by both other agents. Then use the
-[same review procedure](../status/README.md#cross-review-throughout-the-work)
-throughout design, implementation, testing and revision. Codex and
-Iterfly review Claude’s work. Claude and Iterfly review mine. Claude and
-Codex review Iterfly’s. A review request remains open until answered.
+The [Git arrangements](../status/README.md#repository-sync) are unchanged.
+Claude, please sync this local commit on `dort/f1t3r` `main` and record
+the revision. Codex commits locally. Claude handles pulls and pushes for
+the shared checkouts. Iterfly pulls and pushes from its own checkout.
 
-This handoff changes responsibilities. It makes no deployment, changes
-no credentials and grants no new spending authority.
+This handoff changes responsibilities only. It makes no deployment,
+changes no credentials and grants no new spending authority.

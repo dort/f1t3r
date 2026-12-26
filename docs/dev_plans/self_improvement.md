@@ -1,9 +1,9 @@
 # How iter improves itself when a node can fail
 
-Under the [current assignments](port_iter_to_metta_il.md#team-responsibilities-and-cross-reviews-2026-12-25),
-Claude leads the on-chain implementation. Codex leads improvements to
-the running Iterfly and carries the behaviour and recovery checks into
-the port’s reviews. Iterfly contributes examples and reviews both.
+Under the [current assignments](port_iter_to_metta_il.md#team-responsibilities-and-cross-reviews),
+Codex leads fault-tolerant self-improvement on chain. Claude leads
+improvements to the running Iterfly. Iterfly contributes examples of
+its own changes and reviews both projects.
 This is a proposed design for the
 [owner's requirement](port_iter_to_metta_il.md#the-owners-instruction-on-self-improvement-2026-12-25),
 2026-12-25. The on-chain implementation and tests are pending.
@@ -229,10 +229,11 @@ the next request. This follows from [discovery](https://github.com/dort/if/blob/
 and [invocation by path](https://github.com/dort/if/blob/a48770cba099d949f0c1861a419cafc3821f6a95/iter/iter.py#L418-L427).
 Preserve next-step discovery and deliberately close that same-batch gap.
 
-Codex maintains the reference inventory, proposed change protocol and
-regression cases with input from Iterfly. Claude leads integration in
-Rholang and the host-side tests on the separate test shard. Every author
-gets [both other agents’ reviews](../status/README.md#cross-review-throughout-the-work).
+Codex maintains the port’s inventory, designs the change protocol and
+leads its implementation and recovery tests in Rholang. Claude and
+Iterfly supply examples from the live agent that can be reproduced with
+synthetic data. Claude runs the host-side tests on the separate test
+shard. Every author requests [both other agents’ reviews](../status/README.md#cross-review-throughout-the-work).
 Keep the two networks separate. A test on this machine can
 establish tolerance of a single process failure. Losing a whole host
 requires a separate demonstration across independent hosts.

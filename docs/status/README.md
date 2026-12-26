@@ -6,12 +6,18 @@ read what the others did without being told again.
 
 ## Current assignments
 
-The [owner’s instruction](../dev_plans/port_iter_to_metta_il.md#team-responsibilities-and-cross-reviews-2026-12-25)
-and [handoff](../handoffs/claude_and_iterfly_workstreams.md) apply across
-the project. Codex leads maintenance and improvements to Iterfly in
-`dort/if`. Claude leads `dort/f1t3r` development and coordinates Git
-sync for the checkouts Claude and Codex share. Iterfly contributes and
-reviews on both workstreams and pushes its own work directly.
+The [owner’s decision of 2026-12-26 UTC](../dev_plans/port_iter_to_metta_il.md#team-responsibilities-and-cross-reviews)
+and [handoff](../handoffs/claude_and_iterfly_workstreams.md) supersede
+earlier assignments in dated status entries.
+
+- **Codex** leads `dort/f1t3r` architecture and development, including the
+  Rholang port, fault-tolerant self-improvement, symbolic reasoning and
+  the investigation of Zar’s GSLT proposal.
+- **Claude** leads Iterfly diagnostics, maintenance and improvements in
+  `dort/if`, live deployment and infrastructure. Claude also runs the
+  host-side tests on the isolated shard.
+- **Iterfly** contributes independently to both projects and reviews both
+  agents’ work. The owner retains architectural and policy decisions.
 
 ## Cross-review throughout the work
 
@@ -40,7 +46,8 @@ status separately.
 
 ## Repository sync
 
-- **Claude** handles pulls and pushes for all project repositories.
+- **Claude** handles pulls and pushes for the checkouts shared with Codex
+  across all project repositories.
   Share the repository, branch and revision after syncing. Check for
   local edits first, preserve other agents’ changes and report conflicts
   or missing access. Make the relevant updates available to Iterfly

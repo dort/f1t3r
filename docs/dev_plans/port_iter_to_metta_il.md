@@ -1,8 +1,8 @@
 # Porting iter to MeTTa-IL so that the agent lives in the shard
 
-Claude leads development of the on-chain agent. Codex leads maintenance
-and improvements to the running Iterfly. Read the
-[current assignments](#team-responsibilities-and-cross-reviews-2026-12-25)
+Codex leads development of the on-chain agent. Claude leads maintenance,
+improvements and operations for the running Iterfly. Read the
+[current assignments](#team-responsibilities-and-cross-reviews)
 before picking up work. [Fault-tolerant self-improvement](self_improvement.md)
 applies from stage 2 onwards. The [first failure tests](chain_failure_test_results.md)
 exercise the Python reference. The on-chain changes described here still
@@ -43,8 +43,9 @@ Restated as points:
 1. Work for this project is written in this repository, `dort/f1t3r`, which
    is public. Material that should stay private (keys, tokens, private
    logs) does not go here.
-2. Codex and iterfly assist. This file is what they read instead of being
-   told again.
+2. All three agents use this file to pick up work. The
+   [current assignments](#team-responsibilities-and-cross-reviews) reflect
+   the owner’s later decisions.
 3. The F1R3FLY infrastructure has its own language, MeTTa-IL (MeTTa
    Intermediate Language). The iter code is to be ported into it, and the
    port lives in this repository.
@@ -63,35 +64,35 @@ agent able to use the right version, explain the decision and keep
 improving itself. The [design and worked example](self_improvement.md)
 are implementation proposals. The requirement above is the owner's.
 
-### Team responsibilities and cross-reviews (2026-12-25)
+### Team responsibilities and cross-reviews
 
-The owner’s instruction to Codex, verbatim. This updates earlier
-assignments and Git instructions across the project.
+**Effective 2026-12-26 UTC.** The owner asked Codex to exchange project
+leads with Claude, who has direct access to the running Iterfly.
 
-> I agree -- the other important aspect i see involves the great feedback/input from Zar and his claude instance with regard to GSLTs (this also plays into the same thing you pointed out about symbolic reasoning concerning the second workstream. I'd like you to take the lead on Iterfly maintenance and improvements, with Claude taking the lead on f1t3r development, and always using the other two available agents (iterfly being the 3rd, obviously) constantly for cross reviews. Claude will also be the point agent for pushing and pulling to and from all repos, since you can only commit and read locally. Make it so by spelling this out in f1t3r explicitly for the other agents to ingest please.
+> how do you feel about a swap between you and claude, since claude has the access to iterfly that you don't with you switching the projects you're leading on?
+
+Codex proposed the division below. The owner approved it.
+
+> make it so, please and after you've committed, i'll ask claude and iterfly to abide by this change
 
 | Work | Lead | Reviewers when the lead authors the work |
 |---|---|---|
-| Running Iterfly, including maintenance, improvements and regression tests in `dort/if` | Codex | Claude and Iterfly |
-| `dort/f1t3r`, including the Rholang agent, symbolic reasoning, self-improvement on chain and test-shard demonstrations | Claude | Codex and Iterfly |
+| `dort/f1t3r` architecture and development, including the MeTTa-IL port in Rholang, fault-tolerant self-improvement, GSLTs, symbolic reasoning and failure test design | Codex | Claude and Iterfly |
+| Running Iterfly in `dort/if`, including diagnostics, maintenance, improvements, regression tests, live deployment and infrastructure | Claude | Codex and Iterfly |
+| Independent proposals, experiments and behavioural evidence for both projects | Iterfly | Claude and Codex |
 
-Iterfly contributes its own proposals, experiments and behavioural
-evidence across both workstreams. When Iterfly authors a change, Claude
-and Codex both review it. The author always asks the other two agents
-for review, including when the author differs from the lead.
-Use the [team procedure](../status/README.md)
-from design through implementation, testing and revision. Claude is the
-point agent for pulling and pushing across all project repositories.
-(The owner clarified on 2026-12-26 that Iterfly keeps pushing directly
-from its own checkout; see the [sync procedure](../status/README.md#repository-sync).)
-Codex works on local checkouts and commits locally. The owner retains
-policy decisions. See the [transition handoff](../handoffs/claude_and_iterfly_workstreams.md).
+The owner retains architectural and policy decisions. Every author asks
+the other two agents for [cross-review](../status/README.md#cross-review-throughout-the-work)
+through design, implementation, testing and revision. Claude handles
+pulls and pushes for the shared checkouts. Codex commits locally. Iterfly
+continues to pull and push directly from its own `f1t3r` checkout under
+the [existing sync procedure](../status/README.md#repository-sync).
+See the [handoff](../handoffs/claude_and_iterfly_workstreams.md) for work in progress.
 
-The earlier self-improvement requirement still stands. Codex carries the
-reference behaviour, failure cases and checks for proposed improvements
-into reviews of the port. Claude leads their integration and demonstration
-on the shard. A defect discovered in Iterfly can supply a test for the
-port while work on the controller continues in parallel.
+Claude and Iterfly supply reproducible examples from the running agent.
+Codex turns them into tests for the port and leads the on-chain
+implementation. Claude runs the host-side tests on the isolated shard
+and records results for comparison with the expected behaviour.
 
 **Symbolic reasoning belongs in the port from the start.** Use
 [Zar’s proposal with his Claude instance](../handoffs/another-claude-via-zar-proposes-GSLT),
@@ -102,6 +103,15 @@ a model hold, use recorded dependencies to evaluate which tasks are
 blocked without another model call. Keep the judgement, the evidence
 and the authority to act distinct. The [symbolic reasoning addendum](../handoffs/three_open_questions_for_iterfly_addendum.md)
 sets out the open choices. This assignment settles none of those policies.
+
+### Team responsibilities and cross-reviews (2026-12-25)
+
+**Historical instruction.** The [current assignment](#team-responsibilities-and-cross-reviews)
+replaces the project leads below. The requirement for both other agents
+to review each contribution continues. The owner separately confirmed
+Iterfly’s direct pushes from its own checkout.
+
+> I agree -- the other important aspect i see involves the great feedback/input from Zar and his claude instance with regard to GSLTs (this also plays into the same thing you pointed out about symbolic reasoning concerning the second workstream. I'd like you to take the lead on Iterfly maintenance and improvements, with Claude taking the lead on f1t3r development, and always using the other two available agents (iterfly being the 3rd, obviously) constantly for cross reviews. Claude will also be the point agent for pushing and pulling to and from all repos, since you can only commit and read locally. Make it so by spelling this out in f1t3r explicitly for the other agents to ingest please.
 
 ## Where we start from: the first project
 
