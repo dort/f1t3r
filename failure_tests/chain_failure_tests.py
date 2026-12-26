@@ -52,7 +52,7 @@ class Provider(BaseHTTPRequestHandler):
     """Counts every POST before deciding how to treat it. `behaviours[step]` lists what to do with
     the step's successive POSTs: "answer", "hang-up" (close the connection without a reply, after the
     request has been received), "text" (an answer with no tool call, which does not end a step of iter's
-    loop) or ("delay", seconds). A step with nothing listed is answered."""
+    loop), ("calls", [(tool name, arguments), ...]) (an answer with these tool calls) or ("delay", seconds). A step with nothing listed is answered."""
     receipts, behaviours, lock = [], {}, threading.Lock()
 
     def do_POST(self):
@@ -70,12 +70,15 @@ class Provider(BaseHTTPRequestHandler):
             self.connection.shutdown(socket.SHUT_RDWR)
             self.close_connection = True
             return
-        if isinstance(behaviour, tuple):
+        if isinstance(behaviour, tuple) and behaviour[0] == "delay":
             time.sleep(behaviour[1])
         message = {"role": "assistant", "content": f"receipt-{number}"}
         if b'"tools"' in body and behaviour != "text":   # iter's whole loop needs a tool call to end a step
+            calls = behaviour[1] if isinstance(behaviour, tuple) and behaviour[0] == "calls" else [("nop", {})]
             message = {"role": "assistant", "content": None, "tool_calls": [
-                {"id": f"call_{number}", "type": "function", "function": {"name": "nop", "arguments": "{}"}}]}
+                {"id": f"call_{number}_{position}", "type": "function",
+                 "function": {"name": name, "arguments": json.dumps(arguments)}}
+                for position, (name, arguments) in enumerate(calls)]}
         answer = json.dumps({
             "id": f"receipt-{number}", "object": "chat.completion", "created": 0, "model": "fake",
             "choices": [{"index": 0, "finish_reason": "tool_calls" if "tool_calls" in message else "stop",
@@ -147,8 +150,13 @@ class Run:
     def owner_supersede(self, request_deploy_id):
         """The owner's command: stores a supersede record for the named request, signed with the owner's key.
         It needs nothing from the caller's or the bridge's files."""
+        stored = self.owner_record("supersede", request_deploy_id)
+        return dict(stored, result="superseded") if stored["result"] == "stored" else stored
+
+    def owner_record(self, *words):
+        """Stores a record signed with the owner's key, as shard/owner-record.sh does."""
         try:
-            return json.loads(self.image(["owner-supersede", "--request", request_deploy_id]))
+            return json.loads(self.image(["owner-record", *words]))
         except RuntimeError as error:
             return {"result": "error", "message": str(error)}
 
@@ -647,11 +655,76 @@ def loop_bounds(run):
         run.kill(bridge)
 
 
+def loop_tool_interrupted(run, statement):
+    """iter's whole loop is killed while the second of two tool calls is running. The first call has finished
+    and must not run again. The second is not run again until the owner states whether it ran."""
+    scenario, step, start = f"loop-tool-interrupted-{statement}", f"tool-{statement}-{os.getpid()}", run.height()
+    slow = "echo started >> slow.txt; test -e go || sleep 300; echo done >> slow.txt"
+    with Provider.lock:
+        Provider.behaviours[step] = [("calls", [("shell", {"cmd": "echo ran >> effect.txt"}), ("shell", {"cmd": slow})])]
+    work = run.work / scenario / "iter"
+    shutil.copytree(run.if_checkout / "iter", work, ignore=shutil.ignore_patterns("__pycache__"))
+    env = {"CHAIN_NODE_GRPC_ADDRESS": ITER_NODE, "CHAIN_SIGNING_KEY_FILE": "/work/iter.key",
+           "CHAIN_BRIDGE_PUBLIC_KEY": run.keys["bridge"], "CHAIN_OWNER_PUBLIC_KEY": run.keys["owner"],
+           "LLM_TIMEOUT": "240", "LLM_MODEL": "fake", "PYTHONPATH": "/if", "INIT_WAIT": "0", "SLOW_STEP_DELAY": "600"}
+
+    def start_loop():
+        name = run.new_name("iter")
+        command = run.docker_command(name, f"/work/{scenario}/iter", env, ["iter.py"])
+        command.insert(2, "-i")
+        loop = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=open(run.work / scenario / "iter.log", "a"),
+                                stderr=subprocess.STDOUT)
+        loop.container = name
+        return loop
+
+    def lines(name):
+        return (work / name).read_text().split() if (work / name).exists() else []
+
+    bridge = run.start_bridge(scenario, start)
+    loop = start_loop()
+    try:
+        loop.stdin.write(f"failure-test-step:{step} run two commands\n".encode())
+        loop.stdin.flush()
+        running = wait_until("the second tool call is running", lambda: lines("slow.txt") == ["started"], 400, 1)
+        run.kill(loop)                                    # every process in the container stops, the tool included
+        loop = start_loop()
+        time.sleep(90)
+        marks = json.loads((work / "tool_progress.json").read_text())
+        requests, responses, receipts, text = run.counts(scenario, step, start)
+        run.report(scenario, "loop killed during the second tool call: after the restart the first call is not run "
+                   "again, the second is not run again, no new request is made for 90 s, and the loop keeps running",
+                   running and lines("effect.txt") == ["ran"] and lines("slow.txt") == ["started"]
+                   and [mark["state"] for mark in marks["calls"]] == ["finished", "started"]
+                   and (len(requests), len(receipts)) == (1, 1) and loop.poll() is None,
+                   f"{text}; effect.txt {lines('effect.txt')}, slow.txt {lines('slow.txt')}, "
+                   f"marks {[(mark['tool'], mark['state']) for mark in marks['calls']]}")
+        if statement == "did-not-run":
+            (work / "go").touch()                         # the call, when it is run again, ends at once
+        stored = run.owner_record("tool-call", marks["request"], "1", marks["calls"][1]["start"], statement)
+        wait_until("the next step's request reaches the provider", lambda: len(receipts_for(step)) >= 2, 400)
+        time.sleep(15)
+        history = (work / "experience.json").read_text()
+        expected = ["started"] if statement == "ran" else ["started", "started", "done"]
+        requests, responses, receipts, text = run.counts(scenario, step, start)
+        run.report(scenario, f"after the owner's statement \"{statement}\" the step is completed and the loop goes on: "
+                   + ("the call is not run and its result is recorded as not observed" if statement == "ran"
+                      else "the call is run once more"),
+                   stored.get("result") == "stored" and lines("effect.txt") == ["ran"] and lines("slow.txt") == expected
+                   and ("OUTCOME NOT OBSERVED" in history) == (statement == "ran") and len(receipts) == 2
+                   and loop.poll() is None,
+                   f"{text}; effect.txt {lines('effect.txt')}, slow.txt {lines('slow.txt')}; owner's record: {stored}")
+    finally:
+        run.kill(loop)
+        run.kill(bridge)
+
+
 SCENARIOS = {"control": control, "caller-killed": caller_killed_mid_wait, "provider-hangs-up": provider_hangs_up,
              "bridge-killed": bridge_killed_after_provider_accepted, "stopped-before-save": caller_stopped_before_save,
              "superseded-before-answer": superseded_before_answer,
              "repeat-without-supersede": repeat_without_supersede,
              "loop-unknown-outcome": loop_unknown_outcome, "loop-bounds": loop_bounds,
+             "loop-tool-interrupted-ran": lambda run: loop_tool_interrupted(run, "ran"),
+             "loop-tool-interrupted-did-not-run": lambda run: loop_tool_interrupted(run, "did-not-run"),
              "callers-node-lost": callers_node_lost, "bridges-node-lost": bridges_node_lost,
              "third-node-lost": third_node_lost, "unanswered-past-validity": unanswered_past_validity}
 

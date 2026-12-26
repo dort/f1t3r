@@ -9,7 +9,9 @@ upstream files at /upstream and the run's work directory at /work.
     height                    prints the newest block number seen by the observer
     records --from-height N   prints the request and response records finalized since block N
     call --step ID            makes one model call for step ID through the chain, the way iter does
-    owner-supersede --request ID   stores the owner's supersede record for a request, as shard/supersede.sh does
+    owner-record WORDS...     stores a record signed with the owner's key, as shard/supersede.sh
+                              ("supersede REQUEST") and shard/resolve-tool-call.sh ("tool-call REQUEST CALL
+                              START ran|did-not-run") do
 
 `call` runs iter's own `utils.chat_completion` in the current directory, so
 that directory's chain_pending.json is the stored attempt. After an answer it
@@ -120,13 +122,13 @@ def call(arguments):
     return 0
 
 
-def owner_supersede(arguments):
+def store_owner_record(arguments):
     from f1r3fly.crypto import PrivateKey
-    from chain_llm import records, supersede
+    from chain_llm import owner_record, records
     _, _, iter_public, _ = key_pair()
-    deploy_id = supersede.supersede(records.connect(arguments.node), PrivateKey.from_hex((WORK / "owner.key").read_text()),
-                                    iter_public, WORK / "owner-supersedes", arguments.request)
-    print(json.dumps({"result": "superseded", "deploy_id": deploy_id}), flush=True)
+    deploy_id = owner_record.store(records.connect(arguments.node), PrivateKey.from_hex((WORK / "owner.key").read_text()),
+                                   iter_public, WORK / "owner-records", *arguments.words)
+    print(json.dumps({"result": "stored", "deploy_id": deploy_id}), flush=True)
 
 
 def main():
@@ -144,9 +146,9 @@ def main():
     calling.add_argument("--step", required=True)
     calling.add_argument("--stop-before-save", action="store_true")
     calling.set_defaults(run=call)
-    superseding = commands.add_parser("owner-supersede")
-    superseding.add_argument("--request", required=True)
-    superseding.set_defaults(run=owner_supersede)
+    owner = commands.add_parser("owner-record")
+    owner.add_argument("words", nargs="+")
+    owner.set_defaults(run=store_owner_record)
     arguments = parser.parse_args()
     return arguments.run(arguments)
 
