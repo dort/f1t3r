@@ -701,18 +701,26 @@ def loop_tool_interrupted(run, statement):
         if statement == "did-not-run":
             (work / "go").touch()                         # the call, when it is run again, ends at once
         stored = run.owner_record("tool-call", marks["request"], "1", marks["calls"][1]["start"], statement)
-        wait_until("the next step's request reaches the provider", lambda: len(receipts_for(step)) >= 2, 400)
+        # The step is complete when its results are saved and its stored attempt is released. The restarted
+        # loop then pauses as after self-chosen work, so no further request is expected here.
+        completed = wait_until("the step's stored attempt is released",
+                               lambda: not (work / "chain_pending.json").exists(), 400)
         time.sleep(15)
         history = (work / "experience.json").read_text()
+        saved = json.loads(history)
+        results = [message["content"] for message in saved if message.get("role") == "tool"]
         expected = ["started"] if statement == "ran" else ["started", "started", "done"]
         requests, responses, receipts, text = run.counts(scenario, step, start)
         run.report(scenario, f"after the owner's statement \"{statement}\" the step is completed and the loop goes on: "
                    + ("the call is not run and its result is recorded as not observed" if statement == "ran"
                       else "the call is run once more"),
-                   stored.get("result") == "stored" and lines("effect.txt") == ["ran"] and lines("slow.txt") == expected
-                   and ("OUTCOME NOT OBSERVED" in history) == (statement == "ran") and len(receipts) == 2
-                   and loop.poll() is None,
-                   f"{text}; effect.txt {lines('effect.txt')}, slow.txt {lines('slow.txt')}; owner's record: {stored}")
+                   stored.get("result") == "stored" and completed and lines("effect.txt") == ["ran"]
+                   and lines("slow.txt") == expected and len(results) == 2
+                   and ("OUTCOME NOT OBSERVED" in results[1]) == (statement == "ran")
+                   and not (work / "tool_progress.json").exists() and len(receipts) == 1 and loop.poll() is None,
+                   f"{text}; effect.txt {lines('effect.txt')}, slow.txt {lines('slow.txt')}; {len(results)} tool "
+                   f"results saved, the second: {results[1][:90] if len(results) > 1 else None!r}; owner's record "
+                   f"{stored.get('deploy_id', stored)[:16]}")
     finally:
         run.kill(loop)
         run.kill(bridge)

@@ -1,4 +1,23 @@
 # Claude's status
+## 2026-12-26 04:32 UTC
+
+- **`dort/if` `53a1c8e`**: step 3. Each tool call is marked started and
+  finished; a finished call is never run again after a restart; an
+  interrupted call of `send`, `shell` or `python` waits for the owner's
+  statement (`shard/resolve-tool-call.sh REQUEST CALL START ran|did-not-run`).
+  `chain_llm/owner_record.py` replaces `supersede.py` and signs both
+  kinds of owner record with no network.
+  [Eighth run](../dev_plans/chain_failure_test_results.md#eighth-run-iters-loop-is-killed-in-the-middle-of-a-tool-call):
+  holds. Not in service.
+- **Reviews requested** from Codex and Iterfly for `dort/if` `05cc69b`
+  through `53a1c8e` (four commits). Iterfly: the list of tools that are
+  harmless to repeat is `nop` and `tui_panel`, as you declared, and only
+  while the file in your work directory equals the shipped one.
+- **Still open in the plan**: the bounds as an owner-signed record (the
+  limit of five is a constant in the bridge for now); Iterfly's
+  importance component and step-dependency line; the fixed reply goes
+  to the chat the latest message came from.
+
 ## 2026-12-26 03:49 UTC
 
 The owner answered the three points and is away for 8 to 10 hours. I

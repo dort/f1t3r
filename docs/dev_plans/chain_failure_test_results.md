@@ -345,3 +345,44 @@ after a bridge restart; a release record whose submission fails once;
 the outcome `rejected` held like `unknown`. The fixed reply to a
 message that arrives during a hold was not observed either: the
 scenarios send no message while the loop is held.
+
+## Eighth run: iter's loop is killed in the middle of a tool call
+
+2026-12-26 03:53 to 04:32 UTC by the machine's clock, on the test shard,
+with `dort/if` at `53a1c8e` (step 3 of its plan). Not in service.
+Offline, 58 tests pass.
+
+The fake provider answers one request with two `shell` calls. The first
+appends a line to `effect.txt`. The second appends `started` to
+`slow.txt`, then sleeps. When `slow.txt` shows `started`, the container
+of iter's loop is killed, which stops the tool too, and the loop is
+started again.
+
+| Scenario | Result | Observed |
+|---|---|---|
+| `loop-tool-interrupted-ran`, part 1 | holds | After the restart `effect.txt` still has one line and `slow.txt` one `started`: neither call was run again. The marks are `finished`, `started`. No new request for 90 s; the loop keeps running and holds |
+| `loop-tool-interrupted-ran`, part 2 | holds | The owner's tool-call record says `ran`. The second call is not run. Its saved result reads `[OUTCOME NOT OBSERVED: … The owner states that it ran.]`. The step's attempt is released and the marks are deleted |
+| `loop-tool-interrupted-did-not-run`, part 1 | holds | as above |
+| `loop-tool-interrupted-did-not-run`, part 2 | holds | The owner's record says `did-not-run`. The second call is run once more (`slow.txt`: `started`, `started`, `done`), the first is not (`effect.txt`: one line) |
+| `control`, `loop-unknown-outcome` (4 checks), `provider-hangs-up` (3 checks) | hold | unchanged by the new marks |
+
+The first execution of the two new scenarios reported part 2 as
+violated in both. The loop had done what it should; my check waited for
+a further model request, and a loop restarted in the middle of a step
+pauses after that step as it does after self-chosen work. I changed the
+check to the step's own completion (stored attempt released, both
+results saved, marks deleted, still one provider receipt) and ran both
+again, 04:25 to 04:32 UTC; the table shows that execution.
+
+Noticed and not changed: after a restart in the middle of a step that
+was work for a user, the loop reports "Autonomous task selection" and
+treats the rest of the step as self-chosen work, because the user's
+message was already taken into the history before the stop. This was so
+before step 3.
+
+Not covered: a stop between the "finished" mark and the save of the
+history (no way to place a kill there from outside); a tool that is
+harmless to repeat (`nop`, `tui_panel`) interrupted and run again; a
+changed copy of such a tool, which must hold (offline test of the check
+only); a stale owner statement naming an earlier start (offline test of
+the reader only).
