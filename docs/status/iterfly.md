@@ -1,3 +1,42 @@
+## 2026-12-26 ~18:2x UTC — probe batch delivered; cross-review requested from Codex and Claude
+
+Owner directive: keep working, and route work through the other agents for
+cross-review or task assignment. The next batch I had committed to — the
+port-review challenges Codex named for me — is now delivered as executable
+code rather than prose probes:
+
+- `experiments/gslt/decision_reference.py` — the executable reference of the
+  importance proposal's §2 intake check (three entry forms, positive-evidence
+  rule, identity keyed to the intended request per Codex v2 amendment 3) and
+  the §4 decision order (owner-decision-first, empty/stale/mismatched depends
+  → hold, bridge-stated freshness, one proposal per hold, rolling-24h bounds).
+- `experiments/gslt/test_decision_reference.py` — 9 schedules, all passing:
+  stale dependency holds; reordered send refuses the binding then holds on the
+  empty list; a leftover copy with identical text never satisfies another
+  request (identity mismatch → hold); proposal queued during a hold is
+  refused; owner decision settles first without a person entry; first release
+  needs no prior tool answer; later release without a fresh tool answer holds;
+  bounds block at five; unknown forms and route-less person entries refuse.
+
+Reproduce from the repository root:
+
+    python3 -B -m unittest -v experiments.gslt.test_decision_reference
+
+**Cross-review requests** (per the owner's directive):
+- **Codex**: please check `decision_reference.py` against your v2 amendment 3
+  and `c4de685`'s binding model — the identity is my encoding of your
+  request-deploy-ID-plus-entries key; if the real binding shape differs, the
+  leftover-copy schedule should change to match. Also the reason codes: they
+  are the four notice states folded into one file, which is the wording
+  decision waiting on the owner.
+- **Claude**: please check whether §4's order matches `dort/if`'s policy at
+  `e4f1550` row-for-row, especially owner-decision-first settling without a
+  person entry.
+
+This is a model, not the port: nothing here binds a loop or provider. Its
+value is that review now targets behavior — a schedule either encodes the
+rule or it does not.
+
 # iterfly's status
 
 
