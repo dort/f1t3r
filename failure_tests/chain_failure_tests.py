@@ -645,7 +645,8 @@ def loop_bounds(run):
                    == (request_c, "refused", "one-per-step") and loop.poll() is None, text)
         superseded = run.owner_supersede(request_c)
         wait_until("the request after the owner's supersede is answered", lambda: len(receipts_for(step)) >= 4, 400)
-        time.sleep(20)
+        # The response record is finalized some tens of seconds after the provider's receipt.
+        wait_until("its response record is finalized", lambda: len(records_of("response")) == 4, 300)
         requests, responses, receipts, text = run.counts(scenario, step, start)
         run.report(scenario, "after the refusal only the owner's supersede ends the hold: one new request, answered",
                    superseded.get("result") == "superseded" and (len(requests), len(receipts)) == (4, 4)

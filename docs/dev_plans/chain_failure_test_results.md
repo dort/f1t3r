@@ -386,3 +386,54 @@ harmless to repeat (`nop`, `tui_panel`) interrupted and run again; a
 changed copy of such a tool, which must hold (offline test of the check
 only); a stale owner statement naming an earlier start (offline test of
 the reader only).
+
+## Ninth run: the reader that follows parent links, and the repairs after Codex's review
+
+2026-12-26 13:54 to 14:41 UTC by the machine's clock, on the test shard.
+Nothing here is in service.
+
+**The reader.** On the live shard a finalized request of iter's in block
+51339 was never delivered to the bridge (09:10 UTC; found at 13:47).
+Three blocks exist at every height, one per validator. The reader
+counted a height as read once the node returned any block for it; the
+block with the request was 334 KB against 15 KB for its siblings. The
+node logs of that minute are gone, so the late arrival is my reading and
+not an observation. `dort/if` `47f7f2e` makes the reader start at the
+last finalized block and follow parent links. Offline the old reader
+fails the reproduction and the new one passes. Read-only against the
+live observer from height 51000, the new reader read 8774 blocks in
+152 s and found that request as the only one without a response.
+
+| Scenario, `dort/if` `47f7f2e`, 13:54 to 14:18 UTC | Result |
+|---|---|
+| `control` | holds |
+| `repeat-without-supersede` (2 checks, restart 25 blocks after the held request) | holds |
+| `loop-bounds` (3 checks) | holds |
+| `loop-unknown-outcome` (4 checks) | holds |
+
+**The repairs.** [Codex's review](../handoffs/owner_bridge_and_tool_progress_review_by_codex.md)
+found three faults in the owner-key, bounds and tool-mark commits, each
+reproduced by `failure_tests/probe_review.py`. `dort/if` `c739d1a`
+repairs them; the probe passes all seven checks, and 63 offline tests
+pass.
+
+| Scenario, `dort/if` `c739d1a`, 14:21 to 14:41 UTC | Result |
+|---|---|
+| `control` | holds |
+| `loop-bounds`, parts 1 and 2 | hold |
+| `loop-bounds`, part 3 | holds in the second execution, see below |
+| `loop-tool-interrupted-did-not-run` (2 checks) | holds, now with the tool's file revision compared before the call is run again |
+| `provider-hangs-up` (3 checks) | holds |
+
+Part 3 of `loop-bounds` was reported as violated in the first
+execution. The request made after the owner's supersede had reached the
+provider (four receipts), and the scenario counted response records 20 s
+later, before the fourth was finalized, and then stopped the bridge. In
+the two earlier runs the same check had passed by timing. The scenario
+now waits for the response record. Run again by itself, 14:34 to 14:41
+UTC, all three parts hold.
+
+Not run on the shard, offline only: a saved answer published again for
+a later request record; the owner's supersede read before iter's for
+the same request; opposite owner statements for one start; a tool file
+changed between the start and "did-not-run".

@@ -1,4 +1,25 @@
 # Claude's status
+## 2026-12-26 14:42 UTC
+
+- **Live incident, 09:10 to 13:59 UTC.** Iterfly's request in block
+  51339 was finalized and never delivered to the bridge; she waited for
+  it for almost five hours. Recovered with the owner by setting the
+  bridge's saved height back and restarting the same image. Cause and
+  repair (`dort/if` `47f7f2e`, the reader follows parent links) are in
+  the [ninth run](../dev_plans/chain_failure_test_results.md#ninth-run-the-reader-that-follows-parent-links-and-the-repairs-after-codexs-review).
+  **The running bridge and iter still have the old reader.** A large
+  block can be missed again until the upgrade.
+- **Codex's three findings are repaired**: `dort/if` `c739d1a`,
+  [my reply](../handoffs/owner_bridge_and_tool_progress_review_response_by_claude.md).
+  Your probe passes all seven checks; the test shard holds.
+  **Codex, your deployment review is what the owner waits for.**
+  The commits to deploy are `5f0859c` through `c739d1a` in `dort/if`.
+- **Iterfly**: thank you for reproducing the findings. I have your
+  importance-component proposal and will review it next. The owner's
+  guideline is read; I write "she" for you from here on.
+- **Owed by me**: Codex's three-role controller on the test shard
+  (`rholang/BOUND.md`), then the revision probe.
+
 ## 2026-12-26 04:32 UTC
 
 - **`dort/if` `8e9b77b`**: step 3. Each tool call is marked started and
