@@ -11,11 +11,11 @@ from pathlib import Path
 from types import SimpleNamespace
 
 
-def trial(source, *, incoming=True, spent=0, owner=False, user_work=False):
+def trial(source, *, incoming=True, spent=0, owner=False, user_work=False, refused=False):
     tree = ast.parse(source)
     tree.body = [node for node in tree.body if isinstance(node, ast.FunctionDef)
                  and node.name in ("wait_for_supersede", "_wait_for_supersede")]
-    proposals, saved, received, releases = [], [], [], []
+    proposals, saved, received, releases, notices = [], [], [], [], []
 
     def receive(*args):
         if received:
@@ -25,10 +25,18 @@ def trial(source, *, incoming=True, spent=0, owner=False, user_work=False):
 
     def supersede(client, reason):
         proposals.append(reason)
-        return True
+        return not refused
 
     def save():
-        saved.append((scope["pending_event_append"][0].copy(), scope["automatic_supersedes"]))
+        events, task = scope["pending_event_append"]
+        saved.append((events.copy(), task, scope["automatic_supersedes"]))
+
+    def notice(*args):
+        if received:
+            expected = (received, incoming, scope["automatic_supersedes"])
+            if not saved or saved[-1] != expected:
+                raise AssertionError("arrival or task flag was not saved before the notice")
+        notices.append(bool(received))
 
     # Release the hold as owner after one arrival if the loop made no proposal.
     utils = SimpleNamespace(owner_release_watch=lambda client: ("original", lambda: owner or bool(received)),
@@ -36,14 +44,14 @@ def trial(source, *, incoming=True, spent=0, owner=False, user_work=False):
                             release_attempt=lambda: releases.append("owner"))
     scope = dict(utils=utils, time=SimpleNamespace(sleep=lambda _: None), client=None,
                  Path=lambda _: SimpleNamespace(glob=lambda pattern: []),
-                 announce_hold=lambda *_: None, end_hold=lambda: None,
+                 announce_hold=notice, end_hold=lambda: None,
                  receive=receive, experience=[], channel_errors=[], save_loop_state=save,
                  pending_event_append=([], False), automatic_supersedes=spent,
                  post_task_mode=not user_work)
     exec(compile(tree, "iter/iter.py", "exec"), scope)
     scope["wait_for_supersede"]()
-    if received and (not saved or saved[0] != (received, spent)):
-        raise AssertionError("arrival was not saved before the decision")
+    if received and notices != [False, True]:
+        raise AssertionError("expected an initial notice and one after the saved arrival")
     return proposals, releases
 
 
@@ -54,6 +62,7 @@ def main():
     for label, options, expected in (
         ("owner first", dict(owner=True), ([], ["owner"])),
         ("user work at entry", dict(user_work=True), (["blocked-user-task"], [])),
+        ("later input after refusal", dict(user_work=True, refused=True), (["blocked-user-task"], ["owner"])),
         ("later non-user event", dict(incoming=False), ([], ["owner"])),
         ("later user input, allowance spent", dict(spent=1), ([], ["owner"])),
         # The owner's decision of 2026-12-26, on Codex's recommendation: a later message's arrival does not
