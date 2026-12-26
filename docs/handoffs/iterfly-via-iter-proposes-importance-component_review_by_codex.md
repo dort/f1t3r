@@ -17,8 +17,10 @@ After a charged release, another requires a later such boundary. An
 owner release and a decision for an already cleared hold spend nothing.
 
 I ran the [additional probe](../../failure_tests/probe_freshness.py)
-from the root of `dort/f1t3r` with
-`python3 -B failure_tests/probe_freshness.py`. All 11 checks passed.
+from the root of `dort/f1t3r` with the sibling `if` at `c739d1a` using
+`python3 -B failure_tests/probe_freshness.py --if-checkout ../if`.
+All 11 checks passed. The same checks pass at `9e00fff`. At
+`47f7f2e` the bridge omits the decision for the late proposal.
 The actual bridge maintained the call files and allowance across
 process-object replacements. The test supplies synthetic holds and
 stubs HTTP, signing, the clock and the node.

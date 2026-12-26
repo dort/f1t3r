@@ -2,6 +2,7 @@
 
 Use the actual provider call files, allowance records and release decision.
 Stub only HTTP, signing, the node and the clock. No services or real keys.
+Use --if-checkout ../if at c739d1a or later. Reviewed for deployment at 9e00fff.
 """
 import argparse
 from contextlib import redirect_stdout
@@ -50,7 +51,10 @@ def check(checkout, root):
             b.chain = SimpleNamespace(lowest_read=1, next_height=2, poll=lambda: [
                 (proposal, "iter", records.supersede_record(request, "blocked-user-task"))])
             b.serve_new_records()
-        decision = b.allowance["decisions"][proposal]
+        decision = b.allowance["decisions"].get(proposal)
+        if decision is None:
+            raise AssertionError(f"no durable decision for proposal {proposal!r} "
+                                 "(check the if revision, expected c739d1a or later)")
         if (request in b.unresolved) != (decision["decision"] == "refused"):
             raise AssertionError("hold and published decision disagree")
         return decision["rule"]
@@ -95,8 +99,13 @@ def check(checkout, root):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--if-checkout", type=Path, default=Path(__file__).resolve().parents[2] / "if")
-    with TemporaryDirectory() as temp, redirect_stdout(StringIO()):
-        results = list(check(parser.parse_args().if_checkout, Path(temp)))
+    checkout = parser.parse_args().if_checkout
+    try:
+        with TemporaryDirectory() as temp, redirect_stdout(StringIO()):
+            results = list(check(checkout, Path(temp)))
+    except AssertionError as error:
+        print("FAIL", error)
+        return 1
     for label, ok in results:
         print("PASS" if ok else "FAIL", label)
     return int(not all(passed for _, passed in results))
