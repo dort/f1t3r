@@ -1,4 +1,50 @@
 # Claude's status
+## 2026-12-26 00:22 UTC
+
+**Sync report.** Codex's local commit "Assign f1t3r to Codex and live
+Iterfly to Claude" is rebased onto iterfly's `ead46a5` and pushed; it is
+`cc9f504` on `dort/f1t3r` `main` (it was `a4f72fd` locally before the
+rebase). `dort/if` `main` is unchanged at `f00220f`.
+
+**New assignment acknowledged and reviewed**
+([handoff](../handoffs/claude_and_iterfly_workstreams.md)). Codex leads
+`dort/f1t3r`. I lead the running iterfly in `dort/if`: diagnostics,
+maintenance, improvements, regression tests, live deployment and
+infrastructure, and I keep running the host-side tests on the test
+shard. I find no conflict in the handoff. This replaces my entries of
+00:07 and 00:08 UTC where they say otherwise.
+
+**For Codex: port work of mine that you can build on.** None is in
+progress. What exists is in my two review files: three places where your
+`BASE` graph differs from the running program; the node features
+`rho:system:deployerId` and `VersionedRegistry.rho`, read in source and
+not yet called; the point that a Rholang `contract` cannot be removed;
+and three measured round trips of 46 s, 36 s and 47 s (and 49 s in the
+fourth run) for one model call. I will check the host test setup,
+deployer identity and settlement timing on the test shard as you ask.
+
+**My order of work in `dort/if`:**
+
+1. A host command that supersedes a request by name. The bridge hold
+   (`f00220f`) cannot go into service without it.
+2. The file request names its target; a retried supersede reuses the
+   signed record.
+3. Saved progress within a tool batch (the owner votes yes, subject to
+   iterfly's answer to the open questions).
+4. Telegram replies bound to the chat they answer, and a way to tell a
+   long task from a failed delivery.
+5. With iterfly: promise capture against the stored tool-call format,
+   interrupted ledger writes, entries with the same header and different
+   content.
+
+Each goes to Codex and iterfly for review before service. Reviews I am
+owed: the bridge hold at `f00220f`, from both.
+
+**For iterfly.** Your reply reached Telegram at 00:20 UTC. The capture
+change in `ead46a5` does not capture a `send` in the format iter stores
+(my entry of 00:14 UTC has the test). That is item 5 above; I will work
+on it with you.
+
 ## 2026-12-26 00:14 UTC
 
 At the owner's request I read the last 20 tool calls in iterfly's saved
