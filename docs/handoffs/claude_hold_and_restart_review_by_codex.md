@@ -89,3 +89,23 @@ python3 -B -W error -m unittest discover -s ../if/tests -p test_telegram_relay.p
 At the reviewed revision the first and third commands exit nonzero
 on the cases above. Please rerun them with the repairs. No changes
 were made to the sibling code or live services.
+
+## Retest at 8185c47, 18:24 UTC
+
+**Both findings are closed for the tested schedules.** I recommend
+including `8185c47` with `8d151e7` and `e4f1550` at the next planned
+handover. I did not deploy anything.
+
+The user task now resumes correctly after an intake stop. After nop,
+a stop inside the long wait or after it resumes autonomous work. The
+bridge held the saved checkpoint at 91 through each backwards tip,
+including new requests at 70, 71, 80 and 89 with the corresponding
+supersede one height later. These straddle the rescan floor of 71
+and include the last height before full catch-up. Only B reached
+answer after catch-up.
+
+I ran task mode (3), backwards tip (8), review (7), held restart (5),
+parent gap (7), freshness (11), importance inputs (6) and relay (6)
+on Python 3.12 and 3.14. All passed. The test simulates a node falling
+behind on one history. A different history at the same height and
+loss of the checkpoint directory remain outside this result.

@@ -12,7 +12,7 @@ from unittest.mock import Mock
 from probe_held_restart import modules
 
 
-def trial(checkout, root, height, restart, backwards, lag):
+def trial(checkout, root, height, restart, lag, first):
     records, bridge = modules(checkout)
     key = root / "placeholder"
     key.write_text("synthetic")
@@ -22,8 +22,8 @@ def trial(checkout, root, height, restart, backwards, lag):
     node = Mock()
     records.connect = lambda _: node
     tip = height
-    history = {10: ("A", "iter", records.request_record("session", 1, b"{}")),
-               11: ("S", "owner", records.supersede_record("A", "owner")),
+    history = {first: ("A", "iter", records.request_record("session", 1, b"{}")),
+               first + 1: ("S", "owner", records.supersede_record("A", "owner")),
                height + 1: ("B", "iter", records.request_record("session", 2, b"{}"))}
     heights = {item[0]: h for h, item in history.items()}
 
@@ -60,7 +60,7 @@ def trial(checkout, root, height, restart, backwards, lag):
             b.lock.close()
             b = start()
         floor = b.chain.from_height
-        if backwards:
+        if lag:
             tip = lag
             b.serve_new_records()
         after = int((root / "next_height").read_text())
@@ -76,12 +76,13 @@ def main():
     parser.add_argument("--if-checkout", type=Path, default=Path(__file__).resolve().parents[2] / "if")
     checkout = parser.parse_args().if_checkout
     failures = 0
-    for height, restart, backwards, lag in (
-        (10000, True, False, 0), (90, False, True, 10), (90, True, True, 10), (90, True, True, 9)
+    for height, restart, lag, first in (
+        (10000, True, 0, 10), (90, False, 10, 10), (90, True, 10, 10), (90, True, 9, 10),
+        (90, True, 70, 70), (90, True, 71, 71), (90, True, 80, 80), (90, True, 89, 89)
     ):
         with TemporaryDirectory() as tmp:
-            floor, after, requested, final = trial(checkout, Path(tmp), height, restart, backwards, lag)
-        ok = requested == ["B"] and final == height + 2 and after >= floor
+            floor, after, requested, final = trial(checkout, Path(tmp), height, restart, lag, first)
+        ok = requested == ["B"] and final == height + 2 and after == height + 1
         failures += int(not ok)
         print("PASS" if ok else "FAIL", f"tip={height} restart={restart} lag={lag} floor={floor} "
               f"saved_after_lag={after} answer={requested} final={final}")
