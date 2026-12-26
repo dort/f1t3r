@@ -1,0 +1,167 @@
+"""Exercise Zar's six rewrites and compare isolated copies before an owner decision."""
+import argparse
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import uuid
+
+from . import gslt, helpers
+from .bound import LOCAL_KEYS, URI
+from .deploy import digest
+from .probe import Trace, require
+from .revisions import Expected
+from .transport import ROOT, TestShard
+
+CHOICES = ("Keep", "Augment", "Replace", "Extend")
+
+
+def exercise(submit, choice):
+    """All inputs are ground terms. Outputs are recorded data, never dispatched."""
+    def put(role, signal, kind):
+        receipt, deploy = submit(role, signal)
+        require(receipt["kind"] == kind, f"expected {kind}, saw {receipt['kind']}")
+        return receipt, deploy
+
+    def ask(n):
+        put("agent", ["Step"], "Ask")
+        return ["Next", n]
+
+    put("owner", None, "Installed")
+    put("agent", ["Event", "orchard"], "Hear")
+    n = ["Zero"]
+    after = ask(n)
+    put("helper", ["Answer", n, ["Wants", "remember"]], "Act")
+    put("helper", ["Result", n, "remember", "saved"], "Note")
+    n, after = after, ask(after)
+    put("helper", ["Answer", n, ["Says", "thinking"]], "Nag")
+    n, after = after, ask(after)
+    put("helper", ["Answer", n, ["Rests"]], "Pause")
+
+    trigger = "Invoke" if choice == "Extend" else "Wants"
+    rule = ["Rule", trigger, "recall", ["Collect", "User"]]
+    receipt, ticket = put("agent", ["Propose", rule], "Reviewed")
+    classification, _, original, augmented, alternate = receipt["details"]
+    require(receipt["effect"] == ["Quiet"], "a test produced a live effect")
+    put("owner", ["Decide", ticket, choice], "Kept" if choice == "Keep" else "Adopted")
+    put("agent", ["Event", "garden"], "Hear")
+    n, after = after, ask(after)
+    external = choice in ("Keep", "Augment")
+    live, _ = put("helper", ["Answer", n, [trigger, "recall"]], "Act" if external else "Note")
+    if external:
+        put("helper", ["Result", n, "recall", "fixture"], "Note")
+    n = after
+    ask(n)
+    put("helper", ["Answer", n, ["Rests"]], "Pause")
+    if choice != "Keep":
+        put("owner", ["Retire", ticket], "Retired")
+
+    def describe(branch):
+        if not branch:
+            return None
+        result, control = branch
+        return dict(rule=result[0], effect=result[2][0], evidence=result[3], control=control[0])
+
+    return dict(choice=choice, classification=classification, original=describe(original),
+                augmentation=describe(augmented), alternative=describe(alternate),
+                selected=dict(rule=live["kind"], effect=live["effect"][0], evidence=live["details"]))
+
+
+def execute(directory, header, submit=None, saved=None):
+    require(header["protocol"] == "gslt" and header["choice"] in CHOICES, "wrong protocol")
+    mode, run, keys = header["mode"], header["run"], header["keys"]
+    if mode == "reference":
+        require(keys == LOCAL_KEYS and submit is None, "unexpected reference signer")
+    else:
+        require(mode == "shard" and (submit or saved is not None), "missing shard transport")
+    trace = Trace(run, "table" if mode == "reference" else "shard")
+    state, uri = [gslt.initial(), [], []], None
+
+    def issue(actor, signal):
+        nonlocal state, uri
+        call = gslt.Call(signal) if signal else None
+        source = call.term(run, uri) if call else gslt.install(run, keys)
+        if saved is not None:
+            row = next(saved, None)
+            require(row is not None and row["signal"] == signal, "unexpected or missing signal")
+            deploy = row["deploy"]
+        elif submit:
+            row = submit(actor, call, trace.queue, uri)
+            deploy = row["deploy"]
+        else:
+            deploy = f"local-{len(trace.seen)+1}"
+        if call:
+            kind, state, effect, details = gslt.transition(state, actor, signal, deploy)
+            fields = dict(state=state, effect=effect, details=details)
+        else:
+            kind, fields = "Installed", dict(version=1)
+        expected = Expected(fields)
+        if saved is None:
+            if submit is None:
+                receipt = expected.receipt(run, kind)
+                if not call:
+                    receipt["uri"] = "rho:id:" + "a"*54
+                row = dict(signer=keys[actor], deploy=deploy, term_sha256=digest(source), status="simulated",
+                           block=None, validator=None, ms=0, queue=trace.queue, receipt=receipt)
+            row["signal"] = signal
+            helpers.append(directory / "trace.jsonl", row)
+        require(row["signer"] == keys[actor], "unexpected signer")
+        if not call:
+            receipt = dict(row["receipt"])
+            uri = receipt.pop("uri")
+            require(URI.fullmatch(uri), "invalid URI")
+            row = dict(row, receipt=receipt)
+        scope = json.dumps(effect[1]) if kind == "Ask" else None
+        trace.accept_observation(row, source, expected, kind, actor != "owner", action_scope=scope)
+        return row["receipt"], deploy
+
+    result = exercise(issue, header["choice"])
+    if saved is not None:
+        require(next(saved, None) is None, "extra observation")
+    return dict(mode=mode, observations=len(trace.seen), **result)
+
+
+def verify(directory):
+    header, *rows = helpers.read(directory / "trace.jsonl")
+    return execute(directory, header, saved=iter(rows))
+
+
+def drive(directory, choice, checkout=None, shard=False):
+    directory.mkdir(parents=True, exist_ok=False)
+    with TemporaryDirectory() as work:
+        run, keys, submit = uuid.uuid4().hex, LOCAL_KEYS, None
+        if shard:
+            from failure_tests.chain_failure_tests import Run
+            public = Run(checkout.resolve(), Path(work)).keys
+            keys = dict(agent=public["iter"], helper=public["bridge"], owner=public["owner"])
+            transport = TestShard(checkout)
+
+            def submit(role, command, queue, uri):
+                return transport.submit(run, command, False, queue, role=role, keys=keys, uri=uri,
+                                        fixture=Path(work), gslt=True)
+        header = dict(protocol="gslt", mode="shard" if shard else "reference",
+                      run=run, keys=keys, choice=choice)
+        helpers.append(directory / "trace.jsonl", header)
+        execute(directory, header, submit=submit)
+    return verify(directory)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path)
+    parser.add_argument("--choice", choices=CHOICES)
+    parser.add_argument("--if-checkout", type=Path, default=os.getenv("F1T3R_IF_CHECKOUT", ROOT.parent / "if"))
+    parser.add_argument("--shard", action="store_true")
+    parser.add_argument("--verify", action="store_true")
+    args = parser.parse_args()
+    if args.verify and (args.shard or args.choice):
+        parser.error("verify reads only the saved run")
+    if not args.verify and args.choice is None:
+        parser.error("choose the fixture owner's decision explicitly with --choice")
+    result = verify(args.directory) if args.verify else drive(args.directory, args.choice,
+                                                             args.if_checkout, args.shard)
+    print(json.dumps(result, indent=2))
+
+
+if __name__ == "__main__":
+    main()

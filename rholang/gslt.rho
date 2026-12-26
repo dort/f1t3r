@@ -1,0 +1,175 @@
+// Iter's first-order rewrite fragment. Only govern can return a successor
+// to the private cell. A copy has terms and a private reply name.
+new cell, entry, rewrite, collect, evaluate, trial, compare, govern, published,
+    register(`rho:registry:insertArbitrary`), installed(`rho:system:deployId`),
+    data(`rho:deploy:data`) in {
+  cell!(INITIAL_FACTS, [], []) |
+  register!(bundle+{*entry}, *published) |
+  for (@uri <- published) {
+    installed!({"run": "RUN_ID", "kind": "Installed", "version": 1, "uri": uri})
+  } |
+  // [rewrite name, next facts, proposed external effect, local evidence]
+  contract rewrite(@actor, @facts, @signal, out) = {
+    match [actor, facts, signal] {
+        BASE_RULES
+        _ => out!(["Ignored", facts, ["Quiet"], []])
+    }
+  } |
+  contract collect(@h, @tag, @values, out) = {
+    match h {
+      ["Add", item, tail] => {
+        if (item.nth(0) == tag) {
+          collect!(tail, tag, values ++ [item.nth(1)], *out)
+        } else { collect!(tail, tag, values, *out) }
+      }
+      ["Nil"] => out!(["Collected", tag, values])
+    }
+  } |
+  contract evaluate(@actor, @facts, @signal, @selection, out) = {
+    match [actor, facts, signal, selection] {
+      ["helper", ["State", ["NoTurn"], counter, ["Past", h], ["Model", n]],
+       ["Answer", number, [head, argument]], [["Rule", trigger, label, ["Collect", tag]], mode]] => {
+        if (number == n and head == trigger and argument == label) {
+          new found in {
+            collect!(h, tag, [], *found) |
+            for (@value <- found) {
+              if (mode == "Augment") {
+                new original in {
+                  rewrite!(actor, facts, signal, *original) |
+                  for (@r <- original) { out!([r.nth(0), r.nth(1), r.nth(2), value]) }
+                }
+              } else {
+                // A replacement returns locally through Note. No original RunTool is emitted.
+                new noted in {
+                  rewrite!("helper", ["State", ["NoTurn"], counter, ["Past", h], ["Tool", n, label]],
+                           ["Result", n, label, value], *noted) |
+                  for (@r <- noted) { out!([r.nth(0), r.nth(1), r.nth(2), value]) }
+                }
+              }
+            }
+          }
+        } else { rewrite!(actor, facts, signal, *out) }
+      }
+      _ => rewrite!(actor, facts, signal, *out)
+    }
+  } |
+  // Start each copy from the same facts. Run the proposed input and an
+  // unchanged control from the same post-Ask configuration. No IO here.
+  contract trial(@snapshot, @selection, @answer, @control, out) = {
+    new heard, asked, candidate, unchanged in {
+      evaluate!("agent", snapshot, ["Event", "sample"], selection, *heard) |
+      for (@step <- heard) {
+        evaluate!("agent", step.nth(1), ["Step"], selection, *asked) |
+        for (@ask <- asked) {
+          evaluate!("helper", ask.nth(1), answer, selection, *candidate) |
+          evaluate!("helper", ask.nth(1), control, selection, *unchanged) |
+          for (@a <- candidate; @b <- unchanged) { out!([a, b]) }
+        }
+      }
+    }
+  } |
+  contract compare(@snapshot, @rule, @answer, @control, out) = {
+    new original, augmented, alternate in {
+      trial!(snapshot, [], answer, control, *original) |
+      if (rule.nth(1) == "Invoke") {
+        augmented!([]) | trial!(snapshot, [rule, "Extend"], answer, control, *alternate)
+      } else {
+        trial!(snapshot, [rule, "Augment"], answer, control, *augmented) |
+        trial!(snapshot, [rule, "Replace"], answer, control, *alternate)
+      } |
+      for (@old <- original; @aug <- augmented; @alt <- alternate) {
+        if (old.nth(1).nth(0) == "Pause" and old.nth(1) == alt.nth(1) and
+            alt.nth(0).nth(0) == "Note" and alt.nth(0).nth(2) == ["Quiet"]) {
+          if (aug == []) {
+            if (old.nth(0).nth(0) == "Ignored") {
+              out!(["Fresh", answer, old, [], alt])
+            } else { out!([]) }
+          } else {
+            if (old.nth(0).nth(0) != "Ignored" and old.nth(1) == aug.nth(1) and
+                old.nth(0).nth(0) == aug.nth(0).nth(0) and old.nth(0).nth(1) == aug.nth(0).nth(1) and
+                old.nth(0).nth(2) == aug.nth(0).nth(2)) {
+              out!(["Overlap", answer, old, aug, alt])
+            } else { out!([]) }
+          }
+        } else { out!([]) }
+      }
+    }
+  } |
+  contract govern(@actor, @signal, @identity, @facts, @active, @pending, out) = {
+    match [actor, signal, facts.nth(1), active, pending] {
+      ["agent", ["Propose", ["Rule", trigger, label, ["Collect", tag]]], ["Turn", ["Rest"]], [], []] => {
+        if ((trigger == "Wants" or trigger == "Says" or trigger == "Invoke") and
+            (tag == "User" or tag == "Did" or tag == "Nagged") and label != "") {
+          new report in {
+            compare!(facts, signal.nth(1), ["Answer", facts.nth(2).nth(1), [trigger, label]],
+                     ["Answer", facts.nth(2).nth(1), ["Rests"]], *report) |
+            for (@review <- report) {
+              if (review == []) { out!("Ignored", facts, active, pending, ["Quiet"], []) }
+              else {
+                out!("Reviewed", facts, [], [identity, signal.nth(1), review.nth(0)], ["Quiet"], review)
+              }
+            }
+          }
+        } else { out!("Ignored", facts, active, pending, ["Quiet"], []) }
+      }
+      ["owner", ["Decide", ref, mode], ["Turn", ["Rest"]], [], [ticket, rule, classification]] => {
+        if (ref == ticket) {
+          if (mode == "Keep") { out!("Kept", facts, [], [], ["Quiet"], []) }
+          else {
+            if ((classification == "Overlap" and (mode == "Augment" or mode == "Replace")) or
+                (classification == "Fresh" and mode == "Extend")) {
+              out!("Adopted", facts, [ticket, rule, mode], [], ["Quiet"], [])
+            } else { out!("Ignored", facts, active, pending, ["Quiet"], []) }
+          }
+        } else { out!("Ignored", facts, active, pending, ["Quiet"], []) }
+      }
+      ["owner", ["Retire", ref], ["Turn", ["Rest"]], [ticket, _, _], []] => {
+        if (ref == ticket) { out!("Retired", facts, [], [], ["Quiet"], []) }
+        else { out!("Ignored", facts, active, pending, ["Quiet"], []) }
+      }
+      _ => {
+        new selected, result in {
+          match active {
+            [_, rule, mode] => selected!([rule, mode])
+            _ => selected!([])
+          } |
+          for (@s <- selected) {
+            evaluate!(actor, facts, signal, s, *result) |
+            for (@r <- result) {
+              if (r.nth(0) == "Ignored") { out!("Ignored", facts, active, pending, ["Quiet"], []) }
+              else { out!(r.nth(0), r.nth(1), active, [], r.nth(2), r.nth(3)) }
+            }
+          }
+        }
+      }
+    }
+  } |
+  contract entry(@envelope, reply) = {
+    new info, role, updated in {
+      data!(*info) |
+      for (_, @pk, actual <- info) {
+        if (*actual == *reply) {
+          match pk.bytesToHex() {
+            "OWNER_PK" => role!("owner")
+            "AGENT_PK" => role!("agent")
+            "HELPER_PK" => role!("helper")
+            _ => Nil
+          } |
+          match envelope {
+            ["RUN_ID", signal] => {
+              for (@actor <- role; @facts, @active, @pending <- cell) {
+                govern!(actor, signal, *actual.toString(), facts, active, pending, *updated) |
+                for (@kind, @nextFacts, @chosen, @waiting, @effect, @details <- updated) {
+                  cell!(nextFacts, chosen, waiting) |
+                  reply!({"run": "RUN_ID", "kind": kind, "state": [nextFacts, chosen, waiting],
+                          "effect": effect, "details": details})
+                }
+              }
+            }
+            _ => Nil
+          }
+        } else { Nil }
+      }
+    }
+  }
+}

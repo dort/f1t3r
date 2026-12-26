@@ -47,7 +47,9 @@ def main():
 
     request = json.load(sys.stdin)
     if request.get("role"):
-        if request.get("turns"):
+        if request.get("gslt"):
+            from .gslt import Call, install as bound_install
+        elif request.get("turns"):
             from .turns import Call, install as bound_install
         elif request.get("revisions"):
             from .revisions import Change as Call, install as bound_install

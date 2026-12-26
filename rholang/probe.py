@@ -69,7 +69,7 @@ class Trace:
             after, kind = (self.state, "Denied") if foreign else self.state.advance(event)
         return self.accept_observation(record, source(self.run, event), after, kind, foreign)
 
-    def accept_observation(self, record, expected_term, after, kind, foreign=False):
+    def accept_observation(self, record, expected_term, after, kind, foreign=False, *, action_scope=None):
         require(type(record["queue"]) is int and record["queue"] == self.queue, "wrong test queue")
         require(record["term_sha256"] == digest(expected_term), "wrong deploy term")
         require(type(record["ms"]) is int and record["ms"] >= 0, "invalid timing")
@@ -96,8 +96,9 @@ class Trace:
                     "unexpected signer")
         check_receipt(record["receipt"], after.receipt(self.run, kind))
         if kind in ("Ask", "Run", "Noted"):
-            require(kind not in self.actions, f"duplicate {kind} permission")
-            self.actions[kind] = key
+            permission = kind if action_scope is None else (action_scope, kind)
+            require(permission not in self.actions, f"duplicate {kind} permission")
+            self.actions[permission] = key
         self.seen.add(key)
         self.state = after
         return kind

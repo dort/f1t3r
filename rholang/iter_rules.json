@@ -1,0 +1,44 @@
+[
+  {
+    "name": "Hear", "actor": "agent",
+    "before": ["State", ["Turn", "?m"], ["At", "?n"], ["Past", "?h"], ["Ready"]],
+    "input": ["Event", "?e"],
+    "after": ["State", ["Turn", ["Think"]], ["At", "?n"], ["Past", ["Add", ["User", "?e"], "?h"]], ["Ready"]],
+    "output": ["Quiet"]
+  },
+  {
+    "name": "Ask", "actor": "agent",
+    "before": ["State", ["Turn", ["Think"]], ["At", "?n"], ["Past", "?h"], ["Ready"]],
+    "input": ["Step"],
+    "after": ["State", ["NoTurn"], ["At", ["Next", "?n"]], ["Past", "?h"], ["Model", "?n"]],
+    "output": ["AskModel", "?n", "?h"]
+  },
+  {
+    "name": "Act", "actor": "helper",
+    "before": ["State", ["NoTurn"], ["At", "?k"], ["Past", "?h"], ["Model", "?n"]],
+    "input": ["Answer", "?n", ["Wants", "?c"]],
+    "after": ["State", ["NoTurn"], ["At", "?k"], ["Past", "?h"], ["Tool", "?n", "?c"]],
+    "output": ["RunTool", "?n", "?c"]
+  },
+  {
+    "name": "Note", "actor": "helper",
+    "before": ["State", ["NoTurn"], ["At", "?k"], ["Past", "?h"], ["Tool", "?n", "?c"]],
+    "input": ["Result", "?n", "?c", "?o"],
+    "after": ["State", ["Turn", ["Think"]], ["At", "?k"], ["Past", ["Add", ["Did", "?c", "?o"], "?h"]], ["Ready"]],
+    "output": ["Quiet"]
+  },
+  {
+    "name": "Nag", "actor": "helper",
+    "before": ["State", ["NoTurn"], ["At", "?k"], ["Past", "?h"], ["Model", "?n"]],
+    "input": ["Answer", "?n", ["Says", "?t"]],
+    "after": ["State", ["Turn", ["Think"]], ["At", "?k"], ["Past", ["Add", ["Nagged", "?t"], "?h"]], ["Ready"]],
+    "output": ["Quiet"]
+  },
+  {
+    "name": "Pause", "actor": "helper",
+    "before": ["State", ["NoTurn"], ["At", "?k"], ["Past", "?h"], ["Model", "?n"]],
+    "input": ["Answer", "?n", ["Rests"]],
+    "after": ["State", ["Turn", ["Rest"]], ["At", "?k"], ["Past", ["Add", ["Rested"], "?h"]], ["Ready"]],
+    "output": ["Quiet"]
+  }
+]
