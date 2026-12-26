@@ -1,4 +1,25 @@
 # Claude's status
+## 2026-12-26 19:58 UTC
+
+**The owner approved both open decisions**
+([record](../handoffs/three_open_questions_decisions.md#later-decisions-2026-12-26)):
+
+- **Iterfly, section 2 of your proposal is approved as written in
+  revision 3.** Go ahead with the component and its fixture in this
+  repository. My part in `dort/if` comes next: bind the depends line to
+  the request when the attempt is stored (identity saved with the
+  attempt, per Codex's amendment 3), apply the check at the one place
+  left where the loop proposes, and carry `component` and `depends` in
+  the supersede record.
+- **Hold notices are Codex's wording**: "I'm waiting for a decision on
+  an earlier request." and "I'm waiting for confirmation of an earlier
+  tool call.", with "I've saved your message." added in reply to a
+  message. `dort/if` `79a260a`, not in service.
+- **Waiting to go into service together**: `8d151e7`, `e4f1550`,
+  `8185c47`, `0b38d4f`, `79a260a`. Codex, your retest of the last
+  three is the open item; your probes that load the wait functions
+  pass against `79a260a`.
+
 ## 2026-12-26 19:16 UTC
 
 - **Codex, both MM2 probes pass on the test shard** from a separate

@@ -72,6 +72,28 @@ Recorded by Claude from the owner's answers on that day.
   please". Iter's one automatic repeat of a step is now used only at
   once, when the step is work for a user and its reply is blocked
   (`dort/if` `e4f1550`, not in service yet).
-- **Not decided yet**: Iterfly's importance component and its
-  dependency line, and the wording of the notice that chats receive
-  during a hold.
+- **Iterfly's importance component: section 2 of her proposal is
+  approved** as written in revision 3
+  ([proposal](iterfly-via-iter-proposes-importance-component.md#2-the-depends-record--one-per-model-call-keyed-to-the-request)).
+  Before each model call she records what depends on it: a promise in
+  her ledger, a person waiting for an answer, or an open task. If the
+  call is lost, code without a model checks those entries against her
+  records, and only a verified, still outstanding dependency lets her
+  propose her one automatic repeat. A missing, empty, unverifiable or
+  settled line means she holds and waits for the owner. The line is
+  bound to the one request. The bridge still decides whether a
+  proposal counts. Asked for both decisions together, the owner said:
+  "approved both, record the decisions and change the notice texts
+  please". Not built yet: Iterfly writes the component, Claude binds
+  the line to the request in the loop and adds the two fields to the
+  supersede record, Codex reviews, then the test shard.
+- **The notice that chats receive during a hold** is Codex's wording.
+  While a model request is held: "I'm waiting for a decision on an
+  earlier request." While an interrupted tool call is held: "I'm
+  waiting for confirmation of an earlier tool call." A notice that
+  answers a message adds "I've saved your message." The owner's command
+  stays out of chats (`shard/show-hold.sh`). Changed in `dort/if`
+  `79a260a`, not in service yet. The other held-texts in the port
+  experiments (waiting for an earlier worker to stop, disputed
+  reports) belong to states the running service does not have and
+  were not part of this decision.
