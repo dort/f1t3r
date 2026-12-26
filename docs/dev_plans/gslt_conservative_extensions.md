@@ -11,6 +11,13 @@ An overlap prompts a comparison of the current rule, an augmentation
 and a replacement. The local comparison has run. The emitted program
 awaits its first shard trial.
 
+The [MM2 follow-up](../../rholang/MM2.md) separates three questions.
+Does MORK agree with the local interpreter? Does the rule return the
+expected answers? Can the agent still rely on its inputs? A simulated
+change outside the agent’s history passes the first two checks and
+fails the conversation comparison. Keep the external service
+authoritative until the agent can establish that its history is current.
+
 **Recommendation. Make iter name the behaviour it intends to change and
 make a separate checker look for the smallest example of anything else
 changing.** Start with a small model of the actions that can cost money,

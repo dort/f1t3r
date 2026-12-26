@@ -2,10 +2,16 @@
 
 The [six rules](iter_rules.json) are the starting point. The
 [compiler and local interpreter](gslt.py) read the same patterns.
-The [Rholang kernel](gslt.rho) supplies the private state, test
-copies, comparison and owner decision. This implements a first-order
+The [Rholang kernel](kernel.rho) supplies the private state and
+signer checks. The [first extension](gslt.rho) handles test copies,
+comparison and owner decisions. This implements a first-order
 fragment of [Zar’s sketch](../docs/handoffs/another-claude-via-zar-proposes-GSLT).
 It runs on synthetic data. No component here calls a model or a tool.
+
+The [next experiment](MM2.md) uses the same kernel to learn new
+queries in MORK’s MM2 language. A second query depends on a first
+one learned in the same run. Each proposal that passes the examples
+gets three independent 13-turn trials on the host.
 
 ## What would change if iter could remember inputs directly?
 

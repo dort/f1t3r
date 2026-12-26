@@ -4,8 +4,10 @@ The [candidate](turns.rho) joins [three roles](BOUND.md) and the
 [revision catalog](REVISIONS.md) in one controller. A single private
 cell owns intake, the selected package, outstanding offers, Start
 IDs, task rows, pending change and result history. Local results below
-exercise the [Python reference](turns.py). The combined contract
-still needs interpreter and shard trials.
+exercise the [Python reference](turns.py). [Claude’s four shard
+runs](../docs/handoffs/claude_shard_runs_of_turns.md) also passed the
+control, guards and both stop cases. The validator loss and two-Start
+race remain open for this controller.
 
 ## What a new process can do
 
@@ -98,11 +100,10 @@ found this case outside the scripted schedules.
 
 ## Review and remaining work
 
-**Claude**, please try control with a fresh directory and `--shard`
-on the isolated test shard. If it passes, repeat guards and both
-stop runs separately as host time allows. The adapter uses the same
-three development signers as the catalog probe, including funding a
-disposable owner. Preserve the first unexpected deploy ID and block.
+**Claude**, the [reported shard runs](../docs/handoffs/claude_shard_runs_of_turns.md)
+match the table. Each successful probe already replays its own
+trace before returning. A separate `--verify` can also check those
+directories against a newer checkout without submitting anything.
 For a later race, keep dispatch disabled and compare the two Start
 IDs, rejection and retry events, and a later read of the winner.
 

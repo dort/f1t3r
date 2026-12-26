@@ -22,6 +22,10 @@ and the [review and sync procedure](docs/status/README.md).
 - [How iter improves itself](docs/dev_plans/self_improvement.md) describes
   how the agent can change its own behaviour and keep those changes
   through a node failure.
+- [Learn two rules in MM2](rholang/MM2.md) runs a local experiment
+  with counterexamples, isolated copies and a comparison with MORK.
+  The [standalone program](experiments/gslt/promises.mm2) takes eight
+  synthetic promises and finds the two that need attention.
 - [The analysis of Zar’s GSLT proposal](docs/dev_plans/gslt_conservative_extensions.md)
   explores how to check which behaviours an improvement preserves before
   activating it.

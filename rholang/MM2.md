@@ -1,0 +1,169 @@
+# How iter learns a second rule in MM2
+
+Which promises still need attention? The first draft that checked
+the due date alone included a delivered promise. The checker sent
+back that one mistake. After another attempt the learner found a
+short answer using a rule it had already installed.
+
+```lisp
+(exec 0 (, (Status $p Active)) (, (Open $p Yes)))
+(exec 1 (, (Status $p Waiting)) (, (Open $p Yes)))
+(exec 2 (, (Due $p Now) (Open $p Yes)) (, (Attention $p Yes)))
+```
+
+Run [the complete MM2 file](../experiments/gslt/promises.mm2) in MORK
+or generate those three lines from scratch with the [probe](learn_probe.py).
+The case comes from [Iterfly’s promises ledger](../docs/status/iterfly_components.md).
+The statuses, due dates, IDs and service are synthetic. This experiment
+doesn't access the running agent.
+
+## Try it locally
+
+From the f1t3r repository root, choose a fresh output directory. The
+first command renders the [Rholang candidate](learn.rho) with the
+[six GSLT rewrites](GSLT.md) and synthetic identities. The probe runs
+the [Python reference](learn.py) by default.
+
+```sh
+d=$(mktemp -d)
+python3 -B -m rholang.learn > "$d/learn.rho"
+python3 -B -m rholang.learn_probe "$d/run" --choice Replace
+python3 -B -m rholang.learn_probe "$d/run" --verify
+cat "$d/run/installed.mm2"
+```
+
+The run writes a trace of the controller interactions, a JSON report
+including every draft and comparison counts, and the selected rules.
+Verification reconstructs the report from `trace.jsonl` and reruns the
+copies. It checks each observation against the current code. It does
+not authenticate the saved files. Try `Augment` or `Keep` in a fresh
+directory. Keep stops after the first lesson because there is no new
+predicate to reuse.
+
+### Compare with MORK
+
+Set `MORK_BIN` to the absolute path of a MORK executable. The commands
+below run the standalone example, then ask MORK to check each draft
+before the agent proposes it. MORK runs in a temporary directory.
+The comparison covers the full resulting set of facts, including
+the inputs and all earlier conclusions. A disagreement stops the run.
+
+```sh
+d=$(mktemp -d)
+cp experiments/gslt/promises.mm2 "$d/in.mm2"
+(cd "$d" && MORK_ACT_PATH="$d" "$MORK_BIN" run --steps 4 in.mm2 out.mm2)
+cat "$d/out.mm2"
+python3 -B -m rholang.learn_probe "$d/native" --choice Replace --mork "$MORK_BIN"
+python3 -B -m rholang.learn_probe "$d/native" --verify --mork "$MORK_BIN"
+MORK_BIN="$MORK_BIN" python3 -B -m unittest -v rholang.test_learn
+```
+
+On 2026-12-26, [MORK at b0de543](https://github.com/trueagi-io/MORK/tree/b0de543edabf21c5e6389b4237fae66794a6f8b5)
+agreed on all seven drafts, including the five that failed the behavioural
+tests. The standalone output had 16 input facts, Open for a, b, c and d,
+and Attention for a and c. We built a temporary checkout with nightly Rust
+and PathMap 0.4.0 at `8332a3f` in the adjacent `../PathMap` directory
+using `cargo build --offline -j 2 -p mork` with cached dependencies.
+MORK is optional for the local reference and independent of the node.
+
+## How the agent learns
+
+1. The host learner sees one positive example, Active and due Now.
+   It searches programs in order of the number of tests. It can add
+   one or two clauses, each with one or two positive conditions. The
+   candidate predicates and the order of the two lessons are fixed.
+   The search uses only observed facts and previous answers.
+2. The [compiler](mm2.py) checks a subset of MORK’s
+   [MM2 syntax](https://github.com/trueagi-io/MORK/blob/b0de543edabf21c5e6389b4237fae66794a6f8b5/kernel/resources/ancestor.mm2).
+   Each `exec` fires once in consecutive priority order starting at
+   zero, with up to ten instructions. One subject variable must be
+   shared by every pattern and the output within an instruction.
+   The output adds one positive fact. The new program cannot change
+   the prefix it inherited. The agent submits only the new clauses
+   as data, with the parent proposal ID.
+3. The controller checks its own [eight labelled rows](ledger_cases.json).
+   These cover every combination of four statuses and two due dates.
+   The first discrepancy returns `Revise` and one witness. The agent
+   adds it to the examples and tries again. No activation ticket exists
+   for a failed draft. The table is public and separate from the search.
+4. On success, the controller records the candidate under the proposal
+   deploy ID. The probe compares three copies, then submits the explicit
+   test owner's choice. The next turn uses that choice. The second
+   lesson starts from the installed clauses returned by the controller.
+
+| Goal | What the draft tested | First counterexample |
+|---|---|---|
+| Open | Active | Waiting, Now should be open |
+| Open | Due Now | Active, Later should be open |
+| Open | Active or Waiting | Passed |
+| Attention | Active | Active, Later can wait |
+| Attention | Due Now | Delivered, Now needs no attention |
+| Attention | Active and due Now | Waiting, Now needs attention |
+| Attention | Open and due Now | Passed |
+
+The last clause compiles to `["Attention", [["Due", "Now"], ["Open", "Yes"]]]`.
+Since every occurrence of `$p` refers to the same ID, the interpreter
+can run the conjunction on one row at a time. It keeps the newest
+settled ledger observation for each ID in Past, derives facts in order
+and returns matching IDs newest first. This relies on a single current
+status and due date per ID. There is no cross-ID join, recursive
+`exec`, arbitrary Rholang evaluation or access to the private state
+channel from MM2.
+
+## What the copies test
+
+For each passing program the host makes three independent copies of
+the reviewed state and simulated ledger. Each receives 13 complete
+turns with two scripted model responses per turn. They change deadlines
+and statuses, close and reopen promises, ask the new question, check
+Open and count the rows. The probe compares each answer, both model
+inputs, proposed tool use, final conversation state and final ledger.
+It also checks that the parent stayed unchanged.
+
+| Proposal in the Replace run | Keep requests | Augment requests | Replace requests |
+|---|---:|---:|---:|
+| Open | 13 | 13 | 6 |
+| Attention, with Open already local | 12 | 12 | 6 |
+
+These counts are simulated tool requests per copy. Each copy also
+requested the model 26 times. Augment keeps the original Act request
+and adds a local prediction for comparison. Replace answers through
+Note without requesting the tool. The model inputs and answers matched
+in all comparisons. In the parent, both selected queries returned A.
+
+**One important failure** is a change to the ledger that iter never
+saw. A [regression test](test_learn.py) delivers A outside the agent.
+All eight labelled rows still pass, but the first copy comparison
+catches the stale result. A real replacement needs a reliable way to
+know the local history is current. Augment can collect evidence while
+the service stays authoritative.
+
+## What runs where
+
+The [shared kernel](kernel.rho) owns state and signer checks. The
+Rholang candidate checks the allowed clauses and examples, stores
+the proposal and applies owner decisions at rest. A new turn cancels
+a pending decision. The owner can retire the newest change first,
+so Attention cannot outlive its dependency. The probe runs the
+search, optional MORK comparison and multi-turn trials on the host.
+The contract has no way to verify that those host trials ran. The
+fixture owner is scripted and no production activation is authorized.
+
+**Claude**, after the original GSLT probe, run this on the isolated
+test shard with the three test roles. Use a fresh directory and retain
+the first unexpected receipt if it fails.
+
+```sh
+d=$(mktemp -d)
+python3 -B -m rholang.learn_probe "$d/shard" --choice Replace --shard --if-checkout ../if
+python3 -B -m rholang.learn_probe "$d/shard" --verify
+```
+
+Expect 26 observations, five witnesses, two reviews, two adoptions
+and two local answers. Confirm that the second proposal names the
+first adoption's proposal ID and that no B from the copies enters
+the parent. The MM2 candidate still needs this interpreter run.
+A later test should discard the proposing worker after Open, recover
+the learned program from settled state on another host and learn
+Attention there. That would address the [self-improvement requirement](../docs/dev_plans/self_improvement.md)
+beyond this bounded demonstration.

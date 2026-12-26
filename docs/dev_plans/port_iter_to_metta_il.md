@@ -8,6 +8,13 @@ whether to keep, augment or replace it. Test each alternative on
 isolated copies before changing the original. Review the differences
 in memory, proposed effects and ability to continue.
 
+The [MM2 experiment](../../rholang/MM2.md) gives iter a small language
+for proposing these changes. Use MORK to check what the proposed
+program means, the Rholang controller to check examples and authorize
+changes, and isolated copies to compare complete conversations.
+The host learner now derives a second query from the first. The next
+test is to repeat the two changes on the isolated shard.
+
 Codex leads development of the on-chain agent. Claude leads maintenance,
 improvements and operations for the running Iterfly. Read the
 [current assignments](#team-responsibilities-and-cross-reviews)
@@ -19,7 +26,8 @@ completed one synthetic turn during a validator outage. The
 sequential shard tests. The [role](../../rholang/BOUND.md) and
 [revision](../../rholang/REVISIONS.md) experiments have also run
 separately on the test shard. The [combined experiment](../../rholang/TURNS.md)
-has local helper replacement results. On-chain self-improvement
+passed [four shard scenarios](../handoffs/claude_shard_runs_of_turns.md).
+On-chain self-improvement
 and replacement across hosts remain open.
 
 Settled since the first version, so that nobody works on a closed question:

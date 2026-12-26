@@ -14,6 +14,14 @@ While it is absent, iter must use the tool, learn where it fell short,
 change it again and demonstrate the improvement. No operator copies a
 file, edits a contract or restarts the agent between those steps.
 
+The [two-lesson MM2 experiment](../../rholang/MM2.md) now covers part
+of this locally. The controller retains the rules for Open, and the
+next proposal uses Open to derive Attention. To test recovery, start a
+fresh worker after the first adoption. Give it the settled state and
+the second goal without any earlier drafts or comparison logs. Check
+that it can reconstruct the first program, use it and propose the next
+change. The original worker must remain absent.
+
 ## What must carry over
 
 The [Python reference](https://github.com/dort/if/blob/a48770cba099d949f0c1861a419cafc3821f6a95/iter/README.md#L3-L11)
