@@ -168,6 +168,14 @@ hold dependent work. Repetition requires a deliberate, recorded
 supersede linking both attempts. An upgrade, timeout or rollback cannot
 supply that decision. Count the stall separately from successful failover.
 
+Keep every held action recoverable even after a helper advances its
+scan checkpoint. A [long-hold replay](chain_failure_test_results_review_by_codex.md)
+lost the request waiting behind an unknown outcome on restart. In the
+port, retain its identity, payload reference, dependencies, bound version
+and release condition until a recorded transition settles it. Test after
+more blocks than the reader’s overlap, including a change evaluation
+that is still outstanding when a worker returns.
+
 **Recover even if the new code cannot run.** Keep a small recovery
 operation callable independently of the prompt, tools, model and current
 module. It can suspend new dispatch, quarantine a bad version and select

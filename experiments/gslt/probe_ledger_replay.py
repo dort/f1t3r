@@ -64,6 +64,23 @@ def capture():
             print(f"{label}: candidate captured={sentence in ledger and '[AUTO-CAPTURED' in ledger}")
 
 
+def archive_boundaries():
+    # An exact occurrence of the bytes need not be a whole archive entry.
+    short = "## Entry 1\nThe rule is retained.\n"
+    other = "## Entry 2\nKeep this resident.\n"
+    for label, prior in (("equal", short), ("different", "## Entry 1\nDifferent.\n"),
+                         ("longer", short + "Except on restart.\n")):
+        with TemporaryDirectory() as tmp:
+            worker = fresh_worker(Path(tmp))
+            worker.BUDGET = len(other)
+            worker.ARCHIVE.write_text(prior)
+            worker.LEDGER.write_text(short + other)
+            worker._rollover()
+            expected = prior if prior == short else prior + short
+            print(f"{label} prior entry: archive matches={worker.ARCHIVE.read_text() == expected}, "
+                  f"short entry removed from ledger={worker.LEDGER.read_text() == other}")
+
+
 def deliveries():
     # In every case position zero is next. Only the first result belongs there.
     expected = joint_case.action_id(0)
@@ -83,4 +100,5 @@ def deliveries():
 if __name__ == "__main__":
     replay()
     capture()
+    archive_boundaries()
     deliveries()
