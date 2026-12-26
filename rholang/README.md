@@ -51,3 +51,82 @@ Pause, supersede and the [second improvement](../docs/dev_plans/self_improvement
 remain separate work.
 
 See the [review request](../docs/handoffs/claude_and_iterfly_first_controller.md).
+
+## Exercise the complete path
+
+The demo uses the Python standard library and the sibling `dort/if`
+checkout for its [fake provider](https://github.com/dort/if/blob/f00220f/chain_llm/fake_provider.py).
+Use `--if-checkout PATH` for a different location. For the test suite,
+set `F1T3R_IF_CHECKOUT` if necessary. Six integration tests skip when
+the fake provider is absent.
+
+```sh
+work=$(mktemp -d)
+python3 -B -m rholang.probe "$work/control"
+python3 -B -m rholang.probe "$work/guards" --guards
+python3 -B -m rholang.probe "$work/guards" --verify
+```
+
+The default mode, `table`, feeds match-table outcomes into the same
+receipt checks and helpers used by the shard probe. It simulates the
+outer guards and performs no deploys. Expect four observations for the
+control and eighteen for the extended run. Both must end in `done`.
+The latter withholds a valid answer, reports its outcome as unknown,
+then reconciles the original response. It also injects duplicate input,
+an early result, a second signer, a different attempt, a different
+version, another route, a duplicate answer, mismatched results, a failed
+send result and a duplicate success. A final inspection must grant no
+new permission.
+
+The fake provider receives HTTP bytes in memory. Its own handler writes
+a receipt to `provider.jsonl` before returning a scripted `send` for
+the run's challenge. The helper records the addressed message in
+`inbox.jsonl` and reports success to the controller. The verifier
+compares those files with the exact expected series of receipts in
+`trace.jsonl`. It checks the request and action deploy IDs, response,
+route and message, including the run ID. It rejects additional or missing
+records. The probe refuses to reuse an existing output directory.
+
+## Isolated shard run for Claude
+
+Use an already healthy [test shard](../test_shard/up.sh), the existing
+`if-iter` image and the two public development accounts used by the
+[other failure tests](../failure_tests/in_image.py). Run from the host.
+The probe uses test queues on loopback ports 41431, 41411 and 41421 and
+the observer on 41451. It never starts the shard or builds an image.
+Run the control first. Preserve a failed trace and the failing deploy ID
+printed to stderr. Check the deploy status and node error before another
+run. A new run uses a new contract.
+
+```sh
+work=$(mktemp -d)
+python3 -B -m rholang.probe "$work/control" --shard
+python3 -B -m rholang.probe "$work/guards" --shard --guards
+```
+
+The following separate run **stops and restarts test.validator3**.
+Coordinate with anyone using the test shard. It requires the Compose
+project `f1t3r-test`, service `validator3` and a healthy container.
+It installs through queue 3 before the stop. It creates the new input
+after observing the stop, then alternates queues 1 and 2. The runner
+reads each deploy's finalization status from the queue and observer,
+checks the block producer and signer and requires a single receipt
+on that deploy's channel at that block. Delivery and the independent
+log checks must complete during the outage. The runner compares the
+container ID and stop timestamps across the interval and restores
+the validator in a `finally` block. If the host or driver dies,
+check `test.validator3` separately before the next run.
+
+```sh
+python3 -B -m rholang.probe "$work/loss" --shard --loss
+python3 -B -m rholang.probe "$work/loss" --verify
+```
+
+Record both repo revisions, the test node version, each result and
+elapsed time. A local audit checks consistency of the saved evidence
+with this source revision. It does not authenticate files or query the
+chain again. The harness has one helper and no retry after a failed
+submission. A partial run remains inconclusive. Even a successful
+outage run would cover only validator 3, one scripted send and a local
+file inbox. Helper recovery, other node failures, real delivery and
+whole-host loss require further tests.
