@@ -6,6 +6,13 @@ command for the staged controller of that run, waits until the wall-clock time
 deploy's finalization status on the queue until it is no longer pending, the
 block it names, and the data at the deploy's own name in that block as the
 observer serves it. It prints one JSON line and never retries.
+
+While it waits it also looks through the node's newest blocks for the deploy.
+For every block that carries it, the "carrier", it reads at once the data at the
+deploy's own name in that block. A deploy that loses a conflict at the merge is
+carried twice: by a first block, in whose own state it succeeded, and by a later
+block after the node retries it. `carriers` in the output shows what a worker
+would have read at each.
 """
 import json
 import sys
@@ -40,11 +47,24 @@ def main():
         out["sent_at"] = time.time()
         out["deploy"] = deploy_id = client.send_deploy(deploy)
         deadline = time.monotonic() + 300
+        carriers = {}
         while True:
+            for light in client.show_blocks(6):
+                if light.blockHash in carriers:
+                    continue
+                block = client.show_block(light.blockHash)
+                if any(d.sig == deploy_id for d in block.deploys):
+                    data = client.get_data_at_deploy_id(deploy_id, block_hash=light.blockHash)
+                    receipts = [par_value(par) for par in data.par] if data is not None else None
+                    carriers[light.blockHash] = {
+                        "block_number": light.blockNumber, "sender": block.blockInfo.sender[:8],
+                        "status_when_seen": states.get(client.deploy_finalization_status(deploy_id).state),
+                        "receipts": [(r.get("kind"), r.get("request")) for r in receipts] if receipts else receipts}
             status = client.deploy_finalization_status(deploy_id)
             if status.state != pb.DEPLOY_STATE_PENDING or time.monotonic() > deadline:
                 break
-            time.sleep(2)
+            time.sleep(0.5)
+        out["carriers"] = [dict(block=block_hash[:10], **seen) for block_hash, seen in carriers.items()]
         out["state"], out["block"] = states.get(status.state, status.state), status.latestBlockHash.hex()
     if out["block"]:
         with records.connect(OBSERVER) as observer:

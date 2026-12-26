@@ -88,10 +88,36 @@ one name. The rule in point 2 is the one its reader has used since
 different defect in the same reader, which counted a height as read
 when the node returned any one of its sibling blocks.
 
+## Rerun with the receipt read at every carrier block (16:13 to 16:19 UTC)
+
+`race_in_image.py` now looks through the node's newest blocks while it
+waits, and reads the data at the deploy's own name in every block that
+carries the deploy. `race_starts.py` collects the lifecycle lines
+itself. Two rounds:
+
+| Round | Loser | First carrier: height, receipt, deploy status when read | Second carrier: height, receipt | Winner |
+|---|---|---|---|---|
+| 1 | race-A (validator 1) | 28318, **`Started`, request `race-A`**, status pending | 28324, `Ignored`, request `race-B` | race-B, 28318, `Started` |
+| 2 | race-B (validator 2) | 28356, **`Started`, request `race-B`**, status pending | 28360, `Ignored`, request `race-A` | race-A, 28356, `Started` |
+
+Point 1 above is now an observation. The loser's first block, read at
+that block, says its Start succeeded and names its own reference. That
+block was later finalized (`finalized_inclusion`) while the deploy in
+it was rejected (`finalized_rejection`). At the moment of the read the
+deploy's own status was pending, and it stayed pending until the retry
+settled; then it named the second block. A worker that waits for its
+deploy's status to be finalized and reads at the block the status names
+never sees the false `Started`. A worker that reads at the first block
+it finds its deploy in does.
+
+Two details. In round 1 the retry came six heights after the first
+carrier and not four, so the delay is not constant. In round 1 the
+rejection was recorded by all three validators' blocks at height
+28320, two heights after the carriers, and not at the next height.
+
 ## Next
 
-Rerun the race with `race_in_image.py` also reading the receipt at the
-first carrier block before the blocks are deleted, and with the
-lifecycle lines collected by `race_starts.py` itself, so that point 1
-becomes an observation. Then race the three-role controller with the
-same offer ID on both sides, as Codex specifies.
+Race the three-role controller, and Codex's combined controller, with
+the same offer ID on both sides and dispatch off, as Codex specifies.
+Read the merge rule in the node's source to learn what decides the
+winner and whether a retry can be dropped.

@@ -12,7 +12,10 @@ Usage, from the repository root, with the test shard healthy:
     python3 -B failure_tests/race_starts.py [--if-checkout ../if] [--rounds 3]
 
 It prints one JSON object per round. It decides nothing by itself; the reader
-compares the two sides with the final state.
+compares the two sides with the final state. For each side it also collects, from
+the three test validators' logs, the node's own account of the deploy (events of
+the log target f1r3fly.casper.deploy_lifecycle): where it was first carried,
+whether it was rejected at a merge, and whether it was retried.
 """
 import argparse
 import json
@@ -45,6 +48,25 @@ def side(checkout, run, queue, ref, send_at):
     return json.loads(done.stdout)
 
 
+def lifecycle(deploy_id, since):
+    """The validators' lifecycle events for one deploy, in time order, without repeats of one event by one validator."""
+    events = []
+    for number in (1, 2, 3):
+        logs = subprocess.run(["docker", "logs", "--since", since, f"test.validator{number}"],
+                              capture_output=True, text=True, errors="replace")
+        for line in (logs.stdout + logs.stderr).splitlines():
+            if deploy_id not in line or "deploy_lifecycle" not in line:
+                continue
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                continue
+            events.append((entry.get("timestamp", "")[11:23], number, entry.get("event"),
+                           entry.get("block_number") or entry.get("next_block"), entry.get("retry")))
+    return [f"{time_} v{number} {event} {height if height else ''}{' retry' if retry else ''}".strip()
+            for time_, number, event, height, retry in sorted(events)]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--if-checkout", type=Path, default=ROOT.parent / "if")
@@ -57,11 +79,15 @@ def main():
         serial = [shard.submit(run, None, False, 3, staged=True),
                   shard.submit(run, Command("Hear", "input", "ping." + run), False, 1, staged=True),
                   shard.submit(run, Command("Ask", "model"), False, 2, staged=True)]
+        since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         send_at = time.time() + 20  # both containers are up and have signed well before this
         with ThreadPoolExecutor(2) as pool:
             sides = list(pool.map(lambda pair: side(checkout, run, pair[0], pair[1], send_at),
                                   [(1, "race-A"), (2, "race-B")]))
         after = shard.submit(run, Command("Inspect", "model"), False, 1, staged=True)
+        for one in sides:
+            if "deploy" in one:
+                one["lifecycle"] = lifecycle(one["deploy"], since)
         print(json.dumps({"run": run, "before": [r["receipt"]["kind"] for r in serial], "sides": sides,
                           "state_after": {k: after["receipt"][k] for k in ("kind", "phase", "request")}}), flush=True)
 
