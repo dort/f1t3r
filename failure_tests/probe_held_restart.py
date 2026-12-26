@@ -51,12 +51,18 @@ def trial(records, bridge, root, gap, restart=True, pin=False):
     def block_hash(h):
         return f"{h:064x}"
 
+    # The reference reader follows parent links from the last finalized block (dort/if, after the missed
+    # sibling block of 2026-12-26). Here each height holds one block whose parent is the height below.
+    def block(h):
+        return SimpleNamespace(
+            blockInfo=SimpleNamespace(blockNumber=h, blockHash=block_hash(h),
+                                      parentsHashList=[block_hash(h - 1)] if h > 1 else []),
+            deploys=[SimpleNamespace(sig=blocks[h][0], deployer="owner" if blocks[h][0] == "S" else "iter",
+                                     errored=False)] if h in blocks else [])
+
     node.show_blocks.side_effect = lambda _: [SimpleNamespace(blockNumber=tip)]
-    node.get_blocks_by_heights.side_effect = lambda lo, hi: [
-        SimpleNamespace(blockNumber=h, blockHash=block_hash(h)) for h in range(lo, hi+1)]
-    node.show_block.side_effect = lambda key: SimpleNamespace(deploys=[
-        SimpleNamespace(sig=deploy, deployer="owner" if deploy == "S" else "iter", errored=False)
-        for h, (deploy, _) in blocks.items() if block_hash(h) == key])
+    node.last_finalized_block.side_effect = lambda: block(tip)
+    node.show_block.side_effect = lambda key: block(int(key, 16))
     node.deploy_finalization_status.side_effect = lambda key: SimpleNamespace(
         state=records.DEPLOY_STATE_FINALIZED,
         latestBlockHash=bytes.fromhex(next(block_hash(h) for h, (d, _) in blocks.items() if d == key)))
