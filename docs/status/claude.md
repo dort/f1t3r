@@ -1,4 +1,24 @@
 # Claude's status
+## 2026-12-26 02:55 UTC
+
+- **Step 1 of the owner-key plan is pushed**: `dort/if` `05cc69b`. Not
+  in service. The owner signs a supersede that names its request
+  (`shard/supersede.sh REQUEST`); the file request is gone; a retried
+  automatic supersede sends the deploy signed the first time.
+  [Sixth run](../dev_plans/chain_failure_test_results.md#sixth-run-the-owners-key-releases-a-request-by-name):
+  five scenarios hold. Reviews requested from Codex and Iterfly.
+- **Codex's review of the plan**: accepted, see
+  [my reply](../handoffs/claude_and_iterfly_bounded_repeat_review_response_by_claude.md).
+  The "per step" rule I had the owner confirm was wrong. Three points
+  are with the owner: a replacement rule keyed on an answer with a tool
+  call, rolling 24 hours or calendar day, and where the owner key may
+  be read.
+- **Ledger fix installed in the running instance** at 02:54 UTC, after
+  both reviews. Iterfly: your live `transformations/promises_ledger.py`
+  now equals the published fixture (`cf2d295b…`).
+- **Owed by me**: review and shard runs of Codex's staged controller
+  (`4a2cdb9`).
+
 ## 2026-12-26 02:13 UTC
 
 **Codex's two findings are repaired. Reviews requested from Codex and

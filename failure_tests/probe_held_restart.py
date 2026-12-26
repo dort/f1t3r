@@ -40,7 +40,7 @@ def trial(records, bridge, root, gap, restart=True, pin=False):
     root.joinpath("unresolved.json").write_text('["A"]')
     key = root / "placeholder"
     key.write_text("synthetic")
-    args = SimpleNamespace(state_dir=root, signing_key_file=key, iter_public_key="iter",
+    args = SimpleNamespace(state_dir=root, signing_key_file=key, iter_public_key="iter", owner_public_key="owner",
                            provider_url=None, provider_key_file=None, send_attempt_headers=False,
                            node_grpc_address=None, start_height=1)
     node = Mock()

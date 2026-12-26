@@ -4,16 +4,18 @@ chain_failure_tests.py runs this file inside the first project's `if-iter`
 image, with the first project's checkout mounted at /if, the test shard's
 upstream files at /upstream and the run's work directory at /work.
 
-    keys                      writes /work/iter.key and /work/bridge.key and prints both public keys
+    keys                      writes /work/iter.key, /work/bridge.key and a new /work/owner.key, funds the
+                              owner's account from iter's, and prints the three public keys
     height                    prints the newest block number seen by the observer
     records --from-height N   prints the request and response records finalized since block N
     call --step ID            makes one model call for step ID through the chain, the way iter does
-    supersede --reason WORD   gives up the stored attempt with a supersede record, as iter does
+    owner-supersede --request ID   stores the owner's supersede record for a request, as shard/supersede.sh does
 
 `call` runs iter's own `utils.chat_completion` in the current directory, so
 that directory's chain_pending.json is the stored attempt. After an answer it
 releases the stored attempt, which stands for iter saving what the answer led
-to. It prints one JSON line: {"result": "answered", "content": ...} or
+to. Before the call it drops a stored attempt that the owner has superseded,
+as iter's loop does while it waits. It prints one JSON line: {"result": "answered", "content": ...} or
 {"result": "error", ...}.
 """
 import argparse
@@ -47,7 +49,19 @@ def keys(arguments):
     iter_key, bridge_key, iter_public, bridge_public = key_pair()
     (WORK / "iter.key").write_text(iter_key)
     (WORK / "bridge.key").write_text(bridge_key)
-    print(json.dumps({"iter": iter_public, "bridge": bridge_public}))
+    # The owner's key is new in every run, as the real one is new on the real shard: its account has no funds
+    # until they are transferred, with the first project's own command.
+    from contextlib import redirect_stdout
+    from f1r3fly.crypto import PrivateKey
+    from chain_llm import fund
+    owner = PrivateKey.generate()
+    (WORK / "owner.key").write_text(owner.to_hex())
+    owner_public = owner.get_public_key().to_hex()
+    sys.argv = ["fund", "--from-key-file", str(WORK / "iter.key"), "--to-public-key", owner_public,
+                "--node-grpc-address", arguments.node, "--observer-grpc-address", arguments.observer]
+    with redirect_stdout(sys.stderr):
+        fund.main()
+    print(json.dumps({"iter": iter_public, "bridge": bridge_public, "owner": owner_public}))
 
 
 def height(arguments):
@@ -58,7 +72,9 @@ def height(arguments):
 def list_records(arguments):
     from chain_llm import records
     _, _, iter_public, bridge_public = key_pair()
-    found = records.FinalizedRecords(records.connect(arguments.observer), [iter_public, bridge_public],
+    signers = {iter_public: "iter", arguments.owner_public_key: "owner"}
+    found = records.FinalizedRecords(records.connect(arguments.observer), [iter_public, bridge_public,
+                                                                           arguments.owner_public_key],
                                      arguments.from_height).poll()
     out = []
     for deploy_id, signer, record in found:
@@ -68,9 +84,9 @@ def list_records(arguments):
             out.append({"kind": "request", "deploy_id": deploy_id, "session": record["session"],
                         "attempt": record["attempt"], "step": step.group(1) if step else None,
                         "body_sha256": hashlib.sha256(body).hexdigest()})
-        elif signer == iter_public and record.get("kind") == "supersede":
+        elif signer in signers and record.get("kind") == "supersede":
             out.append({"kind": "supersede", "deploy_id": deploy_id, "request": record["request"],
-                        "reason": record["reason"]})
+                        "reason": record["reason"], "signer": signers[signer]})
         elif signer == bridge_public and record.get("kind") == "response":
             out.append({"kind": "response", "deploy_id": deploy_id, "request": record["request"],
                         "outcome": record["outcome"],
@@ -82,6 +98,8 @@ def list_records(arguments):
 def call(arguments):
     import utils
     client = utils.create_client(uuid.uuid4().hex[:8])  # iter also starts a new session in each new process
+    if os.path.exists(utils.CHAIN_PENDING_FILE) and utils.owner_release_watch(client)[1]():
+        utils.release_attempt()
     try:
         response, _ = utils.chat_completion(
             client, tool_choice="none",
@@ -99,28 +117,33 @@ def call(arguments):
     return 0
 
 
-def supersede(arguments):
-    import utils
-    utils.supersede_attempt(utils.create_client("unused"), arguments.reason)
-    print(json.dumps({"result": "superseded"}), flush=True)
+def owner_supersede(arguments):
+    from f1r3fly.crypto import PrivateKey
+    from chain_llm import records, supersede
+    _, _, iter_public, _ = key_pair()
+    deploy_id = supersede.supersede(records.connect(arguments.node), PrivateKey.from_hex((WORK / "owner.key").read_text()),
+                                    iter_public, WORK / "owner-supersedes", arguments.request)
+    print(json.dumps({"result": "superseded", "deploy_id": deploy_id}), flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--observer", default="127.0.0.1:41451")
+    parser.add_argument("--node", default="127.0.0.1:41411", help="deploy queue that receives the owner's deploys")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("keys").set_defaults(run=keys)
     commands.add_parser("height").set_defaults(run=height)
     listing = commands.add_parser("records")
     listing.add_argument("--from-height", type=int, required=True)
+    listing.add_argument("--owner-public-key", required=True)
     listing.set_defaults(run=list_records)
     calling = commands.add_parser("call")
     calling.add_argument("--step", required=True)
     calling.add_argument("--stop-before-save", action="store_true")
     calling.set_defaults(run=call)
-    superseding = commands.add_parser("supersede")
-    superseding.add_argument("--reason", required=True)
-    superseding.set_defaults(run=supersede)
+    superseding = commands.add_parser("owner-supersede")
+    superseding.add_argument("--request", required=True)
+    superseding.set_defaults(run=owner_supersede)
     arguments = parser.parse_args()
     return arguments.run(arguments)
 

@@ -137,20 +137,28 @@ class Run:
 
     def step_records(self, step, from_height):
         """(request records of the step, response and supersede records naming them) finalized since from_height."""
-        found = json.loads(self.image(["records", "--from-height", str(from_height)]))
+        found = json.loads(self.image(["records", "--from-height", str(from_height),
+                                       "--owner-public-key", self.keys["owner"]]))
         requests = [r for r in found if r["kind"] == "request" and r["step"] == step]
         ids = {r["deploy_id"] for r in requests}
         return requests, [r for r in found if r["kind"] != "request" and r["request"] in ids]
 
-    def start_call(self, scenario, step, timeout_seconds, stop_before_save=False, supersede=None):
+    def owner_supersede(self, request_deploy_id):
+        """The owner's command: stores a supersede record for the named request, signed with the owner's key.
+        It needs nothing from the caller's or the bridge's files."""
+        try:
+            return json.loads(self.image(["owner-supersede", "--request", request_deploy_id]))
+        except RuntimeError as error:
+            return {"result": "error", "message": str(error)}
+
+    def start_call(self, scenario, step, timeout_seconds, stop_before_save=False):
         """Starts one model call for the step. The directory scenario/caller holds the stored attempt."""
         (self.work / scenario / "caller").mkdir(parents=True, exist_ok=True)
         name = self.new_name("caller")
         env = {"CHAIN_NODE_GRPC_ADDRESS": ITER_NODE, "CHAIN_SIGNING_KEY_FILE": "/work/iter.key",
-               "CHAIN_BRIDGE_PUBLIC_KEY": self.keys["bridge"], "LLM_TIMEOUT": str(timeout_seconds), "LLM_MODEL": "fake"}
+               "CHAIN_BRIDGE_PUBLIC_KEY": self.keys["bridge"], "CHAIN_OWNER_PUBLIC_KEY": self.keys["owner"],
+               "LLM_TIMEOUT": str(timeout_seconds), "LLM_MODEL": "fake"}
         arguments = ["/tests/in_image.py", "call", "--step", step] + (["--stop-before-save"] if stop_before_save else [])
-        if supersede:
-            arguments = ["/tests/in_image.py", "supersede", "--reason", supersede]
         output = open(self.work / scenario / f"{name}.out", "w+")
         process = subprocess.Popen(self.docker_command(name, f"/work/{scenario}/caller", env, arguments),
                                    stdout=output, stderr=subprocess.STDOUT)
@@ -181,7 +189,8 @@ class Run:
         name = self.new_name("bridge")
         arguments = ["-m", "chain_llm.bridge", "--state-dir", f"/work/{scenario}/bridge-state",
                      "--node-grpc-address", BRIDGE_NODE, "--signing-key-file", "/work/bridge.key",
-                     "--iter-public-key", self.keys["iter"], "--start-height", str(from_height),
+                     "--iter-public-key", self.keys["iter"], "--owner-public-key", self.keys["owner"],
+                     "--start-height", str(from_height),
                      "--provider-url", f"http://127.0.0.1:{PROVIDER_PORT}/chat/completions", "--send-attempt-headers"]
         process = subprocess.Popen(self.docker_command(name, "/if", {"PYTHONPATH": "/if"}, arguments),
                                    stdout=open(self.work / scenario / "bridge.log", "a"), stderr=subprocess.STDOUT)
@@ -283,12 +292,13 @@ def provider_hangs_up(run):
     run.report(scenario, "B3(a): after an unknown outcome, the next call for the same step makes no new request",
                second.get("type") == "UnresolvedAttempt" and (len(requests), len(receipts)) == (1, 1),
                f"{text}; stored attempt kept after the first call: {first.get('pending_file_kept')}; second call: {second}")
-    superseded = run.call(scenario, step, 240, supersede="file-request")
+    superseded = run.owner_supersede(requests[0]["deploy_id"])
     third = run.call(scenario, step, 240)
     run.kill(bridge)
     requests, responses, receipts, text = run.counts(scenario, step, start)
-    run.report(scenario, "supersede: after a recorded supersede, one new request is made and answered",
-               third["result"] == "answered" and (len(requests), len(receipts)) == (2, 2) and "1 supersede" in text,
+    run.report(scenario, "supersede: after the owner's supersede record, one new request is made and answered",
+               third["result"] == "answered" and (len(requests), len(receipts)) == (2, 2)
+               and "1 supersede record(s) ['owner']" in text,
                f"{text}; supersede: {superseded}; call after it: {third}")
 
 
@@ -341,7 +351,7 @@ def superseded_before_answer(run):
                    "the starting condition was not reached)", False, "request A was not finalized in 240 s")
         return
     request_a = run.step_records(step, start)[0][0]["deploy_id"]
-    superseded = run.call(scenario, step, 240, supersede="file-request")
+    superseded = run.owner_supersede(request_a)
     bridge = run.start_bridge(scenario, start)
     second = run.call(scenario, step, 240)
     time.sleep(30)   # window in which the bridge would still send the superseded request
@@ -379,8 +389,8 @@ def repeat_without_supersede(run):
                    "was not reached)", False, f"first call: {first}; request records: {len(requests)}")
         return
     request_a = requests[0]["deploy_id"]
-    kept = stored.read_bytes()
-    stored.unlink()                                   # what a loop that ignores the rule would do
+    stored.unlink()                                   # what a loop that ignores the rule would do; A is now
+                                                      # known only from the chain and the bridge's log
     second = run.start_call(scenario, step, 600)
     appeared = wait_until("request B is finalized", lambda: len(run.step_records(step, start)[0]) == 2, 240)
     # The bridge reads again from 20 blocks before its saved height after a restart. The restart is made
@@ -402,8 +412,7 @@ def repeat_without_supersede(run):
                f"{run.height()}, B finalized by {held_at}, bridge's saved height {saved_height}; receipts name "
                f"{[str(r['request_deploy_id'])[:16] for r in receipts]}")
     run.kill(second)
-    stored.write_bytes(kept)                          # the supersede command names the stored attempt: A again
-    superseded = run.call(scenario, step, 240, supersede="file-request")
+    superseded = run.owner_supersede(request_a)       # by name: the caller's files no longer know A
     served = wait_until("request B is answered after the supersede", lambda: len(receipts_for(step)) >= 2, 300)
     wait_until("B's response record is finalized",
                lambda: len([r for r in run.step_records(step, start)[1] if r["kind"] == "response"]) == 2, 300)
@@ -412,7 +421,7 @@ def repeat_without_supersede(run):
     supersedes = [r for r in run.step_records(step, start)[1] if r["kind"] == "supersede"]
     run.report(scenario, "bridge: after a supersede record names A, the held request B is sent once and answered",
                served and superseded.get("result") == "superseded"
-               and [r["request"] for r in supersedes] == [request_a]
+               and [(r["request"], r["signer"]) for r in supersedes] == [(request_a, "owner")]
                and [r["request_deploy_id"] for r in receipts] == [request_a] + later
                and [(r["request"], r["outcome"]) for r in responses] == [(request_a, "unknown"), (later[0], "answered")],
                f"{text}; supersede names {[r['request'][:16] for r in supersedes]}, receipts name "
@@ -497,7 +506,8 @@ def loop_unknown_outcome(run):
         Provider.behaviours[step] = ["hang-up", "hang-up", "answer", "hang-up"]
     shutil.copytree(run.if_checkout / "iter", run.work / scenario / "iter", ignore=shutil.ignore_patterns("__pycache__"))
     env = {"CHAIN_NODE_GRPC_ADDRESS": ITER_NODE, "CHAIN_SIGNING_KEY_FILE": "/work/iter.key",
-           "CHAIN_BRIDGE_PUBLIC_KEY": run.keys["bridge"], "LLM_TIMEOUT": "240", "LLM_MODEL": "fake",
+           "CHAIN_BRIDGE_PUBLIC_KEY": run.keys["bridge"], "CHAIN_OWNER_PUBLIC_KEY": run.keys["owner"],
+           "LLM_TIMEOUT": "240", "LLM_MODEL": "fake",
            "PYTHONPATH": "/if", "INIT_WAIT": "0", "SLOW_STEP_DELAY": "5"}
 
     def start_loop():
@@ -512,8 +522,12 @@ def loop_unknown_outcome(run):
     def unknown_outcomes():
         return [r.get("outcome") for r in run.step_records(step, start)[1]].count("unknown")
 
-    def request_file():
-        (run.work / scenario / "iter" / "supersede_attempt").touch()
+    def owner_supersedes_the_open_request():
+        requests, others = run.step_records(step, start)
+        superseded = {r["request"] for r in others if r["kind"] == "supersede"}
+        unknown = [r["request"] for r in others if r["kind"] == "response" and r["outcome"] == "unknown"
+                   and r["request"] not in superseded]
+        return run.owner_supersede(unknown[-1]) if len(unknown) == 1 else {"result": f"{len(unknown)} open requests"}
 
     bridge = run.start_bridge(scenario, start)
     loop = start_loop()
@@ -539,8 +553,8 @@ def loop_unknown_outcome(run):
                    "supersede and makes no new request for 90 s",
                    (len(requests), len(receipts)) == (2, 2) and "['blocked-user-task']" in text
                    and loop.poll() is None, text)
-        # 3. A supersede is requested through the file: one new request, answered.
-        request_file()
+        # 3. The owner supersedes the open request: one new request, answered.
+        owner_supersedes_the_open_request()
         wait_until("the step after the requested supersede is answered", lambda: len(receipts_for(step)) >= 3, 400)
         # 4. Self-chosen work (starts 5 s after the nop): the loop waits and asks nothing.
         wait_until("the self-chosen step reaches the provider", lambda: len(receipts_for(step)) >= 4, 400)
@@ -549,15 +563,15 @@ def loop_unknown_outcome(run):
         requests, responses, receipts, text = run.counts(scenario, step, start)
         run.report(scenario, "loop, self-chosen work: after an unknown outcome the loop makes no new request "
                    "for 60 s and its process keeps running",
-                   (len(requests), len(receipts)) == (4, 4) and text.count("'file-request'") == 1
+                   (len(requests), len(receipts)) == (4, 4) and text.count("'owner'") == 1
                    and loop.poll() is None, text)
-        # 5. A supersede is requested through the file: one new request.
-        request_file()
+        # 5. The owner supersedes the open request: one new request.
+        owner_supersedes_the_open_request()
         wait_until("the step after the requested supersede is answered", lambda: len(receipts_for(step)) >= 5, 400)
         time.sleep(20)
         requests, responses, receipts, text = run.counts(scenario, step, start)
-        run.report(scenario, "loop, supersede requested through the file: the loop records it and asks once more",
-                   len(receipts) == 5 and text.count("'file-request'") == 2 and loop.poll() is None, text)
+        run.report(scenario, "loop, owner's supersede: the loop finds the owner's record on chain and asks once more",
+                   len(receipts) == 5 and text.count("'owner'") == 2 and loop.poll() is None, text)
     finally:
         run.kill(loop)
         run.kill(bridge)

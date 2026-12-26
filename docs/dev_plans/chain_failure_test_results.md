@@ -283,3 +283,37 @@ not measured.
 
 `5f0859c` is **not in service**. The two limits listed under the fourth
 run about iter's key and the missing recovery route still apply.
+
+## Sixth run: the owner's key releases a request by name
+
+2026-12-26 02:33 to 02:54 UTC by the machine's clock, on the test shard,
+with `dort/if` at `05cc69b` (step 1 of its plan
+`docs/dev_plans/owner_key_and_bounded_supersede.md`). Not in service.
+
+The harness changed with the code. `in_image.py keys` creates a new
+owner key for the run and funds its account from the test caller's
+account with the first project's own `chain_llm.fund`. Every supersede
+that the scenarios used to request through a file in the caller's
+directory is now made by `owner-supersede --request ID`, which runs the
+first project's `chain_llm.supersede` with the owner key and the
+request's full deploy ID. The records listing reports who signed each
+supersede.
+
+| Scenario | Result | Observed |
+|---|---|---|
+| `control` | holds | answered after 47 s |
+| `provider-hangs-up` | holds (3 checks) | after the unknown outcome and one refused retry, the owner's record releases the request; one new request is made and answered. Supersede reasons: `['owner']` |
+| `superseded-before-answer` | holds | the owner's record names A before any bridge runs; A is never sent; the one response and the one receipt name B |
+| `repeat-without-supersede` | holds (2 checks) | the caller's stored attempt for A is deleted and never restored. B is held across a bridge restart 33 blocks later (saved height 19153, B finalized by 19137, restart at 19170). The owner's record, signed by `owner` and naming A, releases it; B is sent once and answered |
+| `loop-unknown-outcome` | holds (4 checks) | iter's whole loop: one automatic supersede (`blocked-user-task`), none after a restart, then waits; twice the owner's record is found on chain by the waiting loop, which then asks once more. Supersede reasons in order: `blocked-user-task`, `owner`, `owner` |
+
+`repeat-without-supersede` is the recovery route that was missing after
+the fourth run: A was known only from the chain and the bridge's log.
+
+Not covered: a supersede signed by a key that is neither iter's nor the
+owner's (offline test only); the owner command run twice for one
+request on the shard (offline test only); an outcome of `rejected`,
+which iter holds on and the bridge does not (Codex's point, for step 2).
+During this run I briefly moved the harness's uncommitted files aside
+and back while pulling. Every scenario started after that completed
+with the new interface, so no process loaded the old files.
