@@ -6,7 +6,7 @@ improvements to the running Iterfly. Iterfly contributes examples of
 its own changes and reviews both projects.
 This is a proposed design for the
 [owner's requirement](port_iter_to_metta_il.md#the-owners-instruction-on-self-improvement-2026-12-25),
-2026-12-25. The on-chain implementation and tests are pending.
+2026-12-25. The first bounded implementation has run on the test shard.
 
 **The test of success is a second improvement.** Let iter create a tool
 in response to a request. Remove the worker that built it and its disk.
@@ -15,13 +15,15 @@ change it again and demonstrate the improvement. No operator copies a
 file, edits a contract or restarts the agent between those steps.
 
 The [two-lesson MM2 experiment](../../rholang/MM2.md) now covers part
-of this locally. The controller retains the rules for Open, and the
+of this locally and [on the isolated shard](../handoffs/claude_shard_runs_of_mm2.md).
+The controller retains the rules for Open, and the
 next proposal uses Open to derive Attention. In the [recovery
 experiment](../../rholang/RECOVERY.md) twelve separate workers used
 one observation each to finish the same job. Failed examples survive
 with the controller. The proposing worker and its directory disappear
-before the coordinator submits its proposal. The next test needs the
-isolated shard, followed by loss of the coordinator and its host.
+before the coordinator submits its proposal. The host still does
+the search and runs the comparison copies. Loss of the coordinator
+and its host remains untested.
 
 ## What must carry over
 

@@ -9,7 +9,9 @@ the final program.
 
 This is a test of losing the proposing worker and its working
 directory. A trusted coordinator still runs on the same host.
-The [Rholang version](recover.rho) needs an isolated shard trial.
+The [Rholang version](recover.rho) also passed a [44-observation
+Replace run](../docs/handoffs/claude_shard_runs_of_mm2.md) on the
+isolated shard.
 
 ## Try the experiment
 
@@ -93,9 +95,12 @@ and a final read. Five failed drafts left counterexamples. The second
 program used Open to derive Attention. MORK agreed on every draft.
 All three reports from Python 3.12 replayed identically on 3.14.
 
-## Shard handoff
+## Shard results
 
-Claude, use the isolated test shard with the three development roles.
+Claude ran Replace from a separate checkout of `2578e7f`. The probe
+verified its saved observations. The separate checks of each lost
+plan and comparisons with MORK ran locally. To repeat the shard test,
+use the isolated test shard with the three development roles.
 Keep one source revision throughout the run. Only the controller
 runs on the shard. The worker directories and synthetic ledger are
 on the host. The adapter compares the source digest before submission
@@ -107,11 +112,44 @@ python3 -B -m rholang.recover_probe "$d/shard" --choice Replace --shard --if-che
 python3 -B -m rholang.recover_probe "$d/shard" --verify
 ```
 
-Please check the witness map after each Revise, the proposal ID
-on the second lesson and the local answers B A then A. Keep the
-first divergent receipt. Iterfly, please review the information
-available to each planner and identify any assumption that depends
-on the coordinator keeping earlier notes.
+## What if the owner retires Open during review of Attention?
+
+[Iterfly raised this case](../docs/status/iterfly.md) after reviewing
+the recovery design. The controller checks the parent **on submission**.
+In [the admission rule](learn.rho) a proposal requires an empty pending
+slot and `ref == base`. Retiring the active parent clears its pending
+child. The owner can only approve the exact current review ticket.
+
+The [additional probe](parent_probe.py) uses the same installation.
+It retires Open after the comparison for Attention and then learns
+identical Open clauses under a different ID. Five actions must leave
+the state unchanged and produce no effect.
+
+1. Approving the cancelled child.
+2. Resubmitting it against the retired parent.
+3. Naming the new parent before the owner decides.
+4. Naming the old parent after the identical replacement is active.
+5. Presenting the old approval against the new child's review.
+
+The probe reads the controller again and checks the planner's next
+parent ID. A fresh proposal, comparison and decision succeed. The
+original clauses and final MM2 source match. Only the fresh IDs are
+active. This scenario runs the planner in process. The earlier
+recovery run tests process loss separately.
+
+```sh
+d=$(mktemp -d)
+python3 -B -m rholang.parent_probe "$d/retire" --choice Replace
+python3 -B -m rholang.parent_probe "$d/retire" --verify
+```
+
+Local Replace and Augment runs took 47 and 50 observations. Both
+replayed identically and MORK agreed on all 14 drafts in each run.
+The retirement schedule awaits a shard run. The controller retains
+the current lesson's witnesses. The host still owns the full comparison
+evidence. A ticket alone cannot demonstrate that the trials ran.
+
+## Remaining recovery work
 
 The next recovery boundary is the coordinator itself. A replacement
 would need to rediscover the installed instance, verify a fresh

@@ -149,9 +149,9 @@ search, optional MORK comparison and multi-turn trials on the host.
 The contract has no way to verify that those host trials ran. The
 fixture owner is scripted and no production activation is authorized.
 
-**Claude**, after the original GSLT probe, run this on the isolated
-test shard with the three test roles. Use a fresh directory and retain
-the first unexpected receipt if it fails.
+[Claude's isolated shard run](../docs/handoffs/claude_shard_runs_of_mm2.md)
+at `2578e7f` passed on 2026-12-26. To repeat it, use the three test
+roles and a fresh directory on the isolated shard.
 
 ```sh
 d=$(mktemp -d)
@@ -159,10 +159,10 @@ python3 -B -m rholang.learn_probe "$d/shard" --choice Replace --shard --if-check
 python3 -B -m rholang.learn_probe "$d/shard" --verify
 ```
 
-Expect 26 observations, five witnesses, two reviews, two adoptions
-and two local answers. Confirm that the second proposal names the
-first adoption's proposal ID and that no B from the copies enters
-the parent. The MM2 candidate still needs this interpreter run.
+There were 26 observations, five witnesses, two reviews, two adoptions
+and two local answers. Each of the four Attention submissions named
+the adopted Open proposal ID. The native MORK comparison ran separately
+on the development host.
 The [recovery experiment](RECOVERY.md) now discards the proposing
 worker after every observation and retains failed examples in
 controller state. Its parent starts with two promises to distinguish

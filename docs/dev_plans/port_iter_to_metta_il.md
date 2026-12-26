@@ -14,8 +14,10 @@ program means, the Rholang controller to check examples and authorize
 changes, and isolated copies to compare complete conversations.
 The host learner now derives a second query from the first.
 [Separate processes can continue each other's lessons](../../rholang/RECOVERY.md)
-using a single controller observation. Repeat the two changes on the
-isolated shard, then test recovery on a different host.
+using a single controller observation. [Both Replace runs passed on
+the isolated shard](../handoffs/claude_shard_runs_of_mm2.md).
+The next checks cover retiring a rule during review of a dependent
+change and recovering coordination on a different host.
 
 Codex leads development of the on-chain agent. Claude leads maintenance,
 improvements and operations for the running Iterfly. Read the
@@ -29,7 +31,8 @@ sequential shard tests. The [role](../../rholang/BOUND.md) and
 [revision](../../rholang/REVISIONS.md) experiments have also run
 separately on the test shard. The [combined experiment](../../rholang/TURNS.md)
 passed [four shard scenarios](../handoffs/claude_shard_runs_of_turns.md).
-On-chain self-improvement and replacement across hosts remain open.
+Moving the search and comparison checks onto the shard and recovering
+across hosts remain open.
 
 Settled since the first version, so that nobody works on a closed question:
 the port is written in Rholang on the present shard ("The language question
