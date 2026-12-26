@@ -5,6 +5,7 @@ worker is contacted. The script supplies model tool calls, never active code.
 """
 from copy import deepcopy
 from hashlib import sha256
+from inspect import getsource
 from itertools import product
 import json
 from pathlib import Path
@@ -19,7 +20,7 @@ def encode(obj):
 
 
 def initial():
-    return {"revision": 0, "active": None, "changes": {}, "step": None,
+    return {"revision": 0, "active": None, "changes": {}, "step": None, "pending": None,
             "rows": [["A", "open"], ["B", "done"]], "results": {}, "rollbacks": {}}
 
 
@@ -84,12 +85,33 @@ def package(state, change):
                    "fallback": state["changes"][fallback]["digest"] if fallback else None})
 
 
+def preservation(state, change):
+    """Compare one output contribution per input symbol for the closed row-filter language."""
+    entry = state["changes"][change]
+    prior = state["changes"].get(entry["fallback"])
+    rule = entry["draft"]["rule"]
+    old = prior["draft"]["rule"] if prior else {"include": ["open"]}
+    symbols = {}
+    for status in STATUSES:
+        before, after = status in old["include"], status in rule["include"]
+        if before != after and not (entry["draft"]["request"] == "include-waiting"
+                                    and status == "waiting" and after):
+            raise ValueError("unapproved difference on " + status)
+        symbols[status] = [before, after]
+    checker = [getsource(fn) for fn in (select, examine, preservation)]
+    return {"checker": sha256(encode(checker)).hexdigest(),
+            "base": prior["digest"] if prior else None, "candidate": entry["digest"],
+            "symbols": symbols}
+
+
 def test_draft(state, change):
     entry = state["changes"][change]
     if entry["status"] == "proposed":
         draft = entry["draft"]
         evidence = examine(draft["rule"], draft["request"])
         entry["digest"] = sha256(package(state, change)).hexdigest()
+        if "error" not in evidence:
+            entry["preservation"] = preservation(state, change)
         entry["evidence"] = evidence
         entry["status"] = "rejected" if "error" in evidence else "tested"
     return deepcopy(entry["evidence"])
@@ -124,7 +146,7 @@ def publish(state, change, root, worker):
     if worker not in WORKERS:
         raise ValueError("unknown worker")
     entry = state["changes"][change]
-    if entry["status"] not in ("tested", "activated"):
+    if entry["status"] not in ("tested", "queued", "activated"):
         raise ValueError("only tested packages may be published")
     directory = root / worker
     directory.mkdir(exist_ok=True)
@@ -134,30 +156,73 @@ def publish(state, change, root, worker):
         temporary.replace(directory / digest)
 
 
-def activate(state, change, root):
+def approval(state, change):
+    """Check the immutable proposal, the protected test and the exact predecessor."""
     entry = state["changes"][change]
-    if entry["status"] in ("rejected", "stale", "activated"):
+    if entry["fallback"] != state["active"]:
+        raise ValueError("changed predecessor")
+    if sha256(package(state, change)).hexdigest() != entry["digest"]:
+        raise ValueError("tested package changed")
+    draft = entry["draft"]
+    evidence = examine(draft["rule"], draft["request"])
+    if "error" in evidence or encode(evidence) != encode(entry["evidence"]):
+        raise ValueError("changed test evidence")
+    proof = preservation(state, change)
+    if encode(proof) != encode(entry["preservation"]):
+        raise ValueError("changed preservation evidence")
+    return {"change": change, "digest": entry["digest"], "base": draft["base"],
+            "evidence": sha256(encode([evidence, proof])).hexdigest()}
+
+
+def _select(state, change, replicas):
+    state["revision"] += 1
+    state["active"] = change
+    state["changes"][change].update(status="activated", at=state["revision"], replicas=replicas)
+    state["pending"] = None
+
+
+def activate(state, change, root):
+    """One outstanding decision. Only opening the next step can consume a queued change."""
+    entry = state["changes"][change]
+    if entry["status"] in ("rejected", "stale", "activated", "queued"):
         return entry["status"]
     if entry["status"] != "tested":
         return "needs-test"
     if entry["draft"]["base"] != state["revision"]:
         entry["status"] = "stale"
         return "stale"
-    if state["step"] is not None:
-        return "busy"
+    if state["pending"] is not None:
+        return "occupied"
+    decision = approval(state, change)
     replicas = copies(state, change, root)
     if len(replicas) < 2:
         return "incomplete"
-    state["revision"] += 1
-    state["active"] = change
-    entry.update(status="activated", at=state["revision"], replicas=replicas)
+    if state["step"] is not None:
+        state["pending"] = decision
+        entry["status"] = "queued"
+        return "queued"
+    _select(state, change, replicas)
     return "activated"
 
 
-def begin(state, step):
+def begin(state, step, root=None):
     if state["step"] is not None or step in state["results"] or state["active"] is None:
         raise ValueError("step unavailable")
+    pending = state["pending"]
+    if pending is not None:
+        if root is None:
+            raise ValueError("need current publication evidence")
+        change = pending["change"]
+        if (state["changes"][change]["status"] != "queued"
+                or pending["base"] != state["revision"] or approval(state, change) != pending):
+            raise ValueError("queued decision changed")
+        replicas = copies(state, change, root)
+        if len(replicas) >= 2:
+            _select(state, change, replicas)
+        # A missing replica delays the upgrade. Keep serving on the pinned
+        # predecessor, subject to the usual exact-byte check at execution.
     state["step"] = {"id": step, "revision": state["revision"],
+                     "digest": state["changes"][state["active"]]["digest"],
                      "change": state["active"], "rows": deepcopy(state["rows"])}
 
 
@@ -169,7 +234,9 @@ def finish(state, step, revision, root, worker):
     if worker not in WORKERS:
         raise ValueError("unknown worker")
     change = bound["change"]
-    digest = state["changes"][change]["digest"]
+    digest = bound["digest"]
+    if digest != state["changes"][change]["digest"] or change != state["active"]:
+        raise ValueError("pinned package changed")
     payload = (root / worker / digest).read_bytes()
     if sha256(payload).hexdigest() != digest:
         raise ValueError("invalid replica")
@@ -195,6 +262,9 @@ def rollback(state, decision, base, root):
         raise ValueError("no earlier tool")
     if len(copies(state, target, root)) < 2:
         raise ValueError("rollback target unavailable")
+    if state["pending"] is not None:
+        state["changes"][state["pending"]["change"]]["status"] = "stale"
+        state["pending"] = None
     state["active"] = target
     state["revision"] += 1
     state["rollbacks"][decision] = {"at": state["revision"], "base": base, "target": target}
@@ -218,7 +288,6 @@ def demonstration(root):
     state = snapshot(state)
     state["rows"].append(["C", "waiting"])
     begin(state, "before")
-    finish(state, "before", 1, root, "two")
     propose(state, "bad", 1, "include-waiting", draft(*STATUSES))
     witness = test_draft(state, "bad")
     if witness.get("rows") != [["0", "done"]]:
@@ -229,7 +298,9 @@ def demonstration(root):
     for worker in ("two", "three"):
         publish(state, "c2", root, worker)
     activate(state, "c2", root)
-    begin(state, "after")
+    state = snapshot(state)
+    finish(state, "before", 1, root, "two")
+    begin(state, "after", root)
     finish(state, "after", 2, root, "three")
     state["rows"].append(["D", "open"])
     state = snapshot(state)

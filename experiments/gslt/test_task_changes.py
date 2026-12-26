@@ -94,11 +94,11 @@ class ChangeTests(unittest.TestCase):
         s["rows"].append(["C", "waiting"])
         model.begin(s, "old")
         self.prepare("b", 1)
-        self.assertEqual(model.activate(s, "b", self.root), "busy")
+        self.assertEqual(model.activate(s, "b", self.root), "queued")
         s = model.snapshot(s)
         self.assertEqual(model.finish(s, "old", 1, self.root, "two"), ["A"])
         model.activate(s, "b", self.root)
-        model.begin(s, "new")
+        model.begin(s, "new", self.root)
         with self.assertRaises(ValueError):
             model.finish(s, "new", 1, self.root, "one")
         with self.assertRaises(ValueError):
@@ -125,3 +125,87 @@ class ChangeTests(unittest.TestCase):
         self.state["changes"]["a"]["draft"]["rule"]["include"].append("done")
         with self.assertRaisesRegex(ValueError, "changed"):
             model.activate(self.state, "a", self.root)
+
+    def queue(self):
+        s = self.state
+        self.prepare("a")
+        model.activate(s, "a", self.root)
+        model.begin(s, "first")
+        self.prepare("b", 1)
+        self.assertEqual(model.activate(s, "b", self.root), "queued")
+        self.assertEqual(s["step"]["digest"], s["changes"]["a"]["digest"])
+        self.assertEqual(model.activate(s, "b", self.root), "queued")
+        return s
+
+    def test_lost_replica_defers_without_blocking_predecessor(self):
+        s = model.snapshot(self.queue())
+        (self.root / "one" / s["changes"]["b"]["digest"]).unlink()
+        model.finish(s, "first", 1, self.root, "two")
+        with self.assertRaises(ValueError):
+            model.begin(s, "second")
+        model.begin(s, "second", self.root)
+        self.assertEqual((s["step"]["revision"], s["pending"]["change"]), (1, "b"))
+        model.publish(s, "b", self.root, "three")
+        s = model.snapshot(s)
+        model.finish(s, "second", 1, self.root, "two")
+        model.begin(s, "third", self.root)
+        self.assertEqual((s["active"], s["revision"], s["pending"]), ("b", 2, None))
+        self.assertEqual(s["changes"]["b"]["replicas"], ["two", "three"])
+
+    def test_rollback_invalidates_pending_revision(self):
+        s = self.queue()
+        model.finish(s, "first", 1, self.root, "one")
+        model.begin(s, "second", self.root)
+        self.prepare("c", 2)
+        self.assertEqual(model.activate(s, "c", self.root), "queued")
+        with self.assertRaises(ValueError):
+            model.rollback(s, "restore", 2, self.root)
+        model.finish(s, "second", 2, self.root, "two")
+        s = model.snapshot(s)
+        model.rollback(s, "restore", 2, self.root)
+        s = model.snapshot(s)
+        self.assertEqual(model.activate(s, "c", self.root), "stale")
+        self.assertIsNone(s["pending"])
+        self.assertEqual(model.rollback(s, "restore", 2, self.root), 3)
+        model.begin(s, "third", self.root)
+        self.assertEqual((s["step"]["change"], s["step"]["revision"]), ("a", 3))
+        self.assertEqual(len(s["results"]), 2)
+
+    def test_changed_evidence_and_conflicting_approval(self):
+        s = self.queue()
+        self.prepare("c", 1)
+        self.assertEqual(model.activate(s, "c", self.root), "occupied")
+        model.finish(s, "first", 1, self.root, "one")
+        self.assertEqual(model.activate(s, "b", self.root), "queued")
+        for corrupt in ("digest", "base", "evidence", "checker"):
+            bad = model.snapshot(s)
+            if corrupt == "checker":
+                bad["changes"]["b"]["evidence"]["checked"] = 0
+            else:
+                bad["pending"][corrupt] = "changed"
+            before = model.snapshot(bad)
+            with self.assertRaises(ValueError):
+                model.begin(bad, "second", self.root)
+            self.assertEqual(before, bad)
+        model.begin(s, "second", self.root)
+        self.assertEqual(model.activate(s, "c", self.root), "stale")
+
+    def test_running_step_is_bound_to_a_digest(self):
+        s = self.queue()
+        s["changes"]["a"]["digest"] = s["changes"]["b"]["digest"]
+        with self.assertRaisesRegex(ValueError, "pinned"):
+            model.finish(s, "first", 1, self.root, "one")
+        self.assertEqual(s["results"], {})
+
+    def test_preservation_is_a_condition_of_activation(self):
+        s = self.queue()
+        model.finish(s, "first", 1, self.root, "one")
+        proof = s["changes"]["b"]["preservation"]
+        self.assertEqual(proof["base"], s["changes"]["a"]["digest"])
+        self.assertEqual(proof["symbols"], {"open": [True, True], "done": [False, False],
+                                             "waiting": [False, True]})
+        proof["symbols"]["done"][1] = True
+        with self.assertRaisesRegex(ValueError, "preservation"):
+            model.begin(s, "second", self.root)
+        self.assertEqual(s["revision"], 1)
+        self.assertIsNone(s["step"])

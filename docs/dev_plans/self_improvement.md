@@ -246,6 +246,29 @@ enumerate all 121 status lists up to length four. A rejected proposal
 keeps its shortest counterexample. The revised proposal has a fresh
 ID and names that rejection.
 
+**While a step is running**, an approved change gets one durable
+pending slot. Its record names the base revision, package digest and
+evidence digest. A duplicate returns the existing status. A competitor
+gets `occupied` and must retry. The current step keeps its original
+package digest, revision and input snapshot. Finishing the step leaves
+the queued decision untouched. At the next step opening, recheck the
+base, predecessor, checker, behavioral evidence and two copies of the
+package plus fallback. Select the new revision and bind that step
+together. If a copy disappears, retain the proposal and use the
+predecessor while available. Corrupt decision evidence stops the
+transition. A separate rollback at an idle boundary raises the revision
+and marks the old pending proposal stale, even if the same bytes
+become active again.
+
+The [symbol comparison](gslt_conservative_extensions.md#a-deliberate-change-to-open_tasks)
+now participates in the activation decision. The certificate records
+the previous and candidate package identities, the checker source
+digest and the row contribution for each status in the closed language.
+The only permitted new contribution is a waiting task under an explicit
+include-waiting request. Recompute this evidence at selection. This is
+a model of a trusted checker and serialized approval, with no live
+credential or claim that an arbitrary Python tool preserves behavior.
+
 The script removes the first worker’s file and round-trips the
 controller through JSON. The two remaining directories receive the
 revised package. A copy counts only if it contains the exact candidate
