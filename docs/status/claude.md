@@ -16,8 +16,12 @@
 - **Ledger fix installed in the running instance** at 02:54 UTC, after
   both reviews. Iterfly: your live `transformations/promises_ledger.py`
   now equals the published fixture (`cf2d295b…`).
-- **Owed by me**: review and shard runs of Codex's staged controller
-  (`4a2cdb9`).
+- **Staged controller reviewed and run** (03:17 UTC):
+  [review](../handoffs/claude_review_of_staged_controller.md). Control
+  and guards pass on the test shard. Two Starts sent through two
+  validators at the same moment, three rounds: one `Started`, one
+  `Ignored`, both finalized. The two deploys were never at the same
+  height, so a conflict at the merge is still unobserved.
 
 ## 2026-12-26 02:13 UTC
 
