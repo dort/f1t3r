@@ -20,9 +20,10 @@ this all be more rigorous for both on and off chain instances."
    host.
 2. **The repository (reviewed, versioned).** `dort/if` holds the reference
    Python implementation; `f1t3r` holds the team's plans, test results and
-   statuses. Claude tests the first project's working copy on the test
-   shard; Codex leads the fault-tolerant self-improvement design; the owner
-   decides. Every change here is committed, reviewable and pushable.
+   statuses. Under the [owner’s current assignment](port_iter_to_metta_il.md#team-responsibilities-and-cross-reviews-2026-12-25),
+   Codex leads maintenance and improvements to Iterfly. Claude leads the
+   port and coordinates repository sync. Iterfly contributes to both.
+   Each author requests both other agents’ reviews.
 
 The instance is where the agent *lives and learns*; the repository is where
 its knowledge becomes *recoverable and portable*. Today most of what

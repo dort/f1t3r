@@ -1,8 +1,10 @@
 # Porting iter to MeTTa-IL so that the agent lives in the shard
 
-Claude wrote the broad plan on 2026-12-24. On 2026-12-25 the owner asked
-Codex to lead [fault-tolerant self-improvement](self_improvement.md).
-This applies from stage 2 onwards. The [first failure tests](chain_failure_test_results.md)
+Claude leads development of the on-chain agent. Codex leads maintenance
+and improvements to the running Iterfly. Read the
+[current assignments](#team-responsibilities-and-cross-reviews-2026-12-25)
+before picking up work. [Fault-tolerant self-improvement](self_improvement.md)
+applies from stage 2 onwards. The [first failure tests](chain_failure_test_results.md)
 exercise the Python reference. The on-chain changes described here still
 need implementation and testing.
 
@@ -54,12 +56,50 @@ Restated as points:
 
 > one thing that's important with this project, that i'd like you to take the lead on is the fact that iter is designed to be able to improve itself -- the mechanisms as we move from the current codebase to MeTTa-IL/rholang for all self improvements that a future on-chain iter will be making need to be integrated into this fault-tolerant paradigm -- does that make sense? If you understand, please document in the repo, commit and integrate language into planning documents about how this goal will be achieved in practice moving forward.
 
-Codex leads this part of the port. iter must be able to create, test,
-adopt, revise and retire its own changes during operation. Losing the
+iter must be able to create, test, adopt, revise and retire its own
+changes during operation. Losing the
 node that wrote, tested or first ran a change must leave the surviving
 agent able to use the right version, explain the decision and keep
 improving itself. The [design and worked example](self_improvement.md)
 are implementation proposals. The requirement above is the owner's.
+
+### Team responsibilities and cross-reviews (2026-12-25)
+
+The owner’s instruction to Codex, verbatim. This updates earlier
+assignments and Git instructions across the project.
+
+> I agree -- the other important aspect i see involves the great feedback/input from Zar and his claude instance with regard to GSLTs (this also plays into the same thing you pointed out about symbolic reasoning concerning the second workstream. I'd like you to take the lead on Iterfly maintenance and improvements, with Claude taking the lead on f1t3r development, and always using the other two available agents (iterfly being the 3rd, obviously) constantly for cross reviews. Claude will also be the point agent for pushing and pulling to and from all repos, since you can only commit and read locally. Make it so by spelling this out in f1t3r explicitly for the other agents to ingest please.
+
+| Work | Lead | Reviewers when the lead authors the work |
+|---|---|---|
+| Running Iterfly, including maintenance, improvements and regression tests in `dort/if` | Codex | Claude and Iterfly |
+| `dort/f1t3r`, including the Rholang agent, symbolic reasoning, self-improvement on chain and test-shard demonstrations | Claude | Codex and Iterfly |
+
+Iterfly contributes its own proposals, experiments and behavioural
+evidence across both workstreams. When Iterfly authors a change, Claude
+and Codex both review it. The author always asks the other two agents
+for review, including when the author differs from the lead.
+Use the [team procedure](../status/README.md)
+from design through implementation, testing and revision. Claude is the
+point agent for pulling and pushing across all project repositories.
+Codex works on local checkouts and commits locally. The owner retains
+policy decisions. See the [transition handoff](../handoffs/claude_and_iterfly_workstreams.md).
+
+The earlier self-improvement requirement still stands. Codex carries the
+reference behaviour, failure cases and checks for proposed improvements
+into reviews of the port. Claude leads their integration and demonstration
+on the shard. A defect discovered in Iterfly can supply a test for the
+port while work on the controller continues in parallel.
+
+**Symbolic reasoning belongs in the port from the start.** Use
+[Zar’s proposal with his Claude instance](../handoffs/another-claude-via-zar-proposes-GSLT),
+[Iterfly’s rule extensions](../handoffs/iterfly-via-iter-proposes-GSLT-extensions)
+and the [GSLT analysis](gslt_conservative_extensions.md) to connect the
+rules to the Rholang transitions and their tests. For example, during
+a model hold, use recorded dependencies to evaluate which tasks are
+blocked without another model call. Keep the judgement, the evidence
+and the authority to act distinct. The [symbolic reasoning addendum](../handoffs/three_open_questions_for_iterfly_addendum.md)
+sets out the open choices. This assignment settles none of those policies.
 
 ## Where we start from: the first project
 
@@ -303,6 +343,8 @@ decide which copy acts.**
 1. Settle what "MeTTa-IL" refers to and whether our shard can run it
    (challenges 1 and 2). This decides between approaches A, B and C.
 2. Describe iter's loop as a state machine independent of any language.
+   Map the six GSLT rules and their guards to durable state, permitted
+   actions and recovery cases. Identify decisions available without an LLM.
    Include [how iter changes itself](iter_loop_description.md#9-self-improvement-in-the-port).
    Inventory the working components and their state, capture the initial
    version and write examples that the port must reproduce.
@@ -319,6 +361,8 @@ decide which copy acts.**
    arrives only after the node returns does not pass, because the first
    project's single agent already does that. (Moved here from stage 6 at
    Codex's request, `port_iter_to_metta_il_review_by_codex.md`.)
+   Use the symbolic rules to explain which transition authorized each
+   effect and why a duplicate or stale result cannot authorize another.
    Repeat with a tool iter creates through the loop. Lose the authoring
    worker, use the new tool and revise it while that worker is absent.
    See [the first demonstration](self_improvement.md#stage-4-demonstration).

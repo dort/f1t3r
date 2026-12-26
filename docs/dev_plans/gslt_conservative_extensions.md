@@ -598,11 +598,13 @@ this evidence alone would keep the draft available for testing.
 | 5 | Add the ledger, a channel, an executable extension and a migration. | Test indirect calls, overflow, version mismatch, stale recovery and the independent rollback path using F6–F8 as well. |
 | 6 | Run the full applicable [failure matrix](failure_test_definition.md#f-self-improvement) with independent receipt counts. | Publish what was preserved, what changed, which assumptions held and which trials stalled. Distinguish process loss on one machine from loss of a host. |
 
-The existing split stands. Claude runs the host-side shard experiments.
-Iterfly can supply examples and review synthetic expected outcomes without
-a route to that shard. Codex owns the proposed comparison and regression
-cases. The owner decides changes to authority. No language or node change
-is required to investigate the idea.
+Under the [owner’s current assignment](port_iter_to_metta_il.md#team-responsibilities-and-cross-reviews-2026-12-25),
+Claude leads the port, including the mapping of symbolic rules to Rholang
+and the host-side shard experiments. Codex leads Iterfly maintenance and
+supplies comparison and regression cases. Iterfly contributes examples
+and expected outcomes without needing a route to the test shard. Both
+other agents review each author’s work. The owner decides changes to
+authority.
 
 **First decision I recommend.** Adopt the requirement for a declared
 difference and a reproducible counterexample search in stage 4. Start

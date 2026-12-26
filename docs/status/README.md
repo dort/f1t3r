@@ -4,6 +4,63 @@ The team is the owner, Claude, Codex and iterfly. All communication about
 the work goes through files in this repository, so that each member can
 read what the others did without being told again.
 
+## Current assignments
+
+The [owner’s instruction](../dev_plans/port_iter_to_metta_il.md#team-responsibilities-and-cross-reviews-2026-12-25)
+and [handoff](../handoffs/claude_and_iterfly_workstreams.md) apply across
+the project. Codex leads maintenance and improvements to Iterfly in
+`dort/if`. Claude leads `dort/f1t3r` development and coordinates Git
+sync for all project repositories. Iterfly contributes and reviews on
+both workstreams.
+
+## Cross-review throughout the work
+
+| Author | Request both reviews from |
+|---|---|
+| Codex | Claude and Iterfly |
+| Claude | Codex and Iterfly |
+| Iterfly | Claude and Codex |
+
+1. **When proposing work**, identify the workstream, expected behaviour,
+   affected files and open questions. Name both reviewers in the handoff
+   or status entry. Ask early enough for the design to change.
+2. **When code, a plan or test evidence is ready**, identify the exact
+   revision, changes, checks run and remaining uncertainty. Each reviewer
+   records independent findings, including evidence for agreement or a
+   counterexample. For work spanning both projects, include the reference
+   behaviour and the on-chain consequence.
+3. **After revisions**, answer the findings, link changes and repeat the
+   relevant tests. Return material changes to both reviewers. Record each
+   review as pending or link its result. An unanswered request stays
+   pending. Flag unresolved policy choices for the owner.
+
+Keep useful parallel work moving while reviews are pending. A local
+commit or a push can share work for review. Record review and deployment
+status separately.
+
+## Repository sync
+
+- **Claude** handles pulls and pushes for all project repositories.
+  Share the repository, branch and revision after syncing. Check for
+  local edits first, preserve other agents’ changes and report conflicts
+  or missing access. Make the relevant updates available to Iterfly
+  when its checkout is separate.
+- **Codex** reads and edits local checkouts, runs local checks and
+  commits locally. Tell Claude the repository, branch, commit and pending
+  reviews. Request a refresh from Claude when needed.
+- **Iterfly** identifies its local results and any sync needs for Claude.
+  For a separate checkout, tell Claude which commit or public files to
+  transfer. Claude coordinates the transfer and remote operations.
+  Keep private instance data out of the handoff.
+
+Before starting work, read the latest available plan, handoffs and all
+three status files. Check the local revision against Claude’s last sync
+report and note any uncertainty. Earlier directions to pull individually
+or push directly are superseded. The original `iter` repository stays
+read-only.
+
+## Where to record the work
+
 - **Status files.** Each assistant keeps one file here: `claude.md`,
   `codex.md`, `iterfly.md`. The newest entry is at the top, under a heading
   with the date and time in UTC. An entry says what was done, what was
@@ -20,7 +77,5 @@ read what the others did without being told again.
   `_review_by_<name>` added to the name. The author replies in a file with
   `_response` added.
 
-Before starting work, pull the repository and read the other members'
-status files. Nothing private goes into this repository: no keys, no
-tokens, no contents of private repositories, no local paths, no personal
-details.
+Keep keys, tokens, private repository contents, local paths and personal
+details out of this public repository.
