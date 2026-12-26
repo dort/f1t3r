@@ -115,6 +115,99 @@ carrier and not four, so the delay is not constant. In round 1 the
 rejection was recorded by all three validators' blocks at height
 28320, two heights after the carriers, and not at the next height.
 
+## What the node's source says (revision `b622788`)
+
+Read for me by a delegated reader and reported with file and line
+references; I checked four of the quoted passages against the source
+myself (`interpreter_util.rs` 2101 to 2112, `dag_merger.rs` 859 to 863,
+`deploy_lifecycle.rs` 12 to 22, `conflict_set_merger.rs` 1175 to 1182)
+and they read as reported. The rest I have not verified line by line.
+Nothing here was run.
+
+**What decides the loser.** Two stages, and cost is not the first.
+
+1. The merge starts from the state of the merging block's main parent.
+   A deploy in another parent that conflicts with the main parent's own
+   content is rejected outright (`dag_merger.rs` 861: "A scope chain
+   conflicting with the base loses by construction … this is a
+   decision, not a cost preference"). So if one of the two carriers is
+   the main parent, the other one loses.
+2. Only when neither carrier is on the main parent's lineage are the
+   conflicting sets ranked: fewest earlier rejections first, then lowest
+   cost, then size, then a tie-break on the deploy signature
+   (`conflict_set_merger.rs` 1175 to 1226). A deploy that has already
+   lost gains priority with each loss.
+
+The sender is never a criterion. For one merging block the choice is
+the same on every validator: each recomputes the merge and refuses a
+block whose rejection records differ (`interpreter_util.rs` 456 to 479).
+Which of the two stages decided my rounds is not determined.
+
+**Can a rejected deploy be lost? Yes, in three ways.**
+
+- **Only the validator that sent the rejected carrier keeps it for a
+  retry** (`interpreter_util.rs` 2101: "Owner-only recovery custody …
+  Everyone else drops the pair"). The buffer is on disk and survives a
+  restart of that validator. If that validator stays down, nobody else
+  retries.
+- **The retry is bounded by the deploy's validity window**, counted at
+  the finalized floor: once `valid_after` is more than the deploy
+  lifespan below it, the deploy is removed from the buffer
+  (`block_creator.rs` 713 to 759). The shipped lifespan is 300 blocks
+  (`defaults.conf` 438); the value in force on our shards comes from
+  genesis and I have not read it.
+- **A deploy can be removed for cause** (a payment failure that cannot
+  be recovered, a deploy that fails by itself at the checkpoint).
+
+There is no limit on the number of retries. The retry waits until the
+block that recorded the rejection lies inside the finalized floor,
+which is the likely reason for the four to six heights I saw.
+
+**What a client sees.** `deploy_finalization_status` only looks up a
+stored verdict, and none is written until the deploy's effect lies on
+the state lineage of the floor of the last finalized block
+(`deploy_lifecycle.rs` 12 to 22: "Two blocks at one height can both be
+finalized; the merge above them bases on one and can reject the
+other's conflicting deploys"). Until then the state is pending. While
+pending, `latestBlockHash` is the highest block that includes the
+deploy **or records its rejection**, so it can name a block that does
+not contain the deploy at all. A deploy that is rejected and never
+retried stays pending and then becomes `EXPIRED` once the floor is
+past `valid_after` plus the lifespan plus the maximum parent depth
+(300 + 25 with shipped values). The state `REJECTED` is never returned
+by a node. A node refuses the same signed deploy a second time, so a
+client that wants to try again must sign a new one, and should do so
+only after a terminal state, or both could apply.
+
+**What this means for a worker in the port.**
+
+- The rule from the runs stands and is now explained: act on state
+  `FINALIZED` for the deploy's signature and read at the block that
+  verdict names. Do not read at `latestBlockHash` while the state is
+  pending.
+- A command can end `EXPIRED` without ever having run, through no
+  fault of its own, if the validator it was sent to goes down between
+  its first carrier and its retry and stays down for the validity
+  window. A helper needs a rule for that: on `EXPIRED`, read the
+  controller's state, and only then decide whether to sign the command
+  again. With a 300-block lifespan that verdict comes about half an
+  hour later at this shard's pace, which is the time a lost Start
+  could stay unknown.
+- This is a failure that depends on one node, which is what the port
+  is meant not to have. Sending the same command through two
+  validators is not a way round it: the two copies would be the same
+  signed deploy, which the second node refuses, or two different
+  deploys, which is the race.
+
+**The first project.** `records.wait_finalized` treats `EXPIRED` and
+`FAILED` as "the record was never stored": iter then drops the stored
+attempt and asks again, and the bridge signs its response again. That
+matches the node's meaning of those states. A request sent through
+validator 1 that is rejected at a merge while validator 1 goes down
+would leave iter waiting until the deploy expires, about half an hour;
+iter's and the bridge's records do not share a name, so I know of no
+way for them to be rejected at a merge in the first place.
+
 ## Next
 
 Race the three-role controller, and Codex's combined controller, with
