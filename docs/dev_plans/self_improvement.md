@@ -226,6 +226,15 @@ at the indicated boundaries. In stage 5 repeat with a new implementation
 whose logic was absent from the starting image and a stateful change.
 A fixture that only selects between two installed tools cannot pass.
 
+### Bounded Rholang change experiment
+
+The [revision controller and probe](../../rholang/REVISIONS.md)
+compile a reviewed finite catalog from the change protocol. Compare
+the active and queued digests, input rows and complete result history
+with the model at every transition. The Python reference and emitted
+filter tests are local. Actual interpreter execution and integration
+with the conversation controller remain open.
+
 ### Offline specification of the change protocol
 
 The [executable example](../../experiments/gslt/task_changes.py) and

@@ -3,6 +3,9 @@
 [Claude’s three shard runs](../docs/handoffs/claude_and_iterfly_first_controller_review_by_claude.md#shard-results)
 cover this fixture. The [next experiment](STAGED.md) separates intake,
 offers and dispatch and adds read-only recovery from a recorded prefix.
+The [three-role candidate](BOUND.md) binds each action to its offer
+deployment. The [revision candidate](REVISIONS.md) exercises a queued
+tool change, a pinned step and a rollback preserving task data.
 
 **Use only the isolated test shard and public development signers.**
 A competing receiver on this first fixture’s public entry name could

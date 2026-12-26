@@ -43,14 +43,30 @@ def expected(run):
     return normalized(run, raw)
 
 
-def install(run, keys):
+def bind_signers(text, run, keys):
     if (set(keys) != set(ROLES) or len(set(keys.values())) != len(ROLES)
             or not all(re.fullmatch(r"04[a-f0-9]{128}", key) for key in keys.values())):
         raise ValueError("expected three distinct test public keys")
-    text = SOURCE.read_text().replace("RUN_ID", run_id(run)).replace("TOOL_REV", TOOL)
+    text = text.replace("RUN_ID", run_id(run))
     for role in ROLES:
         text = text.replace(role.upper() + "_PK", keys[role])
-    return text.replace("INTENT_ID", expected(run)["digest"])
+    return text
+
+
+def install(run, keys):
+    text = bind_signers(SOURCE.read_text(), run, keys)
+    return text.replace("TOOL_REV", TOOL).replace("INTENT_ID", expected(run)["digest"])
+
+
+def invoke(uri, fields):
+    if not URI.fullmatch(uri):
+        raise ValueError("invalid registry URI")
+    return (
+        'new lookup(`rho:registry:lookup`), target, reply(`rho:system:deployId`) in {\n'
+        f'  lookup!(`{uri}`, *target) |\n'
+        f'  for (entry <- target) {{ entry!({json.dumps(fields)}, *reply) }}\n'
+        '}'
+    )
 
 
 @dataclass(frozen=True)
@@ -67,14 +83,7 @@ class Call(Command):
         return [run_id(run), event, route, self.step, self.call, depends, version, attempt, self.tool, *rest]
 
     def term(self, run, uri):
-        if not URI.fullmatch(uri):
-            raise ValueError("invalid registry URI")
-        return (
-            'new lookup(`rho:registry:lookup`), target, reply(`rho:system:deployId`) in {\n'
-            f'  lookup!(`{uri}`, *target) |\n'
-            f'  for (entry <- target) {{ entry!({json.dumps(self.fields(run))}, *reply) }}\n'
-            '}'
-        )
+        return invoke(uri, self.fields(run))
 
 
 @dataclass(frozen=True)

@@ -44,13 +44,15 @@ class TestShard:
         self.checkout = Path(checkout).resolve()
 
     def submit(self, run, event, foreign, queue, *, staged=False, role=None, keys=None,
-               uri=None, fixture=None):
+               uri=None, fixture=None, revisions=False):
         mounts = [(ROOT / "rholang", "/probe/rholang"),
                   (self.checkout / "chain_llm", "/if/chain_llm"),
                   (ROOT / "failure_tests", "/tests"),
                   (ROOT / "test_shard/upstream/docker", "/upstream")]
         if role == "owner":
             mounts.append((fixture, "/fixture"))
+        if revisions:
+            mounts.append((ROOT / "experiments/gslt", "/probe/experiments/gslt"))
         command = ["docker", "run", "--rm", "-i", "--pull=never", "--network", "host",
                    "--cap-drop=ALL", "-u", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp"]
         for directory, target in mounts:
@@ -61,7 +63,7 @@ class TestShard:
                         "-B", "-m", "rholang.deploy"])
         request = {"run": run, "event": asdict(event) if event else None,
                    "foreign": foreign, "queue": queue, "staged": staged,
-                   "role": role, "keys": keys, "uri": uri}
+                   "role": role, "keys": keys, "uri": uri, "revisions": revisions}
         result = subprocess.run(command, input=json.dumps(request), text=True, stdout=subprocess.PIPE,
                                 timeout=370, check=True)
         return json.loads(result.stdout)

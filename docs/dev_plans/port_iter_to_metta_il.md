@@ -7,7 +7,9 @@ before picking up work. [Fault-tolerant self-improvement](self_improvement.md)
 applies from stage 2 onwards. The [first failure tests](chain_failure_test_results.md)
 exercise the Python reference. The [first on-chain controller](../../rholang/README.md)
 completed one synthetic turn during a validator outage. The
-[recovery experiment](../../rholang/STAGED.md) has local results.
+[staged recovery experiment](../../rholang/STAGED.md) also passed
+sequential shard tests. The [role](../../rholang/BOUND.md) and
+[revision](../../rholang/REVISIONS.md) experiments have local results.
 On-chain self-improvement and worker replacement remain open.
 
 Settled since the first version, so that nobody works on a closed question:
@@ -385,11 +387,16 @@ decide which copy acts.**
    the control, guards and validator 3 outage passed. During the
    outage the input arrived after the stop and the single fake call
    and delivery finished before restoration. The helper remained up.
-   Next, [separate intake from dispatch](../../rholang/STAGED.md).
-   Test a replacement worker before and after Start, and simultaneous
-   claims through two validators. Require one surviving authorization
-   before any effect. Keep the step revision pinned during recovery.
-   These checks and the self-improvement demonstration remain open.
+   The [staged runs](../handoffs/claude_review_of_staged_controller.md)
+   separated intake from dispatch. Three pairs of simultaneous submissions to
+   two validators each produced one winning Start, with blocks four
+   heights apart. A same-height conflict remains unobserved. Next,
+   [bind each grant to its offer](../../rholang/BOUND.md) and verify
+   distinct signer roles on the shard. Test worker replacement before
+   and after Start. Require a surviving authorization before dispatch.
+   [Queue and roll back a filter](../../rholang/REVISIONS.md), then
+   join change selection and conversation start on one controller
+   cell. Repeat with a tool proposed through the loop.
 5. Add memory, the remaining tools and the idle loop. Exercise creation,
    repair, disabling and rollback across every kind of change, including
    new executable behaviour, state migration and the shell workspace.

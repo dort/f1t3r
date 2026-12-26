@@ -47,7 +47,10 @@ def main():
 
     request = json.load(sys.stdin)
     if request.get("role"):
-        from .bound import Call, install as bound_install
+        if request.get("revisions"):
+            from .revisions import Change as Call, install as bound_install
+        else:
+            from .bound import Call, install as bound_install
         event = None if request["event"] is None else Call(**request["event"])
         term = (bound_install(request["run"], request["keys"]) if event is None
                 else event.term(request["run"], request["uri"]))

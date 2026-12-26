@@ -1,0 +1,86 @@
+// A closed catalog of reviewed row selectors. The agent can select a
+// permitted successor, but cannot supply code, edit history or roll back.
+new cell, entry, selectRows, published, register(`rho:registry:insertArbitrary`),
+    installed(`rho:system:deployId`), data(`rho:deploy:data`) in {
+  cell!(1, "BASE_ID", false, "", [["A","open"],["B","done"],["C","waiting"]], []) |
+  register!(bundle+{*entry}, *published) |
+  for (@uri <- published) {
+    installed!({"run": "RUN_ID", "kind": "Installed", "version": 1, "uri": uri})
+  } |
+  contract selectRows(@rule, @rows, @ids, out) = {
+    match rows {
+      [head ...tail] => {
+        match [rule, head.nth(1)] {
+          SELECTOR_ARMS
+          _ => selectRows!(rule, tail, ids, *out)
+        }
+      }
+      _ => out!(ids)
+    }
+  } |
+  contract entry(@envelope, reply) = {
+    new info in {
+      data!(*info) |
+      for (_, @pk, actual <- info) {
+        if (*actual == *reply) {
+          for (@rev, @active, @busy, @pending, @rows, @history <- cell) {
+            new write in {
+              for (@kind, @version, @rule, @running, @queued, @tasks, @results <- write) {
+                cell!(version, rule, running, queued, tasks, results) |
+                reply!({"run": "RUN_ID", "kind": kind, "version": version, "active": rule,
+                        "busy": running, "pending": queued, "rows": tasks, "history": results})
+              } |
+              match envelope {
+                ["RUN_ID", op, base, position, target] => {
+                  if (base == rev and position == history.length()) {
+                    match [pk.bytesToHex(), op, busy] {
+                      ["AGENT_PK", "Begin", false] => {
+                        if (pending == "" and target == active) {
+                          write!("Bound", rev, active, true, "", rows, history)
+                        } else {
+                          if (pending != "" and target == pending) {
+                            write!("Activated", rev + 1, pending, true, "", rows, history)
+                          } else { write!("Ignored", rev, active, busy, pending, rows, history) }
+                        }
+                      }
+                      ["AGENT_PK", "Queue", true] => {
+                        match [rev, active, pending, target] {
+                          [1, "BASE_ID", "", "NEXT_ID"] => write!("Queued", rev, active, true, target, rows, history)
+                          [2, "NEXT_ID", "", "LAST_ID"] => write!("Queued", rev, active, true, target, rows, history)
+                          _ => write!("Ignored", rev, active, busy, pending, rows, history)
+                        }
+                      }
+                      ["HELPER_PK", "Finish", true] => {
+                        if (target == active) {
+                          new out in {
+                            selectRows!(active, rows, [], *out) |
+                            for (@ids <- out) {
+                              write!("Finished", rev, active, false, pending, rows,
+                                     history ++ [[position, rev, active, ids]])
+                            }
+                          }
+                        } else { write!("Ignored", rev, active, busy, pending, rows, history) }
+                      }
+                      ["AGENT_PK", "AddD", false] => {
+                        if (rev == 2 and target == active and rows.length() == 3) {
+                          write!("Added", rev, active, false, pending, rows ++ [["D","open"]], history)
+                        } else { write!("Ignored", rev, active, busy, pending, rows, history) }
+                      }
+                      ["OWNER_PK", "Rollback", false] => {
+                        if (rev == 2 and active == "NEXT_ID" and target == "BASE_ID") {
+                          write!("Restored", 3, "BASE_ID", false, "", rows, history)
+                        } else { write!("Ignored", rev, active, busy, pending, rows, history) }
+                      }
+                      _ => write!("Ignored", rev, active, busy, pending, rows, history)
+                    }
+                  } else { write!("Ignored", rev, active, busy, pending, rows, history) }
+                }
+                _ => write!("Ignored", rev, active, busy, pending, rows, history)
+              }
+            }
+          }
+        } else { Nil }
+      }
+    }
+  }
+}
