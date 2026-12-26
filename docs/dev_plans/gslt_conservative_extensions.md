@@ -444,6 +444,12 @@ The corrected draft passes all 121 cases. Compared with revision 1,
 locate the boundary of the change. The frequency of a change in service
 depends on the distribution of real tasks.
 
+The [change protocol experiment](self_improvement.md#offline-specification-of-the-change-protocol)
+uses this same domain to decide whether a draft can proceed to
+publication. Run it alongside the trace comparison. It also exercises
+the failure case where a candidate is available on two workers but
+only one of them still has the verified rollback package.
+
 There is a simple argument for all finite lists under these two pure
 filters. The empty outputs agree. Appending an open row appends the same
 ID to both results. A completed row appends nothing. A waiting row

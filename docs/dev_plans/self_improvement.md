@@ -218,6 +218,55 @@ at the indicated boundaries. In stage 5 repeat with a new implementation
 whose logic was absent from the starting image and a stateful change.
 A fixture that only selects between two installed tools cannot pass.
 
+### Offline specification of the change protocol
+
+The [executable example](../../experiments/gslt/task_changes.py) and
+[fault schedules](../../experiments/gslt/test_task_changes.py) exercise
+the proposal, test, publication, activation and rollback steps. From
+the repository root run
+
+```sh
+python3 -B experiments/gslt/task_changes.py
+python3 -B -m unittest -v experiments.gslt.test_task_changes
+```
+
+The script supplies JSON tool arguments. The candidate can describe
+an ordered task filter by listing statuses. The controller supplies the
+request, reference predicates, test bound, decision IDs and authority.
+The selector never sees a file handle or a dispatch operation. Tests
+enumerate all 121 status lists up to length four. A rejected proposal
+keeps its shortest counterexample. The revised proposal has a fresh
+ID and names that rejection.
+
+The script removes the first worker’s file and round-trips the
+controller through JSON. The two remaining directories receive the
+revised package. A copy counts only if it contains the exact candidate
+and its fallback. A new step pins its revision and input rows. Its
+completion checks the installed bytes. An old activation acknowledged
+again after rollback retains its recorded decision and cannot change
+the active revision.
+
+| Observation | Offline result | Outstanding shard evidence |
+|---|---|---|
+| First tool with C waiting | Revision 1 returns A | A new request discovers the tool on a survivor |
+| Draft also admits completed tasks | A single done row refutes it | A recorded rejection reaches the proposing agent |
+| Repair while the first copy is gone | Revision 2 returns A and C | A second worker executes the new filter on the shard |
+| Rollback after adding D | Revision 3 returns A and D, preserving C and earlier results | Independent recovery advances the revision without replaying effects |
+
+For the port, serialize activation, starting a step and rollback on
+one controller cell. Split slow publication and testing into separate
+commands against a stored draft. At activation compare the current
+revision and the evidence for that exact draft. Keep the selected rule
+and the prior rule available through rollback.
+
+This is an offline specification for parts of F1–F5. Each call models
+one atomic transition. The JSON copy assumes a trusted, intact settled
+record. The directories share one machine. The script supplies the
+repair and simulates the request and recovery authority. It does not
+test Rholang execution, worker authentication, actual replicated storage,
+message delivery or autonomous repair. Connecting the controller to
+the proposal and evaluation operations remains open.
+
 ## Evidence and ownership
 
 In an offline check of `dort/if` at `a48770c`, I used a temporary
