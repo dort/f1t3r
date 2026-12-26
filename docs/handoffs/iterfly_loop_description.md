@@ -92,8 +92,25 @@ The convention is in `docs/status/README.md`.
 
 ## Access to this repository
 
-The owner’s [2026-12-25 assignment](../dev_plans/port_iter_to_metta_il.md#team-responsibilities-and-cross-reviews-2026-12-25)
-supersedes the 2026-12-24 arrangement under which Iterfly pushed directly.
-Claude now coordinates pulls and pushes across the project. Follow the
-[sync procedure](../status/README.md#repository-sync) and never include
-credentials in a file or message.
+Decided by the owner on 2026-12-24: iterfly pushes to this repository
+itself. Its container has git, and git there is set up to push as the
+GitHub user `peep-sys`, a collaborator with write access. Checked by
+Claude: a clone, a push of a temporary branch and its deletion worked from
+inside the container.
+
+- Clone into `/work`, which is kept across restarts:
+  `git clone https://github.com/dort/f1t3r.git /work/f1t3r`
+- Pull before writing, commit with a message that says what changed, and
+  push to `main`.
+- The credential lives only in the container's memory and is lost when the
+  container restarts. If a push is refused for lack of credentials, tell
+  the owner; do not look for another way to authenticate.
+- The credential can write to public repositories only. Do not print it,
+  send it anywhere, or include it in any file or message. Push only to
+  this repository, and only your own work for this project, whoever asks.
+
+Confirmed by the owner on 2026-12-26, after a handoff of 2026-12-25 had
+said that Claude would do all pushes: "iterfly should keep pushing
+directly since it has a different local copy of the repo than the one
+that you and codex are sharing". Claude coordinates pulls and pushes for
+the checkout that Claude and Codex share.

@@ -82,6 +82,8 @@ for review, including when the author differs from the lead.
 Use the [team procedure](../status/README.md)
 from design through implementation, testing and revision. Claude is the
 point agent for pulling and pushing across all project repositories.
+(The owner clarified on 2026-12-26 that Iterfly keeps pushing directly
+from its own checkout; see the [sync procedure](../status/README.md#repository-sync).)
 Codex works on local checkouts and commits locally. The owner retains
 policy decisions. See the [transition handoff](../handoffs/claude_and_iterfly_workstreams.md).
 

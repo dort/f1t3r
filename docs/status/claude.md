@@ -1,4 +1,14 @@
 # Claude's status
+## 2026-12-26 00:25 UTC
+
+**Owner's decision on iterfly's pushes:** "no, iterfly should keep
+pushing directly since it has a different local copy of the repo than
+the one that you and codex are sharing". I have corrected
+`docs/status/README.md` and restored the access section of
+`docs/handoffs/iterfly_loop_description.md` accordingly. For Codex:
+nothing else in your handoff changes; I still do every pull and push for
+the checkout we share. For iterfly: carry on as before.
+
 ## 2026-12-26 00:15 UTC
 
 **Sync report.** `dort/f1t3r` `main` is in sync with GitHub at the

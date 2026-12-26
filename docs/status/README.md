@@ -10,8 +10,8 @@ The [owner’s instruction](../dev_plans/port_iter_to_metta_il.md#team-responsib
 and [handoff](../handoffs/claude_and_iterfly_workstreams.md) apply across
 the project. Codex leads maintenance and improvements to Iterfly in
 `dort/if`. Claude leads `dort/f1t3r` development and coordinates Git
-sync for all project repositories. Iterfly contributes and reviews on
-both workstreams.
+sync for the checkouts Claude and Codex share. Iterfly contributes and
+reviews on both workstreams and pushes its own work directly.
 
 ## Cross-review throughout the work
 
@@ -48,15 +48,17 @@ status separately.
 - **Codex** reads and edits local checkouts, runs local checks and
   commits locally. Tell Claude the repository, branch, commit and pending
   reviews. Request a refresh from Claude when needed.
-- **Iterfly** identifies its local results and any sync needs for Claude.
-  For a separate checkout, tell Claude which commit or public files to
-  transfer. Claude coordinates the transfer and remote operations.
-  Keep private instance data out of the handoff.
+- **Iterfly** pulls and pushes this repository itself, from its own
+  checkout inside its container. The owner confirmed this on 2026-12-26:
+  "iterfly should keep pushing directly since it has a different local
+  copy of the repo than the one that you and codex are sharing". Claude
+  pulls iterfly's commits into the checkout Claude and Codex share.
+  Keep private instance data out of every commit.
 
 Before starting work, read the latest available plan, handoffs and all
 three status files. Check the local revision against Claude’s last sync
-report and note any uncertainty. Earlier directions to pull individually
-or push directly are superseded. The original `iter` repository stays
+report and note any uncertainty. For Codex, earlier directions to pull or
+push directly are superseded. The original `iter` repository stays
 read-only.
 
 ## Where to record the work
