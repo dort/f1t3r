@@ -107,3 +107,57 @@ class InterruptedChangeTests(unittest.TestCase):
         self.assertEqual(self.state["revision"], 2)
         with self.assertRaisesRegex(ValueError, "outstanding tool"):
             changes.finish(self.state, "s", 2, self.root, "two")
+
+    def test_owner_nonexecution_requires_retirement_then_a_new_start(self):
+        self.assertTrue(tool.start(self.state, self.action, "start.1", "shell.v1"))
+        self.assertEqual(changes.activate(self.state, "c", self.root), "queued")
+        self.assertTrue(tool.resolve(self.state, self.action, "start.1", "owner", "did-not-run",
+                                     statement="decision.1"))
+        self.state = changes.snapshot(self.state)
+        before = changes.snapshot(self.state)
+        self.assertEqual(tool.notice(self.state)["route"], "chat.1")
+        for start, revision, decision, retired in (
+            ("start.2", "shell.v1", None, None),
+            ("start.2", "shell.v1", "other", "start.1"),
+            ("start.2", "shell.v1", "decision.1", None),
+            ("start.2", "shell.v1", "decision.1", "other"),
+            ("start.2", "shell.v2", "decision.1", "start.1"),
+            ("start.1", "shell.v1", "decision.1", "start.1"),
+        ):
+            self.assertFalse(tool.start(self.state, self.action, start, revision,
+                                        statement=decision, retired_start=retired))
+        with self.assertRaisesRegex(ValueError, "unsafe rollback"):
+            changes.rollback(self.state, "undo", 2, self.root)
+        with self.assertRaisesRegex(ValueError, "outstanding tool"):
+            changes.finish(self.state, "s", 2, self.root, "two")
+        self.assertEqual(self.state, before)
+        for _ in range(2):
+            if tool.start(self.state, self.action, "start.2", "shell.v1",
+                          statement="decision.1", retired_start="start.1"):
+                self.invocations.append((self.action, "start.2"))
+            self.state = changes.snapshot(self.state)
+        self.assertEqual(self.invocations, [(self.action, "start.2")])
+        self.assertFalse(tool.resolve(self.state, self.action, "start.1", "helper", "old"))
+        self.assertFalse(tool.resolve(self.state, self.action, "start.2", "owner", "did-not-run",
+                                      statement="decision.1"))
+        self.assertTrue(tool.resolve(self.state, self.action, "start.2", "helper", "done"))
+        self.assertEqual(changes.finish(self.state, "s", 2, self.root, "three"), ["A", "C"])
+        changes.begin(self.state, "next", self.root)
+        self.assertEqual(self.state["revision"], 3)
+        saved = self.state["results"]["s"]["tool"]
+        self.assertEqual(saved["prior"], [dict(start="start.1", statement="decision.1", outcome="did-not-run")])
+        self.assertEqual((saved["start"], saved["result"]), ("start.2", "done"))
+
+    def test_late_evidence_blocks_an_owner_authorized_retry(self):
+        self.invoke()
+        self.assertTrue(tool.resolve(self.state, self.action, "start.1", "owner", "did-not-run",
+                                     statement="decision.1"))
+        self.assertTrue(tool.resolve(self.state, self.action, "start.1", "helper", "actual result"))
+        self.state = changes.snapshot(self.state)
+        self.assertEqual(self.state["step"]["tool"]["status"], "disputed")
+        self.assertIn("conflicting", tool.notice(self.state)["text"])
+        self.assertFalse(tool.start(self.state, self.action, "start.2", "shell.v1",
+                                    statement="decision.1", retired_start="start.1"))
+        self.assertEqual(len(self.invocations), 1)
+        with self.assertRaisesRegex(ValueError, "outstanding tool"):
+            changes.finish(self.state, "s", 2, self.root, "two")

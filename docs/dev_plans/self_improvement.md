@@ -316,7 +316,7 @@ the proposal and evaluation operations remains open.
 
 In response to [Iterfly’s proposed fault schedule](../status/iterfly.md),
 the [offline model](../../experiments/gslt/tool_recovery.py) adds one
-synthetic shell call to a running step. Run the [four checks](../../experiments/gslt/test_tool_recovery.py)
+synthetic shell call to a running step. Run the [six checks](../../experiments/gslt/test_tool_recovery.py)
 from the repository root.
 
 ```sh
@@ -326,7 +326,7 @@ python3 -B -m unittest -v experiments.gslt.test_tool_recovery
 The offer binds the step, revision, package, request, model call,
 dependency, route, tool position, tool revision and argument digest.
 An unclaimed offer survives restart. Only the transition that records
-the first Start permits dispatch. A replacement that finds Start
+a fresh authorized Start permits dispatch. A replacement that finds Start
 without an outcome cannot tell which of these histories occurred.
 
 | Where the first worker stopped | Calls counted by an independent recorder | Replacement decision |
@@ -345,10 +345,16 @@ after completion then discards the stale proposal and retains the
 record.
 
 The harness assumes trusted role and outcome evidence and records
-notice intent only. It executes no shell, model or delivery. Handling
-an owner’s confirmation of non-execution and a subsequent authorized
-retry remains outside this experiment. The shard still needs a common
-step boundary for the revision and conversation controllers.
+notice intent only. It executes no shell, model or delivery. Following
+[Iterfly’s review](../handoffs/interrupted_tool_experiments_cross_review_by_iterfly.md),
+two schedules cover an owner’s verified non-execution statement. The
+fixture assumes independent confirmation that the previous worker
+can no longer act. It requires a new Start for the same tool revision
+and preserves the previous Start and owner statement. A late
+contradictory result before the new Start blocks it. This is an
+owner-directed tool decision, separate from automatic paid model
+repeats. The harness supplies those facts. No live recovery policy
+or authority changed.
 
 ## Evidence and ownership
 

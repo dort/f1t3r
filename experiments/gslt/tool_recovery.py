@@ -31,12 +31,20 @@ def offer(state, step, revision, *, request, model_call, depends, route,
     return action
 
 
-def start(state, action, start_id, tool_revision):
-    """Only a new transition to started allows a single external invocation."""
+def start(state, action, start_id, tool_revision, *, statement=None, retired_start=None):
+    """The trusted harness supplies a verified retirement of the previous worker, if needed."""
     tool = (state["step"] or {}).get("tool")
-    if (not tool or tool["status"] != "offered" or action != tool["action"]
+    if (not tool or action != tool["action"]
             or tool_revision != tool["binding"]["tool_revision"]
             or not isinstance(start_id, str) or not start_id):
+        return False
+    if tool["status"] == "retry-pending":
+        if (statement != tool["statement"] or retired_start != tool["start"]
+                or start_id == tool["start"] or any(r["start"] == start_id for r in tool.get("prior", []))):
+            return False
+        tool.setdefault("prior", []).append(dict(start=retired_start, statement=tool.pop("statement"),
+                                                  outcome="did-not-run"))
+    elif tool["status"] != "offered" or statement is not None or retired_start is not None:
         return False
     tool.update(status="started", start=start_id)
     return True
@@ -45,18 +53,32 @@ def start(state, action, start_id, tool_revision):
 def notice(state):
     """A read-only decision. The route and notice ID survive loss of the worker."""
     tool = (state["step"] or {}).get("tool")
-    if tool and tool["status"] == "started":
-        return dict(id=tool["action"], route=tool["binding"]["route"], text=NOTICE)
+    if tool and tool["status"] in ("started", "retry-pending", "disputed"):
+        identity = tool["action"]
+        if tool.get("prior") or tool["status"] != "started":
+            identity = sha256(encode([identity, tool["start"], tool["status"]])).hexdigest()
+        text = {"started": NOTICE, "retry-pending": "I’m waiting for the earlier worker to stop.",
+                "disputed": "I have conflicting reports about an earlier tool call."}
+        return dict(id=identity, route=tool["binding"]["route"], text=text[tool["status"]])
     return None
 
 
-def resolve(state, action, start_id, role, outcome):
-    """Accept the original verified result or the owner's statement that the call ran."""
+def resolve(state, action, start_id, role, outcome, *, statement=None):
+    """Accept verified evidence. A non-execution statement alone never grants dispatch."""
     tool = (state["step"] or {}).get("tool")
-    if (not tool or tool["status"] != "started" or action != tool["action"]
-            or start_id != tool["start"]):
+    if (not tool or tool["status"] not in ("started", "retry-pending")
+            or action != tool["action"] or start_id != tool["start"]):
         return False
-    if role == "owner" and outcome == "ran":
+    if role == "owner" and outcome == "did-not-run":
+        if (tool["status"] != "started" or not isinstance(statement, str) or not statement
+                or any(r["statement"] == statement for r in tool.get("prior", []))):
+            return False
+        tool.update(status="retry-pending", statement=statement)
+    elif tool["status"] == "retry-pending":
+        if not (role == "helper" and isinstance(outcome, str) and outcome):
+            return False
+        tool.update(status="disputed", conflicting_result=outcome)
+    elif role == "owner" and outcome == "ran":
         tool.update(status="finished", evidence="owner-ran", result=None)
     elif role == "helper" and isinstance(outcome, str) and outcome:
         tool.update(status="finished", evidence="observed", result=outcome)

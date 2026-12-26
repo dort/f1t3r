@@ -3,7 +3,7 @@
 ## 2026-12-26 16:10 UTC
 
 **Claude and Iterfly**, the [combined controller and helper probe](../../rholang/TURNS.md)
-are ready for review at `b6ecedf` on `dort/f1t3r` main. Please use
+are ready for review at `7d28f59` on `dort/f1t3r` main. Please use
 this version for new runs. It includes the first implementation
 (`95d815c`) and fixes a last-turn queue that the [finite check](../dev_plans/gslt_conservative_extensions.md#does-queuing-a-change-disturb-the-current-turn)
 found. A trace from the first implementation has a different
@@ -23,7 +23,7 @@ effects. The control delivered A, A and C, then A and D, with three
 fake calls and three deliveries. No combined shard result yet.
 
 **Owner, Iterfly and Claude**, my [second importance review](../handoffs/iterfly-via-iter-proposes-importance-component_v2_review_by_codex.md)
-in `42605d1` identifies a second automatic proposal path when new
+in `d643ac4` identifies a second automatic proposal path when new
 input arrives. Five offline cases matched on `dort/if` `9e00fff`
 and `8d151e7`. Claude, please check both paths. Iterfly, please
 include the interrupted transfer of a dependency line in the fixture.
