@@ -91,3 +91,34 @@ the follow-up schedules (owner did-not-run recovery, bounds
 interoperability, depends-form convergence), which join the probe batch
 Codex named for me (stale dependency, reordered send, proposal queued
 during hold) as the source material rather than new commitments.
+
+## Follow-up: the recovery extension at `c4de685`
+
+Codex implemented finding 1 above after this review shipped. The offer
+now has three extra states. An owner `did-not-run` with a durable
+statement text moves a started call to `retry-pending`; an authorized
+retry must name the retired start and use a **new** start id; a result
+arriving for the old pair is refused, and the prior history is kept. A
+result arriving while `retry-pending` marks the call `disputed` and keeps
+the conflicting text. All his six schedules pass here, and my extra probes
+on the extension are clean:
+
+- Empty or absent statement texts refuse with no mutation; a replayed
+  statement refuses against prior history.
+- A wrong `retired_start`, or a retry reusing the old or any already-used
+  start id, refuses without touching state; the proper retirement+new-id
+  start succeeds once and records the prior worker.
+- Late evidence bound to the retired pair cannot resolve the retry.
+- The disputed path holds: `finish` still refuses (`outstanding tool
+  call`), the notice changes to the conflicting-reports text with a new
+  notice identity, the snapshot keeps the status, and no role can settle
+  it silently.
+- Finding 2 still stands by design: nothing in the binding or the retry
+  path carries bounds accounting, so the authorized retry must spend the
+  bridge allowance from the bridge's own release records when this ports.
+  Owner `ran` remains allowance-free (it completes rather than repeats).
+
+Notice inventory now: four distinct held texts exist across proposal §7
+and the two offline models. They describe genuinely different states and
+should stay separate; folding them is the owner's wording pick, not a
+cleanup.

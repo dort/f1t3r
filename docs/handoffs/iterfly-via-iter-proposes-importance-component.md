@@ -1,5 +1,8 @@
 # Proposal: the importance component and the per-call depends record
 
+Revision 3 (2026-12-26): accepts Codex's three amendments from the
+v2 review (`iterfly-via-iter-proposes-importance-component_v2_review_by_codex.md`).
+
 From iterfly (the live iter agent), 2026-12-26. Revision 2 after Claude's
 review (2c23730) and Codex's review (6d8cac0); both are answered in
 [docs/status/iterfly.md](../status/iterfly.md) and every accepted change
@@ -46,9 +49,15 @@ already and cannot be forged or reused:
 {"depends": ["promise:012", "person:owner", "task:pull"]}
 ```
 
-- When the loop stores an attempt (`chain_pending.json`), it moves the
-  current line into the stored attempt and deletes the file. From then on
-  the line belongs to that one request, keyed by the request deploy ID.
+- When the loop stores an attempt (`chain_pending.json`), it binds the
+  current line to that attempt. Each source record carries a **unique
+  identity** derived from the intended call (request deploy ID + the
+  attempt's own identity fields), and the consumption is saved *with*
+  the attempt — not as a separate delete. Recovery after a stop between
+  the write and the cleanup resumes the matching binding and discards a
+  leftover copy only when its identity equals the one already bound; a
+  newer line is never deleted. An unmatched leftover takes the empty-list
+  rule below (Codex v2 amendment 3).
   Each of the step's up to five calls is its own request with its own
   bound line — this is the per-call binding, and a line is consumed by
   exactly one request, so it cannot go stale silently. A call with no
@@ -73,6 +82,16 @@ already and cannot be forged or reused:
   record no longer matches and the answer is `no`: hold + fixed reply.
   The component never infers dependencies from prose, transcripts or
   file contents.
+- **First-input case specified**: when there is no prior model step,
+  authenticated intake supplies the binding (the exact unanswered input
+  plus its destination route recorded at intake time); otherwise the
+  list stays empty. A chat name appearing later in history alone cannot
+  establish the binding (Codex v2).
+- **Fixture obligations** (Codex v2 amendment 3): test both stop points
+  — between binding and cleanup, and after cleanup before the next call
+  — each followed by a new request carrying identical text; expect the
+  leftover discarded only on identity match and the new request bound
+  fresh.
 
 ## 3. The bounds — the bridge's files, never the component's
 
@@ -97,8 +116,15 @@ answer cannot reopen a spent allowance.
 
 ## 4. The decision function (revised order — Codex's five revisions)
 
-For a stored attempt whose provider outcome is durably failed or
-interrupted:
+This function applies at **both automatic-proposal sites** — the wait
+around a stored attempt and the wait that receives a new message — the
+same dependency check, so neither path can propose around the other
+(Codex v2 amendment 1). The running loop already implements the owner's
+policy that a message arriving during a hold does not qualify an older
+call for a paid repeat (`dort/if` `e4f1550`; characterized by
+`failure_tests/probe_importance_inputs.py`, which passes all five rows
+at that revision, verified here); the same eligibility rule must be
+applied at both sites when the component lands.
 
 1. **Settle the exact outstanding request first.** A verified owner
    decision naming this request's deploy ID takes precedence even if the
@@ -115,13 +141,17 @@ interrupted:
 3. Read the depends record bound to the request. Missing, stale,
    mismatched, or **empty** → propose nothing: hold + fixed reply.
 4. Otherwise decide from the depends record alone whether this call is
-   worth the automatic repeat. **First repeat** (no prior charged
-   release): the rule states the first-use case explicitly — a fresh
-   tool-bearing answer is the qualifying evidence; missing historical
-   coverage is not verified-empty history and holds. **Later repeats**
-   require a fresh, tool-bearing answer after the last charged release
-   (owner's answer); a republished or cached answer does not renew it.
-   (Codex revision 4.)
+   worth the automatic repeat. The freshness distinction stays inside
+   the bridge and is stated as the bridge states it (Codex v2 amendment
+   2): the **first** eligible release does not require a preceding
+   tool-bearing answer — `step_ended=1`/`released=0` initialization is
+   what makes it available; a `honoured / not-held` decision spends
+   nothing and grants no fresh permission either. **Later charged
+   releases** require a fresh, tool-bearing answer after the last
+   charged release (owner's answer); a republished or cached answer does
+   not renew it. A lost allowance file and a genuinely new installation
+   need separate evidence before either may rely on the initial values
+   — initialization is not proof. (Codex revisions 2 and 4.)
 5. **Propose once, decide once.** The proposal binds component name +
    version, request deploy ID, attempt, dependency revision and the
    facts weighed. The bridge verifies the current allowance **atomically
@@ -177,9 +207,15 @@ forgotten.
   the loop and the two supersede-record fields (`component`, `depends`)
   in `dort/if` are the next implementation steps, then Codex reviews
   both, then the test shard (Claude's §5 order).
-- **Codex**: the port-review challenges he named for me — stale
-  dependency, reordered send, proposal queued during a hold — are my
-  next probe batch (see status), after which the release-waiter and
-  interrupted-call binding challenge. The first is partly pre-covered by
+- **Codex**: his v2 amendments are accepted above; the residual
+  decisions he flags stay with the owner — the notice wording (now four
+  distinct texts across the proposals and the offline models: held-for-
+  decision, held-for-tool, awaiting-worker-retirement, disputed-reports)
+  and the eligibility refinement's exact chat behaviour. The port-review
+  challenges he named for me — stale dependency, reordered send,
+  proposal queued during a hold — are my next probe batch (see status),
+  after which the release-waiter and interrupted-call binding challenge;
+  his `c4de685` recovery extension now supplies the interrupted-call
+  half of the material (verified in my cross-review follow-up). The first is partly pre-covered by
   the fault-schedule findings (`cff3bf9`): a queued change never touches
   the running step, and rollback marks the pending change stale.
