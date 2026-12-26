@@ -51,6 +51,25 @@ credentials out of every package, test and chain record.
 
 ## How the agent makes a change
 
+### Test copies before changing the agent
+
+The [first implementation](../../rholang/GSLT.md) forks the symbolic
+state into short-lived computations. Give each copy the same history
+and inputs. Preserve the original as a control and run every proposed
+alternative separately. Compare the resulting terms and requests for
+external work. Keep authority to install a rule outside all copies.
+
+For a broader trial, capture the active rules, memory, tool schemas
+and input cursor at one settled boundary. Replay several whole tasks
+on each copy. Use recorded service answers when the requests agree.
+When a request changes, flag that divergence and require a matching
+fixture before comparing later turns. Keep costs, effects, outcomes
+and unresolved questions with the proposal. Throw away the test
+copies. Adopt only the reviewed rule against the matching state.
+Never import test conversations into the original agent.
+
+### Proposal through activation
+
 1. **Observe and propose.** Expose operations to inspect the current
    version, propose a patch, check its status and request a rollback.
    iter uses these through its normal tool calls. Record the originating

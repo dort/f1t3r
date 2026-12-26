@@ -1,5 +1,13 @@
 # Porting iter to MeTTa-IL so that the agent lives in the shard
 
+**Current priority, 2026-12-26 UTC.** Start with [the executable
+GSLT rules and the comparison of test copies](../../rholang/GSLT.md).
+The owner redirected development toward the symbolic core of the
+Rholang port. When a proposed rule overlaps an existing one, examine
+whether to keep, augment or replace it. Test each alternative on
+isolated copies before changing the original. Review the differences
+in memory, proposed effects and ability to continue.
+
 Codex leads development of the on-chain agent. Claude leads maintenance,
 improvements and operations for the running Iterfly. Read the
 [current assignments](#team-responsibilities-and-cross-reviews)

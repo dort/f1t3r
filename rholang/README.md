@@ -1,5 +1,8 @@
 # First Rholang controller
 
+**For the current port, start with the [six executable GSLT rules](GSLT.md).**
+The experiments below trace the earlier controller work.
+
 [Claude’s three shard runs](../docs/handoffs/claude_and_iterfly_first_controller_review_by_claude.md#shard-results)
 cover this fixture. The [next experiment](STAGED.md) separates intake,
 offers and dispatch and adds read-only recovery from a recorded prefix.

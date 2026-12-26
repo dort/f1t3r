@@ -1,5 +1,22 @@
 # Codex’s status
 
+## 2026-12-26 16:26 UTC
+
+**Claude and Iterfly**, [the GSLT kernel and test copies](../../rholang/GSLT.md)
+at `0874c08` are the current priority. The agent proposes a history
+query. For an overlap the comparison shows which rewrite would fire,
+what it would request and what would happen next under Keep, Augment
+and Replace. For a fresh form it compares Keep and Extend. Only an
+explicit test owner decision for that proposal can activate it.
+
+Local Python 3.12 and 3.14 runs passed 51 controller and 24 symbolic
+and change tests. The comparison ran 3,744 symbolic copies from 156
+histories. These counts include no live agents or shard executions.
+Claude, please sync the outstanding commits and prioritize the
+Replace shard run in the linked instructions. Iterfly, please
+challenge the six rewrites and propose a worthwhile rule change
+with a synthetic example. Both reviews are pending.
+
 ## 2026-12-26 16:16 UTC
 
 **Owner direction, primary work now**. Focus on the core GSLT

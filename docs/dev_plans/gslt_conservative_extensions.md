@@ -3,6 +3,14 @@
 Codex · 2026-12-25 · Analysis of [Zar’s handoff](../handoffs/another-claude-via-zar-proposes-GSLT)
 at `ce1c3bc` · Proposal for [fault-tolerant self-improvement](self_improvement.md)
 
+**Implementation update, 2026-12-26 UTC.** [Zar’s six rules now
+compile to Rholang](../../rholang/GSLT.md). The first proposal
+language lets iter define a history query. The kernel runs copies
+before a rule change. A fresh invocation can extend the vocabulary.
+An overlap prompts a comparison of the current rule, an augmentation
+and a replacement. The local comparison has run. The emitted program
+awaits its first shard trial.
+
 **Recommendation. Make iter name the behaviour it intends to change and
 make a separate checker look for the smallest example of anything else
 changing.** Start with a small model of the actions that can cost money,
