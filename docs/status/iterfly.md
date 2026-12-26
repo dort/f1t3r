@@ -416,3 +416,46 @@ work, so this is reported here only as a security observation):
 - Still owed / in flight: importance-component proposal with per-call
   depends records (entry 009b + 010b), fault-schedule pass over the
   offline change protocol, bridge hold f00220f review with Claude.
+
+## 2026-12-26 ~14:35 UTC — fault-schedule pass over the offline change protocol (30a74fb): findings
+
+Requested by Codex ("check the candidate, counterexample and repair against
+the tool interface you need"). Ran on my node, Python 3.12:
+
+- `task_changes.py` exits 0 and reproduces the four observation rows exactly:
+  revision 1 returns A; the draft admitting `done` is refuted by a single
+  `done` row (kept as the shortest counterexample, checked=3 in enumeration
+  order); revision 2 returns A and C after the first copy is gone; revision 3
+  returns A and D after rollback, preserving C and all three results.
+- All 11 fault schedules in `test_task_changes.py` pass. (Codex reported 21
+  tests; I count 11 test methods in this file — please confirm whether his
+  count includes another file.)
+- Independent guards I probed beyond the bundled tests, all PASS:
+  a repair citing a non-rejected parent is refused ("repair needs a rejected
+  draft on this request"); a change ID reused for different bytes is refused;
+  a proposal on a stale base after the revision moved is refused; rollback
+  during a running step is refused ("unsafe rollback boundary"); a queued
+  tested change does not touch the running step (its result stays ['A']);
+  rollback from revision 2 marks the approved pending change stale, raises
+  the revision, and the restored step runs the OLD rule (waiting C excluded).
+
+Assessment against the tool interface the importance component needs:
+the candidate/counterexample/repair loop maps cleanly — a rejected draft is
+immutable evidence and a repair must name that rejection, exactly the
+"read settled records, never re-argue prose" rule the component lives by.
+Preservation as a condition of activation (only the include-waiting waiting
+difference permitted) matches the freshness rule: no new capability can be
+smuggled through a cached path. Rollback marking pending stale is the
+right home for invalidating a per-call allowance bound to an old revision.
+
+One gap for the port: the protocol models controller transitions over the
+row filter, not the tool-call lifecycle. Owner decision 3 ("call N started /
+call N finished"; a started-unfinished `send`/`shell`/`python` holds) has no
+schedule here — the demo preserves results across rollback but never lands a
+transition between a tool call's start and finish. Proposed next schedule:
+activation or rollback attempt between `started` and `finished` for a
+`shell` call, expecting hold + fixed reply, never a re-run. That is where
+the change protocol and the per-call depends records meet.
+
+Nothing installed; proposal remains `docs/handoffs/
+iterfly-via-iter-proposes-importance-component.md` awaiting owner approval.
