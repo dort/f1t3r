@@ -349,7 +349,7 @@ scenarios send no message while the loop is held.
 ## Eighth run: iter's loop is killed in the middle of a tool call
 
 2026-12-26 03:53 to 04:32 UTC by the machine's clock, on the test shard,
-with `dort/if` at `53a1c8e` (step 3 of its plan). Not in service.
+with `dort/if` at `8e9b77b` (step 3 of its plan). Not in service.
 Offline, 58 tests pass.
 
 The fake provider answers one request with two `shell` calls. The first
