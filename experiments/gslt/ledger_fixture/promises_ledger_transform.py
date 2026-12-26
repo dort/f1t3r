@@ -30,11 +30,21 @@ def _is_iter_draft(message):
     return message.get("role") == "assistant"
 
 def _text(message):
+    """Text plus tool payloads (channel sends carry our words too)."""
     content = message.get("content")
     if isinstance(content, str):
         return content
     if isinstance(content, list):
-        return " ".join(p.get("text", "") for p in content if isinstance(p, dict))
+        parts = []
+        for p in content:
+            if not isinstance(p, dict):
+                continue
+            if p.get("text"):
+                parts.append(p["text"])
+            inp = p.get("input") or {}
+            if isinstance(inp, dict) and isinstance(inp.get("content"), str):
+                parts.append(inp["content"])
+        return " ".join(parts)
     return ""
 
 def _rollover():
@@ -58,11 +68,23 @@ def _rollover():
             head.append(line)
     if current:
         entries.append(current)
+    archive = ARCHIVE.read_text(encoding="utf-8") if ARCHIVE.exists() else ""
     while entries and sum(len(e) and sum(map(len, e)) for e in entries) + sum(map(len, head)) > BUDGET and len(entries) > 1:
         moved = entries.pop(0)
+        block = "".join(moved)
+        # idempotent rebuild (E4): an entry whose header is already archived
+        # is dropped from the injected view but never copied a second time
+        header = block.splitlines()[0].strip()
+        if header.startswith("## Entry ") and header in archive:
+            continue
         with ARCHIVE.open("a", encoding="utf-8") as f:
-            f.write("".join(moved))
-    return "".join(head) + "".join("".join(e) for e in entries)
+            f.write(block)
+        archive += block
+    remainder = "".join(head) + "".join("".join(e) for e in entries)
+    # persist the trimmed ledger, or the next cycle re-archives the same entries
+    if len(text) != len(remainder):
+        LEDGER.write_text(remainder, encoding="utf-8")
+    return remainder
 
 def _auto_capture(messages):
     """Flag future-behavior cues in recent iterfly drafts that lack a ledger twin."""

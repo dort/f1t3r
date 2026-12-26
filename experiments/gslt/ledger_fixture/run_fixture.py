@@ -90,6 +90,38 @@ def main():
           "[AUTO-CAPTURED" in ledger_p
           and "I will finish the fixture before the next pull." in ledger_p)
 
+    # 5. MULTI-CYCLE REGRESSION (Codex probe): repeated cycles over budget must
+    #    not re-archive the same oldest entry forever. Simulates n cycles by
+    #    re-running the transform on the persisted state.
+    tmp = Path(tempfile.mkdtemp())
+    try:
+        m = load()
+        ledger = tmp / "ledger.md"
+        shutil.copy(HERE / "fixture_ledger.md", ledger)
+        m.LEDGER = ledger
+        m.ARCHIVE = tmp / "archive.md"
+        m.BUDGET = 150  # small: force many entries out, repeatedly
+        for _ in range(5):
+            m.transform([{"role": "system", "content": "BASE SYSTEM PROMPT"},
+                         {"role": "user", "content": "hello"}], [])
+        arc = m.ARCHIVE.read_text(encoding="utf-8") if m.ARCHIVE.exists() else ""
+        dupes = [ln for ln in arc.splitlines() if ln.startswith("## Entry ")
+                 and arc.count(ln) > 1]
+        distinct_archived = len({ln for ln in arc.splitlines()
+                                 if ln.startswith("## Entry ")})
+        # two failure modes of a non-persisting implementation:
+        #  (a) the same oldest entry archived repeatedly -> duplicates;
+        #  (b) the same oldest entry shadowing the queue forever, so later
+        #      entries never reach the archive and the live ledger never
+        #      shrinks -> rollover stalls. Both must fail this check.
+        stalled = len(ledger.read_text(encoding="utf-8")) \
+            >= len((HERE / "fixture_ledger.md").read_text(encoding="utf-8"))
+        check("multi-cycle: no duplicate archives AND rollover keeps progressing",
+              not dupes and not stalled,
+              f"duplicates={dupes[:3]}, distinct_archived={distinct_archived}")
+    finally:
+        shutil.rmtree(tmp)
+
     print("\nRESULT:", "all checks passed" if not failures else f"FAILURES: {failures}")
     return 0 if not failures else 1
 
