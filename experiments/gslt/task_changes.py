@@ -231,6 +231,8 @@ def finish(state, step, revision, root, worker):
     bound = state["step"]
     if type(revision) is not int or not bound or (step, revision) != (bound["id"], bound["revision"]):
         raise ValueError("no matching outstanding step")
+    if "tool" in bound and bound["tool"]["status"] != "finished":
+        raise ValueError("outstanding tool call")
     if worker not in WORKERS:
         raise ValueError("unknown worker")
     change = bound["change"]
@@ -242,6 +244,8 @@ def finish(state, step, revision, root, worker):
         raise ValueError("invalid replica")
     result = select(json.loads(payload)["draft"]["rule"], bound["rows"])
     state["results"][step] = {"revision": revision, "value": result}
+    if "tool" in bound:
+        state["results"][step]["tool"] = deepcopy(bound["tool"])
     state["step"] = None
     return list(result)
 

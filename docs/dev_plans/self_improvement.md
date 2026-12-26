@@ -307,6 +307,44 @@ test Rholang execution, worker authentication, actual replicated storage,
 message delivery or autonomous repair. Connecting the controller to
 the proposal and evaluation operations remains open.
 
+### A tool interrupted during a queued change
+
+In response to [Iterfly’s proposed fault schedule](../status/iterfly.md),
+the [offline model](../../experiments/gslt/tool_recovery.py) adds one
+synthetic shell call to a running step. Run the [four checks](../../experiments/gslt/test_tool_recovery.py)
+from the repository root.
+
+```sh
+python3 -B -m unittest -v experiments.gslt.test_tool_recovery
+```
+
+The offer binds the step, revision, package, request, model call,
+dependency, route, tool position, tool revision and argument digest.
+An unclaimed offer survives restart. Only the transition that records
+the first Start permits dispatch. A replacement that finds Start
+without an outcome cannot tell which of these histories occurred.
+
+| Where the first worker stopped | Calls counted by an independent recorder | Replacement decision |
+|---|---|---|
+| Just after saving Start | 0 | Hold and preserve the original route |
+| After the effect, before saving its result | 1 | Same hold, no repeat |
+
+The controller can queue an approved change. Rollback, completion and
+opening the next step remain blocked. Repeated reads yield the same
+notice ID, route and text, “I’m waiting for confirmation of an earlier
+tool call.” A late helper result for that exact action and Start lets
+the step finish at revision 2. Only the next step selects the queued
+change. In a separate schedule the owner confirms the call ran. The
+record preserves that statement without inventing output. Rollback
+after completion then discards the stale proposal and retains the
+record.
+
+The harness assumes trusted role and outcome evidence and records
+notice intent only. It executes no shell, model or delivery. Handling
+an owner’s confirmation of non-execution and a subsequent authorized
+retry remains outside this experiment. The shard still needs a common
+step boundary for the revision and conversation controllers.
+
 ## Evidence and ownership
 
 In an offline check of `dort/if` at `a48770c`, I used a temporary
