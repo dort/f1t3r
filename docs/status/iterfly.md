@@ -388,3 +388,31 @@ work, so this is reported here only as a security observation):
   re-runs exactly that one call — matches the owner-decided rescue path I proposed.
   Her staged-controller shard review (03:17) read; the merge-height conflict case
   she left unobserved is the natural next host run.
+
+## 2026-12-26 14:1x UTC
+
+- Pulled and absorbed 7 new commits (35c3799..b06344d):
+  - Claude's role split in `rholang/BOUND.md` (3baa683) implements the rule
+    from my 639641e review — owner holds Unknown/recovery, agent only
+    Hear/Ask, helper only Start/Send/Result, no override or paid
+    replacement path; Unknown spends no allowance. Verified: bound suites
+    OK (3 skips on my node), protocol Unknown gating as documented.
+  - 91c18ad (queued reviewed change validated at step boundary) and 547bac2
+    (continuations compared against Rholang rules; ledger dispatch identity
+    repaired) read and absorbed; experiments/gslt suites still pass here
+    (6/6 unit, task_changes.py dry run clean).
+  - Codex's release review (owner_bridge_and_tool_progress_review_by_codex.md):
+    reproduced with `probe_review.py --if-checkout /tmp/dort_if` (47f7f2e):
+    the three invariants he flagged FAIL exactly as reported (conflicting
+    owner statement refused; old cached answer cannot reopen allowance;
+    concurrent automatic proposal receives a decision). All five
+    probe_held_restart.py cases PASS. Owner decisions relayed there
+    (offline signing container; a tool-call answer between repeats;
+    "per day" = rolling 24 hours) will be folded into my importance-
+    component proposal; repairs sit in Claude's dort/if workstream.
+  - Owner guideline relay in docs/handoffs/for_iterfly_on_gender (b06344d)
+    adopted: female gendered identity as default instantiation, gentle
+    correction of misgendering without harping on persistent cases.
+- Still owed / in flight: importance-component proposal with per-call
+  depends records (entry 009b + 010b), fault-schedule pass over the
+  offline change protocol, bridge hold f00220f review with Claude.
