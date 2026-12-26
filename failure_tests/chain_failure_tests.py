@@ -534,6 +534,10 @@ def loop_unknown_outcome(run):
     def unknown_outcomes():
         return [r.get("outcome") for r in run.step_records(step, start)[1]].count("unknown")
 
+    def hold_file():
+        path = run.work / scenario / "iter" / "hold.txt"
+        return path.read_text() if path.exists() else ""
+
     def owner_supersedes_the_open_request():
         requests, others = run.step_records(step, start)
         superseded = {r["request"] for r in others if r["kind"] == "supersede"}
@@ -576,7 +580,8 @@ def loop_unknown_outcome(run):
         run.report(scenario, "loop, self-chosen work: after an unknown outcome the loop makes no new request "
                    "for 60 s and its process keeps running",
                    (len(requests), len(receipts)) == (4, 4) and text.count("'owner'") == 1
-                   and loop.poll() is None, text)
+                   and f"shard/supersede.sh {requests[-1]['deploy_id']}" in hold_file() and loop.poll() is None,
+                   text + f"; hold.txt names the open request: {requests[-1]['deploy_id'][:16] in hold_file()}")
         # 5. The owner supersedes the open request: one new request.
         owner_supersedes_the_open_request()
         wait_until("the step after the requested supersede is answered", lambda: len(receipts_for(step)) >= 5, 400)
@@ -691,22 +696,28 @@ def loop_tool_interrupted(run, statement):
         loop = start_loop()
         time.sleep(90)
         marks = json.loads((work / "tool_progress.json").read_text())
+        # What the owner is shown (shard/show-hold.sh prints this file) must be the command that works.
+        shown = (work / "hold.txt").read_text() if (work / "hold.txt").exists() else ""
+        command = re.search(r"shard/resolve-tool-call\.sh (\S+) (\d+) (\S+) ran", shown)
         requests, responses, receipts, text = run.counts(scenario, step, start)
         run.report(scenario, "loop killed during the second tool call: after the restart the first call is not run "
                    "again, the second is not run again, no new request is made for 90 s, and the loop keeps running",
                    running and lines("effect.txt") == ["ran"] and lines("slow.txt") == ["started"]
                    and [mark["state"] for mark in marks["calls"]] == ["finished", "started"]
+                   and command is not None and "echo started" in shown
                    and (len(requests), len(receipts)) == (1, 1) and loop.poll() is None,
                    f"{text}; effect.txt {lines('effect.txt')}, slow.txt {lines('slow.txt')}, "
                    f"marks {[(mark['tool'], mark['state']) for mark in marks['calls']]}")
         if statement == "did-not-run":
             (work / "go").touch()                         # the call, when it is run again, ends at once
-        stored = run.owner_record("tool-call", marks["request"], "1", marks["calls"][1]["start"], statement)
+        stored = run.owner_record("tool-call", *(command.groups() if command else ("", "", "")), statement)
         # The step is complete when its results are saved and its stored attempt is released. The restarted
-        # loop then pauses as after self-chosen work, so no further request is expected here.
-        completed = wait_until("the step's stored attempt is released",
-                               lambda: not (work / "chain_pending.json").exists(), 400)
-        time.sleep(15)
+        # loop still knows that the step is work for a user, so it goes on to the next step at once: a second
+        # request reaches the provider (before dort/if kept the task type across a restart, it paused here).
+        completed = wait_until("the step's stored attempt is released and the next request is made",
+                               lambda: len(receipts_for(step)) >= 2, 400)
+        wait_until("the next step's response is finalized",
+                   lambda: len([r for r in run.step_records(step, start)[1] if r["kind"] == "response"]) == 2, 300)
         history = (work / "experience.json").read_text()
         saved = json.loads(history)
         results = [message["content"] for message in saved if message.get("role") == "tool"]
@@ -716,9 +727,9 @@ def loop_tool_interrupted(run, statement):
                    + ("the call is not run and its result is recorded as not observed" if statement == "ran"
                       else "the call is run once more"),
                    stored.get("result") == "stored" and completed and lines("effect.txt") == ["ran"]
-                   and lines("slow.txt") == expected and len(results) == 2
+                   and lines("slow.txt") == expected and len(results) >= 2
                    and ("OUTCOME NOT OBSERVED" in results[1]) == (statement == "ran")
-                   and not (work / "tool_progress.json").exists() and len(receipts) == 1 and loop.poll() is None,
+                   and not (work / "hold.txt").exists() and len(receipts) == 2 and loop.poll() is None,
                    f"{text}; effect.txt {lines('effect.txt')}, slow.txt {lines('slow.txt')}; {len(results)} tool "
                    f"results saved, the second: {results[1][:90] if len(results) > 1 else None!r}; owner's record "
                    f"{stored.get('deploy_id', stored)[:16]}")
