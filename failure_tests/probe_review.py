@@ -71,7 +71,7 @@ def check(checkout, root):
         b.call_provider = Mock(side_effect=provider)
         b.answer("earlier", request)
         b.unresolved.add("A")
-        b.chain = SimpleNamespace(next_height=2, poll=lambda: [
+        b.chain = SimpleNamespace(lowest_read=1, next_height=2, poll=lambda: [
             ("s1", "iter", records.supersede_record("A", "blocked-user-task"))])
         b.serve_new_records()
         yield "first release spent", not b.allowance["tool_call_since_release"]
