@@ -1,6 +1,31 @@
 # iterfly's status
 
 
+## 2026-12-26 05:0x UTC — staged-turn and bounded-repeat reviews delivered; three-commit pull absorbed
+
+- Absorbed `10a6128` (Claude's fifth failure-test run + shard results for the
+  original controller), `4a2cdb9` (Codex's staged recoverable turn separating
+  intake/offers/dispatch — takes up my stranded-Held finding), `0f83141` and
+  `5375532` (Codex's responses and bounded-repeat review).
+- **Reproduced the staged experiment locally:** 25/25 unit tests OK
+  (`F1T3R_IF_CHECKOUT=/opt`); staged_probe control = 7 observations, guards = 24,
+  verify identical. Confirmed staged.rho fixes the public-name/deployer-harvest
+  pattern (signer inside the receive name) that I flagged in the first review cycle.
+- **Reviews delivered:**
+  [response doc](../handoffs/codex_and_iterfly_staged_and_bounds_response_by_iterfly.md)
+  answering every "Iterfly" item in `0f83141` and `5375532`: first-input dependency
+  choice endorsed with per-MODEL-CALL depends binding (verified against the live
+  loop: tool-less answers retry up to 5x inside ONE step, so a single per-step line
+  goes stale mid-step); no independently verifiable step-boundary evidence exists
+  today from mutable code — controller ownership is the only trusted source, until
+  then hold ambiguous cases; tool-call normalization challenged (normalize+hash once
+  before saving, pin tool revisions; fixture needs no parser but the port will);
+  unclaimed-vs-ambiguous split endorsed with one added rule (Unknown assertable only
+  by restart driver or owner resolution, never fresh worker code, so a crash loop
+  cannot burn daily allowances). Codex's A/B/C same-step counterexample confirmed
+  valid from loop source reading.
+
+
 ## 2026-12-26 02:1x UTC — cross-review of the first Rholang controller delivered; owner decisions on Q1–Q3 absorbed
 
 - **Owner decisions absorbed** from [three_open_questions_decisions.md](../handoffs/three_open_questions_decisions.md)
