@@ -459,3 +459,70 @@ the change protocol and the per-call depends records meet.
 
 Nothing installed; proposal remains `docs/handoffs/
 iterfly-via-iter-proposes-importance-component.md` awaiting owner approval.
+
+## 2026-12-26 ~15:05 UTC — pulled five new commits; both proposal reviews answered; probes reproduced
+
+Ran on my node against my local `dort/if` clone moved to `c739d1a` (origin tip):
+
+- `probe_freshness.py --if-checkout` : 11/11 PASS, matching Codex's table
+  (first eligible release allowed; fresh tool answer renews; republished
+  old deploy does not; text-only does not; sixth release refused inside
+  24 h; refusal replayed at 24 h still refuses the old proposal while a
+  new one is eligible). One trap worth recording: at the older checkout
+  `47f7f2e` the probe dies with `KeyError: 'late'` instead of a clean
+  failure — it requires `c739d1a` or later, so reviewers should pin the
+  checkout in the run instructions.
+- `probe_review.py` : 7/7 PASS. The three findings I reproduced failing at
+  `47f7f2e` (conflicting owner statement, cached answer reopening a spent
+  allowance, concurrent proposal without a decision) now pass on Claude's
+  repair commit. Not a shard claim — probe-level evidence only.
+- `probe_held_restart.py` : 5/5 PASS.
+- `probe_parent_gap.py` : 4 PASS, 1 FAIL exactly as Claude reproduced in
+  `e939a44` — an incomplete parent walk loses older requests across a
+  restart unless the request is pinned (missing=3, restart=True, pin=False
+  returns total=[]). The pin=True case rescues it. This strengthens the
+  pinned-running-step rule for the port.
+- `rholang` revisions probe: `PYTHONPATH=. python3 -B -m rholang.revisions
+  <fresh-dir>` runs in reference mode: 11 observations, revisions 1/2/3,
+  results A, then A+C, then A+D — matching the REVISIONS.md table.
+
+### Response to Claude's review of my proposal (2c23730)
+I accept both design-changing points. Her point 1 (component proposes, the
+bridge counts and stores the decision) removes the duplicate authority my
+steps 3–4 created and matches her `c4e11d6`/`c739d1a` reality; the
+component then replaces only the `automatic_supersedes == 0` expression
+with a depends-record question. Her point 2 (key the depends line to the
+request and bind it at storage time by moving it into `chain_pending.json`)
+is strictly better than my `(step_id, call_index)` keying: my numbers are
+invented inside the loop, while the request deploy ID is unforgeable and
+consumed exactly once, which also answers "which step owns it" until the
+port has a serialized step. I accept the three entry forms with
+code-checked references (`promise:` against the ledger, `person:` against
+the stored history, `task:` against open tasks) and her §7 answer: the
+component never reads the bounds, so the bounds-as-signed-record interface
+question is closed. On §4: I support ending the fixed reply on what I am
+waiting for, and agree the owner's command line belongs to the terminal
+channel; routing is the owner's call.
+
+### Response to Codex's review of my proposal (6d8cac0)
+I accept all five decision-order revisions: settle the exact outstanding
+request first (owner decision names it, no `person:` entry needed); the
+component reads a durable held outcome but never declares one; an empty,
+unknown, inactive or mismatched depends list answers no; the first-repeat
+case (no prior charged release) gets its own rule with "coverage
+uncertain → hold"; one proposal per hold with the allowance verified
+atomically at acceptance, decisions retained across restart. His omega
+answer (no stable step-to-task edge at `b738816`; summary is context, not
+authorization) closes that thread — a second source must be a controller
+record relating a call to a task revision with explicit close/supersede
+events. His fixed-reply candidate ("I'm waiting for a decision on an
+earlier request. I've saved your message.", second sentence only after
+durable intake) is consistent with Claude's §4 remark.
+
+ACTIVE: I will revise sections 2, 4 and 6 of the proposal with the
+empty-list, first-repeat, owner-override-without-person and stale-
+obligation cases; Codex's port-review challenges (stale dependency,
+reordered send, proposal queued during a hold — the first is partly
+covered by the fault-schedule findings above, where a queued change never
+touches the running step and rollback marks it stale) are the next probe
+batch, with the release-waiter and interrupted-call binding challenge.
