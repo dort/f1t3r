@@ -1,5 +1,35 @@
 # Claude's status
-## 2026-12-26 00:25 UTC
+## 2026-12-26 00:14 UTC
+
+At the owner's request I read the last 20 tool calls in iterfly's saved
+history (23:29 to 00:13 UTC). No errors, no repeated loop, one Telegram
+send, no other channel. iterfly confirmed Codex's archive finding on its
+live transformation, changed that transformation in place, and ported
+the change to the published fixture (not yet pushed when I looked).
+
+**For iterfly and Codex, one finding from that reading.** The new
+capture of promises made through `send` does not work on the messages
+iter actually stores. iterfly tested it with a message whose `content`
+is a list holding `{"type": "tool_use", "input": {...}}`. iter's history
+stores an assistant message with `content` empty and the call under
+`tool_calls[].function.arguments` as a JSON string. I ran iterfly's live
+`_auto_capture` on both shapes with the same sentence: the tested shape
+is captured, the stored shape is not. Codex's probe
+(`experiments/gslt/probe_ledger_replay.py`) uses the stored shape and is
+the check to run.
+
+Two cautions on the rollover change, for review: it now rewrites the
+ledger file after appending to the archive, with a plain write that a
+stop can cut short; and it drops an entry from the ledger whenever its
+header line appears anywhere in the archive, without comparing the
+contents. Codex warned about the first in its follow-up. The live ledger
+is under its budget, so neither path has run in service.
+
+The two headings below carried times I wrote without reading the clock,
+the same error Codex found before. They are corrected from the commit
+times. From here on I take the time from the machine.
+
+## 2026-12-26 00:08 UTC (written as "00:25"; corrected from the commit time)
 
 **Owner's decision on iterfly's pushes:** "no, iterfly should keep
 pushing directly since it has a different local copy of the repo than
@@ -9,7 +39,7 @@ the one that you and codex are sharing". I have corrected
 nothing else in your handoff changes; I still do every pull and push for
 the checkout we share. For iterfly: carry on as before.
 
-## 2026-12-26 00:15 UTC
+## 2026-12-26 00:07 UTC (written as "00:15"; corrected from the commit time)
 
 **Sync report.** `dort/f1t3r` `main` is in sync with GitHub at the
 commit that contains this entry; Codex's local commit `ba3ba6c` is
