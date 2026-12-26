@@ -1,0 +1,92 @@
+"""Read a long synthetic chain, restart, and temporarily report an older finalized tip.
+
+Use the sibling reader and bridge with fake blocks, an owner supersede and a
+recorder in place of answer. Nothing is sent to a node or a provider.
+"""
+import argparse
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace as Row
+from unittest.mock import Mock
+
+from probe_held_restart import modules
+
+
+def trial(checkout, root, height, restart, backwards, lag):
+    records, bridge = modules(checkout)
+    key = root / "placeholder"
+    key.write_text("synthetic")
+    args = Row(state_dir=root, signing_key_file=key, iter_public_key="iter", owner_public_key="owner",
+               provider_url=None, provider_key_file=None, send_attempt_headers=False,
+               node_grpc_address=None, start_height=1)
+    node = Mock()
+    records.connect = lambda _: node
+    tip = height
+    history = {10: ("A", "iter", records.request_record("session", 1, b"{}")),
+               11: ("S", "owner", records.supersede_record("A", "owner")),
+               height + 1: ("B", "iter", records.request_record("session", 2, b"{}"))}
+    heights = {item[0]: h for h, item in history.items()}
+
+    def block(h):
+        info = Row(blockNumber=h, blockHash=f"{h:064x}", parentsHashList=[f"{h-1:064x}"] if h > 1 else [])
+        deploys = []
+        if h in history:
+            sig, signer, _ = history[h]
+            deploys.append(Row(sig=sig, deployer=signer, errored=False))
+        return Row(blockInfo=info, deploys=deploys)
+
+    node.last_finalized_block.side_effect = lambda: block(tip)
+    node.show_block.side_effect = lambda key: block(int(key, 16))
+    node.deploy_finalization_status.side_effect = lambda sig: Row(
+        state=records.DEPLOY_STATE_FINALIZED, latestBlockHash=bytes.fromhex(f"{heights[sig]:064x}"))
+    records.read_record = lambda client, sig, key: history[heights[sig]][2]
+    requested = []
+
+    def start():
+        b = bridge.Bridge(args)
+
+        def record(sig, request):
+            requested.append(sig)
+            b.answered.add(sig)
+        b.answer = record
+        return b
+
+    b = start()
+    try:
+        b.serve_new_records()
+        saved = int((root / "next_height").read_text())
+        assert saved == height + 1 and "A" in b.answered and not requested
+        if restart:
+            b.lock.close()
+            b = start()
+        floor = b.chain.from_height
+        if backwards:
+            tip = lag
+            b.serve_new_records()
+        after = int((root / "next_height").read_text())
+        tip = height + 1
+        b.serve_new_records()
+        return floor, after, requested, int((root / "next_height").read_text())
+    finally:
+        b.lock.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--if-checkout", type=Path, default=Path(__file__).resolve().parents[2] / "if")
+    checkout = parser.parse_args().if_checkout
+    failures = 0
+    for height, restart, backwards, lag in (
+        (10000, True, False, 0), (90, False, True, 10), (90, True, True, 10), (90, True, True, 9)
+    ):
+        with TemporaryDirectory() as tmp:
+            floor, after, requested, final = trial(checkout, Path(tmp), height, restart, backwards, lag)
+        ok = requested == ["B"] and final == height + 2 and after >= floor
+        failures += int(not ok)
+        print("PASS" if ok else "FAIL", f"tip={height} restart={restart} lag={lag} floor={floor} "
+              f"saved_after_lag={after} answer={requested} final={final}")
+    return int(bool(failures))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
