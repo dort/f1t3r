@@ -86,8 +86,9 @@ def deliveries():
     expected = joint_case.action_id(0)
     for label, dispatch, incoming in (
         ("matching dispatch", True, expected),
-        ("other step", True, ("other-step", joint_case.A, 0)),
-        ("other attempt", True, (joint_case.S, "other-attempt", 0)),
+        ("other step", True, ("other-step", *expected[1:])),
+        ("other attempt", True, (joint_case.S, "other-attempt", *expected[2:])),
+        ("other revision", True, (*expected[:3], "other-revision")),
         ("no dispatch", False, expected),
     ):
         controller = joint_case.Controller()
@@ -95,6 +96,9 @@ def deliveries():
             controller.dispatch(0)
         result = controller.deliver(incoming, "result-0")
         print(f"{label}: {result}, cursor={controller.cursor}, saved={len(controller.saved)}")
+        wanted = int(label == "matching dispatch")
+        if (controller.cursor, len(controller.saved), len(controller.effects)) != (wanted,) * 3:
+            raise AssertionError(label)
 
 
 if __name__ == "__main__":

@@ -21,8 +21,8 @@ S, V, A = "step-1", "rev-1", "attempt-1"
 
 
 def action_id(i):
-    """Stable action ID derived from agent, step, attempt, position."""
-    return (S, A, i)
+    """One agent in this fixture. Bind the step, attempt, position and revision."""
+    return (S, A, i, V)
 
 
 class Controller:
@@ -33,24 +33,28 @@ class Controller:
         self.cursor = 0          # next position in the accepted batch
         self.effects = []        # committed ledger appends (in order)
         self.saved = {}          # action id -> result (durable store stand-in)
+        self.outstanding = None
         self.finished = False
 
     def dispatch(self, i):
-        if self.finished or i != self.cursor:
-            return None  # blocked: the batch is closed
-        return action_id(i)
+        if self.finished or self.outstanding is not None or type(i) is not int or i != self.cursor:
+            return None
+        self.outstanding = action_id(i)
+        return self.outstanding
 
     def deliver(self, k, result):
         """Returns 'committed' | 'duplicate-ignored' | 'stale-after-close'."""
         if self.finished:
             return "stale-after-close"
-        pos = k[2]
-        if pos != self.cursor:
+        if type(k) is not tuple or len(k) != 4 or type(k[2]) is not int:
+            return "unknown-action"
+        if k != self.outstanding or k != action_id(self.cursor):
             # duplicate or stale: known action, not the expected one
             if k in self.saved:
                 return "duplicate-ignored"
             return "unknown-action"
         self.saved[k] = result
+        self.outstanding = None
         self.effects.append(result)   # the effect, committed with the cursor
         self.cursor += 1
         if self.cursor == len(BATCH):
@@ -92,12 +96,12 @@ def interrupted(cls):
     k0 = c0.dispatch(0)
     c0.deliver(k0, "result-0")
     k1 = c0.dispatch(1)  # None for the baseline: its batch already closed
-    # --- worker loss; committed state: cursor=2 in the guarded model is
-    # --- already settled for pos 0 only; rebuild from durable facts ---
+    # Worker loss. Only position zero has settled in the guarded model.
     c1 = cls()
     c1.saved = dict(c0.saved)
     c1.effects = list(c0.effects)
     c1.cursor = c0.cursor
+    c1.outstanding = c0.outstanding
     c1.finished = c0.finished
     log = [("restart",)]
     log.append(("deliver-dup", k0, c1.deliver(k0, "result-0-late")))
@@ -123,8 +127,7 @@ def run():
           g_i.effects == g_u.effects == ["result-0", "result-1"],
           f"interrupted={g_i.effects}")
     check("guarded: duplicate result did not double-commit",
-          ("deliver-dup", ("step-1", "attempt-1", 0), "duplicate-ignored") in g_log
-          or ("deliver-dup", ("step-1", "attempt-1", 0), "unknown-action") in g_log)
+          ("deliver-dup", action_id(0), "duplicate-ignored") in g_log)
     check("guarded: batch closed exactly once, after both positions",
           g_u.finished and g_i.cursor == 2)
 
