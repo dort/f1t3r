@@ -5,8 +5,10 @@ improvements and operations for the running Iterfly. Read the
 [current assignments](#team-responsibilities-and-cross-reviews)
 before picking up work. [Fault-tolerant self-improvement](self_improvement.md)
 applies from stage 2 onwards. The [first failure tests](chain_failure_test_results.md)
-exercise the Python reference. The on-chain changes described here still
-need implementation and testing.
+exercise the Python reference. The [first on-chain controller](../../rholang/README.md)
+completed one synthetic turn during a validator outage. The
+[recovery experiment](../../rholang/STAGED.md) has local results.
+On-chain self-improvement and worker replacement remain open.
 
 Settled since the first version, so that nobody works on a closed question:
 the port is written in Rholang on the present shard ("The language question
@@ -379,8 +381,15 @@ decide which copy acts.**
    worker, use the new tool and revise it while that worker is absent.
    See [the first demonstration](self_improvement.md#stage-4-demonstration).
    The [first controller and probe](../../rholang/README.md) exercise
-   the single-message path. The offline comparison passes. Shard
-   execution and the outage demonstration remain unverified.
+   the single-message path. In [Claude’s shard runs](../handoffs/claude_and_iterfly_first_controller_review_by_claude.md#shard-results)
+   the control, guards and validator 3 outage passed. During the
+   outage the input arrived after the stop and the single fake call
+   and delivery finished before restoration. The helper remained up.
+   Next, [separate intake from dispatch](../../rholang/STAGED.md).
+   Test a replacement worker before and after Start, and simultaneous
+   claims through two validators. Require one surviving authorization
+   before any effect. Keep the step revision pinned during recovery.
+   These checks and the self-improvement demonstration remain open.
 5. Add memory, the remaining tools and the idle loop. Exercise creation,
    repair, disabling and rollback across every kind of change, including
    new executable behaviour, state migration and the shell workspace.
