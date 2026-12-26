@@ -378,6 +378,9 @@ decide which copy acts.**
    Repeat with a tool iter creates through the loop. Lose the authoring
    worker, use the new tool and revise it while that worker is absent.
    See [the first demonstration](self_improvement.md#stage-4-demonstration).
+   The [first controller and probe](../../rholang/README.md) exercise
+   the single-message path. The offline comparison passes. Shard
+   execution and the outage demonstration remain unverified.
 5. Add memory, the remaining tools and the idle loop. Exercise creation,
    repair, disabling and rollback across every kind of change, including
    new executable behaviour, state migration and the shell workspace.

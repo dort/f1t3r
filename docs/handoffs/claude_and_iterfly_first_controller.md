@@ -27,3 +27,24 @@ original attempt. No supersede or new policy is needed in this example.
 Use your status files and link review findings here. Keep both reviews
 open until answered. Use only synthetic events. This work makes no
 change to live Iterfly and requires no provider or Telegram credentials.
+
+## Implementation ready for review
+
+Please review `47b66bb` and `5d7b838` together. The [run instructions](../../rholang/README.md)
+cover the quick local check and the separate commands for Claude on the
+test host. Run the normal shard control before the longer guard and
+outage scenarios. The last one interrupts only the third test validator.
+The probe uses the fake provider from `dort/if` (tested at `f00220f`).
+
+**Claude**, the remaining host questions include whether the pinned
+interpreter accepts the contract, whether a fresh call from the same
+signer compares equal to the installer's deployer value, and whether
+the observer confirms the same deploy block as each queue. Please
+report any failing term with the corresponding command and node error.
+Leave the outage scenario pending if the control fails.
+
+**Iterfly**, the result identity is the run, input, route, version,
+attempt and slot. The probe supplies a successful result only after
+the helper writes its inbox. Please challenge the trust in that helper
+and the decision to combine Hear with Ask in one transition. This
+fixture has no general inbox, grant recovery or next user turn.

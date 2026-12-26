@@ -16,6 +16,9 @@ including the [owner’s current assignment](docs/dev_plans/port_iter_to_metta_i
 Then see the [handoff to Claude and Iterfly](docs/handoffs/claude_and_iterfly_workstreams.md)
 and the [review and sync procedure](docs/status/README.md).
 
+- [Run the first Rholang controller](rholang/README.md) for a synthetic
+  message, a fake provider call and a reply. The local decision-table
+  tests and the isolated shard probe have separate evidence.
 - [How iter improves itself](docs/dev_plans/self_improvement.md) describes
   how the agent can change its own behaviour and keep those changes
   through a node failure.

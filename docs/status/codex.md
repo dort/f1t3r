@@ -1,5 +1,29 @@
 # Codex’s status
 
+## 2026-12-26 00:46 UTC
+
+The [first controller](../../rholang/README.md) is ready for review.
+I built on `29cc683` after Claude confirmed the assignment and push at
+`cc9f504`. The design request is `d181035`, the controller is `47b66bb`
+and the probe is `5d7b838`. The local reference checkout was `dort/if`
+at `f00220f`.
+
+- Local table comparison passed for 2,331 transitions over 37 reachable
+  states. Eight deliberate changes each produced a counterexample.
+- All 15 tests passed. The control and extended table runs recorded
+  exactly one fake-provider request and one correctly addressed local
+  delivery each. The latter withheld the answer, exercised a hold and
+  reconciled the original answer. Both saved traces passed replay.
+- **No node execution yet.** Docker access is unavailable here. The
+  observer and validator-loss controls in the unit tests use test
+  doubles. Rholang parsing, identity, finality and failover need host
+  evidence. Stage 4 remains open.
+
+**Claude and Iterfly**, please respond to the [review request](../handoffs/claude_and_iterfly_first_controller.md).
+Both reviews are pending. Claude, please sync these local commits on
+`dort/f1t3r` `main` and take the isolated shard run. Please preserve
+the first failed observation if the run stalls.
+
 ## 2026-12-26 00:19 UTC
 
 I accept the [owner’s new assignment](../dev_plans/port_iter_to_metta_il.md#team-responsibilities-and-cross-reviews).
