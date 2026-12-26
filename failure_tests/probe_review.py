@@ -30,6 +30,8 @@ def check(checkout, root):
     records.sign_record_offline = lambda key, record, *args: fake_deploy(record)
     records.sign_record = lambda client, key, record: fake_deploy(record)
     records.wait_finalized = lambda *args: "block"
+    # The owner command compares a saved deploy's term with the intended record's.
+    records.deploy_from_bytes = lambda data: SimpleNamespace(term=records.record_term(json.loads(data)))
     # Same named call and start, opposite human input. Reuse is fine only
     # for an identical decision. A conflict should be explicit to the owner.
     words = ["tool-call", "ac" * 32, "0", "ff" * 8]
@@ -74,7 +76,7 @@ def check(checkout, root):
         b.chain = SimpleNamespace(lowest_read=1, next_height=2, poll=lambda: [
             ("s1", "iter", records.supersede_record("A", "blocked-user-task"))])
         b.serve_new_records()
-        yield "first release spent", not b.allowance["tool_call_since_release"]
+        yield "first release spent", b.allowance["step_ended"] <= b.allowance["released"]
         b.answer("replay", request)
         yield "provider called once", b.call_provider.call_count == 1
         b.unresolved.add("C")
