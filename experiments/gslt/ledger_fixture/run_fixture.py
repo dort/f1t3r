@@ -140,6 +140,32 @@ def main():
     finally:
         shutil.rmtree(tmp)
 
+    # 8. WHOLE-ENTRY COMPARISON (Codex finding, 2026-12-26): an entry is already
+    #    archived only if the archive holds an entry equal to it from heading to
+    #    end. An archived entry that begins with the same lines and continues is a
+    #    different entry. An archive whose last write stopped part-way ends
+    #    without a newline; the next entry must still start on its own line.
+    short = "## Entry 1\nThe rule is retained.\n"
+    other = "## Entry 2\nKeep this resident.\n"
+    for label, prior, expected in (
+            ("equal entry is not archived twice", short, short),
+            ("entry that is the start of a longer archived entry is archived",
+             short + "Except on restart.\n", short + "Except on restart.\n" + short),
+            ("entry follows an interrupted archive write on its own line",
+             "## Entry 1\nThe rule is ret", "## Entry 1\nThe rule is ret\n" + short)):
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            m = load()
+            m.LEDGER, m.ARCHIVE, m.BUDGET = tmp / "ledger.md", tmp / "archive.md", len(other)
+            m.ARCHIVE.write_text(prior, encoding="utf-8")
+            m.LEDGER.write_text(short + other, encoding="utf-8")
+            m._rollover()
+            check("archive boundaries: " + label,
+                  m.ARCHIVE.read_text(encoding="utf-8") == expected
+                  and m.LEDGER.read_text(encoding="utf-8") == other)
+        finally:
+            shutil.rmtree(tmp)
+
     print("\nRESULT:", "all checks passed" if not failures else f"FAILURES: {failures}")
     return 0 if not failures else 1
 
