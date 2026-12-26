@@ -16,7 +16,7 @@ class Unavailable(Exception):
     pass
 
 
-def trial(checkout, root, missing, restart, pin):
+def trial(checkout, root, missing, restart, pin, second_gap=None):
     records, bridge = modules(checkout)
     records.F1r3flyClientException = Unavailable
     tip, gap, request = 90, 70, 10
@@ -59,8 +59,15 @@ def trial(checkout, root, missing, restart, pin):
     instance = start()
     try:
         instance.serve_new_records()
-        checkpoint = int((root / "next_height").read_text())
         first = list(observed)
+        if second_gap is not None:
+            # A restart during an incomplete recovery, either at the same
+            # missing height or with a second gap deeper in the ancestry.
+            gap = second_gap
+            instance.serve_new_records()
+            if observed:
+                raise AssertionError("unreachable request appeared during the gap")
+        checkpoint = int((root / "next_height").read_text())
         missing = 0  # all parents become readable
         if restart:
             instance.lock.close()
@@ -69,7 +76,8 @@ def trial(checkout, root, missing, restart, pin):
             instance = start()
         resume = instance.chain.from_height
         instance.serve_new_records()
-        return checkpoint, first, resume, observed
+        final = int((root / "next_height").read_text())
+        return checkpoint, first, resume, observed, final
     finally:
         instance.lock.close()
 
@@ -79,14 +87,16 @@ def main():
     parser.add_argument("--if-checkout", type=Path, default=Path(__file__).resolve().parents[2] / "if")
     checkout = parser.parse_args().if_checkout
     failures = 0
-    for missing, restart, pin in [(0, False, False), (1, False, False), (3, False, False),
-                                  (3, True, False), (3, True, True)]:
+    for missing, restart, pin, second in [(0, False, False, None), (1, False, False, None),
+                                          (3, False, False, None), (3, True, False, None),
+                                          (3, True, True, None), (3, True, False, 70),
+                                          (3, True, False, 40)]:
         with TemporaryDirectory() as tmp:
-            checkpoint, first, resume, observed = trial(checkout, Path(tmp), missing, restart, pin)
-        ok = observed == ["B"]
+            saved, first, resume, observed, final = trial(checkout, Path(tmp), missing, restart, pin, second)
+        ok = observed == ["B"] and final == 91
         failures += int(not ok)
-        print("PASS" if ok else "FAIL", f"missing={missing}, restart={restart}, pin={pin}, first={first}, "
-              f"saved={checkpoint}, reader floor={resume}, total={observed}")
+        print("PASS" if ok else "FAIL", f"missing={missing}, restart={restart}, pin={pin}, second={second}, "
+              f"first={first}, saved={saved}, reader floor={resume}, total={observed}, final={final}")
     return int(bool(failures))
 
 
