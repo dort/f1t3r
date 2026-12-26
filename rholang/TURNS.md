@@ -92,6 +92,10 @@ including ignored commands and preserved history. Files are trusted
 inputs to this audit. An edited set of mutually consistent files is
 outside its threat model.
 
+Only the first two turns can queue a change. A third-turn proposal
+would have no future intake at which to activate. The [finite queue check](../docs/dev_plans/gslt_conservative_extensions.md#does-queuing-a-change-disturb-the-current-turn)
+found this case outside the scripted schedules.
+
 ## Review and remaining work
 
 **Claude**, please try control with a fresh directory and `--shard`

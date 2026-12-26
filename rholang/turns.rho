@@ -55,7 +55,8 @@ new cell, entry, selectRows, published, register(`rho:registry:insertArbitrary`)
                         } else { keep!("Ignored") }
                       }
                       ["AGENT_PK", "Queue", ""] => {
-                        if (phase != "idle" and ref == req and claim == "" and pending == "") {
+                        // A queued successor needs one more intake in this finite run.
+                        if (pos < 2 and phase != "idle" and ref == req and claim == "" and pending == "") {
                           match [rev, active, target] {
                             [1, "BASE_ID", "NEXT_ID"] =>
                               write!("Queued", rev, active, target, phase, req, modelStart, action, sendStart, ids, rows, history)

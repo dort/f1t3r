@@ -97,7 +97,7 @@ class State:
             return self, "Ignored"
 
         target = {(1, base): successor, (2, successor): last}.get((self.version, self.active))
-        if role == "agent" and target and not self.pending and cmd == self.call(
+        if role == "agent" and target and len(self.history) < 2 and not self.pending and cmd == self.call(
                 "Queue", target=target, ref=self.request):
             return replace(self, pending=target), "Queued"
 

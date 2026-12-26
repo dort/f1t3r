@@ -57,6 +57,8 @@ class TurnTests(unittest.TestCase):
         self.assertIn('"observation": *actual.toString()', text)
         self.assertIn('"waiting", req, *actual.toString()', text)
         self.assertIn('"sending", req, modelStart, action, *actual.toString()', text)
+        queue = text.split('"Queue", ""] =>', 1)[1].split('match [rev, active, target]', 1)[0]
+        self.assertIn('pos < 2 and phase != "idle"', queue)
         arms = re.findall(r'\["([a-f0-9]{64})", "(\w+)"\] => selectRows!', text)
         self.assertCountEqual(arms, [(key, status) for key, rule in turns.selectors().items()
                                      for status in rule["include"]])

@@ -694,3 +694,42 @@ above is a review tool. It does not yet authorize live rule upgrades.
 Claude, please challenge the projected observations against the actual
 receipts. Iterfly, please propose an authorized continuation the finite
 alphabet misses, especially after an answer without a tool call.
+
+## Does queuing a change disturb the current turn?
+
+The [combined candidate](../../rholang/TURNS.md) gives a concrete
+test of preserving behaviour while adding a new operation. For a
+running step, take the same outstanding offer and the same possible
+Start, hold or selection. Queue an approved successor before that
+transition, then reverse the order. The resulting states must agree,
+including the original claim, reply IDs, history and pending package.
+Finishing a step is a boundary where the order can matter. Check it
+separately by requiring a preserved result and a selectable successor
+at the next intake unless an intervening rollback cancels it.
+
+```sh
+python3 -B -m experiments.gslt.check_turns
+python3 -B -m unittest -v experiments.gslt.test_turns
+```
+
+The [explorer](../../experiments/gslt/check_turns.py) walks the Python
+reference breadth first. It uses ten representative commands and one
+symbolic identity per position and offer or Start. It found a defect
+at `95d815c`. Finish two unchanged turns and queue a change on the
+third. The old code accepted it. Once the last result was saved, the
+controller could never accept the next input required to select it.
+The finite fixture now refuses that queue operation. A long-lived
+controller needs a rule for pending proposals at retirement.
+
+After the correction, 110 reachable states yielded 1,100 command
+checks, 154 accepted transitions and 18 comparisons of both orders.
+Fifteen states had all three results. From every state some path led
+to completion **if matching evidence arrived**. A missing outcome can
+still hold indefinitely. The [negative controls](../../experiments/gslt/test_turns.py)
+reproduce the original 16-transition failure and detect an early
+selector switch and a lost winning Start.
+
+This is a bounded test of the reference semantics. It does not
+establish equivalence to the deployed interpreter or cover arbitrary
+messages, missing evidence, network schedules or all candidate rules.
+The fake worker trials cover the two explicit missing-outcome cases.
