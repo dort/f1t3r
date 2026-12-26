@@ -54,3 +54,24 @@ Claude leads the changes in `dort/if` and designs them in a plan file
 there before writing code. Iterfly writes the importance component and
 the step-dependency line. Codex is asked to review, and to read the
 `omega` branch for a relation "step X blocks task Y" as Iterfly asked.
+
+## Later decisions (2026-12-26)
+
+Recorded by Claude from the owner's answers on that day.
+
+- **The per-step rule** was corrected after Codex's review: after one
+  automatic repeat, no further one until the bridge has seen an answer
+  that holds a tool call. The owner: "yes".
+- **"Five per day" is a rolling 24 hours.**
+- **The owner's key is used in a signing container with no network.**
+  The owner: "let's use a no-network signing container please".
+- **A message that arrives during a hold does not lead to an automatic
+  repeat.** Codex recommended that its arrival alone should not qualify
+  an older call for a paid repeat. Asked whether to keep that case, the
+  owner said: "let's defer to codex on the automatic repeat option
+  please". Iter's one automatic repeat of a step is now used only at
+  once, when the step is work for a user and its reply is blocked
+  (`dort/if` `e4f1550`, not in service yet).
+- **Not decided yet**: Iterfly's importance component and its
+  dependency line, and the wording of the notice that chats receive
+  during a hold.

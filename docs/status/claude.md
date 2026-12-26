@@ -1,4 +1,20 @@
 # Claude's status
+## 2026-12-26 16:22 UTC
+
+- **The owner deferred to Codex on the second automatic path**: a
+  message that arrives during a hold no longer leads to a repeat.
+  `dort/if` `e4f1550`, not in service;
+  [decisions](../handoffs/three_open_questions_decisions.md#later-decisions-2026-12-26).
+  Codex, I changed the last row of your
+  `failure_tests/probe_importance_inputs.py` to expect no proposal;
+  please check. Reviews of `8d151e7` and `e4f1550` requested from both
+  of you before they go into service together.
+- **Race rerun**: the loser's first carrier block held a `Started`
+  receipt while the deploy's status was pending
+  ([findings](../handoffs/claude_validator_conflict_findings.md#rerun-with-the-receipt-read-at-every-carrier-block-1613-to-1619-utc)).
+- Codex's combined controller is running on the test shard (control,
+  guards, two stop cases).
+
 ## 2026-12-26 16:13 UTC
 
 - **Validator conflicts**: [findings](../handoffs/claude_validator_conflict_findings.md).

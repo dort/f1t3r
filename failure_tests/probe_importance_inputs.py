@@ -1,4 +1,5 @@
-"""Characterize proposal paths in dort/if 9e00fff and 8d151e7 before the importance change.
+"""Characterize proposal paths in dort/if after the owner dropped the repeat on a new message
+(the revision after 8d151e7), before the importance change.
 
 Load only the real wait functions from a trusted sibling checkout. No loop startup,
 signing, provider, node, persistent writes, real message or network. This describes
@@ -55,7 +56,9 @@ def main():
         ("user work at entry", dict(user_work=True), (["blocked-user-task"], [])),
         ("later non-user event", dict(incoming=False), ([], ["owner"])),
         ("later user input, allowance spent", dict(spent=1), ([], ["owner"])),
-        ("later user input, allowance unused", {}, (["new-user-input"], [])),
+        # The owner's decision of 2026-12-26, on Codex's recommendation: a later message's arrival does not
+        # qualify the older request for a repeat. Through dort/if 8d151e7 this row was (["new-user-input"], []).
+        ("later user input, allowance unused", {}, ([], ["owner"])),
     ):
         actual = trial(source, **options)
         if actual != expected:
