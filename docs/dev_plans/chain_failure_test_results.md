@@ -214,3 +214,36 @@ Rerun on the test shard, 2026-12-25 23:21 to 23:23 UTC: holds. Two
 requests, one supersede naming the first, one response and one provider
 receipt naming the second. The other scenarios still compare counts;
 giving them the same treatment is part of the trace export.
+
+## Fourth run: the bridge holds a repeat that has no supersede
+
+2026-12-25 23:50 to 2026-12-26 00:06 UTC by the machine's clock, on the
+test shard, with `dort/if` at "Bridge holds later requests while an
+unknown outcome is not superseded". Offline: 44 tests pass; the new one
+failed before the change. The change is **not in service**.
+
+The owner asked for this after I raised it as an idea: option C rested
+on iter's own loop and on one file in iter's work directory. The bridge
+is the one program outside iter's reach that sees every request, so it
+now keeps the rule as well.
+
+| Scenario | Result | Observed |
+|---|---|---|
+| `repeat-without-supersede` (new), part 1 | holds | Request A ends as `unknown`. The caller's stored attempt is deleted and it sends request B with no supersede. For 45 s, and for 45 s more after the bridge is killed and started again, B is not sent to the provider and has no response. The only receipt names A. |
+| `repeat-without-supersede`, part 2 | holds | A supersede record names A. B is then sent once and answered. Receipts name A then B; responses are A `unknown`, B `answered`. |
+| `control` | holds | 1 request, 1 response, 1 receipt; answered after 49 s |
+| `provider-hangs-up` | holds (3 checks) | as in the third run |
+| `loop-unknown-outcome` | holds (4 of its 5 checks printed as before; all hold) | as in the third run |
+
+Limits:
+
+- The hold is released by a supersede signed with iter's key, and iter's
+  key is readable in iter's container. The hold makes option C
+  independent of iter's files and loop. It does not make it independent
+  of iter's key. That needs the owner key in question 2 of the
+  [open questions](../handoffs/three_open_questions_for_iterfly.md).
+- A recovery route is missing. If iter's work files are lost, iter does
+  not know request A, and `shard/supersede-attempt.sh` works through
+  iter's stored attempt. A host command that supersedes a request by
+  name is needed before this goes into service.
+- Unknown outcomes from before the bridge had this rule are not held.

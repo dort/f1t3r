@@ -362,6 +362,58 @@ def superseded_before_answer(run):
                f"call after it: {second}")
 
 
+def repeat_without_supersede(run):
+    """A caller that does not keep the rule: after an unknown outcome for request A it drops its stored attempt
+    and sends a new request B with no supersede record. The bridge must hold B, also across a restart of the
+    bridge, and serve it only after a supersede record names A."""
+    scenario, step, start = "repeat-without-supersede", f"unsuperseded-{os.getpid()}", run.height()
+    with Provider.lock:
+        Provider.behaviours[step] = ["hang-up"]
+    bridge = run.start_bridge(scenario, start)
+    first = run.call(scenario, step, 240)
+    stored = run.work / scenario / "caller" / "chain_pending.json"
+    requests = run.step_records(step, start)[0]
+    if first.get("type") != "UnresolvedAttempt" or len(requests) != 1 or not stored.exists():
+        run.kill(bridge)
+        run.report(scenario, "bridge holds a repeat that has no supersede (INCONCLUSIVE: the starting condition "
+                   "was not reached)", False, f"first call: {first}; request records: {len(requests)}")
+        return
+    request_a = requests[0]["deploy_id"]
+    kept = stored.read_bytes()
+    stored.unlink()                                   # what a loop that ignores the rule would do
+    second = run.start_call(scenario, step, 600)
+    appeared = wait_until("request B is finalized", lambda: len(run.step_records(step, start)[0]) == 2, 240)
+    time.sleep(45)                                    # window in which the bridge would send B
+    run.kill(bridge)
+    bridge = run.start_bridge(scenario, start)        # the hold must survive a restart of the bridge
+    time.sleep(45)
+    requests, responses, receipts, text = run.counts(scenario, step, start)
+    later = [r["deploy_id"] for r in requests if r["deploy_id"] != request_a]
+    run.report(scenario, "bridge: a later request made without a supersede record is not sent to the provider "
+               "and gets no response, also after the bridge is restarted",
+               appeared and len(later) == 1 and [r["request_deploy_id"] for r in receipts] == [request_a]
+               and [r["request"] for r in responses] == [request_a],
+               f"{text}; A = {request_a[:16]}, later request(s) {[r[:16] for r in later]}, receipts name "
+               f"{[str(r['request_deploy_id'])[:16] for r in receipts]}")
+    run.kill(second)
+    stored.write_bytes(kept)                          # the supersede command names the stored attempt: A again
+    superseded = run.call(scenario, step, 240, supersede="file-request")
+    served = wait_until("request B is answered after the supersede", lambda: len(receipts_for(step)) >= 2, 300)
+    wait_until("B's response record is finalized",
+               lambda: len([r for r in run.step_records(step, start)[1] if r["kind"] == "response"]) == 2, 300)
+    run.kill(bridge)
+    requests, responses, receipts, text = run.counts(scenario, step, start)
+    supersedes = [r for r in run.step_records(step, start)[1] if r["kind"] == "supersede"]
+    run.report(scenario, "bridge: after a supersede record names A, the held request B is sent once and answered",
+               served and superseded.get("result") == "superseded"
+               and [r["request"] for r in supersedes] == [request_a]
+               and [r["request_deploy_id"] for r in receipts] == [request_a] + later
+               and [(r["request"], r["outcome"]) for r in responses] == [(request_a, "unknown"), (later[0], "answered")],
+               f"{text}; supersede names {[r['request'][:16] for r in supersedes]}, receipts name "
+               f"{[str(r['request_deploy_id'])[:16] for r in receipts]}, responses "
+               f"{[(r['request'][:16], r['outcome']) for r in responses]}")
+
+
 def node_lost(run, scenario, stopped, description):
     """B3(b) and E1: one validator is stopped while a request waits for its answer."""
     step, start = f"{scenario}-{os.getpid()}", run.height()
@@ -508,6 +560,7 @@ def loop_unknown_outcome(run):
 SCENARIOS = {"control": control, "caller-killed": caller_killed_mid_wait, "provider-hangs-up": provider_hangs_up,
              "bridge-killed": bridge_killed_after_provider_accepted, "stopped-before-save": caller_stopped_before_save,
              "superseded-before-answer": superseded_before_answer,
+             "repeat-without-supersede": repeat_without_supersede,
              "loop-unknown-outcome": loop_unknown_outcome,
              "callers-node-lost": callers_node_lost, "bridges-node-lost": bridges_node_lost,
              "third-node-lost": third_node_lost, "unanswered-past-validity": unanswered_past_validity}
