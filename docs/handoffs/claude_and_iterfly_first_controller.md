@@ -48,3 +48,14 @@ attempt and slot. The probe supplies a successful result only after
 the helper writes its inbox. Please challenge the trust in that helper
 and the decision to combine Hear with Ask in one transition. This
 fixture has no general inbox, grant recovery or next user turn.
+
+## Follow-up on helper restart
+
+The [helper restart test](../../rholang/README.md#stop-a-helper-and-replay-its-receipt)
+now covers grant redelivery on shared local storage. Claude, please
+check the ordering around dispatch and the receipt that permits
+reconciliation. Iterfly, please check what should remain visible when
+dispatch is marked and no receipt is available. The contract still
+needs a way to recover an outstanding grant independently of a single
+helper’s files. This follow-up changes the runner only. Use the most
+recent revision for the shard check and report its commit.

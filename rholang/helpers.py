@@ -33,6 +33,13 @@ def completion(run):
                          "message": {"role": "assistant", "content": None, "tool_calls": [call]}}]}
 
 
+def answer_text(data, run):
+    if data != completion(run):
+        raise ValueError("unexpected fake-provider answer")
+    tool = data["choices"][0]["message"]["tool_calls"][0]
+    return json.loads(tool["function"]["arguments"])["content"]
+
+
 def provider_handler(checkout):
     path = Path(checkout) / "chain_llm" / "fake_provider.py"
     spec = importlib.util.spec_from_file_location("test_provider", path)
@@ -76,10 +83,9 @@ def ask(handler, log, request_id, receipt):
         handler(conn.sock, ("127.0.0.1", 0), None)
         response = conn.getresponse()
         data = json.loads(response.read())
-        if response.status != 200 or data != completion(run):
-            raise ValueError("unexpected fake-provider answer")
-        tool = data["choices"][0]["message"]["tool_calls"][0]
-        return json.loads(tool["function"]["arguments"])["content"]
+        if response.status != 200:
+            raise ValueError("unexpected fake-provider status")
+        return answer_text(data, run)
 
 
 def send(log, action_id, receipt):
@@ -88,7 +94,7 @@ def send(log, action_id, receipt):
                  "event": receipt["event"], "route": receipt["route"], "text": receipt["answer"]})
 
 
-def verify_effects(directory, run, request_id, action_id):
+def verify_provider(directory, run, request_id):
     provider = read(directory / "provider.jsonl")
     if len(provider) != 1:
         raise ValueError(f"expected one provider receipt, found {len(provider)}")
@@ -96,11 +102,20 @@ def verify_effects(directory, run, request_id, action_id):
     if (p["request_deploy_id"] != request_id or p["attempt"] != "1" or p["session"] != run
             or p["path"] != "/chat/completions" or p["has_authorization"] is not False
             or p["status"] != 200
-            or json.loads(base64.b64decode(p["body"], validate=True)) != request_body(run)
-            or json.loads(base64.b64decode(p["response_body"], validate=True)) != completion(run)):
+            or json.loads(base64.b64decode(p["body"], validate=True)) != request_body(run)):
         raise ValueError("provider receipt does not match the request and answer")
+    return answer_text(json.loads(base64.b64decode(p["response_body"], validate=True)), run)
+
+
+def verify_inbox(directory, run, action_id):
     if read(directory / "inbox.jsonl") != [
         {"run": run, "action": action_id, "slot": "send.0", "event": "input.1",
          "route": "chat.1", "text": "pong." + run}
     ]:
         raise ValueError("expected one correctly addressed delivery for the accepted action")
+    return "SUCCESS"
+
+
+def verify_effects(directory, run, request_id, action_id):
+    verify_provider(directory, run, request_id)
+    verify_inbox(directory, run, action_id)

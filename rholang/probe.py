@@ -9,6 +9,7 @@ import uuid
 
 from . import helpers
 from .deploy import digest, source
+from .effects import Journal
 from .protocol import Event, State, check_receipt, run_id
 from .transport import ROOT, Table, TestShard, validator_loss
 
@@ -106,6 +107,8 @@ def drive(directory, checkout, transport, guards=False, loss=False):
     handler = helpers.provider_handler(checkout)
     run = uuid.uuid4().hex
     directory.mkdir(parents=True, exist_ok=False)
+    journal = Journal(directory, run)
+    journal.initialize()
     header = {"run": run, "mode": transport.mode, "guards": guards, "loss": loss}
     trace = Trace(run, transport.mode)
 
@@ -117,10 +120,9 @@ def drive(directory, checkout, transport, guards=False, loss=False):
         log(record)
         kind = trace.accept(record, event, foreign)
         print(f'{record["deploy"][:16]}  {kind:10}  {trace.state.phase:8}  {record["ms"]} ms', flush=True)
-        if kind == "Ask":
-            return helpers.ask(handler, directory / "provider.jsonl", record["deploy"], record["receipt"])
-        if kind == "Run":
-            helpers.send(directory / "inbox.jsonl", record["deploy"], record["receipt"])
+        if kind in ("Ask", "Run"):
+            journal.remember(record)
+            return journal.resolve(kind, handler)
         return None
 
     log(header)

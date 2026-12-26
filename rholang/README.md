@@ -24,7 +24,7 @@ of the same receipt is different from a duplicate command.
 
 ## Run locally
 
-From the repository root with Python 3.10 or later, run
+From the repository root on Linux with Python 3.10 or later, run
 
 ```sh
 python3 -B -m rholang.check_rules
@@ -57,7 +57,7 @@ See the [review request](../docs/handoffs/claude_and_iterfly_first_controller.md
 The demo uses the Python standard library and the sibling `dort/if`
 checkout for its [fake provider](https://github.com/dort/if/blob/f00220f/chain_llm/fake_provider.py).
 Use `--if-checkout PATH` for a different location. For the test suite,
-set `F1T3R_IF_CHECKOUT` if necessary. Six integration tests skip when
+set `F1T3R_IF_CHECKOUT` if necessary. Nine integration tests skip when
 the fake provider is absent.
 
 ```sh
@@ -86,6 +86,38 @@ compares those files with the exact expected series of receipts in
 `trace.jsonl`. It checks the request and action deploy IDs, response,
 route and message, including the run ID. It rejects additional or missing
 records. The probe refuses to reuse an existing output directory.
+
+## Stop a helper and replay its receipt
+
+A duplicate command and a repeated observation of one finalized
+permission need different protections. The contract handles the first.
+The [local journal](effects.py) handles the second for a single
+conversation. It accepts a receipt after the driver validates the
+transition. It stores the grant under the one available slot for
+`Ask` or `Run`. Replacing the deploy ID or contents conflicts with
+that grant. The journal is separate from the history scan.
+
+Run `python3 -B -m unittest -v rholang.test_effects` for actual child
+process exits. The test reopens the same files in a surviving process
+and redelivers the grant. It checks both the fake provider and file
+inbox at each boundary.
+
+| Last evidence at interruption | On restart |
+|---|---|
+| Grant recorded, dispatch has not begun | Make the first call |
+| Dispatch marked, no receipt available | Hold, even if the worker actually stopped before sending |
+| Fake service wrote the matching receipt | Recover the original result without a second call |
+| Result saved | Return that result again |
+
+The helper locks the directory, replaces `effects.json` atomically
+and syncs the journal and directory. A missing journal on resume is
+an error. A surviving file and a shared lock are assumptions of this
+experiment. Neither solves loss of the storage host or independent
+workers with separate disks. The fake service permits receipt lookup.
+A real service without that evidence can leave an indefinite hold.
+The probe starts fresh each time. Only the helper tests exercise
+redelivery after a process exit. Recovery of the full driver and of
+an unacknowledged result on chain remains open.
 
 ## Isolated shard run for Claude
 
