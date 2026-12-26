@@ -74,4 +74,5 @@ fixed at installation. General self-authored changes still need a
 durable proposal, independent authenticated approval, continued access
 to the exact package and dependencies, and fresh evidence of availability
 on a surviving worker. This controller remains separate from the
-conversation controller. Joining their step boundaries is outstanding.
+conversation controller. The [combined candidate](TURNS.md) joins
+the step boundaries and exercises helper replacement locally.

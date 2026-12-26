@@ -3,8 +3,9 @@
 The [staged turn](STAGED.md) passed [Claude’s shard trials](../docs/handoffs/claude_review_of_staged_controller.md).
 The two competing Starts produced one grant in each of three rounds.
 Both deployments finalized in each round, four block heights apart.
-No side-by-side conflict at merge was observed. Check the receipt
-kind as well as finality.
+[The validator logs](../docs/handoffs/claude_validator_conflict_findings.md)
+later showed a merge conflict and a retry in every round. Check the
+deploy status, receipt kind and surviving claim before dispatch.
 
 This [next controller](bound.rho) is a separate candidate. It
 addresses the remaining caller-chosen reference
@@ -89,4 +90,5 @@ no place in this test. Preserve the trace on failure.
 helper’s report of a real service outcome remains trusted. This
 exercise authorizes a single synthetic turn. The [race review](../docs/handoffs/claude_and_iterfly_deploy_selection_by_codex.md)
 explains why retaining an offer ID alone cannot identify which of
-two valid Starts survived. Keep dispatch disabled in a race.
+two valid Starts survived. The [combined candidate](TURNS.md) stores
+the winning Start ID. Keep dispatch disabled in a race.

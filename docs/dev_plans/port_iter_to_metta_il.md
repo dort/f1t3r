@@ -10,8 +10,9 @@ completed one synthetic turn during a validator outage. The
 [staged recovery experiment](../../rholang/STAGED.md) also passed
 sequential shard tests. The [role](../../rholang/BOUND.md) and
 [revision](../../rholang/REVISIONS.md) experiments have also run
-separately on the test shard.
-On-chain self-improvement and worker replacement remain open.
+separately on the test shard. The [combined experiment](../../rholang/TURNS.md)
+has local helper replacement results. On-chain self-improvement
+and replacement across hosts remain open.
 
 Settled since the first version, so that nobody works on a closed question:
 the port is written in Rholang on the present shard ("The language question
@@ -407,14 +408,18 @@ decide which copy acts.**
    The [staged runs](../handoffs/claude_review_of_staged_controller.md)
    separated intake from dispatch. Three pairs of simultaneous submissions to
    two validators each produced one winning Start, with blocks four
-   heights apart. [Check earlier blocks for a possible retry](../handoffs/claude_and_iterfly_deploy_selection_by_codex.md).
+   heights apart at settlement. [Claude traced the original blocks](../handoffs/claude_validator_conflict_findings.md).
+   All three pairs conflicted at merge. Each losing deploy was
+   included again and returned Ignored.
    Claude verified [distinct signer roles and exact offer IDs](../../rholang/BOUND.md)
    on the shard. The separate [filter experiment](../../rholang/REVISIONS.md)
    returned the expected history through activation and rollback.
-   Next, test worker replacement before and after Start. Require a
-   surviving authorization before dispatch. Join change selection
-   and conversation start on one controller cell. Repeat with a tool
-   proposed through the loop.
+   The [combined controller](../../rholang/TURNS.md) joins change
+   selection and intake on one cell and records the winning Start.
+   Its local reference replaced helpers before and after Start.
+   Next, test the combined candidate on the shard, confirm the
+   surviving authorization under contention with dispatch disabled,
+   and repeat with a tool proposed through the loop.
 5. Add memory, the remaining tools and the idle loop. Exercise creation,
    repair, disabling and rollback across every kind of change, including
    new executable behaviour, state migration and the shell workspace.

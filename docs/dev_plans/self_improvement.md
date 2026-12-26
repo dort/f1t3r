@@ -234,8 +234,11 @@ the active and queued digests, input rows and complete result history
 with the model at every transition. The Python reference and emitted
 filter tests are local. [Claude’s shard control and guards](../handoffs/claude_review_of_bound_and_revisions.md)
 executed the catalog and returned A, then A and C, then A and D.
-Joining the conversation controller and publishing a fresh package
-from a surviving worker remain open.
+The [combined candidate](../../rholang/TURNS.md) now selects the
+package at intake and keeps it through the final delivery. Its local
+reference completed all three turns across helper exits. The
+combined shard run and publication of a fresh package through the
+loop remain open.
 
 ### Offline specification of the change protocol
 

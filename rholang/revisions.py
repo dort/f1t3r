@@ -40,7 +40,11 @@ def catalog():
 
 
 def install(run, keys):
-    source = bind_signers(SOURCE.read_text(), run, keys)
+    return render_catalog(SOURCE, run, keys)
+
+
+def render_catalog(template, run, keys):
+    source = bind_signers(template.read_text(), run, keys)
     arms = []
     for name, entry in catalog().items():
         identity = entry["digest"]

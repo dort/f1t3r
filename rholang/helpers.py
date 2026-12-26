@@ -73,19 +73,25 @@ def ask(handler, log, request_id, receipt):
     """Run one HTTP request through the first project's fake provider in memory."""
     run = receipt["run"]
     payload = {"model": "fake", "messages": [{"role": "user", "content": receipt["prompt"]}]}
-    handler.responses = [json.dumps(completion(run)).encode()]
+    data = exchange(handler, log, run, receipt["attempt"], request_id, payload, completion(run))
+    return answer_text(data, run)
+
+
+def exchange(handler, log, run, attempt, request_id, payload, response_body):
+    """Closed HTTP fixture shared by the single-turn and revision probes."""
+    handler.responses = [json.dumps(response_body).encode()]
     with log.open("a", encoding="utf-8") as handler.log_file:
         conn = http.client.HTTPConnection("local.invalid")
         conn.sock = Exchange()
         conn.request("POST", "/chat/completions", json.dumps(payload),
                      {"Content-Type": "application/json", "X-Session": run,
-                      "X-Attempt": str(receipt["attempt"]), "X-Request-Deploy-Id": request_id})
+                      "X-Attempt": str(attempt), "X-Request-Deploy-Id": request_id})
         handler(conn.sock, ("127.0.0.1", 0), None)
         response = conn.getresponse()
         data = json.loads(response.read())
         if response.status != 200:
             raise ValueError("unexpected fake-provider status")
-        return answer_text(data, run)
+        return data
 
 
 def send(log, action_id, receipt):

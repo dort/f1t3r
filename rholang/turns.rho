@@ -1,0 +1,127 @@
+// Closed three-turn fixture. The input, dependency and route are fixed by
+// (run, history.length()). Only the pinned selector supplies the reply IDs.
+new cell, entry, selectRows, published, register(`rho:registry:insertArbitrary`),
+    installed(`rho:system:deployId`), data(`rho:deploy:data`) in {
+  cell!(1, "BASE_ID", "", "idle", "", "", "", "", [], [["A","open"],["B","done"],["C","waiting"]], []) |
+  register!(bundle+{*entry}, *published) |
+  for (@uri <- published) {
+    installed!({"run": "RUN_ID", "kind": "Installed", "version": 1, "uri": uri})
+  } |
+  contract selectRows(@rule, @rows, @ids, out) = {
+    match rows {
+      [head ...tail] => {
+        match [rule, head.nth(1)] {
+          SELECTOR_ARMS
+          _ => selectRows!(rule, tail, ids, *out)
+        }
+      }
+      _ => out!(ids)
+    }
+  } |
+  contract entry(@envelope, reply) = {
+    new info in {
+      data!(*info) |
+      for (_, @pk, actual <- info) {
+        if (*actual == *reply) {
+          for (@rev, @active, @pending, @phase, @req, @modelStart, @action, @sendStart, @ids, @rows, @history <- cell) {
+            new write, keep in {
+              for (@kind <- keep) {
+                write!(kind, rev, active, pending, phase, req, modelStart, action, sendStart, ids, rows, history)
+              } |
+              for (@kind, @version, @rule, @queued, @stage, @ask, @first, @send, @second, @result, @tasks, @past <- write) {
+                cell!(version, rule, queued, stage, ask, first, send, second, result, tasks, past) |
+                reply!({"run": "RUN_ID", "kind": kind, "observation": *actual.toString(),
+                        "version": version, "active": rule, "pending": queued, "phase": stage,
+                        "request": ask, "modelStart": first, "action": send, "sendStart": second,
+                        "ids": result, "rows": tasks, "history": past})
+              } |
+              match envelope {
+                ["RUN_ID", "Inspect"] => {
+                  if (pk.bytesToHex() == "HELPER_PK") { keep!("Observed") }
+                  else { keep!("Ignored") }
+                }
+                ["RUN_ID", op, base, pos, target, ref, claim, body] => {
+                  if (base == rev and pos == history.length()) {
+                    match [pk.bytesToHex(), op, body] {
+                      ["AGENT_PK", "Hear", "open_tasks"] => {
+                        if (phase == "idle" and pos < 3 and ref == "" and claim == "") {
+                          if (pending == "" and target == active) {
+                            write!("Offered", rev, active, "", "model-ready", *actual.toString(), "", "", "", [], rows, history)
+                          } else {
+                            if (pending != "" and target == pending) {
+                              write!("Activated", rev + 1, pending, "", "model-ready", *actual.toString(), "", "", "", [], rows, history)
+                            } else { keep!("Ignored") }
+                          }
+                        } else { keep!("Ignored") }
+                      }
+                      ["AGENT_PK", "Queue", ""] => {
+                        if (phase != "idle" and ref == req and claim == "" and pending == "") {
+                          match [rev, active, target] {
+                            [1, "BASE_ID", "NEXT_ID"] =>
+                              write!("Queued", rev, active, target, phase, req, modelStart, action, sendStart, ids, rows, history)
+                            [2, "NEXT_ID", "LAST_ID"] =>
+                              write!("Queued", rev, active, target, phase, req, modelStart, action, sendStart, ids, rows, history)
+                            _ => keep!("Ignored")
+                          }
+                        } else { keep!("Ignored") }
+                      }
+                      ["HELPER_PK", "Start", "model"] => {
+                        if (phase == "model-ready" and target == active and ref == req and claim == "") {
+                          write!("Started", rev, active, pending, "waiting", req, *actual.toString(), "", "", [], rows, history)
+                        } else { keep!("Ignored") }
+                      }
+                      ["OWNER_PK", "Unknown", "model"] => {
+                        if (phase == "waiting" and target == active and ref == req and claim == modelStart) {
+                          write!("Held", rev, active, pending, "model-held", req, modelStart, "", "", [], rows, history)
+                        } else { keep!("Ignored") }
+                      }
+                      ["HELPER_PK", "Answer", "open_tasks"] => {
+                        if ((phase == "waiting" or phase == "model-held") and target == active and ref == req and claim == modelStart) {
+                          new out in {
+                            selectRows!(active, rows, [], *out) |
+                            for (@selected <- out) {
+                              write!("Selected", rev, active, pending, "send-ready", req, modelStart,
+                                     *actual.toString(), "", selected, rows, history)
+                            }
+                          }
+                        } else { keep!("Ignored") }
+                      }
+                      ["HELPER_PK", "Start", "send.0"] => {
+                        if (phase == "send-ready" and target == active and ref == action and claim == "") {
+                          write!("Started", rev, active, pending, "sending", req, modelStart, action, *actual.toString(), ids, rows, history)
+                        } else { keep!("Ignored") }
+                      }
+                      ["OWNER_PK", "Unknown", "send.0"] => {
+                        if (phase == "sending" and target == active and ref == action and claim == sendStart) {
+                          write!("Held", rev, active, pending, "send-held", req, modelStart, action, sendStart, ids, rows, history)
+                        } else { keep!("Ignored") }
+                      }
+                      ["HELPER_PK", "Finish", "SUCCESS"] => {
+                        if ((phase == "sending" or phase == "send-held") and target == active and ref == action and claim == sendStart) {
+                          write!("Finished", rev, active, pending, "idle", "", "", "", "", [], rows,
+                                 history ++ [[pos, rev, active, req, modelStart, action, sendStart, ids]])
+                        } else { keep!("Ignored") }
+                      }
+                      ["AGENT_PK", "AddD", ""] => {
+                        if (phase == "idle" and rev == 2 and target == active and ref == "" and claim == "" and rows.length() == 3) {
+                          write!("Added", rev, active, pending, phase, "", "", "", "", [], rows ++ [["D","open"]], history)
+                        } else { keep!("Ignored") }
+                      }
+                      ["OWNER_PK", "Rollback", ""] => {
+                        if (phase == "idle" and rev == 2 and active == "NEXT_ID" and target == "BASE_ID" and ref == "" and claim == "") {
+                          write!("Restored", 3, "BASE_ID", "", phase, "", "", "", "", [], rows, history)
+                        } else { keep!("Ignored") }
+                      }
+                      _ => keep!("Ignored")
+                    }
+                  } else { keep!("Ignored") }
+                }
+                _ => keep!("Ignored")
+              }
+            }
+          }
+        } else { Nil }
+      }
+    }
+  }
+}
