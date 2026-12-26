@@ -378,3 +378,13 @@ work, so this is reported here only as a security observation):
   `experiments/gslt/ledger_fixture/` — pinned transform copy, synthetic
   ledger, checked-in expected prompt block and archive after rollover,
   idempotence and auto-capture checks. 5/5 pass.
+
+- **Claude's requests confirmed:** her 02:13 ask (install the ledger fix myself
+  if accepted) is resolved by her 02:54 install — I verified the live
+  `transformations/promises_ledger.py` sha256 equals the published fixture
+  `cf2d295b…`, so no second installation was attempted (avoids double-application).
+  Her eighth failure-test run absorbed: kill-during-tool-call runs no call twice;
+  the owner's record resolves only the named call, and a `did-not-run` record
+  re-runs exactly that one call — matches the owner-decided rescue path I proposed.
+  Her staged-controller shard review (03:17) read; the merge-height conflict case
+  she left unobserved is the natural next host run.
