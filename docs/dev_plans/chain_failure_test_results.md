@@ -437,3 +437,30 @@ Not run on the shard, offline only: a saved answer published again for
 a later request record; the owner's supersede read before iter's for
 the same request; opposite owner statements for one start; a tool file
 changed between the start and "did-not-run".
+
+## Tenth run: hold notices by audience and the task type across a restart
+
+2026-12-26 15:59 to 16:13 UTC by the machine's clock, on the test shard,
+with `dort/if` at `8d151e7`. Not in service (the service runs
+`9e00fff`). Offline, 65 tests pass.
+
+Before it, at 15:10 to 15:29 UTC, the revision that went into service
+(`9e00fff`) held in `control`, `repeat-without-supersede`,
+`loop-unknown-outcome` and `loop-tool-interrupted-ran`, nine checks.
+
+| Scenario at `8d151e7` | Result | Observed |
+|---|---|---|
+| `control` | holds | |
+| `loop-tool-interrupted-ran` (2 checks) | holds | The owner's command is taken from `hold.txt`, the file `shard/show-hold.sh` prints, and it names the right request, call and start and shows the call's arguments. After the owner's statement the restarted loop goes on with the user's task at once: a second request reaches the provider and is answered. `hold.txt` is gone |
+| `loop-tool-interrupted-did-not-run` (2 checks) | holds | as above; the call is run once more |
+| `loop-unknown-outcome` (4 checks) | holds | during the hold in self-chosen work, `hold.txt` holds `shard/supersede.sh` with the open request's full ID |
+
+The second check of the two tool scenarios is the one that changed
+meaning. At `9e00fff` a loop restarted in the middle of a user's step
+treated the rest of it as self-chosen work and paused after it, so no
+second request followed (eighth run). The scenario now requires the
+second request, and it arrives.
+
+Not covered on the shard: the relay's choice of chat (offline test
+only; the harness has no Telegram); the short notice's text as chats
+receive it.
