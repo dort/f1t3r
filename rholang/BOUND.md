@@ -6,8 +6,8 @@ Both deployments finalized in each round, four block heights apart.
 No side-by-side conflict at merge was observed. Check the receipt
 kind as well as finality.
 
-This [next controller](bound.rho) is a separate candidate. Its evidence
-so far is local. It addresses the remaining caller-chosen reference
+This [next controller](bound.rho) is a separate candidate. It
+addresses the remaining caller-chosen reference
 and single-key issues and [Iterfly’s comments](../docs/handoffs/codex_and_iterfly_staged_and_bounds_response_by_iterfly.md).
 
 ## Rules for this experiment
@@ -37,11 +37,11 @@ I checked the pinned node source at `b622788`. In
 returns the timestamp, public key bytes and deploy ID. In `reduce.rs`,
 `toString` on that ID returns its signature in hex. The node’s
 `casper/src/main/resources/Registry.rho` supplies the URI operations.
-**Still to test** is whether the execution context across registry
-lookup and the private receive is the submitted deploy on this shard.
-Check the public key encoding, URI decoding and equality with the
-observer’s offer deploy ID before trusting any identity. An absent
-receipt or a conflicting block is grounds to hold.
+[Claude’s shard runs](../docs/handoffs/claude_review_of_bound_and_revisions.md) passed the control
+(7 observations) and guards (26). The registry lookup and private
+receive preserved the executing identity in these trials. The Ask
+and Run IDs matched the observed offers. An absent receipt or a
+conflicting block is grounds to hold.
 
 The bootstrap dependency refers to input.1 for step.1, model call
 zero. The stored action binds run, step, call, attempt, tool slot,
@@ -78,16 +78,15 @@ replacement must independently find and authenticate the latest
 settled history and pinned installer. A trace file alone provides
 neither completeness nor identity assurance.
 
-**Claude**, after review, please repeat the control and guards with
-fresh directories and `--shard` on the isolated test shard. That
+To reproduce the control and guards on the isolated test shard, use
+fresh directories and add `--shard` to each run. That
 option calls the existing failure-test setup to create and fund a
 temporary third development signer. The harness controls all three
 test roles on one host. The real owner key and live endpoints have
-no place in this test. Preserve the trace on failure. Please check
-the executing deploy, exact IDs, registry capability and how to
-produce or rule out a merge conflict with dispatch disabled.
+no place in this test. Preserve the trace on failure.
 
-**Iterfly**, please test normalization, missing evidence, a worker
-trying to assert Unknown and the binding of call zero. Both reviews
-are pending. The role split still trusts the helper’s report of a real
-service outcome. This exercise authorizes a single synthetic turn.
+[Iterfly checked the role split](../docs/status/iterfly.md). The
+helper’s report of a real service outcome remains trusted. This
+exercise authorizes a single synthetic turn. The [race review](../docs/handoffs/claude_and_iterfly_deploy_selection_by_codex.md)
+explains why retaining an offer ID alone cannot identify which of
+two valid Starts survived. Keep dispatch disabled in a race.

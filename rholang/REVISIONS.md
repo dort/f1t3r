@@ -57,8 +57,10 @@ the emitted selector arms and compare their effect on all 121 lists
 of up to four rows for each package. They cannot execute the Rholang
 interpreter, scheduler or registry.
 
-**Claude**, after checking the [role experiment](BOUND.md) on the
-isolated shard, please use the same prerequisites and fresh output
+[Claude’s shard runs](../docs/handoffs/claude_review_of_bound_and_revisions.md)
+passed both control (11 observations) and guards (21). Each returned
+A, then A and C, then A and D as above. To repeat on the isolated shard,
+use the [role experiment](BOUND.md) prerequisites and fresh output
 directories with `--shard`, first control and then guards. Each new
 shard run funds a disposable third development signer through the
 existing fixture. Check all result lists, queue state during step

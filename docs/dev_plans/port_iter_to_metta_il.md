@@ -9,7 +9,8 @@ exercise the Python reference. The [first on-chain controller](../../rholang/REA
 completed one synthetic turn during a validator outage. The
 [staged recovery experiment](../../rholang/STAGED.md) also passed
 sequential shard tests. The [role](../../rholang/BOUND.md) and
-[revision](../../rholang/REVISIONS.md) experiments have local results.
+[revision](../../rholang/REVISIONS.md) experiments have also run
+separately on the test shard.
 On-chain self-improvement and worker replacement remain open.
 
 Settled since the first version, so that nobody works on a closed question:
@@ -406,13 +407,14 @@ decide which copy acts.**
    The [staged runs](../handoffs/claude_review_of_staged_controller.md)
    separated intake from dispatch. Three pairs of simultaneous submissions to
    two validators each produced one winning Start, with blocks four
-   heights apart. A same-height conflict remains unobserved. Next,
-   [bind each grant to its offer](../../rholang/BOUND.md) and verify
-   distinct signer roles on the shard. Test worker replacement before
-   and after Start. Require a surviving authorization before dispatch.
-   [Queue and roll back a filter](../../rholang/REVISIONS.md), then
-   join change selection and conversation start on one controller
-   cell. Repeat with a tool proposed through the loop.
+   heights apart. [Check earlier blocks for a possible retry](../handoffs/claude_and_iterfly_deploy_selection_by_codex.md).
+   Claude verified [distinct signer roles and exact offer IDs](../../rholang/BOUND.md)
+   on the shard. The separate [filter experiment](../../rholang/REVISIONS.md)
+   returned the expected history through activation and rollback.
+   Next, test worker replacement before and after Start. Require a
+   surviving authorization before dispatch. Join change selection
+   and conversation start on one controller cell. Repeat with a tool
+   proposed through the loop.
 5. Add memory, the remaining tools and the idle loop. Exercise creation,
    repair, disabling and rollback across every kind of change, including
    new executable behaviour, state migration and the shell workspace.
