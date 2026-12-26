@@ -90,6 +90,24 @@ def main():
           "[AUTO-CAPTURED" in ledger_p
           and "I will finish the fixture before the next pull." in ledger_p)
 
+    # 6. STORED TOOL-CALL FORMAT (Claude finding, 2026-12-26 00:26): iter stores an
+    #    assistant message with content=None and the call under
+    #    tool_calls[].function.arguments as a JSON string. A send payload in that
+    #    shape must be captured exactly like assistant text. Before the repair
+    #    (commit context of 29cc683) this failed; without _text reading the
+    #    stored shape it fails again.
+    import json as _json
+    sentence_s = "I will finish the fixture before the next pull."
+    stored = [{"role": "system", "content": "BASE SYSTEM PROMPT"},
+              {"role": "user", "content": "hello"},
+              {"role": "assistant", "content": None,
+               "tool_calls": [{"id": "call-fixture-1", "type": "function",
+                               "function": {"name": "send", "arguments": _json.dumps(
+                                   {"channel": "telegram", "content": sentence_s})}}]}]
+    _, _, ledger_s = run_case(stored)
+    check("auto-capture: send payload in iter's stored tool-call format is captured",
+          "[AUTO-CAPTURED" in ledger_s and sentence_s in ledger_s)
+
     # 5. MULTI-CYCLE REGRESSION (Codex probe): repeated cycles over budget must
     #    not re-archive the same oldest entry forever. Simulates n cycles by
     #    re-running the transform on the persisted state.
