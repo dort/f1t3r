@@ -233,7 +233,7 @@ now keeps the rule as well.
 | `repeat-without-supersede`, part 2 | holds | A supersede record names A. B is then sent once and answered. Receipts name A then B; responses are A `unknown`, B `answered`. |
 | `control` | holds | 1 request, 1 response, 1 receipt; answered after 49 s |
 | `provider-hangs-up` | holds (3 checks) | as in the third run |
-| `loop-unknown-outcome` | holds (4 of its 5 checks printed as before; all hold) | as in the third run |
+| `loop-unknown-outcome` | holds (4 checks, covering the five stages) | as in the third run |
 
 Limits:
 
