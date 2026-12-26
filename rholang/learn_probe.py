@@ -176,10 +176,11 @@ def check_mork(executable, program):
 
 
 def main(protocol="learn"):
-    parser = argparse.ArgumentParser(description=__doc__ if protocol == "learn" else
-                                     "Recover each MM2 learning step in a fresh worker.")
+    descriptions = {"learn": __doc__, "recover": "Recover each MM2 learning step in a fresh worker.",
+                    "parent": "Retire a parent rule while reviewing a dependent change."}
+    parser = argparse.ArgumentParser(description=descriptions[protocol])
     parser.add_argument("directory", type=Path)
-    parser.add_argument("--choice", choices=learn.MODES)
+    parser.add_argument("--choice", choices=learn.MODES if protocol != "parent" else ("Augment", "Replace"))
     parser.add_argument("--if-checkout", type=Path, default=os.getenv("F1T3R_IF_CHECKOUT", ROOT.parent / "if"))
     parser.add_argument("--shard", action="store_true")
     parser.add_argument("--verify", action="store_true")

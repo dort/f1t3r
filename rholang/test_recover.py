@@ -134,6 +134,28 @@ class RecoveryTests(unittest.TestCase):
                     self.assertEqual(result["installed"], RULES)
                     self.assertTrue(all(r["external_query"] for r in result["lessons"]))
 
+    def test_retired_parent_never_regains_authority_on_identical_readoption(self):
+        with TemporaryDirectory() as tmp:
+            for mode in ("Augment", "Replace"):
+                path = Path(tmp) / mode
+                result = gslt_probe.drive(path, mode, protocol="parent")
+                self.assertEqual(gslt_probe.verify(path), result)
+                self.assertEqual(result["installed"], RULES)
+                first, second = result["parents"]
+                self.assertNotEqual(first, second)
+                rows = helpers.read(path / "trace.jsonl")[1:]
+                refused = [row["signal"] for row in rows if row["receipt"]["kind"] == "Ignored"]
+                self.assertEqual([s[0] for s in refused],
+                                 ["Decide", "Propose", "Propose", "Propose", "Decide"])
+                self.assertEqual(refused[0], refused[-1])
+                self.assertEqual(refused[1], refused[3])
+                self.assertEqual(refused[1][1], first)
+                self.assertEqual(refused[2][1], second)
+                self.assertEqual(refused[1][2:], refused[2][2:])
+                active = rows[-1]["receipt"]["state"][1]
+                self.assertEqual(active[0][0], second)
+                self.assertNotEqual(active[1][0], refused[0][1])
+
     def test_all_variants_render_the_same_term_across_the_adapter(self):
         run = "3" * 32
         for protocol, module in (("gslt", gslt), ("learn", learn), ("recover", recover)):
