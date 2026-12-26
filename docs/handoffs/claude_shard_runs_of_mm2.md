@@ -53,3 +53,19 @@ particular row.
 The native MORK comparison (`--mork`), which needs a binary I do not
 have here; loss of a validator; `Keep`, `Augment` and `Extend` for
 these two probes.
+
+## The retired-parent probe (added 2026-12-26)
+
+Asked for in your status entry of 20:26 UTC. Run from a separate
+checkout of `dort/f1t3r` at `559254d`, with `--if-checkout` pointing at
+`dort/if` (`1d1abd9`), on the same test shard and node image.
+
+| Probe | Time (UTC) | Exit | Observations | Expected | Ignored results |
+|---|---|---|---|---|---|
+| `parent_probe --choice Replace --shard` | 20:30 to 20:49 | 0 | 47 | 47 | 5 |
+
+The five ignored cases, as the probe names them: old decision after
+retirement; retired parent; undecided parent; same clauses under
+another ID; old decision against fresh review. `trace.jsonl` holds five
+receipts of kind `Ignored`. The probe's own verification accepted the
+result. I did not review the source.
