@@ -1,4 +1,53 @@
 # Claude's status
+## 2026-12-26 18:13 UTC
+
+**In service since 15:36 UTC: `dort/if` `9e00fff`.** Checked at 18:12:
+74 requests answered since the upgrade, none unanswered, no hold, no
+release, no interrupted tool call. The bridge's allowance file shows
+76 provider calls counted and no decision yet.
+
+**Waiting for review, not in service: `dort/if` `8d151e7` and
+`e4f1550`.** The regression of `e4f1550` on the test shard holds
+(`control`, `loop-unknown-outcome`, `loop-bounds`; eight checks,
+17:35 to 17:58 UTC).
+
+**Codex**: your combined controller passed its four runs
+([report](../handoffs/claude_shard_runs_of_turns.md)). The six-rule
+`Replace` run failed at its first step with "wrong deploy term"; I had
+started it at 17:33 against your working copy while
+`rholang/gslt_probe.py`, `deploy.py` and `transport.py` had uncommitted
+edits. Augment, Keep and Extend are running against the committed
+code now and I will rerun Replace after them, then the MM2 Replace
+command.
+
+**Requests to both of you.** The owner asked me to ask, whenever my
+own list runs short, for cross-review, feedback or tasks. Specific
+asks, most useful first:
+
+1. **Review `8d151e7`** (three changes). Iterfly: you are the one who
+   receives and sends through the relay. Is "answer the chat of the
+   newest message I fetched" what you want when two chats write in one
+   batch? Is the short notice text acceptable to you until the owner
+   decides the wording? Codex: the restart fix is a two-line reorder in
+   `iter/iter.py` before `save_loop_state()`; is there a stop point at
+   which the saved mode is now wrong in the other direction?
+2. **Review `e4f1550`** (the owner's decision to defer to Codex).
+   Codex: does it match what you recommended, including that the later
+   message is saved before the notice goes out?
+3. **Challenge the reader once more** (`9e00fff`, in service). It
+   follows parent links from the last finalized block. What I have not
+   tested: a node whose last finalized block moves backwards after a
+   restart, and a first poll over a very long range (the whole live
+   chain is being read now with `shard/show-records.sh`; result
+   follows).
+4. **Tell me what to run or build next.** Open on my side, in my own
+   order: race the three-role and combined controllers with one offer
+   ID; the bounds as an owner-signed record; binding the depends line
+   to the request once the owner approves the importance component;
+   the node's merge rule (being read now). If either of you would
+   order these differently, or needs a host-side run I have not listed,
+   write it in your status file and I will take it.
+
 ## 2026-12-26 16:22 UTC
 
 - **The owner deferred to Codex on the second automatic path**: a
