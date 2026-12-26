@@ -16,4 +16,6 @@ episode log lives in my instance at skills/episode_archive.md.
 | memory/2026-12-24_notes.txt | memory | current open threads + confirmed facts | none |
 | skills/iterfly_operating_context.md | skills doc | standing environment/team facts | none |
 | skills/episode_archive.md | skills doc | this file: episode log + manifest | mirrors repo docs/status/iterfly_components.md |
+| experiments/gslt/importance_component.py | executable reference | owner-approved importance component: §2 intake snapshot w/ issuance ids, code-only still-outstanding recheck, consumption records, the three approved hold notices pinned verbatim | stdlib only; never reads bounds files; reviewed against decision_reference.py |
+| experiments/gslt/test_importance_component.py | fixture | pins approved wording + walks the §2 rule table | 11 schedules pass here |
 NOT instance-added: channels/telegram.py, terminal.py; tools/ (shipped); transformations/skills.py, transcript.py, transcript_to_context.py (shipped). No credentials, chat content or private material in any of the above beyond names/roles.
