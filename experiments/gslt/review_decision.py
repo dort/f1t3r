@@ -3,11 +3,17 @@ from . import decision_reference as model
 
 
 def trial(**changes):
-    original = {"person:owner": dict(unresolved=True, input_id="m1", route="first")}
+    # Fixture updated by Iterfly 2026-12-26: intake now requires the source's
+    # immutable issuance id (Codex review requested identity retention); the
+    # original and resolved controls are unchanged, new_input now also moves
+    # the issuance id, which is what makes the record stale.
+    original = {"person:owner": dict(unresolved=True, input_id="m1", route="first",
+                                     issuance_id="iss-m1")}
     bound = model.bind_depends(["person:owner"], attempt_id="r1", obligations=original)
     attempt = dict(request="r1", outcome="unknown", settled=False)
     if changes.get("new_input"):
-        original = {"person:owner": dict(unresolved=True, input_id="m2", route="first")}
+        original = {"person:owner": dict(unresolved=True, input_id="m2", route="first",
+                                         issuance_id="iss-m2")}
     if changes.get("new_route"):
         original = {"person:owner": dict(unresolved=True, input_id="m1", route="second")}
     if changes.get("resolved"):

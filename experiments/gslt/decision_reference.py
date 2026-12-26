@@ -16,74 +16,166 @@ class IntakeError(ValueError):
     """The depends record references something the code cannot verify."""
 
 
+IDENTITY_FIELDS = {"promise": ("obligation",), "person": ("input_id", "route"),
+                   "task": ("revision",)}
+
+
 def bind_depends(entries, *, attempt_id, obligations):
     """§2: check entry forms against durable records, never model judgment.
 
     Each entry must be one of three checked forms and must still match its
     source record at storage time. Anything unmatched makes the whole record
     refuse; the caller then stores `depends: []` and the empty-list rule holds.
-    The bound record is keyed by identity — the intended request's id plus the
-    entries — so a leftover copy from another request carrying identical text
-    can never satisfy this call (Codex v2 amendment 3).
+
+    The snapshot is what matters: intake stores each source's *identifying
+    fields* (a promise's outstanding obligation, a person's input id and
+    route, a task's revision) — not the entry string. A record whose fields
+    later change (the same person writes a new input, a task's revision
+    moves) no longer matches, so recovery requires the specific id and
+    route (Codex review, 2026-12-26). The bound record is keyed by identity —
+    the intended request's id plus the sources' immutable issuance ids — so
+    a leftover copy from another request carrying identical text can never
+    satisfy this call.
     """
     if not isinstance(entries, list):
         raise IntakeError("not a list")
-    identity = sha256(encode([attempt_id, entries])).hexdigest()
     checked = []
     for entry in entries:
-        form, _, ref = str(entry).partition(":")
+        form, _, _ = str(entry).partition(":")
         if form not in ("promise", "person", "task"):
             raise IntakeError(f"unknown form {form!r}")
         record = obligations.get(entry)
         if record is None or not record.get("unresolved"):
             raise IntakeError(f"{entry} is unknown, inactive or resolved")
-        if form == "person" and not record.get("route"):
-            raise IntakeError("person needs the unanswered input's route")
-        checked.append(dict(entry=entry, identity=identity))
+        fields = {}
+        for field in IDENTITY_FIELDS[form]:
+            if not record.get(field):
+                raise IntakeError(f"{form} needs {field} at intake")
+            fields[field] = record[field]
+        issuance = record.get("issuance_id")
+        if not issuance:
+            raise IntakeError(f"{entry} has no immutable issuance id")
+        checked.append(dict(entry=entry, fields=fields, issuance_id=issuance))
+    identity = sha256(encode([attempt_id, [c["issuance_id"] for c in checked]])).hexdigest()
     return dict(attempt_id=attempt_id, identity=identity, entries=checked,
                 depends=checked or [])
 
 
-def decide(*, attempt, bound, bridge, owner_decisions=None, pending_proposals=None,
-           obligations=None):
-    """§4 decision order. Returns (action, reason); action is "repeat" or "hold".
+def matches(record, obligations):
+    """A bound entry still matches its source: same issuance id, same identity
+    fields, still unresolved. Any drift (new input from the same person, a
+    moved task revision, a changed route) makes it stale."""
+    source = obligations.get(record["entry"])
+    if source is None or not source.get("unresolved"):
+        return False
+    if source.get("issuance_id") != record["issuance_id"]:
+        return False
+    return all(source.get(field) == value for field, value in record["fields"].items())
+
+
+def consume(source_record, *, attempt_id):
+    """Bind a source line into one intended call and save it *with* the
+    attempt (proposal §2, Codex v2 amendment 3). Returns the consumption
+    record; cleanup never deletes a newer line."""
+    if not source_record.get("issuance_id"):
+        raise IntakeError("source has no immutable issuance id")
+    return dict(issuance_id=source_record["issuance_id"], attempt_id=attempt_id)
+
+
+def cleanup(leftover, saved_consumptions):
+    """Recovery after a stop between write and cleanup: discard the leftover
+    only when a saved consumption has the same issuance id. A newer line
+    survives."""
+    for done in saved_consumptions:
+        if done["issuance_id"] == leftover["issuance_id"]:
+            return "discarded"
+    return "kept"
+
+
+def propose(*, attempt, bound, owner_decisions=None, pending_proposals=None,
+            obligations=None):
+    """The component's part (proposal §4 steps 1-3, 5a): decides only from
+    durable inputs it can check. A refusal here leaves no record on chain.
 
     attempt:      {"request": id, "outcome": "failed"|"interrupted"|..., "settled": bool}
     bound:        output of bind_depends, or None when intake refused or absent
-    bridge:       {"released": n, "last_release_has_tool_answer": bool|None,
-                   "allowance_spent_today": int}   — the bridge's own files
-    pending_proposals: count of undecided automatic proposals for this hold
+    obligations:  current source records, for the staleness re-check
     """
     owner_decisions = owner_decisions or ()
     pending_proposals = pending_proposals or ()
+    # Boundary (Codex review): this function is for verified unresolved model
+    # holds only. A settled or answered attempt is never its input.
+    if attempt.get("settled") or attempt.get("outcome") in ("answered", "succeeded"):
+        return ("no-proposal", "attempt-already-settled")
     # 1. An outstanding owner decision settles first, without a person entry.
     if any(d.get("request") == attempt["request"] for d in owner_decisions):
         return ("settled", "owner-decision-first")
     # 2-3. Depends read: missing, stale, mismatched or empty answers no.
-    # A binding keyed to a different request is unusable for this call: its
-    # identity does not match the intended call, exactly like a stale line.
     if bound and bound.get("attempt_id") != attempt["request"]:
-        return ("hold", "binding-keyed-to-another-request")
+        return ("no-proposal", "binding-keyed-to-another-request")
+    # The stored identity is re-derived from the sources' issuance ids, so a
+    # tampered or stale identity cannot pass (Codex review: changing the
+    # top-level identity left the decision unchanged before this check).
+    if bound and bound.get("depends"):
+        expected = sha256(encode([attempt["request"],
+                                  [c["issuance_id"] for c in bound["depends"]]])).hexdigest()
+        if bound.get("identity") != expected:
+            return ("no-proposal", "identity-does-not-match-sources")
     depends = (bound or {}).get("depends")
     if not depends:
-        return ("hold", "empty-or-unmatched-depends")
-    # A stale obligation: any bound entry that resolved since intake holds the call.
+        return ("no-proposal", "empty-or-unmatched-depends")
     for record in depends:
-        source = (obligations or {}).get(record["entry"])
-        if source is None or not source.get("unresolved"):
-            return ("hold", "obligation-resolved-during-hold")
-    # 4. Worth-deciding is delegated to the bridge's freshness state:
-    #    - first eligible release (released == 0): available without a prior tool answer
-    #    - later charged releases: need a fresh tool-bearing answer since last release
+        if not matches(record, obligations or {}):
+            return ("no-proposal", "obligation-changed-during-hold")
+    # 5a. One proposal per hold; a pending one means hold. The component may
+    # recommend; only the bridge can grant a repeat (Codex review).
+    if pending_proposals:
+        return ("no-proposal", "proposal-already-pending")
+    return ("propose", "worth-repeating-with-recorded-dependency")
+
+
+def grant(*, attempt, bridge, owner_decisions=None):
+    """The bridge's read-back (proposal §4 steps 4, 5b): the allowance is the
+    bridge's own file, verified atomically at acceptance. A refusal here
+    leaves a supersede and a `refused` release record — the difference the
+    split shows (Claude review, 2026-12-26).
+
+    bridge: {"released": n, "last_release_has_tool_answer": bool|None,
+             "allowance_spent_today": int}
+    """
+    owner_decisions = owner_decisions or ()
+    if any(d.get("request") == attempt["request"] for d in owner_decisions):
+        return ("settled", "owner-decision-first")
     if bridge["released"] == 0:
-        worth = True
+        worth = True      # first eligible release needs no prior tool answer
     else:
         worth = bool(bridge["last_release_has_tool_answer"])
     if not worth:
-        return ("hold", "no-fresh-tool-answer-since-last-release")
-    # 5. Propose once per hold, allowance verified atomically at acceptance.
-    if pending_proposals:
-        return ("hold", "proposal-already-pending")
+        return ("refused", "no-fresh-tool-answer-since-last-release")
     if bridge["allowance_spent_today"] >= 5:
-        return ("hold", "rolling-24h-bounds")
-    return ("repeat", "worth-repeating-with-recorded-dependency")
+        return ("refused", "rolling-24h-bounds")
+    return ("granted", "repeat-within-bounds")
+
+
+def after_refusal(notice_state, incoming_message):
+    """Post-refusal behaviour from `dort/if` (Claude review): iter keeps the
+    stored attempt, sends the notice, and only the owner's record ends the
+    hold. A message that arrives during a hold is saved and gets the notice;
+    it never leads to a proposal (e4f1550). Two bridge outcomes the model
+    now carries: a supersede for a request the owner already released reads
+    back `honoured` with rule `not-held` and is not counted; a failed or
+    expired supersede deploy stores no record, iter drops the saved copy,
+    and the next proposal is a new one."""
+    if notice_state["hold_active"]:
+        return ("saved-noticed", "message-during-hold-never-proposes")
+    return ("error", "message-after-hold-ended-without-owner-record")
+
+
+def decide(*, attempt, bound, bridge, owner_decisions=None, pending_proposals=None,
+           obligations=None):
+    """Convenience wrapper: the component's part, then the bridge's read-back."""
+    outcome = propose(attempt=attempt, bound=bound, owner_decisions=owner_decisions,
+                      pending_proposals=pending_proposals, obligations=obligations)
+    if outcome[0] in ("no-proposal", "settled"):
+        return outcome
+    return grant(attempt=attempt, bridge=bridge, owner_decisions=owner_decisions)
