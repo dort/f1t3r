@@ -1,0 +1,47 @@
+// Iter's first-order rewrite fragment. Only govern can return a successor
+// to the private cell. A copy has terms and a private reply name.
+new cell, entry, rewrite, EXTENSION_NAMES, govern, published,
+    register(`rho:registry:insertArbitrary`), installed(`rho:system:deployId`),
+    data(`rho:deploy:data`) in {
+  cell!(INITIAL_FACTS, [], []) |
+  register!(bundle+{*entry}, *published) |
+  for (@uri <- published) {
+    installed!({"run": "RUN_ID", "kind": "Installed", "version": 1, "uri": uri})
+  } |
+  // [rewrite name, next facts, proposed external effect, local evidence]
+  contract rewrite(@actor, @facts, @signal, out) = {
+    match [actor, facts, signal] {
+        BASE_RULES
+        _ => out!(["Ignored", facts, ["Quiet"], []])
+    }
+  } |
+EXTENSION_CONTRACTS
+  contract entry(@envelope, reply) = {
+    new info, role, updated in {
+      data!(*info) |
+      for (_, @pk, actual <- info) {
+        if (*actual == *reply) {
+          match pk.bytesToHex() {
+            "OWNER_PK" => role!("owner")
+            "AGENT_PK" => role!("agent")
+            "HELPER_PK" => role!("helper")
+            _ => Nil
+          } |
+          match envelope {
+            ["RUN_ID", signal] => {
+              for (@actor <- role; @facts, @active, @pending <- cell) {
+                govern!(actor, signal, *actual.toString(), facts, active, pending, *updated) |
+                for (@kind, @nextFacts, @chosen, @waiting, @effect, @details <- updated) {
+                  cell!(nextFacts, chosen, waiting) |
+                  reply!({"run": "RUN_ID", "kind": kind, "state": [nextFacts, chosen, waiting],
+                          "effect": effect, "details": details})
+                }
+              }
+            }
+            _ => Nil
+          }
+        } else { Nil }
+      }
+    }
+  }
+}

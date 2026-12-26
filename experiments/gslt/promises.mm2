@@ -1,0 +1,14 @@
+; Synthetic commitments. Open should contain a b c d and Attention should contain a c.
+(Status a Active) (Due a Now)
+(Status b Active) (Due b Later)
+(Status c Waiting) (Due c Now)
+(Status d Waiting) (Due d Later)
+(Status e Delivered) (Due e Now)
+(Status f Delivered) (Due f Later)
+(Status g Superseded) (Due g Now)
+(Status h Superseded) (Due h Later)
+
+; Learned from one seed and five counterexamples. See rholang/MM2.md.
+(exec 0 (, (Status $p Active)) (, (Open $p Yes)))
+(exec 1 (, (Status $p Waiting)) (, (Open $p Yes)))
+(exec 2 (, (Due $p Now) (Open $p Yes)) (, (Attention $p Yes)))

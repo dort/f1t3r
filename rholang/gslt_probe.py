@@ -67,8 +67,12 @@ def exercise(submit, choice):
                 selected=dict(rule=live["kind"], effect=live["effect"][0], evidence=live["details"]))
 
 
-def execute(directory, header, submit=None, saved=None):
-    require(header["protocol"] == "gslt" and header["choice"] in CHOICES, "wrong protocol")
+def execute(directory, header, submit=None, saved=None, *, check_program=None):
+    require(header["protocol"] in ("gslt", "learn") and header["choice"] in CHOICES, "wrong protocol")
+    kernel, scenario = gslt, exercise
+    if header["protocol"] == "learn":
+        from . import learn as kernel
+        from .learn_probe import exercise as scenario
     mode, run, keys = header["mode"], header["run"], header["keys"]
     if mode == "reference":
         require(keys == LOCAL_KEYS and submit is None, "unexpected reference signer")
@@ -80,7 +84,7 @@ def execute(directory, header, submit=None, saved=None):
     def issue(actor, signal):
         nonlocal state, uri
         call = gslt.Call(signal) if signal else None
-        source = call.term(run, uri) if call else gslt.install(run, keys)
+        source = call.term(run, uri) if call else kernel.install(run, keys)
         if saved is not None:
             row = next(saved, None)
             require(row is not None and row["signal"] == signal, "unexpected or missing signal")
@@ -91,7 +95,7 @@ def execute(directory, header, submit=None, saved=None):
         else:
             deploy = f"local-{len(trace.seen)+1}"
         if call:
-            kind, state, effect, details = gslt.transition(state, actor, signal, deploy)
+            kind, state, effect, details = kernel.transition(state, actor, signal, deploy)
             fields = dict(state=state, effect=effect, details=details)
         else:
             kind, fields = "Installed", dict(version=1)
@@ -115,7 +119,8 @@ def execute(directory, header, submit=None, saved=None):
         trace.accept_observation(row, source, expected, kind, actor != "owner", action_scope=scope)
         return row["receipt"], deploy
 
-    result = exercise(issue, header["choice"])
+    options = dict(check_program=check_program) if check_program else {}
+    result = scenario(issue, header["choice"], **options)
     if saved is not None:
         require(next(saved, None) is None, "extra observation")
     return dict(mode=mode, observations=len(trace.seen), **result)
@@ -126,7 +131,7 @@ def verify(directory):
     return execute(directory, header, saved=iter(rows))
 
 
-def drive(directory, choice, checkout=None, shard=False):
+def drive(directory, choice, checkout=None, shard=False, *, protocol="gslt", check_program=None):
     directory.mkdir(parents=True, exist_ok=False)
     with TemporaryDirectory() as work:
         run, keys, submit = uuid.uuid4().hex, LOCAL_KEYS, None
@@ -138,11 +143,11 @@ def drive(directory, choice, checkout=None, shard=False):
 
             def submit(role, command, queue, uri):
                 return transport.submit(run, command, False, queue, role=role, keys=keys, uri=uri,
-                                        fixture=Path(work), gslt=True)
-        header = dict(protocol="gslt", mode="shard" if shard else "reference",
+                                        fixture=Path(work), gslt=protocol == "gslt", learn=protocol == "learn")
+        header = dict(protocol=protocol, mode="shard" if shard else "reference",
                       run=run, keys=keys, choice=choice)
         helpers.append(directory / "trace.jsonl", header)
-        execute(directory, header, submit=submit)
+        execute(directory, header, submit=submit, check_program=check_program)
     return verify(directory)
 
 

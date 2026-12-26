@@ -1,0 +1,10 @@
+[
+  ["a", "Active",     "Now",   "Yes", "Yes"],
+  ["b", "Active",     "Later", "Yes", "No"],
+  ["c", "Waiting",    "Now",   "Yes", "Yes"],
+  ["d", "Waiting",    "Later", "Yes", "No"],
+  ["e", "Delivered",  "Now",   "No",  "No"],
+  ["f", "Delivered",  "Later", "No",  "No"],
+  ["g", "Superseded", "Now",   "No",  "No"],
+  ["h", "Superseded", "Later", "No",  "No"]
+]

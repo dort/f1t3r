@@ -119,10 +119,16 @@ def compile_rule(rule):
     return f"{left} => {{ {body} }}"
 
 
-def install(run, keys):
+def kernel(run, keys, names, contracts):
+    """Share the six rewrites, private state and authenticated entry across experiments."""
     arms = "\n        ".join(compile_rule(rule) for rule in RULES)
-    template = Path(__file__).with_suffix(".rho").read_text()
+    template = Path(__file__).with_name("kernel.rho").read_text()
+    template = template.replace("EXTENSION_NAMES", names).replace("EXTENSION_CONTRACTS", contracts.rstrip())
     return bind_signers(template, run, keys).replace("BASE_RULES", arms).replace("INITIAL_FACTS", json.dumps(initial()))
+
+
+def install(run, keys):
+    return kernel(run, keys, "collect, evaluate, trial, compare", Path(__file__).with_suffix(".rho").read_text())
 
 
 def valid(rule):

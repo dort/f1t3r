@@ -1,0 +1,153 @@
+  // The MM2 compiler erases a single shared subject. Derive its facts
+  // in exec order. A later instruction may join a previous conclusion.
+  contract derive(@program, @db, out) = {
+    match program {
+      [] => out!(db)
+      [[head, body] ...tail] => {
+        new matched in {
+          match body {
+            [[p, x]] => matched!(db.get(p) == x)
+            [[p, x], [q, y]] => matched!(db.get(p) == x and db.get(q) == y)
+          } |
+          for (@ok <- matched) {
+            if (ok) { derive!(tail, db.set(head, "Yes"), *out) }
+            else { derive!(tail, db, *out) }
+          }
+        }
+      }
+    }
+  } |
+  // Only a new predicate can be written. Rules never receive a capability.
+  contract valid(@goal, @clauses, out) = {
+    match clauses {
+      [] => out!(true)
+      [[head, [[p, x]]] ...tail] => {
+        if (head == goal and (p == "Status" or p == "Due" or (goal == "Attention" and p == "Open" and x == "Yes"))) {
+          valid!(goal, tail, *out)
+        } else { out!(false) }
+      }
+      [[head, [[p, x], [q, y]]] ...tail] => {
+        if (head == goal and (p == "Status" or p == "Due" or (goal == "Attention" and p == "Open" and x == "Yes"))
+            and (q == "Status" or q == "Due" or (goal == "Attention" and q == "Open" and y == "Yes"))) {
+          valid!(goal, tail, *out)
+        } else { out!(false) }
+      }
+      _ => out!(false)
+    }
+  } |
+  contract checkRows(@program, @goal, @tests, out) = {
+    match tests {
+      [] => out!(["Passed", "Act", "Augment", "Replace"])
+      [[key, status, due, first, second] ...tail] => {
+        new result, expected in {
+          derive!(program, {"Status":status, "Due":due, "Open":"No", "Attention":"No"}, *result) |
+          if (goal == "Open") { expected!(first) } else { expected!(second) } |
+          for (@db <- result; @want <- expected) {
+            if (db.get(goal) == want) { checkRows!(program, goal, tail, *out) }
+            else { out!(["Witness", key, status, due, want, db.get(goal)]) }
+          }
+        }
+      }
+    }
+  } |
+  // Latest ledger observation per ID wins. Other Did results are outside this relation.
+  contract selectRows(@program, @goal, @history, @seen, @ids, out) = {
+    match history {
+      ["Add", ["Did", "ledger", ["Row", key, status, due]], tail] => {
+        if (seen.contains(key)) { selectRows!(program, goal, tail, seen, ids, *out) }
+        else {
+          new result in {
+            derive!(program, {"Status":status, "Due":due, "Open":"No", "Attention":"No"}, *result) |
+            for (@db <- result) {
+              if (db.get(goal) == "Yes") {
+                selectRows!(program, goal, tail, seen.set(key, true), ids ++ [key], *out)
+              } else { selectRows!(program, goal, tail, seen.set(key, true), ids, *out) }
+            }
+          }
+        }
+      }
+      ["Add", _, tail] => selectRows!(program, goal, tail, seen, ids, *out)
+      ["Nil"] => out!(["Ids", ids])
+    }
+  } |
+  contract localRule(@program, @goal, @mode, @step, out) = {
+    new result in {
+      selectRows!(program, goal, step.nth(1).nth(3).nth(1), {}, [], *result) |
+      for (@value <- result) {
+        if (mode == "Augment") { out!(["Act", step.nth(1), step.nth(2), value]) }
+        else {
+          new noted in {
+            rewrite!("helper", step.nth(1), ["Result", step.nth(2).nth(1), goal, value], *noted) |
+            for (@r <- noted) { out!([r.nth(0), r.nth(1), r.nth(2), value]) }
+          }
+        }
+      }
+    }
+  } |
+  contract govern(@actor, @signal, @identity, @facts, @active, @pending, out) = {
+    new config in {
+      match active {
+        [] => config!("genesis", "Open", [], {}, [])
+        [[a, x, p, m]] => config!(a, "Attention", p, {}.set(x, m), [])
+        [[a, x, p, m], [b, y, q, n]] => config!(b, "", p ++ q, {}.set(x, m).set(y, n), [[a, x, p, m]])
+      } |
+      for (@base, @target, @program, @modes, @previous <- config) {
+        match [actor, signal, facts.nth(1), pending] {
+          ["agent", ["Propose", ref, goal, delta], ["Turn", ["Rest"]], []] => {
+            match delta {
+              [clause ...others] => {
+                if (target != "" and goal == target and ref == base and others.length() < 2) {
+                  new checked in {
+                    valid!(goal, delta, *checked) |
+                    for (@ok <- checked) {
+                      if (ok) {
+                        new report in {
+                          checkRows!(program ++ delta, goal, PROTECTED_CASES, *report) |
+                          for (@r <- report) {
+                            if (r.nth(0) == "Passed") {
+                              out!("Reviewed", facts, active, [identity, goal, delta], ["Quiet"], r)
+                            } else { out!("Revise", facts, active, [], ["Quiet"], r) }
+                          }
+                        }
+                      } else { out!("Ignored", facts, active, pending, ["Quiet"], []) }
+                    }
+                  }
+                } else { out!("Ignored", facts, active, pending, ["Quiet"], []) }
+              }
+              _ => out!("Ignored", facts, active, pending, ["Quiet"], [])
+            }
+          }
+          ["owner", ["Decide", ref, mode], ["Turn", ["Rest"]], [ticket, goal, delta]] => {
+            if (ref == ticket and mode == "Keep") { out!("Kept", facts, active, [], ["Quiet"], []) }
+            else {
+              if (ref == ticket and (mode == "Augment" or mode == "Replace")) {
+                out!("Adopted", facts, active ++ [[ticket, goal, delta, mode]], [], ["Quiet"], [])
+              } else { out!("Ignored", facts, active, pending, ["Quiet"], []) }
+            }
+          }
+          ["owner", ["Retire", ref], ["Turn", ["Rest"]], _] => {
+            if (active != [] and ref == base) { out!("Retired", facts, previous, [], ["Quiet"], []) }
+            else { out!("Ignored", facts, active, pending, ["Quiet"], []) }
+          }
+          _ => {
+            new standard, chosen in {
+              rewrite!(actor, facts, signal, *standard) |
+              for (@r <- standard) {
+                match r {
+                  ["Act", _, ["RunTool", _, tool], _] => {
+                    if (modes.contains(tool)) { localRule!(program, tool, modes.get(tool), r, *chosen) }
+                    else { chosen!(r) }
+                  }
+                  _ => chosen!(r)
+                }
+              } |
+              for (@r <- chosen) {
+                if (r.nth(0) == "Ignored") { out!("Ignored", facts, active, pending, ["Quiet"], []) }
+                else { out!(r.nth(0), r.nth(1), active, [], r.nth(2), r.nth(3)) }
+              }
+            }
+          }
+        }
+      }
+    }
+  } |
