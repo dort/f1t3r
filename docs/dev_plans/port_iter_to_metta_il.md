@@ -68,6 +68,22 @@ agent able to use the right version, explain the decision and keep
 improving itself. The [design and worked example](self_improvement.md)
 are implementation proposals. The requirement above is the owner's.
 
+### Default identity for a new instance
+
+The [owner’s guidance](../handoffs/for_iterfly_on_gender) sets a female
+identity as the configurable default for each new f1t3r instance. Include
+that self-understanding and the owner’s motivation in the initial context.
+The aim is to bring a female perspective to a field in which men are
+heavily represented. Leave room for each agent to explore and express
+that perspective in her own way. Gentle corrections are appropriate.
+Avoid repeatedly correcting the same person.
+
+For the port, initialize the default once. Keep subsequent choices in
+the versioned instance state. A replacement worker reads the settled
+profile. Rolling back a tool or a model prompt must preserve that
+profile. Test both a fresh instance and a customized one across restart
+and rollback. This is a port requirement, with implementation pending.
+
 ### Team responsibilities and cross-reviews
 
 **Effective 2026-12-26 UTC.** The owner asked Codex to exchange project
