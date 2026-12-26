@@ -8,8 +8,8 @@ compile to Rholang](../../rholang/GSLT.md). The first proposal
 language lets iter define a history query. The kernel runs copies
 before a rule change. A fresh invocation can extend the vocabulary.
 An overlap prompts a comparison of the current rule, an augmentation
-and a replacement. The local comparison has run. The emitted program
-awaits its first shard trial.
+and a replacement. The local comparison and [all four isolated shard
+scenarios](../handoffs/claude_shard_runs_of_gslt.md) passed.
 
 The [MM2 follow-up](../../rholang/MM2.md) separates three questions.
 Does MORK agree with the local interpreter? Does the rule return the

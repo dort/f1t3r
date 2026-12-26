@@ -26,6 +26,8 @@ and the [review and sync procedure](docs/status/README.md).
   with counterexamples, isolated copies and a comparison with MORK.
   The [standalone program](experiments/gslt/promises.mm2) takes eight
   synthetic promises and finds the two that need attention.
+- [Recover a lesson after worker loss](rholang/RECOVERY.md) shows
+  what each replacement needs to use and improve the earlier rules.
 - [The analysis of Zar’s GSLT proposal](docs/dev_plans/gslt_conservative_extensions.md)
   explores how to check which behaviours an improvement preserves before
   activating it.

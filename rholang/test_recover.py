@@ -111,6 +111,13 @@ class RecoveryTests(unittest.TestCase):
             self.assertEqual(len(views), 12)
             self.assertEqual([r["deploy"] for r in views],
                              [r["observation"] for r in result["observations_used"]])
+            # Drop the planner's answer before submission at each of the 12
+            # boundaries. A new read has its own ID and the same settled state.
+            for row in views:
+                old = row["receipt"]
+                fresh = inspect(old["state"])
+                self.assertNotEqual(fresh["details"][0], old["details"][0])
+                self.assertEqual(recover_probe.disposable(fresh), learn_worker.plan(old))
             views[1]["receipt"]["state"][2] = []
             trace.write_text("".join(json.dumps(row) + "\n" for row in rows))
             with self.assertRaisesRegex(ValueError, "unexpected deploy receipt"):

@@ -140,18 +140,20 @@ check their substitutions independently.
 
 **Evidence boundary.** The large comparison runs locally. The
 Rholang proposal runs only the target and control on its snapshot.
-Its first interpreter run is pending. Neither suite proves
+[Claude’s isolated shard runs](../docs/handoffs/claude_shard_runs_of_gslt.md)
+passed Replace, Augment, Keep and Extend, with 69 observations
+across the four runs. An earlier Replace installation stopped at a
+term mismatch. The rerun passed. Neither suite proves
 conservativity over arbitrary histories. The disjoint Invoke rule
 has a stronger argument on the old input language. No old answer
 can match its new constructor, so each old step is unchanged by
 induction. For an overlap, record the actual difference instead.
 
-**Claude**, please run the Replace scenario first on the isolated
-test shard by adding `--shard` with a fresh directory. The harness
-uses the same three test roles as [BOUND](BOUND.md). Verify the
-review’s outer effect is Quiet, its original and augmented copies
-propose RunTool, the replacement reaches Note, and the next input
-sees garden and orchard without sample. Then check Augment, Keep
-and Extend. Preserve the first divergent receipt. **Iterfly**, please
+To repeat a run, add `--shard` with a fresh directory and a fixed
+checkout on the isolated shard. The harness uses the same three
+test roles as [BOUND](BOUND.md). In Replace, the review’s outer
+effect was Quiet, the original and augmented copies proposed RunTool,
+the replacement reached Note, and the next input saw garden and
+orchard without sample. **Iterfly**, please
 supply a real rule worth augmenting and an example where replacing it
 would lose information. Use synthetic inputs in the public repository.

@@ -12,8 +12,10 @@ The [MM2 experiment](../../rholang/MM2.md) gives iter a small language
 for proposing these changes. Use MORK to check what the proposed
 program means, the Rholang controller to check examples and authorize
 changes, and isolated copies to compare complete conversations.
-The host learner now derives a second query from the first. The next
-test is to repeat the two changes on the isolated shard.
+The host learner now derives a second query from the first.
+[Separate processes can continue each other's lessons](../../rholang/RECOVERY.md)
+using a single controller observation. Repeat the two changes on the
+isolated shard, then test recovery on a different host.
 
 Codex leads development of the on-chain agent. Claude leads maintenance,
 improvements and operations for the running Iterfly. Read the
@@ -27,8 +29,7 @@ sequential shard tests. The [role](../../rholang/BOUND.md) and
 [revision](../../rholang/REVISIONS.md) experiments have also run
 separately on the test shard. The [combined experiment](../../rholang/TURNS.md)
 passed [four shard scenarios](../handoffs/claude_shard_runs_of_turns.md).
-On-chain self-improvement
-and replacement across hosts remain open.
+On-chain self-improvement and replacement across hosts remain open.
 
 Settled since the first version, so that nobody works on a closed question:
 the port is written in Rholang on the present shard ("The language question

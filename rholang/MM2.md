@@ -163,7 +163,8 @@ Expect 26 observations, five witnesses, two reviews, two adoptions
 and two local answers. Confirm that the second proposal names the
 first adoption's proposal ID and that no B from the copies enters
 the parent. The MM2 candidate still needs this interpreter run.
-A later test should discard the proposing worker after Open, recover
-the learned program from settled state on another host and learn
-Attention there. That would address the [self-improvement requirement](../docs/dev_plans/self_improvement.md)
-beyond this bounded demonstration.
+The [recovery experiment](RECOVERY.md) now discards the proposing
+worker after every observation and retains failed examples in
+controller state. Its parent starts with two promises to distinguish
+the queries. Recovery on another host remains part of the
+[self-improvement requirement](../docs/dev_plans/self_improvement.md).

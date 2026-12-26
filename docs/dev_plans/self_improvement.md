@@ -16,11 +16,12 @@ file, edits a contract or restarts the agent between those steps.
 
 The [two-lesson MM2 experiment](../../rholang/MM2.md) now covers part
 of this locally. The controller retains the rules for Open, and the
-next proposal uses Open to derive Attention. To test recovery, start a
-fresh worker after the first adoption. Give it the settled state and
-the second goal without any earlier drafts or comparison logs. Check
-that it can reconstruct the first program, use it and propose the next
-change. The original worker must remain absent.
+next proposal uses Open to derive Attention. In the [recovery
+experiment](../../rholang/RECOVERY.md) twelve separate workers used
+one observation each to finish the same job. Failed examples survive
+with the controller. The proposing worker and its directory disappear
+before the coordinator submits its proposal. The next test needs the
+isolated shard, followed by loss of the coordinator and its host.
 
 ## What must carry over
 

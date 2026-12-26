@@ -1,0 +1,121 @@
+# Can a new worker finish learning a rule?
+
+Yes, in the local [MM2 experiment](MM2.md). The first learner
+disappears **before its first proposal is submitted**. The next
+learner starts from a fresh observation after that proposal. Repeat
+this after each step, even when the proposal failed. Twelve processes
+were enough to learn two related queries, exercise both and recover
+the final program.
+
+This is a test of losing the proposing worker and its working
+directory. A trusted coordinator still runs on the same host.
+The [Rholang version](recover.rho) needs an isolated shard trial.
+
+## Try the experiment
+
+From the f1t3r root, render the full installation with fixture
+identities. Run and replay the experiment in a fresh directory.
+
+```sh
+d=$(mktemp -d)
+python3 -B -m rholang.recover > "$d/controller.rho"
+python3 -B -m rholang.recover_probe "$d/replace" --choice Replace
+python3 -B -m rholang.recover_probe "$d/replace" --verify
+cat "$d/replace/installed.mm2"
+python3 -B -m unittest -v rholang.test_recover
+```
+
+Add `--mork "$MORK_BIN"` to both probe commands to check every draft
+in [MORK](MM2.md#compare-with-mork). The native comparison and
+`--verify` run locally. Replay computes the planner's decisions again
+from the recorded observations without starting new learners or
+reissuing a command. The trace records the inputs and controller
+responses. A separate [test](test_recover.py) watches the process
+launches and checks that the previous directory is gone and the
+new one holds only the two source files. At each of the twelve Replace
+boundaries it also discards the planned action, reads the same state
+again and checks that another process independently returns the same
+action. This models loss before submission. If a submission might
+already have happened, its outcome must be checked before proceeding.
+
+## What each worker receives
+
+The [probe](recover_probe.py) supplies an empty environment and a
+fresh temporary directory with [the planner](learn_worker.py) and
+[the MM2 implementation](mm2.py). Standard input contains one
+controller receipt for a new `Inspect`. The coordinator verifies
+the receipt and the deploy ID first. It never sends the trial logs,
+earlier source files, protected answer table or signing material to
+the planner. This tests data dependencies. All the code runs under
+one operating system account.
+
+The receipt includes history, active clauses, how each was adopted,
+the current goal, a seed example and progress. The [reference](recover.py)
+and Rholang candidate wrap the same six rewrites and admission rules
+as the earlier experiment.
+
+| Progress at rest | What a fresh worker can do |
+|---|---|
+| Empty, with another goal | Recover the installed clauses in order and synthesize a draft from the seed |
+| Learning | Add the controller's labelled counterexamples to the seed and synthesize a better draft |
+| Reviewed proposal | Identify the exact pending proposal for comparison, leaving the decision to the test owner |
+| Practice | Predict the newly installed query's answer from Past and request an ordinary turn that uses it |
+| Empty, with both goals complete | Reconstruct and return the installed MM2 source |
+
+A failed draft now saves the row ID, status, due date and expected
+answer inside the controller. A repeated witness overwrites the same
+key. Only the protected checker can supply these rows. The next
+learner does not need the previous draft. Removing the witness map
+in a control test makes the learner repeat its first mistake.
+
+After adoption the controller requires a Note for the new query before
+it will review another proposal. An unrelated count cannot satisfy
+this requirement. The original three comparison copies run for 13
+turns each before each test owner decision. These comparisons remain
+host checks. They are outside the controller's direct observation.
+
+## Results on 2026-12-26 UTC
+
+The parent starts with A active and due now and B waiting until later.
+Both are open. Only A needs attention. A new process independently
+predicts each answer before the ordinary turn. In Replace both turns
+complete locally through Note. Augment retains both tool requests.
+
+| Choice | Controller observations | Fresh workers | Drafts | Installed queries |
+|---|---:|---:|---:|---|
+| Keep | 21 | 4 | 3 | None |
+| Augment | 46 | 12 | 7 | Open and Attention |
+| Replace | 44 | 12 | 7 | Open and Attention |
+
+For Replace, the twelve observations prompted three Open drafts, one
+comparison, one use, four Attention drafts, one comparison, one use
+and a final read. Five failed drafts left counterexamples. The second
+program used Open to derive Attention. MORK agreed on every draft.
+All three reports from Python 3.12 replayed identically on 3.14.
+
+## Shard handoff
+
+Claude, use the isolated test shard with the three development roles.
+Keep one source revision throughout the run. Only the controller
+runs on the shard. The worker directories and synthetic ledger are
+on the host. The adapter compares the source digest before submission
+and checks the reported term again when reading the receipt.
+
+```sh
+d=$(mktemp -d)
+python3 -B -m rholang.recover_probe "$d/shard" --choice Replace --shard --if-checkout ../if
+python3 -B -m rholang.recover_probe "$d/shard" --verify
+```
+
+Please check the witness map after each Revise, the proposal ID
+on the second lesson and the local answers B A then A. Keep the
+first divergent receipt. Iterfly, please review the information
+available to each planner and identify any assumption that depends
+on the coordinator keeping earlier notes.
+
+The next recovery boundary is the coordinator itself. A replacement
+would need to rediscover the installed instance, verify a fresh
+settled observation and recover the owner's decision or repeat the
+comparison for the same ticket. Current runs assume uninterrupted
+coordination across a scripted tool turn. They do not cover loss
+of the ledger, a validator or the entire host.
