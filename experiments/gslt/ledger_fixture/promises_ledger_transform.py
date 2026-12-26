@@ -9,7 +9,7 @@ promise-like commitments made by iterfly and appends any not yet recorded as
 Rollover: when the ledger exceeds LEDGER_BUDGET chars, oldest numbered
 entries move to skills/promises_archive.md (not injected).
 """
-import os, re, time
+import json, os, re, time
 from pathlib import Path
 
 DESCRIPTION = "Injects full promises ledger every cycle + auto-captures unrecorded future-behavior promises from recent turns."
@@ -30,22 +30,26 @@ def _is_iter_draft(message):
     return message.get("role") == "assistant"
 
 def _text(message):
-    """Text plus tool payloads (channel sends carry our words too)."""
+    """What iterfly said to people in this message: assistant text, and the content of each `send` call.
+    iter stores a tool call under message["tool_calls"][i]["function"], with its arguments as a JSON string.
+    Other tools (shell, python) are not read: their arguments are commands, not statements to anyone."""
+    parts = []
     content = message.get("content")
     if isinstance(content, str):
-        return content
-    if isinstance(content, list):
-        parts = []
-        for p in content:
-            if not isinstance(p, dict):
-                continue
-            if p.get("text"):
-                parts.append(p["text"])
-            inp = p.get("input") or {}
-            if isinstance(inp, dict) and isinstance(inp.get("content"), str):
-                parts.append(inp["content"])
-        return " ".join(parts)
-    return ""
+        parts.append(content)
+    elif isinstance(content, list):
+        parts += [p["text"] for p in content if isinstance(p, dict) and isinstance(p.get("text"), str)]
+    for call in message.get("tool_calls") or []:
+        function = call.get("function") or {} if isinstance(call, dict) else {}
+        if function.get("name") != "send":
+            continue
+        try:
+            sent = json.loads(function.get("arguments") or "{}").get("content")
+        except (ValueError, AttributeError):
+            continue
+        if isinstance(sent, str):
+            parts.append(sent)
+    return " ".join(parts)
 
 def _rollover():
     """Move oldest ## Entry blocks out when over budget; header lines always stay."""
@@ -72,18 +76,19 @@ def _rollover():
     while entries and sum(len(e) and sum(map(len, e)) for e in entries) + sum(map(len, head)) > BUDGET and len(entries) > 1:
         moved = entries.pop(0)
         block = "".join(moved)
-        # idempotent rebuild (E4): an entry whose header is already archived
-        # is dropped from the injected view but never copied a second time
-        header = block.splitlines()[0].strip()
-        if header.startswith("## Entry ") and header in archive:
-            continue
-        with ARCHIVE.open("a", encoding="utf-8") as f:
-            f.write(block)
-        archive += block
+        # Archive first, then shorten the ledger. A stop in between leaves the entry in both files, and the
+        # next run finds the same block in the archive and does not copy it again. An entry with the same
+        # header and different text is a different block and is archived too.
+        if block not in archive:
+            with ARCHIVE.open("a", encoding="utf-8") as f:
+                f.write(block)
+            archive += block
     remainder = "".join(head) + "".join("".join(e) for e in entries)
-    # persist the trimmed ledger, or the next cycle re-archives the same entries
-    if len(text) != len(remainder):
-        LEDGER.write_text(remainder, encoding="utf-8")
+    if remainder != text:
+        # written to a second file and renamed, so that a stop leaves the old ledger or the new one, never half
+        temporary = LEDGER.with_name(LEDGER.name + ".tmp")
+        temporary.write_text(remainder, encoding="utf-8")
+        os.replace(temporary, LEDGER)
     return remainder
 
 def _auto_capture(messages):
@@ -92,6 +97,9 @@ def _auto_capture(messages):
         ledger = LEDGER.read_text(encoding="utf-8").lower()
     except OSError:
         return
+    # an entry that has moved to the archive is still recorded, and must not be captured a second time
+    if ARCHIVE.exists():
+        ledger += ARCHIVE.read_text(encoding="utf-8").lower()
     found = []
     for message in messages[-KEEP_MESSAGES:]:
         if not _is_iter_draft(message):
