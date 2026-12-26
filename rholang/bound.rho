@@ -1,0 +1,69 @@
+// One synthetic step. Publish only the send capability. Signer and
+// offer identity come from the executing deploy, never the envelope.
+new cell, entry, published, register(`rho:registry:insertArbitrary`),
+    installed(`rho:system:deployId`), data(`rho:deploy:data`) in {
+  cell!("idle", "", "") |
+  register!(bundle+{*entry}, *published) |
+  for (@uri <- published) {
+    installed!({"run": "RUN_ID", "kind": "Installed", "version": 1, "uri": uri})
+  } |
+  contract entry(@envelope, reply) = {
+    new info in {
+      data!(*info) |
+      for (_, @pk, actual <- info) {
+        if (*actual == *reply) {
+          for (@phase, @request, @action <- cell) {
+            new change in {
+              for (@kind, @after, @askId, @sendId <- change) {
+                cell!(after, askId, sendId) |
+                reply!({"run": "RUN_ID", "kind": kind, "phase": after,
+                        "version": 1, "attempt": 1, "event": "input.1",
+                        "route": "chat.1", "step": "step.1", "call": 0,
+                        "depends": "input.1", "tool": "TOOL_REV",
+                        "request": askId, "action": sendId})
+              } |
+              match envelope {
+                ["RUN_ID", "input.1", "chat.1", "step.1", 0, "input.1", 1, 1, "TOOL_REV", op, slot, body, ref] => {
+                  match [pk.bytesToHex(), phase, op, slot, body] {
+                    ["AGENT_PK", "idle", "Hear", "input", "ping.RUN_ID"] =>
+                      if (ref == "") { change!("Received", "received", request, action) }
+                      else { change!("Ignored", phase, request, action) }
+                    ["AGENT_PK", "received", "Ask", "model", ""] =>
+                      if (ref == "") { change!("Ask", "model-ready", *actual.toString(), action) }
+                      else { change!("Ignored", phase, request, action) }
+                    ["HELPER_PK", "model-ready", "Start", "model", ""] =>
+                      if (ref == request) { change!("Started", "waiting", request, action) }
+                      else { change!("Ignored", phase, request, action) }
+                    ["OWNER_PK", "waiting", "Unknown", "model", ""] =>
+                      if (ref == request) { change!("Held", "model-held", request, action) }
+                      else { change!("Ignored", phase, request, action) }
+                    ["HELPER_PK", "waiting", "Send", "send.0", "INTENT_ID"] =>
+                      if (ref == request) { change!("Run", "send-ready", request, *actual.toString()) }
+                      else { change!("Ignored", phase, request, action) }
+                    ["HELPER_PK", "model-held", "Send", "send.0", "INTENT_ID"] =>
+                      if (ref == request) { change!("Run", "send-ready", request, *actual.toString()) }
+                      else { change!("Ignored", phase, request, action) }
+                    ["HELPER_PK", "send-ready", "Start", "send.0", ""] =>
+                      if (ref == action) { change!("Started", "sending", request, action) }
+                      else { change!("Ignored", phase, request, action) }
+                    ["OWNER_PK", "sending", "Unknown", "send.0", ""] =>
+                      if (ref == action) { change!("Held", "send-held", request, action) }
+                      else { change!("Ignored", phase, request, action) }
+                    ["HELPER_PK", "sending", "Result", "send.0", "SUCCESS"] =>
+                      if (ref == action) { change!("Noted", "done", request, action) }
+                      else { change!("Ignored", phase, request, action) }
+                    ["HELPER_PK", "send-held", "Result", "send.0", "SUCCESS"] =>
+                      if (ref == action) { change!("Noted", "done", request, action) }
+                      else { change!("Ignored", phase, request, action) }
+                    _ => change!("Ignored", phase, request, action)
+                  }
+                }
+                _ => change!("Ignored", phase, request, action)
+              }
+            }
+          }
+        } else { Nil }
+      }
+    }
+  }
+}

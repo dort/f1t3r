@@ -46,7 +46,12 @@ def main():
     from f1r3fly.util import create_deploy_data
 
     request = json.load(sys.stdin)
-    if request.get("staged"):
+    if request.get("role"):
+        from .bound import Call, install as bound_install
+        event = None if request["event"] is None else Call(**request["event"])
+        term = (bound_install(request["run"], request["keys"]) if event is None
+                else event.term(request["run"], request["uri"]))
+    elif request.get("staged"):
         from .staged import Command, term as staged_term
         event = None if request["event"] is None else Command(**request["event"])
         term = staged_term(request["run"], event)
@@ -59,6 +64,15 @@ def main():
     validator = validators[str(queue)]
     first, second, first_pub, second_pub = key_pair()
     private, signer = (second, second_pub) if request["foreign"] else (first, first_pub)
+    if request.get("role"):
+        role = request["role"]
+        if role == "owner":
+            private = Path("/fixture/owner.key").read_text().strip()
+            signer = PrivateKey.from_hex(private).get_public_key().to_hex()
+        elif role == "helper":
+            private, signer = second, second_pub
+        if signer != request["keys"][role]:
+            raise ValueError("fixture signer mismatch")
     started = time.monotonic()
     with records.connect(QUEUES[queue]) as client:
         price, limit = client.resolve_deploy_phlo(None, 1_000_000)

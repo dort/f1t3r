@@ -94,7 +94,7 @@ def send(log, action_id, receipt):
                  "event": receipt["event"], "route": receipt["route"], "text": receipt["answer"]})
 
 
-def verify_provider(directory, run, request_id):
+def provider_response(directory, run, request_id):
     provider = read(directory / "provider.jsonl")
     if len(provider) != 1:
         raise ValueError(f"expected one provider receipt, found {len(provider)}")
@@ -104,7 +104,11 @@ def verify_provider(directory, run, request_id):
             or p["status"] != 200
             or json.loads(base64.b64decode(p["body"], validate=True)) != request_body(run)):
         raise ValueError("provider receipt does not match the request and answer")
-    return answer_text(json.loads(base64.b64decode(p["response_body"], validate=True)), run)
+    return json.loads(base64.b64decode(p["response_body"], validate=True))
+
+
+def verify_provider(directory, run, request_id):
+    return answer_text(provider_response(directory, run, request_id), run)
 
 
 def verify_inbox(directory, run, action_id):

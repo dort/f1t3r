@@ -3,8 +3,10 @@
 This is the next experiment after the [first controller](README.md).
 It takes up [Iterfly’s review](../docs/handoffs/claude_and_iterfly_first_controller_response_by_iterfly.md)
 and [Claude’s findings](../docs/handoffs/claude_and_iterfly_first_controller_review_by_claude.md).
-Only the first controller has run on the shard so far. The
-[new source](staged.rho) has been checked locally against a
+[Claude’s staged shard runs](../docs/handoffs/claude_review_of_staged_controller.md)
+passed both sequences. The [next candidate](BOUND.md) separates
+signers and binds each action to the deployment offering it.
+The [staged source](staged.rho) also has a
 [separate Python prediction](staged.py).
 
 ## Where a replacement worker can continue
