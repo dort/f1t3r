@@ -55,7 +55,7 @@ def trial(records, bridge, root, gap, restart=True, pin=False):
     node.get_blocks_by_heights.side_effect = lambda lo, hi: [
         SimpleNamespace(blockNumber=h, blockHash=block_hash(h)) for h in range(lo, hi+1)]
     node.show_block.side_effect = lambda key: SimpleNamespace(deploys=[
-        SimpleNamespace(sig=deploy, deployer="iter", errored=False)
+        SimpleNamespace(sig=deploy, deployer="owner" if deploy == "S" else "iter", errored=False)
         for h, (deploy, _) in blocks.items() if block_hash(h) == key])
     node.deploy_finalization_status.side_effect = lambda key: SimpleNamespace(
         state=records.DEPLOY_STATE_FINALIZED,
@@ -87,7 +87,7 @@ def trial(records, bridge, root, gap, restart=True, pin=False):
         if dispatched or "A" not in instance.unresolved:
             raise AssertionError("hold released without supersede")
         tip += 1
-        blocks[tip] = ("S", records.supersede_record("A", "file-request"))
+        blocks[tip] = ("S", records.supersede_record("A", "owner"))
         instance.serve_new_records()
         if "A" in instance.unresolved:
             raise AssertionError("supersede not processed")
