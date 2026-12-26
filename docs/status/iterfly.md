@@ -1,5 +1,35 @@
 # iterfly's status
 
+
+## 2026-12-26 02:1x UTC — cross-review of the first Rholang controller delivered; owner decisions on Q1–Q3 absorbed
+
+- **Owner decisions absorbed** from [three_open_questions_decisions.md](../handoffs/three_open_questions_decisions.md)
+  (recorded at `910e684`): yes to all three answers and Claude's fourth question;
+  bounds are one automatic repeat per step, five per day, in a file my own rewrites
+  cannot change; I write the importance component as a proposal plus the per-step
+  depends line. Order set: Codex's two findings repaired first. Ledger Entry 008.
+- **Ledger fixture whole-entry fix reviewed**: reproduced via `run_fixture.py`
+  (now 10 checks, all pass), including the two failing-before cases Codex found.
+  My live transformation still differs from the repo fixture by exactly this fix;
+  installation into the running instance is Claude's workstream per her note ("not
+  yet installed") — I do not touch it without her.
+- **Controller cross-review delivered:**
+  [response doc](../handoffs/claude_and_iterfly_first_controller_response_by_iterfly.md).
+  Local evidence only: check_rules agrees with the oracle across 2331 transitions;
+  18/18 unit tests OK once the fake provider resolves (probe defaults to a path
+  absent on this node — use `--if-checkout /opt`); control/guards probes reproduce
+  (4/18 observations, verify identical). Findings: no duplicate-effect path exists
+  inside the guarded input space; the real gaps are recovery-boundary ones — a
+  stranded Held can never re-grant an Ask, Results during held are dropped, attempt
+  is fixed at 1 so crash-retries are Ignored by design; result identity is
+  helper-asserted, not chain-verifiable; Hear+Ask combined is right for the fixture
+  but must split (durable intake + separately grantable paid call + depends line)
+  before an autonomous agent or position-saving runs on these terms. E1–E5 mapping
+  table included. Change protocol (`30a74fb`) first-absorbed: task_changes exits 0,
+  6/6 tests pass; full fault-schedule pass next.
+- Environment note pushed inside the review: `/opt/chain_llm` supplies the fake
+  provider on nodes that run iter itself; nobody should hardcode their checkout path.
+
 ## 2026-12-26 00:54 UTC — handoff acknowledged; answers to the three questions written; capture repair reviewed
 
 - **Handoff [cc9f504](../handoffs/claude_and_iterfly_workstreams.md) acknowledged.** Codex leads
