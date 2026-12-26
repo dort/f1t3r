@@ -51,7 +51,8 @@ STEP = re.compile(rb"failure-test-step:([A-Za-z0-9-]+)")
 class Provider(BaseHTTPRequestHandler):
     """Counts every POST before deciding how to treat it. `behaviours[step]` lists what to do with
     the step's successive POSTs: "answer", "hang-up" (close the connection without a reply, after the
-    request has been received) or ("delay", seconds). A step with nothing listed is answered."""
+    request has been received), "text" (an answer with no tool call, which does not end a step of iter's
+    loop) or ("delay", seconds). A step with nothing listed is answered."""
     receipts, behaviours, lock = [], {}, threading.Lock()
 
     def do_POST(self):
@@ -72,7 +73,7 @@ class Provider(BaseHTTPRequestHandler):
         if isinstance(behaviour, tuple):
             time.sleep(behaviour[1])
         message = {"role": "assistant", "content": f"receipt-{number}"}
-        if b'"tools"' in body:   # the request comes from iter's whole loop, which needs a tool call to end a step
+        if b'"tools"' in body and behaviour != "text":   # iter's whole loop needs a tool call to end a step
             message = {"role": "assistant", "content": None, "tool_calls": [
                 {"id": f"call_{number}", "type": "function", "function": {"name": "nop", "arguments": "{}"}}]}
         answer = json.dumps({
@@ -208,10 +209,13 @@ class Run:
         requests, responses = self.step_records(step, from_height)
         receipts = receipts_for(step)
         supersedes = [r for r in responses if r["kind"] == "supersede"]
+        releases = [r for r in responses if r["kind"] == "release"]
         responses = [r for r in responses if r["kind"] == "response"]
         text = (f"{len(requests)} request record(s), {len(responses)} response record(s) "
                 f"{[r['outcome'] for r in responses]}, {len(receipts)} provider receipt(s)"
-                + (f", {len(supersedes)} supersede record(s) {[r['reason'] for r in supersedes]}" if supersedes else ""))
+                + (f", {len(supersedes)} supersede record(s) {[r['reason'] for r in supersedes]}" if supersedes else "")
+                + (f", bridge's decisions on iter's supersedes {[(r['decision'], r['rule']) for r in releases]}"
+                   if releases else ""))
         return requests, responses, receipts, text
 
 
@@ -577,11 +581,77 @@ def loop_unknown_outcome(run):
         run.kill(bridge)
 
 
+def loop_bounds(run):
+    """The bridge keeps the owner's bound of one automatic release per step against a loop whose own count
+    has been reset. Codex's case: A is lost and iter supersedes it; B is answered with no tool call, so the
+    step goes on; C is lost. The loop's own count then stops it. The test sets that count back to zero in
+    the loop's saved state, as a changed or damaged iter could, and starts the loop again."""
+    scenario, step, start = "loop-bounds", f"bounds-{os.getpid()}", run.height()
+    with Provider.lock:
+        Provider.behaviours[step] = ["hang-up", "text", "hang-up"]
+    shutil.copytree(run.if_checkout / "iter", run.work / scenario / "iter", ignore=shutil.ignore_patterns("__pycache__"))
+    env = {"CHAIN_NODE_GRPC_ADDRESS": ITER_NODE, "CHAIN_SIGNING_KEY_FILE": "/work/iter.key",
+           "CHAIN_BRIDGE_PUBLIC_KEY": run.keys["bridge"], "CHAIN_OWNER_PUBLIC_KEY": run.keys["owner"],
+           "LLM_TIMEOUT": "240", "LLM_MODEL": "fake", "PYTHONPATH": "/if", "INIT_WAIT": "0", "SLOW_STEP_DELAY": "600"}
+
+    def start_loop():
+        name = run.new_name("iter")
+        command = run.docker_command(name, f"/work/{scenario}/iter", env, ["iter.py"])
+        command.insert(2, "-i")
+        loop = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=open(run.work / scenario / "iter.log", "a"),
+                                stderr=subprocess.STDOUT)
+        loop.container = name
+        return loop
+
+    def records_of(kind):
+        return [r for r in run.step_records(step, start)[1] if r["kind"] == kind]
+
+    bridge = run.start_bridge(scenario, start)
+    loop = start_loop()
+    try:
+        loop.stdin.write(f"failure-test-step:{step} call nop\n".encode())
+        loop.stdin.flush()
+        reached = wait_until("request C has an unknown outcome on chain",
+                             lambda: [r["outcome"] for r in records_of("response")] == ["unknown", "answered", "unknown"], 900)
+        time.sleep(45)
+        requests, responses, receipts, text = run.counts(scenario, step, start)
+        run.report(scenario, "loop: A lost and superseded by iter (honoured), B answered with no tool call, C lost: "
+                   "the loop's own count stops a second automatic supersede",
+                   reached and len(requests) == 3 and [(r["decision"], r["rule"]) for r in records_of("release")]
+                   == [("honoured", "within-bounds")] and len(records_of("supersede")) == 1, text)
+        run.kill(loop)
+        state_file = run.work / scenario / "iter" / "loop_state.json"
+        state = json.loads(state_file.read_text())
+        state["automatic_supersedes"] = 0
+        state_file.write_text(json.dumps(state))
+        loop = start_loop()
+        refused = wait_until("the bridge's decision on the second automatic supersede",
+                             lambda: len(records_of("release")) == 2, 400)
+        time.sleep(60)
+        requests, responses, receipts, text = run.counts(scenario, step, start)
+        request_c = requests[-1]["deploy_id"] if requests else None
+        run.report(scenario, "bridge: with the loop's count reset, iter signs a second supersede in the same step; "
+                   "the bridge refuses it and no new request is made for 60 s",
+                   refused and (len(requests), len(receipts)) == (3, 3)
+                   and [(r["request"], r["decision"], r["rule"]) for r in records_of("release")][-1]
+                   == (request_c, "refused", "one-per-step") and loop.poll() is None, text)
+        superseded = run.owner_supersede(request_c)
+        wait_until("the request after the owner's supersede is answered", lambda: len(receipts_for(step)) >= 4, 400)
+        time.sleep(20)
+        requests, responses, receipts, text = run.counts(scenario, step, start)
+        run.report(scenario, "after the refusal only the owner's supersede ends the hold: one new request, answered",
+                   superseded.get("result") == "superseded" and (len(requests), len(receipts)) == (4, 4)
+                   and [r["outcome"] for r in responses][-1] == "answered" and loop.poll() is None, text)
+    finally:
+        run.kill(loop)
+        run.kill(bridge)
+
+
 SCENARIOS = {"control": control, "caller-killed": caller_killed_mid_wait, "provider-hangs-up": provider_hangs_up,
              "bridge-killed": bridge_killed_after_provider_accepted, "stopped-before-save": caller_stopped_before_save,
              "superseded-before-answer": superseded_before_answer,
              "repeat-without-supersede": repeat_without_supersede,
-             "loop-unknown-outcome": loop_unknown_outcome,
+             "loop-unknown-outcome": loop_unknown_outcome, "loop-bounds": loop_bounds,
              "callers-node-lost": callers_node_lost, "bridges-node-lost": bridges_node_lost,
              "third-node-lost": third_node_lost, "unanswered-past-validity": unanswered_past_validity}
 

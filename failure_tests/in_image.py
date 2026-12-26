@@ -87,6 +87,9 @@ def list_records(arguments):
         elif signer in signers and record.get("kind") == "supersede":
             out.append({"kind": "supersede", "deploy_id": deploy_id, "request": record["request"],
                         "reason": record["reason"], "signer": signers[signer]})
+        elif signer == bridge_public and record.get("kind") == "release":
+            out.append({"kind": "release", "deploy_id": deploy_id, "request": record["request"],
+                        "supersede": record["supersede"], "decision": record["decision"], "rule": record["rule"]})
         elif signer == bridge_public and record.get("kind") == "response":
             out.append({"kind": "response", "deploy_id": deploy_id, "request": record["request"],
                         "outcome": record["outcome"],
