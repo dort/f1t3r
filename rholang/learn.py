@@ -8,12 +8,16 @@ from .gslt import Call
 CASES = json.loads(Path(__file__).with_name("ledger_cases.json").read_text())
 TARGETS = ("Open", "Attention")
 MODES = ("Keep", "Augment", "Replace")
+NAMES = "derive, valid, checkRows, selectRows, localRule"
+
+
+def contracts():
+    body = Path(__file__).with_suffix(".rho").read_text()
+    return body.replace("PROTECTED_CASES", json.dumps(CASES))
 
 
 def install(run, keys):
-    body = Path(__file__).with_suffix(".rho").read_text()
-    return gslt.kernel(run, keys, "derive, valid, checkRows, selectRows, localRule",
-                       body.replace("PROTECTED_CASES", json.dumps(CASES)))
+    return gslt.kernel(run, keys, NAMES, contracts())
 
 
 def program(active):

@@ -175,8 +175,9 @@ def check_mork(executable, program):
         require(actual == expected, f"MORK disagreement: {actual ^ expected}")
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(protocol="learn"):
+    parser = argparse.ArgumentParser(description=__doc__ if protocol == "learn" else
+                                     "Recover each MM2 learning step in a fresh worker.")
     parser.add_argument("directory", type=Path)
     parser.add_argument("--choice", choices=learn.MODES)
     parser.add_argument("--if-checkout", type=Path, default=os.getenv("F1T3R_IF_CHECKOUT", ROOT.parent / "if"))
@@ -187,7 +188,7 @@ def main():
     if args.verify:
         if args.shard or args.choice:
             parser.error("verify uses the saved run")
-        require(helpers.read(args.directory / "trace.jsonl")[0]["protocol"] == "learn", "wrong trace")
+        require(helpers.read(args.directory / "trace.jsonl")[0]["protocol"] == protocol, "wrong trace")
         result = gslt_probe.verify(args.directory)
         if args.mork:
             for lesson in result["lessons"]:
@@ -198,7 +199,7 @@ def main():
             parser.error("supply an explicit test-owner decision with --choice")
         check = (lambda program: check_mork(args.mork, program)) if args.mork else None
         result = gslt_probe.drive(args.directory, args.choice, args.if_checkout, args.shard,
-                                  protocol="learn", check_program=check)
+                                  protocol=protocol, check_program=check)
     if args.mork:
         result["mork_matches"] = sum(len(lesson["drafts"]) for lesson in result["lessons"])
     if not args.verify:

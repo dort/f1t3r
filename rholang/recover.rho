@@ -1,0 +1,63 @@
+  // One private cell holds the rules, the current lesson and the task history.
+  // A witness key comes from checkRows, never from the learner.
+  contract govern(@actor, @signal, @identity, @facts, @active, @progress, out) = {
+    match [actor, signal, facts.nth(1)] {
+      ["agent", ["Inspect"], ["Turn", ["Rest"]]] => {
+        new target in {
+          match active {
+            [] => target!("Open")
+            [_] => target!("Attention")
+            [_, _] => target!("Complete")
+          } |
+          for (@goal <- target) {
+            out!("Observed", facts, active, progress, ["Quiet"], [identity, goal, SEED_ROW])
+          }
+        }
+      }
+      _ => {
+        new context in {
+          match progress {
+            ["Learning", rows] => context!([], rows, "")
+            ["Practice", goal] => context!([], {}, goal)
+            _ => context!(progress, {}, "")
+          } |
+          for (@pending, @rows, @practice <- context) {
+            if (practice != "" and signal.nth(0) == "Propose") {
+              out!("Ignored", facts, active, progress, ["Quiet"], [])
+            } else {
+              new result in {
+                admit!(actor, signal, identity, facts, active, pending, *result) |
+                for (@kind, @after, @chosen, @waiting, @effect, @report <- result) {
+                  new next in {
+                    match [kind, report] {
+                      ["Revise", ["Witness", key, status, due, want, _]] => {
+                        next!(["Learning", rows.set(key, [status, due, want])])
+                      }
+                      ["Adopted", _] => next!(["Practice", pending.nth(1)])
+                      ["Retired", _] => next!(waiting)
+                      ["Reviewed", _] => next!(waiting)
+                      ["Note", _] => {
+                        if (practice != "" and after.nth(3).nth(1).nth(1).nth(1) == practice) {
+                          next!([])
+                        } else { next!(progress) }
+                      }
+                      _ => {
+                        match progress {
+                          ["Learning", _] => next!(progress)
+                          ["Practice", _] => next!(progress)
+                          _ => next!(waiting)
+                        }
+                      }
+                    } |
+                    for (@following <- next) {
+                      out!(kind, after, chosen, following, effect, report)
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  } |

@@ -36,18 +36,12 @@ def observed(observer, deploy_id, block_hash, signer, validator, decode):
     return decode(data.par[0])
 
 
-def main():
-    # Same image, public development keys and pinned Python client as failure_tests.
-    sys.path.insert(0, "/tests")
-    from in_image import key_pair
-    from chain_llm import records
-    from f1r3fly.crypto import PrivateKey
-    from f1r3fly.par import par_value
-    from f1r3fly.util import create_deploy_data
-
-    request = json.load(sys.stdin)
+def render(request):
+    """Reconstruct the submitted term and compare before any node operation."""
     if request.get("role"):
-        if request.get("learn"):
+        if request.get("recover"):
+            from .recover import Call, install as bound_install
+        elif request.get("learn"):
             from .learn import Call, install as bound_install
         elif request.get("gslt"):
             from .gslt import Call, install as bound_install
@@ -67,6 +61,23 @@ def main():
     else:
         event = None if request["event"] is None else Event(**request["event"])
         term = source(request["run"], event)
+    expected = request.get("expected_term")
+    if expected is not None and digest(term) != expected:
+        raise ValueError(f"term mismatch before submission: expected {expected}, rendered {digest(term)}")
+    return term
+
+
+def main():
+    # Same image, public development keys and pinned Python client as failure_tests.
+    sys.path.insert(0, "/tests")
+    from in_image import key_pair
+    from chain_llm import records
+    from f1r3fly.crypto import PrivateKey
+    from f1r3fly.par import par_value
+    from f1r3fly.util import create_deploy_data
+
+    request = json.load(sys.stdin)
+    term = render(request)
     queue = request["queue"]
     env = Path("/upstream/.env").read_text()
     validators = dict(re.findall(r"^VALIDATOR([123])_PUBLIC_KEY=(\S+)$", env, re.MULTILINE))

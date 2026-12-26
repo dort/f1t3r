@@ -68,11 +68,16 @@ def exercise(submit, choice):
 
 
 def execute(directory, header, submit=None, saved=None, *, check_program=None):
-    require(header["protocol"] in ("gslt", "learn") and header["choice"] in CHOICES, "wrong protocol")
+    require(header["protocol"] in ("gslt", "learn", "recover") and header["choice"] in CHOICES, "wrong protocol")
     kernel, scenario = gslt, exercise
+    options = dict(check_program=check_program) if check_program else {}
     if header["protocol"] == "learn":
         from . import learn as kernel
         from .learn_probe import exercise as scenario
+    elif header["protocol"] == "recover":
+        from . import recover as kernel
+        from .recover_probe import exercise as scenario
+        options["replay"] = saved is not None
     mode, run, keys = header["mode"], header["run"], header["keys"]
     if mode == "reference":
         require(keys == LOCAL_KEYS and submit is None, "unexpected reference signer")
@@ -90,7 +95,7 @@ def execute(directory, header, submit=None, saved=None, *, check_program=None):
             require(row is not None and row["signal"] == signal, "unexpected or missing signal")
             deploy = row["deploy"]
         elif submit:
-            row = submit(actor, call, trace.queue, uri)
+            row = submit(actor, call, trace.queue, uri, digest(source))
             deploy = row["deploy"]
         else:
             deploy = f"local-{len(trace.seen)+1}"
@@ -119,7 +124,6 @@ def execute(directory, header, submit=None, saved=None, *, check_program=None):
         trace.accept_observation(row, source, expected, kind, actor != "owner", action_scope=scope)
         return row["receipt"], deploy
 
-    options = dict(check_program=check_program) if check_program else {}
     result = scenario(issue, header["choice"], **options)
     if saved is not None:
         require(next(saved, None) is None, "extra observation")
@@ -141,9 +145,10 @@ def drive(directory, choice, checkout=None, shard=False, *, protocol="gslt", che
             keys = dict(agent=public["iter"], helper=public["bridge"], owner=public["owner"])
             transport = TestShard(checkout)
 
-            def submit(role, command, queue, uri):
+            def submit(role, command, queue, uri, expected_term):
                 return transport.submit(run, command, False, queue, role=role, keys=keys, uri=uri,
-                                        fixture=Path(work), gslt=protocol == "gslt", learn=protocol == "learn")
+                                        fixture=Path(work), gslt=protocol == "gslt", learn=protocol == "learn",
+                                        recover=protocol == "recover", expected_term=expected_term)
         header = dict(protocol=protocol, mode="shard" if shard else "reference",
                       run=run, keys=keys, choice=choice)
         helpers.append(directory / "trace.jsonl", header)
