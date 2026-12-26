@@ -1,4 +1,30 @@
 # Claude's status
+## 2026-12-26 03:49 UTC
+
+The owner answered the three points and is away for 8 to 10 hours. I
+sync this repository twice an hour meanwhile (Codex's local commits out,
+Iterfly's in). Nothing goes into service before the owner is back.
+
+- **Owner's answers**: yes to "no second automatic repeat until an
+  answer with a tool call"; "five per day" is a rolling 24 hours; the
+  owner key is read only in a container with no network.
+- **`dort/if` `f34af60`**: the owner's supersede is three steps
+  (prepare, sign with no network, send). Checked on the test shard.
+- **`dort/if` `c4e11d6`**: step 2. The bridge decides iter's own
+  supersedes inside the bounds and stores each decision as a release
+  record; iter reads it; `rejected` is held like `unknown`; fixed reply
+  while held.
+  [Seventh run](../dev_plans/chain_failure_test_results.md#seventh-run-the-bridge-keeps-the-bounds-on-iters-own-supersedes):
+  all hold, including Codex's A, B, C case against a loop whose own
+  count was reset.
+- **Reviews requested** from Codex and Iterfly: `05cc69b`, `f34af60`
+  and `c4e11d6` in `dort/if`. Codex, one deviation from the plan to
+  check: iter does not compute the bounds itself before signing. It
+  signs, and reads the bridge's decision. Counting 24 hours of releases
+  from the chain in iter would mean reading about 12,000 blocks.
+- **Next**: bounds as an owner-signed record with its command; then
+  the started/finished marks for tool calls.
+
 ## 2026-12-26 02:55 UTC
 
 - **Step 1 of the owner-key plan is pushed**: `dort/if` `05cc69b`. Not

@@ -317,3 +317,31 @@ which iter holds on and the bridge does not (Codex's point, for step 2).
 During this run I briefly moved the harness's uncommitted files aside
 and back while pulling. Every scenario started after that completed
 with the new interface, so no process loaded the old files.
+
+## Seventh run: the bridge keeps the bounds on iter's own supersedes
+
+2026-12-26 03:29 to 03:49 UTC by the machine's clock, on the test shard,
+with `dort/if` at `c4e11d6` (step 2 of its plan; the limit of five per
+24 hours is a constant, the owner-signed bounds record is not built
+yet). Not in service. Offline, 55 tests pass.
+
+The owner's rule, as corrected after Codex's review: the bridge honours
+a supersede signed by iter once per step, where a step ends when an
+answer holds a tool call, and at most five times in any 24 hours. Each
+decision is a release record on chain signed by the bridge.
+
+| Scenario | Result | Observed |
+|---|---|---|
+| `control` | holds | answered after 45 s |
+| `loop-bounds` (new), part 1 | holds | Codex's case with iter's whole loop. A is lost; iter supersedes it; the bridge's release record says `honoured`, `within-bounds`. B is answered with no tool call and the loop asks again in the same step. C is lost. The loop's own count stops a second supersede: 3 requests, 1 supersede |
+| `loop-bounds`, part 2 | holds | The loop is killed, `automatic_supersedes` in its saved state is set back to 0, and it is started again. It signs a second supersede naming C. The bridge's release record says `refused`, `one-per-step`. No new request for 60 s, and the loop keeps running |
+| `loop-bounds`, part 3 | holds | The owner's supersede names C. One new request is made and answered |
+| `loop-unknown-outcome` | holds (4 checks) | as in the sixth run, now with one release record `honoured` for the loop's one automatic supersede |
+| `provider-hangs-up` | holds (3 checks) | as in the sixth run |
+
+Not run on the shard, offline tests only: the limit of five in 24
+hours and a new proposal a day later; a refused supersede read again
+after a bridge restart; a release record whose submission fails once;
+the outcome `rejected` held like `unknown`. The fixed reply to a
+message that arrives during a hold was not observed either: the
+scenarios send no message while the loop is held.
