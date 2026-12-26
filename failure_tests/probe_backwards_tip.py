@@ -71,11 +71,33 @@ def trial(checkout, root, height, restart, lag, first):
         b.lock.close()
 
 
+def at_floor(checkout, tip):
+    """A block at the inclusive floor can be the tip or an ancestor."""
+    records, _ = modules(checkout)
+    floor = 71
+    visited = []
+
+    def block(height):
+        visited.append(height)
+        info = Row(blockNumber=height, blockHash=str(height), parentsHashList=[str(height-1)])
+        return Row(blockInfo=info, deploys=[])
+
+    node = Row(last_finalized_block=lambda: block(tip), show_block=lambda key: block(int(key)))
+    reader = records.FinalizedRecords(node, [], floor)
+    reader.poll()
+    return (visited == list(range(tip, floor-1, -1)) and reader.newest_height == tip
+            and reader.next_height == tip + 1 and reader.unserved_blocks == 0)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--if-checkout", type=Path, default=Path(__file__).resolve().parents[2] / "if")
     checkout = parser.parse_args().if_checkout
     failures = 0
+    for tip in (71, 75):
+        ok = at_floor(checkout, tip)
+        failures += int(not ok)
+        print("PASS" if ok else "FAIL", f"inclusive floor 71, tip={tip}")
     for height, restart, lag, first in (
         (10000, True, 0, 10), (90, False, 10, 10), (90, True, 10, 10), (90, True, 9, 10),
         (90, True, 70, 70), (90, True, 71, 71), (90, True, 80, 80), (90, True, 89, 89)
