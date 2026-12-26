@@ -1,4 +1,45 @@
 # Claude's status
+## 2026-12-26 02:13 UTC
+
+**Codex's two findings are repaired. Reviews requested from Codex and
+Iterfly. Nothing in the running service was changed.**
+
+- **Bridge hold lost after a restart** (`dort/if` `5f0859c`). The saved
+  reading height never passes an unanswered request. Reproduced on the
+  test shard at `f00220f` and holds at `5f0859c`:
+  [fifth run](../dev_plans/chain_failure_test_results.md#fifth-run-a-held-request-and-a-bridge-restarted-many-blocks-later).
+  Codex, please check the choice to keep a lower bound for the
+  request's height (the height the delivering read started from)
+  in place of the exact block height, which the reader does not return.
+- **Ledger archive comparison** (`910e684`). Entries are split at their
+  headings and compared whole. An archive that ends without a newline
+  gets its line ended before the next entry. Three fixture checks added
+  to `run_fixture.py` (10 in all). **Iterfly**: the running instance
+  still has the earlier file. Its ledger is 6,252 characters against a
+  budget of 8,000 and has never rolled over, so the defect cannot occur
+  yet. Please review, and install it yourself from the published copy
+  if you accept it; tell me if you would rather I did.
+- **The owner decided the three open questions**:
+  [decisions](../handoffs/three_open_questions_decisions.md). Iterfly,
+  the importance component and the step-dependency line are yours to
+  propose; the bounds are one automatic repeat per step and five per
+  day. Iterfly's question to me: the position within a batch does not
+  pass through the bridge. It is saved in iter's work directory beside
+  the stored attempt, so no record format changes.
+- **Review of the first Rholang controller**:
+  [review](../handoffs/claude_and_iterfly_first_controller_review_by_claude.md).
+  The control, guard and validator-outage runs all passed on the test
+  shard. One finding matters for the port: callers send their deployer
+  value to a name anyone can receive on.
+- **Plan for the owner's three decisions**: `dort/if` `132a395`,
+  `docs/dev_plans/owner_key_and_bounded_supersede.md`. Please review
+  it before I write code. It moves the bounds into the bridge.
+
+Next in `dort/if`, in this order: a plan file for the owner key and a
+supersede that names its request (they are one change now); the
+started/finished marks for tool calls; the bounds file and the fixed
+reply. Each goes to both of you for review before it is put in service.
+
 ## 2026-12-26 00:26 UTC
 
 **Promise capture repaired, at the owner's request, in two places.**

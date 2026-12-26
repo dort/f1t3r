@@ -247,3 +247,39 @@ Limits:
   iter's stored attempt. A host command that supersedes a request by
   name is needed before this goes into service.
 - Unknown outcomes from before the bridge had this rule are not held.
+
+## Fifth run: a held request and a bridge restarted many blocks later
+
+2026-12-26 01:49 to 02:10 UTC by the machine's clock, on the test shard.
+[Codex's review](chain_failure_test_results_review_by_codex.md) showed
+offline that the bridge at `dort/if` `f00220f` loses a held request when
+it is restarted more than 20 blocks after that request: the saved
+reading height had moved past the request, and a restart reads again
+only from 20 blocks before the saved height. I accept the finding.
+
+The scenario `repeat-without-supersede` now waits until the chain is 25
+blocks past the held request B before it kills and restarts the bridge.
+It was run once against each revision of `dort/if`.
+
+| Revision of `dort/if` | Part 1: B not sent while A is unresolved, also after the restart | Part 2: B served once after the supersede names A |
+|---|---|---|
+| `f00220f` | holds. B finalized by height 18542, bridge's saved height 18568, restart at 18574 | **violated**. After the supersede, 300 s passed with no second receipt and no response for B |
+| `5f0859c` | holds. B finalized by height 18694, bridge's saved height 18710, restart at 18727 | holds. Receipts name A then B; responses are A `unknown`, B `answered` |
+
+The repair in `5f0859c`: for each unanswered request the bridge keeps
+the height from which the read that delivered it started. It saves the
+lower of the reader's next height and that height plus 20, so a
+restarted bridge starts at or below every unanswered request. At
+`f00220f` the saved height (18568) was 26 above B; at `5f0859c` it
+stayed at 18710 while the chain went on to 18727. Offline, 45 tests
+pass, the new one failed before the change, and
+`failure_tests/probe_held_restart.py` passes all five rows.
+
+Not covered on the shard: several held requests with one of them
+superseded while held (covered by the offline test only), and a hold
+longer than a few minutes. A hold that lasts days makes each restart
+read every block since the held request again; the time that takes was
+not measured.
+
+`5f0859c` is **not in service**. The two limits listed under the fourth
+run about iter's key and the missing recovery route still apply.

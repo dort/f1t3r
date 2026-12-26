@@ -383,7 +383,12 @@ def repeat_without_supersede(run):
     stored.unlink()                                   # what a loop that ignores the rule would do
     second = run.start_call(scenario, step, 600)
     appeared = wait_until("request B is finalized", lambda: len(run.step_records(step, start)[0]) == 2, 240)
-    time.sleep(45)                                    # window in which the bridge would send B
+    # The bridge reads again from 20 blocks before its saved height after a restart. The restart is made
+    # only when B lies further back than that, so that the bridge serves B later only if its saved height
+    # did not pass B. The wait is also the window in which the bridge would send B.
+    held_at = run.height()
+    crossed = wait_until("the chain is 25 blocks past request B", lambda: run.height() >= held_at + 25, 600, 10)
+    saved_height = int((run.work / scenario / "bridge-state" / "next_height").read_text())
     run.kill(bridge)
     bridge = run.start_bridge(scenario, start)        # the hold must survive a restart of the bridge
     time.sleep(45)
@@ -391,9 +396,10 @@ def repeat_without_supersede(run):
     later = [r["deploy_id"] for r in requests if r["deploy_id"] != request_a]
     run.report(scenario, "bridge: a later request made without a supersede record is not sent to the provider "
                "and gets no response, also after the bridge is restarted",
-               appeared and len(later) == 1 and [r["request_deploy_id"] for r in receipts] == [request_a]
+               appeared and crossed and len(later) == 1 and [r["request_deploy_id"] for r in receipts] == [request_a]
                and [r["request"] for r in responses] == [request_a],
-               f"{text}; A = {request_a[:16]}, later request(s) {[r[:16] for r in later]}, receipts name "
+               f"{text}; A = {request_a[:16]}, later request(s) {[r[:16] for r in later]}; restart at height "
+               f"{run.height()}, B finalized by {held_at}, bridge's saved height {saved_height}; receipts name "
                f"{[str(r['request_deploy_id'])[:16] for r in receipts]}")
     run.kill(second)
     stored.write_bytes(kept)                          # the supersede command names the stored attempt: A again
