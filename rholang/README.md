@@ -1,5 +1,15 @@
 # First Rholang controller
 
+[Claude’s three shard runs](../docs/handoffs/claude_and_iterfly_first_controller_review_by_claude.md#shard-results)
+cover this fixture. The [next experiment](STAGED.md) separates intake,
+offers and dispatch and adds read-only recovery from a recorded prefix.
+
+**Use only the isolated test shard and public development signers.**
+A competing receiver on this first fixture’s public entry name could
+obtain the caller’s deployer value. The same-signer and different-signer
+checks observed on the shard do not rule that out. Sequential receipts
+also leave conflicting proposals in simultaneous blocks untested.
+
 One new installation serves one synthetic message. The [controller](controller.rho)
 stores its state on a private name. The [protocol](protocol.py) supplies the
 install and call terms, plus a separate Python prediction for each receipt.
@@ -56,9 +66,9 @@ See the [review request](../docs/handoffs/claude_and_iterfly_first_controller.md
 
 The demo uses the Python standard library and the sibling `dort/if`
 checkout for its [fake provider](https://github.com/dort/if/blob/f00220f/chain_llm/fake_provider.py).
-Use `--if-checkout PATH` for a different location. For the test suite,
-set `F1T3R_IF_CHECKOUT` if necessary. Nine integration tests skip when
-the fake provider is absent.
+Both probes and the suite read `F1T3R_IF_CHECKOUT`. The probe option
+`--if-checkout PATH` overrides it. Integration tests skip when the
+fake provider is absent.
 
 ```sh
 work=$(mktemp -d)

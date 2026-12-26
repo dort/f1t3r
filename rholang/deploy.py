@@ -46,8 +46,13 @@ def main():
     from f1r3fly.util import create_deploy_data
 
     request = json.load(sys.stdin)
-    event = None if request["event"] is None else Event(**request["event"])
-    term = source(request["run"], event)
+    if request.get("staged"):
+        from .staged import Command, term as staged_term
+        event = None if request["event"] is None else Command(**request["event"])
+        term = staged_term(request["run"], event)
+    else:
+        event = None if request["event"] is None else Event(**request["event"])
+        term = source(request["run"], event)
     queue = request["queue"]
     env = Path("/upstream/.env").read_text()
     validators = dict(re.findall(r"^VALIDATOR([123])_PUBLIC_KEY=(\S+)$", env, re.MULTILINE))

@@ -4,6 +4,7 @@ from contextlib import nullcontext
 from dataclasses import replace
 from pathlib import Path
 import json
+import os
 import re
 import uuid
 
@@ -62,8 +63,15 @@ class Trace:
         return 3 if not self.seen else 1 + (len(self.seen) - 1) % 2
 
     def accept(self, record, event, foreign):
+        if event is None:
+            after, kind = self.state, "Installed"
+        else:
+            after, kind = (self.state, "Denied") if foreign else self.state.advance(event)
+        return self.accept_observation(record, source(self.run, event), after, kind, foreign)
+
+    def accept_observation(self, record, expected_term, after, kind, foreign=False):
         require(type(record["queue"]) is int and record["queue"] == self.queue, "wrong test queue")
-        require(record["term_sha256"] == digest(source(self.run, event)), "wrong deploy term")
+        require(record["term_sha256"] == digest(expected_term), "wrong deploy term")
         require(type(record["ms"]) is int and record["ms"] >= 0, "invalid timing")
         key = record["deploy"]
         require(key not in self.seen, "replayed deploy receipt")
@@ -80,14 +88,12 @@ class Trace:
                     and record["block"] is None and record["validator"] is None
                     and key == f"local-{len(self.seen)+1}",
                     "local run mislabeled")
-        if event is None:
+        if kind == "Installed":
             require(not self.seen and not foreign, "unexpected installation")
             self.signer = record["signer"]
-            after, kind = self.state, "Installed"
         else:
             require(self.signer and (record["signer"] != self.signer) == foreign,
                     "unexpected signer")
-            after, kind = (self.state, "Denied") if foreign else self.state.advance(event)
         check_receipt(record["receipt"], after.receipt(self.run, kind))
         if kind in ("Ask", "Run", "Noted"):
             require(kind not in self.actions, f"duplicate {kind} permission")
@@ -171,7 +177,7 @@ def verify(directory):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, help="new output directory, or existing one with --verify")
-    parser.add_argument("--if-checkout", type=Path, default=ROOT.parent / "if")
+    parser.add_argument("--if-checkout", type=Path, default=os.environ.get("F1T3R_IF_CHECKOUT", ROOT.parent / "if"))
     parser.add_argument("--guards", action="store_true", help="exercise duplicate, stale and held cases")
     parser.add_argument("--shard", action="store_true", help="use installed if-iter image and test shard")
     parser.add_argument("--loss", action="store_true", help="stop and restore test.validator3 during the run")

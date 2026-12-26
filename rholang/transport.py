@@ -43,7 +43,7 @@ class TestShard:
     def __init__(self, checkout):
         self.checkout = Path(checkout).resolve()
 
-    def submit(self, run, event, foreign, queue):
+    def submit(self, run, event, foreign, queue, *, staged=False):
         mounts = [(ROOT / "rholang", "/probe/rholang"),
                   (self.checkout / "chain_llm", "/if/chain_llm"),
                   (ROOT / "failure_tests", "/tests"),
@@ -57,7 +57,7 @@ class TestShard:
         command.extend(["-w", "/probe", "--entrypoint", "python", "if-iter",
                         "-B", "-m", "rholang.deploy"])
         request = {"run": run, "event": asdict(event) if event else None,
-                   "foreign": foreign, "queue": queue}
+                   "foreign": foreign, "queue": queue, "staged": staged}
         result = subprocess.run(command, input=json.dumps(request), text=True, stdout=subprocess.PIPE,
                                 timeout=370, check=True)
         return json.loads(result.stdout)

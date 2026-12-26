@@ -1,0 +1,55 @@
+// Single test signer. The deployer value is part of the name, never a message.
+// RUN_ID identifies one synthetic input, step and reply.
+new installer(`rho:system:deployerId`), installed(`rho:system:deployId`), cell in {
+  cell!("idle", "", "", "", "") |
+  installed!({"run": "RUN_ID", "kind": "Installed", "version": 1}) |
+  contract @["f1t3r.stage.RUN_ID", *installer](@envelope, reply) = {
+    for (@phase, @prompt, @text, @request, @action <- cell) {
+      new change in {
+        for (@kind, @after, @input, @answer, @askId, @sendId <- change) {
+          cell!(after, input, answer, askId, sendId) |
+          reply!({"run": "RUN_ID", "kind": kind, "phase": after,
+                  "event": "input.1", "route": "chat.1", "depends": "input.1",
+                  "version": 1, "attempt": 1, "prompt": input, "answer": answer,
+                  "request": askId, "action": sendId})
+        } |
+        match envelope {
+          ["input.1", "chat.1", "input.1", 1, 1, op, slot, body, ref] => {
+            match [phase, op, slot, body] {
+              ["idle", "Hear", "input", "ping.RUN_ID"] =>
+                change!("Received", "received", body, text, request, action)
+              ["received", "Ask", "model", ""] =>
+                change!("Ask", "model-ready", prompt, text, request, action)
+              ["model-ready", "Start", "model", ""] =>
+                if (ref != "") { change!("Started", "waiting", prompt, text, ref, action) }
+                else { change!("Ignored", phase, prompt, text, request, action) }
+              ["waiting", "Unknown", "model", ""] =>
+                if (ref == request) { change!("Held", "model-held", prompt, text, request, action) }
+                else { change!("Ignored", phase, prompt, text, request, action) }
+              ["waiting", "Send", "send.0", "pong.RUN_ID"] =>
+                if (ref == request) { change!("Run", "send-ready", prompt, body, request, action) }
+                else { change!("Ignored", phase, prompt, text, request, action) }
+              ["model-held", "Send", "send.0", "pong.RUN_ID"] =>
+                if (ref == request) { change!("Run", "send-ready", prompt, body, request, action) }
+                else { change!("Ignored", phase, prompt, text, request, action) }
+              ["send-ready", "Start", "send.0", ""] =>
+                if (ref != "") { change!("Started", "sending", prompt, text, request, ref) }
+                else { change!("Ignored", phase, prompt, text, request, action) }
+              ["sending", "Unknown", "send.0", ""] =>
+                if (ref == action) { change!("Held", "send-held", prompt, text, request, action) }
+                else { change!("Ignored", phase, prompt, text, request, action) }
+              ["sending", "Result", "send.0", "SUCCESS"] =>
+                if (ref == action) { change!("Noted", "done", prompt, text, request, action) }
+                else { change!("Ignored", phase, prompt, text, request, action) }
+              ["send-held", "Result", "send.0", "SUCCESS"] =>
+                if (ref == action) { change!("Noted", "done", prompt, text, request, action) }
+                else { change!("Ignored", phase, prompt, text, request, action) }
+              _ => change!("Ignored", phase, prompt, text, request, action)
+            }
+          }
+          _ => change!("Ignored", phase, prompt, text, request, action)
+        }
+      }
+    }
+  }
+}
