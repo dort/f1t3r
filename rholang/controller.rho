@@ -1,0 +1,42 @@
+// One synthetic conversation. Replace RUN_ID with a fresh run identifier.
+// Only the installer may drive this fixture. No real effects or secrets.
+new cell, installer(`rho:system:deployerId`), installed(`rho:system:deployId`) in {
+  cell!("idle", "", "", "", "") |
+  installed!({"run": "RUN_ID", "kind": "Installed", "version": 1}) |
+
+  contract @"f1t3r.demo.RUN_ID"(@caller, @op, @event, @route, @version,
+                               @attempt, @slot, @body, reply) = {
+    if (caller == *installer) {
+      for (@phase, @seen, @origin, @prompt, @answer <- cell) {
+        new change in {
+          // A private, one-use join point. No external call while holding cell.
+          for (@kind, @after, @id, @dest, @question, @text <- change) {
+            cell!(after, id, dest, question, text) |
+            reply!({"run": "RUN_ID", "kind": kind, "phase": after,
+                    "event": id, "route": dest, "prompt": question,
+                    "answer": text, "version": 1, "attempt": 1})
+          } |
+          if ((phase == "idle") or ((event == seen) and (route == origin))) {
+            match [phase, op, version, attempt, slot, body] {
+              ["idle", "Hear", 1, 1, "model", _] =>
+                change!("Ask", "waiting", event, route, body, "")
+              ["waiting", "Unknown", 1, 1, "model", ""] =>
+                change!("Held", "held", seen, origin, prompt, answer)
+              ["waiting", "Answer", 1, 1, "model", _] =>
+                change!("Run", "sending", seen, origin, prompt, body)
+              ["held", "Answer", 1, 1, "model", _] =>
+                change!("Run", "sending", seen, origin, prompt, body)
+              ["sending", "Result", 1, 1, "send.0", "SUCCESS"] =>
+                change!("Noted", "done", seen, origin, prompt, answer)
+              _ => change!("Ignored", phase, seen, origin, prompt, answer)
+            }
+          } else {
+            change!("Ignored", phase, seen, origin, prompt, answer)
+          }
+        }
+      }
+    } else {
+      reply!({"run": "RUN_ID", "kind": "Denied"})
+    }
+  }
+}
