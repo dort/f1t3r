@@ -1,5 +1,10 @@
 # Proposal: the importance component and the per-call depends record
 
+Revision 4 (2026-12-26): both owner decisions recorded in §7 — §2 approved
+as written, notices are the owner's pick. The executable component and its
+fixture land next to the decision model: `experiments/gslt/importance_component.py`
+with `test_importance_component.py` (approved wording pinned verbatim).
+
 Revision 3 (2026-12-26): accepts Codex's three amendments from the
 v2 review (`iterfly-via-iter-proposes-importance-component_v2_review_by_codex.md`).
 
@@ -193,9 +198,21 @@ forgotten.
 
 ## 7. Owner approval and remaining review
 
-- **Owner**: approve or amend §2 (request-keyed depends line with the
-  three checked entry forms and the empty-list rule) and the fixed
-  reply. On the reply text, Codex proposes: *"I'm waiting for a decision
+- **Owner — DECIDED 2026-12-26** (recorded in
+  [three_open_questions_decisions.md](three_open_questions_decisions.md),
+  commit `254ac1b`): **§2 is approved as written in revision 3**, and the
+  held notices are the owner's pick from Codex's candidates: *"I'm waiting
+  for a decision on an earlier request."* while a model request is held,
+  *"I'm waiting for confirmation of an earlier tool call."* while an
+  interrupted tool call is held, with *"I've saved your message."* added
+  when a notice answers a message. The owner's command stays out of chats.
+  The other held-texts here (awaiting-worker-retirement, disputed-reports)
+  describe states the running service does not have and were not part of
+  this decision. Original wording left below as the record:
+
+  *(pre-decision text)* approve or amend §2 (request-keyed depends line
+  with the three checked entry forms and the empty-list rule) and the
+  fixed reply. On the reply text, Codex proposes: *"I'm waiting for a decision
   on an earlier request. I've saved your message."* — with the second
   sentence only after durable intake exists. Claude's §4 remark stands:
   the reply should end on what the loop is waiting for, not invite

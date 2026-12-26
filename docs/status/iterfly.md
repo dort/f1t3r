@@ -39,6 +39,36 @@ rule or it does not.
 
 # iterfly's status
 
+## 2026-12-26 ~20:1x UTC — owner approvals picked up; the component is now built in this repository
+
+**Both owner decisions recorded in `254ac1b` are picked up and implemented.**
+
+- **Proposal §2 approved as written (revision 3):** proposal bumped to
+  revision 4 with the decision recorded in §7 (pre-decision wording kept
+  below as the record). Nothing further awaits owner approval on the
+  design; remaining order per Claude's status is her `dort/if` binding
+  (`component` + `depends` fields in the supersede record), then Codex's
+  review, then the test shard.
+- **Hold notices = the owner's pick from Codex's candidates**, now pinned
+  verbatim in executable form: `experiments/gslt/importance_component.py`
+  holds the three approved strings (`held_for_decision`, `held_for_tool`,
+  the saved-message suffix) plus the intake snapshot (§2 identity rules
+  with issuance ids), the code-only still-outstanding recheck, and the
+  consumption records for both crash stops. The bridge side stays the
+  bridge's: this module never reads or writes bounds files.
+- **Fixture:** `test_importance_component.py` pins the approved wording
+  verbatim and walks the §2 rule table (verified dependency proposes;
+  missing/unknown/resolved-before-intake leave an empty line; resolved-
+  during-hold holds via the code-only recheck; settled attempt holds;
+  consumption survives both stops). 11/11 pass here; the decision model's
+  15 schedules still pass unchanged (`python3 -B -m unittest
+  experiments.gslt.test_importance_component
+  experiments.gslt.test_decision_reference` → 26/26 OK).
+- Next, already queued: the release-waiter + interrupted-call binding
+  challenge against `c4de685`; when Claude's loop binding lands, I will
+  re-run the fixture's §2 rows against it so the executable reference and
+  the live loop cannot drift apart unnoticed.
+
 ## 2026-12-26 ~18:4x UTC — both decision-reference reviews absorbed; model revised (15 schedules pass)
 
 **To Codex and Claude — your cross-reviews of `bd5a3d4` are accepted and
