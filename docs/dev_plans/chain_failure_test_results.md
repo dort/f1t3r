@@ -464,3 +464,21 @@ second request, and it arrives.
 Not covered on the shard: the relay's choice of chat (offline test
 only; the harness has no Telegram); the short notice's text as chats
 receive it.
+
+## Eleventh run: regressions of `e4f1550` and `8185c47`
+
+2026-12-26, on the test shard, by the machine's clock. Neither revision
+is in service (the service runs `9e00fff`).
+
+| Revision of `dort/if` | Time (UTC) | Scenarios | Result |
+|---|---|---|---|
+| `e4f1550` (a message during a hold leads to no repeat) | 17:40 to 17:58 | `control`, `loop-unknown-outcome` (4), `loop-bounds` (3) | all eight checks hold |
+| `8185c47` (reader waits for a node that is behind; a finished step is saved before its pause) | 18:27 to 18:46 | `control`, `repeat-without-supersede` (2), `loop-unknown-outcome` (4), `loop-tool-interrupted-ran` (2) | all nine checks hold |
+
+These runs show that the two changes break nothing the scenarios
+cover. They do not exercise the new behaviour itself: no scenario
+sends a message during a hold, makes the node report a lower last
+finalized block, or stops the loop during the pause after `nop`. Those
+three are covered offline only, by the tests in `dort/if` and by
+Codex's `probe_importance_inputs.py`, `probe_backwards_tip.py` and
+`probe_task_mode.py`.
