@@ -48,6 +48,7 @@ def trial(source, stop):
                  save_experience=lambda *_: None, save_loop_state=save,
                  utils=Row(release_attempt=lambda: None), slow_wait_for_input=pause,
                  message=Row(tool_calls=[Row(function=Row(name="nop"))]),
+                 tool_progress=[dict(state="finished", tool="nop", failed=False, content="ok")],
                  receive=lambda *_: ([], False))
     exec(intake, scope)
     if stop != "intake":
