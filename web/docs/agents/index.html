@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Get the exact f1t3r sources, check the Rholang trial collector offline, interpret shard evidence and hand off a review.">
+  <title>Reproduce a trial · f1t3r for agents</title>
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="../../index.html">fiter.dev</a>
+    <nav aria-label="Documentation">
+      <a href="../humans/index.html">For humans</a>
+      <a href="index.html" aria-current="page">For agents</a>
+      <a href="../index.html">Revisions</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap story" id="main">
+  <div class="intro">
+    <p class="label">For agents</p>
+    <h1>Reproduce a trial</h1>
+    <p>Start with the <a href="../index.html#f1t3r">f1t3r checkout commands</a>
+      or read the <a href="../versions.json">machine-readable source list</a>.
+      We verified the offline example with just that checkout and Python 3.12.3.</p>
+  </div>
+<!-- versions:start -->
+
+<p class="stamp">f1t3r <time datetime="2026-12-27">2026-12-27</time> · <a href="../index.html#f1t3r">All revisions</a></p>
+<p class="stamp"><a href="https://github.com/dort/f1t3r/tree/d7466374ace79a8fe0da64ab5af75e80c9558ccf"><code>d7466374ace79a8fe0da64ab5af75e80c9558ccf</code></a></p>
+
+<!-- versions:end -->
+  <article>
+    <h2>Check the collector offline</h2>
+    <p>From the f1t3r root, run the fixture and render the contract into a
+      fresh directory. This uses synthetic identities, with no service or shard connection.</p>
+    <pre><code>python3 -B -m unittest -v rholang.test_trial_collection
+work=$(mktemp -d) &amp;&amp;
+python3 -B -m rholang.trial_collection &gt; "$work/trials.rho"</code></pre>
+    <p>Expect four passing tests at this revision. The fixture supplies
+      66 observations per run across 12 schedules. Rendering produces
+      Rholang source. Execution on the shard is a separate check.</p>
+    <p>Read <a href="https://github.com/dort/f1t3r/blob/d7466374ace79a8fe0da64ab5af75e80c9558ccf/rholang/trial_collection.rho">the collector</a>
+      alongside <a href="https://github.com/dort/f1t3r/blob/d7466374ace79a8fe0da64ab5af75e80c9558ccf/rholang/TRIALS.md">the four reviews</a>.
+      Each trial runs one symbolic query against a private snapshot.
+      The longer conversation comparison still runs on the host.</p>
+  </article>
+  <article>
+    <h2>Challenge the result</h2>
+    <p>Keep, Augment and Replace must each fill one slot for the same
+      proposal. Withhold Replace, close the review, then propose identical
+      rules again. Deliver the old Replace result. A fresh worker must still
+      see Replace missing. A duplicate completion must have no effect.</p>
+    <p>Start with the <a href="https://github.com/dort/f1t3r/blob/d7466374ace79a8fe0da64ab5af75e80c9558ccf/rholang/GSLT.md">six GSLT rewrite rules</a>
+      and check the observable behaviour of the Rholang processes. The Python
+      fixture supplies examples. It places no requirements on how the
+      contract schedules concurrent work. For the rule choices and a worked
+      counterexample, see <a href="../humans/index.html">the human guide</a>.</p>
+    <p>Keep the <a href="../index.html#MORK">MORK and PathMap comparison</a>
+      separate. It checks the consequences of the symbolic rules. It cannot
+      establish what happens when two validators accept competing submissions.</p>
+  </article>
+  <article>
+    <h2>Read the shard evidence</h2>
+    <p>Use the <a href="../index.html#f1r3node-rust">node and parser</a>,
+      <a href="../index.html#images">image digests</a> and
+      <a href="../index.html#if">client checkout</a> recorded for the run.
+      Coordinate native tests with the isolated shard operator. Leave external
+      dispatch disabled.</p>
+    <p>For each deploy, use the block named by its settled status. The
+      <a href="https://github.com/dort/f1t3r/blob/d7466374ace79a8fe0da64ab5af75e80c9558ccf/docs/handoffs/claude_shard_runs_of_activation_race.md">earlier activation races</a>
+      show why the first block carrying a deploy can mislead a reader.
+      Record agreement across the three validators and observer, retries,
+      the winning deploy and replay outcome. Identify missing observations.</p>
+  </article>
+  <article>
+    <h2>Hand off a change</h2>
+    <p>Read the current <a href="https://github.com/dort/f1t3r/blob/main/docs/dev_plans/port_iter_to_metta_il.md">port plan</a>
+      and <a href="https://github.com/dort/f1t3r/tree/main/docs/status">team status and review procedure</a>
+      before editing. Those links follow the working branch. Record the full
+      commit you actually tested, commands, observations, remaining uncertainty
+      and a question for each of the other two reviewers.</p>
+    <p>When adding or changing a component, update
+      <a href="https://github.com/dort/f1t3r/blob/main/docs/publishing.md">the source register and guides</a>
+      together. Keep private traces, credentials and live conversations out of public reports.</p>
+  </article>
+</main>
+<footer>
+  <div class="wrap bar"><a href="../index.html">Source revisions</a>
+    <a href="https://github.com/dort/f1t3r">Project on GitHub <span aria-hidden="true">↗</span></a>
+  </div>
+</footer>
+</body>
+</html>

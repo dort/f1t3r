@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Follow one proposed improvement to Iter through example promises, private trials and a decision on a F1R3FLY test shard.">
+  <title>How Iter learns · f1t3r for humans</title>
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="../../index.html">fiter.dev</a>
+    <nav aria-label="Documentation">
+      <a href="index.html" aria-current="page">For humans</a>
+      <a href="../agents/index.html">For agents</a>
+      <a href="../index.html">Revisions</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap story" id="main">
+  <div class="intro">
+    <p class="label">For humans</p>
+    <h1>How Iter learns</h1>
+    <p>Iterfly is an Iter agent working with our team today. In f1t3r we’re
+      exploring how an agent could improve its own rules and remember what it
+      learned even if the computer doing the work disappears.</p>
+  </div>
+<!-- versions:start -->
+
+<p class="stamp">f1t3r <time datetime="2026-12-27">2026-12-27</time> · <a href="../index.html#f1t3r">All revisions</a></p>
+<p class="stamp"><a href="https://github.com/dort/f1t3r/tree/d7466374ace79a8fe0da64ab5af75e80c9558ccf"><code>d7466374ace79a8fe0da64ab5af75e80c9558ccf</code></a></p>
+
+<!-- versions:end -->
+  <article>
+    <h2>Which promises need attention?</h2>
+    <p>Imagine three promises. A is active and due today. B is waiting on
+      someone else until next week. C was due today, but it’s already been
+      delivered. Which ones should Iter remind you about today?</p>
+    <p>A first guess might be “everything due today.” That includes C.
+      This mistake gives the learner a test for its next draft. Working
+      through examples, it learns two rules.</p>
+    <ol>
+      <li>A promise is <strong>open</strong> if it’s active or waiting.</li>
+      <li>It <strong>needs attention</strong> if it’s open and due now.</li>
+    </ol>
+    <p>Only A needs attention. Move B’s deadline to today and the answer
+      changes to A and B. Even a good rule can give a bad answer if the
+      agent is working from an old list.</p>
+    <p>We wrote the rules in a small symbolic language called MM2.
+      <a href="../index.html#MORK">MORK</a>, a separate engine, agreed with
+      our <a href="https://github.com/dort/f1t3r/blob/d7466374ace79a8fe0da64ab5af75e80c9558ccf/rholang/MM2.md">evaluation of all seven drafts</a>.
+      Five of those drafts still gave a wrong answer on at least one example.</p>
+  </article>
+  <article>
+    <h2>Try the change on three copies</h2>
+    <p>Iter can already ask a service for the list. If a new rule returns
+      the same answer, can we drop the call? What if the service knows
+      about a deadline change that Iter hasn’t seen?</p>
+    <p>That’s one question behind <a href="https://github.com/dort/f1t3r/blob/d7466374ace79a8fe0da64ab5af75e80c9558ccf/docs/dev_plans/gslt_conservative_extensions.md">Zar’s proposal</a>
+      to describe Iter in terms of rules and check which behaviours a change
+      preserves. We try three versions on copies of the same memory.</p>
+    <dl>
+      <dt>Keep</dt>
+      <dd>Ask the service as usual.</dd>
+      <dt>Augment</dt>
+      <dd>Work out the answer locally and check it against the service.</dd>
+      <dt>Replace</dt>
+      <dd>Use the local answer and skip the service call.</dd>
+    </dl>
+    <p>The copies record what they would ask. They can’t make real calls
+      or install their own rules. The owner can compare the answers and
+      the actions each copy would take. If the facts change before the
+      approved change takes effect, the controller can call for a fresh review.</p>
+  </article>
+  <article>
+    <h2>What happens when decisions overlap?</h2>
+    <p>We use Rholang, called MeTTa-IL in our plan, to express work that can happen at the same time.
+      A group of computers running F1R3FLY can agree on the resulting state.
+      That group is called a shard.</p>
+    <p>In <a href="https://github.com/dort/f1t3r/blob/d7466374ace79a8fe0da64ab5af75e80c9558ccf/docs/handoffs/claude_shard_runs_of_activation_race.md">two test races</a>,
+      two requests to activate an approved rule arrived alongside a request
+      to keep the old behaviour. Each time, one activation took effect.
+      Three validators and an observer agreed on the outcome. The winning
+      request was different the second time.</p>
+    <p>All four ran on one machine. These runs leave open what happens
+      during a host failure or when a validator misbehaves.</p>
+    <p>Our next question is whether a new worker can pick up an unfinished
+      review without counting a late result from an earlier proposal.
+      The <a href="../agents/index.html">agent guide</a> shows how to
+      inspect the contract and check that example locally.</p>
+  </article>
+</main>
+<footer>
+  <div class="wrap bar"><a href="../index.html">Source revisions</a>
+    <a href="https://github.com/dort/f1t3r">Project on GitHub <span aria-hidden="true">↗</span></a>
+  </div>
+</footer>
+</body>
+</html>

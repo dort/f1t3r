@@ -1,5 +1,8 @@
 # Porting iter to MeTTa-IL so that the agent lives in the shard
 
+[Exact source revisions](../../README.md#source-revisions) ·
+[Version register](../versions.toml) · [Updating the two public guides](../publishing.md)
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
@@ -73,6 +76,22 @@ over everything else in this file.
 ## The owner's instructions
 
 Recorded verbatim so that they do not have to be repeated:
+
+**Public documentation, 2026-12-27 UTC**
+
+> all version numbers and/or git commit hashes for exact pulls should be
+> clearly specified very explicitly for any of these repos (MORK, iter,
+> PathMap, f1r3lang, f1r3fly, godelclaw, etc.. and future components we
+> leverage too) front and center in our documentation -- which reminds me
+> of another project -- in f1t3r create a web/ top level subdirectory that
+> augments what exists at fiter.dev (my website) so that I can push public
+> documentation there and you and the other agents can keep it up to date
+> -- no javascript and standards compliant HTML without overly complicated
+> display (but a responsive layout)
+
+> maybe make two different docs sections -- one for agents and one for humans?
+
+**Original port instructions**
 
 > so now we're going to try to do something much more complicated -- please
 > write out everything for this project (that it doesn't make sense to keep

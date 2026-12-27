@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Exact source revisions, checkout commands and image digests for f1t3r, the Rholang port of Iter.">
+  <title>Source revisions · f1t3r</title>
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="../index.html">fiter.dev</a>
+    <nav aria-label="Documentation">
+      <a href="humans/index.html">For humans</a>
+      <a href="agents/index.html">For agents</a>
+      <a href="index.html" aria-current="page">Revisions</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap" id="main">
+  <div class="intro">
+    <p class="label">Project documentation</p>
+    <h1>Source revisions</h1>
+    <p>Each commit opens the exact source used in the
+      <a href="humans/index.html">f1t3r experiments</a>. Expand a row for
+      checkout commands or download <a href="versions.json">all revisions as JSON</a>.</p>
+  </div>
+  <div class="catalog">
+<!-- versions:start -->
+
+<p class="stamp">Snapshot <time datetime="2026-12-27">2026-12-27</time></p>
+<section class="group">
+<h2>Agent and shard</h2>
+<ul class="versions">
+<li id="f1t3r">
+<div><h3>f1t3r</h3><a class="repo" href="https://github.com/dort/f1t3r">dort/f1t3r</a></div>
+<p>Port snapshot with the native trial collector and offline checks.</p>
+<div class="checkout">
+<a class="sha" href="https://github.com/dort/f1t3r/tree/d7466374ace79a8fe0da64ab5af75e80c9558ccf"><code>d7466374ace79a8fe0da64ab5af75e80c9558ccf</code></a>
+<details><summary>Checkout commands<span class="sr"> for f1t3r</span></summary>
+<pre><code>git clone --no-checkout https://github.com/dort/f1t3r.git f1t3r &amp;&amp;
+git -C f1t3r checkout --detach d7466374ace79a8fe0da64ab5af75e80c9558ccf</code></pre>
+</details></div></li>
+<li id="iter">
+<div><h3>Iter</h3><a class="repo" href="https://github.com/patham9/iter">patham9/iter</a></div>
+<p>Original agent, used as a behavioural reference.</p>
+<div class="checkout">
+<a class="sha" href="https://github.com/patham9/iter/tree/e1bdd30fad9fb90a48ff4919e22768fad727b6c8"><code>e1bdd30fad9fb90a48ff4919e22768fad727b6c8</code></a>
+<details><summary>Checkout commands<span class="sr"> for Iter</span></summary>
+<pre><code>git clone --no-checkout https://github.com/patham9/iter.git iter &amp;&amp;
+git -C iter checkout --detach e1bdd30fad9fb90a48ff4919e22768fad727b6c8</code></pre>
+</details></div></li>
+<li id="if">
+<div><h3>if</h3><a class="repo" href="https://github.com/dort/if">dort/if</a></div>
+<p>Iterfly service, bridge and relay. Also supplies the test client.</p>
+<div class="checkout">
+<a class="sha" href="https://github.com/dort/if/tree/9613078fac2f543ce839a00779b81b732ed920f5"><code>9613078fac2f543ce839a00779b81b732ed920f5</code></a>
+<details><summary>Checkout commands<span class="sr"> for if</span></summary>
+<pre><code>git clone --no-checkout https://github.com/dort/if.git if &amp;&amp;
+git -C if checkout --detach 9613078fac2f543ce839a00779b81b732ed920f5</code></pre>
+</details></div></li>
+<li id="f1r3node-rust">
+<div><h3>F1R3FLY 0.4.46</h3><a class="repo" href="https://github.com/F1R3FLY-io/f1r3node-rust">F1R3FLY-io/f1r3node-rust</a></div>
+<p>Shard configuration and node source. Includes the Rholang 0.1.0 interpreter.</p>
+<div class="checkout">
+<a class="sha" href="https://github.com/F1R3FLY-io/f1r3node-rust/tree/b622788b9b2068618e2a0ff495f9a97ad18c2d5a"><code>b622788b9b2068618e2a0ff495f9a97ad18c2d5a</code></a>
+<details><summary>Checkout commands<span class="sr"> for F1R3FLY 0.4.46</span></summary>
+<pre><code>git clone --no-checkout https://github.com/F1R3FLY-io/f1r3node-rust.git f1r3node-rust &amp;&amp;
+git -C f1r3node-rust checkout --detach b622788b9b2068618e2a0ff495f9a97ad18c2d5a</code></pre>
+</details></div></li>
+<li id="rholang-rs">
+<div><h3>f1r3lang / Rholang parser 0.1.0</h3><a class="repo" href="https://github.com/F1R3FLY-io/rholang-rs">F1R3FLY-io/rholang-rs</a></div>
+<p>Parser used by the pinned node, as resolved in its Cargo.lock.</p>
+<div class="checkout">
+<a class="sha" href="https://github.com/F1R3FLY-io/rholang-rs/tree/3487b7e68ecadced76ab3e3d8c0881b2ef5b2661"><code>3487b7e68ecadced76ab3e3d8c0881b2ef5b2661</code></a>
+<details><summary>Checkout commands<span class="sr"> for f1r3lang / Rholang parser 0.1.0</span></summary>
+<pre><code>git clone --no-checkout https://github.com/F1R3FLY-io/rholang-rs.git rholang-rs &amp;&amp;
+git -C rholang-rs checkout --detach 3487b7e68ecadced76ab3e3d8c0881b2ef5b2661</code></pre>
+</details></div></li>
+<li id="pyf1r3fly">
+<div><h3>pyf1r3fly</h3><a class="repo" href="https://github.com/F1R3FLY-io/pyf1r3fly">F1R3FLY-io/pyf1r3fly</a></div>
+<p>Python client archive selected by if/shard/requirements.txt.</p>
+<div class="checkout">
+<a class="sha" href="https://github.com/F1R3FLY-io/pyf1r3fly/tree/ec78bbbd762b91cb492f76f34cf23017d6ffec34"><code>ec78bbbd762b91cb492f76f34cf23017d6ffec34</code></a>
+<details><summary>Checkout commands<span class="sr"> for pyf1r3fly</span></summary>
+<pre><code>git clone --no-checkout https://github.com/F1R3FLY-io/pyf1r3fly.git pyf1r3fly &amp;&amp;
+git -C pyf1r3fly checkout --detach ec78bbbd762b91cb492f76f34cf23017d6ffec34</code></pre>
+</details></div></li>
+</ul></section>
+<section class="group">
+<h2>Symbolic reasoning</h2>
+<ul class="versions">
+<li id="MORK">
+<div><h3>MORK 0.1.0</h3><a class="repo" href="https://github.com/trueagi-io/MORK">trueagi-io/MORK</a></div>
+<p>Independent execution of the MM2 examples.</p>
+<div class="checkout">
+<a class="sha" href="https://github.com/trueagi-io/MORK/tree/b0de543edabf21c5e6389b4237fae66794a6f8b5"><code>b0de543edabf21c5e6389b4237fae66794a6f8b5</code></a>
+<details><summary>Checkout commands<span class="sr"> for MORK 0.1.0</span></summary>
+<pre><code>git clone --no-checkout https://github.com/trueagi-io/MORK.git MORK &amp;&amp;
+git -C MORK checkout --detach b0de543edabf21c5e6389b4237fae66794a6f8b5</code></pre>
+</details></div></li>
+<li id="PathMap">
+<div><h3>PathMap 0.4.0</h3><a class="repo" href="https://github.com/Adam-Vandervorst/PathMap">Adam-Vandervorst/PathMap</a></div>
+<p>MORK build input. Place PathMap and MORK in the same parent directory.</p>
+<div class="checkout">
+<a class="sha" href="https://github.com/Adam-Vandervorst/PathMap/tree/8332a3f97d0db487e4694c536e7231dfb6f5c466"><code>8332a3f97d0db487e4694c536e7231dfb6f5c466</code></a>
+<details><summary>Checkout commands<span class="sr"> for PathMap 0.4.0</span></summary>
+<pre><code>git clone --no-checkout https://github.com/Adam-Vandervorst/PathMap.git PathMap &amp;&amp;
+git -C PathMap checkout --detach 8332a3f97d0db487e4694c536e7231dfb6f5c466</code></pre>
+</details></div></li>
+<li id="godelclaw">
+<div><h3>GödelClaw</h3><a class="repo" href="https://github.com/godelclaw/godelclaw">godelclaw/godelclaw</a></div>
+<p>Comparative source review of modes/iter/Iter.module. No runtime dependency.</p>
+<div class="checkout">
+<a class="sha" href="https://github.com/godelclaw/godelclaw/tree/d102f38b5ce37bad35523a7f870373809dc10a18"><code>d102f38b5ce37bad35523a7f870373809dc10a18</code></a>
+<details><summary>Checkout commands<span class="sr"> for GödelClaw</span></summary>
+<pre><code>git clone --no-checkout https://github.com/godelclaw/godelclaw.git godelclaw &amp;&amp;
+git -C godelclaw checkout --detach d102f38b5ce37bad35523a7f870373809dc10a18</code></pre>
+</details></div></li>
+</ul></section>
+<section class="group">
+<h2>MORK build inputs</h2>
+<ul class="versions">
+<li id="gxhash-mork">
+<div><h3>gxhash · MORK 3.5.0</h3><a class="repo" href="https://github.com/luketpeterson/gxhash">luketpeterson/gxhash</a></div>
+<p>Git revision compiled in the MM2 comparison build.</p>
+<div class="checkout">
+<a class="sha" href="https://github.com/luketpeterson/gxhash/tree/55bde471dc2e395dd17eb4e7055f323c0c29c19d"><code>55bde471dc2e395dd17eb4e7055f323c0c29c19d</code></a>
+<details><summary>Checkout commands<span class="sr"> for gxhash · MORK 3.5.0</span></summary>
+<pre><code>git clone --no-checkout https://github.com/luketpeterson/gxhash.git gxhash-mork &amp;&amp;
+git -C gxhash-mork checkout --detach 55bde471dc2e395dd17eb4e7055f323c0c29c19d</code></pre>
+</details></div></li>
+<li id="gxhash-pathmap">
+<div><h3>gxhash · PathMap 3.5.0</h3><a class="repo" href="https://github.com/ogxd/gxhash">ogxd/gxhash</a></div>
+<p>Separate Git revision required by PathMap.</p>
+<div class="checkout">
+<a class="sha" href="https://github.com/ogxd/gxhash/tree/390c3e5bc07a0b57026982686f69caa442473969"><code>390c3e5bc07a0b57026982686f69caa442473969</code></a>
+<details><summary>Checkout commands<span class="sr"> for gxhash · PathMap 3.5.0</span></summary>
+<pre><code>git clone --no-checkout https://github.com/ogxd/gxhash.git gxhash-pathmap &amp;&amp;
+git -C gxhash-pathmap checkout --detach 390c3e5bc07a0b57026982686f69caa442473969</code></pre>
+</details></div></li>
+<li id="tracking-allocator">
+<div><h3>tracking-allocator 0.4.0</h3><a class="repo" href="https://github.com/tobz/tracking-allocator">tobz/tracking-allocator</a></div>
+<p>Git revision compiled for MORK’s evaluator.</p>
+<div class="checkout">
+<a class="sha" href="https://github.com/tobz/tracking-allocator/tree/8d1e79b025011e5b8d445856eb51ab98ee915b6c"><code>8d1e79b025011e5b8d445856eb51ab98ee915b6c</code></a>
+<details><summary>Checkout commands<span class="sr"> for tracking-allocator 0.4.0</span></summary>
+<pre><code>git clone --no-checkout https://github.com/tobz/tracking-allocator.git tracking-allocator &amp;&amp;
+git -C tracking-allocator checkout --detach 8d1e79b025011e5b8d445856eb51ab98ee915b6c</code></pre>
+</details></div></li>
+</ul></section>
+<section class="group" id="images">
+<h2>Container images</h2>
+<ul class="images">
+<li><h3>F1R3FLY node</h3><p>Test shard and deploy queues. Recorded build 0.4.46-canary.6690-38-gb622788b9.</p>
+<pre><code>docker pull f1r3flyindustries/f1r3fly-rust@sha256:0339c31e86b78185ec68af5707f98f543306706103188e7ed38810c2ac7efa14</code></pre></li>
+<li><h3>Python base</h3><p>Python 3.13 slim base for the if containers. Local checks also ran on 3.12.3 and 3.14.10.</p>
+<pre><code>docker pull python@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534</code></pre></li>
+</ul></section>
+
+<!-- versions:end -->
+  </div>
+  <section class="notes">
+    <h2>Using this snapshot</h2>
+    <p>Each commit links to its source tree. Open <strong>Checkout commands</strong>
+      for a fresh clone at that exact revision. Run each pair from the same
+      empty parent directory to keep these checkouts separate from existing work.</p>
+    <p>The <a href="https://f1r3lang.ai/language.html">f1r3lang guide</a> describes the language.
+      The <a href="https://f1r3fly.io/">F1R3FLY</a> node and its parser above identify
+      the implementation used here. The node’s Rust toolchain is
+      <code>nightly-2026-02-09</code>.</p>
+    <p>MORK uses the adjacent PathMap checkout. The Git inputs above
+      identify the comparison build, but MORK does not ship a Cargo.lock at
+      this revision. Some Python packages in <code>if</code> also resolve at build
+      time. Rebuilding can therefore select different packages.</p>
+  </section>
+</main>
+<footer>
+  <div class="wrap bar"><span>f1t3r documentation</span>
+    <a href="https://github.com/dort/f1t3r">Project on GitHub <span aria-hidden="true">↗</span></a>
+  </div>
+</footer>
+</body>
+</html>

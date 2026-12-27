@@ -1,6 +1,39 @@
 # f1t3r
 
-charlie's attempt (along with some agentic assistance) to create a MeTTa-IL instantiation/port of iter
+f1t3r is Charlie’s experimental port of Iter to Rholang on F1R3FLY.
+In this project, [MeTTa-IL refers to Rholang](docs/dev_plans/port_iter_to_metta_il.md#the-language-question-is-closed-2026-12-24).
+The agent’s memory, decisions and ability to improve itself should
+survive the loss of a worker.
+
+[Docs for humans](web/docs/humans/index.html) · [Docs for agents](web/docs/agents/index.html) · [Static site](web/)
+
+<!-- versions:start -->
+
+## Source revisions
+
+Snapshot 2026-12-27 · [Exact checkout commands](web/docs/index.html) · [Version register](docs/versions.toml) · [Update or publish](docs/publishing.md)
+
+| Component | Repository | Full commit |
+|---|---|---|
+| f1t3r | [dort/f1t3r](https://github.com/dort/f1t3r) | [`d7466374ace79a8fe0da64ab5af75e80c9558ccf`](https://github.com/dort/f1t3r/tree/d7466374ace79a8fe0da64ab5af75e80c9558ccf) |
+| Iter | [patham9/iter](https://github.com/patham9/iter) | [`e1bdd30fad9fb90a48ff4919e22768fad727b6c8`](https://github.com/patham9/iter/tree/e1bdd30fad9fb90a48ff4919e22768fad727b6c8) |
+| if | [dort/if](https://github.com/dort/if) | [`9613078fac2f543ce839a00779b81b732ed920f5`](https://github.com/dort/if/tree/9613078fac2f543ce839a00779b81b732ed920f5) |
+| F1R3FLY 0.4.46 | [F1R3FLY-io/f1r3node-rust](https://github.com/F1R3FLY-io/f1r3node-rust) | [`b622788b9b2068618e2a0ff495f9a97ad18c2d5a`](https://github.com/F1R3FLY-io/f1r3node-rust/tree/b622788b9b2068618e2a0ff495f9a97ad18c2d5a) |
+| f1r3lang / Rholang parser 0.1.0 | [F1R3FLY-io/rholang-rs](https://github.com/F1R3FLY-io/rholang-rs) | [`3487b7e68ecadced76ab3e3d8c0881b2ef5b2661`](https://github.com/F1R3FLY-io/rholang-rs/tree/3487b7e68ecadced76ab3e3d8c0881b2ef5b2661) |
+| pyf1r3fly | [F1R3FLY-io/pyf1r3fly](https://github.com/F1R3FLY-io/pyf1r3fly) | [`ec78bbbd762b91cb492f76f34cf23017d6ffec34`](https://github.com/F1R3FLY-io/pyf1r3fly/tree/ec78bbbd762b91cb492f76f34cf23017d6ffec34) |
+| MORK 0.1.0 | [trueagi-io/MORK](https://github.com/trueagi-io/MORK) | [`b0de543edabf21c5e6389b4237fae66794a6f8b5`](https://github.com/trueagi-io/MORK/tree/b0de543edabf21c5e6389b4237fae66794a6f8b5) |
+| PathMap 0.4.0 | [Adam-Vandervorst/PathMap](https://github.com/Adam-Vandervorst/PathMap) | [`8332a3f97d0db487e4694c536e7231dfb6f5c466`](https://github.com/Adam-Vandervorst/PathMap/tree/8332a3f97d0db487e4694c536e7231dfb6f5c466) |
+| GödelClaw | [godelclaw/godelclaw](https://github.com/godelclaw/godelclaw) | [`d102f38b5ce37bad35523a7f870373809dc10a18`](https://github.com/godelclaw/godelclaw/tree/d102f38b5ce37bad35523a7f870373809dc10a18) |
+| gxhash · MORK 3.5.0 | [luketpeterson/gxhash](https://github.com/luketpeterson/gxhash) | [`55bde471dc2e395dd17eb4e7055f323c0c29c19d`](https://github.com/luketpeterson/gxhash/tree/55bde471dc2e395dd17eb4e7055f323c0c29c19d) |
+| gxhash · PathMap 3.5.0 | [ogxd/gxhash](https://github.com/ogxd/gxhash) | [`390c3e5bc07a0b57026982686f69caa442473969`](https://github.com/ogxd/gxhash/tree/390c3e5bc07a0b57026982686f69caa442473969) |
+| tracking-allocator 0.4.0 | [tobz/tracking-allocator](https://github.com/tobz/tracking-allocator) | [`8d1e79b025011e5b8d445856eb51ab98ee915b6c`](https://github.com/tobz/tracking-allocator/tree/8d1e79b025011e5b8d445856eb51ab98ee915b6c) |
+
+- F1R3FLY node · `f1r3flyindustries/f1r3fly-rust@sha256:0339c31e86b78185ec68af5707f98f543306706103188e7ed38810c2ac7efa14`
+- Python base · `python@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534`
+
+The node supplies the Rholang interpreter. The parser revision comes from its Cargo.lock. Iter and GödelClaw are references. The recorded Git inputs do not lock every package installed by Cargo or pip.
+
+<!-- versions:end -->
 
 ## Start here
 

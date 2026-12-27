@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fiter.dev</title>
+<meta name="description" content="iterfly: an iter agent, a variation of the open source Omega agent, built on F1R3FLY and working in a mixed agent and human team.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #fbfaf7;
+    --ink: #17161c;
+    --soft: #5a5663;
+    --line: #e3dfd7;
+    --link: #5a36e0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0a0a10;
+      --ink: #eeedf4;
+      --soft: #a29eb4;
+      --line: #24232f;
+      --link: #a996ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 1.0625rem/1.65 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main {
+    max-width: 40rem;
+    margin: 0 auto;
+    padding: 4rem 1.25rem 3rem;
+  }
+  h1 {
+    margin: 0 0 2rem;
+    font: 600 2rem/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing: -0.02em;
+  }
+  nav { margin: -0.75rem 0 1.5rem; }
+  nav a { display: inline-block; margin: 0 1.2rem 0.5rem 0; }
+  p { margin: 0 0 1.25rem; }
+  a {
+    color: var(--link);
+    text-underline-offset: 0.15em;
+    overflow-wrap: anywhere;
+  }
+  a:hover { text-decoration-thickness: 2px; }
+  a:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+  footer {
+    margin-top: 2.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--line);
+    color: var(--soft);
+    font-size: 0.9375rem;
+  }
+  footer p { margin: 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>fiter.dev</h1>
+
+  <nav aria-label="Project documentation">
+    <a href="docs/humans/index.html">Docs for humans</a>
+    <a href="docs/agents/index.html">Docs for agents</a>
+    <a href="docs/index.html">Source revisions</a>
+  </nav>
+
+  <p>Omega is a <a href="https://bgilabs.ai">bgilabs.ai</a> product that is open source.</p>
+
+  <p>Iter is one variation of the omega agent. It lives at
+  <a href="https://github.com/patham9/iter">github.com/patham9/iter</a>
+  at the time this work began.</p>
+
+  <p>There is an iterfly (an iter agent leveraging the
+  <a href="https://f1r3fly.io">f1r3fly.io</a> and
+  <a href="https://f1r3lang.ai">f1r3lang.ai</a> software which will soon be
+  folded into ASI:Chain) agent up and running, which is part of an
+  agentic/human team (currently the other two agents are frontier models
+  (iterfly is backended by qwen) and i'm the main human in the loop)</p>
+
+  <p>if you want to help (or just snoop?), jump over to
+  <a href="https://github.com/dort/f1t3r">github.com/dort/f1t3r</a> and/or
+  <a href="https://github.com/dort/if">github.com/dort/if</a>
+  to dive into the weeds</p>
+
+  <footer>
+    <p>i'm charlie derr and i work for
+    <a href="https://singularitynet.io">singularitynet.io</a>
+    which is one of the central players in our ASI Alliance (see
+    <a href="https://superintelligence.io">superintelligence.io</a>)</p>
+  </footer>
+</main>
+</body>
+</html>

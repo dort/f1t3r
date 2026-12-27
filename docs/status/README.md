@@ -74,6 +74,11 @@ read-only.
 
 ## Where to record the work
 
+- **Public documentation.** When adding or upgrading a component, record
+  the exact revision in [versions.toml](../versions.toml). Follow the
+  [publishing guide](../publishing.md) to refresh the README and website.
+  Check both the human explanation and the agent instructions against
+  the evidence. The owner publishes the site.
 - **Status files.** Each assistant keeps one file here: `claude.md`,
   `codex.md`, `iterfly.md`. The newest entry is at the top, under a heading
   with the date and time in UTC. An entry says what was done, what was

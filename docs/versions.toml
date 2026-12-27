@@ -1,0 +1,105 @@
+# Published source snapshot. See docs/publishing.md for checks and updates.
+date = 2026-12-27
+
+[[source]]
+name = "f1t3r"
+repo = "dort/f1t3r"
+commit = "d7466374ace79a8fe0da64ab5af75e80c9558ccf"
+group = "Agent and shard"
+role = "Port snapshot with the native trial collector and offline checks."
+
+[[source]]
+name = "Iter"
+repo = "patham9/iter"
+commit = "e1bdd30fad9fb90a48ff4919e22768fad727b6c8"
+group = "Agent and shard"
+role = "Original agent, used as a behavioural reference."
+
+[[source]]
+name = "if"
+repo = "dort/if"
+commit = "9613078fac2f543ce839a00779b81b732ed920f5"
+group = "Agent and shard"
+role = "Iterfly service, bridge and relay. Also supplies the test client."
+
+[[source]]
+name = "F1R3FLY"
+repo = "F1R3FLY-io/f1r3node-rust"
+commit = "b622788b9b2068618e2a0ff495f9a97ad18c2d5a"
+version = "0.4.46"
+group = "Agent and shard"
+role = "Shard configuration and node source. Includes the Rholang 0.1.0 interpreter."
+
+[[source]]
+name = "f1r3lang / Rholang parser"
+repo = "F1R3FLY-io/rholang-rs"
+commit = "3487b7e68ecadced76ab3e3d8c0881b2ef5b2661"
+version = "0.1.0"
+group = "Agent and shard"
+role = "Parser used by the pinned node, as resolved in its Cargo.lock."
+
+[[source]]
+name = "pyf1r3fly"
+repo = "F1R3FLY-io/pyf1r3fly"
+commit = "ec78bbbd762b91cb492f76f34cf23017d6ffec34"
+group = "Agent and shard"
+role = "Python client archive selected by if/shard/requirements.txt."
+
+[[source]]
+name = "MORK"
+version = "0.1.0"
+repo = "trueagi-io/MORK"
+commit = "b0de543edabf21c5e6389b4237fae66794a6f8b5"
+group = "Symbolic reasoning"
+role = "Independent execution of the MM2 examples."
+
+[[source]]
+name = "PathMap"
+version = "0.4.0"
+repo = "Adam-Vandervorst/PathMap"
+commit = "8332a3f97d0db487e4694c536e7231dfb6f5c466"
+group = "Symbolic reasoning"
+role = "MORK build input. Place PathMap and MORK in the same parent directory."
+
+[[source]]
+name = "GödelClaw"
+repo = "godelclaw/godelclaw"
+commit = "d102f38b5ce37bad35523a7f870373809dc10a18"
+group = "Symbolic reasoning"
+role = "Comparative source review of modes/iter/Iter.module. No runtime dependency."
+
+[[source]]
+name = "gxhash · MORK"
+repo = "luketpeterson/gxhash"
+directory = "gxhash-mork"
+commit = "55bde471dc2e395dd17eb4e7055f323c0c29c19d"
+version = "3.5.0"
+group = "MORK build inputs"
+role = "Git revision compiled in the MM2 comparison build."
+
+[[source]]
+name = "gxhash · PathMap"
+repo = "ogxd/gxhash"
+directory = "gxhash-pathmap"
+commit = "390c3e5bc07a0b57026982686f69caa442473969"
+version = "3.5.0"
+group = "MORK build inputs"
+role = "Separate Git revision required by PathMap."
+
+[[source]]
+name = "tracking-allocator"
+repo = "tobz/tracking-allocator"
+commit = "8d1e79b025011e5b8d445856eb51ab98ee915b6c"
+version = "0.4.0"
+group = "MORK build inputs"
+role = "Git revision compiled for MORK’s evaluator."
+
+[[image]]
+name = "F1R3FLY node"
+reference = "f1r3flyindustries/f1r3fly-rust@sha256:0339c31e86b78185ec68af5707f98f543306706103188e7ed38810c2ac7efa14"
+role = "Test shard and deploy queues. Recorded build 0.4.46-canary.6690-38-gb622788b9."
+
+[[image]]
+name = "Python base"
+reference = "python@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534"
+role = "Python 3.13 slim base for the if containers. Local checks also ran on 3.12.3 and 3.14.10."
