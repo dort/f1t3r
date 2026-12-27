@@ -42,10 +42,10 @@ def fragment(repo, revision, path):
     return compile(ast.Module(body, type_ignores=[]), f"{repo}@{revision}:{path}", "exec")
 
 
-def observe(code, names, *, steps=0, autonomous=False, fault=None, checkpoint=None):
+def observe(code, names, *, steps=0, autonomous=False, fault=None, checkpoint=None, pacing=None, request=""):
     if checkpoint is None:
         checkpoint = {}
-    calls = [Row(id=f"c{i}", function=Row(name=name, arguments="{}")) for i, name in enumerate(names)]
+    calls = [Row(id=f"{request}c{i}", function=Row(name=name, arguments="{}")) for i, name in enumerate(names)]
     if fault == "invalid":
         calls[0].function.arguments = "[]"
     message = Row(tool_calls=calls, model_dump=lambda **kw: {"role": "assistant"})
@@ -71,8 +71,12 @@ def observe(code, names, *, steps=0, autonomous=False, fault=None, checkpoint=No
     def ignore(*args):
         pass
 
+    def save_pacing():
+        if pacing is not None:
+            pacing.update(steps=scope["autonomous_steps"], autonomous=scope["post_task_mode"])
+
     logger = Row(tool_call=lambda name, args, text, failed: failures.append(failed))
-    utils = Row(stored_request=lambda _: ("request",),
+    utils = Row(stored_request=lambda _: (request or "request",),
                 load_tool_progress=lambda _: json.loads(checkpoint.get("marks", "[]")),
                 tool_revision=lambda _: "v1", save_tool_progress=mark, release_attempt=ignore)
     scope = dict(message=message, experience=json.loads(checkpoint.get("history", "[]")),
@@ -80,11 +84,29 @@ def observe(code, names, *, steps=0, autonomous=False, fault=None, checkpoint=No
                  os=Row(getenv=lambda name, default: default, urandom=bytes),
                  INOPS={name: (name,) for name in names}, invoke_dynamic=record,
                  MAX_TOOL_OUTPUT_CHARS=100, KEEP_REASONING_IN_EPISODE=False,
-                 get_current_time=lambda: "now", save_experience=save, save_loop_state=ignore,
+                 get_current_time=lambda: "now", save_experience=save, save_loop_state=save_pacing,
                  user_task=False, event_append="", post_task_mode=autonomous, channel_errors=[],
                  autonomous_steps=steps, new_burst=False, slow_wait_for_input=wait)
     exec(code, scope)
     return runs, failures, saved, waits, scope["new_burst"]
+
+
+def consecutive_failures():
+    """Two distinct model answers on the same task, each explicitly asking for nop."""
+    code = fragment("if", UPGRADE_CHECK, "iter/iter.py")
+    pacing = dict(steps=18, autonomous=False)
+    checkpoint = {}
+    for step, waits, steps in ((19, [], 19), (20, [(1, 2)], 0)):
+        actual = observe(code, ["nop"], request=f"{step}.", fault="failed",
+                         checkpoint=checkpoint, pacing=pacing, **pacing)
+        expected = ([("nop", "run")], [True], [f"{i}.c0" for i in range(19, step+1)], waits, False)
+        marks = json.loads(checkpoint["marks"])
+        if (actual != expected or pacing != dict(steps=steps, autonomous=False)
+                or len(marks) != 1 or marks[0]["state"] != "finished" or marks[0]["failed"] is not True):
+            raise AssertionError((step, actual, pacing, marks))
+        # A fresh request carries history and pacing, never the previous request's tool marks.
+        checkpoint = {"history": checkpoint["history"]}
+        print("if", UPGRADE_CHECK[:7], f"failed nop step {step} waits={waits} renew=False")
 
 
 def restart_cases(writer, reader):
@@ -139,6 +161,7 @@ def main():
             runs, failures, saved, waits, new_burst = actual
             print(repo, revision[:7], case, f"calls={len(runs)} failed={sum(failures)} saved={len(saved)}",
                   f"waits={len(waits)} renew={new_burst}")
+    consecutive_failures()
     restart_cases(OUTCOME_CHECK, OUTCOME_CHECK)
     for writer in (LEGACY_LOOP, PINNED_BUILD, OUTCOME_CHECK, UPGRADE_CHECK):
         restart_cases(writer, UPGRADE_CHECK)
