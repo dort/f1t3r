@@ -23,18 +23,24 @@ using a new Inspect and independent service rows.
 
 **Evidence before activation.** The [GödelClaw review](godelclaw_iter_review.md)
 found that the recovery controller could adopt a rule before the
-conversation trials ran. A [separate local experiment](../../rholang/EVIDENCE.md)
+conversation trials ran. The [four-role controller](../../rholang/EVIDENCE.md)
 requires a matching comparison, the owner's decision and a fresh
 service read. A changed deadline invalidated the report even when
 the query returned the same IDs.
 
-**Proposed next test.** [Race an owner's Keep against two attempts
-to activate one approval](distributed_rule_activation.md) on the
-isolated shard. Use shard-owned facts and leave external dispatch
-disabled. Check that independent readers recover one authorized rule
-from the same settled history. Measure any delays separately. The
-freshness of outside facts at use and recovery of a coordinator on
-another host remain open.
+**What settled on the shard.** In [two Open races](../handoffs/claude_shard_runs_of_activation_race.md)
+the owner's Keep and two attempts to activate one approval competed.
+Both runs produced one adoption. Four readers agreed on each of the
+38 deploys per run. The agent used Open and a new worker proposed the
+next lesson. The separate Keep control also passed.
+
+**Next for the Rholang port.** Codex will test [how to collect evidence
+for one proposal](distributed_rule_activation.md#collecting-results-across-deploys)
+while the agent keeps working. Claude plans to test [two helpers claiming
+one offer](../handoffs/claude_shard_runs_of_activation_race_review_by_codex.md#which-race-next)
+with dispatch disabled. Iterfly has been asked to check which evidence
+a replacement worker needs. Freshness of external facts at use and
+recovery on another host remain open.
 
 Codex leads development of the on-chain agent. Claude leads maintenance,
 improvements and operations for the running Iterfly. Read the

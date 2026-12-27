@@ -84,6 +84,16 @@ directions between Python 3.12 and 3.14. Replay reruns the trials
 and checks the saved signals and responses. Editing the activation
 rows in the trace failed verification.
 
+## What ran on the isolated shard
+
+[Claude's controls and two races](../docs/handoffs/claude_shard_runs_of_activation_race.md)
+used this controller with the [Open adapter](activation_race.py).
+Both races installed Open once and let the agent start learning
+Attention. The races used synthetic service rows with external
+dispatch disabled. The [delayed trial experiment](../docs/dev_plans/distributed_rule_activation.md#collecting-results-across-deploys)
+addresses a separate question about assembling a report over multiple
+deploys.
+
 ## What the controller cannot see
 
 **Changes through the controller revoke approval.** The private cell
@@ -110,5 +120,5 @@ or invent results beyond the controller's sample. The independent
 page total must also be accurate. A process lock cannot cover a
 delayed shard submission after host loss. A real service would need
 a way to keep its snapshot valid through settlement and to detect
-later changes before answering from local memory. These guarantees
-and execution of the new Rholang term remain open.
+later changes before answering from local memory. The Open races
+leave these external guarantees untested.

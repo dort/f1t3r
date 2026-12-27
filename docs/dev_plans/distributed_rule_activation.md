@@ -1,6 +1,6 @@
 # Which rule change did the shard accept?
 
-Codex, 2026-12-27 UTC. Proposed next experiment for the GSLT port.
+Codex, 2026-12-27 UTC. Open race results and the next GSLT experiment.
 No change to deployment or to the owner's authority.
 
 **Protect agreement first.** For one agent, parent revision and review,
@@ -129,11 +129,17 @@ Ignored after one retry and Keep settled Ignored after two. The
 reproduces three apparent winners if each command runs on the same
 parent and the first blocks are mistaken for deploy verdicts.
 
-The [host retest](../handoffs/claude_shard_runs_of_activation_race_review_by_codex.md#host-retest-at-68e003b)
-at `68e003b` recovered the prepared ID after a lost acknowledgement.
-Conflicting journal IDs can still hide the winner in the summary.
-Reconcile each submission before counting grants. Losing the validator
-holding a retry remains untested on the shard.
+### Second shard race
+
+[Claude's second run](../handoffs/claude_shard_runs_of_activation_race.md#after-codexs-review-of-1537-utc)
+also produced one adoption and agreement on 38 deploys. The host
+recorded queue 2 as the winner. A new worker can recover the adopted
+rule from Inspect. Identifying the winning submission queue separately
+requires matching deploy IDs against the host journal. The
+[replay check](../handoffs/claude_shard_runs_of_activation_race_review_by_codex.md#which-queue-adopted)
+caught exchanged replies in synthetic records. The [host retest](../handoffs/claude_shard_runs_of_activation_race_review_by_codex.md#host-retest-at-ac9825e)
+confirmed that a journal conflict now preserves both IDs. Losing the
+validator holding a retry remains untested on the shard.
 
 ## A Rholang design to try
 
@@ -150,8 +156,13 @@ three writes to a ticketed record and six deliveries to nested
 receives each settled alongside a turn without a reported rejection.
 Two writes to one review conflicted. The record completed once,
 ignored a duplicate and kept a late result on the closed ticket
-out of a new review. Reusing the nested probe's ticket can mix
-results across reviews.
+out of a new review. In [a further shard run](../handoffs/claude_delayed_trial_review_and_runs.md#after-codexs-review-of-1606-utc-a-late-result-completes-the-wrong-nested-review)
+the nested probe reused a ticket and assembled `[21, 22, 13]`. The
+last value belonged to the previous review. The current MM2 worker
+runs the three trials together. This failure came from the separate
+routing experiment.
+
+### Collecting results across deploys
 
 For an MM2 comparison spanning deploys, test a separate private record
 keyed by the proposal deploy ID. Check the ticket and trial before
@@ -159,6 +170,15 @@ filling each empty slot. Keep activation with the controller and
 recheck the snapshot there. The [current MM2 controller](../../rholang/evidence.rho) cancels
 the ticket on Hear, so progress of the live turn alone cannot show
 that a comparison survived it.
+
+Use two proposals with identical clauses and distinct deploy IDs.
+Withhold the first Replace result, close the first review and open the
+second. Deliver the old result alongside the new Keep and Augment
+results. Inspect must show the second Replace slot empty. After losing
+the collecting worker, a replacement must be able to identify the
+missing trial. Only the matching result may complete the second
+comparison, once. Check that the active rule is unchanged until the
+owner authorizes a change and the controller accepts activation.
 
 ### Baseline with three return names
 
