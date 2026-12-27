@@ -13,7 +13,7 @@ from .probe import require
 COUNT_EVENT = 'turn.during-review.count'
 
 
-def install(run, keys):
+def install(run, keys, *, search=False):
     # Reuse the tested signer, registry and dispatch envelope. Split before
     # taking the live cell, so a runner never has to take it to record a trial.
     source = evidence.install(run, keys)
@@ -26,8 +26,12 @@ def install(run, keys):
     head, tail = entry.split(start)
     body, rest = tail.split(end)
     require(body.count('govern!(') == 1 and body.count('cell!(') == 1, 'unknown state owner')
-    dispatch = '              for (@actor <- role) { route!(actor, signal, *actual.toString(), *reply) }'
+    handler = 'request' if search else 'route'
+    dispatch = f'              for (@actor <- role) {{ {handler}!(actor, signal, *actual.toString(), *reply) }}'
     entry = boundary + head.replace('info, role, updated', 'info, role') + dispatch + end + rest
+    if search:
+        from .search import contracts
+        entry = contracts(run).replace('    AUTHENTICATED_ENTRY', indent(entry.rstrip(), '  '))
     native = Path(__file__).with_suffix('.rho').read_text().replace('RUN_ID', run)
     return prefix + native.replace('    AUTHENTICATED_ENTRY', indent(entry.rstrip(), '  ')) + '}\n'
 
@@ -47,11 +51,11 @@ def require_empty(expect, message):
     require(reply['details'] == [read, []], message)
 
 
-def open_slot(pair, ticket, mode, number):
+def trial_slot(pair, ticket, mode, number, goal='Open', answer=OPEN_ANSWER):
     """Bind the copy's proposed effect to the pre-turn counter, never a later live one."""
     reply, deploy = pair
-    effect = ['Quiet'] if mode == 'Replace' else ['RunTool', number, 'Open']
-    result = [OPEN_ANSWER, effect]
+    effect = ['Quiet'] if mode == 'Replace' else ['RunTool', number, goal]
+    result = [answer, effect]
     require(reply['details'] == [ticket, mode, deploy, result], 'wrong native trial outcome')
     return [deploy, result]
 
@@ -82,7 +86,7 @@ def interrupt(batch, expect, issue, ledger, facts, ticket, concurrent):
             heard = issue(role, signal)
         reply, deploy = attempt
         if reply['kind'] == 'Stored':
-            open_slot(attempt, ticket, 'Keep', number)
+            trial_slot(attempt, ticket, 'Keep', number)
         else:
             require(reply['kind'] == 'Ignored' and reply['details'] == [], 'unexpected competing trial')
         check_hear(heard[0], facts)
@@ -120,7 +124,7 @@ def start(batch, expect, issue, ledger, seed, *, concurrent):
     require(observation == read and snapshot == [seed[0], [], [control, 'Open', OPEN]]
             and set(slots) == set(modes), 'wrong parallel control')
     for mode, pair in zip(modes, group, strict=True):
-        require(slots[mode] == open_slot(pair, control, mode, seed[0][2][1]), 'wrong parallel result')
+        require(slots[mode] == trial_slot(pair, control, mode, seed[0][2][1]), 'wrong parallel result')
     kept, _ = expect('owner', ['Decide', control, 'Keep'], 'Kept')
     require(kept['state'] == seed, 'closing the control changed the original')
     interrupted = propose(seed[0])
@@ -130,7 +134,7 @@ def start(batch, expect, issue, ledger, seed, *, concurrent):
     attempts = batch([('runner', ['Trial', old, mode]) for mode in partial])
     for mode, pair in zip(partial, attempts, strict=True):
         require(pair[0]['kind'] == 'Stored', 'old trials did not settle')
-        open_slot(pair, old, mode, seed[0][2][1])
+        trial_slot(pair, old, mode, seed[0][2][1])
     kept, _ = expect('owner', ['Decide', old, 'Keep'], 'Kept')
     require(kept['state'] == seed, 'closing the review changed the original')
     return seed, old, interruption
@@ -151,7 +155,7 @@ def finish(batch, expect, run, snapshot, old, report):
 
     def remember(pair, mode, kind):
         require(pair[0]['kind'] == kind, 'wrong native trial outcome')
-        slots[mode] = open_slot(pair, ticket, mode, number)
+        slots[mode] = trial_slot(pair, ticket, mode, number)
 
     remember(first, 'Keep', 'Stored')
     remember(second, 'Augment', 'Stored')

@@ -1,0 +1,108 @@
+  // Draft only reads the live cell. Every other command still goes to route.
+  new samples, tryRight, choose, draft, request in {
+    // Project the witness map onto the labelled rows seen so far. Both
+    // columns carry the one known label so checkRows can evaluate either goal.
+    contract samples(@keys, @seen, @rows, out) = {
+      match keys {
+        [] => out!(rows)
+        [key ...tail] => {
+          if (seen.contains(key)) {
+            match seen.get(key) {
+              [status, due, want] => {
+                samples!(tail, seen, rows ++ [[key, status, due, want, want]], *out)
+              }
+            }
+          } else { samples!(tail, seen, rows, *out) }
+        }
+      }
+    } |
+
+    // A positive program with at most two tests in total. The two
+    // disjuncts are separate MM2 instructions with the same head.
+    contract tryRight(@base, @goal, @rows, @shape, @left, @options, out) = {
+      match options {
+        [] => out!([])
+        [right ...tail] => {
+          new proposal, checked in {
+            match shape {
+              "One" => proposal!([[goal, [left]]])
+              "Both" => proposal!([[goal, [left, right]]])
+              "Either" => proposal!([[goal, [left]], [goal, [right]]])
+            } |
+            for (@delta <- proposal) {
+              checkRows!(base ++ delta, goal, rows, *checked) |
+              for (@report <- checked) {
+                if (report.nth(0) == "Passed") { out!(delta) }
+                else { tryRight!(base, goal, rows, shape, left, tail, *out) }
+              }
+            }
+          }
+        }
+      }
+    } |
+
+    // Prefer a single test, then one conjunction, then a disjunction.
+    // For a pair the right test always follows the left in field order.
+    contract choose(@base, @goal, @rows, @fields, @shape, @options, out) = {
+      match options {
+        [] => {
+          match shape {
+            "One" => choose!(base, goal, rows, fields, "Both", fields, *out)
+            "Both" => choose!(base, goal, rows, fields, "Either", fields, *out)
+            "Either" => out!([])
+          }
+        }
+        [left ...tail] => {
+          new candidate in {
+            if (shape == "One") { tryRight!(base, goal, rows, shape, left, [left], *candidate) }
+            else { tryRight!(base, goal, rows, shape, left, tail, *candidate) } |
+            for (@delta <- candidate) {
+              if (delta == []) { choose!(base, goal, rows, fields, shape, tail, *out) }
+              else { out!(delta) }
+            }
+          }
+        }
+      }
+    } |
+
+    contract draft(@identity, @active, @seen, out) = {
+      new training, config, result in {
+        samples!(WITNESS_KEYS, seen, [SEED_CASE], *training) |
+        match active {
+          [] => config!("genesis", "Open", [], FIELDS)
+          [[parent, "Open", program, _]] => {
+            config!(parent, "Attention", program, FIELDS ++ [["Open", "Yes"]])
+          }
+        } |
+        for (@ref, @goal, @base, @fields <- config; @rows <- training) {
+          choose!(base, goal, rows, fields, "One", fields, *result) |
+          for (@delta <- result) {
+            if (delta == []) { out!("Inconclusive", [identity, []]) }
+            else { out!("Drafted", [identity, ["Propose", ref, goal, delta]]) }
+          }
+        }
+      }
+    } |
+
+    contract request(@actor, @signal, @identity, reply) = {
+      if (signal == ["Draft"]) {
+        for (@facts, @active, @progress <<- cell) {
+          new answer in {
+            if (actor == "agent" and facts.nth(1) == ["Turn", ["Rest"]] and
+                facts.nth(4) == ["Ready"] and active.length() < 2) {
+              match progress {
+                [] => draft!(identity, active, {}, *answer)
+                ["Learning", seen] => draft!(identity, active, seen, *answer)
+                _ => answer!("Ignored", [])
+              }
+            } else { answer!("Ignored", []) } |
+            for (@kind, @details <- answer) {
+              reply!({"run": "RUN_ID", "kind": kind, "state": [facts, active, progress],
+                      "effect": ["Quiet"], "details": details})
+            }
+          }
+        }
+      } else { route!(actor, signal, identity, *reply) }
+    } |
+    AUTHENTICATED_ENTRY
+  }

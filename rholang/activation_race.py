@@ -11,7 +11,7 @@ from .deploy import digest
 from .probe import require
 
 READERS = ("validator1", "validator2", "validator3", "observer")
-SCENARIOS = ("Keep", "Activate", "Race", "Trials", "TrialTurn")
+SCENARIOS = ("Keep", "Activate", "Race", "Trials", "TrialTurn", "Search")
 OPEN = [["Open", [["Status", "Active"]]], ["Open", [["Status", "Waiting"]]]]
 ROWS = [["A", "Active", "Now"], ["B", "Waiting", "Later"], ["C", "Delivered", "Now"]]
 OPEN_ANSWER = ["Ids", ["B", "A"]]
@@ -61,12 +61,11 @@ def checked_turn(issue, ledger, request, number, before):
         nonlocal facts, progress
         reply, deploy = issue(role, signal)
         kind, after, effect, details = gslt.reduce(role, facts, signal)
-        # The only replacement exercised here is the settled Open rule.
-        # It combines Act and Note, retaining the history and counter of
-        # the ordinary path. Check the fixed answer without a tool request.
-        if kind == "Act" and progress == ["Practice", "Open"]:
-            require(effect[2] == "Open", "expected Open practice")
-            details = OPEN_ANSWER
+        # A replacement combines Act and Note. The independent ledger still
+        # determines the expected answer, history and counter for practice.
+        if kind == "Act" and progress[:1] == ["Practice"]:
+            require(request in learn.TARGETS and request == effect[2] == progress[1], "wrong practice")
+            details = ledger.answer(request)
             kind, after, effect, _ = gslt.reduce("helper", after, ["Result", *effect[1:], details])
             progress = []
         require(reply["kind"] == kind and reply["state"] == [after, active, progress]
@@ -78,13 +77,44 @@ def checked_turn(issue, ledger, request, number, before):
     return learn_probe.turn(checked, ledger, request, number)
 
 
+def comparison(run, ledger, inspect, snapshot):
+    """Compare three copies from a fresh read and a separate ledger snapshot."""
+    ticket = snapshot[2][0]
+    view, read = inspect()
+    require(view["state"] == snapshot, "review changed before comparison")
+    job = dict(run=run, receipt=view, deploy=read, ticket=ticket, pages=ledger.pages(1), attest=True)
+    report = recover_probe.comparison(job, replay=False, discard=False)
+    require((report["run"], report["observation"], report["ticket"]) == (run, read, ticket),
+            "unrelated comparison")
+    program = learn.program(snapshot[1]) + snapshot[2][2]
+    require(report["source_sha256"] == digest(mm2.source(program)), "different runner draft")
+    return report["signal"]
+
+
+def authorize(expect, inspect, snapshot, report):
+    """Bind the scripted owner's choice to this comparison and the entire ordered program."""
+    facts, active, pending = snapshot
+    compared, proof = expect("runner", report, "Compared")
+    progress = ["Compared", pending, proof, report[2], []]
+    require(compared["state"] == [facts, active, progress], "wrong stored evidence")
+    decide = ["Decide", pending[0], "Replace", proof, learn.program(active) + pending[2]]
+    authorized, decision = expect("owner", decide, "Authorized")
+    progress = [*progress[:4], [decision, "Replace"]]
+    current, _ = inspect()
+    require(current["state"] == authorized["state"] == [facts, active, progress], "wrong authorization")
+    latest = learn_worker.latest_rows(current["state"][0][3][1])
+    rows = [[key, *latest[key]] for key in reversed(latest)]
+    require(rows == ROWS, "wrong rows after authorization")
+    return decide, ["Activate", decision, evidence.BUILD, rows]
+
+
 def exercise(run, keys, scenario, submit):
     """Send each batch together. submit returns results in request order, regardless of who won."""
     require(scenario in SCENARIOS, "unknown control or race")
     collecting = scenario in ("Trials", "TrialTurn")
-    if collecting:
+    if collecting or scenario == "Search":
         from . import trial_collection
-        installation = trial_collection.install(run, keys)
+        installation = trial_collection.install(run, keys, search=scenario == "Search")
     else:
         installation = evidence.install(run, keys)
     uri, seen = None, set()
@@ -131,7 +161,7 @@ def exercise(run, keys, scenario, submit):
 
     def inspect():
         view, read = expect("agent", ["Inspect"], "Observed")
-        target = "Attention" if view["state"][1] else "Open"
+        target = (*learn.TARGETS, "Complete")[len(view["state"][1])]
         require(view["details"] == [read, target, recover.SEED], "unrelated observation or lesson seed")
         return view, read
 
@@ -143,35 +173,29 @@ def exercise(run, keys, scenario, submit):
     seed = [gslt.initial(), [], []]
     for row in ROWS:
         seed, _ = checked_turn(issue, ledger, row, row[0], seed)
+    if scenario == "Search":
+        from . import search
+        lessons = search.exercise(run, issue, expect, inspect, ledger, seed)
+        grants = {k: counts[k] for k in ("Started", "Authorized", "Adopted", "Kept")}
+        require(grants == dict(Started=0, Authorized=2, Adopted=2, Kept=0)
+                and counts["Complete"] == 2, "wrong search grants or completions")
+        require(effects == {"AskModel": 10, "RunTool": 3}, "unexpected search effects")
+        return dict(run=run, scenario=scenario, observations=len(seen), lessons=lessons,
+                    grants=grants, offers=dict(effects))
     if collecting:
         seed, old, interruption = trial_collection.start(batch, expect, issue, ledger, seed,
                                                          concurrent=scenario == "TrialTurn")
     reviewed, ticket = expect("agent", ["Propose", "genesis", "Open", OPEN], "Reviewed")
     pending = [ticket, "Open", OPEN]
     require(reviewed["state"] == [seed[0], [], pending], "wrong review or parent")
-    view, read = inspect()
-    require(view["state"] == reviewed["state"], "review changed before comparison")
-    job = dict(run=run, receipt=view, deploy=read, ticket=ticket, pages=ledger.pages(1), attest=True)
-    report = recover_probe.comparison(job, replay=False, discard=False)
-    require((report["run"], report["observation"], report["ticket"]) == (run, read, ticket),
-            "unrelated comparison")
-    require(report["source_sha256"] == digest(mm2.source(OPEN)), "different runner draft")
+    report = comparison(run, ledger, inspect, reviewed["state"])
     if collecting:
-        trial_collection.finish(batch, expect, run, reviewed["state"], old, report["signal"])
-    compared, proof = expect("runner", report["signal"], "Compared")
-    progress = ["Compared", pending, proof, report["signal"][2], []]
-    require(compared["state"] == [seed[0], [], progress], "wrong stored evidence")
-    decide = ["Decide", ticket, "Replace", proof, OPEN]
-    authorized, decision = expect("owner", decide, "Authorized")
-    progress = [*progress[:4], [decision, "Replace"]]
-    current, _ = inspect()
-    require(current["state"] == authorized["state"] == [seed[0], [], progress], "wrong authorization")
-    latest = learn_worker.latest_rows(current["state"][0][3][1])
-    rows = [[key, *latest[key]] for key in reversed(latest)]
-    require(rows == ROWS, "wrong rows after authorization")
+        trial_collection.finish(batch, expect, run, reviewed["state"], old, report)
+    decide, activation = authorize(expect, inspect, reviewed["state"], report)
+    decision = activation[1]
 
     keep = ("owner", ["Decide", ticket, "Keep"])
-    activate = ("runner", ["Activate", decision, evidence.BUILD, rows])
+    activate = ("runner", activation)
     commands = [activate] if collecting else {
         "Keep": [keep], "Activate": [activate], "Race": [keep, activate, activate]}[scenario]
     results = batch(commands)
@@ -187,7 +211,7 @@ def exercise(run, keys, scenario, submit):
     if collecting:
         trial_collection.require_empty(expect, "trials survived adoption")
         require(counts["Complete"] == 2, "wrong completion count")
-    for role, signal in (activate, ("owner", decide), ("runner", report["signal"])):
+    for role, signal in (activate, ("owner", decide), ("runner", report)):
         late, _ = expect(role, signal, "Ignored")
         require(late["state"] == final, "late submission changed the outcome")
 

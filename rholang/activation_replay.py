@@ -64,7 +64,7 @@ def _check_trial_batch(prefix, requests, results, queues, run, uri):
         require(request["role"] == "runner" and mode is not None and mode not in slots
                 and reply["kind"] in ("Stored", "Complete")
                 and reply["details"][:3] == [ticket, mode, raw["deploy"]], "unrelated trial receipt")
-        trial_collection.open_slot((reply, raw["deploy"]), ticket, mode, facts[2][1])
+        trial_collection.trial_slot((reply, raw["deploy"]), ticket, mode, facts[2][1])
         item["mode"] = mode
         if reply["kind"] == "Complete":
             require(available == set(learn.MODES), "missing mode for completion")
@@ -191,4 +191,7 @@ if __name__ == "__main__":
         checked = verify(args.directory)
     except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
         parser.error(f"cannot verify run ({error})")
-    print(f"{checked['observations']} deploys checked, {checked['winner']} through queue {checked['queue']}")
+    if checked["scenario"] == "Search":
+        print(f"{checked['observations']} deploys checked, Open and Attention adopted and used")
+    else:
+        print(f"{checked['observations']} deploys checked, {checked['winner']} through queue {checked['queue']}")

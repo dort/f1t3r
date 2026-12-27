@@ -41,8 +41,9 @@ class TrialFixture:
             _, ticket, mode = signal
             if request['role'] != 'runner' or not review or ticket != review[0] or mode in self.slots:
                 return receipt
-            effect = ['Quiet'] if mode == 'Replace' else ['RunTool', facts[2][1], 'Open']
-            result = [['Ids', ['B', 'A']], effect]
+            goal = review[1]
+            effect = ['Quiet'] if mode == 'Replace' else ['RunTool', facts[2][1], goal]
+            result = [['Ids', ['B', 'A'] if goal == 'Open' else ['A']], effect]
             self.slots[mode] = [deploy, result]
             return dict(receipt, kind='Complete' if len(self.slots) == 3 else 'Stored',
                         details=[ticket, mode, deploy, result])

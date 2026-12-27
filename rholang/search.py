@@ -1,0 +1,115 @@
+"""Check two lessons drafted by the Rholang controller. No signing or external dispatch."""
+import json
+from pathlib import Path
+
+from . import activation_race as race, evidence, learn, mm2, recover, recover_probe, trial_collection
+from .probe import require
+
+# The vocabulary is fixed at installation. Only the seed and returned
+# witnesses supply labels to the search. Order breaks ties between drafts.
+FIELDS = [[name, value] for index, name in ((1, "Status"), (2, "Due"))
+          for value in sorted({row[index] for row in learn.CASES})]
+
+
+def contracts(run):
+    source = Path(__file__).with_suffix(".rho").read_text()
+    keys = [row[0] for row in learn.CASES if row[0] != recover.SEED[0]]
+    seed = [*recover.SEED, recover.SEED[-1]]
+    return (source.replace("RUN_ID", run).replace("WITNESS_KEYS", json.dumps(keys))
+            .replace("SEED_CASE", json.dumps(seed)).replace("FIELDS", json.dumps(FIELDS)))
+
+
+def refused(expect, state, role="agent"):
+    reply, _ = expect(role, ["Draft"], "Ignored")
+    require(reply["state"] == state and reply["details"] == [], "refused search changed the lesson")
+
+
+def read_draft(expect, state, parent, goal):
+    draft, read = expect("agent", ["Draft"], "Drafted")
+    require(draft["state"] == state, "draft changed its snapshot")
+    observed, command = draft["details"]
+    require(observed == read and command[:3] == ["Propose", parent, goal] and len(command) == 4,
+            "unrelated draft")
+    return command
+
+
+def review(expect, before, goal):
+    """Independently check each read and submit only the returned candidate."""
+    facts, active, progress = before
+    parent = active[-1][0] if active else "genesis"
+    base = learn.program(active)
+    witnesses = {}
+    for _ in range(len(learn.CASES)):
+        state = [facts, active, progress]
+        command = read_draft(expect, state, parent, goal)
+        if goal == "Attention" and len(witnesses) == 1:
+            # Retain the first suggestion only for audit. Submit the one
+            # reconstructed by a second read from the same witness map.
+            previous = command
+            command = read_draft(expect, state, parent, goal)
+            require(command == previous, "replacement draft changed")
+        # The host learner checks the search order. It supplies no part of the request.
+        examples = [recover.SEED] + [[key, *row] for key, row in witnesses.items()]
+        program = mm2.compile_program(mm2.synthesize(base, goal, examples))
+        delta = command[3]
+        require(learn.legal(delta, goal) and base + delta == program, "unexpected MM2 draft")
+        report = learn.example(program, goal)
+        kind = "Reviewed" if report[0] == "Passed" else "Revise"
+        reply, ticket = expect("agent", command, kind)
+        if kind == "Reviewed":
+            progress = [ticket, goal, delta]
+        else:
+            _, key, status, due, want, _ = report
+            require(key not in witnesses, "no progress on saved examples")
+            witnesses[key] = [status, due, want]
+            progress = ["Learning", dict(witnesses)]
+        require(reply["details"] == report and reply["state"] == [facts, active, progress],
+                "wrong draft verdict or saved examples")
+        if kind == "Reviewed":
+            return reply["state"], list(witnesses)
+    raise ValueError("no reviewed program within the example bound")
+
+
+def trials(expect, snapshot, answer):
+    """Check one independent native trial of each mode, in submission order."""
+    facts, _, (ticket, goal, _) = snapshot
+    slots = {}
+    for mode in learn.MODES:
+        kind = "Complete" if mode == learn.MODES[-1] else "Stored"
+        pair = expect("runner", ["Trial", ticket, mode], kind)
+        slots[mode] = trial_collection.trial_slot(pair, ticket, mode, facts[2][1], goal, answer)
+    record, read = expect("runner", ["Trials"], "Trials")
+    require(record["details"] == [read, [snapshot, slots]], "wrong trial record for learned rule")
+
+
+def exercise(run, issue, expect, inspect, ledger, state):
+    """Run on the same four-role transport as Trials, one submission at a time."""
+    refused(expect, state, "helper")
+    lessons = []
+    for goal in learn.TARGETS:
+        snapshot, witnesses = review(expect, state, goal)
+        facts, active, pending = snapshot
+        refused(expect, snapshot)
+        answer = ledger.answer(goal)
+        trials(expect, snapshot, answer)
+        report = race.comparison(run, ledger, inspect, snapshot)
+        _, activate = race.authorize(expect, inspect, snapshot, report)
+        adopted, _ = expect("runner", activate, "Adopted")
+        practice = [facts, active + [[*pending, "Replace"]], ["Practice", goal]]
+        require(adopted["state"] == practice, "adopted a different draft")
+        trial_collection.require_empty(expect, "learned trial record survived adoption")
+        refused(expect, practice)
+        state, outcome = race.checked_turn(issue, ledger, goal, goal, practice)
+        require(not outcome["invoked"] and outcome["result"] == answer, "wrong learned answer")
+        view, _ = inspect()
+        require(view["state"] == state and state[2] == [], "lost the learned rule or practice turn")
+        lessons.append(dict(goal=goal, witnesses=witnesses, ticket=pending[0],
+                            decision=activate[1], answer=answer))
+    refused(expect, state)
+    require(recover_probe.disposable(view) == ["Complete", mm2.source(learn.program(state[1]))],
+            "worker did not recover the installed program")
+    return lessons
+
+
+if __name__ == "__main__":
+    print(trial_collection.install("0" * 32, evidence.KEYS, search=True), end="")
