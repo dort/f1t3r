@@ -254,3 +254,60 @@ compare all three uses. Nine read requests include five refusals
 and one repeated observation. The normal three successful checks
 alone would add three deploys. Cost, elapsed time and contention
 on the shard are unknown.
+
+## Recovering the last Open comparison
+
+What if the next prompt has already gone out and the worker that saw
+the answer is gone? In the separate [LastOpen experiment](last_open.rho)
+the agent asks `["LastOpen"]` without supplying a proposal, request
+number or answer. A peek at the current cell can still compare the
+prediction made at Act with the answer accepted at Note.
+
+| Step | Fourth field of the private cell |
+|---|---|
+| Install or retire Open | Empty |
+| Act offers an augmented Open query | Pending with Open proposal ID, request number, Act deploy ID and the ordered prediction |
+| Note accepts the corresponding helper Result | Recorded with the same data, the Result deploy ID and the answer |
+| Other turns, ignored commands or changes to the Attention child | Preserve the field |
+
+The [ordinary route](trial_collection.rho) still decides which Result
+wins. Only an accepted Note from a Result can complete the pending
+record. An ignored duplicate leaves the winner intact. The fourth
+field travels with the live state, outside the prompt, Inspect reply
+and trial snapshot. No second cell needs to be synchronized. Only the
+read compares the saved values. It runs no MM2 program and never scans
+Past. A failed read cannot undo an earlier settled Note. Storing the
+record itself still costs work in the original deploys.
+
+Only the agent can obtain Checked. Its effect is Quiet and its
+details have this order.
+
+```text
+[Open proposal ID, request number, Act deploy ID, Result deploy ID,
+ read deploy ID, prediction, answer, Equal or Different]
+```
+
+Given a verified read and its run and deploy ID, [recover](last_open.py)
+checks identities and the comparison and returns the historical pair.
+The replay adapter additionally checks that pair against the original
+Act and Note. Fresh reads have distinct IDs. A new augmented Open Act
+displaces the old pair immediately. Until Note, a read gives Ignored.
+An empty field and an unauthorized role also give Ignored. Neither
+silence nor a refusal shows that the helper failed or allows a repeat.
+
+A useful [counterexample](test_last_open.py) starts with a prediction
+of B then A and a helper answer of B. Another input arrives before
+Step. A ledger update then records delivery of A. Computing Open now
+would return B. LastOpen still returns Different for the earlier
+request. The next Act predicts B and the same answer now gives Equal.
+
+This stores one record, whose size depends on the question and both
+values. It cannot recover displaced comparisons, prove the freshness
+of the helper's answer or establish which worker submitted it. The
+[offline schedule](../docs/handoffs/claude_review_of_mm2_at_use_response.md#lastopen-ready-for-review)
+uses synthetic data. Native settlement and costs remain open.
+
+```sh
+python3 -B -m rholang.last_open > "$(mktemp -d)/last-open.rho"
+python3 -B -m unittest -v rholang.test_at_use rholang.test_recheck rholang.test_last_open
+```

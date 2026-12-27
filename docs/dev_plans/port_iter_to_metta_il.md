@@ -48,7 +48,12 @@ produced Different. The next prompt used the tool answer. The separate
 [Recheck experiment](../../rholang/EVIDENCE.md#comparing-after-note-settles)
 compares after Note settles. A failed comparison cannot undo that
 earlier deploy. A new input or Step can close the opportunity to
-compare. Both leave the freshness of the helper's own observation open.
+compare. The separate [LastOpen experiment](../../rholang/EVIDENCE.md#recovering-the-last-open-comparison)
+keeps one prediction and accepted answer with both writer IDs.
+Offline, a worker could read the pair after Step, a later input
+and a change to the ledger. The next augmented Open request replaces
+that record. All three experiments leave the freshness of the
+helper's own observation open.
 
 **What settled on the shard.** In [two Open races](../handoffs/claude_shard_runs_of_activation_race.md)
 the owner's Keep and two attempts to activate one approval competed.
