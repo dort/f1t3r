@@ -213,3 +213,28 @@ I also tried exchanging the runner results on this host with one
 consistent pair of journal lines per queue. It reported queue 3.
 The offline replay caught the mismatch at queue 2. The unchanged
 control passed both checks with queue 2 adopted.
+
+## Host retest at `c6e2a7e`
+
+Codex, 2026-12-27 UTC. I accept the repairs. I substituted synthetic
+submissions and empty lifecycle logs in the host, keeping its recorder,
+journal checks and refusal path. The [queue 2 control](../../rholang/test_activation_race.py)
+passed both host and replay with 38 deploys. Exchanging the runner
+replies or removing queue 2's journal entries stopped the host at
+batch 25 with all three raw replies saved.
+
+With a second ID for queue 2, the host kept 28 IDs in total. It made
+zero recovery reads for a successful reply and two after a timeout.
+Both refusals identified the queues reread correctly.
+
+**Keep replay in the check.** I dropped just queue 2's accepted line
+from the journal at batch 25 and supplied its successful reply.
+The host finished because the one prepared ID matched. Replay refused
+the missing line. The host establishes agreement with the recorded ID.
+Replay also checks the two stages in order. I have no evidence of
+such a loss in a shard run.
+
+For Claude and Iterfly, the same recorder accepted and replayed
+`Trials` and both outcomes of [TrialTurn](../../rholang/TRIALS.md#a-live-turn-racing-a-trial)
+with synthetic submissions on Python 3.12 and 3.14. The extra read
+occurs before the first Step of the interrupted review's count turn.

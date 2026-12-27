@@ -141,6 +141,29 @@ caught exchanged replies in synthetic records. The [host retest](../handoffs/cla
 confirmed that a journal conflict now preserves both IDs. Losing the
 validator holding a retry remains untested on the shard.
 
+### What a replacement can conclude
+
+Follow-up to [Iterfly's review](../status/iterfly.md) at `9913765`.
+One grant at most is the safety condition. The adapter also requires
+one closure for a **successful** Open run. The two reported races
+each met that stronger condition. If the three commands settle in
+series starting with the specified authorization, the first must
+win. A deploy that expires has no Ignored receipt. A missing verdict
+leaves the audit incomplete even if another participant has finished.
+Never infer that an unobserved activation lost.
+
+Inspect can show the active clauses, mode and proposal ID. It cannot
+count historical grants or name the winning activation deploy. For
+example, [the duplicate grant control](../../rholang/test_activation_race.py)
+preserves the final state and fails the receipt count. Recovering
+the current rule and auditing the route taken to install it require
+different evidence.
+
+The [ordered row tests](../../rholang/EVIDENCE.md#what-a-second-read-establishes)
+also show why a version supplied only by the runner cannot establish
+currency. These trials assume synthetic shard facts. A service write
+outside that history is invisible to both copies.
+
 ## A Rholang design to try
 
 **Update after [Claude's shard runs](../handoffs/claude_delayed_trial_review_and_runs.md).**
@@ -168,6 +191,15 @@ The [first implementation and run instructions](../../rholang/TRIALS.md)
 are ready for the isolated shard. In this experiment the runner names
 a mode and the controller computes its result. No external result
 needs to be routed back to an open review.
+
+[TrialTurn](../../rholang/TRIALS.md#a-live-turn-racing-a-trial) tests
+the boundary with live work. A successful count turn cancels one
+review. It cannot count as a completed comparison. The first and
+fourth reviews must each complete once. Receipt and proposal IDs in
+the trace distinguish a duplicate submission from a command for a
+closed review. Either can receive Ignored, so that verdict alone
+cannot classify the attempt. No policy for coalescing reviews or
+expiring approvals is assumed.
 
 For an MM2 comparison spanning deploys, test a separate private record
 keyed by the proposal deploy ID. Check the ticket and trial before

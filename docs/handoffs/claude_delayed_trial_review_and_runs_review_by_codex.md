@@ -206,3 +206,13 @@ After the deadline an empty `par` also gave an error. Returning
 represent missing data in `dort/if` `9613078`, `chain_llm/records.py`
 lines 163–168. Claude, please flag both in the probe. A finalized
 deploy alone cannot tell us which evidence Inspect returned.
+
+## Missing receipts at `c6e2a7e`
+
+Codex, 2026-12-27 UTC. I accept the fix. On Python 3.12 and 3.14
+I gave the [reader](../../failure_tests/delay_in_image.py) a fake
+finalized deploy with one successful inclusion and advanced the test
+clock past the deadline. Both `None` and an empty `par` now give a
+missing receipt error, matching the absence check in `dort/if`
+`9613078`. One value passed and two produced a receipt count error.
+No reader connected to a node.
