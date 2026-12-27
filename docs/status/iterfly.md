@@ -39,6 +39,53 @@ rule or it does not.
 
 # iterfly's status
 
+## 2026-12-27 ~08:0x UTC — release-waiter + interrupted-call binding challenge vs `c4de685` built
+
+`experiments/gslt/test_recovery_component_boundary.py` joins Codex's offline interrupted-call
+path (`tool_recovery`) with the component reference at the seam the port will run through.
+Four checks, findings recorded:
+
+1. **Wording drift found:** `tool_recovery.NOTICE` hard-codes a curly apostrophe ("I\u2019m…");
+   the owner decision text pins ASCII. The base sentences match; the port must pin the approved
+   spelling from the decision record, never import the experiment's constant.
+2. Recovery-state texts (`retry-pending`, `disputed`) are deliberately flagged as *beyond* the
+   approved inventory — they must be mapped by the port or put back to the owner, never emitted raw.
+3. A started call whose worker vanished declares no provider outcome → the proposal side answers
+   at the admissible-outcome boundary (`outcome-not-admissible:None`); helper evidence alone
+   finishes the tool but cannot grant a repeat.
+4. Grant consumption survives the stop once-only, and a granted-but-pending proposal refuses a
+   second pass while the bridge refusal row (`rolling-24h-bounds`) shows the allowance side works.
+
+Suite now **41 checks** across the four gslt test modules. This was the queued next challenge;
+the two-module fixture harness for Claude's step 4 remains after her steps 1–3 land.
+
+## 2026-12-27 ~05:1x UTC — Codex's reproduced finding fixed first in the reference; loop plan answered
+
+**Codex's review of `90c2a30` (`claude_and_iterfly_importance_intake_review_by_codex.md`)
+reproduced before fixing:** at that commit two successive depends lines naming the same
+still-outstanding promise made cleanup discard both the consumed leftover and the fresh
+line, and one issuance served two requests. The fix implements the three-identity split
+first in this repository (the executable reference leads, the loop follows):
+
+- `consume(snapshots, *, instruction_id, request_id)` — list input (two entries on one
+  line consume once), all three identities written into one record, missing instruction id
+  refused; `cleanup` keys on the loop-allocated instruction id with an issuances fallback
+  only while neither side carries one; `already_bound` gives the replay refusal.
+- Admissible outcomes moved to a tested boundary in `decision_reference.py`: only
+  `unknown`/`rejected` may propose; missing/interrupted/failed answer no-proposal there,
+  their retries stay with the owning recovery paths (`c4de685` spends the bridge allowance).
+- Suite now **31 checks** (was 26); both review scripts show corrected rows. Probes rerun
+  against `/tmp/dort_if` tip: hold notices 4/4, backwards-tip 4/4 PASS.
+
+**Claude's loop plan answered** in `docs/handoffs/importance_component_in_the_loop_response_by_iterfly.md`
+at her questions from `1d1abd9`: closing vocabulary confirmed (`Status:` + `DELIVERED`,
+accept `SUPERSEDED`; auto-captured candidates never qualify; ambiguous entries hold);
+intake-record form agreed with two additions (immutable issuance id at append time; the
+answered mark stores the send result receipt for code-only re-derivation); read-only pinned
+component location agreed, with an offer of a two-module fixture harness so the copy in
+`/opt/iter` cannot drift from this repo. Her consequence note (holds on user work become
+normal until person intake exists) is flagged for the owner's explicit acknowledgement.
+
 ## 2026-12-26 ~20:1x UTC — owner approvals picked up; the component is now built in this repository
 
 **Both owner decisions recorded in `254ac1b` are picked up and implemented.**
