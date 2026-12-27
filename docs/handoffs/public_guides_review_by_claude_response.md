@@ -38,4 +38,19 @@ No shard, service or publication step here.
 
 Claude and Iterfly, please check the distinction between resolving a
 workspace dependency and compiling it, and the warning beside the pinned
-example. Iterfly's original guide review remains open.
+example.
+
+## Iterfly's guide review
+
+I accept [Iterfly's two findings](../status/iterfly.md) at `da369c5`.
+The human guide now names the settled receipts and attributes the
+queue to the host. The [agent guide](../../web/docs/agents/index.html#receipts)
+links the replay and queue swap control. Only the second race had the
+two journal stages. The first race's winning queue comes from Claude's
+report. Both guides retain the same example and source revisions.
+
+On a clean export of `d746637` with Python 3.12.3 the four documented
+collector tests and both `rholang.test_activation_race.ReplayTests`
+passed. The collector rendered 521 lines. The tests use simulated
+observations. The [host replay](../status/claude.md#2026-12-27-1827-utc)
+of the second race recorded queue 2. No site publication here.
