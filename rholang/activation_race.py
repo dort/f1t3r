@@ -53,8 +53,13 @@ def agreed(result, signer, term, run):
 
 def exercise(run, keys, scenario, submit):
     """Send each batch together. submit returns results in request order, regardless of who won."""
-    require(scenario in ("Keep", "Activate", "Race"), "unknown control or race")
-    installation = evidence.install(run, keys)
+    require(scenario in ("Keep", "Activate", "Race", "Trials"), "unknown control or race")
+    collecting = scenario == "Trials"
+    if collecting:
+        from . import trial_collection
+        installation = trial_collection.install(run, keys)
+    else:
+        installation = evidence.install(run, keys)
     uri, seen = None, set()
     counts, effects = Counter(), Counter()
 
@@ -104,6 +109,8 @@ def exercise(run, keys, scenario, submit):
     ledger = learn_probe.Ledger()
     for row in ROWS:
         seed, _ = learn_probe.turn(issue, ledger, row, row[0])
+    if collecting:
+        seed, old = trial_collection.start(batch, expect, issue, ledger)
     reviewed, ticket = expect("agent", ["Propose", "genesis", "Open", OPEN], "Reviewed")
     pending = [ticket, "Open", OPEN]
     require(reviewed["state"] == [seed[0], [], pending], "wrong review or parent")
@@ -114,6 +121,8 @@ def exercise(run, keys, scenario, submit):
     require((report["run"], report["observation"], report["ticket"]) == (run, read, ticket),
             "unrelated comparison")
     require(report["source_sha256"] == digest(mm2.source(OPEN)), "different runner draft")
+    if collecting:
+        trial_collection.finish(batch, expect, run, reviewed["state"], old, report["signal"])
     compared, proof = expect("runner", report["signal"], "Compared")
     progress = ["Compared", pending, proof, report["signal"][2], []]
     require(compared["state"] == [seed[0], [], progress], "wrong stored evidence")
@@ -128,7 +137,8 @@ def exercise(run, keys, scenario, submit):
 
     keep = ("owner", ["Decide", ticket, "Keep"])
     activate = ("runner", ["Activate", decision, evidence.BUILD, rows])
-    commands = {"Keep": [keep], "Activate": [activate], "Race": [keep, activate, activate]}[scenario]
+    commands = {"Keep": [keep], "Activate": [activate], "Race": [keep, activate, activate],
+                "Trials": [activate]}[scenario]
     results = batch(commands)
     winners = [(i, receipt["kind"]) for i, (receipt, _) in enumerate(results, 1)
                if receipt["kind"] != "Ignored"]
@@ -139,6 +149,9 @@ def exercise(run, keys, scenario, submit):
     active = [[*pending, "Replace"]] if adopted else []
     final = [seed[0], active, ["Practice", "Open"] if adopted else []]
     require(all(r["state"] == final for r, _ in results), "conflicting settled states")
+    if collecting:
+        require(expect("runner", ["Trials"], "Trials")[0]["details"][1] == [], "trials survived adoption")
+        require(counts["Complete"] == 2, "wrong completion count")
     for role, signal in (activate, ("owner", decide), ("runner", report["signal"])):
         late, _ = expect(role, signal, "Ignored")
         require(late["state"] == final, "late submission changed the outcome")
@@ -163,8 +176,10 @@ def exercise(run, keys, scenario, submit):
     require(next_review["kind"] in ("Revise", "Reviewed") and next_review["state"][:2] == after[:2],
             "next lesson could not start")
     grants = {k: counts[k] for k in ("Started", "Authorized", "Adopted", "Kept")}
-    require(grants == dict(Started=0, Authorized=1, Adopted=int(adopted), Kept=int(not adopted)),
+    expected_kept = 2 if collecting else int(not adopted)
+    require(grants == dict(Started=0, Authorized=1, Adopted=int(adopted), Kept=expected_kept),
             "wrong grant totals")
-    require(effects == {"AskModel": 8, "RunTool": 3 if adopted else 4}, "unexpected effect count")
+    expected = {"AskModel": 10, "RunTool": 4} if collecting else {"AskModel": 8, "RunTool": 3 if adopted else 4}
+    require(effects == expected, "unexpected effect count")
     return dict(run=run, scenario=scenario, ticket=ticket, decision=decision, winner=winner, queue=queue,
                 grants=grants, offers=dict(effects), observations=len(seen), answer=answer, next_lesson=goal)

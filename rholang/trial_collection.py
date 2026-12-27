@@ -1,0 +1,122 @@
+"""Render the native trial collector. Check settled observations, never simulate an execution."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from textwrap import indent
+
+from . import evidence, learn_probe
+from .probe import require
+
+
+def install(run, keys):
+    # Reuse the tested signer, registry and dispatch envelope. Split before
+    # taking the live cell, so a runner never has to take it to record a trial.
+    source = evidence.install(run, keys)
+    boundary = '  contract entry(@envelope, reply) = {'
+    require(source.count(boundary) == 1 and source.endswith('}\n'), 'unexpected MM2 entry')
+    prefix, entry = source[:-2].split(boundary)
+    start = '              for (@actor <- role; @facts, @active, @pending <- cell) {'
+    end = '\n            }\n            _ => Nil'
+    require(entry.count(start) == entry.count(end) == 1, 'unexpected kernel dispatch')
+    head, tail = entry.split(start)
+    body, rest = tail.split(end)
+    require(body.count('govern!(') == 1 and body.count('cell!(') == 1, 'unknown state owner')
+    dispatch = '              for (@actor <- role) { route!(actor, signal, *actual.toString(), *reply) }'
+    entry = boundary + head.replace('info, role, updated', 'info, role') + dispatch + end + rest
+    native = Path(__file__).with_suffix('.rho').read_text().replace('RUN_ID', run)
+    return prefix + native.replace('    AUTHENTICATED_ENTRY', indent(entry.rstrip(), '  ')) + '}\n'
+
+
+def resume(receipt, read, run):
+    """A new process gets only the settled trial observation, with no coordinator memory."""
+    with TemporaryDirectory() as directory:
+        worker = Path(__file__).with_name('trial_worker.py').resolve()
+        result = subprocess.run([sys.executable, '-IBS', str(worker)], env={}, cwd=directory,
+                                input=json.dumps([receipt, read, run]), capture_output=True,
+                                text=True, check=True, timeout=10)
+        return json.loads(result.stdout)
+
+
+def start(batch, expect, issue, ledger):
+    """Interrupt one review with a turn, close another, then repropose identical clauses."""
+    from .activation_race import OPEN
+
+    def propose():
+        receipt, ticket = expect('agent', ['Propose', 'genesis', 'Open', OPEN], 'Reviewed')
+        require(receipt['state'][1:] == [[], [ticket, 'Open', OPEN]], 'unexpected proposal')
+        return ticket
+
+    # A control with all three processes submitted at once. Which slot fills
+    # last is determined by the shard. Keep must still close a complete review.
+    control = propose()
+    modes = ('Keep', 'Augment', 'Replace')
+    group = batch([('runner', ['Trial', control, mode]) for mode in modes])
+    require(sorted(reply['kind'] for reply, _ in group) == ['Complete', 'Stored', 'Stored'],
+            'three simultaneous trials must complete once')
+    record, read = expect('runner', ['Trials'], 'Trials')
+    observation, (snapshot, slots) = record['details']
+    require(observation == read and snapshot[1:] == [[], [control, 'Open', OPEN]]
+            and set(slots) == set(modes), 'wrong parallel control')
+    for mode, (reply, deploy) in zip(modes, group, strict=True):
+        effect = ['Quiet'] if mode == 'Replace' else ['RunTool', snapshot[0][2][1], 'Open']
+        result = [['Ids', ['B', 'A']], effect]
+        require(reply['details'] == [control, mode, deploy, result] and slots[mode] == [deploy, result],
+                'wrong parallel result')
+    expect('owner', ['Decide', control, 'Keep'], 'Kept')
+    interrupted = propose()
+    expect('runner', ['Trial', interrupted, 'Keep'], 'Stored')
+    seed, outcome = learn_probe.turn(issue, ledger, 'count', 'during-review')
+    require(outcome['result'] == ['Count', '3'] and seed[1:] == [[], []], 'live turn did not finish')
+    expect('runner', ['Trial', interrupted, 'Replace'], 'Ignored')
+    require(expect('runner', ['Trials'], 'Trials')[0]['details'][1] == [], 'cancelled record survived')
+    old = propose()
+    pair = batch([('runner', ['Trial', old, mode]) for mode in ('Keep', 'Augment')])
+    require(all(reply['kind'] == 'Stored' for reply, _ in pair), 'old trials did not settle')
+    kept, _ = expect('owner', ['Decide', old, 'Keep'], 'Kept')
+    require(kept['state'] == seed, 'closing the review changed the original')
+    return seed, old
+
+
+def finish(batch, expect, run, snapshot, old, report):
+    """Race late work with two current trials, restart, then race two identical completions."""
+    ticket = snapshot[2][0]
+    require(ticket != old, 'proposal ID reused')
+    expect('helper', ['Trial', ticket, 'Replace'], 'Ignored')
+    late, first, second = batch([('runner', ['Trial', old, 'Replace']),
+                                ('runner', ['Trial', ticket, 'Keep']),
+                                ('runner', ['Trial', ticket, 'Augment'])])
+    require(late[0]['kind'] == 'Ignored', 'old result admitted')
+    slots = {}
+    answer = ['Ids', ['B', 'A']]
+    number = snapshot[0][2][1]
+
+    def remember(pair, mode, kind):
+        reply, deploy = pair
+        effect = ['Quiet'] if mode == 'Replace' else ['RunTool', number, 'Open']
+        result = [answer, effect]
+        require(reply['kind'] == kind and reply['details'] == [ticket, mode, deploy, result],
+                'wrong native trial outcome')
+        slots[mode] = [deploy, result]
+
+    remember(first, 'Keep', 'Stored')
+    remember(second, 'Augment', 'Stored')
+    refused, _ = expect('runner', report, 'Ignored')
+    require(refused['state'] == snapshot, 'incomplete trials permitted a report')
+
+    def missing():
+        reply, read = expect('runner', ['Trials'], 'Trials')
+        require(reply['details'] == [read, [snapshot, slots]], 'wrong stored trial evidence')
+        return resume(reply, read, run)
+
+    command = missing()
+    require(command == ['Trial', ticket, 'Replace'], 'replacement lost the missing trial')
+    attempts = batch([('runner', command), ('runner', command)])
+    require(sorted(r['kind'] for r, _ in attempts) == ['Complete', 'Ignored'], 'duplicate completion')
+    remember(next(pair for pair in attempts if pair[0]['kind'] == 'Complete'), 'Replace', 'Complete')
+    require(missing() == ['Ready', ticket], 'completed evidence changed')
+
+
+if __name__ == '__main__':
+    print(install('0' * 32, evidence.KEYS), end='')

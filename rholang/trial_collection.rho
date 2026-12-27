@@ -1,0 +1,180 @@
+  // One bounded review, outside the live cell. Only Reviewed can create it.
+  // A Trial is a request to compute. The caller supplies no results.
+  new book, baseline, simulate, collect, inspectBook, route, publish in {
+    book!([]) |
+
+    // Independent meaning of the synthetic ledger query. ledgerRows returns
+    // latest observations oldest first. Prepending matches the service order.
+    contract baseline(@rows, @goal, @ids, out) = {
+      match rows {
+        [] => out!(["Ids", ids])
+        [[key, status, due] ...tail] => {
+          if ((status == "Waiting" or status == "Active") and
+              (goal == "Open" or due == "Now")) {
+            baseline!(tail, goal, [key] ++ ids, *out)
+          } else { baseline!(tail, goal, ids, *out) }
+        }
+      }
+    } |
+
+    // Run the same private Hear, Ask and answer on each copy. No dispatch
+    // channel reaches the copy. Only its proposed effect can be observed.
+    contract simulate(@snapshot, @mode, out) = {
+      match snapshot {
+        [facts, active, [ticket, goal, delta]] => {
+          new rows, expected, heard, asked, selection, answer, observed in {
+            ledgerRows!(facts.nth(3).nth(1), {}, [], *rows) |
+            for (@ordered <- rows) { baseline!(ordered, goal, [], *expected) } |
+            rewrite!("agent", facts, ["Event", "trial"], *heard) |
+            for (@h <- heard) { rewrite!("agent", h.nth(1), ["Step"], *asked) } |
+            if (mode == "Keep") { selection!(active) }
+            else { selection!(active ++ [[ticket, goal, delta, mode]]) } |
+            for (@a <- asked; @testRules <- selection; @want <- expected) {
+              match a.nth(2) {
+                ["AskModel", n, _] => {
+                  admit!("helper", ["Answer", n, ["Wants", goal]], ticket,
+                         a.nth(1), testRules, [], *answer) |
+                  for (@kind, @next, @chosen, @pending, @effect, @extra <- answer) {
+                    if (chosen == testRules and pending == []) {
+                      if (mode == "Replace") {
+                        observed!(kind, next, effect, extra, effect)
+                      } else {
+                        if (kind == "Act" and effect == ["RunTool", n, goal] and
+                            ((mode == "Keep" and extra == []) or
+                             (mode == "Augment" and extra == want))) {
+                          new done in {
+                            rewrite!("helper", next, ["Result", n, goal, want], *done) |
+                            for (@r <- done) {
+                              observed!(r.nth(0), r.nth(1), r.nth(2), want, effect)
+                            }
+                          }
+                        } else { observed!("Failed", [], [], [], []) }
+                      }
+                    } else { observed!("Failed", [], [], [], []) }
+                  } |
+                  for (@result, @after, @remaining, @value, @proposed <- observed) {
+                    if (result == "Note" and remaining == ["Quiet"] and value == want and
+                        after == ["State", ["Turn", ["Think"]], a.nth(1).nth(2),
+                                  ["Past", ["Add", ["Did", goal, want], a.nth(1).nth(3).nth(1)]],
+                                  ["Ready"]]) {
+                      out!([want, proposed])
+                    } else { out!([]) }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    } |
+
+    // Compute from an immutable snapshot. Serialize only recording the
+    // result. A second writer must see the same review and an empty slot.
+    contract collect(@ticket, @mode, @identity, out) = {
+      for (@start <<- book) {
+        match start {
+          [[facts, active, [ref, goal, delta]], slots] => {
+            if (ticket == ref and not slots.contains(mode) and
+                (mode == "Keep" or mode == "Augment" or mode == "Replace")) {
+              new computed in {
+                simulate!(start.nth(0), mode, *computed) |
+                for (@result <- computed; @current <- book) {
+                  match current {
+                    [snapshot, filled] => {
+                      if (snapshot == start.nth(0) and not filled.contains(mode) and result != []) {
+                        new updated in {
+                          updated!(filled.set(mode, [identity, result])) |
+                          for (@next <- updated) {
+                            book!([snapshot, next]) |
+                            if (next.contains("Keep") and next.contains("Augment") and next.contains("Replace")) {
+                              out!("Complete", [ticket, mode, identity, result])
+                            } else { out!("Stored", [ticket, mode, identity, result]) }
+                          }
+                        }
+                      } else { book!(current) | out!("Ignored", []) }
+                    }
+                    _ => { book!(current) | out!("Ignored", []) }
+                  }
+                }
+              }
+            } else { out!("Ignored", []) }
+          }
+          _ => out!("Ignored", [])
+        }
+      }
+    } |
+
+    // Separate observation for a replacement. No live cell is taken here.
+    contract inspectBook(@actor, @signal, @identity, out) = {
+      match [actor, signal] {
+        ["runner", ["Trial", ticket, mode]] => collect!(ticket, mode, identity, *out)
+        ["runner", ["Trials"]] => for (@record <<- book) { out!("Trials", [identity, record]) }
+        _ => out!("Ignored", [])
+      }
+    } |
+
+    // A Report still goes through the complete four-role evidence policy.
+    // No comparison, even a completed one, decides or activates anything.
+    contract publish(@actor, @signal, @identity, @facts, @active, @progress, out) = {
+      match signal {
+        ["Report" ...args] => {
+          for (@record <<- book) {
+            match record {
+              [snapshot, slots] => {
+                if (snapshot == [facts, active, progress] and slots.contains("Keep") and
+                    slots.contains("Augment") and slots.contains("Replace")) {
+                  govern!(actor, signal, identity, facts, active, progress, *out)
+                } else { out!("Ignored", facts, active, progress, ["Quiet"], []) }
+              }
+              _ => out!("Ignored", facts, active, progress, ["Quiet"], [])
+            }
+          }
+        }
+        _ => govern!(actor, signal, identity, facts, active, progress, *out)
+      }
+    } |
+
+    contract route(@actor, @signal, @identity, reply) = {
+      if (signal.nth(0) == "Trial" or signal.nth(0) == "Trials") {
+        new response in {
+          inspectBook!(actor, signal, identity, *response) |
+          for (@kind, @details <- response) {
+            reply!({"run": "RUN_ID", "kind": kind, "details": details, "effect": ["Quiet"]})
+          }
+        }
+      } else {
+        for (@facts, @active, @progress <- cell) {
+          new decision, change, ready in {
+            publish!(actor, signal, identity, facts, active, progress, *decision) |
+            for (@kind, @after, @chosen, @waiting, @effect, @details <- decision) {
+              match kind {
+                "Reviewed" => change!([[after, chosen, waiting], {}])
+                "Stale" => change!([[after, chosen, waiting], {}])
+                "Kept" => change!([])
+                "Retired" => change!([])
+                "Adopted" => change!([])
+                "Hear" => {
+                  match progress {
+                    [_, _, _] => change!([])
+                    ["Compared" ...rest] => change!([])
+                    _ => change!("unchanged")
+                  }
+                }
+                _ => change!("unchanged")
+              } |
+              for (@replacement <- change) {
+                if (replacement == "unchanged") { ready!(true) }
+                else { for (_ <- book) { book!(replacement) | ready!(true) } }
+              } |
+              for (_ <- ready) {
+                cell!(after, chosen, waiting) |
+                reply!({"run": "RUN_ID", "kind": kind, "state": [after, chosen, waiting],
+                        "effect": effect, "details": details})
+              }
+            }
+          }
+        }
+      }
+    } |
+    AUTHENTICATED_ENTRY
+  }
