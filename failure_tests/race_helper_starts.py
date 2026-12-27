@@ -16,8 +16,15 @@ Every deploy is read on the three validators and the observer by the host of the
 (activation_race_host.image), with its journal of prepared and accepted IDs. Each receipt is compared with
 the reference machine in rholang/turns.py. The script stops at the first difference and keeps everything.
 
+For every reply the script checks, before it reads the receipt: the reply's queue is the queue asked; its
+deploy ID is the one ID the journal holds for that batch and queue, both as prepared and as accepted; all four
+readers name that deploy ID, the digest of the term that was sent, the signer of the role, one block and one
+receipt. (After Codex's review of 2026-12-27: without these, exchanged replies changed the credited queue, and
+a wrong term digest, a reader naming another deploy and a missing accepted line passed.)
+
 Usage, from the repository root, with the test shard healthy:
     python3 -B failure_tests/race_helper_starts.py DIRECTORY [--if-checkout ../if]
+    python3 -B failure_tests/race_helper_starts.py --verify DIRECTORY     (a saved round, offline)
 """
 import argparse
 import json
@@ -33,6 +40,7 @@ sys.path.insert(0, str(ROOT / "failure_tests"))
 from activation_race_host import READERS, image, lifecycle  # noqa: E402
 from experiments.gslt.task_changes import encode  # noqa: E402
 from rholang.bound import ROLES  # noqa: E402
+from rholang.deploy import digest  # noqa: E402
 from rholang.turns import Call, State, install  # noqa: E402
 
 
@@ -40,20 +48,34 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("directory", type=Path)
     parser.add_argument("--if-checkout", type=Path, default=ROOT.parent / "if")
+    parser.add_argument("--verify", action="store_true", help="check a saved round against its journal and terms")
     arguments = parser.parse_args()
     directory, checkout = arguments.directory.resolve(), arguments.if_checkout.resolve()
-    directory.mkdir(parents=True)
-    since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    public = image(directory, checkout, ["keys"])
-    keys = {role: public[role] for role in ROLES}
-    run = uuid.uuid4().hex
-    trace = open(directory / "trace.jsonl", "w")
-    out = {"run": run, "started": since, "steps": []}
     batches = [0]
+    if arguments.verify:
+        saved = json.loads((directory / "result.json").read_text())
+        lines = [json.loads(line) for line in (directory / "trace.jsonl").read_text().splitlines()]
+        run, since = saved["run"], saved["started"]
+        keys = {line["role"]: line["views"]["observer"]["signer"] for line in lines}
+        assert set(keys) == set(ROLES), f"roles in the saved trace: {sorted(keys)}"
+        trace = None
+    else:
+        directory.mkdir(parents=True)
+        since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        public = image(directory, checkout, ["keys"])
+        keys = {role: public[role] for role in ROLES}
+        run = uuid.uuid4().hex
+        trace = open(directory / "trace.jsonl", "w")
+    out = {"run": run, "started": since, "steps": []}
 
-    def send(requests):
-        """requests: [(role, term, queue)], sent at one moment. Returns the settled receipt of each."""
-        batches[0] += 1
+    def journal(batch):
+        entries = [json.loads(line) for line in (directory / "sent.jsonl").read_text().splitlines()]
+        return {(entry["queue"], entry["stage"]): entry["deploy"] for entry in entries if entry["batch"] == batch}, \
+            sum(entry["batch"] == batch for entry in entries)
+
+    def submit(requests):
+        if arguments.verify:  # the saved replies of this batch, in the order they were written
+            return [{k: line[k] for k in ("queue", "deploy", "views")} for line in lines if line["batch"] == batches[0]]
         send_at = time.time() + 15
 
         def one(request):
@@ -61,20 +83,36 @@ def main():
             return image(directory, checkout, ["submit"], json.dumps(
                 dict(role=role, term=term, queue=queue, send_at=send_at, batch=batches[0])))
         with ThreadPoolExecutor(len(requests)) as pool:
-            results = list(pool.map(one, requests))
+            return list(pool.map(one, requests))
+
+    def send(requests):
+        """requests: [(role, term, queue)], sent at one moment. Returns the settled receipt of each."""
+        batches[0] += 1
+        results = submit(requests)
+        assert len(results) == len(requests), f"{len(results)} replies for {len(requests)} requests"
+        named, count = journal(batches[0])
+        assert count == 2 * len(requests), f"batch {batches[0]}: {count} journal lines for {len(requests)} requests"
         receipts = []
-        for (role, _, queue), result in zip(requests, results):
-            trace.write(json.dumps(dict(result, role=role, batch=batches[0])) + "\n")
-            trace.flush()
+        for (role, term, queue), result in zip(requests, results):
+            if trace:
+                trace.write(json.dumps(dict(result, role=role, batch=batches[0])) + "\n")
+                trace.flush()
+            deploy = result["deploy"]
+            assert result["queue"] == queue, f"reply for queue {result['queue']} where queue {queue} was asked"
+            assert named.get((queue, "prepared")) == named.get((queue, "accepted")) == deploy, \
+                f"batch {batches[0]} queue {queue}: the journal does not name {deploy[:16]} as prepared and accepted"
             views = result["views"]
             assert set(views) == set(READERS), f"readers {sorted(views)}"
             first = views["observer"]
             for reader, view in views.items():
                 assert view["state"] == "DEPLOY_STATE_FINALIZED", f"{reader}: {view['state']}"
-                assert (view["block"], view["receipts"]) == (first["block"], first["receipts"]), f"{reader} differs"
+                assert view["deploy"] == deploy, f"{reader} names another deploy"
+                assert view["term_sha256"] == digest(term), f"{reader}: not the term that was sent"
                 assert view["signer"] == keys[role], f"{reader}: signer"
+                assert (view["block"], view["receipts"]) == (first["block"], first["receipts"]), f"{reader} differs"
             assert len(first["receipts"]) == 1, f"{len(first['receipts'])} receipts"
-            receipts.append((result["deploy"], first["receipts"][0]))
+            receipts.append((deploy, first["receipts"][0]))
+        assert len({deploy for deploy, _ in receipts}) == len(receipts), "one deploy ID for two submissions"
         return receipts
 
     def expect(label, state, role, cmd, uri, pairs):
@@ -126,6 +164,11 @@ def main():
         out["result"] = dict(model_start=model_winner, send_start=send_winner, history=len(state.history))
     except Exception as error:  # the first difference is the result; the trace is kept either way
         out["refused"] = f"{type(error).__name__}: {error}"
+    if arguments.verify:
+        same = out.get("result") == saved.get("result") and out["steps"] == saved["steps"]
+        print(json.dumps(dict(verified=same and "result" in out, deploys=sum(len(s.get("deploys", [])) for s in out["steps"]) + 1,
+                              refused=out.get("refused"), result=out.get("result"))))
+        return 0 if same and "result" in out else 1
     sent = [json.loads(line)["deploy"] for line in (directory / "sent.jsonl").read_text().splitlines()
             if '"prepared"' in line] if (directory / "sent.jsonl").exists() else []
     out["lifecycle"] = {deploy: lifecycle(deploy, since) for deploy in sent}
