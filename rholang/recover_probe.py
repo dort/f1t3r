@@ -6,7 +6,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from . import learn, learn_probe, learn_worker, mm2
+from . import compare_worker, learn, learn_probe, learn_worker, mm2
 from .probe import require
 
 
@@ -21,7 +21,33 @@ def disposable(observation):
         return json.loads(result.stdout)
 
 
-def exercise(issue, choice, check_program=None, *, replay=False):
+def comparison(job, *, replay, discard):
+    """Lose the first report before any decision. Replay needs no child processes."""
+    if replay:
+        result = compare_worker.compare(**job)
+        return None if discard else result
+    with TemporaryDirectory() as tmp:
+        child = subprocess.run([sys.executable, "-IBS", str(Path(compare_worker.__file__).resolve())],
+                               cwd=tmp, env={}, input=json.dumps(job), text=True, check=True,
+                               stdout=subprocess.DEVNULL if discard else subprocess.PIPE, timeout=30)
+        return None if discard else json.loads(child.stdout)
+
+
+def repeat_comparison(issue, run, ticket, ledger, view, read_id, replay):
+    def job(receipt, deploy):
+        return dict(run=run, ticket=ticket, receipt=receipt, deploy=deploy,
+                    rows=[[key, *row] for key, row in ledger.rows.items()])
+
+    comparison(job(view, read_id), replay=replay, discard=True)
+    fresh, deploy = issue("agent", ["Inspect"])
+    require(deploy != read_id, "reused comparison observation")
+    result = comparison(job(fresh, deploy), replay=replay, discard=False)
+    require((result["run"], result["ticket"], result["observation"]) == (run, ticket, deploy),
+            "unrelated comparison report")
+    return result
+
+
+def exercise(issue, choice, check_program=None, *, replay=False, compare_run=None):
     """The coordinator owns the test signers, ledger, audit and trials. It never supplies old drafts."""
     require(choice in learn.MODES, "unknown owner choice")
     ledger = learn_probe.Ledger()
@@ -54,10 +80,16 @@ def exercise(issue, choice, check_program=None, *, replay=False):
                 require(len(result["state"][2][1]) == before + 1, "no new counterexample")
         elif action[0] == "Compare":
             require(len(progress) == 3 and progress[0] == action[1], "wrong review ticket")
-            copies = learn_probe.trials(view["state"], ledger)
+            lesson = dict(goal=progress[1], drafts=drafts)
+            if compare_run is None:
+                lesson["copies"] = learn_probe.trials(view["state"], ledger)
+            else:
+                result = repeat_comparison(issue, compare_run, action[1], ledger, view, read_id, replay)
+                lesson.update(copies=result["copies"], ticket=action[1])
+                records.append(dict(observation=result["observation"], action="RepeatComparison"))
             decision, _ = issue("owner", ["Decide", progress[0], choice])
             require(decision["kind"] == ("Kept" if choice == "Keep" else "Adopted"), "decision failed")
-            lessons.append(dict(goal=progress[1], drafts=drafts, copies=copies))
+            lessons.append(lesson)
             drafts = []
             if choice == "Keep":
                 require(decision["state"] == [facts, active, []], "decline changed the agent")

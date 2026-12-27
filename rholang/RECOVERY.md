@@ -152,6 +152,54 @@ readoption. The controller retains the current lesson's witnesses.
 The host still owns the full comparison evidence. A ticket alone
 cannot demonstrate that the trials ran.
 
+## Can the comparison report be lost before approval?
+
+Yes in this local experiment. For each pending ticket a
+[comparison worker](compare_worker.py) runs all three alternatives
+and exits. The harness discards its output and removes its working
+directory. It then requests another Inspect. A second process receives
+the expected run and ticket, the new read ID, the verified receipt
+and an ordered snapshot from the synthetic service. It receives no
+previous report or owner choice.
+
+The replacement checks that the same ticket is still pending. It
+compares the service rows with the most recent update to each key
+in Past, including their order. This matters because an update also
+changes where a key appears in an answer. Each of Keep, Augment and
+Replace then runs for 13 turns on its own copy. The test owner
+decides separately. The harness compares the resulting report with
+a replay of the trace after the run.
+
+```sh
+d=$(mktemp -d)
+python3 -B -m rholang.recover_probe "$d/repeat" --repeat-comparison --choice Replace
+python3 -B -m rholang.recover_probe "$d/repeat" --repeat-comparison --verify
+python3 -B -m unittest -v rholang.test_compare_worker
+```
+
+Local results on 2026-12-27 UTC, with native MORK checking each draft
+and the Python 3.12 runs replayed on 3.14 using the same MORK binary.
+
+| Test owner's choice | Observations | Reports lost and recomputed | Drafts checked |
+|---|---:|---:|---:|
+| Keep | 22 | 1 | 3 |
+| Augment | 48 | 2 | 7 |
+| Replace | 46 | 2 | 7 |
+
+In Replace the Open comparison recorded 13 tool requests for Keep
+and 6 for Replace. For Attention the counts were 12 and 6. All
+answers and model prompts agreed. The tests also stop on a mismatched
+read, run or ticket, missing or reordered rows, a changed due date,
+an adopted proposal or a retired parent. A deliberately altered turn
+count fails the final replay check.
+
+The Rholang term is unchanged. The extra Inspect per lesson runs
+through the existing adapter. The new schedule awaits an isolated
+shard run. These processes share an installation on one host. The
+coordinator still knows the instance, owns the test signers and can
+read the service. Replay is a diagnostic after the experiment.
+Enforcing evidence of successful trials at approval remains open.
+
 ## Remaining recovery work
 
 The next recovery boundary is the coordinator itself. A replacement

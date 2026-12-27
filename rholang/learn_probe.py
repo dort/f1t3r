@@ -185,7 +185,12 @@ def main(protocol="learn"):
     parser.add_argument("--shard", action="store_true")
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("--mork", type=Path, help="MORK executable for differential evaluation")
+    if protocol == "recover":
+        parser.add_argument("--repeat-comparison", action="store_true",
+                            help="Discard the first comparison and repeat it from a new Inspect.")
     args = parser.parse_args()
+    if protocol == "recover" and args.repeat_comparison:
+        protocol = "compare"
     if args.verify:
         if args.shard or args.choice:
             parser.error("verify uses the saved run")

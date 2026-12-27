@@ -17,7 +17,9 @@ The host learner now derives a second query from the first.
 using a single controller observation. [Three Replace runs passed on
 the isolated shard](../handoffs/claude_shard_runs_of_mm2.md).
 Retiring a rule during review of a dependent change invalidated the
-old review even after the same clauses were adopted again. Next, test
+old review even after the same clauses were adopted again. Locally,
+[a replacement process can repeat the comparison](../../rholang/RECOVERY.md#can-the-comparison-report-be-lost-before-approval)
+using a new Inspect and independent service rows. Next, test
 whether a replacement coordinator on another host can recover the
 right instance, obtain a fresh settled observation and resume the
 comparison for the current proposal.

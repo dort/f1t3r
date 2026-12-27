@@ -68,7 +68,8 @@ def exercise(submit, choice):
 
 
 def execute(directory, header, submit=None, saved=None, *, check_program=None):
-    require(header["protocol"] in ("gslt", "learn", "recover", "parent") and header["choice"] in CHOICES, "wrong protocol")
+    require(header["protocol"] in ("gslt", "learn", "recover", "parent", "compare")
+            and header["choice"] in CHOICES, "wrong protocol")
     kernel, scenario = gslt, exercise
     options = dict(check_program=check_program) if check_program else {}
     if header["protocol"] == "learn":
@@ -77,10 +78,12 @@ def execute(directory, header, submit=None, saved=None, *, check_program=None):
     elif header["protocol"] == "parent":
         from . import recover as kernel
         from .parent_probe import exercise as scenario
-    elif header["protocol"] == "recover":
+    elif header["protocol"] in ("recover", "compare"):
         from . import recover as kernel
         from .recover_probe import exercise as scenario
         options["replay"] = saved is not None
+        if header["protocol"] == "compare":
+            options["compare_run"] = header["run"]
     mode, run, keys = header["mode"], header["run"], header["keys"]
     if mode == "reference":
         require(keys == LOCAL_KEYS and submit is None, "unexpected reference signer")
@@ -151,12 +154,13 @@ def drive(directory, choice, checkout=None, shard=False, *, protocol="gslt", che
             def submit(role, command, queue, uri, expected_term):
                 return transport.submit(run, command, False, queue, role=role, keys=keys, uri=uri,
                                         fixture=Path(work), gslt=protocol == "gslt", learn=protocol == "learn",
-                                        recover=protocol in ("recover", "parent"), expected_term=expected_term)
+                                        recover=protocol in ("recover", "parent", "compare"), expected_term=expected_term)
         header = dict(protocol=protocol, mode="shard" if shard else "reference",
                       run=run, keys=keys, choice=choice)
         helpers.append(directory / "trace.jsonl", header)
-        execute(directory, header, submit=submit, check_program=check_program)
-    return verify(directory)
+        report = execute(directory, header, submit=submit, check_program=check_program)
+    require(verify(directory) == report, "trace replay disagrees with the original report")
+    return report
 
 
 def main():

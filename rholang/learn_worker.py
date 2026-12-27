@@ -11,7 +11,8 @@ else:
     import mm2
 
 
-def predict(history, program, goal):
+def latest_rows(history):
+    """Newest update first, as in the ledger's query results."""
     rows = {}
     while history != ["Nil"]:
         _, item, history = history
@@ -20,6 +21,11 @@ def predict(history, program, goal):
             if tag != "Row":
                 raise ValueError("unknown ledger result")
             rows.setdefault(key, (status, due))
+    return rows
+
+
+def predict(history, program, goal):
+    rows = latest_rows(history)
     return ["Ids", [key for key, row in rows.items() if (goal, "Yes") in mm2.derive(program, *row)]]
 
 
