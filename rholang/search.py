@@ -90,7 +90,7 @@ def review(expect, before, goal):
     raise ValueError("no reviewed program within the example bound")
 
 
-def trials(expect, snapshot, answer, *, linked):
+def trials(expect, snapshot, answer, *, linked, checked=False):
     """Check one independent native trial of each mode, in submission order."""
     facts, _, (ticket, goal, _) = snapshot
     slots = {}
@@ -102,7 +102,7 @@ def trials(expect, snapshot, answer, *, linked):
             from .linked import expected
             comparison = expected(snapshot, mode)
         slots[mode] = trial_collection.trial_slot(pair, ticket, mode, facts[2][1], goal, answer,
-                                                  comparison=comparison)
+                                                  comparison=comparison, checked=checked)
     record, read = expect("runner", ["Trials"], "Trials")
     require(record["details"] == [read, [snapshot, slots]], "wrong trial record for learned rule")
 

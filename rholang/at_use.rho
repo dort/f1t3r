@@ -1,0 +1,31 @@
+// Inside the authenticated entry. Only the normal route can accept a
+// Result. Work from its immutable reply without taking the cell again.
+match [actor, signal] {
+  ["helper", ["Result", number, "Open", _]] => {
+    new routed in {
+      route!(actor, signal, *actual.toString(), *routed) |
+      for (@receipt <- routed) {
+        match [receipt.get("kind"), receipt.get("state")] {
+          ["Note", [["State", _, _, ["Past", ["Add", ["Did", "Open", value], earlier]], _],
+                    [[ticket, "Open", program, "Augment"]], _]] => {
+            // Act leaves Past unchanged. The tail of Note's history
+            // therefore gives this request's original prediction input.
+            new calculated, verdict in {
+              selectRows!(program, "Open", earlier, {}, [], *calculated) |
+              for (@prediction <- calculated) {
+                if (prediction == value) { verdict!("Equal") }
+                else { verdict!("Different") } |
+                for (@comparison <- verdict) {
+                  reply!(receipt.set("details", [ticket, number, *actual.toString(),
+                                                 prediction, value, comparison]))
+                }
+              }
+            }
+          }
+          _ => reply!(receipt)
+        }
+      }
+    }
+  }
+  _ => route!(actor, signal, *actual.toString(), *reply)
+}

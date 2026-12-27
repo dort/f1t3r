@@ -13,7 +13,7 @@ from .probe import require
 READERS = ("validator1", "validator2", "validator3", "observer")
 DRAFT_SCENARIOS = ("Search", "Linked", "Pruned")
 TRIAL_SCENARIOS = ("Trials", "TrialTurn", "TrialCheck")
-SCENARIOS = ("Keep", "Activate", "Race", *TRIAL_SCENARIOS, *DRAFT_SCENARIOS)
+SCENARIOS = ("Keep", "Activate", "Race", *TRIAL_SCENARIOS, *DRAFT_SCENARIOS, "AtUse")
 OPEN = [["Open", [["Status", "Active"]]], ["Open", [["Status", "Waiting"]]]]
 ROWS = [["A", "Active", "Now"], ["B", "Waiting", "Later"], ["C", "Delivered", "Now"]]
 OPEN_ANSWER = ["Ids", ["B", "A"]]
@@ -94,15 +94,15 @@ def comparison(run, ledger, inspect, snapshot):
     return report["signal"]
 
 
-def authorize(expect, inspect, snapshot, report):
+def authorize(expect, inspect, snapshot, report, *, mode="Replace"):
     """Bind the scripted owner's choice to this comparison and the entire ordered program."""
     facts, active, pending = snapshot
     compared, proof = expect("runner", report, "Compared")
     progress = ["Compared", pending, proof, report[2], []]
     require(compared["state"] == [facts, active, progress], "wrong stored evidence")
-    decide = ["Decide", pending[0], "Replace", proof, learn.program(active) + pending[2]]
+    decide = ["Decide", pending[0], mode, proof, learn.program(active) + pending[2]]
     authorized, decision = expect("owner", decide, "Authorized")
-    progress = [*progress[:4], [decision, "Replace"]]
+    progress = [*progress[:4], [decision, mode]]
     current, _ = inspect()
     require(current["state"] == authorized["state"] == [facts, active, progress], "wrong authorization")
     latest = learn_worker.latest_rows(current["state"][0][3][1])
@@ -118,7 +118,10 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
     checked = scenario == "TrialCheck"
     drafting = scenario in DRAFT_SCENARIOS
     linked = scenario in ("Linked", "Pruned")
-    if collecting or drafting:
+    if scenario == "AtUse":
+        from . import at_use
+        installation = at_use.install(run, keys)
+    elif collecting or drafting:
         from . import trial_collection
         installation = trial_collection.install(run, keys, search=drafting, linked=linked,
                                                 pruned=scenario == "Pruned", checked=checked)
@@ -185,6 +188,14 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
     seed = [gslt.initial(), [], []]
     for row in ROWS:
         seed, _ = checked_turn(issue, ledger, row, row[0], seed)
+    if scenario == "AtUse":
+        observations = at_use.exercise(run, issue, expect, inspect, ledger, seed)
+        grants = {k: counts[k] for k in ("Started", "Authorized", "Adopted", "Kept")}
+        require(grants == dict(Started=0, Authorized=1, Adopted=1, Kept=0)
+                and counts["Complete"] == 1, "wrong Augment grants or completions")
+        require(effects == {"AskModel": 12, "RunTool": 6}, "unexpected Augment effects")
+        return dict(run=run, scenario=scenario, observations=len(seen), comparisons=observations,
+                    grants=grants, offers=dict(effects))
     if drafting:
         from . import search
         lessons = search.exercise(run, issue, expect, inspect, ledger, seed, linked=linked)
