@@ -7,13 +7,20 @@ def check():
     entries = ["promise:017"]
     table = {"promise:017": dict(unresolved=True, obligation="answer", issuance_id="issue-17")}
     first, = component.intake(entries, table)
-    saved = component.consume(first, request_id="call-1")
-    # New model call, same still-open promise, a newly written line.
+    # Corrected per Codex's review (post-90c2a30): the loop allocates each
+    # line its own instruction id; consumption keys on it, so a fresh line
+    # for the same outstanding promise survives and one issuance cannot
+    # serve two requests undetected.
+    saved = component.consume(first, instruction_id="ins-A", request_id="call-1")
     fresh, = component.intake(entries, table)
-    second = component.consume(fresh, request_id="call-2")
-    yield "first leftover", component.cleanup(saved, [saved])
-    yield "fresh line for same promise", component.cleanup(second, [saved])
-    yield "two requests accepted for same issuance", (saved["request_id"], second["request_id"])
+    second = component.consume(fresh, instruction_id="ins-B", request_id="call-2")
+    # Only call-1's consumption is durable: the stop happened before call-2
+    # saved its attempt. Its fresh line must survive; the replay guard is the
+    # loop-side refusal against re-consuming an instruction id.
+    yield "first leftover", component.cleanup({"instruction": "ins-A"}, [saved])
+    yield "fresh line for same promise", component.cleanup({"instruction": "ins-B"}, [saved])
+    yield "both eventually saved", component.cleanup({"instruction": "ins-B"}, [saved, second])
+    yield "replay guard", component.already_bound("ins-B", [saved, second])
 
     bound = model.bind_depends(entries, attempt_id="call-1", obligations=table)
     for outcome in ("unknown", "rejected", None, "interrupted-tool", "answered"):

@@ -20,8 +20,8 @@ OBLIGATIONS = {
 }
 
 
-def attempt(request="request.1"):
-    return {"request": request, "outcome": "interrupted"}
+def attempt(request="request.1", outcome="unknown"):
+    return {"request": request, "outcome": outcome}
 
 
 def fresh_bridge(**over):
@@ -70,7 +70,7 @@ class DecisionSchedules(unittest.TestCase):
         # ...the reference treats a binding whose attempt id differs as unusable:
         self.assertEqual(action, "no-proposal")
         # while the correctly keyed record decides normally.
-        action, reason = ref.decide(attempt={"request": "request.2", "outcome": "interrupted"},
+        action, reason = ref.decide(attempt=attempt("request.2"),
                                     bound=second, bridge=fresh_bridge(),
                                     obligations=live("task:pull"))
         self.assertEqual(action, "granted")
@@ -142,7 +142,7 @@ class ReviewSchedules(unittest.TestCase):
                                 obligations=self.obligations())
 
     def attempt(self, **changes):
-        a = {"request": "r1", "outcome": "interrupted"}
+        a = {"request": "r1", "outcome": "unknown"}
         if changes.get("settled"):
             a.update(settled=True, outcome="answered")
         if changes.get("different_call"):
@@ -186,19 +186,74 @@ class ReviewSchedules(unittest.TestCase):
         a later attempt starts empty until a fresh source arrives, even when
         the text is identical."""
         source = {"issuance_id": "iss-1", "unresolved": True, "input_id": "m1", "route": "c"}
-        first = ref.consume(source, attempt_id="r1")
+        first = ref.consume([source], instruction_id="ins-1", attempt_id="r1")
         # Stop 1: leftover matches the saved consumption -> discarded; a newer
-        # line's cleanup is never run against this consumption.
-        newer = {"issuance_id": "iss-2"}
-        self.assertEqual(ref.cleanup(source, [first]), "discarded")
-        self.assertEqual(ref.cleanup(newer, [first]), "kept")
+        # line (its own instruction id) survives even though it names the same
+        # still-outstanding obligation (Codex review of b675692).
+        leftover = {"instruction_id": "ins-1", "issuance_id": "iss-1"}
+        fresh_line = {"instruction_id": "ins-2", "issuance_id": "iss-1"}
+        self.assertEqual(ref.cleanup(leftover, [first]), "discarded")
+        self.assertEqual(ref.cleanup(fresh_line, [first]), "kept")
         # Stop 2: attempt two has no source until a fresh one arrives; an
         # identical-text rebind gets a new issuance id and consumes once.
         second = ref.bind_depends(["person:owner"], attempt_id="r2",
                                   obligations={"person:owner": dict(source, issuance_id="iss-2")})
         self.assertNotEqual(first["issuance_id"], second["depends"][0]["issuance_id"])
-        again = ref.consume(second["depends"][0], attempt_id="r2")
-        self.assertEqual(ref.cleanup(source, [first, again]), "discarded")
+        again = ref.consume(second["depends"][0], instruction_id="ins-3", attempt_id="r2")
+        self.assertEqual(ref.cleanup(leftover, [first, again]), "discarded")
+
+    def test_successive_lines_same_outstanding_promise_both_consume_once(self):
+        """Codex's reproduction, now corrected: two calls depend on the same
+        still-outstanding promise. Each line carries its own instruction id,
+        so both bind to their own call and neither line is mistaken for the
+        other's left-over."""
+        table = {"promise:017": dict(unresolved=True, obligation="answer",
+                                     issuance_id="issue-17")}
+        first = ref.bind_depends(["promise:017"], attempt_id="call-1", obligations=table)
+        fresh = ref.bind_depends(["promise:017"], attempt_id="call-2", obligations=table)
+        c1 = ref.consume(first["depends"], instruction_id="ins-A", attempt_id="call-1")
+        c2 = ref.consume(fresh["depends"], instruction_id="ins-B", attempt_id="call-2")
+        self.assertEqual(c1["issuances"], c2["issuances"])          # same promise
+        self.assertNotEqual(c1["instruction_id"], c2["instruction_id"])  # different lines
+        self.assertEqual(ref.cleanup({"instruction_id": "ins-A", "issuance_id": "issue-17"},
+                                     [c1, c2]), "discarded")
+        self.assertEqual(ref.cleanup({"instruction_id": "ins-B", "issuance_id": "issue-17"},
+                                     [c1, c2]), "discarded")
+        self.assertEqual(ref.cleanup({"instruction_id": "ins-C", "issuance_id": "issue-17"},
+                                     [c1, c2]), "kept")
+
+    def test_two_entries_on_one_line_consume_once_and_survive_the_stops(self):
+        snaps = []
+        table = {"promise:017": dict(unresolved=True, obligation="answer",
+                                     issuance_id="issue-17"),
+                 "task:pull": dict(unresolved=True, revision=3, issuance_id="iss-task-pull")}
+        bound = ref.bind_depends(["promise:017", "task:pull"], attempt_id="call-1",
+                                 obligations=table)
+        done = ref.consume(bound["depends"], instruction_id="ins-AB", attempt_id="call-1")
+        self.assertEqual(sorted(done["issuances"]), sorted(["issue-17", "iss-task-pull"]))
+        self.assertEqual(ref.cleanup({"instruction_id": "ins-AB"}, [done]), "discarded")
+        self.assertEqual(ref.cleanup({"instruction_id": "ins-XY"}, [done]), "kept")
+
+    def test_non_admissible_outcomes_do_not_propose(self):
+        """Only unknown/rejected on-chain outcomes may propose (Claude's
+        post-Codex revision): missing outcome, interrupted call, failed or
+        answered results leave proposal to the recovery paths that own them."""
+        bound = self.bound()
+        for outcome in (None, "interrupted", "failed"):
+            attempt_dict = {"request": "r1", "outcome": outcome} if outcome is not None \
+                else {"request": "r1"}
+            action, reason = ref.propose(attempt=attempt_dict, bound=bound,
+                                         obligations=self.obligations())
+            self.assertEqual(action, "no-proposal")
+            self.assertTrue(reason.startswith("outcome-not-admissible"))
+        # an answered result settles before either boundary can be reached
+        action, reason = ref.propose(attempt={"request": "r1", "outcome": "answered"},
+                                     bound=bound, obligations=self.obligations())
+        self.assertEqual((action, reason), ("no-proposal", "attempt-already-settled"))
+        for outcome in ("unknown", "rejected"):
+            action, _ = ref.propose(attempt={"request": "r1", "outcome": outcome},
+                                    bound=bound, obligations=self.obligations())
+            self.assertEqual(action, "propose")
 
     def test_after_refusal_a_message_never_proposes(self):
         """Claude: e4f1550 — the message is saved and noticed, and never leads

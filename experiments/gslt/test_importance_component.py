@@ -43,7 +43,7 @@ class DependsRecordRules(unittest.TestCase):
         return {"released": 0, "allowance_spent_today": 0}
 
     def attempt(self):
-        return {"request": "r1", "outcome": "failed"}
+        return {"request": "r1", "outcome": "unknown"}
 
     def decide_with(self, entries, obligations, **attempt_changes):
         try:
@@ -97,11 +97,39 @@ class DependsRecordRules(unittest.TestCase):
         self.assertEqual((action, reason), ("no-proposal", "attempt-already-settled"))
 
     def test_consumption_survives_both_stops(self):
-        snapshot = ic.intake(["person:owner"], self.OBLIGATIONS)[0]
-        first = ic.consume(snapshot, request_id="r1")
-        newer = {"issuance_id": "iss-newer"}
-        self.assertEqual(ic.cleanup(first, [first]), "discarded")
-        self.assertEqual(ic.cleanup(newer, [first]), "kept")
+        snapshots = ic.intake(["person:owner"], self.OBLIGATIONS)
+        first = ic.consume(snapshots, instruction_id="ins-1", request_id="r1")
+        leftover = {"instruction": "ins-1"}
+        newer_line = {"instruction": "ins-2"}
+        self.assertEqual(ic.cleanup(leftover, [first]), "discarded")
+        self.assertEqual(ic.cleanup(newer_line, [first]), "kept")
+
+    def test_fresh_line_for_same_outstanding_promise_survives(self):
+        """Codex review of b675692 reproduced at 90c2a30: before the fix,
+        cleanup keyed only on the obligation issuance id and discarded BOTH
+        a consumed line and a fresh line naming the same still-outstanding
+        promise. With loop-allocated instruction ids the fresh line stays."""
+        table = {"promise:017": dict(unresolved=True, obligation="answer",
+                                     issuance_id="issue-17")}
+        first = ic.consume(ic.intake(["promise:017"], table),
+                           instruction_id="ins-A", request_id="call-1")
+        fresh = ic.consume(ic.intake(["promise:017"], table),
+                           instruction_id="ins-B", request_id="call-2")
+        self.assertEqual(first["issuances"], fresh["issuances"])
+        self.assertEqual(ic.cleanup({"instruction": "ins-A"}, [first]), "discarded")
+        self.assertEqual(ic.cleanup({"instruction": "ins-B"}, [first]), "kept")
+        self.assertFalse(ic.already_bound("ins-B", [first]))
+
+    def test_consumed_instruction_never_binds_twice(self):
+        table = {"promise:017": dict(unresolved=True, obligation="answer",
+                                     issuance_id="issue-17")}
+        snap = ic.intake(["promise:017"], table)[0]
+        with self.assertRaises(ic.IntakeError):
+            ic.consume([snap], instruction_id=None, request_id="call-2")
+        done = ic.consume([snap], instruction_id="ins-X", request_id="call-1")
+        self.assertTrue(ic.already_bound("ins-X", [done]))
+        with self.assertRaises(ic.IntakeError):
+            ic.cleanup({}, [done])   # a line without an instruction id is refused
 
 
 if __name__ == "__main__":

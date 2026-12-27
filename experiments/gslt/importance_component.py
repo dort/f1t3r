@@ -97,15 +97,53 @@ def still_outstanding(snapshot, obligations):
 
 # --- Consumption records (codex amendment 3, crash-safe) ---------------------
 
-def consume(snapshot, *, request_id):
-    """Bind a verified snapshot into the one intended request and save it
-    *with* the attempt; cleanup later discards the source line only on a
-    matching issuance id, so a newer line always survives."""
-    return dict(issuance_id=snapshot["issuance_id"], request_id=request_id)
+def consume(snapshots, *, instruction_id, request_id):
+    """Bind checked snapshots into the one intended request and save them
+    *with* the attempt. Three identities stay distinct (Codex review of
+    b675692, reproduced at 90c2a30: two successive lines referring to the
+    same still-outstanding promise made cleanup discard BOTH lines and let
+    one issuance serve two requests):
+
+    - obligation issuance id: identifies the source commitment;
+    - instruction id: identifies this fresh depends line, allocated by the
+      loop when the line is written, different for every line even when
+      the entries are identical;
+    - request id: identifies the intended call.
+
+    The consumption record carries all three, so a consumed line is never
+    bound to a second request and a fresh line for the next call always
+    survives cleanup. `snapshots` may be one snapshot or a list (two
+    entries on one line consume once)."""
+    snaps = snapshots if isinstance(snapshots, list) else [snapshots]
+    if not snaps:
+        raise IntakeError("nothing to consume")
+    if not instruction_id:
+        raise IntakeError("every depends line carries an instruction id")
+    issuances = []
+    for s in snaps:
+        if not s.get("issuance_id"):
+            raise IntakeError("source has no immutable issuance id")
+        issuances.append(s["issuance_id"])
+    return dict(instruction_id=str(instruction_id), request_id=request_id,
+                issuances=issuances)
 
 
-def cleanup(leftover_consumption, saved_consumptions):
-    for done in saved_consumptions:
-        if done["issuance_id"] == leftover_consumption["issuance_id"]:
-            return "discarded"
+def already_bound(instruction_id, saved_consumptions):
+    """True when the loop itself already consumed this instruction; a
+    consumed line is never bound to another call."""
+    return any(d["instruction_id"] == str(instruction_id)
+               for d in saved_consumptions)
+
+
+def cleanup(leftover_line, saved_consumptions):
+    """Recovery after a stop between writing the line and storing the
+    attempt. Only the loop's own consumption decides: a left-over line
+    whose instruction id was consumed is discarded; a line with any other
+    instruction id is newer and stays — even when its entries name the
+    same, still-outstanding obligations as an earlier line."""
+    lid = leftover_line.get("instruction") if isinstance(leftover_line, dict) else None
+    if not lid:
+        raise IntakeError("left-over line carries no instruction id")
+    if already_bound(lid, saved_consumptions):
+        return "discarded"
     return "kept"

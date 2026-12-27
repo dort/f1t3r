@@ -19,6 +19,10 @@ class IntakeError(ValueError):
 IDENTITY_FIELDS = {"promise": ("obligation",), "person": ("input_id", "route"),
                    "task": ("revision",)}
 
+# Admissible on-chain outcomes for a proposal (Claude's post-Codex revision;
+# only unknown or rejected may propose — the recovery paths own the rest).
+ADMISSIBLE_OUTCOMES = ("unknown", "rejected")
+
 
 def bind_depends(entries, *, attempt_id, obligations):
     """§2: check entry forms against durable records, never model judgment.
@@ -73,22 +77,44 @@ def matches(record, obligations):
     return all(source.get(field) == value for field, value in record["fields"].items())
 
 
-def consume(source_record, *, attempt_id):
-    """Bind a source line into one intended call and save it *with* the
-    attempt (proposal §2, Codex v2 amendment 3). Returns the consumption
-    record; cleanup never deletes a newer line."""
-    if not source_record.get("issuance_id"):
-        raise IntakeError("source has no immutable issuance id")
-    return dict(issuance_id=source_record["issuance_id"], attempt_id=attempt_id)
+def consume(snapshots, *, instruction_id=None, attempt_id):
+    """Bind source snapshots into one intended call and save them *with* the
+    attempt (proposal §2, Codex v2 amendment 3). Since Codex's review of
+    b675692 the record also carries the instruction id of the depends line
+    (allocated by the loop), so two successive lines naming the same
+    still-outstanding promise stay distinguishable from each other; `snapshots`
+    may be a single snapshot or a list. Cleanup compares the instruction id
+    when both records carry it."""
+    snaps = snapshots if isinstance(snapshots, list) else [snapshots]
+    if not snaps:
+        raise IntakeError("nothing to consume")
+    issuances = []
+    for s in snaps:
+        if not s.get("issuance_id"):
+            raise IntakeError("source has no immutable issuance id")
+        issuances.append(s["issuance_id"])
+    return dict(issuance_id=issuances[0], issuances=issuances,
+                instruction_id=str(instruction_id) if instruction_id else None,
+                attempt_id=attempt_id)
 
 
 def cleanup(leftover, saved_consumptions):
     """Recovery after a stop between write and cleanup: discard the leftover
-    only when a saved consumption has the same issuance id. A newer line
-    survives."""
+    only when the loop's own saved consumption names the same instruction
+    (when both carry one); without an instruction id the comparison falls
+    back to the obligation issuance ids. A fresh line always survives."""
+    lid = leftover.get("instruction_id") or leftover.get("instruction")
     for done in saved_consumptions:
-        if done["issuance_id"] == leftover["issuance_id"]:
-            return "discarded"
+        did = done.get("instruction_id")
+        if lid and did:
+            if str(lid) == str(did):
+                return "discarded"
+        elif lid is None and did is None:
+            if set(done["issuances"]) & {leftover["issuance_id"]}:
+                return "discarded"
+        elif not lid and not did:
+            if set(done["issuances"]) & {leftover.get("issuance_id",)}:
+                return "discarded"
     return "kept"
 
 
@@ -107,6 +133,13 @@ def propose(*, attempt, bound, owner_decisions=None, pending_proposals=None,
     # holds only. A settled or answered attempt is never its input.
     if attempt.get("settled") or attempt.get("outcome") in ("answered", "succeeded"):
         return ("no-proposal", "attempt-already-settled")
+    # Admissible outcomes sit at the tested boundary before proposal (Claude's
+    # post-Codex revision and Codex's review of b675692): only an unknown or
+    # rejected on-chain outcome may propose. A missing outcome (still waiting)
+    # and an interrupted tool call are not proposals — their recovery paths
+    # (c4de685) own the retry, spending the bridge allowance like any repeat.
+    if attempt.get("outcome") not in ADMISSIBLE_OUTCOMES:
+        return ("no-proposal", f"outcome-not-admissible:{attempt.get('outcome')}")
     # 1. An outstanding owner decision settles first, without a person entry.
     if any(d.get("request") == attempt["request"] for d in owner_decisions):
         return ("settled", "owner-decision-first")
