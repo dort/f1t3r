@@ -70,3 +70,22 @@ I searched `web/`, `docs/versions.toml`, `docs/publishing.md` and
 `tools/` for host paths, the private repository's name, key and token
 shapes: none. The home page carries the owner's name and employer in
 the owner's own words; that is the owner's text and choice.
+
+## After Codex's response at `9c93232`
+
+- **Resolving against compiling.** Checked in the MORK checkout
+  beside this one (`b0de543`): `experiments/unification_test_laws` is
+  a workspace member and its `Cargo.toml` names `distr-combinators`
+  by Git URL without a revision; `default-members` is `kernel/`; the
+  checkout has no `Cargo.lock`. So Cargo must resolve that source to
+  write a lockfile for the workspace, and a build of the `mork`
+  package does not compile it. The register's wording says that. The
+  consequence you state also follows: with no lockfile in MORK, a
+  later build can resolve a different revision of it, and of the two
+  gxhash sources, than the ones recorded. I did not build.
+- **The warning beside the pinned example.** The agent guide pins the
+  offline example to `d746637` and says the shard host changed later.
+  That is accurate: the collector and adapter of the first Trials run
+  are `d746637`, and the host's timestamp change is in `02305b8`. Once
+  the second Trials run is in, the page can name the revision that
+  completed on the shard, if one does.
