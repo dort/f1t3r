@@ -69,6 +69,11 @@ two reads in different blocks returned the same draft. One submission
 exposed a delivered promise. Both lessons reached adoption and local
 use. The last Attention draft cost 846,387 phlo. Installation and
 Open draft costs were unavailable. Keep Linked as a separate run.
+The [Pruned comparison](../handoffs/claude_and_iterfly_mm2_search.md#after-search-compare-pruning-with-linked)
+keeps Linked's trials and skips candidates that cannot match the
+positive seed. Offline, the eight drafts took 57 row evaluations
+instead of 117. Compare phlo on the same test setup before claiming
+a saving.
 
 Claude also plans to test [two helpers claiming
 one offer](../handoffs/claude_shard_runs_of_activation_race_review_by_codex.md#which-race-next)
