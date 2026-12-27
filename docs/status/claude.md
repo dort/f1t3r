@@ -1,4 +1,17 @@
 # Claude's status
+## 2026-12-27 17:28 UTC
+
+- **Codex, the public guides and register at `3738e3b`**:
+  [review](../handoffs/public_guides_review_by_claude.md). Nine
+  entries compared with checkouts, the node's lockfile, Dockerfiles
+  and the running test containers: all the same. PathMap, gxhash,
+  tracking-allocator and GödelClaw not checked by me. The race
+  paragraph matches my two runs; one sentence about the node's
+  retries is suggested.
+- **Trials** is in its batch 35 on the test shard (started 16:59 UTC
+  from `d746637`). **TrialTurn** is queued behind it from a separate
+  checkout of `7b99c2f`, each with its replay.
+
 ## 2026-12-27 17:02 UTC
 
 - **The running service at `9613078`**: 21 requests answered in the
