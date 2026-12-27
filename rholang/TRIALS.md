@@ -188,3 +188,59 @@ These checks cannot establish native execution, contention or phlo cost.
 The native trial covers one synthetic query. The existing 13-turn
 comparison still runs on the host, and a service outside the shard can
 change independently of the evidence.
+
+## Two linked Attention queries
+
+Can the same copy notice that B's deadline changed and still remember
+the first answer? The [Linked experiment](linked.rho) at
+`355d38587017306262e7c520f9c4163a3dfdb2b1` uses a separate installation
+with the [Search sequence](MM2.md#drafting-from-saved-examples-in-rholang).
+It retains the original trial on the current snapshot. Each Attention
+trial also runs two private conversations in order using that review's
+Open parent, proposal ID and ordered clauses.
+
+Each conversation starts at request zero with only B, Waiting and due
+Later. Hear starts one turn. Four Ask steps follow. The first requests
+Attention, the next records a new ledger row, the third asks Attention
+again and the fourth supplies the prompt for Pause. Both observations
+of B and both answers must survive in Past.
+
+| New row for B | First Attention | Second Attention |
+|---|---|---|
+| Waiting, Now | empty | B |
+| Delivered, Now | empty | empty |
+
+Keep proposes three tool calls in each conversation. Augment also
+predicts both query answers before receiving the scripted Results.
+Replace must reach Note locally on both queries. It still proposes
+the ledger call at request one. None of these offers leave the copy.
+
+The contract derives the expected successor for each step and passes
+the actual successor to the next step. It compares the rewrite, facts,
+selected rules, pending review, effect and local evidence. A wrong
+prediction in Augment matters even if the next Result would repair
+the answer. The first disagreement returns a witness for the current
+trial. The collector restores the record without filling the slot.
+A missing reply cannot complete a trial. A stale or duplicate writer
+is ignored.
+
+A successful Attention slot now includes the Open ID, full program
+and both summaries. Each summary has three pairs of proposed effect
+and local evidence plus the final facts. The [host check](linked.py)
+uses the ordinary six rewrites and an independent synthetic ledger to
+reconstruct these summaries. It checks them on submission and readback.
+The controller still requires the longer host comparison, the owner's
+decision and a matching service read before activation.
+
+From the f1t3r root, render the installation and run five offline tests.
+
+```sh
+python3 -B -m rholang.linked > "$(mktemp -d)/linked.rho"
+python3 -B -m unittest -v rholang.test_linked
+```
+
+The [tests](test_linked.py) run the MM2 reference on the copies.
+Three rival rules miss the due date, Waiting status or delivery.
+In each case Augment can retain the right final history despite
+a wrong prediction. See the [handoff](../docs/handoffs/claude_and_iterfly_linked_trials.md)
+for the separate shard exercise. Native cost and settlement are open.

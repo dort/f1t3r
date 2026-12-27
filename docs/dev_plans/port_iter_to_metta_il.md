@@ -13,9 +13,11 @@ in memory, proposed effects and ability to continue.
 
 The [p3r1meter R05 review](p3r1meter_review.md) gives a conditional
 argument for ordered local answers over any finite history of supported
-rows. After the search experiment, test two linked Attention queries on
-copies with a changed deadline. Keep the existing test node and treat
-the upstream installed-theory experiment as separate research.
+rows. The [Linked experiment](../../rholang/TRIALS.md#two-linked-attention-queries)
+adds a second Attention query after changing a deadline or recording
+delivery. It passed offline checks. Compare [the two private histories](../handoffs/claude_and_iterfly_linked_trials.md)
+on the isolated shard after Search. Keep the existing test node and
+treat the upstream installed-theory experiment as separate research.
 
 The [MM2 experiment](../../rholang/MM2.md) gives iter a small language
 for proposing these changes. Use MORK to check what the proposed
