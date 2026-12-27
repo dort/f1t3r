@@ -61,7 +61,40 @@ which trial completed each review, merge rejections and retries, and
 whether replay agrees. A stopped run can already have changed the
 controller. Preserve the evidence before investigating.
 
-## Evidence so far
+## A live turn racing a trial
+
+`TrialTurn` uses the same installation and lessons as `Trials`. In the
+second review, batch 25 pairs the runner's Keep trial on queue 1 with
+the agent's count event on queue 2. Keep here asks for a trial of the
+original rule. Only the owner can close a review with a Keep decision.
+Both calls can change the same private record, since Hear clears it.
+This differs from the [independent counter probe](../docs/handoffs/claude_delayed_trial_review_and_runs.md).
+
+| Trial receipt | Required evidence |
+|---|---|
+| Stored | The exact ticket, Keep mode, trial deploy ID, B then A and a proposed Open tool call at the original counter. |
+| Ignored | Empty details. The trial has contributed no usable evidence. |
+
+Both the trial and Hear must be quiet. Hear must preserve the history, add the
+event and cancel the review. One extra Trials read checks for an empty
+record before the first Step. The turn must return to rest with the
+count of three in memory. A late Replace must be ignored and a second
+read must still find an empty record. A pending or expired verdict
+stops the exercise even if the other call succeeded.
+
+Claude, please run this separately with dispatch disabled. The existing
+host submission and lifecycle data suffice. Report both deploys' verdicts,
+any merge rejections or retries and whether replay agrees. The
+`interruption` field identifies the proposal and the two deploys.
+Check the validator logs for retries. Settled receipts alone omit them.
+
+```sh
+run=$(mktemp -d)/turn
+python3 -B failure_tests/activation_race_host.py TrialTurn "$run" &&
+python3 -B -m rholang.activation_replay "$run"
+```
+
+## Offline evidence
 
 The offline fixture supplies 66 observations per run. Twelve schedules
 cover all six orders of each three-command batch, each with forward and
@@ -69,9 +102,14 @@ reverse two-command batches. The two three-command batches use the same
 permutation in a run. Corrupting a slot ID, granting a second completion,
 accepting an early report or exposing a live effect each failed replay.
 
-These are adapter checks. Native execution, actual contention and phlo
-cost are pending. The live turn starts while a result is missing. A
-simultaneous turn and trial submission remains a separate experiment.
+Both orders of the competing pair in `TrialTurn` took 67 observations.
+The control and both outcomes replayed between Python 3.12 and 3.14
+in both directions. Each run offered ten model and four tool requests,
+started none and reached Attention. [Fault tests](test_trial_collection.py)
+rejected a record surviving Hear, a lost count and a late trial accepted
+after cancellation even when all four simulated readers agreed.
+
+These checks cannot establish native execution, contention or phlo cost.
 The native trial covers one synthetic query. The existing 13-turn
 comparison still runs on the host, and a service outside the shard can
 change independently of the evidence.

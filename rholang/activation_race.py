@@ -11,6 +11,7 @@ from .deploy import digest
 from .probe import require
 
 READERS = ("validator1", "validator2", "validator3", "observer")
+SCENARIOS = ("Keep", "Activate", "Race", "Trials", "TrialTurn")
 OPEN = [["Open", [["Status", "Active"]]], ["Open", [["Status", "Waiting"]]]]
 ROWS = [["A", "Active", "Now"], ["B", "Waiting", "Later"], ["C", "Delivered", "Now"]]
 
@@ -53,8 +54,8 @@ def agreed(result, signer, term, run):
 
 def exercise(run, keys, scenario, submit):
     """Send each batch together. submit returns results in request order, regardless of who won."""
-    require(scenario in ("Keep", "Activate", "Race", "Trials"), "unknown control or race")
-    collecting = scenario == "Trials"
+    require(scenario in SCENARIOS, "unknown control or race")
+    collecting = scenario in ("Trials", "TrialTurn")
     if collecting:
         from . import trial_collection
         installation = trial_collection.install(run, keys)
@@ -110,7 +111,8 @@ def exercise(run, keys, scenario, submit):
     for row in ROWS:
         seed, _ = learn_probe.turn(issue, ledger, row, row[0])
     if collecting:
-        seed, old = trial_collection.start(batch, expect, issue, ledger)
+        seed, old, interruption = trial_collection.start(batch, expect, issue, ledger, seed,
+                                                         concurrent=scenario == "TrialTurn")
     reviewed, ticket = expect("agent", ["Propose", "genesis", "Open", OPEN], "Reviewed")
     pending = [ticket, "Open", OPEN]
     require(reviewed["state"] == [seed[0], [], pending], "wrong review or parent")
@@ -137,8 +139,8 @@ def exercise(run, keys, scenario, submit):
 
     keep = ("owner", ["Decide", ticket, "Keep"])
     activate = ("runner", ["Activate", decision, evidence.BUILD, rows])
-    commands = {"Keep": [keep], "Activate": [activate], "Race": [keep, activate, activate],
-                "Trials": [activate]}[scenario]
+    commands = [activate] if collecting else {
+        "Keep": [keep], "Activate": [activate], "Race": [keep, activate, activate]}[scenario]
     results = batch(commands)
     winners = [(i, receipt["kind"]) for i, (receipt, _) in enumerate(results, 1)
                if receipt["kind"] != "Ignored"]
@@ -150,7 +152,7 @@ def exercise(run, keys, scenario, submit):
     final = [seed[0], active, ["Practice", "Open"] if adopted else []]
     require(all(r["state"] == final for r, _ in results), "conflicting settled states")
     if collecting:
-        require(expect("runner", ["Trials"], "Trials")[0]["details"][1] == [], "trials survived adoption")
+        trial_collection.require_empty(expect, "trials survived adoption")
         require(counts["Complete"] == 2, "wrong completion count")
     for role, signal in (activate, ("owner", decide), ("runner", report["signal"])):
         late, _ = expect(role, signal, "Ignored")
@@ -181,5 +183,8 @@ def exercise(run, keys, scenario, submit):
             "wrong grant totals")
     expected = {"AskModel": 10, "RunTool": 4} if collecting else {"AskModel": 8, "RunTool": 3 if adopted else 4}
     require(effects == expected, "unexpected effect count")
-    return dict(run=run, scenario=scenario, ticket=ticket, decision=decision, winner=winner, queue=queue,
-                grants=grants, offers=dict(effects), observations=len(seen), answer=answer, next_lesson=goal)
+    result = dict(run=run, scenario=scenario, ticket=ticket, decision=decision, winner=winner, queue=queue,
+                  grants=grants, offers=dict(effects), observations=len(seen), answer=answer, next_lesson=goal)
+    if scenario == "TrialTurn":
+        result["interruption"] = interruption
+    return result

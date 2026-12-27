@@ -76,8 +76,18 @@ class TrialFixture:
             self.trace.append(dict(batch=self.batch, batch_size=count, role=req['role'], queue=req['queue'], raw=reply))
         return replies
 
-    def run(self):
-        return race.exercise(RUN, evidence.KEYS, 'Trials', self.submit)
+    def run(self, scenario='Trials'):
+        return race.exercise(RUN, evidence.KEYS, scenario, self.submit)
+
+    def replay(self, result, trace):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            lifecycle = {row['raw']['deploy']: {} for row in self.trace}
+            outcome = dict(scenario=result['scenario'], result=result, lifecycle=lifecycle)
+            (path/'result.json').write_text(json.dumps(outcome))
+            (path/'sent.jsonl').write_text(''.join(json.dumps(row)+'\n' for row in self.journal))
+            (path/'trace.jsonl').write_text(''.join(json.dumps(row)+'\n' for row in trace))
+            return activation_replay.verify(path)
 
 
 class TrialTests(unittest.TestCase):
@@ -100,50 +110,104 @@ class TrialTests(unittest.TestCase):
             for reverse in (False, True):
                 with self.subTest(order=order, reverse=reverse):
                     result = TrialFixture(order, reverse).run()
+                    self.assertEqual(result['observations'], 66)
+                    self.assertNotIn('interruption', result)
                     self.assertEqual(result['answer'], ['Ids', ['B', 'A']])
                     self.assertEqual(result['next_lesson'], 'Attention')
                     self.assertEqual(result['grants'], dict(Started=0, Authorized=1, Kept=2, Adopted=1))
 
+    def test_live_turn_and_trial_share_a_batch_in_either_order(self):
+        for reverse, verdict in ((False, 'Stored'), (True, 'Ignored')):
+            with self.subTest(verdict=verdict):
+                fixture = TrialFixture(reverse=reverse)
+                result = fixture.run('TrialTurn')
+                self.assertEqual((result['observations'], len(fixture.journal)), (67, 134))
+                self.assertEqual(result['grants'], dict(Started=0, Authorized=1, Kept=2, Adopted=1))
+                self.assertEqual(result['offers'], dict(AskModel=10, RunTool=4))
+                self.assertEqual(result['next_lesson'], 'Attention')
+                event, = [i for i, row in enumerate(fixture.trace)
+                          if row['batch_size'] == 2 and row['role'] == 'agent']
+                proposal, trial, turn, check = fixture.trace[event-2:event+2]
+                self.assertEqual((trial['batch'], trial['role'], trial['queue']), (turn['batch'], 'runner', 1))
+                self.assertEqual(turn['queue'], 2)
+                self.assertEqual(result['interruption'], dict(ticket=proposal['raw']['deploy'],
+                                 trial=trial['raw']['deploy'], event=turn['raw']['deploy'], verdict=verdict))
+                self.assertEqual(check['raw']['views']['observer']['receipts'][0]['details'],
+                                 [check['raw']['deploy'], []])
+                self.assertEqual(fixture.replay(result, fixture.trace), result)
+
+    def test_missing_verdict_of_either_competitor_stops_before_the_next_batch(self):
+        for index in (0, 1):
+            for state in ('DEPLOY_STATE_PENDING', 'DEPLOY_STATE_EXPIRED'):
+                fixture = TrialFixture()
+
+                def submit(batch):
+                    results = fixture.submit(batch)
+                    if [r['role'] for r in batch] == ['runner', 'agent']:
+                        results[index]['views']['observer']['state'] = state
+                    return results
+
+                with self.subTest(index=index, state=state), self.assertRaisesRegex(ValueError, state):
+                    race.exercise(RUN, evidence.KEYS, 'TrialTurn', submit)
+                self.assertEqual([r['role'] for r in fixture.trace[-2:]], ['runner', 'agent'])
+
+    def test_replay_rejects_broken_cancellation_even_if_next_lesson_succeeded(self):
+        # Each mutation is shared by all four readers. The evidence can agree and still be wrong.
+        for reverse in (False, True):
+            fixture = TrialFixture(reverse=reverse)
+            result = fixture.run('TrialTurn')
+            event = next(i for i, row in enumerate(fixture.trace)
+                         if row['raw']['deploy'] == result['interruption']['event'])
+            faults = [
+                (-1, dict(kind='Complete'), 'unexpected competing trial'),
+                (-1, dict(details=['other']), 'unexpected competing trial' if reverse else 'wrong native trial'),
+                (0, dict(kind='Ignored'), 'Hear did not cancel'),
+                (0, dict(state=gslt.initial()), 'Hear did not cancel'),
+                (1, dict(details=['different read', []]), 'still present'),
+                (1, dict(details=[fixture.trace[event+1]['raw']['deploy'], ['stale']]), 'still present'),
+                (2, dict(state=[gslt.initial(), [], ['old']]), 'reopened'),
+                (6, dict(state=[gslt.initial(), [], []]), 'count in memory'),
+                (7, dict(kind='Stored'), 'expected Ignored'),
+                (8, dict(details=[fixture.trace[event+8]['raw']['deploy'], ['stale']]), 'cancelled record'),
+            ]
+            for offset, change, message in faults:
+                trace = deepcopy(fixture.trace)
+                for view in trace[event+offset]['raw']['views'].values():
+                    view['receipts'][0].update(change)
+                with self.subTest(reverse=reverse, offset=offset, change=change):
+                    with self.assertRaisesRegex(ValueError, message):
+                        fixture.replay(result, trace)
+
     def test_replay_rejects_reports_from_different_reviews_and_extra_completion(self):
         fixture = TrialFixture()
         result = fixture.run()
-        with TemporaryDirectory() as tmp:
-            path = Path(tmp)
-            lifecycle = {row['raw']['deploy']: {} for row in fixture.trace}
-            (path/'result.json').write_text(json.dumps(dict(scenario='Trials', result=result, lifecycle=lifecycle)))
-            (path/'sent.jsonl').write_text(''.join(json.dumps(row)+'\n' for row in fixture.journal))
-
-            def replay(trace):
-                (path/'trace.jsonl').write_text(''.join(json.dumps(row)+'\n' for row in trace))
-                return activation_replay.verify(path)
-
-            self.assertEqual(replay(fixture.trace), result)
-            for fault, message in [('slot', 'wrong stored'), ('duplicate', 'duplicate completion'),
-                                   ('early', 'expected Ignored'), ('effect', 'unexpected effect')]:
-                trace = deepcopy(fixture.trace)
-                for row in trace:
-                    views = row['raw']['views']
-                    receipt, = views['observer']['receipts']
-                    kind = receipt['kind']
-                    if fault == 'slot' and kind == 'Trials' and receipt['details'][1] and len(receipt['details'][1][1]) == 2:
-                        for view in views.values():
-                            view['receipts'][0]['details'][1][1]['Keep'][0] = 'other'
-                    elif fault == 'duplicate' and row['batch_size'] == 2 and kind == 'Ignored':
-                        for view in views.values():
-                            view['receipts'][0]['kind'] = 'Complete'
-                    elif fault == 'early' and kind == 'Ignored' and 'state' in receipt:
-                        for view in views.values():
-                            view['receipts'][0]['kind'] = 'Compared'
-                    elif fault == 'effect' and kind == 'Stored':
-                        for view in views.values():
-                            view['receipts'][0]['effect'] = ['RunTool', 'x', 'Open']
-                    else:
-                        continue
-                    break
+        self.assertEqual(fixture.replay(result, fixture.trace), result)
+        for fault, message in [('slot', 'wrong stored'), ('duplicate', 'duplicate completion'),
+                               ('early', 'expected Ignored'), ('effect', 'unexpected effect')]:
+            trace = deepcopy(fixture.trace)
+            for row in trace:
+                views = row['raw']['views']
+                receipt, = views['observer']['receipts']
+                kind = receipt['kind']
+                if fault == 'slot' and kind == 'Trials' and receipt['details'][1] and len(receipt['details'][1][1]) == 2:
+                    for view in views.values():
+                        view['receipts'][0]['details'][1][1]['Keep'][0] = 'other'
+                elif fault == 'duplicate' and row['batch_size'] == 2 and kind == 'Ignored':
+                    for view in views.values():
+                        view['receipts'][0]['kind'] = 'Complete'
+                elif fault == 'early' and kind == 'Ignored' and 'state' in receipt:
+                    for view in views.values():
+                        view['receipts'][0]['kind'] = 'Compared'
+                elif fault == 'effect' and kind == 'Stored':
+                    for view in views.values():
+                        view['receipts'][0]['effect'] = ['RunTool', 'x', 'Open']
                 else:
-                    self.fail(f'fixture has no target for {fault}')
-                with self.subTest(fault=fault), self.assertRaisesRegex(ValueError, message):
-                    replay(trace)
+                    continue
+                break
+            else:
+                self.fail(f'fixture has no target for {fault}')
+            with self.subTest(fault=fault), self.assertRaisesRegex(ValueError, message):
+                fixture.replay(result, trace)
 
     def test_worker_requires_related_observation(self):
         receipt = dict(run=RUN, kind='Trials', effect=['Quiet'], details=['read', []])

@@ -6,7 +6,7 @@ the queues the adapter names, reads every deploy from all three validators and t
 every observation and the validators' lifecycle lines. Nothing is dispatched outside the shard.
 
 Usage, from the repository root, with the test shard healthy:
-    python3 -B failure_tests/activation_race_host.py Keep|Activate|Race|Trials DIRECTORY [--if-checkout ../if]
+    python3 -B failure_tests/activation_race_host.py Keep|Activate|Race|Trials|TrialTurn DIRECTORY [--if-checkout ../if]
 
 DIRECTORY must not exist. It receives the two new role keys, sent.jsonl (each deploy ID, written as
 "prepared" before the send and "accepted" after the queue's answer), trace.jsonl (the raw result of every
@@ -69,7 +69,7 @@ def lifecycle(deploy_id, since):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("scenario", choices=("Keep", "Activate", "Race", "Trials"))
+    parser.add_argument("scenario", choices=activation_race.SCENARIOS)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--if-checkout", type=Path, default=ROOT.parent / "if")
     arguments = parser.parse_args()

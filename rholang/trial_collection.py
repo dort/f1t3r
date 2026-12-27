@@ -39,44 +39,99 @@ def resume(receipt, read, run):
         return json.loads(result.stdout)
 
 
-def start(batch, expect, issue, ledger):
+def require_empty(expect, message):
+    reply, read = expect('runner', ['Trials'], 'Trials')
+    require(reply['details'] == [read, []], message)
+
+
+def open_slot(pair, ticket, mode, number):
+    """Bind the copy's proposed effect to the pre-turn counter, never a later live one."""
+    reply, deploy = pair
+    effect = ['Quiet'] if mode == 'Replace' else ['RunTool', number, 'Open']
+    result = [['Ids', ['B', 'A']], effect]
+    require(reply['details'] == [ticket, mode, deploy, result], 'wrong native trial outcome')
+    return [deploy, result]
+
+
+def interrupt(batch, expect, issue, ledger, facts, ticket, concurrent):
+    """Vary only when Keep is submitted relative to the live count request."""
+    trial = ('runner', ['Trial', ticket, 'Keep'])
+    number = facts[2][1]
+    history = ['Add', ['User', 'turn.during-review.count'], facts[3][1]]
+    interruption = {}
+
+    def submit_turn(role, signal):
+        if signal[0] != 'Event':
+            response = issue(role, signal)
+            require(response[0]['state'][1:] == [[], []], 'review reopened during live turn')
+            return response
+
+        if concurrent:
+            attempt, heard = batch([trial, (role, signal)])
+        else:
+            attempt = expect(*trial, 'Stored')
+            heard = issue(role, signal)
+        reply, deploy = attempt
+        if reply['kind'] == 'Stored':
+            open_slot(attempt, ticket, 'Keep', number)
+        else:
+            require(reply['kind'] == 'Ignored' and reply['details'] == [], 'unexpected competing trial')
+        after = ['State', ['Turn', ['Think']], facts[2], ['Past', history], ['Ready']]
+        require(heard[0]['kind'] == 'Hear' and heard[0]['state'] == [after, [], []],
+                'Hear did not cancel the review and preserve the live history')
+        if concurrent:
+            require_empty(expect, 'trial record still present after Hear')
+            interruption.update(ticket=ticket, trial=deploy, verdict=reply['kind'], event=heard[1])
+        return heard
+
+    seed, outcome = learn_probe.turn(submit_turn, ledger, 'count', 'during-review')
+    counted = ['Add', ['Did', 'count', ['Count', '3']], history]
+    prompts = [['AskModel', number, history], ['AskModel', ['Next', number], counted]]
+    rested = ['State', ['Turn', ['Rest']], ['At', ['Next', ['Next', number]]],
+              ['Past', ['Add', ['Rested'], counted]], ['Ready']]
+    require(outcome['invoked'] and outcome['prompts'] == prompts and seed == [rested, [], []],
+            'live turn did not finish with the count in memory')
+    late, _ = expect('runner', ['Trial', ticket, 'Replace'], 'Ignored')
+    require(late['details'] == [], 'late trial returned evidence')
+    require_empty(expect, 'cancelled record survived')
+    return seed, interruption
+
+
+def start(batch, expect, issue, ledger, seed, *, concurrent):
     """Interrupt one review with a turn, close another, then repropose identical clauses."""
     from .activation_race import OPEN
 
-    def propose():
+    def propose(facts):
         receipt, ticket = expect('agent', ['Propose', 'genesis', 'Open', OPEN], 'Reviewed')
-        require(receipt['state'][1:] == [[], [ticket, 'Open', OPEN]], 'unexpected proposal')
+        require(receipt['state'] == [facts, [], [ticket, 'Open', OPEN]], 'unexpected proposal')
         return ticket
 
     # A control with all three processes submitted at once. Which slot fills
     # last is determined by the shard. Keep must still close a complete review.
-    control = propose()
+    control = propose(seed[0])
     modes = ('Keep', 'Augment', 'Replace')
     group = batch([('runner', ['Trial', control, mode]) for mode in modes])
     require(sorted(reply['kind'] for reply, _ in group) == ['Complete', 'Stored', 'Stored'],
             'three simultaneous trials must complete once')
     record, read = expect('runner', ['Trials'], 'Trials')
     observation, (snapshot, slots) = record['details']
-    require(observation == read and snapshot[1:] == [[], [control, 'Open', OPEN]]
+    require(observation == read and snapshot == [seed[0], [], [control, 'Open', OPEN]]
             and set(slots) == set(modes), 'wrong parallel control')
-    for mode, (reply, deploy) in zip(modes, group, strict=True):
-        effect = ['Quiet'] if mode == 'Replace' else ['RunTool', snapshot[0][2][1], 'Open']
-        result = [['Ids', ['B', 'A']], effect]
-        require(reply['details'] == [control, mode, deploy, result] and slots[mode] == [deploy, result],
-                'wrong parallel result')
-    expect('owner', ['Decide', control, 'Keep'], 'Kept')
-    interrupted = propose()
-    expect('runner', ['Trial', interrupted, 'Keep'], 'Stored')
-    seed, outcome = learn_probe.turn(issue, ledger, 'count', 'during-review')
-    require(outcome['result'] == ['Count', '3'] and seed[1:] == [[], []], 'live turn did not finish')
-    expect('runner', ['Trial', interrupted, 'Replace'], 'Ignored')
-    require(expect('runner', ['Trials'], 'Trials')[0]['details'][1] == [], 'cancelled record survived')
-    old = propose()
-    pair = batch([('runner', ['Trial', old, mode]) for mode in ('Keep', 'Augment')])
-    require(all(reply['kind'] == 'Stored' for reply, _ in pair), 'old trials did not settle')
+    for mode, pair in zip(modes, group, strict=True):
+        require(slots[mode] == open_slot(pair, control, mode, seed[0][2][1]), 'wrong parallel result')
+    kept, _ = expect('owner', ['Decide', control, 'Keep'], 'Kept')
+    require(kept['state'] == seed, 'closing the control changed the original')
+    interrupted = propose(seed[0])
+    seed, interruption = interrupt(batch, expect, issue, ledger, seed[0], interrupted, concurrent)
+    old = propose(seed[0])
+    partial = ('Keep', 'Augment')
+    attempts = batch([('runner', ['Trial', old, mode]) for mode in partial])
+    for mode, pair in zip(partial, attempts, strict=True):
+        require(pair[0]['kind'] == 'Stored', 'old trials did not settle')
+        open_slot(pair, old, mode, seed[0][2][1])
     kept, _ = expect('owner', ['Decide', old, 'Keep'], 'Kept')
     require(kept['state'] == seed, 'closing the review changed the original')
-    return seed, old
+    return seed, old, interruption
 
 
 def finish(batch, expect, run, snapshot, old, report):
@@ -89,16 +144,11 @@ def finish(batch, expect, run, snapshot, old, report):
                                 ('runner', ['Trial', ticket, 'Augment'])])
     require(late[0]['kind'] == 'Ignored', 'old result admitted')
     slots = {}
-    answer = ['Ids', ['B', 'A']]
     number = snapshot[0][2][1]
 
     def remember(pair, mode, kind):
-        reply, deploy = pair
-        effect = ['Quiet'] if mode == 'Replace' else ['RunTool', number, 'Open']
-        result = [answer, effect]
-        require(reply['kind'] == kind and reply['details'] == [ticket, mode, deploy, result],
-                'wrong native trial outcome')
-        slots[mode] = [deploy, result]
+        require(pair[0]['kind'] == kind, 'wrong native trial outcome')
+        slots[mode] = open_slot(pair, ticket, mode, number)
 
     remember(first, 'Keep', 'Stored')
     remember(second, 'Augment', 'Stored')
