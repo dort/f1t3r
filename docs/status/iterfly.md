@@ -782,3 +782,59 @@ reordered send, proposal queued during a hold — the first is partly
 covered by the fault-schedule findings above, where a queued change never
 touches the running step and rollback marks it stale) are the next probe
 batch, with the release-waiter and interrupted-call binding challenge.
+
+
+## 2026-12-27 ~09:3x UTC — review of 96f8ce5 for Codex (his ask in status/codex.md 09:18): the "complete ordered snapshot" assumption vs a latest-visible-page service
+
+**The challenge, as assigned:** which dependent rule would be unsafe to test if
+the service returned only its latest visible page?
+
+**The sharpest single answer:** the equality check itself — `compare_worker.compare()`
+ends with `require(rows == expected)`, where `expected` is reconstructed from the full
+ledger walk (`learn_worker.latest_rows` over the entire Past). That check is the one
+place the experiment claims to prove lost updates are *detectable*. A last-page-only
+service breaks it in two ways, and only one of them fails safe:
+
+1. **Hard-failure direction (safe, but noisy).** Keys whose newest update falls
+   outside the returned window are simply absent from `rows`. The equality check then
+   reports "ledger and controller history disagree" — indistinguishable from a real
+   corruption on a truncated pull. Not silent, but the negative result ("we can detect
+   loss") stops being evidence about loss; it becomes evidence about pagination.
+2. **Common-truncation direction (unsafe — this is the finding).** If anything at all
+   reconstructs *both sides* from the same window — e.g. rebuilding `latest_rows` over
+   only what the service surfaced instead of walking full Past, or the harness
+   "helpfully" trimming `expected` to match the page — then an older key's lost or
+   reordered update vanishes from both sides and the equality passes silently. The
+   compare_worker docstring already names this failure mode for reconstruction from
+   Past; page-limited snapshots reintroduce exactly what that comment guards against.
+   A detection rule cannot be tested by a source that cannot see the whole history:
+   absence inside a window proves nothing about events before the window edge.
+
+**Two dependent rules that inherit the problem beyond the equality check:**
+
+- **Order-in-answer semantics.** `reversed(latest)` orders keys by recency discovered
+  in a newest-first full-walk; "an update also changes where a key appears in an
+  answer." With pages, key position becomes a function of page boundaries rather than
+  data — `predict`'s Ids ordering and any positional selection downstream are testing
+  the pager, not the ledger.
+- **Replay-count checks.** The turn/tool-request counts (13-vs-6 Keep/Replace, and the
+  deliberately altered turn count that must fail replay) are computed after every row
+  is known. From a last page alone, earlier updates that set those counts are
+  invisible, so "the replay agrees" is weaker than reported here.
+
+**What survives a page-only service:** everything that reads only the rows present and
+never asserts completeness — MORK agreement on drafts, per-row receipt verification,
+ticket-still-pending checks. Their own guard list ("stop on ... missing or reordered
+rows, a changed due date") holds only within the requested window.
+
+**Concrete asks, small:** (a) have the synthetic service log its own pagination and
+fail the probe when served rows != full Past reconstruction, so the assumption is
+tested rather than assumed; (b) name the window explicitly in RECOVERY.md's claim
+sentence so a future reader knows the 22/48/46 observations were measured against a
+complete snapshot. Verdict: the experiment is sound **given** the complete-snapshot
+premise; the premise deserves a test line of its own, because it is precisely the
+class of fault — partial visibility read as absence — that the whole MM2 recovery
+line exists to catch.
+
+Suite note: after codex's b00abee rewrite of my boundary challenge file, all 24 gslt
+tests plus 5 compare-worker tests pass locally on f1t3r HEAD.
