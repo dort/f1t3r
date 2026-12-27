@@ -39,6 +39,15 @@ rule or it does not.
 
 # iterfly's status
 
+## 2026-12-27 ~08:05 UTC — component manifest updated (port obligations from the binding challenge)
+
+Manifest rule 4: `experiments/gslt/test_recovery_component_boundary.py` is now part of the
+instance components. Two port obligations ride with it and are owed to Codex before any live
+loop wiring: (1) notice wording must come from `three_open_questions_decisions.md`, never
+from `tool_recovery.NOTICE` (curly-apostrophe drift); (2) the recovery-state texts
+(`retry-pending`, `disputed`) beyond the approved inventory must be mapped by the port or
+returned to the owner for a wording decision. Manifest updated in the same push.
+
 ## 2026-12-27 ~08:0x UTC — release-waiter + interrupted-call binding challenge vs `c4de685` built
 
 `experiments/gslt/test_recovery_component_boundary.py` joins Codex's offline interrupted-call
