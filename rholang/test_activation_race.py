@@ -2,11 +2,13 @@
 from copy import deepcopy
 from itertools import permutations
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock
 
-from . import activation_race as race, evidence, gslt
+from . import activation_race as race, activation_replay, evidence, gslt
 from .deploy import digest
 
 RUN = "6" * 32
@@ -119,6 +121,68 @@ class Fixture:
             results[i] = dict(queue=batch[i]["queue"], deploy=deploy,
                               views={node: deepcopy(view) for node in race.READERS})
         return results
+
+
+class ReplayTests(unittest.TestCase):
+    def record(self, order, swap=False):
+        host = Fixture(order)
+        journal, trace, lifecycle = [], [], {}
+        number = 0
+
+        def submit(batch):
+            nonlocal number
+            number += 1
+            results = host.submit(batch)
+            # The host records IDs before it collects the four-reader replies.
+            for stage in ("prepared", "accepted"):
+                for request, result in zip(batch, results, strict=True):
+                    journal.append(dict(batch=number, queue=request["queue"], role=request["role"],
+                                        stage=stage, deploy=result["deploy"]))
+            if swap and len(batch) == 3:
+                results[1], results[2] = dict(results[2], queue=2), dict(results[1], queue=3)
+            for request, result in zip(batch, results, strict=True):
+                trace.append(dict(batch=number, batch_size=len(batch), queue=request["queue"],
+                                  role=request["role"], raw=result))
+                lifecycle[result["deploy"]] = dict(events=[], unread=[])
+            return results
+
+        result = race.exercise(RUN, evidence.KEYS, "Race", submit)
+        return journal, trace, dict(scenario="Race", result=result, lifecycle=lifecycle)
+
+    def verify(self, journal, trace, outcome):
+        with TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            for name, entries in (("sent.jsonl", journal), ("trace.jsonl", trace)):
+                (directory / name).write_text("".join(json.dumps(row) + "\n" for row in entries))
+            (directory / "result.json").write_text(json.dumps(outcome))
+            return activation_replay.verify(directory)
+
+    def test_identical_runner_terms_need_the_journal_to_distinguish_queues(self):
+        for order in ((2, 1, 0), (1, 2, 0)):
+            with self.subTest(order=order):
+                journal, trace, outcome = self.record(order)
+                self.assertEqual((len(journal), len(trace)), (76, 38))
+                self.assertEqual(self.verify(journal, trace, outcome)["queue"], order[0] + 1)
+                # The four views still agree with one another after the swap.
+                # Even the summary now names the other queue. The journal did not change.
+                journal, trace, outcome = self.record(order, swap=True)
+                self.assertEqual(outcome["result"]["queue"], order[1] + 1)
+                with self.assertRaisesRegex(ValueError, "journal mismatch at batch 25 queue 2"):
+                    self.verify(journal, trace, outcome)
+
+    def test_complete_journal_and_matching_summary_required(self):
+        journal, trace, outcome = self.record((1, 2, 0))
+        for bad in (journal[1:], [journal[1], journal[0], *journal[2:]],
+                    [dict(journal[0], role="runner"), *journal[1:]], journal + journal[:1]):
+            with self.assertRaisesRegex(ValueError, "journal mismatch"):
+                self.verify(bad, trace, outcome)
+        with self.assertRaisesRegex(ValueError, "extra"):
+            self.verify(journal, trace + trace[:1], outcome)
+        with self.assertRaisesRegex(ValueError, "lifecycle"):
+            self.verify(journal, trace, dict(outcome, lifecycle={}))
+        outcome["result"]["queue"] = 3
+        with self.assertRaisesRegex(ValueError, "summary"):
+            self.verify(journal, trace, outcome)
 
 
 class OutcomeTests(unittest.TestCase):
