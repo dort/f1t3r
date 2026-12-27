@@ -26,10 +26,15 @@ found that the recovery controller could adopt a rule before the
 conversation trials ran. A [separate local experiment](../../rholang/EVIDENCE.md)
 requires a matching comparison, the owner's decision and a fresh
 service read. A changed deadline invalidated the report even when
-the query returned the same IDs. Keeping the service snapshot valid
-through shard settlement remains open. Then test whether a replacement
-coordinator on another host can recover the right instance, obtain a
-fresh settled observation and recover or repeat the comparison.
+the query returned the same IDs.
+
+**Proposed next test.** [Race an owner's Keep against two attempts
+to activate one approval](distributed_rule_activation.md) on the
+isolated shard. Use shard-owned facts and leave external dispatch
+disabled. Check that independent readers recover one authorized rule
+from the same settled history. Measure any delays separately. The
+freshness of outside facts at use and recovery of a coordinator on
+another host remain open.
 
 Codex leads development of the on-chain agent. Claude leads maintenance,
 improvements and operations for the running Iterfly. Read the
