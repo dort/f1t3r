@@ -17,6 +17,9 @@ Three more, to see what makes two deploys sent at the same moment conflict at a 
     two-signers-two-entries  the turn signed by a second key, and separate entries
     pairs                    two signers and separate entries; an agent turn sent together with, in turn, an
                              Inspect (a peek), a first Result (a peek and a send, no join fires) and an Open
+    record                   the review as a record in the table with a ticket per proposal and no join:
+                             completion once, a duplicate, Keep, a late result, an old result after an
+                             identical new proposal, and two results of one review sent together
     store                    as "pairs", with results written into the review's record in the table (no return
                              name, no join), each sent together with an agent turn
 
@@ -68,6 +71,26 @@ STEPS["pairs"] = [["Open", 1],
 SETTINGS["store"] = {"separate": True, "turn_signer": 1}
 STEPS["store"] = [["Open", 1], [["Store", "k", 11, 1], ["Turn", 2]], [["Store", "a", 12, 1], ["Turn", 2]],
                   [["Store", "r", 13, 1], ["Turn", 2]]]
+
+
+# The review as a record with distinct tickets: completion, a duplicate, Keep, a late result, and an old
+# result after an identical new proposal. Steps here are [op, slot, value, ticket, queue].
+SETTINGS["record"] = {"separate": True, "turn_signer": 1, "record": True}
+STEPS["record"] = [
+    ["Open", "", 0, "t1", 1],
+    [["Store", "k", 11, "t1", 1], ["Turn", 2]], [["Store", "a", 12, "t1", 1], ["Turn", 2]],
+    [["Store", "r", 13, "t1", 1], ["Turn", 2]],
+    ["Inspect", "", 0, "t1", 1],                      # evidence [11, 12, 13], made 1, three turns counted
+    ["Store", "r", 99, "t1", 2], ["Inspect", "", 0, "t1", 1],   # a duplicate is ignored; made stays 1
+    ["Open", "", 0, "t2", 1], ["Store", "k", 21, "t2", 2], ["Store", "a", 22, "t2", 1],
+    ["Turn", 2], ["Keep", "", 0, "t2", 1],
+    ["Store", "r", 23, "t2", 2], ["Inspect", "", 0, "t2", 1],   # late after Keep: ignored, no evidence
+    ["Open", "", 0, "t3", 1],                         # the same proposal again, under its own ticket
+    ["Store", "r", 23, "t2", 2],                      # the old missing result, addressed to the old ticket
+    ["Inspect", "", 0, "t3", 1], ["Inspect", "", 0, "t2", 2],   # t3 has no slot filled; t2 unchanged
+    [["Store", "k", 31, "t3", 1], ["Store", "a", 32, "t3", 2]],  # two results of one review sent together
+    ["Store", "r", 33, "t3", 1], ["Inspect", "", 0, "t3", 2],   # evidence [31, 32, 33], made 1
+]
 
 
 def main():

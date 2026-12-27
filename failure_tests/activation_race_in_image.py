@@ -1,6 +1,6 @@
 """Host side of rholang/activation_race.py, the part that runs inside the first project's `if-iter` image.
 
-Two uses, chosen by the first argument:
+Three uses, chosen by the first argument:
 
     keys      creates two new keys, for the owner and the runner, in /fixture, funds their accounts from the
               first development key with the first project's own chain_llm.fund, and prints the four public
@@ -10,6 +10,8 @@ Two uses, chosen by the first argument:
               validators' queues and the observer about that deploy, with activation_race.observe, until
               each reports it finalized with its receipt or 300 s have passed. Prints {"queue", "deploy",
               "views"}; a reader that is still pending, or failed to answer, is left as it last answered.
+              The deploy ID is appended to /fixture/sent.jsonl as soon as the queue has accepted the deploy.
+    read ID   asks the four readers about a deploy that was sent earlier, in the same way
 """
 import json
 import sys
@@ -54,22 +56,14 @@ def keys():
     print(json.dumps(public))
 
 
-def submit():
+def watch(deploy_id):
+    """Asks all four readers about one deploy until each reports it finalized with a receipt, or 300 s pass."""
     from chain_llm import records
     from f1r3fly.par import par_value
     from f1r3fly.pb import DeployServiceCommon_pb2 as pb
-    from f1r3fly.util import create_deploy_data
     from rholang.activation_race import observe
 
-    request = json.load(sys.stdin)
     states = {getattr(pb, name): name for name in dir(pb) if name.startswith("DEPLOY_STATE_")}
-    with records.connect(READERS[f"validator{request['queue']}"]) as client:
-        price, limit = client.resolve_deploy_phlo(None, 20_000_000)
-        height = client.show_blocks(1)[0].blockNumber
-        deploy = create_deploy_data(role_key(request["role"]), request["term"], price, limit, height,
-                                    shard_id=records.SHARD_ID)
-        time.sleep(max(0, request["send_at"] - time.time()))
-        deploy_id = client.send_deploy(deploy)
     views, deadline = {}, time.monotonic() + 300
     while True:
         for reader, address in READERS.items():
@@ -83,10 +77,32 @@ def submit():
                 views[reader] = {"deploy": deploy_id, "state": f"NOT READ: {type(error).__name__}: {str(error)[:160]}"}
         settled = all(v.get("state") == "DEPLOY_STATE_FINALIZED" and v.get("receipts") for v in views.values())
         if settled or time.monotonic() > deadline:
-            break
+            return views
         time.sleep(2)
-    print(json.dumps({"queue": request["queue"], "deploy": deploy_id, "views": views}))
+
+
+def submit():
+    from chain_llm import records
+    from f1r3fly.util import create_deploy_data
+
+    request = json.load(sys.stdin)
+    with records.connect(READERS[f"validator{request['queue']}"]) as client:
+        price, limit = client.resolve_deploy_phlo(None, 20_000_000)
+        height = client.show_blocks(1)[0].blockNumber
+        deploy = create_deploy_data(role_key(request["role"]), request["term"], price, limit, height,
+                                    shard_id=records.SHARD_ID)
+        time.sleep(max(0, request["send_at"] - time.time()))
+        deploy_id = client.send_deploy(deploy)
+    # Written before anything is read, so the ID of an accepted deploy survives a failure of this program.
+    with open(FIXTURE / "sent.jsonl", "a") as sent:
+        sent.write(json.dumps({"batch": request.get("batch"), "queue": request["queue"], "role": request["role"],
+                               "deploy": deploy_id, "sent": time.time()}) + "\n")
+    print(json.dumps({"queue": request["queue"], "deploy": deploy_id, "views": watch(deploy_id)}))
+
+
+def read():
+    print(json.dumps({"deploy": sys.argv[2], "views": watch(sys.argv[2])}))
 
 
 if __name__ == "__main__":
-    {"keys": keys, "submit": submit}[sys.argv[1]]()
+    {"keys": keys, "submit": submit, "read": read}[sys.argv[1]]()

@@ -104,10 +104,63 @@ new installed(`rho:system:deployId`), cell, reviews in {
 '''
 
 
-def call_separate(run, op, slot="", value=0):
+# The review kept as a record in the table, with no return names and no join, after Codex's review of
+# 2026-12-27. A result fills only its own empty slot of an open ticket; the third one writes the evidence,
+# in the same deploy, and "made" counts how often that happened. Tickets are distinct per proposal.
+RECORD = '''
+new installed(`rho:system:deployId`), cell, reviews in {
+  cell!(0) | reviews!({}) | installed!({"kind": "Installed"}) |
+  contract @"f1t3r.delay.RUN.agent"(@op, @ticket, @slot, @value, reply) = {
+    for (@n <- cell) { cell!(n + 1) | reply!({"kind": "Turn", "count": n + 1}) }
+  } |
+  contract @"f1t3r.delay.RUN.review"(@op, @ticket, @slot, @value, reply) = {
+    match op {
+      "Open" => for (@t <- reviews) {
+        if (t.contains(ticket)) { reviews!(t) | reply!({"kind": "Ignored", "why": "ticket exists"}) }
+        else {
+          reviews!(t.set(ticket, {"open": true, "slots": {}, "evidence": "none", "made": 0})) |
+          reply!({"kind": "Opened"})
+        }
+      }
+      "Store" => for (@t <- reviews) {
+        match t.getOrElse(ticket, {"open": false, "slots": {}}) {
+          record => {
+            if (record.get("open") and Set("k", "a", "r").contains(slot) and
+                not record.get("slots").contains(slot)) {
+              match record.get("slots").set(slot, value) {
+                slots => {
+                  if (slots.size() == 3) {
+                    reviews!(t.set(ticket, record.set("slots", slots).set("made", record.get("made") + 1)
+                      .set("evidence", [slots.get("k"), slots.get("a"), slots.get("r")]))) |
+                    reply!({"kind": "Stored", "slot": slot, "complete": true})
+                  } else {
+                    reviews!(t.set(ticket, record.set("slots", slots))) |
+                    reply!({"kind": "Stored", "slot": slot, "complete": false})
+                  }
+                }
+              }
+            } else { reviews!(t) | reply!({"kind": "Ignored", "slot": slot}) }
+          }
+        }
+      }
+      "Keep" => for (@t <- reviews) {
+        if (t.contains(ticket)) {
+          reviews!(t.set(ticket, t.get(ticket).set("open", false))) | reply!({"kind": "Kept"})
+        } else { reviews!(t) | reply!({"kind": "Ignored", "why": "no ticket"}) }
+      }
+      "Inspect" => for (@n <<- cell & @t <<- reviews) {
+        reply!({"kind": "Observed", "count": n, "record": t.getOrElse(ticket, "none")})
+      }
+    }
+  }
+}
+'''
+
+
+def call_separate(run, op, slot="", value=0, ticket="t1"):
     entry = "agent" if op == "Turn" else "review"
     return ('new reply(`rho:system:deployId`) in { '
-            f'@"f1t3r.delay.{run}.{entry}"!("{op}", "t1", "{slot}", {value}, *reply) }}')
+            f'@"f1t3r.delay.{run}.{entry}"!("{op}", "{ticket}", "{slot}", {value}, *reply) }}')
 
 
 def main():
@@ -123,6 +176,8 @@ def main():
     separate = request.get("separate", False)             # two entries that share no name
     turn_key = request.get("turn_signer", 0)              # which development key signs the agent's turns
     contract, call_term = (SEPARATE, call_separate) if separate else (CONTRACT, call)
+    if request.get("record", False):
+        contract = RECORD
     lock = threading.Lock()
 
     def submit(label, term, queue):
@@ -137,7 +192,9 @@ def main():
                 out["deploy"] = deploy_id = client.send_deploy(deploy)
                 block = records.wait_finalized(client, deploy_id, 300)
             with records.connect(OBSERVER) as observer:
-                records.wait_finalized(observer, deploy_id, 60)
+                seen = records.wait_finalized(observer, deploy_id, 60)
+                if seen != block:  # two readers name different blocks for one deploy: both kept, no receipt read
+                    raise RuntimeError(f"readers disagree: queue {queue} names {block}, observer names {seen}")
                 deadline = time.monotonic() + 40
                 while True:
                     shown = observer.show_block(block)

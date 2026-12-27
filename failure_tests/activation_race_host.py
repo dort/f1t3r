@@ -8,9 +8,12 @@ every observation and the validators' lifecycle lines. Nothing is dispatched out
 Usage, from the repository root, with the test shard healthy:
     python3 -B failure_tests/activation_race_host.py Keep|Activate|Race DIRECTORY [--if-checkout ../if]
 
-DIRECTORY must not exist. It receives the two new role keys, trace.jsonl (one line per deploy, with the four
-readers' views) and result.json (the adapter's result, and for each deploy the lifecycle events that the
-validators logged for it).
+DIRECTORY must not exist. It receives the two new role keys, sent.jsonl (each deploy ID, written when its
+queue accepted it), trace.jsonl (one line per submission: the four readers' views, or the failure of that
+submission and, where its ID was known, the outcome read again) and result.json (the adapter's result or
+its refusal, and for every deploy the lifecycle events the validators logged and the logs not read).
+A batch with a failed submission is refused after all of its submissions are recorded. A refused batch
+may have changed the controller: read trace.jsonl before concluding anything about grants.
 """
 import argparse
 import json
@@ -41,10 +44,14 @@ def image(directory, checkout, arguments, stdin=None):
 
 
 def lifecycle(deploy_id, since):
-    events = []
+    """The validators' lifecycle events for one deploy, and the validators whose log could not be read."""
+    events, unread = [], []
     for number in (1, 2, 3):
         logs = subprocess.run(["docker", "logs", "--since", since, f"test.validator{number}"],
                               capture_output=True, text=True, errors="replace")
+        if logs.returncode != 0:
+            unread.append(f"validator{number}")
+            continue
         for line in (logs.stdout + logs.stderr).splitlines():
             if deploy_id in line and "deploy_lifecycle" in line:
                 try:
@@ -53,8 +60,8 @@ def lifecycle(deploy_id, since):
                     continue
                 events.append((entry.get("timestamp", "")[11:23], number, entry.get("event"),
                                entry.get("block_number") or entry.get("next_block"), bool(entry.get("retry"))))
-    return [f"{at} v{number} {event} {height or ''}{' retry' if retry else ''}".strip()
-            for at, number, event, height, retry in sorted(events)]
+    return {"events": [f"{at} v{number} {event} {height or ''}{' retry' if retry else ''}".strip()
+                       for at, number, event, height, retry in sorted(events)], "unread": unread}
 
 
 def main():
@@ -70,20 +77,48 @@ def main():
     trace = open(directory / "trace.jsonl", "w")
     sent = []
 
+    batches = [0]
+
+    def sent_ids(batch_number):
+        path = directory / "sent.jsonl"
+        lines = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+        return {line["queue"]: line["deploy"] for line in lines if line["batch"] == batch_number}
+
     def submit(batch):
+        batches[0] += 1
+        number = batches[0]
         send_at = time.time() + 15  # every container of the batch has signed well before this
-        def one(request):
-            return image(directory, checkout, ["submit"], json.dumps(dict(request, send_at=send_at)))
+
+        def one(request):  # a failure of one submission is that submission's record, not the batch's
+            try:
+                return image(directory, checkout, ["submit"], json.dumps(dict(request, send_at=send_at, batch=number)))
+            except Exception as error:
+                return {"queue": request["queue"], "failed": f"{type(error).__name__}: {str(error)[:600]}"}
         with ThreadPoolExecutor(len(batch)) as pool:
             results = list(pool.map(one, batch))
+        accepted = sent_ids(number)
         for request, result in zip(batch, results):
-            trace.write(json.dumps(dict(result, role=request["role"], batch_size=len(batch))) + "\n")
+            if "failed" in result and request["queue"] in accepted:
+                # The queue accepted this deploy before the failure. Its outcome is read again, and kept.
+                result["deploy"] = accepted[request["queue"]]
+                try:
+                    result["recovered"] = image(directory, checkout, ["read", result["deploy"]])["views"]
+                except Exception as error:
+                    result["recovery_failed"] = f"{type(error).__name__}: {str(error)[:600]}"
+            trace.write(json.dumps(dict(result, role=request["role"], batch=number, batch_size=len(batch))) + "\n")
             trace.flush()
-            sent.append(result["deploy"])
-            states = {reader: view.get("state") for reader, view in result["views"].items()}
-            kinds = [r.get("kind") for r in result["views"]["observer"].get("receipts", [])]
-            print(f"{request['role']:7} q{request['queue']} {result['deploy'][:16]} {kinds} "
-                  f"{'all four finalized' if set(states.values()) == {'DEPLOY_STATE_FINALIZED'} else states}", flush=True)
+            if result.get("deploy"):
+                sent.append(result["deploy"])
+            views = result.get("views") or result.get("recovered") or {}
+            states = {reader: view.get("state") for reader, view in views.items()}
+            kinds = [r.get("kind") for r in views.get("observer", {}).get("receipts", [])]
+            print(f"{request['role']:7} q{request['queue']} {str(result.get('deploy'))[:16]} {kinds} "
+                  f"{'all four finalized' if set(states.values()) == {'DEPLOY_STATE_FINALIZED'} else states}"
+                  f"{' FAILED: ' + result['failed'][:120] if 'failed' in result else ''}", flush=True)
+        failed = [result for result in results if "failed" in result]
+        if failed:  # the batch is refused; every submission of it is already in the trace
+            raise RuntimeError(f"batch {number}: {len(failed)} of {len(batch)} submissions failed; "
+                               "see trace.jsonl for each, with the outcome read again where an ID was known")
         return results
 
     outcome = {"scenario": arguments.scenario, "started": since}
@@ -91,14 +126,15 @@ def main():
         outcome["result"] = activation_race.exercise(uuid.uuid4().hex, keys, arguments.scenario, submit)
     except Exception as error:  # the adapter's refusal is the result; the trace is kept either way
         outcome["refused"] = f"{type(error).__name__}: {error}"
-    outcome["lifecycle"] = {}
-    for deploy in sent:
-        events = lifecycle(deploy, since)
-        if any("merge_rejected" in event or "retry" in event for event in events):
-            outcome["lifecycle"][deploy] = events
+    # Every deploy's events are kept, also when none is a rejection, with the logs that could not be read.
+    outcome["lifecycle"] = {deploy: lifecycle(deploy, since) for deploy in sent}
+    contended = [d for d, seen in outcome["lifecycle"].items()
+                 if any("merge_rejected" in event or "retry" in event for event in seen["events"])]
+    unread = [d for d, seen in outcome["lifecycle"].items() if seen["unread"]]
     (directory / "result.json").write_text(json.dumps(outcome, indent=1))
     print(json.dumps({k: v for k, v in outcome.items() if k != "lifecycle"}))
-    print(f"deploys: {len(sent)}; with a merge rejection or a retry: {len(outcome['lifecycle'])}")
+    print(f"deploys: {len(sent)}; with a merge rejection or a retry: {len(contended)}; "
+          f"with a validator log that could not be read: {len(unread)}")
     return 0 if "result" in outcome else 1
 
 
