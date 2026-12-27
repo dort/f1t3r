@@ -150,8 +150,17 @@ def main():
             print(f"{request['role']:7} q{request['queue']} {str(result.get('deploy'))[:16]} {summary}"
                   f"{' FAILED: ' + result['failed'][:120] if 'failed' in result else ''}", flush=True)
         if conflicts:
+            reread = sorted(queue for request, result in zip(batch, results)
+                            if "recovered_by_id" in result for queue in [request["queue"]] if queue in conflicts)
             raise RuntimeError(f"batch {number}: the journal names more than one ID for queue(s) {sorted(conflicts)}; "
-                               "every ID was read again, see trace.jsonl")
+                               f"all IDs are retained; read again only for the failed queue(s) {reread}; "
+                               "see trace.jsonl")
+        # A reply that succeeded must name the one ID the journal holds for its queue.
+        mismatched = [request["queue"] for request, result in zip(batch, results)
+                      if "failed" not in result and list(known.get(request["queue"], {})) != [result.get("deploy")]]
+        if mismatched:
+            raise RuntimeError(f"batch {number}: the reply for queue(s) {mismatched} names an ID that is not "
+                               "the journal's ID for that queue; see trace.jsonl and sent.jsonl")
         if damaged:
             raise RuntimeError(f"batch {number}: {len(damaged)} journal lines could not be read; see trace.jsonl")
         failed = [result for result in results if "failed" in result]

@@ -215,7 +215,9 @@ def main():
                     if (data is not None and data.par) or time.monotonic() > deadline:
                         break
                     time.sleep(2)
-                out["receipt"] = [par_value(par) for par in data.par] if data is not None else None
+                if data is None or not data.par:  # finalized, and no receipt to read: missing data, not success
+                    raise RuntimeError(f"no receipt for the deploy at block {block}")
+                out["receipt"] = [par_value(par) for par in data.par]
                 failure = [d.systemDeployError for d in shown.deploys if d.sig == deploy_id and d.systemDeployError]
                 if failure:
                     raise RuntimeError(f"the deploy's payment or refund failed: {failure}")
