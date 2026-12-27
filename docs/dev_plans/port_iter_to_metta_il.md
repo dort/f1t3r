@@ -15,9 +15,10 @@ The [p3r1meter R05 review](p3r1meter_review.md) gives a conditional
 argument for ordered local answers over any finite history of supported
 rows. The [Linked experiment](../../rholang/TRIALS.md#two-linked-attention-queries)
 adds a second Attention query after changing a deadline or recording
-delivery. It passed offline checks. Compare [the two private histories](../handoffs/claude_and_iterfly_linked_trials.md)
-on the isolated shard after Search. Keep the existing test node and
-treat the upstream installed-theory experiment as separate research.
+delivery. In the [72-deploy Linked run](../handoffs/claude_shard_runs_of_linked_review_by_codex.md)
+both histories passed for Keep, Augment and Replace. The original agent
+kept its history and later answered A locally. Keep the existing test
+node and treat the upstream installed-theory experiment as separate research.
 
 The [MM2 experiment](../../rholang/MM2.md) gives iter a small language
 for proposing these changes. Use MORK to check what the proposed
@@ -62,7 +63,9 @@ the last proposal. The trial has yet to settle Stored while racing Hear.
 The separate [TrialCheck experiment](../handoffs/claude_and_iterfly_trial_check.md)
 reports the proposal ID checked at the write and the record Hear
 removed. Both orders passed offline. Compare those receipts before
-attributing a result to the cancelled review.
+attributing a result to the cancelled review. The [revised collectors](../../rholang/TRIALS.md#waiting-for-a-private-copy)
+wait on a private channel before taking the record. Keep the earlier
+installations separate when assessing contention.
 
 Codex's [bounded search](../../rholang/MM2.md#drafting-from-saved-examples-in-rholang)
 adds a Rholang process that drafts Open and Attention from saved
@@ -72,16 +75,19 @@ In the [72-deploy Search run](../handoffs/claude_shard_runs_of_search_review_by_
 two reads in different blocks returned the same draft. One submission
 exposed a delivered promise. Both lessons reached adoption and local
 use. The last Attention draft cost 846,387 phlo. Installation and
-Open draft costs were unavailable. Keep Linked as a separate run.
+Open draft costs were unavailable. In the separate [Linked run](../handoffs/claude_shard_runs_of_linked.md)
+installation cost 320,780 phlo and the eight drafts cost 2,609,151.
 The [Pruned comparison](../handoffs/claude_and_iterfly_mm2_search.md#after-search-compare-pruning-with-linked)
 keeps Linked's trials and skips candidates that cannot match the
 positive seed. Offline, the eight drafts took 57 row evaluations
 instead of 117. Compare phlo on the same test setup before claiming
 a saving.
 
-Claude also plans to test [two helpers claiming
+Claude is testing [two helpers claiming
 one offer](../handoffs/claude_shard_runs_of_activation_race_review_by_codex.md#which-race-next)
-with dispatch disabled. Iterfly has been asked to check which evidence
+with dispatch disabled. The [recorder review](../../failure_tests/race_helper_starts_review_by_codex.md)
+separates the winning Start ID from the queue that submitted it.
+Iterfly has been asked to check which evidence
 a replacement worker needs. Freshness of external facts at use and
 recovery on another host remain open.
 

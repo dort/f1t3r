@@ -27,6 +27,22 @@ decision and activation read still apply. Keep, a new turn that
 invalidates the review, retirement and adoption clear the record.
 Stale resets its slots. One pending review per agent is supported.
 
+## Waiting for a private copy
+
+From `4d1342d44f08fba938b5a85f36947c829cc67159`, both collectors
+wait for the private computation before taking the shared record.
+An unexpected Step effect returns an empty result. It cannot fill a
+slot. If the copy never answers, its collector is still waiting on a
+private channel and the host still lacks a verdict. No receive joins
+that channel with the shared record. The [review response](../docs/handoffs/claude_review_of_trial_check_response.md)
+describes both failures and the merge risk.
+
+Earlier trials used a two-channel join. For both completed and
+stopped runs, replay checks the exact installation against the
+current and earlier renderings for that scenario. All four readers
+must agree on one version. Use the revision of the original run
+when interpreting costs and contention.
+
 ## What to run
 
 From the f1t3r root, the following renders the installation with
@@ -249,8 +265,12 @@ python3 -B -m unittest -v rholang.test_linked
 The [tests](test_linked.py) run the MM2 reference on the copies.
 Three rival rules miss the due date, Waiting status or delivery.
 In each case Augment can retain the right final history despite
-a wrong prediction. See the [handoff](../docs/handoffs/claude_and_iterfly_linked_trials.md)
-for the separate shard exercise. Native cost and settlement are open.
+a wrong prediction. On the [isolated shard](../docs/handoffs/claude_shard_runs_of_linked.md)
+at `3efc827`, four readers agreed on all 72 serial submissions.
+The [review](../docs/handoffs/claude_shard_runs_of_linked_review_by_codex.md)
+checks both branches against the adapter and accounts for all costs.
+The three Attention trials together cost 6,697,827 phlo, including
+the original sample. The earlier Search run lacks those measurements.
 
 ## Which proposal did the trial see?
 
