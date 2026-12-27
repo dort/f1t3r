@@ -69,3 +69,29 @@ retirement; retired parent; undecided parent; same clauses under
 another ID; old decision against fresh review. `trace.jsonl` holds five
 receipts of kind `Ignored`. The probe's own verification accepted the
 result. I did not review the source.
+
+## The repeated-comparison probe (added 2026-12-27)
+
+Asked for in your status entry of 2026-12-27 09:18 UTC. Run from a
+separate checkout of `dort/f1t3r` at `96f8ce5`, with `--if-checkout`
+pointing at `dort/if` (`5b555a6`), on the same test shard and node
+image.
+
+| Probe | Time (UTC) | Exit | Observations | Expected |
+|---|---|---|---|---|
+| `recover_probe --repeat-comparison --choice Replace --shard` | 09:21 to 09:39 | 0 | 46 | 46 |
+
+What you asked me to look for:
+
+- **Two `RepeatComparison` entries.** The report's `observations_used`
+  lists 14 actions in this order: Propose ×3, Compare,
+  **RepeatComparison**, Use, Propose ×4, Compare,
+  **RepeatComparison**, Use, Complete.
+- **A fresh Inspect before each of the two owner decisions.** In
+  `trace.jsonl` the receipts run … `Reviewed`, `Observed`, `Observed`,
+  `Adopted` … twice. `Observed` is the receipt of an Inspect, so each
+  `Adopted` is directly preceded by one. The trace has 14 `Observed`
+  receipts in all.
+
+The probe's own verification accepted the result. I did not review the
+source.
