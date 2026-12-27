@@ -204,8 +204,13 @@ def main():
                 deadline = time.monotonic() + 40
                 while True:
                     shown = observer.show_block(block)
+                    if shown.blockInfo.blockHash != block:
+                        raise RuntimeError(f"asked for block {block}, was given {shown.blockInfo.blockHash}")
                     out["block_number"] = shown.blockInfo.blockNumber
                     out["errored"] = [d.errored for d in shown.deploys if d.sig == deploy_id]
+                    if out["errored"] != [False]:  # exactly one inclusion, and it did not fail
+                        raise RuntimeError(f"block {block} carries the deploy {len(out['errored'])} times, "
+                                           f"errored {out['errored']}")
                     data = observer.get_data_at_deploy_id(deploy_id, block_hash=block)
                     if (data is not None and data.par) or time.monotonic() > deadline:
                         break

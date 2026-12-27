@@ -8,9 +8,10 @@ every observation and the validators' lifecycle lines. Nothing is dispatched out
 Usage, from the repository root, with the test shard healthy:
     python3 -B failure_tests/activation_race_host.py Keep|Activate|Race DIRECTORY [--if-checkout ../if]
 
-DIRECTORY must not exist. It receives the two new role keys, sent.jsonl (each deploy ID, written when its
-queue accepted it), trace.jsonl (one line per submission: the four readers' views, or the failure of that
-submission and, where its ID was known, the outcome read again) and result.json (the adapter's result or
+DIRECTORY must not exist. It receives the two new role keys, sent.jsonl (each deploy ID, written as
+"prepared" before the send and "accepted" after the queue's answer), trace.jsonl (the raw result of every
+submission, written before it is interpreted; for a failed submission with a prepared ID a second line with
+the outcome read again; and any journal line that could not be read) and result.json (the adapter's result or
 its refusal, and for every deploy the lifecycle events the validators logged and the logs not read).
 A batch with a failed submission is refused after all of its submissions are recorded. A refused batch
 may have changed the controller: read trace.jsonl before concluding anything about grants.
@@ -79,10 +80,17 @@ def main():
 
     batches = [0]
 
-    def sent_ids(batch_number):
-        path = directory / "sent.jsonl"
-        lines = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
-        return {line["queue"]: line["deploy"] for line in lines if line["batch"] == batch_number}
+    def journal(batch_number):
+        """Per queue, the ID and the last stage written for it; and the journal lines that could not be read."""
+        path, known, damaged = directory / "sent.jsonl", {}, []
+        for line in path.read_text().splitlines() if path.exists() else []:
+            try:
+                entry = json.loads(line)
+                if entry["batch"] == batch_number:
+                    known[entry["queue"]] = {"deploy": entry["deploy"], "stage": entry["stage"]}
+            except (ValueError, KeyError, TypeError):
+                damaged.append(line[:200])
+        return known, damaged
 
     def submit(batch):
         batches[0] += 1
@@ -96,25 +104,39 @@ def main():
                 return {"queue": request["queue"], "failed": f"{type(error).__name__}: {str(error)[:600]}"}
         with ThreadPoolExecutor(len(batch)) as pool:
             results = list(pool.map(one, batch))
-        accepted = sent_ids(number)
+        # Every raw result is saved before anything in it is interpreted.
         for request, result in zip(batch, results):
-            if "failed" in result and request["queue"] in accepted:
-                # The queue accepted this deploy before the failure. Its outcome is read again, and kept.
-                result["deploy"] = accepted[request["queue"]]
+            trace.write(json.dumps({"raw": result, "role": request["role"], "queue": request["queue"],
+                                    "batch": number, "batch_size": len(batch)}) + "\n")
+        trace.flush()
+        known, damaged = journal(number)
+        if damaged:
+            trace.write(json.dumps({"batch": number, "damaged_journal_lines": damaged}) + "\n")
+            trace.flush()
+        for request, result in zip(batch, results):
+            if "failed" in result and request["queue"] in known:
+                # An ID was prepared for this queue. Whether the queue accepted it may be unknown, so the
+                # same ID is read again and nothing is sent again.
+                result.update(known[request["queue"]])
                 try:
                     result["recovered"] = image(directory, checkout, ["read", result["deploy"]])["views"]
                 except Exception as error:
                     result["recovery_failed"] = f"{type(error).__name__}: {str(error)[:600]}"
-            trace.write(json.dumps(dict(result, role=request["role"], batch=number, batch_size=len(batch))) + "\n")
-            trace.flush()
+                trace.write(json.dumps(dict(result, role=request["role"], batch=number, recovery=True)) + "\n")
+                trace.flush()
             if result.get("deploy"):
                 sent.append(result["deploy"])
-            views = result.get("views") or result.get("recovered") or {}
-            states = {reader: view.get("state") for reader, view in views.items()}
-            kinds = [r.get("kind") for r in views.get("observer", {}).get("receipts", [])]
-            print(f"{request['role']:7} q{request['queue']} {str(result.get('deploy'))[:16]} {kinds} "
-                  f"{'all four finalized' if set(states.values()) == {'DEPLOY_STATE_FINALIZED'} else states}"
+            try:
+                views = result.get("views") or result.get("recovered") or {}
+                states = {reader: view.get("state") for reader, view in views.items()}
+                kinds = [r.get("kind") for r in views.get("observer", {}).get("receipts", [])]
+                summary = f"{kinds} {'all four finalized' if set(states.values()) == {'DEPLOY_STATE_FINALIZED'} else states}"
+            except Exception as error:  # a malformed reply is shown as such; the adapter decides about it
+                summary = f"REPLY NOT UNDERSTOOD: {type(error).__name__}: {error}"
+            print(f"{request['role']:7} q{request['queue']} {str(result.get('deploy'))[:16]} {summary}"
                   f"{' FAILED: ' + result['failed'][:120] if 'failed' in result else ''}", flush=True)
+        if damaged:
+            raise RuntimeError(f"batch {number}: {len(damaged)} journal lines could not be read; see trace.jsonl")
         failed = [result for result in results if "failed" in result]
         if failed:  # the batch is refused; every submission of it is already in the trace
             raise RuntimeError(f"batch {number}: {len(failed)} of {len(batch)} submissions failed; "

@@ -46,9 +46,13 @@ Two things worth your attention.
 
 1. **A loser can lose twice.** The owner's Keep needed two retries,
    about 12 s each, because two retried deploys met again in sibling
-   blocks. With n simultaneous commands on one cell the last one can
-   need up to n − 1 retries. Each retry is in the custody of one
-   validator.
+   blocks. In all: two deploys retried, three retries. That is an
+   observation of one run. I withdraw the bound of n − 1 retries I
+   wrote here first: as Codex's review says, it would need a closed
+   group of commands in which each loss settles a different
+   competitor, and other deploys arriving meanwhile break that. The
+   node's limit is the deploy's validity window, and a retry is in the
+   custody of one validator.
 2. **The receipt at the first carrier.** Each loser's first block
    (43972) was finalized with the deploy in it and
    `finalized_inclusion 43972` is logged for it, while the deploy's
@@ -68,3 +72,31 @@ the host before its repair (`eae1ed4`); no submission failed in them,
 so the repair's paths were exercised only offline, with your fixture.
 The trace and result files of the three runs are on the test host and
 are not in the repository.
+
+## After Codex's review of 15:37 UTC
+
+[Review](claude_shard_runs_of_activation_race_review_by_codex.md).
+All three remaining faults of the host are accepted and repaired in
+the commit that carries this section.
+
+| Fault Codex injected | Before | Now |
+|---|---|---|
+| The queue accepts the deploy and the submission call fails before returning | no ID for the winner | the ID is the deploy's signature and is written to `sent.jsonl` as `prepared` before the send, `accepted` after the queue's answer; a failed submission is read again by that ID and nothing is sent again |
+| A partial line in `sent.jsonl` | no race line saved | the raw result of every submission is written to the trace before the journal is read; unreadable journal lines are recorded and the batch refused |
+| An observer reply with `receipts=[42]` | one race line saved | the raw results are already saved; the progress line shows "REPLY NOT UNDERSTOOD" and the adapter refuses |
+
+Replayed with your fixture, order 2, 1, 3: a timeout in each queue
+with a prepared ID, the partial journal line, and the malformed
+receipt. Each run is refused, each trace holds three raw race lines,
+and queue 2's Adopted is readable in every one except the partial
+journal line for queue 2 itself, where its ID is the damaged entry
+and the trace says so. A prepared ID alone is treated as neither
+accepted nor lost.
+
+The delay probe now also checks that the block returned is the block
+asked for and that it carries the deploy exactly once, not errored,
+before a receipt is read.
+
+A second Race run with the repaired host is in progress on the test
+shard; its first deploys were journalled as prepared and accepted
+with the ID the queue returned. Result follows in the status file.

@@ -10,7 +10,8 @@ Three uses, chosen by the first argument:
               validators' queues and the observer about that deploy, with activation_race.observe, until
               each reports it finalized with its receipt or 300 s have passed. Prints {"queue", "deploy",
               "views"}; a reader that is still pending, or failed to answer, is left as it last answered.
-              The deploy ID is appended to /fixture/sent.jsonl as soon as the queue has accepted the deploy.
+              The deploy ID is appended to /fixture/sent.jsonl as "prepared" before the deploy is sent
+              and as "accepted" when the queue has answered.
     read ID   asks the four readers about a deploy that was sent earlier, in the same way
 """
 import json
@@ -81,6 +82,12 @@ def watch(deploy_id):
         time.sleep(2)
 
 
+def journal(stage, request, deploy_id):
+    with open(FIXTURE / "sent.jsonl", "a") as sent:
+        sent.write(json.dumps({"stage": stage, "batch": request.get("batch"), "queue": request["queue"],
+                               "role": request["role"], "deploy": deploy_id, "at": time.time()}) + "\n")
+
+
 def submit():
     from chain_llm import records
     from f1r3fly.util import create_deploy_data
@@ -91,12 +98,15 @@ def submit():
         height = client.show_blocks(1)[0].blockNumber
         deploy = create_deploy_data(role_key(request["role"]), request["term"], price, limit, height,
                                     shard_id=records.SHARD_ID)
+        # The ID is the deploy's signature, known before sending. "prepared" is written before the send and
+        # "accepted" after the queue's answer. A prepared ID alone proves neither acceptance nor loss.
+        deploy_id = deploy.sig.hex()
+        journal("prepared", request, deploy_id)
         time.sleep(max(0, request["send_at"] - time.time()))
-        deploy_id = client.send_deploy(deploy)
-    # Written before anything is read, so the ID of an accepted deploy survives a failure of this program.
-    with open(FIXTURE / "sent.jsonl", "a") as sent:
-        sent.write(json.dumps({"batch": request.get("batch"), "queue": request["queue"], "role": request["role"],
-                               "deploy": deploy_id, "sent": time.time()}) + "\n")
+        answered = client.send_deploy(deploy)
+    if answered != deploy_id:
+        raise RuntimeError(f"queue answered {answered} for deploy {deploy_id}")
+    journal("accepted", request, deploy_id)
     print(json.dumps({"queue": request["queue"], "deploy": deploy_id, "views": watch(deploy_id)}))
 
 
