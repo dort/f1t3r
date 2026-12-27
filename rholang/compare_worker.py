@@ -45,8 +45,10 @@ def compare(*, run, deploy, ticket, receipt, pages, attest=False):
     copies = learn_probe.trials(receipt["state"], service)
     result = dict(run=run, observation=deploy, ticket=ticket, copies=copies)
     if attest:
-        from rholang import evidence
+        from rholang import evidence, mm2
+        from rholang.deploy import digest
         result["signal"] = evidence.report(receipt["state"], rows, service.answer(pending[1]), copies)
+        result["source_sha256"] = digest(mm2.source(result["signal"][2][2]))
     return result
 
 

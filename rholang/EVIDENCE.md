@@ -26,8 +26,8 @@ python3 -B -m unittest -v rholang.test_evidence
 
 These are synthetic identities and service rows. The local probe
 renders Rholang and executes Python. The earlier three-role installation
-terms are byte-identical to those at `8a729d5`. The new experiment has
-no shard adapter.
+terms are byte-identical to those at `8a729d5`. To replay a trace made
+with the earlier four-role wire format, use its original revision.
 
 ## What permits adoption
 
@@ -38,15 +38,19 @@ no shard adapter.
    coverage and order against Past. It runs Keep, Augment and Replace
    on copies. The runner's Report names the entire starting state,
    including parent revisions and the pending ticket. The controller
-   checks the runner build, test version, all three sets of counts
-   and every ordered row. It computes the first query itself and checks
+   checks the runner build, test version, all three sets of counts,
+   every ordered row and the full program. It reconstructs the program
+   by appending the pending clauses to the active instructions, preserving
+   order. It computes the first query itself and checks
    the reported service answer. The build identifies the runner source
    files by content. The test version covers the labelled rows and
    both conversation scripts.
 3. **Authorized.** The owner names the ticket, report ID, mode and
-   digest of the full MM2 draft. The runner derived its digest separately
-   from the active program and pending clauses. The controller checks
-   agreement. It relies on the two parties to compute the digests.
+   ordered instructions compiled from the reviewed MM2 draft. The
+   controller requires the same instructions it checked at Report.
+   The probe also compares the runner's canonical source digest with
+   the owner's draft digest and records it for audit. The controller
+   needs no source parser or host-supplied digest to check the clauses.
    A decision alone cannot install anything.
 4. **Adopted or Stale.** From a new Inspect, the runner reads all service
    pages again. Only the runner can submit Activate for this particular
@@ -69,12 +73,27 @@ ticket and compares again. It issues no duplicate ledger write.
 | Augment | 66 | 2 | 2 | Open and Attention, checked against the service |
 | Replace | 64 | 2 | 2 | Open and Attention, answered locally |
 
+The controller compares the reported trial counts with constants for
+this script. That checks the shape of the claim. A runner can supply
+those numbers without running the copies. Only the controller's own
+example, ordered rows and sample query checks are independent of that
+claim.
+
 On 2026-12-27 UTC all three reports replayed identically in both
 directions between Python 3.12 and 3.14. Replay reruns the trials
 and checks the saved signals and responses. Editing the activation
 rows in the trace failed verification.
 
 ## What the controller cannot see
+
+**Changes through the controller revoke approval.** The private cell
+holds Past, active rules and the review together. Inspect and ignored
+signals restore them unchanged. A new turn drops the review on Hear,
+before a ledger result can enter Past. A [regression test](test_evidence.py)
+records delivery of A after Authorized and returns to rest. The saved
+Activate, report and decision all get Ignored. This is why Activate
+can reuse the rows checked against Past at Report. Its second read
+checks only what the runner now says about the outside service.
 
 **A final read can also age.** I captured a valid Activate for Open,
 let the service mark A delivered and then presented the saved signal.

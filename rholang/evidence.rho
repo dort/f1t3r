@@ -22,7 +22,7 @@
             if (ref == ticket) { out!("Kept", facts, active, [], ["Quiet"], []) }
             else { out!("Ignored", facts, active, progress, ["Quiet"], []) }
           }
-          ["runner", ["Report", snapshot, [build, suite, source, rows, sample, totals]],
+          ["runner", ["Report", snapshot, [build, suite, candidate, rows, sample, totals]],
            ["Turn", ["Rest"]], [ticket, goal, delta], []] => {
             new config, expected, answer in {
               match active {
@@ -34,8 +34,11 @@
               for (@program, @counts <- config) {
                 selectRows!(program, goal, facts.nth(3).nth(1), {}, [], *answer) |
                 for (@actual <- answer; @ordered <- expected) {
-                  if (snapshot == [facts, active, pending] and rows == ordered and sample == actual and
-                      build == RUNNER_BUILD and suite == CASE_VERSION and source != "" and totals == counts) {
+                  // Compare the instructions we just evaluated, including the active prefix.
+                  // The fixed counts check the report format only.
+                  if (snapshot == [facts, active, pending] and candidate == program and
+                      rows == ordered and sample == actual and build == RUNNER_BUILD and
+                      suite == CASE_VERSION and totals == counts) {
                     out!("Compared", facts, active, ["Compared", pending, identity, signal.nth(2), []],
                          ["Quiet"], [])
                   } else { out!("Ignored", facts, active, progress, ["Quiet"], []) }
@@ -43,10 +46,10 @@
               }
             }
           }
-          ["owner", ["Decide", ref, mode, report, source], ["Turn", ["Rest"]],
+          ["owner", ["Decide", ref, mode, report, candidate], ["Turn", ["Rest"]],
            [ticket, _, _], [receipt, record, []]] => {
             if (ref == ticket and (mode == "Augment" or mode == "Replace") and
-                report == receipt and source == record.nth(2)) {
+                report == receipt and candidate == record.nth(2)) {
               out!("Authorized", facts, active, ["Compared", pending, receipt, record, [identity, mode]],
                    ["Quiet"], [])
             } else { out!("Ignored", facts, active, progress, ["Quiet"], []) }
@@ -65,6 +68,7 @@
             new result in {
               resume!(actor, signal, identity, facts, active, pending, *result) |
               for (@kind, @after, @chosen, @waiting, @effect, @details <- result) {
+                // Retain evidence only when restoring the same facts and active rules.
                 if (kind == "Observed" or kind == "Ignored") {
                   out!(kind, facts, active, progress, effect, details)
                 } else { out!(kind, after, chosen, waiting, effect, details) }

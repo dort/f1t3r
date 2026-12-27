@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-from . import gslt, learn, learn_probe, learn_worker, mm2, recover
+from . import gslt, learn, learn_probe, learn_worker, recover
 from .bound import LOCAL_KEYS
 from .deploy import digest
 
@@ -33,19 +33,20 @@ def install(run, keys):
 
 
 def report(state, rows, sample, copies):
-    """Runner only. Recover the full canonical source from the verified review."""
+    """Name the actual ordered instructions, including any installed parent."""
     _, active, pending = state
-    source = mm2.source(learn.program(active) + pending[2])
+    candidate = learn.program(active) + pending[2]
     totals = [[mode, *(str(copies[mode][key]) for key in ("turns", "model_requests", "tool_requests"))]
               for mode in learn.MODES]
-    return ["Report", state, [BUILD, SUITE, digest(source), rows, sample, totals]]
+    return ["Report", state, [BUILD, SUITE, candidate, rows, sample, totals]]
 
 
 def matches(state, record):
     if not isinstance(record, list) or len(record) != 6:
         return False
-    build, suite, source, rows, sample, totals = record
+    build, suite, candidate, rows, sample, totals = record
     facts, active, (_, goal, delta) = state
+    program = learn.program(active) + delta
     latest = learn_worker.latest_rows(facts[3][1])
     expected = [[key, *latest[key]] for key in reversed(latest)]
     # Open appears once more at the end of the Attention script. A previously
@@ -53,8 +54,8 @@ def matches(state, record):
     requests = counts(13, 6)
     if active:
         requests = counts(12, 6) if active[0][3] == "Replace" else counts(13, 7)
-    return (build == BUILD and suite == SUITE and source != "" and rows == expected and totals == requests
-            and sample == learn.query(facts, learn.program(active) + delta, goal))
+    return (build == BUILD and suite == SUITE and candidate == program and rows == expected
+            and totals == requests and sample == learn.query(facts, program, goal))
 
 
 def transition(state, actor, signal, deploy):

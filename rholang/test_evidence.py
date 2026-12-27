@@ -6,8 +6,9 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from . import compare_worker, evidence, evidence_probe, gslt, gslt_probe, helpers, learn, recover
+from . import compare_worker, evidence, evidence_probe, gslt, gslt_probe, helpers, learn, learn_probe, mm2, recover
 from .bound import LOCAL_KEYS
+from .deploy import digest
 from .test_learn import OPEN, ATTENTION, RULES
 
 RUN = "3" * 32
@@ -90,6 +91,46 @@ class EvidenceTests(unittest.TestCase):
             wrong = deepcopy(self.report)
             wrong[1][idx] = ["different"]
             self.step(self.review, "runner", wrong, "wrong", "Ignored")
+
+    def test_runner_and_owner_cannot_substitute_an_equivalent_program(self):
+        # Reversing the two Open clauses preserves all answers in this fixture.
+        other = OPEN[::-1]
+        self.assertNotEqual(OPEN, other)
+        self.assertEqual(learn.example(OPEN, "Open"), learn.example(other, "Open"))
+        self.assertEqual(self.report[2][2], OPEN)
+        for candidate in (other, digest(mm2.source(other)), digest(mm2.source(OPEN))):
+            wrong = deepcopy(self.report)
+            wrong[2][2] = candidate
+            self.step(self.review, "runner", wrong, "report", "Ignored")
+            decision = [*self.decision[:4], candidate]
+            for before in (self.review, self.compared):
+                self.step(before, "owner", decision, "decision", "Ignored")
+                self.step(before, "runner", self.activate, "use", "Ignored")
+
+        active = [["parent", "Open", OPEN, "Replace"]]
+        child = ["Propose", "parent", "Attention", ATTENTION]
+        review = self.step([self.review[0], active, []], "agent", child, "child", "Reviewed")
+        report = self.compare(review)
+        self.assertEqual(report[2][2], OPEN + ATTENTION)
+        for candidate in (ATTENTION, other + ATTENTION, ATTENTION + OPEN):
+            report[2][2] = candidate
+            self.step(review, "runner", report, "wrong", "Ignored")
+
+    def test_ledger_turn_after_authorization_invalidates_a_prepared_activation(self):
+        state = self.authorized
+
+        def issue(actor, signal):
+            nonlocal state
+            kind, state, effect, details = evidence.transition(state, actor, signal, "refresh")
+            self.assertEqual(state[1:], [[], []], kind)
+            return dict(kind=kind, state=state, effect=effect, details=details), "refresh"
+
+        after, _ = learn_probe.turn(issue, self.ledger, ["A", "Delivered", "Now"], "delivery")
+        self.assertEqual(learn.query(after[0], OPEN, "Open"), ["Ids", ["B"]])
+        self.assertEqual(inspect(after)["state"], after)
+        self.step(after, "runner", self.activate, "late", "Ignored")
+        self.step(after, "runner", self.report, "late", "Ignored")
+        self.step(after, "owner", self.decision, "late", "Ignored")
 
     def test_drift_after_authorization_revokes_evidence_even_when_open_answer_is_unchanged(self):
         self.ledger.update("A", "Active", "Later")
@@ -178,6 +219,8 @@ class EvidenceTests(unittest.TestCase):
         self.assertNotRegex(term, r"RUNNER_BUILD|CASE_VERSION|EXTRA_SIGNERS|_PK|_COUNTS|_PARENT")
         self.assertEqual(term.count("contract govern("), 1)
         self.assertEqual(term.count('resume!("owner", ["Decide"'), 1)
+        self.assertIn("candidate == program", term)
+        self.assertIn("candidate == record.nth(2)", term)
         self.assertIn(json.dumps(evidence.counts(13, 7)), term)
         self.assertIn(evidence.SUITE, term)
         self.assertEqual(term.count(evidence.BUILD), 2)
@@ -204,6 +247,7 @@ class EvidenceTests(unittest.TestCase):
                 self.assertEqual([lesson["outcome"] for lesson in result["lessons"]],
                                  [["Ids", ["B", "A"]], ["Ids", ["A"]]])
                 for lesson in result["lessons"]:
+                    self.assertEqual(lesson["source_sha256"], digest(lesson["drafts"][-1]["source"]))
                     stale, fresh = lesson["attempts"]
                     self.assertEqual((stale["verdict"], fresh["verdict"]), ("Stale", "Adopted"))
                     self.assertNotEqual(stale["tested"], stale["current"])

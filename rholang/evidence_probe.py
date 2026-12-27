@@ -53,7 +53,10 @@ def exercise(issue, choice, check_program=None, *, run, replay=False):
     for goal in learn.TARGETS:
         review, drafts = learn_probe.propose(issue, state[1], goal, check_program)
         ticket = review[2][0]
-        lesson = dict(goal=goal, ticket=ticket, drafts=drafts, attempts=[])
+        # The owner compiles the reviewed draft independently of the runner.
+        candidate = mm2.compile_program(drafts[-1]["source"])
+        lesson = dict(goal=goal, ticket=ticket, drafts=drafts, attempts=[],
+                      source_sha256=digest(drafts[-1]["source"]))
         lessons.append(lesson)
         quiet("owner", ["Decide", ticket, "Replace"], "Ignored", review)
         if choice == "Keep":
@@ -68,13 +71,13 @@ def exercise(issue, choice, check_program=None, *, run, replay=False):
             result = recover_probe.comparison(job, replay=replay, discard=False)
             require((result["run"], result["ticket"], result["observation"]) == (run, ticket, read),
                     "wrong comparison response")
+            require(result["source_sha256"] == lesson["source_sha256"], "runner reconstructed another draft")
             compared, report = quiet("runner", result["signal"], "Compared")
             if drift:
                 ledger.update("B", "Waiting", "Now")
             else:
                 quiet("owner", old_decision, "Ignored", compared)
-            # Compute this digest separately from the runner's reconstructed source.
-            decide = ["Decide", ticket, choice, report, digest(drafts[-1]["source"])]
+            decide = ["Decide", ticket, choice, report, candidate]
             authorized, decision = quiet("owner", decide, "Authorized")
             require(authorized[:2] == review[:2], "authorization activated early")
             fresh, read = issue("agent", ["Inspect"])
