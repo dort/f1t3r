@@ -9,7 +9,7 @@ SEED = learn.CASES[0][:4]
 assert learn.CASES[0][3] == learn.CASES[0][4]
 
 
-def install(run, keys):
+def contracts():
     # Give the earlier policy a private name. The wrapper is the kernel's
     # sole entry to the policy. Existing learn and gslt terms stay unchanged.
     inner = learn.contracts()
@@ -17,7 +17,11 @@ def install(run, keys):
         raise ValueError("expected one admission contract")
     inner = inner.replace("contract govern(", "contract admit(")
     wrapper = Path(__file__).with_suffix(".rho").read_text().replace("SEED_ROW", json.dumps(SEED))
-    return gslt.kernel(run, keys, learn.NAMES + ", admit", inner + wrapper)
+    return inner + wrapper
+
+
+def install(run, keys):
+    return gslt.kernel(run, keys, learn.NAMES + ", admit", contracts())
 
 
 def transition(state, actor, signal, deploy):

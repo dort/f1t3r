@@ -43,12 +43,13 @@ def expected(run):
     return normalized(run, raw)
 
 
-def bind_signers(text, run, keys):
-    if (set(keys) != set(ROLES) or len(set(keys.values())) != len(ROLES)
+def bind_signers(text, run, keys, *, runner=False):
+    roles = ROLES + ("runner",) if runner else ROLES
+    if (set(keys) != set(roles) or len(set(keys.values())) != len(roles)
             or not all(re.fullmatch(r"04[a-f0-9]{128}", key) for key in keys.values())):
-        raise ValueError("expected three distinct test public keys")
+        raise ValueError(f"expected {len(roles)} distinct test public keys")
     text = text.replace("RUN_ID", run_id(run))
-    for role in ROLES:
+    for role in roles:
         text = text.replace(role.upper() + "_PK", keys[role])
     return text
 

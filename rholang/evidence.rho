@@ -1,0 +1,77 @@
+  // Reconstruct the full service order from Past. Each key contributes
+  // its newest row. The service presents the oldest of those rows first.
+  contract ledgerRows(@history, @seen, @rows, out) = {
+    match history {
+      ["Add", ["Did", "ledger", ["Row", key, status, due]], tail] => {
+        if (seen.contains(key)) { ledgerRows!(tail, seen, rows, *out) }
+        else { ledgerRows!(tail, seen.set(key, true), [[key, status, due]] ++ rows, *out) }
+      }
+      ["Add", _, tail] => ledgerRows!(tail, seen, rows, *out)
+      ["Nil"] => out!(rows)
+    }
+  } |
+  contract govern(@actor, @signal, @identity, @facts, @active, @progress, out) = {
+    new context in {
+      match progress {
+        ["Compared", review, receipt, record, approval] => context!(review, [receipt, record, approval])
+        _ => context!(progress, [])
+      } |
+      for (@pending, @proof <- context) {
+        match [actor, signal, facts.nth(1), pending, proof] {
+          ["owner", ["Decide", ref, "Keep"], ["Turn", ["Rest"]], [ticket, _, _], _] => {
+            if (ref == ticket) { out!("Kept", facts, active, [], ["Quiet"], []) }
+            else { out!("Ignored", facts, active, progress, ["Quiet"], []) }
+          }
+          ["runner", ["Report", snapshot, [build, suite, source, rows, sample, totals]],
+           ["Turn", ["Rest"]], [ticket, goal, delta], []] => {
+            new config, expected, answer in {
+              match active {
+                [] => config!(delta, OPEN_COUNTS)
+                [[_, _, base, "Replace"]] => config!(base ++ delta, REPLACE_PARENT)
+                [[_, _, base, "Augment"]] => config!(base ++ delta, AUGMENT_PARENT)
+              } |
+              ledgerRows!(facts.nth(3).nth(1), {}, [], *expected) |
+              for (@program, @counts <- config) {
+                selectRows!(program, goal, facts.nth(3).nth(1), {}, [], *answer) |
+                for (@actual <- answer; @ordered <- expected) {
+                  if (snapshot == [facts, active, pending] and rows == ordered and sample == actual and
+                      build == RUNNER_BUILD and suite == CASE_VERSION and source != "" and totals == counts) {
+                    out!("Compared", facts, active, ["Compared", pending, identity, signal.nth(2), []],
+                         ["Quiet"], [])
+                  } else { out!("Ignored", facts, active, progress, ["Quiet"], []) }
+                }
+              }
+            }
+          }
+          ["owner", ["Decide", ref, mode, report, source], ["Turn", ["Rest"]],
+           [ticket, _, _], [receipt, record, []]] => {
+            if (ref == ticket and (mode == "Augment" or mode == "Replace") and
+                report == receipt and source == record.nth(2)) {
+              out!("Authorized", facts, active, ["Compared", pending, receipt, record, [identity, mode]],
+                   ["Quiet"], [])
+            } else { out!("Ignored", facts, active, progress, ["Quiet"], []) }
+          }
+          ["runner", ["Activate", ref, build, current], ["Turn", ["Rest"]],
+           [ticket, _, _], [_, record, [decision, mode]]] => {
+            if (ref == decision and build == RUNNER_BUILD) {
+              if (current == record.nth(3)) {
+                resume!("owner", ["Decide", ticket, mode], identity, facts, active, pending, *out)
+              } else { out!("Stale", facts, active, pending, ["Quiet"], []) }
+            } else { out!("Ignored", facts, active, progress, ["Quiet"], []) }
+          }
+          // No other decision can reach resume's original admission path.
+          [_, ["Decide" ...tail], _, _, _] => out!("Ignored", facts, active, progress, ["Quiet"], [])
+          _ => {
+            new result in {
+              resume!(actor, signal, identity, facts, active, pending, *result) |
+              for (@kind, @after, @chosen, @waiting, @effect, @details <- result) {
+                if (kind == "Observed" or kind == "Ignored") {
+                  out!(kind, facts, active, progress, effect, details)
+                } else { out!(kind, after, chosen, waiting, effect, details) }
+              }
+            }
+          }
+        }
+      }
+    }
+  } |

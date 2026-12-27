@@ -1,0 +1,95 @@
+# Can a passing MM2 comparison go stale under the same ticket?
+
+Yes. [Iterfly's case](../docs/status/iterfly.md) reproduces against
+[the recovery controller](recover.py) at `8a729d5`. A is active and due
+now. B is waiting until later. All three Attention trials pass. Move
+B's deadline to Now in the independent service, then Inspect and decide
+Replace. The controller adopts. The installed query returns A while
+the service returns B and A. Inspect saw the same proposal throughout.
+
+The [separate Rholang candidate](evidence.rho) makes the runner check
+again after the owner chooses. In the [local reference](evidence.py)
+the changed deadline returns `Stale` for **both** lessons. For Open,
+the IDs still agree. Checking just the answer would miss the edit.
+
+## Reproduce offline
+
+From the f1t3r root, use a fresh directory for each run.
+
+```sh
+d=$(mktemp -d)
+python3 -B -m rholang.evidence > "$d/controller.rho"
+python3 -B -m rholang.evidence_probe "$d/run" --choice Replace
+python3 -B -m rholang.evidence_probe "$d/run" --verify
+python3 -B -m unittest -v rholang.test_evidence
+```
+
+These are synthetic identities and service rows. The local probe
+renders Rholang and executes Python. The earlier three-role installation
+terms are byte-identical to those at `8a729d5`. The new experiment has
+no shard adapter.
+
+## What permits adoption
+
+1. **Reviewed.** The [existing example checker](MM2.md) creates a
+   ticket for the exact clauses. The original stays active. The owner
+   can decline with Keep at any time during review.
+2. **Compared.** A [separate process](compare_worker.py) checks page
+   coverage and order against Past. It runs Keep, Augment and Replace
+   on copies. The runner's Report names the entire starting state,
+   including parent revisions and the pending ticket. The controller
+   checks the runner build, test version, all three sets of counts
+   and every ordered row. It computes the first query itself and checks
+   the reported service answer. The build identifies the runner source
+   files by content. The test version covers the labelled rows and
+   both conversation scripts.
+3. **Authorized.** The owner names the ticket, report ID, mode and
+   digest of the full MM2 draft. The runner derived its digest separately
+   from the active program and pending clauses. The controller checks
+   agreement. It relies on the two parties to compute the digests.
+   A decision alone cannot install anything.
+4. **Adopted or Stale.** From a new Inspect, the runner reads all service
+   pages again. Only the runner can submit Activate for this particular
+   decision. A mismatch drops the report and approval and keeps the
+   review pending. Equality lets the existing admission rule apply the
+   selected mode once. A new turn or retirement cancels the review.
+   Replayed decisions and activations have no effect.
+
+The [probe](evidence_probe.py) deliberately restores the synthetic
+deadline after each refusal. With Past still accurate, a new process
+can repeat all three trials under the same ticket. A new report and
+owner decision are required. When a change persists, the worker refuses
+to run trials against stale Past. A [separate test](test_evidence.py)
+records the updated row through an ordinary read, obtains a fresh
+ticket and compares again. It issues no duplicate ledger write.
+
+| Choice | Observations | Stale | Adopted | Final queries |
+|---|---:|---:|---:|---|
+| Keep | 18 | 0 | 0 | None |
+| Augment | 66 | 2 | 2 | Open and Attention, checked against the service |
+| Replace | 64 | 2 | 2 | Open and Attention, answered locally |
+
+On 2026-12-27 UTC all three reports replayed identically in both
+directions between Python 3.12 and 3.14. Replay reruns the trials
+and checks the saved signals and responses. Editing the activation
+rows in the trace failed verification.
+
+## What the controller cannot see
+
+**A final read can also age.** I captured a valid Activate for Open,
+let the service mark A delivered and then presented the saved signal.
+The controller adopted and returned A and B where the service returned
+only B. The local service now excludes writes from that read through
+the synchronous receipt. A test attempts a write inside this interval
+and retries successfully afterward. A caller that saves the signal
+and releases the lock early can still reproduce the failure.
+
+This assumes a cooperative service and a trusted runner. The fourth
+role follows [Claude's review](../docs/handoffs/godelclaw_iter_review_response_by_claude.md).
+All roles share one host. A dishonest runner could report old rows
+or invent results beyond the controller's sample. The independent
+page total must also be accurate. A process lock cannot cover a
+delayed shard submission after host loss. A real service would need
+a way to keep its snapshot valid through settlement and to detect
+later changes before answering from local memory. These guarantees
+and execution of the new Rholang term remain open.

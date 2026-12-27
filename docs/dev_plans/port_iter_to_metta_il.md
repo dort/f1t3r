@@ -21,11 +21,13 @@ old review even after the same clauses were adopted again. On the test shard
 [a replacement process can repeat the comparison](../../rholang/RECOVERY.md#can-the-comparison-report-be-lost-before-approval)
 using a new Inspect and independent service rows.
 
-**Proposed next experiment.** The [GödelClaw review](godelclaw_iter_review.md)
-found that our controller can adopt a rule before the conversation
-trials run. Test whether a matching comparison record and the owner's
-decision together permit activation exactly once. Keep the original
-active when evidence is missing or stale. Then test whether a replacement
+**Evidence before activation.** The [GödelClaw review](godelclaw_iter_review.md)
+found that the recovery controller could adopt a rule before the
+conversation trials ran. A [separate local experiment](../../rholang/EVIDENCE.md)
+requires a matching comparison, the owner's decision and a fresh
+service read. A changed deadline invalidated the report even when
+the query returned the same IDs. Keeping the service snapshot valid
+through shard settlement remains open. Then test whether a replacement
 coordinator on another host can recover the right instance, obtain a
 fresh settled observation and recover or repeat the comparison.
 

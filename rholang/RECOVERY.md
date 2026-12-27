@@ -214,7 +214,8 @@ evidence that all pages belong to the same stable snapshot.
 These processes share an installation on one host. The
 coordinator still knows the instance, owns the test signers and can
 read the service. Replay is a diagnostic after the experiment.
-Enforcing evidence of successful trials at approval remains open.
+The [four-role experiment](EVIDENCE.md) separately tests admission
+against the comparison and a second service read after authorization.
 
 ## Remaining recovery work
 

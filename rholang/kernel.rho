@@ -24,7 +24,7 @@ EXTENSION_CONTRACTS
           match pk.bytesToHex() {
             "OWNER_PK" => role!("owner")
             "AGENT_PK" => role!("agent")
-            "HELPER_PK" => role!("helper")
+            "HELPER_PK" => role!("helper")EXTRA_SIGNERS
             _ => Nil
           } |
           match envelope {

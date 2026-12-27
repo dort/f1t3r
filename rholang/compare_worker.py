@@ -24,7 +24,7 @@ def complete_rows(pages):
     return rows
 
 
-def compare(*, run, deploy, ticket, receipt, pages):
+def compare(*, run, deploy, ticket, receipt, pages, attest=False):
     """The transport verifies settlement. This worker cannot choose or submit a decision."""
     require(receipt["kind"] == "Observed" and receipt["run"] == run
             and receipt["details"][0] == deploy, "wrong Inspect")
@@ -42,8 +42,12 @@ def compare(*, run, deploy, ticket, receipt, pages):
     service = learn_probe.Ledger()
     for row in rows:
         service.update(*row)
-    return dict(run=run, observation=deploy, ticket=ticket,
-                copies=learn_probe.trials(receipt["state"], service))
+    copies = learn_probe.trials(receipt["state"], service)
+    result = dict(run=run, observation=deploy, ticket=ticket, copies=copies)
+    if attest:
+        from rholang import evidence
+        result["signal"] = evidence.report(receipt["state"], rows, service.answer(pending[1]), copies)
+    return result
 
 
 if __name__ == "__main__":

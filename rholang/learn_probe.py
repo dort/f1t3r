@@ -184,12 +184,16 @@ def check_mork(executable, program):
 
 def main(protocol="learn"):
     descriptions = {"learn": __doc__, "recover": "Recover each MM2 learning step in a fresh worker.",
-                    "parent": "Retire a parent rule while reviewing a dependent change."}
+                    "parent": "Retire a parent rule while reviewing a dependent change.",
+                    "evidence": "Require fresh MM2 trial evidence before activation (offline only)."}
     parser = argparse.ArgumentParser(description=descriptions[protocol])
     parser.add_argument("directory", type=Path)
     parser.add_argument("--choice", choices=learn.MODES if protocol != "parent" else ("Augment", "Replace"))
-    parser.add_argument("--if-checkout", type=Path, default=os.getenv("F1T3R_IF_CHECKOUT", ROOT.parent / "if"))
-    parser.add_argument("--shard", action="store_true")
+    if protocol != "evidence":
+        parser.add_argument("--if-checkout", type=Path, default=os.getenv("F1T3R_IF_CHECKOUT", ROOT.parent / "if"))
+        parser.add_argument("--shard", action="store_true")
+    else:
+        parser.set_defaults(shard=False, if_checkout=None)
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("--mork", type=Path, help="MORK executable for differential evaluation")
     if protocol == "recover":

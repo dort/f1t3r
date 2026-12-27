@@ -68,9 +68,9 @@ def exercise(submit, choice):
 
 
 def execute(directory, header, submit=None, saved=None, *, check_program=None):
-    require(header["protocol"] in ("gslt", "learn", "recover", "parent", "compare")
+    require(header["protocol"] in ("gslt", "learn", "recover", "parent", "compare", "evidence")
             and header["choice"] in CHOICES, "wrong protocol")
-    kernel, scenario = gslt, exercise
+    kernel, scenario, reference_keys = gslt, exercise, LOCAL_KEYS
     options = dict(check_program=check_program) if check_program else {}
     if header["protocol"] == "learn":
         from . import learn as kernel
@@ -78,6 +78,12 @@ def execute(directory, header, submit=None, saved=None, *, check_program=None):
     elif header["protocol"] == "parent":
         from . import recover as kernel
         from .parent_probe import exercise as scenario
+    elif header["protocol"] == "evidence":
+        from . import evidence as kernel
+        from .evidence_probe import exercise as scenario
+        require(header["mode"] == "reference", "four-role experiment is local only")
+        reference_keys = kernel.KEYS
+        options.update(run=header["run"], replay=saved is not None)
     elif header["protocol"] in ("recover", "compare"):
         from . import recover as kernel
         from .recover_probe import exercise as scenario
@@ -86,7 +92,7 @@ def execute(directory, header, submit=None, saved=None, *, check_program=None):
             options["compare_run"] = header["run"]
     mode, run, keys = header["mode"], header["run"], header["keys"]
     if mode == "reference":
-        require(keys == LOCAL_KEYS and submit is None, "unexpected reference signer")
+        require(keys == reference_keys and submit is None, "unexpected reference signer")
     else:
         require(mode == "shard" and (submit or saved is not None), "missing shard transport")
     trace = Trace(run, "table" if mode == "reference" else "shard")
@@ -142,9 +148,14 @@ def verify(directory):
 
 
 def drive(directory, choice, checkout=None, shard=False, *, protocol="gslt", check_program=None):
+    keys = LOCAL_KEYS
+    if protocol == "evidence":
+        from . import evidence
+        require(not shard, "four-role experiment is local only")
+        keys = evidence.KEYS
     directory.mkdir(parents=True, exist_ok=False)
     with TemporaryDirectory() as work:
-        run, keys, submit = uuid.uuid4().hex, LOCAL_KEYS, None
+        run, submit = uuid.uuid4().hex, None
         if shard:
             from failure_tests.chain_failure_tests import Run
             public = Run(checkout.resolve(), Path(work)).keys
