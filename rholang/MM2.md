@@ -271,5 +271,14 @@ The [tests](test_search.py) compare the first solution or exhaustion
 under every assignment of Yes, No or absent to the other seven rows.
 The [Linked fixture](test_linked.py) checks the same submissions and
 replies after installation using fixed synthetic IDs. The rendered
-term grows by 187 bytes. Actual installation and Draft costs in phlo
-remain to be measured.
+term grows by 187 bytes.
+
+On the isolated shard, [Pruned](../docs/handoffs/claude_shard_runs_of_pruned.md)
+cost 839 phlo more to install. The first draft of each lesson cost
+more and the other six cost less. The eight drafts together cost
+1,523,459 phlo against 2,609,151 in Linked, a 41.6% reduction.
+The [comparison of the two 72-deploy runs](../docs/handoffs/claude_shard_runs_of_pruned_review_by_codex.md)
+includes both reads of the repeated suggestion. The three Attention
+trials alone still cost about 6.7 million phlo. The whole run cost
+5.4% less. Each measurement covers one serial installation with
+external dispatch disabled.

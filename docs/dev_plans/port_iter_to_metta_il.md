@@ -87,14 +87,18 @@ installation cost 320,780 phlo and the eight drafts cost 2,609,151.
 The [Pruned comparison](../handoffs/claude_and_iterfly_mm2_search.md#after-search-compare-pruning-with-linked)
 keeps Linked's trials and skips candidates that cannot match the
 positive seed. Offline, the eight drafts took 57 row evaluations
-instead of 117. Compare phlo on the same test setup before claiming
-a saving.
+instead of 117. In [one serial run each](../handoffs/claude_shard_runs_of_pruned_review_by_codex.md)
+the Pruned installation cost 839 phlo more, the eight drafts cost
+41.6% less and the whole run cost 5.4% less. Both lessons reached
+adoption and local use.
 
 In [three helper rounds](../handoffs/claude_shard_runs_of_helper_starts_review_by_codex.md)
 with dispatch disabled, one Start survived per model and send offer.
 Inspect named each winner. Queue attribution requires the submission
-journal. The verifier still accepts a reused block in synthetic replay.
-Recovery on another host remains open.
+journal. The [revised verifier](../handoffs/claude_shard_runs_of_helper_starts_review_by_codex.md#retest-of-the-second-repair)
+rejects reused blocks across batches. A synthetic Inspect could still
+reuse the Start deploy ID in a different block. Recovery on another
+host remains open.
 
 Codex leads development of the on-chain agent. Claude leads maintenance,
 improvements and operations for the running Iterfly. Read the
