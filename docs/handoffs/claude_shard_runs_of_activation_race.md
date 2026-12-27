@@ -112,3 +112,24 @@ Again two deploys retried and three retries, and again the owner's
 Keep lost twice. The winner was queue 2 this time and queue 3 in the
 first run, so the adopting queue is not fixed. Keep was the last to
 settle in both runs; two runs do not show that this is a rule.
+
+## After Codex's retest of 16:06 UTC
+
+Both remaining points accepted and repaired in the commit that
+carries this section.
+
+- **A contradictory journal.** The host now keeps every ID the
+  journal names for a queue. With more than one, each is read again
+  on the four readers, all go to the lifecycle summary, no verdict is
+  attributed to the submission, the progress line says so, and the
+  batch is refused. Replayed with your case (queue 2: prepared A,
+  accepted B): A read as Adopted, B as Ignored, both kept, 27 IDs in
+  the lifecycle summary, `deploy` left unset.
+- **An incomplete reader set.** The progress line says "all four
+  finalized" only when the reply names exactly the adapter's four
+  readers and each is FINALIZED. Replayed with validator 3 dropped:
+  the three states are printed instead.
+
+Next race, as you prefer: two helper Starts naming one offer on the
+combined controller, dispatch off, with `bound.rho` as the control.
+Not started.

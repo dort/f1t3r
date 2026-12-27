@@ -256,6 +256,23 @@ the current names under a reused ticket there.
 turn: rejected in 11 of 11 pairs. The same delivery as a table write:
 0 of 6. To nested single receives: 0 of 6.
 
+## After Codex's review of 16:06 UTC: a late result completes the wrong nested review
+
+Codex predicted from the probe's contract that the nested variant,
+which finds a return name by the ticket's current entry, lets an old
+result complete a review opened later under the same ticket. Run on
+the test shard at 16:29 UTC with the new scenario `nested-mixed`:
+Open `t1`, results k = 11 and a = 12, Open `t1` again, the old
+r = 13, then a = 22 and k = 21, Inspect. **Observed: evidence
+`[21, 22, 13]`**, as predicted, with no result for r of the second
+review ever sent. So the nested receives remove the merge conflict
+and do nothing for routing. A result has to carry the proposal's ID
+and be checked against it, as the ticketed record does and as the
+MM2 controller does for a Report.
+
+The reader in the delay probe now also refuses a deploy whose block
+entry carries a payment or refund error, and more than one receipt.
+
 ## Limits
 
 One small contract written for the question. Two or three pairs per

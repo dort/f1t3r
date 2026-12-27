@@ -105,6 +105,13 @@ STEPS["nested"] = [["Open", 1],
                    [["Result", "k", 21, 1], ["Turn", 2]], ["Inspect", 1]]
 
 
+# Codex's schedule of 2026-12-27 16:06 UTC: the nested variant routes a result by the current names under the
+# ticket, so an old result can complete a new review opened under the same ticket. Expected: [21, 22, 13].
+SETTINGS["nested-mixed"] = {"separate": True, "turn_signer": 1, "nested": True}
+STEPS["nested-mixed"] = [["Open", 1], ["Result", "k", 11, 1], ["Result", "a", 12, 2], ["Open", 1],
+                         ["Result", "r", 13, 2], ["Result", "a", 22, 1], ["Result", "k", 21, 2], ["Inspect", 1]]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("scenario", choices=STEPS)

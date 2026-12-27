@@ -30,6 +30,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from rholang import activation_race  # noqa: E402
 
+READERS = activation_race.READERS
+
 
 def image(directory, checkout, arguments, stdin=None):
     command = ["docker", "run", "--rm", "-i", "--pull=never", "--network", "host", "--cap-drop=ALL",
@@ -81,13 +83,13 @@ def main():
     batches = [0]
 
     def journal(batch_number):
-        """Per queue, the ID and the last stage written for it; and the journal lines that could not be read."""
+        """Per queue, every ID written for it with its last stage; and the journal lines that could not be read."""
         path, known, damaged = directory / "sent.jsonl", {}, []
         for line in path.read_text().splitlines() if path.exists() else []:
             try:
                 entry = json.loads(line)
                 if entry["batch"] == batch_number:
-                    known[entry["queue"]] = {"deploy": entry["deploy"], "stage": entry["stage"]}
+                    known.setdefault(entry["queue"], {})[entry["deploy"]] = entry["stage"]
             except (ValueError, KeyError, TypeError):
                 damaged.append(line[:200])
         return known, damaged
@@ -113,28 +115,43 @@ def main():
         if damaged:
             trace.write(json.dumps({"batch": number, "damaged_journal_lines": damaged}) + "\n")
             trace.flush()
+        conflicts = {queue: ids for queue, ids in known.items() if len(ids) > 1}
         for request, result in zip(batch, results):
-            if "failed" in result and request["queue"] in known:
-                # An ID was prepared for this queue. Whether the queue accepted it may be unknown, so the
-                # same ID is read again and nothing is sent again.
-                result.update(known[request["queue"]])
-                try:
-                    result["recovered"] = image(directory, checkout, ["read", result["deploy"]])["views"]
-                except Exception as error:
-                    result["recovery_failed"] = f"{type(error).__name__}: {str(error)[:600]}"
+            ids = known.get(request["queue"], {})
+            if "failed" in result and ids:
+                # IDs were prepared for this queue. Whether the queue accepted one may be unknown, so each is
+                # read again and nothing is sent again. More than one ID for a queue is a contradiction in
+                # the journal: all are kept and read, and no verdict is attributed to the submission.
+                result["journal"] = ids
+                result["recovered_by_id"] = {}
+                for deploy in ids:
+                    try:
+                        result["recovered_by_id"][deploy] = image(directory, checkout, ["read", deploy])["views"]
+                    except Exception as error:
+                        result["recovered_by_id"][deploy] = {"recovery_failed": f"{type(error).__name__}: {str(error)[:600]}"}
+                if len(ids) == 1:
+                    result["deploy"] = next(iter(ids))
+                    result["recovered"] = result["recovered_by_id"][result["deploy"]]
                 trace.write(json.dumps(dict(result, role=request["role"], batch=number, recovery=True)) + "\n")
                 trace.flush()
-            if result.get("deploy"):
-                sent.append(result["deploy"])
+            for deploy in {result.get("deploy"), *ids} - {None}:
+                if deploy not in sent:
+                    sent.append(deploy)
             try:
                 views = result.get("views") or result.get("recovered") or {}
                 states = {reader: view.get("state") for reader, view in views.items()}
                 kinds = [r.get("kind") for r in views.get("observer", {}).get("receipts", [])]
-                summary = f"{kinds} {'all four finalized' if set(states.values()) == {'DEPLOY_STATE_FINALIZED'} else states}"
+                complete = set(states) == set(READERS) and set(states.values()) == {"DEPLOY_STATE_FINALIZED"}
+                summary = f"{kinds} {'all four finalized' if complete else states}"
+                if request["queue"] in conflicts:
+                    summary = f"JOURNAL NAMES {len(conflicts[request['queue']])} IDS FOR THIS QUEUE; no verdict attributed"
             except Exception as error:  # a malformed reply is shown as such; the adapter decides about it
                 summary = f"REPLY NOT UNDERSTOOD: {type(error).__name__}: {error}"
             print(f"{request['role']:7} q{request['queue']} {str(result.get('deploy'))[:16]} {summary}"
                   f"{' FAILED: ' + result['failed'][:120] if 'failed' in result else ''}", flush=True)
+        if conflicts:
+            raise RuntimeError(f"batch {number}: the journal names more than one ID for queue(s) {sorted(conflicts)}; "
+                               "every ID was read again, see trace.jsonl")
         if damaged:
             raise RuntimeError(f"batch {number}: {len(damaged)} journal lines could not be read; see trace.jsonl")
         failed = [result for result in results if "failed" in result]

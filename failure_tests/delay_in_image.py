@@ -216,6 +216,11 @@ def main():
                         break
                     time.sleep(2)
                 out["receipt"] = [par_value(par) for par in data.par] if data is not None else None
+                failure = [d.systemDeployError for d in shown.deploys if d.sig == deploy_id and d.systemDeployError]
+                if failure:
+                    raise RuntimeError(f"the deploy's payment or refund failed: {failure}")
+                if out["receipt"] is not None and len(out["receipt"]) != 1:
+                    raise RuntimeError(f"{len(out['receipt'])} receipts for one deploy")
         except Exception as error:  # reported, not hidden: a refused or failed deploy is a result here
             out["error"] = f"{type(error).__name__}: {str(error)[:300]}"
         out["ms"] = round((time.monotonic() - started) * 1000)
