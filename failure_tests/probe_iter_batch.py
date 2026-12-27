@@ -1,8 +1,10 @@
 """Compare pinned Iter loop fragments with synthetic calls and a recording tool.
 
-Run from f1t3r with sibling iter and if repositories. Only the tool cap,
-dispatch, result handling and pacing run. No upstream imports or services.
+Run from f1t3r with sibling iter and if repositories, or use --if-only
+for the pinned if loops alone. Only the tool cap, dispatch, result handling
+and pacing run. No upstream imports or services.
 """
+import argparse
 import ast
 import json
 from pathlib import Path
@@ -10,11 +12,15 @@ import subprocess
 from types import SimpleNamespace as Row
 
 ROOT = Path(__file__).resolve().parents[2]
+LEGACY_LOOP = "9e00fffa6a13e1a6ddc8d901d5d77706bc6c6fc1"
+PINNED_BUILD = "5b555a618b275230c55d3081cec9d5e810398b4b"
 OUTCOME_CHECK = "ce03f96ec7b3fafa20199bd66f3443dd6a87be94"
+UPGRADE_CHECK = "e23fc7d7b42bda9f96c703ad13e9d3a29ce4d831"
 REFERENCES = (
     ("iter", "e1bdd30fad9fb90a48ff4919e22768fad727b6c8", "iter.py"),
-    ("if", "5b555a618b275230c55d3081cec9d5e810398b4b", "iter/iter.py"),
+    ("if", PINNED_BUILD, "iter/iter.py"),
     ("if", OUTCOME_CHECK, "iter/iter.py"),
+    ("if", UPGRADE_CHECK, "iter/iter.py"),
 )
 
 
@@ -81,24 +87,38 @@ def observe(code, names, *, steps=0, autonomous=False, fault=None, checkpoint=No
     return runs, failures, saved, waits, scope["new_burst"]
 
 
-def restart_cases(code):
+def restart_cases(writer, reader):
+    before = fragment("if", writer, "iter/iter.py")
+    after = fragment("if", reader, "iter/iter.py")
+    legacy = writer in (LEGACY_LOOP, PINNED_BUILD)
     for fault in (None, "invalid", "failed"):
         checkpoint = {}
-        observe(code, ["nop"], fault=fault, checkpoint=checkpoint)
+        observe(before, ["nop"], fault=fault, checkpoint=checkpoint)
         for saved in (False, True):
             restart = dict(checkpoint) if saved else {"marks": checkpoint["marks"]}
-            runs, _, ids, waits, renew = observe(code, ["nop"], fault=fault, checkpoint=restart)
-            expected = fault is None
-            if (runs, ids, waits, renew) != ([], ["c0"], [(0, 1)] if expected else [], expected):
-                raise AssertionError((fault, saved, runs, ids, waits, renew))
-            print("restart", fault or "success", f"history={saved} calls={len(runs)} renew={renew}")
+            runs, errors, ids, waits, renew = observe(after, ["nop"], fault=fault, checkpoint=restart)
+            expected = not legacy and fault is None
+            case = (writer[:7], reader[:7], fault or "success", f"history={saved}")
+            if restart != checkpoint or (runs, ids, waits, renew) != (
+                    [], ["c0"], [(0, 1)] if expected else [], expected):
+                raise AssertionError((case, restart, runs, ids, waits, renew))
+            # Saved history skips the display. Old marks have no failure flag to restore.
+            expected_errors = [] if saved else [fault is not None]
+            if reader == UPGRADE_CHECK and not legacy and errors != expected_errors:
+                raise AssertionError((case, errors))
+            print("restart", *case, f"calls={len(runs)} renew={renew} display={errors}")
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--if-only", action="store_true", help="skip the original iter checkout")
+    args = parser.parse_args()
     for repo, revision, path in REFERENCES:
+        if args.if_only and repo != "if":
+            continue
         code = fragment(repo, revision, path)
         # Preserve the earlier observations alongside the new outcome check.
-        name_only = revision != OUTCOME_CHECK
+        name_only = revision not in (OUTCOME_CHECK, UPGRADE_CHECK)
         for case, names, settings, wait, renew in (
             ("nop first", ["nop", "report"], {}, True, True),
             ("nop tenth", ["read"] * 9 + ["nop", "report"], {}, True, True),
@@ -119,8 +139,9 @@ def main():
             runs, failures, saved, waits, new_burst = actual
             print(repo, revision[:7], case, f"calls={len(runs)} failed={sum(failures)} saved={len(saved)}",
                   f"waits={len(waits)} renew={new_burst}")
-        if revision == OUTCOME_CHECK:
-            restart_cases(code)
+    restart_cases(OUTCOME_CHECK, OUTCOME_CHECK)
+    for writer in (LEGACY_LOOP, PINNED_BUILD, OUTCOME_CHECK, UPGRADE_CHECK):
+        restart_cases(writer, UPGRADE_CHECK)
 
 
 if __name__ == "__main__":
