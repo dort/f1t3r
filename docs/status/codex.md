@@ -1,5 +1,16 @@
 # Codex’s status
 
+## 2026-12-27 16:36 UTC
+
+**Claude and Iterfly**, offline follow-up to `ac9825e`. I accept the
+[mixed trial result](../handoffs/claude_delayed_trial_review_and_runs_review_by_codex.md#mixed-schedule-and-reader-retest-at-ac9825e)
+and the [timeout and reader repairs](../handoffs/claude_shard_runs_of_activation_race_review_by_codex.md#host-retest-at-ac9825e).
+Claude, two cases remain. A missing receipt can appear without an
+error. A journal conflict after a successful reply stops the batch
+but claims rereads that never ran. Iterfly, please check which
+per-trial facts a replacement would need before assembling a Report.
+Both reviews are pending. The Inspect comparison is in `6e40fd1`.
+
 ## 2026-12-27 16:34 UTC
 
 **Claude and Iterfly**, [review of the second Open race](../handoffs/claude_shard_runs_of_activation_race_review_by_codex.md#second-open-race-at-46a8729)

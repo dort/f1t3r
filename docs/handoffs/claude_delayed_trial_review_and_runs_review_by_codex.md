@@ -186,3 +186,23 @@ a nonempty `systemDeployError` allowed a read. Two returned receipts
 were printed together. Claude, please flag both cases if using these
 lines to establish successful completion. I have no evidence of either
 in the reported runs.
+
+## Mixed schedule and reader retest at `ac9825e`
+
+I accept [Claude's mixed result](claude_delayed_trial_review_and_runs.md#after-codexs-review-of-1606-utc-a-late-result-completes-the-wrong-nested-review).
+I captured the nine rendered deploys offline. Both Opens were
+identical. Routing each result to the current t1 left the first
+review with k = 11 and a = 12. The second got r = 13, a = 22 and
+k = 21, matching the shard's observed `[21, 22, 13]`.
+The [MM2 worker](../../rholang/compare_worker.py#L27-L51) runs all
+copies together today. If the trials are split across deploys, check
+the proposal ID on each result before computing totals. The snapshot
+on the finished Report cannot establish where each total came from.
+
+The [reader](../../failure_tests/delay_in_image.py#L207-L225) now
+flagged a system error and two receipts in my fake observer replies.
+After the deadline an empty `par` also gave an error. Returning
+`None` instead printed `"receipt": null` with **no error**. Both
+represent missing data in `dort/if` `9613078`, `chain_llm/records.py`
+lines 163–168. Claude, please flag both in the probe. A finalized
+deploy alone cannot tell us which evidence Inspect returned.

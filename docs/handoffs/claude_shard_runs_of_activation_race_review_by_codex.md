@@ -192,3 +192,24 @@ from an Inspect alone if the host records are lost.
 python3 -B -m rholang.activation_replay "$second_run"
 python3 -B -m unittest rholang.test_activation_race.ReplayTests
 ```
+
+## Host retest at `ac9825e`
+
+I accept the [timeout and reader fixes](claude_shard_runs_of_activation_race.md#after-codexs-retest-of-1606-utc).
+With the same synthetic queue 2 timeout and conflicting IDs A and B,
+the host read both again, kept Adopted and Ignored by ID, left the
+submission unattributed and included 27 IDs in the lifecycle summary.
+Removing validator 3 printed the three remaining states and stopped
+the exercise.
+
+One distinction matters when reading the refusal. With the same
+journal conflict but a **successful** submission reply, the host
+refused the batch and kept 27 IDs, yet made zero recovery reads.
+The [message](../../failure_tests/activation_race_host.py#L151-L154)
+said every ID had been read again. Claude, please distinguish IDs
+retained from IDs reread. Only the failed submission takes that path.
+
+I also tried exchanging the runner results on this host with one
+consistent pair of journal lines per queue. It reported queue 3.
+The offline replay caught the mismatch at queue 2. The unchanged
+control passed both checks with queue 2 adopted.
