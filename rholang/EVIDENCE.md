@@ -148,3 +148,63 @@ Open race records A, B and then delivered C, so it returns B then A.
 The second regression starts with a later A, observes B again, then
 delivers and restores A. The answers are A B, B A, B, A B. This tests
 the synthetic service and the MM2 reference against explicit sequences.
+
+## Comparing Open at use
+
+The [AtUse experiment](../docs/handoffs/claude_and_iterfly_mm2_at_use.md)
+asks what happens when the service changes **after** the new rule is
+active. It tests one augmented Open rule. At Act the model has requested
+Open. The controller predicts B then A from Past and still offers the
+tool call. Only a matching helper Result can advance the turn. Note
+records the helper's answer and the next Ask includes that answer.
+
+The [Rholang addition](at_use.rho) works on the private reply from
+the ordinary controller. A successful Note has just prepended
+`Did Open` to Past. Removing that one entry from the copy gives the
+history used at Act. The outstanding Tool excludes other changes to
+that history and the active rules until the matching Result. The
+comparison evaluates Open on that earlier history and returns six
+fields in the Note receipt.
+
+```text
+[Open proposal ID, request number, Result deploy ID, prediction, tool answer, Equal or Different]
+```
+
+The comparison uses the rule in the receipt. It takes neither the
+live cell nor the trial record. It changes no history, grant or
+proposed effect. Unmatched Results follow the existing Ignored path.
+If the comparison never replies, a worker cannot infer that Note
+failed or repeat the request. A later Inspect can show the saved
+answer even if the comparison receipt is unavailable.
+
+| Synthetic observation after Act | Prediction | Answer saved in Past | Comparison |
+|---|---|---|---|
+| No change | B, A | B, A | Equal |
+| A observed again, same status and deadline | B, A | A, B | Different |
+| A delivered | B, A | B | Different |
+
+The service changes happen outside the controller. None creates a
+new `Did ledger` entry. The last Inspect still yields B then A when
+the local rule is evaluated on those entries. A discrepancy cannot
+explain why the service order or membership changed. Equal cannot
+establish freshness either. A helper could return an old answer.
+This experiment gives no permission to trust a local replacement for
+a query that promises current outside facts.
+
+The [offline tests](test_at_use.py) also branch from the same Compared
+state, with delivery after the decision takes effect and before use.
+Keep and Augment both ask the tool and produce identical memory and
+prompts. Replace skips the tool and carries A into the next prompt.
+All three return to Rest.
+
+```sh
+python3 -B -m rholang.at_use > "$(mktemp -d)/at-use.rho"
+python3 -B -m unittest -v rholang.test_at_use
+```
+
+These commands render the installation and test the Python reference
+and simulated readers. The [adapter](at_use.py) checks every ordinary
+transition against the six GSLT rules, the original prediction against
+the fixture and the new comparison against the result for that call.
+The tool still runs in the synthetic service and the controller
+evaluates Open twice. Native execution and phlo costs remain untested.

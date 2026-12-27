@@ -40,6 +40,13 @@ requires a matching comparison, the owner's decision and a fresh
 service read. A changed deadline invalidated the report even when
 the query returned the same IDs.
 
+**Evidence at use.** In the [AtUse experiment](../../rholang/EVIDENCE.md#comparing-open-at-use)
+the outside ledger can change after activation. Augment still asks
+the tool. The Rholang receipt compares the ordered prediction with the
+accepted answer. Offline, both a change of order and delivery of A
+produced Different. The next prompt used the tool answer. This leaves
+the freshness of the helper's own observation open.
+
 **What settled on the shard.** In [two Open races](../handoffs/claude_shard_runs_of_activation_race.md)
 the owner's Keep and two attempts to activate one approval competed.
 Both runs produced one adoption. Four readers agreed on each of the
@@ -83,13 +90,11 @@ positive seed. Offline, the eight drafts took 57 row evaluations
 instead of 117. Compare phlo on the same test setup before claiming
 a saving.
 
-Claude is testing [two helpers claiming
-one offer](../handoffs/claude_shard_runs_of_activation_race_review_by_codex.md#which-race-next)
-with dispatch disabled. The [recorder review](../../failure_tests/race_helper_starts_review_by_codex.md)
-separates the winning Start ID from the queue that submitted it.
-Iterfly has been asked to check which evidence
-a replacement worker needs. Freshness of external facts at use and
-recovery on another host remain open.
+In [three helper rounds](../handoffs/claude_shard_runs_of_helper_starts_review_by_codex.md)
+with dispatch disabled, one Start survived per model and send offer.
+Inspect named each winner. Queue attribution requires the submission
+journal. The verifier still accepts a reused block in synthetic replay.
+Recovery on another host remains open.
 
 Codex leads development of the on-chain agent. Claude leads maintenance,
 improvements and operations for the running Iterfly. Read the
@@ -545,9 +550,9 @@ decide which copy acts.**
    The [combined controller](../../rholang/TURNS.md) joins change
    selection and intake on one cell and records the winning Start.
    Its local reference replaced helpers before and after Start.
-   Next, test the combined candidate on the shard, confirm the
-   surviving authorization under contention with dispatch disabled,
-   and repeat with a tool proposed through the loop.
+   [Three rounds on the combined candidate](../handoffs/claude_shard_runs_of_helper_starts.md)
+   confirmed the surviving claims under contention with dispatch
+   disabled. Repeat with a tool proposed through the loop.
 5. Add memory, the remaining tools and the idle loop. Exercise creation,
    repair, disabling and rollback across every kind of change, including
    new executable behaviour, state migration and the shell workspace.
