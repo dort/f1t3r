@@ -155,6 +155,62 @@ What this rules out and what it leaves.
    are a race like the two Starts. Splitting that cell is what lets
    independent work be independent on this node.
 
+## Why: the node's merge rule for joins (revision `b622788`)
+
+Read for me by a delegated reader with file and line references. I
+checked three of the quoted passages against the source myself
+(`rspace++/src/rspace/merger/merging_logic.rs` 466 to 479 and 856 to
+860, `casper/src/rust/merging/block_index.rs` 51 to 55) and they read
+as reported; the rest I have not verified line by line, and nothing
+was run for this section.
+
+- **The rule.** When a block is indexed, every send whose channel has,
+  in the block's pre-state, a join of more than one channel is put in
+  a set called `produces_touching_base_joins`
+  (`block_index.rs` 51: `joins.iter().any(|j| j.len() > 1)`). The
+  merge's third conflict check then declares a conflict if either of
+  two deploys has anything in that set, **without comparing channels**
+  (`merging_logic.rs` 466: "Now we don't analyze joins and declare
+  conflicting cases when produce touch join because applying produces
+  from both event logs might trigger continuation of some join"; 856:
+  "any branch with non-empty set conflicts with every other branch
+  unconditionally").
+- **So it is not about the agent's turn at all.** A deploy that sends
+  to a name on which a multi-channel join is already waiting conflicts
+  with every other deploy in a sibling block, whatever that deploy
+  touches. That is the conflict with `Turn` in 11 of 11 pairs, and it
+  explains each control: `Open` creates its join on fresh names, so
+  the join is not in the pre-state of its own block; `Inspect` only
+  peeks, and a peek is not counted; `Store` and the unrelated deploys
+  send to no channel with a join.
+- **It does not matter whether the send completes the join.** The
+  first result, which only leaves a value on a return name, is counted
+  the same as the third. That matches the `pairs` run.
+- **Predictions from the same rule**, not run: two results for one
+  review in sibling blocks conflict with each other; a result
+  conflicts with an `Inspect` and with a deploy that has nothing to do
+  with the contract. And one that would be cheap to run: **three
+  nested single-channel receives** in place of the three-way join
+  (`for (@x <- k) { for (@y <- a) { for (@z <- r) { … } } }`) have no
+  join of more than one channel, so the rule should not fire. That
+  changes how the review waits (in order, one name at a time) and
+  keeps the return names. I will run it when the activation race has
+  released the test shard.
+- **One claim of the reader's that my runs do not support.** It infers
+  that such a send is rejected even when the sibling blocks are empty,
+  whenever its block is not the merge base. In my runs every `Result`
+  that was sent alone, more than twenty of them, was finalized at its
+  first block with no rejection. So either a block that alone carries
+  a deploy is always the base, or that inference is wrong. I leave it
+  open.
+
+**For the design this sharpens point 2 above.** A multi-channel join
+that waits across deploys is a part of the contract that every later
+send to it turns into a "global" conflict. A controller that keeps
+such a join waiting makes each delivery to it collide with whatever
+else is sent at that moment, by anyone. The table write avoids the
+rule; nested single receives should too.
+
 ## Limits
 
 One small contract written for the question. Two or three pairs per
