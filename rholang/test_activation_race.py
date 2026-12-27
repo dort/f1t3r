@@ -27,18 +27,30 @@ class ReaderTests(unittest.TestCase):
         self.client.get_data_at_deploy_id.return_value = SimpleNamespace(par=[self.receipt])
 
     def read(self):
-        return race.observe(self.client, "id", {1: FINAL, 2: "DEPLOY_STATE_PENDING"}, lambda p: p)
+        states = {1: FINAL, 2: "DEPLOY_STATE_PENDING", 3: "DEPLOY_STATE_EXPIRED"}
+        return race.observe(self.client, "id", states, lambda p: p)
 
-    def test_read_only_the_block_of_the_final_verdict(self):
+    def test_keep_loses_twice_before_its_final_verdict(self):
+        # Synthetic hashes for the two carriers and their rejection blocks.
+        # A pending hash can point to either. Neither permits reading a receipt.
         self.status.state = 2
-        self.assertEqual(self.read(), dict(deploy="id", state="DEPLOY_STATE_PENDING"))
+        for height in (43972, 43973, 43977, 43978):
+            self.status.latestBlockHash = height.to_bytes(32, "big")
+            self.assertEqual(self.read(), dict(deploy="id", state="DEPLOY_STATE_PENDING"))
         self.client.show_block.assert_not_called()
         self.client.get_data_at_deploy_id.assert_not_called()
         self.status.state = 1
+        self.status.latestBlockHash = bytes.fromhex(self.block)
         result = dict(deploy="id", views={name: self.read() for name in race.READERS})
         self.assertEqual(race.agreed(result, "signer", "term", RUN), self.receipt)
         self.client.show_block.assert_called_with(self.block)
         self.client.get_data_at_deploy_id.assert_called_with("id", block_hash=self.block)
+
+    def test_expired_deploy_has_no_receipt(self):
+        self.status.state = 3
+        self.assertEqual(self.read(), dict(deploy="id", state="DEPLOY_STATE_EXPIRED"))
+        self.client.show_block.assert_not_called()
+        self.client.get_data_at_deploy_id.assert_not_called()
 
     def test_failed_or_unrelated_deploy_has_no_receipt(self):
         for field, value in (("errored", True), ("systemDeployError", "fail"), ("sig", "other")):
@@ -77,6 +89,14 @@ class Fixture:
         self.state = [gslt.initial(), [], []]
         self.sent = 0
 
+    @staticmethod
+    def execute(state, request, deploy):
+        term = request["term"]
+        (run, signal), _ = json.JSONDecoder().raw_decode(term.split("entry!(", 1)[1])
+        assert run == RUN and term == gslt.Call(signal).term(RUN, URI)
+        kind, after, effect, details = evidence.transition(state, request["role"], signal, deploy)
+        return dict(run=run, kind=kind, state=after, effect=effect, details=details)
+
     def submit(self, batch):
         n = len(batch)
         assert [r["queue"] for r in batch] == list(range(1, n + 1))
@@ -92,11 +112,8 @@ class Fixture:
                 assert role == "owner" and term == evidence.install(RUN, evidence.KEYS)
                 receipt = dict(run=RUN, kind="Installed", uri=URI, version=1)
             else:
-                envelope, _ = json.JSONDecoder().raw_decode(term.split("entry!(", 1)[1])
-                run, signal = envelope
-                assert run == RUN and term == gslt.Call(signal).term(RUN, URI)
-                kind, self.state, effect, details = evidence.transition(self.state, role, signal, deploy)
-                receipt = dict(run=run, kind=kind, state=self.state, effect=effect, details=details)
+                receipt = self.execute(self.state, batch[i], deploy)
+                self.state = receipt["state"]
             view = dict(state=FINAL, block=f"{self.sent:064x}", deploy=deploy, term_sha256=digest(term),
                         signer=evidence.KEYS[role], receipts=[receipt])
             results[i] = dict(queue=batch[i]["queue"], deploy=deploy,
@@ -105,6 +122,42 @@ class Fixture:
 
 
 class OutcomeTests(unittest.TestCase):
+    def test_first_carriers_can_show_three_winners(self):
+        # Queue 3 wins, then 2 and 1 settle on retry. Run each original
+        # command against the same authorized parent as a separate branch.
+        def submit(batch):
+            if len(batch) == 1:
+                return host.submit(batch)
+            parent = deepcopy(host.state)
+            results = host.submit(batch)
+            first = [host.execute(deepcopy(parent), request, result["deploy"])
+                     for request, result in zip(batch, results, strict=True)]
+            self.assertEqual([r["kind"] for r in first], ["Kept", "Adopted", "Adopted"])
+            self.assertEqual([r["views"]["observer"]["receipts"][0]["kind"] for r in results],
+                             ["Ignored", "Ignored", "Adopted"])
+            if fault == "first":
+                # Mislabel each loser's first block as its verdict block.
+                for result, receipt in zip(results[:2], first[:2], strict=True):
+                    block = "ff" + f'{result["queue"]:062x}'
+                    for view in result["views"].values():
+                        view.update(block=block, receipts=[deepcopy(receipt)])
+            elif fault:
+                keep = results[0]
+                keep["views"] = {node: dict(deploy=keep["deploy"], state=fault) for node in race.READERS}
+            return results
+
+        for fault, message in (("first", "one winning"), ("DEPLOY_STATE_PENDING", "PENDING"),
+                               ("DEPLOY_STATE_EXPIRED", "EXPIRED")):
+            host = Fixture((2, 1, 0))
+            with self.subTest(fault=fault), self.assertRaisesRegex(ValueError, message):
+                race.exercise(RUN, evidence.KEYS, "Race", submit)
+            self.assertEqual(host.sent, 27)  # no follow-up submissions after an inconclusive race
+
+        fault = None
+        host = Fixture((2, 1, 0))
+        result = race.exercise(RUN, evidence.KEYS, "Race", submit)
+        self.assertEqual((result["queue"], result["winner"], result["observations"]), (3, "Adopted", 38))
+
     def test_controls_and_all_six_orderings(self):
         for scenario in ("Keep", "Activate", "Race"):
             for order in permutations(range(3)) if scenario == "Race" else [(0, 1, 2)]:
