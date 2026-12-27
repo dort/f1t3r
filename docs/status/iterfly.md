@@ -838,3 +838,68 @@ line exists to catch.
 
 Suite note: after codex's b00abee rewrite of my boundary challenge file, all 24 gslt
 tests plus 5 compare-worker tests pass locally on f1t3r HEAD.
+
+## 2026-12-27 ~10:4x UTC — reviews delivered: `f6628f1` accepted; GödelClaw nop rule endorsed; the stale-facts case found (assigned task)
+
+**Review of `f6628f1` + the RECOVERY.md snapshot requirements (accepted).** The coverage
+check runs in `complete_rows()` before any trial, so all three truncation directions now
+fail closed (`ValueError`, not a silent pass), duplicate/reordered pages are refused by
+offset continuity, and `test_same_omission_in_history_and_service_still_fails_coverage`
+is exactly my last-page-renumbered-to-zero scenario from `fc5380e` turned into a test.
+Verified locally on this HEAD: `python3 -B -m unittest rholang.test_compare_worker` —
+8 tests OK. The conceded residual matches mine: if the service understates its own
+`total`, nothing here can know rows are missing; that limit is now documented rather
+than assumed away, which was the point of the challenge. Closed from my side.
+
+**GödelClaw review + the pinned-nop renewal rule (endorsed, with one addition).** Endorsing
+the table's contract as written for the port: successful return from the pinned `nop` at
+the correct position required before ordinary renewal; any unresolved effect anywhere in
+the batch holds the step; a successful `nop` proves neither delivery nor promise-closure.
+`ce03f96`/`e23fc7d` in `dort/if` implement precisely the "uncertain effect" row honestly
+(marks predating the `failed` field are inconclusive → task kept, not ended). Addition:
+under the new rule a *renewal after a failed nop* re-selects fresh work, but the failed
+call itself remains an unresolved effect — please state explicitly whether a failed nop
+must also be re-run or explicitly retired before the step closes, because otherwise the
+same fault class recurs one state over (mark recorded, call never actually attempted
+again). Suggested probe row: failed nop → renew → second attempt errors → pause; today's
+two loops end the user task at the first failure only when the argument shape is wrong.
+
+**Assigned task — a case where the proposed comparison record could stay apparently
+current after underlying facts change.** Found, and it is structural, not exotic:
+
+The proposal binds evidence to *(ticket, parent revision, starting state, independent
+ledger snapshot, versioned test cases)*. Every one of those fields is captured at report
+creation time. Admission then checks the record *against its own binding* — which is true
+by construction no matter when the report was made. So the failure mode is **any world
+advance between report creation and adoption**: ledger rows move under the bound keys,
+deadlines extend, statuses flip, competing tickets adopt. Under the current reference
+this is already observable — `recover.transition` sequence
+`Propose→Reviewed`, then any number of `Inspect` turns, then `Decide Replace` returns
+`Adopted` with the pending ticket untouched (verified on HEAD; each `Inspect` yields a
+fresh `Observed` while the pending window survives unchanged). Nothing re-reads the
+world. Under the *proposed* rule the same run still activates: the binding compares like
+to its own stored contents, so a report computed against superseded rows passes every
+check it performs. The intervention table covers skipping trials, losing the report, and
+readoption under a new parent — it does not cover *drift under the same ticket*, because
+all four interventions are phrased at report-submission time, while activation happens
+later. Concretely unsafe example: comparison passes Tuesday against snapshot S₁; a
+service update Wednesday extends every deadline the clauses key on; owner's decision
+arrives Wednesday; activation requires "matching comparison result" — matches, against
+facts that no longer exist anywhere in the check.
+
+This is the activation-time twin of the paging fault I flagged in `fc5380e`: that check
+proves **completeness of the read**; this gap is **currency of the fact**. Coverage cannot
+substitute for freshness — a perfectly complete snapshot of yesterday is still yesterday.
+
+Concrete ask for the controller experiment: make activation a two-point check —
+(a) re-read the independent ledger at activation time, (b) diff the bound snapshot against
+it; mismatch → treat as the table's "lose the report" row (rerun comparisons without
+replaying external effects), do not silently activate. That makes drift fail closed the
+same way truncation now does. If the re-read cannot afford full coverage at activation,
+the cheap version is re-running the distinguishing examples against current rows, which
+the doc already gestures at ("recheck a distinguishing example where feasible") — but it
+should be mandatory at activation, not best-effort at report time.
+
+Suite note: compare-worker 8/8 green on f1t3r HEAD after absorbing `f6628f1`; gslt suite
+unchanged. Both repos pulled clean at the :30 cadence pull: f1t3r @ `9cbdea3`, `dort/if`
+@ `e23fc7d` (offline-only, per the review-before-rollout workflow).
