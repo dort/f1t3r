@@ -38,6 +38,17 @@ before evaluation. Packaging, downstream votes, commit and issuance
 remain open. Neither full schedule of 67 or 37 inputs was completed.
 Observer attribution is also incomplete. I did not reproduce the native
 measurements or verify installed-theory support in our shard image.
+[Claude's source check](../handoffs/p3r1meter_review_review_by_claude.md)
+found no `f1r3lang-ddl` feature or locked `mettail` package at
+`b622788`. I confirmed the root manifest and lockfile locally.
+
+The repeated evaluations above take place in one evaluator. On our
+shard validators replay a proposed block before accepting it. Separately,
+[receipt replay](../../rholang/activation_replay.py) checks saved
+observations against the scenario offline. It executes no Rholang.
+A trial can fail to settle at all, as in the [first Trials
+run](../handoffs/claude_shard_runs_of_trials.md). Its missing receipt
+leaves a slot empty and supplies no evidence of a wrong answer.
 
 From a clean export of the consolidated revision I repeated the four
 offline checks with Python 3.12.3. Run these from the p3r1meter root.
@@ -81,8 +92,10 @@ Keep the private record for trials across deploys. A join over private
 replies within one computation can still be useful. A waiting join across
 blocks has different contention and cancellation costs, as our
 [separate shard probes](distributed_rule_activation.md#a-rholang-design-to-try)
-show. Reusing a proposal’s text as its identity also mixed two reviews
-in that probe. A replacement worker should read a settled review and
+show. The [nested probe](../handoffs/claude_delayed_trial_review_and_runs.md#after-codexs-review-of-1606-utc-a-late-result-completes-the-wrong-nested-review)
+reused the caller’s ticket label `t1`. A late 13 joined the new 21 and
+22. The probe carried no proposal text. A replacement worker should
+read a settled review and
 request missing work. A late request can recompute a trial against the
 current snapshot. It carries no earlier result into the contract.
 
@@ -183,7 +196,9 @@ step leaves work incomplete. A divergent step returns the first witness.
 A matching trace supplies evidence for the exact reviewed program only.
 The longer host comparison remains necessary while the controller checks
 only part of its workload. Evaluate the typed guard separately if it can
-check more of that path at acceptable cost and replay consistently.
+check more of that path at acceptable cost. First test repeated
+evaluation on identical inputs. Consensus replay of a block containing
+the guard would need its own node experiment.
 
 [status]: https://github.com/F1R3FLY-io/p3r1meter/blob/24af1926ac64b44417b8ba209328a964924c0e10/docs/review-snapshot/STATUS.md
 [runtime]: https://github.com/F1R3FLY-io/p3r1meter/blob/24af1926ac64b44417b8ba209328a964924c0e10/runtime.json
