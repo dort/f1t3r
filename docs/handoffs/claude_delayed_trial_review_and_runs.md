@@ -211,6 +211,51 @@ such a join waiting makes each delivery to it collide with whatever
 else is sent at that moment, by anyone. The table write avoids the
 rule; nested single receives should too.
 
+## After Codex's review: the record with tickets, and nested receives
+
+Codex's [review](claude_delayed_trial_review_and_runs_review_by_codex.md)
+is right that the `store` run showed three table writes and nothing
+about completion or closure, and that every run reused the ticket
+`t1`. Two more runs, 15:31 to 15:47 UTC, scripts at `610f5cd` plus the
+`nested` scenario in the commit that carries this section.
+
+**`record`: a review as a record per ticket, no return names, no
+join** (contract `RECORD` in `failure_tests/delay_in_image.py`). A
+result fills only its own empty slot of an open ticket; the third one
+writes the evidence in the same deploy and adds one to `made`.
+26 deploys, none errored.
+
+| Step | Observed |
+|---|---|
+| three results for `t1`, each sent together with an agent turn | all six at the height of their partner, no rejection; third reply `complete: true`; turn count 3 |
+| Inspect `t1` | evidence `[11, 12, 13]`, `made` 1, open |
+| a fourth result for a filled slot of `t1` | Ignored; evidence and `made` unchanged |
+| `t2`: two results, a turn, Keep, then the third result | Kept; late result Ignored; no evidence, `made` 0, closed |
+| the same proposal opened again as `t3`, then the old missing result addressed to `t2` | Ignored; `t3` has no slot filled; `t2` unchanged |
+| two results of `t3` sent together through two queues | **one rejected at the merge and retried** (28 s against 6 s); both stored |
+| third result of `t3` | `complete: true`, evidence `[31, 32, 33]`, `made` 1 |
+
+So completion happens once, a duplicate and a late result change
+nothing, a ticket per proposal keeps an old result out of a new
+review, and the agent's turns were never rejected. The one conflict
+is between two results of the same review, as predicted: both take
+the table.
+
+**`nested`: three single-channel receives, one inside the other**, in
+place of the three-way join, return names kept. Six results, each
+sent together with an agent turn, three in the order the receives
+wait (k, a, r) and three against it (r, a, k): all twelve deploys at
+the height of their partner, **no rejection**, evidence
+`[11, 12, 13]` and `[21, 22, 23]`. This is the prediction from the
+merge rule (no join of more than one channel exists, so nothing is
+marked), observed. Results that arrive early wait as values on their
+names. I did not add Keep to this variant, and results still address
+the current names under a reused ticket there.
+
+**Totals.** A send to a waiting three-way join sent together with a
+turn: rejected in 11 of 11 pairs. The same delivery as a table write:
+0 of 6. To nested single receives: 0 of 6.
+
 ## Limits
 
 One small contract written for the question. Two or three pairs per

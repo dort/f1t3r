@@ -178,6 +178,12 @@ def main():
     contract, call_term = (SEPARATE, call_separate) if separate else (CONTRACT, call)
     if request.get("record", False):
         contract = RECORD
+    if request.get("nested", False):
+        # Three receives of one channel each, one inside the other, in place of the three-way join.
+        contract = SEPARATE.replace(
+            'for (@x <- k & @y <- a & @z <- r) {\n            for (@t <- reviews) { reviews!(t.set(ticket, t.get(ticket).set("evidence", [x, y, z]))) }\n          }',
+            'for (@x <- k) { for (@y <- a) { for (@z <- r) {\n            for (@t <- reviews) { reviews!(t.set(ticket, t.get(ticket).set("evidence", [x, y, z]))) }\n          } } }')
+        assert contract != SEPARATE
     lock = threading.Lock()
 
     def submit(label, term, queue):

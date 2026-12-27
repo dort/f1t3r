@@ -20,6 +20,8 @@ Three more, to see what makes two deploys sent at the same moment conflict at a 
     record                   the review as a record in the table with a ticket per proposal and no join:
                              completion once, a duplicate, Keep, a late result, an old result after an
                              identical new proposal, and two results of one review sent together
+    nested                   three nested single-channel receives in place of the three-way join; each
+                             result sent together with an agent turn, in waiting order and against it
     store                    as "pairs", with results written into the review's record in the table (no return
                              name, no join), each sent together with an agent turn
 
@@ -91,6 +93,16 @@ STEPS["record"] = [
     [["Store", "k", 31, "t3", 1], ["Store", "a", 32, "t3", 2]],  # two results of one review sent together
     ["Store", "r", 33, "t3", 1], ["Inspect", "", 0, "t3", 2],   # evidence [31, 32, 33], made 1
 ]
+
+
+# Three nested single-channel receives in place of the three-way join. Each result is sent together with an
+# agent turn, in the order the receives wait and then against it.
+SETTINGS["nested"] = {"separate": True, "turn_signer": 1, "nested": True}
+STEPS["nested"] = [["Open", 1],
+                   [["Result", "k", 11, 1], ["Turn", 2]], [["Result", "a", 12, 1], ["Turn", 2]],
+                   [["Result", "r", 13, 1], ["Turn", 2]], ["Inspect", 1], ["Open", 1],
+                   [["Result", "r", 23, 1], ["Turn", 2]], [["Result", "a", 22, 1], ["Turn", 2]],
+                   [["Result", "k", 21, 1], ["Turn", 2]], ["Inspect", 1]]
 
 
 def main():
