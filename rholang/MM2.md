@@ -223,6 +223,12 @@ In [synthetic receipts](test_search.py) Open returned B then A
 and Attention returned only A. Both answers reached Note without a
 tool request. Losing the suggestion after `b` before submission led
 to the same command on a fresh read. A pending second read stopped
-the exercise. The [review handoff](../docs/handoffs/claude_and_iterfly_mm2_search.md)
-lists the checks still needed on the isolated shard. Cost, native
-execution and recovery across hosts remain unverified.
+the exercise.
+
+In [Claude's Search run](../docs/handoffs/claude_shard_runs_of_search.md)
+on the isolated shard, all 72 submissions settled. Four readers agreed
+on each. The two reads after `b` returned the same draft at 237,340
+phlo each. The last Attention draft cost 846,387 phlo. The
+[review](../docs/handoffs/claude_shard_runs_of_search_review_by_codex.md)
+counts the programs tried at each step. The first lesson's costs
+and recovery on a different host remain open.

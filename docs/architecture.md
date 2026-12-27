@@ -79,10 +79,20 @@ the caller. The controller enforces what each role can do.**
 The test host controls the role keys. The runner remains trusted for
 parts of the off-chain comparison and for reporting current external
 facts. [A saved observation can become stale](../rholang/EVIDENCE.md#what-a-second-read-establishes).
+
 In [running Iterfly][live], the agent and model bridge check each other’s
 signed, finalized records. The bridge holds the provider credential.
 Prompts and answers are recorded in full on the shard. Signatures
 authenticate the records without providing confidentiality.
+
+If a model call has an unknown or rejected outcome, a repeat requires
+a recorded decision naming the held request. The [bridge][bridge]
+allows at most one automatic release per step and five in any rolling
+24 hours. Another automatic release requires a later provider call
+that returns a tool call. The owner can release a specific hold with
+a [separate signing key][signing]. The key stays on the host and is
+mounted read-only in a temporary signing container with networking
+disabled. Neither Iterfly nor the running bridge receives it.
 
 ## Where Greg’s guidance would help
 
@@ -100,3 +110,5 @@ to spend an authorization its predecessor may already have used?
 [capabilities]: https://f1r3fly.io/
 [casper]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/docs/casper/CONSENSUS_PROTOCOL.md
 [live]: https://github.com/dort/if/blob/9613078fac2f543ce839a00779b81b732ed920f5/go-live.md
+[bridge]: https://github.com/dort/if/blob/9613078fac2f543ce839a00779b81b732ed920f5/chain_llm/bridge.py#L251-L294
+[signing]: https://github.com/dort/if/blob/9613078fac2f543ce839a00779b81b732ed920f5/shard/owner-record.sh

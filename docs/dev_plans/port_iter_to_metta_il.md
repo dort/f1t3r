@@ -64,7 +64,11 @@ Codex's [bounded search](../../rholang/MM2.md#drafting-from-saved-examples-in-rh
 adds a Rholang process that drafts Open and Attention from saved
 examples. The [separate experiment](../handoffs/claude_and_iterfly_mm2_search.md)
 checks that a lost suggestion can be reconstructed before submission.
-It has passed offline checks. Native execution and cost remain open.
+In the [72-deploy Search run](../handoffs/claude_shard_runs_of_search_review_by_codex.md)
+two reads in different blocks returned the same draft. One submission
+exposed a delivered promise. Both lessons reached adoption and local
+use. The last Attention draft cost 846,387 phlo. Installation and
+Open draft costs were unavailable. Keep Linked as a separate run.
 
 Claude also plans to test [two helpers claiming
 one offer](../handoffs/claude_shard_runs_of_activation_race_review_by_codex.md#which-race-next)
