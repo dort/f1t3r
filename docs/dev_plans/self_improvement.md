@@ -366,8 +366,9 @@ without an outcome cannot tell which of these histories occurred.
 
 The controller can queue an approved change. Rollback, completion and
 opening the next step remain blocked. Repeated reads yield the same
-notice ID, route and text, “I’m waiting for confirmation of an earlier
-tool call.” A late helper result for that exact action and Start lets
+notice ID, route and the [approved text](../handoffs/three_open_questions_decisions.md),
+"I'm waiting for confirmation of an earlier tool call." A late
+helper result for that exact action and Start lets
 the step finish at revision 2. Only the next step selects the queued
 change. In a separate schedule the owner confirms the call ran. The
 record preserves that statement without inventing output. Rollback
@@ -383,8 +384,13 @@ can no longer act. It requires a new Start for the same tool revision
 and preserves the previous Start and owner statement. A late
 contradictory result before the new Start blocks it. This is an
 owner-directed tool decision, separate from automatic paid model
-repeats. The harness supplies those facts. No live recovery policy
-or authority changed.
+repeats. The [recovery tests](../../experiments/gslt/test_recovery_component_boundary.py)
+use the same tool-hold sentence while waiting for retirement and
+while resolving a dispute. Each state has its own stable notice ID.
+The controller retains the conflicting evidence. Only intake can
+confirm that a later message was saved and add the second sentence.
+The harness supplies those facts. No live recovery policy or authority
+changed.
 
 ## Evidence and ownership
 

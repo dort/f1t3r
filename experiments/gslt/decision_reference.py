@@ -6,10 +6,9 @@ loop, provider or network; every input is a durable record supplied by the calle
 The point is parity: the parts of the proposal that are currently prose become
 code with tests, so review targets behavior rather than wording.
 """
-from .task_changes import encode
 from hashlib import sha256
 
-HOLD_REPLY = "I'm held — an automatic repeat isn't allowed right now."
+from .task_changes import encode
 
 
 class IntakeError(ValueError):
@@ -123,7 +122,7 @@ def propose(*, attempt, bound, owner_decisions=None, pending_proposals=None,
     """The component's part (proposal §4 steps 1-3, 5a): decides only from
     durable inputs it can check. A refusal here leaves no record on chain.
 
-    attempt:      {"request": id, "outcome": "failed"|"interrupted"|..., "settled": bool}
+    attempt:      {"request": id, "outcome": "unknown"|"rejected"|..., "settled": bool}
     bound:        output of bind_depends, or None when intake refused or absent
     obligations:  current source records, for the staleness re-check
     """
@@ -135,9 +134,8 @@ def propose(*, attempt, bound, owner_decisions=None, pending_proposals=None,
         return ("no-proposal", "attempt-already-settled")
     # Admissible outcomes sit at the tested boundary before proposal (Claude's
     # post-Codex revision and Codex's review of b675692): only an unknown or
-    # rejected on-chain outcome may propose. A missing outcome (still waiting)
-    # and an interrupted tool call are not proposals — their recovery paths
-    # (c4de685) own the retry, spending the bridge allowance like any repeat.
+    # rejected on-chain outcome may propose. Recovery of an interrupted
+    # tool requires separate evidence and spends no model-call allowance.
     if attempt.get("outcome") not in ADMISSIBLE_OUTCOMES:
         return ("no-proposal", f"outcome-not-admissible:{attempt.get('outcome')}")
     # 1. An outstanding owner decision settles first, without a person entry.

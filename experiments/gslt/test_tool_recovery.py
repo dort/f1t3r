@@ -4,6 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from . import task_changes as changes, tool_recovery as tool
+from .importance_component import NOTICE_HELD_FOR_TOOL
 
 
 class InterruptedChangeTests(unittest.TestCase):
@@ -41,7 +42,7 @@ class InterruptedChangeTests(unittest.TestCase):
             self.state = changes.snapshot(self.state)
             before = changes.snapshot(self.state)
             self.assertEqual(tool.notice(self.state),
-                             dict(id=self.action, route="chat.1", text=tool.NOTICE))
+                             dict(id=self.action, route="chat.1", text=NOTICE_HELD_FOR_TOOL))
             self.assertEqual(tool.offer(self.state, "s", 2, **self.call), self.action)
             self.invoke()
             self.invoke("another")
@@ -155,7 +156,8 @@ class InterruptedChangeTests(unittest.TestCase):
         self.assertTrue(tool.resolve(self.state, self.action, "start.1", "helper", "actual result"))
         self.state = changes.snapshot(self.state)
         self.assertEqual(self.state["step"]["tool"]["status"], "disputed")
-        self.assertIn("conflicting", tool.notice(self.state)["text"])
+        self.assertEqual(self.state["step"]["tool"]["conflicting_result"], "actual result")
+        self.assertEqual(tool.notice(self.state)["text"], NOTICE_HELD_FOR_TOOL)
         self.assertFalse(tool.start(self.state, self.action, "start.2", "shell.v1",
                                     statement="decision.1", retired_start="start.1"))
         self.assertEqual(len(self.invocations), 1)

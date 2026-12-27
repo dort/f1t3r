@@ -1,89 +1,95 @@
-"""The release-waiter + interrupted-call binding challenge vs c4de685.
-
-Joins Codex's offline interrupted-call path (tool_recovery) with the
-importance component's executable reference (decision_reference), at the
-boundary the port will actually run through. Every row here is one claim
-the two halves make about the same moment; where they disagree, the test
-fails and names the obligation the port owes.
-"""
-from tempfile import TemporaryDirectory
+"""Exercise interrupted tools and model holds against the same request binding."""
 import unittest
 
-from . import decision_reference as ref, tool_recovery as recovery
-from .importance_component import (NOTICE_HELD_FOR_DECISION, NOTICE_HELD_FOR_TOOL,
-                                   NOTICE_SAVED_MESSAGE, hold_notice)
+from . import decision_reference as ref, importance_component as component
+from . import tool_recovery as recovery
+from .task_changes import snapshot
 
 
 OBLIGATIONS = {"promise:012": {"unresolved": True, "obligation": "ship",
                                "issuance_id": "i-12"}}
 
 
-def bound():
-    return ref.bind_depends(["promise:012"], attempt_id="r1", obligations=OBLIGATIONS)
-
-
-def bind_depends_list():
-    """The bound snapshot the loop would consume at depends-line write time."""
-    return ref.bind_depends(["promise:012"], attempt_id="r1",
-                            obligations=OBLIGATIONS)["depends"]
-
-
-class ApprovedWordingTests(unittest.TestCase):
-    def test_recovered_states_map_onto_or_are_flagged_beyond_approved_texts(self):
-        # The owner-approved held-for-tool base text is what the interrupted
-        # call must announce while started; anything the recovery path says in
-        # its own internal states is NOT approved chat wording and must be
-        # mapped by the port (or put back to the owner) — never emitted raw.
-        # DRIFT FOUND (challenge finding 1): c4de685 hard-codes a curly
-        # apostrophe ("I\u2019m"); the owner decision text uses ASCII. The port must
-        # pin the approved spelling, not import this module's constant.
-        self.assertNotEqual(recovery.NOTICE, NOTICE_HELD_FOR_TOOL)
-        self.assertEqual(recovery.NOTICE.replace("\u2019", "'"), NOTICE_HELD_FOR_TOOL)
-        extra = {"retry-pending": "I\u2019m waiting for the earlier worker to stop.",
-                 "disputed": "I have conflicting reports about an earlier tool call."}
-        approved = {NOTICE_HELD_FOR_DECISION, NOTICE_HELD_FOR_TOOL, NOTICE_SAVED_MESSAGE}
-        for text in extra.values():
-            self.assertNotIn(text, approved)  # flagged, deliberately unmapped
-
-
-class BoundaryTests(unittest.TestCase):
+class InterruptedToolTests(unittest.TestCase):
     def setUp(self):
-        self.bound = bound()
+        self.state = {"step": {"id": "s", "revision": 1, "digest": "package"}}
+        self.action = recovery.offer(
+            self.state, "s", 1, request="r1", model_call=0, depends="promise:012",
+            route="chat.1", position=0, tool_revision="shell.v1", arguments={})
+        self.assertIsNone(recovery.notice(self.state))
+        self.assertTrue(recovery.start(self.state, self.action, "start.1", "shell.v1"))
+        self.state = snapshot(self.state)
 
-    def test_missing_result_on_an_interrupted_call_never_proposes(self):
-        # A started call whose worker vanished leaves the provider outcome
-        # undeclared. Trusted-harness evidence is not the chain record.
-        action, reason = ref.propose(
-            attempt={"request": "r1"}, bound=self.bound, obligations=OBLIGATIONS)
-        self.assertEqual((action, reason), ("no-proposal", "outcome-not-admissible:None"))
+    def check_hold(self, status):
+        self.assertEqual(self.state["step"]["tool"]["status"], status)
+        notice = recovery.notice(self.state)
+        self.assertEqual(notice["route"], "chat.1")
+        self.assertEqual(notice["text"], "I'm waiting for confirmation of an earlier tool call.")
+        self.state = snapshot(self.state)
+        self.assertEqual(recovery.notice(self.state), notice)
+        return notice["id"]
 
-    def test_evidence_without_a_declared_outcome_still_cannot_grant(self):
-        # resolve(..., "helper", result) finishes the tool but declares no
-        # provider outcome; the proposal side still answers at the boundary.
-        action, reason = ref.propose(
-            attempt={"request": "r1", "outcome": "unknown"}, bound=self.bound,
-            obligations=OBLIGATIONS)
-        self.assertEqual(action, "propose")
+    def test_one_approved_chat_text_preserves_distinct_recovery_states(self):
+        started = self.check_hold("started")
+        self.assertEqual(started, self.action)
+        self.assertTrue(recovery.resolve(self.state, self.action, "start.1", "owner",
+                                         "did-not-run", statement="decision.1"))
+        pending = self.check_hold("retry-pending")
+        self.assertTrue(recovery.resolve(self.state, self.action, "start.1", "helper", "late"))
+        disputed = self.check_hold("disputed")
+        self.assertEqual(len({started, pending, disputed}), 3)
+        self.assertEqual(self.state["step"]["tool"]["conflicting_result"], "late")
 
-    def test_settlement_after_the_stop_is_kept_once_only(self):
-        # First declare the outcome admissible; grant consumes the issuance;
-        # a second pass must refuse rather than double-spend the same line.
-        proposal = ref.consume(bind_depends_list(), instruction_id="ins-1", attempt_id="r1")
-        first, reason = ref.grant(attempt={"request": "r1"},
-                                  bridge={"released": 0, "last_release_has_tool_answer": None,
-                                          "allowance_spent_today": 0})
-        self.assertEqual((first, reason), ("granted", "repeat-within-bounds"))
-        # The grant left a pending proposal; the component's one-per-hold rule
-        # refuses a second pass while it is outstanding.
-        again = ref.propose(attempt={"request": "r1", "outcome": "rejected"},
-                            bound=self.bound,
-                            pending_proposals=[{"request": "r1"}],
-                            obligations=OBLIGATIONS)
-        self.assertEqual((again[0], again[1]), ("no-proposal", "proposal-already-pending"))
-        refused = ref.grant(attempt={"request": "r1"},
-                            bridge={"released": 6, "last_release_has_tool_answer": True,
-                                    "allowance_spent_today": 6})
-        self.assertEqual(refused, ("refused", "rolling-24h-bounds"))
+    def test_helper_result_is_never_a_model_outcome(self):
+        binding = self.state["step"]["tool"]["binding"]
+        bound = ref.bind_depends([binding["depends"]], attempt_id=binding["request"],
+                                 obligations=OBLIGATIONS)
+        for status in ("started", "finished"):
+            tool = self.state["step"]["tool"]
+            self.assertEqual(tool["status"], status)
+            self.assertEqual(ref.propose(attempt=tool["binding"], bound=bound,
+                                         obligations=OBLIGATIONS),
+                             ("no-proposal", "outcome-not-admissible:None"))
+            if status == "started":
+                # Even a tool result spelled like a provider outcome stays a tool result.
+                self.assertTrue(recovery.resolve(self.state, self.action, "start.1",
+                                                 "helper", "unknown"))
+                self.state = snapshot(self.state)
+        self.assertEqual(tool["result"], "unknown")
+        self.assertIsNone(recovery.notice(self.state))
+
+
+class ModelHoldTests(unittest.TestCase):
+    def setUp(self):
+        self.bound = ref.bind_depends(["promise:012"], attempt_id="r1", obligations=OBLIGATIONS)
+
+    def test_saved_attempt_covers_stop_before_consumption_log_append(self):
+        # The loop can recover from the saved attempt even with an empty index.
+        consumed = component.consume(self.bound["depends"], instruction_id="ins-1",
+                                     request_id=self.bound["attempt_id"])
+        saved = snapshot(dict(bound=self.bound, consumption=consumed))
+        records = [saved["consumption"]]
+        self.assertTrue(component.already_bound("ins-1", records))
+        self.assertEqual(component.cleanup({"instruction": "ins-1"}, records), "discarded")
+        self.assertEqual(component.cleanup({"instruction": "ins-2"}, records), "kept")
+
+    def test_pending_proposal_blocks_reproposal_after_restore(self):
+        attempt = {"request": "r1", "outcome": "rejected"}
+        decision, _ = ref.propose(attempt=attempt, bound=self.bound, obligations=OBLIGATIONS)
+        self.assertEqual(decision, "propose")
+        pending = snapshot([{"request": attempt["request"]}])
+        self.assertEqual(ref.propose(attempt=attempt, bound=self.bound, obligations=OBLIGATIONS,
+                                     pending_proposals=pending),
+                         ("no-proposal", "proposal-already-pending"))
+
+    def test_bridge_bounds_apply_to_an_eligible_model_hold(self):
+        attempt = {"request": "r1", "outcome": "unknown"}
+        for count, expected in [(0, ("granted", "repeat-within-bounds")),
+                                (5, ("refused", "rolling-24h-bounds"))]:
+            bridge = dict(released=count, last_release_has_tool_answer=True,
+                          allowance_spent_today=count)
+            self.assertEqual(ref.decide(attempt=attempt, bound=self.bound, bridge=bridge,
+                                        obligations=OBLIGATIONS), expected)
 
 
 if __name__ == "__main__":

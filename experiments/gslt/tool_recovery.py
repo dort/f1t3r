@@ -5,9 +5,8 @@ Each mutation models one serialized controller transition.
 """
 from hashlib import sha256
 
+from .importance_component import hold_notice
 from .task_changes import encode
-
-NOTICE = "I’m waiting for confirmation of an earlier tool call."
 
 
 def offer(state, step, revision, *, request, model_call, depends, route,
@@ -57,9 +56,10 @@ def notice(state):
         identity = tool["action"]
         if tool.get("prior") or tool["status"] != "started":
             identity = sha256(encode([identity, tool["start"], tool["status"]])).hexdigest()
-        text = {"started": NOTICE, "retry-pending": "I’m waiting for the earlier worker to stop.",
-                "disputed": "I have conflicting reports about an earlier tool call."}
-        return dict(id=identity, route=tool["binding"]["route"], text=text[tool["status"]])
+        # The controller knows the reason for the hold. Only the intake
+        # path can say that a new message was saved.
+        text, _ = hold_notice("held_for_tool", replied_to_message=False)
+        return dict(id=identity, route=tool["binding"]["route"], text=text)
     return None
 
 
