@@ -1,0 +1,170 @@
+"""Unsigned MM2 race batches and checks on the four readers' actual verdicts.
+
+The host supplies submit(batch) and retains the observations and lifecycle
+logs. This module never signs, opens connections or dispatches effects.
+"""
+from collections import Counter
+
+from . import evidence, gslt, learn_probe, learn_worker, mm2, recover_probe
+from .bound import URI
+from .deploy import digest
+from .probe import require
+
+READERS = ("validator1", "validator2", "validator3", "observer")
+OPEN = [["Open", [["Status", "Active"]]], ["Open", [["Status", "Waiting"]]]]
+ROWS = [["A", "Active", "Now"], ["B", "Waiting", "Later"], ["C", "Delivered", "Now"]]
+
+
+def observe(client, deploy, states, decode):
+    """One poll on a supplied reader. Never use the block of a pending carrier."""
+    status = client.deploy_finalization_status(deploy)
+    state = states.get(status.state, "UNKNOWN")
+    view = dict(deploy=deploy, state=state)
+    if state != "DEPLOY_STATE_FINALIZED":
+        return view
+    block = status.latestBlockHash.hex()
+    require(block, "missing verdict block")
+    shown = client.show_block(block)
+    require(shown.blockInfo.blockHash == block, "wrong block returned")
+    included = [d for d in shown.deploys if d.sig == deploy]
+    require(len(included) == 1 and not included[0].errored and not included[0].systemDeployError,
+            "missing, duplicate or failed deploy")
+    data = client.get_data_at_deploy_id(deploy, block_hash=block)
+    return dict(view, block=block, signer=included[0].deployer, term_sha256=digest(included[0].term),
+                receipts=[decode(p) for p in data.par] if data is not None else [])
+
+
+def agreed(result, signer, term, run):
+    """Accept exactly one receipt per deploy, even though four nodes serve it."""
+    deploy, views = result["deploy"], result["views"]
+    require(set(views) == set(READERS), "need all three validators and the observer")
+    for node, view in views.items():
+        require(view["deploy"] == deploy, f"{node} reported another deploy")
+        require(view["state"] == "DEPLOY_STATE_FINALIZED", f"{node} {deploy}: {view['state']}")
+        require(view["block"] and view["signer"] == signer and view["term_sha256"] == digest(term),
+                f"{node} did not confirm the signed term")
+        require(len(view["receipts"]) == 1, f"{node} needs exactly one receipt")
+    for node, view in views.items():
+        require(view == views["observer"], f"{node} disagrees with observer on block or receipt")
+    receipt, = views["observer"]["receipts"]
+    require(receipt["run"] == run, "receipt from another run")
+    return receipt
+
+
+def exercise(run, keys, scenario, submit):
+    """Send each batch together. submit returns results in request order, regardless of who won."""
+    require(scenario in ("Keep", "Activate", "Race"), "unknown control or race")
+    installation = evidence.install(run, keys)
+    uri, seen = None, set()
+    counts, effects = Counter(), Counter()
+
+    def batch(commands):
+        requests = []
+        for queue, (role, signal) in enumerate(commands, 1):
+            term = installation if signal is None else gslt.Call(signal).term(run, uri)
+            requests.append(dict(queue=queue, role=role, term=term))
+        results = submit(requests)
+        require(len(results) == len(requests), "missing or extra deploy result")
+        replies = []
+        for request, result in zip(requests, results, strict=True):
+            deploy = result["deploy"]
+            require(result["queue"] == request["queue"], "wrong submission queue")
+            require(deploy and deploy not in seen, "duplicate or missing deploy ID")
+            seen.add(deploy)
+            receipt = agreed(result, keys[request["role"]], request["term"], run)
+            kind = receipt["kind"]
+            counts[kind] += 1
+            if kind != "Installed":
+                effect = receipt["effect"]
+                if kind in ("Ask", "Act"):
+                    require(effect[0] == ("AskModel" if kind == "Ask" else "RunTool"), "wrong effect")
+                    effects[effect[0]] += 1
+                else:
+                    require(effect == ["Quiet"], "unexpected effect")
+            replies.append((receipt, deploy))
+        return replies
+
+    def issue(role, signal):
+        return batch([(role, signal)])[0]
+
+    def expect(role, signal, kind):
+        reply, deploy = issue(role, signal)
+        require(reply["kind"] == kind, f"expected {kind}, saw {reply['kind']}")
+        return reply, deploy
+
+    def inspect():
+        view, read = expect("agent", ["Inspect"], "Observed")
+        require(view["details"][0] == read, "unrelated observation")
+        return view, read
+
+    installed, _ = expect("owner", None, "Installed")
+    uri = installed["uri"]
+    require(URI.fullmatch(uri), "invalid installation URI")
+    # Only the three synthetic results recorded in Past are authoritative here.
+    ledger = learn_probe.Ledger()
+    for row in ROWS:
+        seed, _ = learn_probe.turn(issue, ledger, row, row[0])
+    reviewed, ticket = expect("agent", ["Propose", "genesis", "Open", OPEN], "Reviewed")
+    pending = [ticket, "Open", OPEN]
+    require(reviewed["state"] == [seed[0], [], pending], "wrong review or parent")
+    view, read = inspect()
+    require(view["state"] == reviewed["state"], "review changed before comparison")
+    job = dict(run=run, receipt=view, deploy=read, ticket=ticket, pages=ledger.pages(1), attest=True)
+    report = recover_probe.comparison(job, replay=False, discard=False)
+    require((report["run"], report["observation"], report["ticket"]) == (run, read, ticket),
+            "unrelated comparison")
+    require(report["source_sha256"] == digest(mm2.source(OPEN)), "different runner draft")
+    compared, proof = expect("runner", report["signal"], "Compared")
+    progress = ["Compared", pending, proof, report["signal"][2], []]
+    require(compared["state"] == [seed[0], [], progress], "wrong stored evidence")
+    decide = ["Decide", ticket, "Replace", proof, OPEN]
+    authorized, decision = expect("owner", decide, "Authorized")
+    progress = [*progress[:4], [decision, "Replace"]]
+    current, _ = inspect()
+    require(current["state"] == authorized["state"] == [seed[0], [], progress], "wrong authorization")
+    latest = learn_worker.latest_rows(current["state"][0][3][1])
+    rows = [[key, *latest[key]] for key in reversed(latest)]
+    require(rows == ROWS, "wrong rows after authorization")
+
+    keep = ("owner", ["Decide", ticket, "Keep"])
+    activate = ("runner", ["Activate", decision, evidence.BUILD, rows])
+    commands = {"Keep": [keep], "Activate": [activate], "Race": [keep, activate, activate]}[scenario]
+    results = batch(commands)
+    winners = [(i, receipt["kind"]) for i, (receipt, _) in enumerate(results, 1)
+               if receipt["kind"] != "Ignored"]
+    require(len(winners) == 1, "expected one winning decision")
+    queue, winner = winners[0]
+    adopted = commands[queue - 1] == activate
+    require(winner == ("Adopted" if adopted else "Kept"), "wrong winner for command")
+    active = [[*pending, "Replace"]] if adopted else []
+    final = [seed[0], active, ["Practice", "Open"] if adopted else []]
+    require(all(r["state"] == final for r, _ in results), "conflicting settled states")
+    for role, signal in (activate, ("owner", decide), ("runner", report["signal"])):
+        late, _ = expect(role, signal, "Ignored")
+        require(late["state"] == final, "late submission changed the outcome")
+
+    # Derive the next task in fresh processes from settled observations only.
+    view, _ = inspect()
+    require(view["state"] == final, "selected rule did not survive")
+    answer = ["Ids", ["B", "A"]]
+    if adopted:
+        require(recover_probe.disposable(view) == ["Use", "Open", answer], "worker lost the selected rule")
+    after, outcome = learn_probe.turn(issue, ledger, "Open", "use")
+    require(outcome["result"] == answer and outcome["invoked"] == (not adopted), "wrong Open behaviour")
+    view, _ = inspect()
+    require(view["state"] == after and after[1:] == [active, []], "wrong state after use")
+    action = recover_probe.disposable(view)
+    parent, goal = (ticket, "Attention") if adopted else ("genesis", "Open")
+    require(action[:3] == ["Propose", parent, goal], "worker lost the next lesson")
+    program = mm2.compile_program(action[3])
+    base = OPEN if adopted else []
+    require(program[:len(base)] == base, "worker changed the selected program")
+    next_review, _ = issue("agent", ["Propose", parent, goal, program[len(base):]])
+    require(next_review["kind"] in ("Revise", "Reviewed") and next_review["state"][:2] == after[:2],
+            "next lesson could not start")
+    grants = {k: counts[k] for k in ("Started", "Authorized", "Adopted", "Kept")}
+    require(grants == dict(Started=0, Authorized=1, Adopted=int(adopted), Kept=int(not adopted)),
+            "wrong grant totals")
+    require(effects == {"AskModel": 8, "RunTool": 3 if adopted else 4}, "unexpected effect count")
+    return dict(run=run, scenario=scenario, ticket=ticket, decision=decision, winner=winner, queue=queue,
+                grants=grants, offers=dict(effects), observations=len(seen), answer=answer, next_lesson=goal)

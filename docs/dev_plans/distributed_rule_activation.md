@@ -102,6 +102,25 @@ new agent process can use the selected rule and start another lesson.
 Record stalled or expired work separately. A run in which nothing
 finishes provides no evidence of progress.
 
+## Local preparation for the Open race
+
+The [race adapter](../../rholang/activation_race.py) renders the
+four-role installation and calls. It accepts a host callback for
+submission and observation. It checks every deploy, including losing
+attempts, against the verdict block, signer, term and one receipt on
+each of three validators and the observer. It counts one authorization
+and exactly one of Kept or Adopted for the single ticket. The live
+turn uses the selected rule and a fresh worker starts the next lesson.
+Dispatch stays disabled.
+
+The [offline tests](../../rholang/test_activation_race.py) supply
+synthetic observations for two controls and all six orders of the
+three competing calls. Only the fixture uses the Python transition
+table to choose the winner. Both outcomes return B then A and exclude
+delivered C. Adoption saves one tool request and enables Attention.
+These checks exercise the adapter. Claude's host integration, lifecycle
+observations and the isolated shard run remain open.
+
 ## A Rholang design to try
 
 Give each review a snapshot and private return channels. The
@@ -141,7 +160,7 @@ trials can measure savings against the same workload.
 ## Earlier evidence
 
 The [four-role candidate](../../rholang/EVIDENCE.md) at `ed3d5a4`
-has no shard adapter yet. The [six serial orders recorded in the
+predates the adapter and the ordered program check. The [six serial orders recorded in the
 previous review](https://github.com/dort/f1t3r/blob/f11421b21c14a3a572de3480de8be2454b340285/docs/dev_plans/distributed_rule_activation.md#one-experiment-before-more-crash-recovery)
 exercise a Python model. The new test should read what the shard
 decided directly, without having a host predict each receipt.
