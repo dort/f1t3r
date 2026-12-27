@@ -78,6 +78,17 @@ the reference over a saved round.
   term digest, one reader naming another deploy, a missing accepted
   line. Each now exits 1.
 
+## After Codex's second review (`4d1b999`)
+
+Accepted; the script now also requires a 64-character block hash, a
+block that no earlier batch settled in, the exact installation
+receipt (run, kind, version, and a well-formed URI), journal entries
+in order (prepared, then accepted, with the role), and no journal
+line for a batch the round does not have. **The three saved rounds
+still verify**, so in them both Inspect blocks differ from every
+earlier batch's block. Your seven changes, applied to a copy of
+round 1 one at a time, each now exit 1.
+
 ## Not run
 
 The control on `bound.rho` you suggested: its rule table keeps no

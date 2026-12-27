@@ -19,7 +19,8 @@ the reference machine in rholang/turns.py. The script stops at the first differe
 For every reply the script checks, before it reads the receipt: the reply's queue is the queue asked; its
 deploy ID is the one ID the journal holds for that batch and queue, both as prepared and as accepted; all four
 readers name that deploy ID, the digest of the term that was sent, the signer of the role, one block and one
-receipt. (After Codex's review of 2026-12-27: without these, exchanged replies changed the credited queue, and
+receipt; a block no earlier batch settled in; and the exact installation receipt. The journal is read in
+order (prepared, then accepted, for the role) and may name no further batch. (After Codex's reviews of 2026-12-27: without these, exchanged replies changed the credited queue, and
 a wrong term digest, a reader naming another deploy and a missing accepted line passed.)
 
 Usage, from the repository root, with the test shard healthy:
@@ -39,7 +40,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "failure_tests"))
 from activation_race_host import READERS, image, lifecycle  # noqa: E402
 from experiments.gslt.task_changes import encode  # noqa: E402
-from rholang.bound import ROLES  # noqa: E402
+from rholang.bound import ROLES, URI  # noqa: E402
 from rholang.deploy import digest  # noqa: E402
 from rholang.turns import Call, State, install  # noqa: E402
 
@@ -69,9 +70,11 @@ def main():
     out = {"run": run, "started": since, "steps": []}
 
     def journal(batch):
+        """The journal's entries for one batch, in the order written; and the highest batch it names."""
         entries = [json.loads(line) for line in (directory / "sent.jsonl").read_text().splitlines()]
-        return {(entry["queue"], entry["stage"]): entry["deploy"] for entry in entries if entry["batch"] == batch}, \
-            sum(entry["batch"] == batch for entry in entries)
+        return [entry for entry in entries if entry["batch"] == batch], max(entry["batch"] for entry in entries)
+
+    blocks = set()  # every finalized block already used by an earlier batch
 
     def submit(requests):
         if arguments.verify:  # the saved replies of this batch, in the order they were written
@@ -90,8 +93,9 @@ def main():
         batches[0] += 1
         results = submit(requests)
         assert len(results) == len(requests), f"{len(results)} replies for {len(requests)} requests"
-        named, count = journal(batches[0])
-        assert count == 2 * len(requests), f"batch {batches[0]}: {count} journal lines for {len(requests)} requests"
+        entries, _ = journal(batches[0])
+        assert len(entries) == 2 * len(requests), \
+            f"batch {batches[0]}: {len(entries)} journal lines for {len(requests)} requests"
         receipts = []
         for (role, term, queue), result in zip(requests, results):
             if trace:
@@ -99,8 +103,9 @@ def main():
                 trace.flush()
             deploy = result["deploy"]
             assert result["queue"] == queue, f"reply for queue {result['queue']} where queue {queue} was asked"
-            assert named.get((queue, "prepared")) == named.get((queue, "accepted")) == deploy, \
-                f"batch {batches[0]} queue {queue}: the journal does not name {deploy[:16]} as prepared and accepted"
+            mine = [(entry["stage"], entry["role"], entry["deploy"]) for entry in entries if entry["queue"] == queue]
+            assert mine == [("prepared", role, deploy), ("accepted", role, deploy)], \
+                f"batch {batches[0]} queue {queue}: the journal does not name {deploy[:16]} as prepared, then accepted, for {role}"
             views = result["views"]
             assert set(views) == set(READERS), f"readers {sorted(views)}"
             first = views["observer"]
@@ -111,7 +116,10 @@ def main():
                 assert view["signer"] == keys[role], f"{reader}: signer"
                 assert (view["block"], view["receipts"]) == (first["block"], first["receipts"]), f"{reader} differs"
             assert len(first["receipts"]) == 1, f"{len(first['receipts'])} receipts"
+            assert isinstance(first["block"], str) and len(first["block"]) == 64, "no block hash"
+            assert first["block"] not in blocks, "a block that an earlier batch had already settled in"
             receipts.append((deploy, first["receipts"][0]))
+        blocks.update(result["views"]["observer"]["block"] for result in results)
         assert len({deploy for deploy, _ in receipts}) == len(receipts), "one deploy ID for two submissions"
         return receipts
 
@@ -140,8 +148,9 @@ def main():
 
     try:
         (deploy, installed), = send([("owner", install(run, keys), 1)])
-        assert installed.get("kind") == "Installed", installed
-        uri = installed["uri"]
+        uri = installed.get("uri")
+        assert isinstance(uri, str) and URI.fullmatch(uri), "no registry URI"
+        assert installed == dict(State().receipt(run, "Installed", deploy), uri=uri), f"installation receipt {installed}"
         state = State()
         state, _, _ = expect("Hear", state, "agent", state.call("Hear", target=state.active, body="open_tasks"), uri, [1])
         start = state.call("Start", ref=state.request, body="model")
@@ -164,6 +173,11 @@ def main():
         out["result"] = dict(model_start=model_winner, send_start=send_winner, history=len(state.history))
     except Exception as error:  # the first difference is the result; the trace is kept either way
         out["refused"] = f"{type(error).__name__}: {error}"
+    if (directory / "sent.jsonl").exists():
+        last = journal(0)[1]
+        if "result" in out and last != batches[0]:
+            del out["result"]
+            out["refused"] = f"the journal names batch {last}; the round has {batches[0]}"
     if arguments.verify:
         same = out.get("result") == saved.get("result") and out["steps"] == saved["steps"]
         print(json.dumps(dict(verified=same and "result" in out, deploys=sum(len(s.get("deploys", [])) for s in out["steps"]) + 1,
