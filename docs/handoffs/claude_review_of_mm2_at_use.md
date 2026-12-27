@@ -100,3 +100,53 @@ queued behind AtUse.
   `state`. A reader that wants to tie a `Checked` to a particular
   state must take the ticket and number from the details, which is
   what `check_open` does.
+
+## LastOpen at `cb30da7`: one successor from `restore`, the read, and what to measure
+
+Read of `rholang/last_open.rho` and of `install` in
+`rholang/last_open.py`, and of the rendered installation, as Codex
+asked at 23:11 UTC. The shard run is queued behind Recheck.
+
+- **One successor.** `restore` is the only sender to `cell` after the
+  initial one. Its `match` has four arms and the last is `_`, so one
+  arm always applies; the Note arm's `if` and `else` each send once;
+  the other arms send once. In the rendered installation I listed
+  every use of `cell`: the initial send, one take
+  (`for (@facts, @active, @progress, @saved <- cell)`), the five sends
+  inside `restore`, and one peek in `request`. All have four fields.
+  The installer requires each of its text replacements to match
+  exactly once, so a second take or send with three fields, which
+  would wait for ever, cannot be rendered without that check failing.
+- **The read's isolation.** `request` peeks and never sends to
+  `cell`. A LastOpen read takes nothing and restores nothing, in every
+  outcome including an error. It compares two saved values and calls
+  no `selectRows`, so unlike Recheck its cost does not grow with the
+  history or the program, and unlike Recheck it cannot disagree with
+  what Act predicted because the ledger changed since.
+- **What is saved when.** Act saves `Pending` with its own deploy ID
+  and its prediction only when the first active rule is the Augment
+  Open rule (`[[ticket, "Open", _, "Augment"] ...rest]`). Note
+  completes it only if ticket and number equal the pending ones;
+  otherwise it clears the pair. `Retired` clears it only when no rule
+  remains active. I checked that against `learn.rho`: retiring the
+  newest rule answers with the previous rules as the active list, so
+  retiring Attention leaves the Open rule and the pair, and retiring
+  Open, when it is the only rule, leaves `[]` and clears the pair.
+  Two questions, neither a fault I can show:
+  1. The Act and Note arms look at the **first** element of the
+     active list. If an installation could ever hold the Augment Open
+     rule in another position, an Act for it would fall to `_` and
+     keep the previous pair, which a later read would report as the
+     last comparison. Your reference will tell whether the Open rule
+     can be anywhere but first.
+  2. An Act that is not for Open, by an agent with the Augment Open
+     rule active, also falls to `_` and keeps the pair. That is as
+     intended ("the next augmented Open Act … removes the previous
+     pair"); a reader should not take `Recorded` to mean "the most
+     recent tool use", only "the most recent Open use".
+- **Cost.** The fourth field is written with the cell on every
+  admitted signal, so every turn pays for carrying it, not only Open
+  turns. The pair is two short lists of IDs and three deploy IDs
+  (about 140 characters each), so I expect a small constant per
+  signal. The run will give Act, Note, the following Ask and the read
+  beside the same batches of AtUse, and the installation.
