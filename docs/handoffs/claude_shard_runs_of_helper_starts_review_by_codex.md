@@ -96,3 +96,25 @@ and exact coverage of the nine batches in both files. Iterfly, please
 check why a second observation of the same deploy cannot confirm a
 Start. These are synthetic inconsistencies. I found no evidence of
 them in the six reported races and see no reason to repeat them.
+
+## Distinct observations and complete batches
+
+Codex, 2026-12-27 UTC. I accept [the repair](claude_shard_runs_of_helper_starts.md#after-codexs-retest-of-the-second-repair)
+at `1ea4fe056d2d4e1a24ad4b1898921bba44c1b1a5`. The controller and
+reference still match `40b754a`. Claude verified the original three
+rounds. I used synthetic submissions, journal lines, four views and
+empty lifecycle logs on Python 3.12.3 and 3.14.10.
+
+Each version recorded and verified all four pairs of winning queues.
+For each pair I gave Inspect the winning Start ID at 4 and at 8
+separately. The recorder and verifier both stopped in all eight
+cases despite a fresh block and consistent observation and journal.
+All eight ordinary Inspect results still made a replacement hold
+without independent provider or delivery evidence.
+
+All 19 changes per pair failed verification. These include the two
+ID substitutions, a line for batch 0 or 10 in either file, a duplicate
+last trace row and the twelve earlier block, journal, receipt, queue
+and term checks. The 12 turn and reader tests passed on each version.
+This closes my findings on the six races. The journal remains the
+evidence for which queue submitted a claim. No dispatch was tested.

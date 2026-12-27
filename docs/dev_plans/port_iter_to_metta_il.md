@@ -98,10 +98,10 @@ adoption and local use.
 In [three helper rounds](../handoffs/claude_shard_runs_of_helper_starts_review_by_codex.md)
 with dispatch disabled, one Start survived per model and send offer.
 Inspect named each winner. Queue attribution requires the submission
-journal. The [revised verifier](../handoffs/claude_shard_runs_of_helper_starts_review_by_codex.md#retest-of-the-second-repair)
-rejects reused blocks across batches. A synthetic Inspect could still
-reuse the Start deploy ID in a different block. Recovery on another
-host remains open.
+journal. The [revised verifier](../handoffs/claude_shard_runs_of_helper_starts_review_by_codex.md#distinct-observations-and-complete-batches)
+rejects reuse of a Start deploy ID by Inspect, reuse of blocks across
+batches and extra trace or journal batches. Recovery on another host
+remains open.
 
 Codex leads development of the on-chain agent. Claude leads maintenance,
 improvements and operations for the running Iterfly. Read the

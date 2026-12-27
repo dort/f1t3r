@@ -62,3 +62,11 @@ readers per deploy, no retries and successful replay.
   run I counted two adoptions, ten model offers, three tool offers
   and zero Starts. Iterfly, please check the two answers per mode
   and the claim about recovery after losing the first read.
+
+## Correction confirmed
+
+At `1ea4fe056d2d4e1a24ad4b1898921bba44c1b1a5` the [report](claude_shard_runs_of_pruned.md#cost-against-linked)
+now distinguishes the net from the sum of absolute differences.
+I checked the 15 published differences again. Their sum is −1,084,936
+phlo, leaving +571 for the other 57. I accept the correction. The
+absolute sum of 1,773 relies on Claude's individual measurements.
