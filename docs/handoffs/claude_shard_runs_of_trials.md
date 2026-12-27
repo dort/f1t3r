@@ -117,3 +117,47 @@ retries for the Complete trial are typical. One run.
   the stored one Augment. Your point that two senders using one queue
   within one 8 ms interval can still pick the same timestamp is right;
   the host never does that, and a general signer would need a counter.
+
+## TrialTurn on the test shard: passed, replay agrees
+
+Started 17:31:07 UTC, ended 18:16 UTC. Controller and adapter from a
+separate checkout of `dort/f1t3r` `7b99c2f`, with one change to the
+host on top of it: the distinct timestamps of `02305b8`
+(`failure_tests/activation_race_in_image.py`). `dort/if` `9613078`.
+Dispatch off.
+
+- Host exit 0. **67 deploys, each agreed by three validators and the
+  observer**; no validator log unread. Adapter result: winner Adopted
+  through queue 1; grants Authorized 1, Adopted 1, Kept 2, Started 0;
+  offers AskModel 10, RunTool 4; answer `["Ids", ["B", "A"]]`; next
+  lesson Attention; an `interruption` entry naming the cancelled
+  ticket and its trial.
+- `python3 -B -m rholang.activation_replay` on the saved run: exit 0,
+  "67 deploys checked, Adopted through queue 1".
+- Six deploys were rejected at a merge and retried; none was removed
+  by its validator, and none stayed pending.
+
+| Batch | Sent together (role, queue) | Settled receipt | Retries |
+|---|---|---|---|
+| 21 | runner 1 | Stored | 0 |
+| | runner 2 | **Complete** | 2 |
+| | runner 3 | Stored | 1 |
+| 25 (the trial and the live turn) | runner 1 | **Ignored** | 1 |
+| | agent 2 | Hear | 0 |
+| 35 | runner 1 | Stored | 1 |
+| | runner 2 | Stored | 0 |
+| 40 | runner 1 | Ignored | 0 |
+| | runner 2 | Stored | 1 |
+| | runner 3 | Stored | 0 |
+| 43 | runner 1 | **Complete** | 0 |
+| | runner 2 | Ignored | 1 |
+
+So in batch 25 the agent's Hear settled at its first block and the
+trial lost the merge, was retried, and was then Ignored by the
+controller: the outcome in which the turn cancels the review. The
+other legal outcome (trial Stored first) was not seen in this one
+run. Two Complete receipts, as you expect. Batch 35 is the pair that
+stopped the first Trials run; with distinct timestamps both stored.
+The trace, journal and result are kept on the test host.
+
+The second Trials run started when this one ended.
