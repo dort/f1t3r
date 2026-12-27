@@ -2,7 +2,7 @@
 from pathlib import Path
 from textwrap import indent
 
-from . import activation_race as race, compare_worker, evidence, gslt, learn_probe
+from . import activation_race as race, compare_worker, evidence, gslt, last_open, learn_probe
 from . import recover_probe, search, trial_collection
 from .probe import require
 
@@ -17,7 +17,7 @@ def install(run, keys, *, recheck=False):
     return source.replace(dispatch, "for (@actor <- role) {\n" + body + "                }")
 
 
-def exercise(run, issue, expect, inspect, ledger, seed, *, recheck=False):
+def exercise(run, expect, inspect, ledger, seed, *, scenario):
     """Use the usual review gates. Change only the service between Act and Result."""
     reviewed, ticket = expect("agent", ["Propose", "genesis", "Open", race.OPEN], "Reviewed")
     pending = [ticket, "Open", race.OPEN]
@@ -34,8 +34,13 @@ def exercise(run, issue, expect, inspect, ledger, seed, *, recheck=False):
     require(adopted["state"] == [facts, active, progress], "wrong augmented rule")
     trial_collection.require_empty(expect, "trial record survived Augment")
 
+    recheck = scenario == "Recheck"
+    retain = scenario == "LastOpen"
     comparisons = []
     previous_result = None
+    recorded = None
+    if retain:
+        last_open.read(run, expect)  # no prediction yet
 
     def refuse(actor, signal):
         reply, _ = expect(actor, signal, "Ignored")
@@ -70,9 +75,10 @@ def exercise(run, issue, expect, inspect, ledger, seed, *, recheck=False):
     ):
         verdict = "Equal" if answer == race.OPEN_ANSWER else "Different"
         expected = [race.OPEN_ANSWER, answer, verdict]
+        act = None
 
         def step(actor, signal):
-            nonlocal facts, progress, previous_result
+            nonlocal facts, progress, previous_result, act, recorded
             kind, after, effect, details = gslt.reduce(actor, facts, signal)
             if kind == "Note":
                 require(signal == ["Result", facts[4][1], "Open", answer], "unexpected service result")
@@ -81,13 +87,17 @@ def exercise(run, issue, expect, inspect, ledger, seed, *, recheck=False):
                 if label == "delivery":
                     refuse("agent", signal)
                     refuse("helper", previous_result)
+                if retain and label != "unchanged":
+                    last_open.read(run, expect)  # this Act displaced the previous record
             reply, deploy = expect(actor, signal, kind)
             if kind == "Act":
                 # Only Did ledger entries inform this prediction. The earlier
                 # Did Open answer must not become a new ledger observation.
                 details = race.OPEN_ANSWER
+                act = deploy
             elif kind == "Note":
-                details = [] if recheck else [ticket, signal[1], deploy, *expected]
+                if scenario == "AtUse":
+                    details = [ticket, signal[1], deploy, *expected]
                 progress = []
             require(reply["state"] == [after, active, progress] and reply["effect"] == effect
                     and reply["details"] == details, f"wrong {kind} during {label}")
@@ -97,8 +107,16 @@ def exercise(run, issue, expect, inspect, ledger, seed, *, recheck=False):
             elif kind == "Note":
                 if label == "delivery":
                     refuse("helper", signal)
-                comparisons.append(read_after_note(label, signal[1], expected) if recheck else details)
+                if retain:
+                    recorded = [ticket, signal[1], act, deploy, *expected]
+                else:
+                    comparisons.append(read_after_note(label, signal[1], expected) if recheck else details)
                 previous_result = signal
+            elif retain and kind == "Hear" and label == "delivery":
+                # Recover the second result only after the next input.
+                comparisons.append(last_open.read(run, expect, recorded))
+            elif retain and kind == "Ask" and label == "unchanged" and recorded:
+                comparisons.append(last_open.read(run, expect, recorded))
             elif recheck and kind == "Ask" and label == "delivery" and effect[2][1][:2] == ["Did", "Open"]:
                 # Step advances the counter even though the newest entry is still Did Open.
                 check_open("agent", ticket, previous_result[1])
@@ -108,6 +126,12 @@ def exercise(run, issue, expect, inspect, ledger, seed, *, recheck=False):
         require(outcome["invoked"] and outcome["result"] == answer, "Augment lost the service answer")
         view, _ = inspect()
         require(view["state"] == state and progress == [], "turn lost after Pause")
+
+    if retain:
+        last_open.read(run, expect, role="helper")
+        last_open.read(run, expect, recorded)  # discard this observation
+        comparisons.append(last_open.read(run, expect, recorded))
+        require(len(comparisons) == 3, "missing retained comparison")
 
     # A new worker can propose a lesson. Its draft grants no authority.
     require(recover_probe.disposable(view)[:3] == ["Propose", ticket, "Attention"],

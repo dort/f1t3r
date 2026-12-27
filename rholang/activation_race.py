@@ -13,7 +13,7 @@ from .probe import require
 READERS = ("validator1", "validator2", "validator3", "observer")
 DRAFT_SCENARIOS = ("Search", "Linked", "Pruned")
 TRIAL_SCENARIOS = ("Trials", "TrialTurn", "TrialCheck")
-USE_SCENARIOS = ("AtUse", "Recheck")
+USE_SCENARIOS = ("AtUse", "Recheck", "LastOpen")
 SCENARIOS = ("Keep", "Activate", "Race", *TRIAL_SCENARIOS, *DRAFT_SCENARIOS, *USE_SCENARIOS)
 OPEN = [["Open", [["Status", "Active"]]], ["Open", [["Status", "Waiting"]]]]
 ROWS = [["A", "Active", "Now"], ["B", "Waiting", "Later"], ["C", "Delivered", "Now"]]
@@ -121,7 +121,11 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
     linked = scenario in ("Linked", "Pruned")
     if scenario in USE_SCENARIOS:
         from . import at_use
-        installation = at_use.install(run, keys, recheck=scenario == "Recheck")
+        if scenario == "LastOpen":
+            from . import last_open
+            installation = last_open.install(run, keys)
+        else:
+            installation = at_use.install(run, keys, recheck=scenario == "Recheck")
     elif collecting or drafting:
         from . import trial_collection
         installation = trial_collection.install(run, keys, search=drafting, linked=linked,
@@ -190,7 +194,7 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
     for row in ROWS:
         seed, _ = checked_turn(issue, ledger, row, row[0], seed)
     if scenario in USE_SCENARIOS:
-        observations = at_use.exercise(run, issue, expect, inspect, ledger, seed, recheck=scenario == "Recheck")
+        observations = at_use.exercise(run, expect, inspect, ledger, seed, scenario=scenario)
         grants = {k: counts[k] for k in ("Started", "Authorized", "Adopted", "Kept")}
         require(grants == dict(Started=0, Authorized=1, Adopted=1, Kept=0)
                 and counts["Complete"] == 1, "wrong Augment grants or completions")

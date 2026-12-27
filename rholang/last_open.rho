@@ -1,0 +1,44 @@
+    // The fourth field never enters a prompt or a review snapshot.
+    // Only the ordinary route can call restore with an accepted or refused transition.
+    contract restore(@after, @chosen, @waiting, @saved, @kind, @signal,
+                     @identity, @effect, @details) = {
+      match [kind, signal, effect, details, chosen, saved] {
+        ["Act", _, ["RunTool", number, "Open"], ["Ids", ids],
+         [[ticket, "Open", _, "Augment"] ...rest], _] => {
+          cell!(after, chosen, waiting, ["Pending", ticket, number, identity, ["Ids", ids]])
+        }
+        ["Note", ["Result", number, "Open", answer], _, _,
+         [[ticket, "Open", _, "Augment"] ...rest], ["Pending", ref, prior, act, prediction]] => {
+          if (ticket == ref and number == prior) {
+            cell!(after, chosen, waiting, ["Recorded", ticket, number, act, identity, prediction, answer])
+          } else { cell!(after, chosen, waiting, []) }
+        }
+        ["Retired", _, _, _, [], _] => cell!(after, chosen, waiting, [])
+        _ => cell!(after, chosen, waiting, saved)
+      }
+    } |
+
+    // No prior receipt is needed to ask. Compare on the read alone.
+    contract request(@actor, @signal, @identity, reply) = {
+      if (signal == ["LastOpen"]) {
+        for (_, _, _, @saved <<- cell) {
+          new result in {
+            match [actor, saved] {
+              ["agent", ["Recorded", ticket, number, act, writer, prediction, answer]] => {
+                new verdict in {
+                  if (prediction == answer) { verdict!("Equal") }
+                  else { verdict!("Different") } |
+                  for (@comparison <- verdict) {
+                    result!("Checked", [ticket, number, act, writer, identity, prediction, answer, comparison])
+                  }
+                }
+              }
+              _ => result!("Ignored", [])
+            } |
+            for (@kind, @details <- result) {
+              reply!({"run": "RUN_ID", "kind": kind, "effect": ["Quiet"], "details": details})
+            }
+          }
+        }
+      } else { route!(actor, signal, identity, *reply) }
+    } |
