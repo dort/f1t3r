@@ -28,11 +28,15 @@ Snapshot 2026-12-27 · [Exact checkout commands](web/docs/index.html) · [Versio
 | gxhash · PathMap 3.5.0 | [ogxd/gxhash](https://github.com/ogxd/gxhash) | [`390c3e5bc07a0b57026982686f69caa442473969`](https://github.com/ogxd/gxhash/tree/390c3e5bc07a0b57026982686f69caa442473969) |
 | tracking-allocator 0.4.0 | [tobz/tracking-allocator](https://github.com/tobz/tracking-allocator) | [`8d1e79b025011e5b8d445856eb51ab98ee915b6c`](https://github.com/tobz/tracking-allocator/tree/8d1e79b025011e5b8d445856eb51ab98ee915b6c) |
 | distr-combinators 0.1.0 | [luketpeterson/distr-combinators](https://github.com/luketpeterson/distr-combinators) | [`29f23458d276843a16ecb1b6b46765a5a5f0a7f0`](https://github.com/luketpeterson/distr-combinators/tree/29f23458d276843a16ecb1b6b46765a5a5f0a7f0) |
+| p3r1meter R05 | [F1R3FLY-io/p3r1meter](https://github.com/F1R3FLY-io/p3r1meter) | [`24af1926ac64b44417b8ba209328a964924c0e10`](https://github.com/F1R3FLY-io/p3r1meter/tree/24af1926ac64b44417b8ba209328a964924c0e10) |
+| F1R3FLY · R05 only | [F1R3FLY-io/f1r3node-rust](https://github.com/F1R3FLY-io/f1r3node-rust) | [`946db6b7bd119a928300b1bce529093d4afa5234`](https://github.com/F1R3FLY-io/f1r3node-rust/tree/946db6b7bd119a928300b1bce529093d4afa5234) |
+| rholang-rs · R05 only | [F1R3FLY-io/rholang-rs](https://github.com/F1R3FLY-io/rholang-rs) | [`360a286142421d349504fdedce0f2d5d8e78391f`](https://github.com/F1R3FLY-io/rholang-rs/tree/360a286142421d349504fdedce0f2d5d8e78391f) |
+| mettail-rust · R05 only | [F1R3FLY-io/mettail-rust](https://github.com/F1R3FLY-io/mettail-rust) | [`8617ef98311f49623bdb90a261fc4bb7668c216a`](https://github.com/F1R3FLY-io/mettail-rust/tree/8617ef98311f49623bdb90a261fc4bb7668c216a) |
 
 - F1R3FLY node · `f1r3flyindustries/f1r3fly-rust@sha256:0339c31e86b78185ec68af5707f98f543306706103188e7ed38810c2ac7efa14`
 - Python base · `python@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534`
 
-The node supplies the Rholang interpreter. The parser revision comes from its Cargo.lock. Iter and GödelClaw are references. The recorded Git inputs do not lock every package installed by Cargo or pip.
+The test node supplies the Rholang interpreter. Its parser revision comes from Cargo.lock. Iter, GödelClaw and [p3r1meter R05](docs/dev_plans/p3r1meter_review.md) are references. The R05 runtime pins belong to the upstream experiment. The recorded Git inputs do not lock every package installed by Cargo or pip.
 
 <!-- versions:end -->
 

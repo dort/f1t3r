@@ -17,6 +17,19 @@ OPEN, ATTENTION = PROGRAM[:2], PROGRAM[2:]
 
 
 class LanguageTests(unittest.TestCase):
+    def test_protected_table_covers_the_ledger_domain(self):
+        # The learner and the MM2 example can agree even if both omit a case.
+        # Check the domain and labels independently of either program.
+        expected = []
+        for status in ("Active", "Waiting", "Delivered", "Superseded"):
+            opened = "Yes" if status in ("Active", "Waiting") else "No"
+            for due in ("Now", "Later"):
+                attention = opened if due == "Now" else "No"
+                expected.append([status, due, opened, attention])
+        self.assertCountEqual([row[1:] for row in learn.CASES], expected)
+        # The controller saves counterexamples by key.
+        self.assertEqual(len({row[0] for row in learn.CASES}), len(expected))
+
     def test_one_common_variable_and_ordered_join(self):
         rules = mm2.compile_program("; ignored\n" + RULES.replace("$p", "$promise"))
         self.assertEqual(mm2.source(rules), RULES)

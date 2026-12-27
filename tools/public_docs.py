@@ -32,7 +32,8 @@ def validate():
         if not re.fullmatch(r"[a-z0-9][a-z0-9./_-]*@sha256:[0-9a-f]{64}", image["reference"]):
             raise ValueError(f"expected an immutable image reference for {image['name']}")
     shard = (ROOT / "test_shard/up.sh").read_text().splitlines()
-    node = next(x for x in DATA["source"] if x["repo"] == "F1R3FLY-io/f1r3node-rust")
+    node = next(x for x in DATA["source"] if x["repo"] == "F1R3FLY-io/f1r3node-rust"
+                and fields(x)[3] == "f1r3node-rust")
     if "UPSTREAM_COMMIT=" + node["commit"] not in shard or not any(
             "export F1R3FLY_RUST_IMAGE=" + i["reference"] in shard for i in DATA["image"]):
         raise ValueError("test_shard/up.sh and the published node snapshot disagree")
@@ -58,7 +59,7 @@ def markdown():
     for image in DATA["image"]:
         yield f"- {image['name']} · `{image['reference']}`"
     yield ""
-    yield "The node supplies the Rholang interpreter. The parser revision comes from its Cargo.lock. Iter and GödelClaw are references. The recorded Git inputs do not lock every package installed by Cargo or pip."
+    yield "The test node supplies the Rholang interpreter. Its parser revision comes from Cargo.lock. Iter, GödelClaw and [p3r1meter R05](docs/dev_plans/p3r1meter_review.md) are references. The R05 runtime pins belong to the upstream experiment. The recorded Git inputs do not lock every package installed by Cargo or pip."
 
 
 def snapshot():

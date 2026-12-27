@@ -18,6 +18,11 @@ change outside the agent’s history passes the first two checks and
 fails the conversation comparison. Keep the external service
 authoritative until the agent can establish that its history is current.
 
+**2026-12-27 UTC.** The [p3r1meter review](p3r1meter_review.md)
+applies the idea of checking a derivation to our MM2 example. It gives
+an argument for all finite histories in the supported row domain and
+a MORK comparison that fails to distinguish two drafts if one row is lost.
+
 **Recommendation. Make iter name the behaviour it intends to change and
 make a separate checker look for the smallest example of anything else
 changing.** Start with a small model of the actions that can cost money,

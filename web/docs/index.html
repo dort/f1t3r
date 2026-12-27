@@ -25,8 +25,8 @@
   <div class="intro">
     <p class="label">Project documentation</p>
     <h1>Source revisions</h1>
-    <p>Each commit opens the exact source used in the
-      <a href="humans/index.html">f1t3r experiments</a>. Expand a row for
+    <p>These are the sources for our <a href="humans/index.html">f1t3r experiments</a>
+      and the projects we studied. Expand a row for
       checkout commands or download <a href="versions.json">all revisions as JSON</a>.</p>
   </div>
   <div class="catalog">
@@ -162,6 +162,46 @@ git -C tracking-allocator checkout --detach 8d1e79b025011e5b8d445856eb51ab98ee91
 git -C distr-combinators checkout --detach 29f23458d276843a16ecb1b6b46765a5a5f0a7f0</code></pre>
 </details></div></li>
 </ul></section>
+<section class="group">
+<h2>Research reference · p3r1meter</h2>
+<ul class="versions">
+<li id="p3r1meter">
+<div><h3>p3r1meter R05</h3><a class="repo" href="https://github.com/F1R3FLY-io/p3r1meter">F1R3FLY-io/p3r1meter</a></div>
+<p>Consolidated source review of a bounded GSLT proof check. We ran the 96 offline controls. The three revisions below are the authors’ reported runtime inputs.</p>
+<div class="checkout">
+<a class="sha" href="https://github.com/F1R3FLY-io/p3r1meter/tree/24af1926ac64b44417b8ba209328a964924c0e10"><code>24af1926ac64b44417b8ba209328a964924c0e10</code></a>
+<details><summary>Checkout commands<span class="sr"> for p3r1meter R05</span></summary>
+<pre><code>git clone --no-checkout https://github.com/F1R3FLY-io/p3r1meter.git p3r1meter &amp;&amp;
+git -C p3r1meter checkout --detach 24af1926ac64b44417b8ba209328a964924c0e10</code></pre>
+</details></div></li>
+<li id="p3-f1r3node-rust">
+<div><h3>F1R3FLY · R05 only</h3><a class="repo" href="https://github.com/F1R3FLY-io/f1r3node-rust">F1R3FLY-io/f1r3node-rust</a></div>
+<p>R05 uses Rust 1.97.0 with the f1r3lang-ddl feature for in-memory play and replay. Our test shard stays on the node listed under Agent and shard.</p>
+<div class="checkout">
+<a class="sha" href="https://github.com/F1R3FLY-io/f1r3node-rust/tree/946db6b7bd119a928300b1bce529093d4afa5234"><code>946db6b7bd119a928300b1bce529093d4afa5234</code></a>
+<details><summary>Checkout commands<span class="sr"> for F1R3FLY · R05 only</span></summary>
+<pre><code>git clone --no-checkout https://github.com/F1R3FLY-io/f1r3node-rust.git p3-f1r3node-rust &amp;&amp;
+git -C p3-f1r3node-rust checkout --detach 946db6b7bd119a928300b1bce529093d4afa5234</code></pre>
+</details></div></li>
+<li id="p3-rholang-rs">
+<div><h3>rholang-rs · R05 only</h3><a class="repo" href="https://github.com/F1R3FLY-io/rholang-rs">F1R3FLY-io/rholang-rs</a></div>
+<p>Rholang dependency recorded in p3r1meter’s runtime.json.</p>
+<div class="checkout">
+<a class="sha" href="https://github.com/F1R3FLY-io/rholang-rs/tree/360a286142421d349504fdedce0f2d5d8e78391f"><code>360a286142421d349504fdedce0f2d5d8e78391f</code></a>
+<details><summary>Checkout commands<span class="sr"> for rholang-rs · R05 only</span></summary>
+<pre><code>git clone --no-checkout https://github.com/F1R3FLY-io/rholang-rs.git p3-rholang-rs &amp;&amp;
+git -C p3-rholang-rs checkout --detach 360a286142421d349504fdedce0f2d5d8e78391f</code></pre>
+</details></div></li>
+<li id="mettail-rust">
+<div><h3>mettail-rust · R05 only</h3><a class="repo" href="https://github.com/F1R3FLY-io/mettail-rust">F1R3FLY-io/mettail-rust</a></div>
+<p>Theory dependency recorded in p3r1meter’s theories/runtime-pins.json.</p>
+<div class="checkout">
+<a class="sha" href="https://github.com/F1R3FLY-io/mettail-rust/tree/8617ef98311f49623bdb90a261fc4bb7668c216a"><code>8617ef98311f49623bdb90a261fc4bb7668c216a</code></a>
+<details><summary>Checkout commands<span class="sr"> for mettail-rust · R05 only</span></summary>
+<pre><code>git clone --no-checkout https://github.com/F1R3FLY-io/mettail-rust.git mettail-rust &amp;&amp;
+git -C mettail-rust checkout --detach 8617ef98311f49623bdb90a261fc4bb7668c216a</code></pre>
+</details></div></li>
+</ul></section>
 <section class="group" id="images">
 <h2>Container images</h2>
 <ul class="images">
@@ -179,8 +219,9 @@ git -C distr-combinators checkout --detach 29f23458d276843a16ecb1b6b46765a5a5f0a
       for a fresh clone at that exact revision. Run each pair from the same
       empty parent directory to keep these checkouts separate from existing work.</p>
     <p>The <a href="https://f1r3lang.ai/language.html">f1r3lang guide</a> describes the language.
-      The <a href="https://f1r3fly.io/">F1R3FLY</a> node and its parser above identify
-      the implementation used here. The node’s Rust toolchain is
+      The <a href="#f1r3node-rust">test node</a> and <a href="#rholang-rs">parser</a>
+      identify the <a href="https://f1r3fly.io/">F1R3FLY</a> implementation
+      used on our shard. The test node’s Rust toolchain is
       <code>nightly-2026-02-09</code>.</p>
     <p>MORK uses the adjacent PathMap checkout. The Git inputs above
       identify the comparison build, but MORK does not ship a Cargo.lock at

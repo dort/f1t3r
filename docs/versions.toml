@@ -102,6 +102,37 @@ version = "0.1.0"
 group = "MORK build inputs"
 role = "Cargo resolves this for MORK’s unification tests when creating the workspace lockfile. The MM2 comparison binary does not compile it."
 
+[[source]]
+name = "p3r1meter"
+repo = "F1R3FLY-io/p3r1meter"
+commit = "24af1926ac64b44417b8ba209328a964924c0e10"
+version = "R05"
+group = "Research reference · p3r1meter"
+role = "Consolidated source review of a bounded GSLT proof check. We ran the 96 offline controls. The three revisions below are the authors’ reported runtime inputs."
+
+[[source]]
+name = "F1R3FLY · R05 only"
+repo = "F1R3FLY-io/f1r3node-rust"
+directory = "p3-f1r3node-rust"
+commit = "946db6b7bd119a928300b1bce529093d4afa5234"
+group = "Research reference · p3r1meter"
+role = "R05 uses Rust 1.97.0 with the f1r3lang-ddl feature for in-memory play and replay. Our test shard stays on the node listed under Agent and shard."
+
+[[source]]
+name = "rholang-rs · R05 only"
+repo = "F1R3FLY-io/rholang-rs"
+directory = "p3-rholang-rs"
+commit = "360a286142421d349504fdedce0f2d5d8e78391f"
+group = "Research reference · p3r1meter"
+role = "Rholang dependency recorded in p3r1meter’s runtime.json."
+
+[[source]]
+name = "mettail-rust · R05 only"
+repo = "F1R3FLY-io/mettail-rust"
+commit = "8617ef98311f49623bdb90a261fc4bb7668c216a"
+group = "Research reference · p3r1meter"
+role = "Theory dependency recorded in p3r1meter’s theories/runtime-pins.json."
+
 [[image]]
 name = "F1R3FLY node"
 reference = "f1r3flyindustries/f1r3fly-rust@sha256:0339c31e86b78185ec68af5707f98f543306706103188e7ed38810c2ac7efa14"
