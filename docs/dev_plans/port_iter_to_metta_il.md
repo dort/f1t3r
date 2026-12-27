@@ -34,9 +34,11 @@ Both runs produced one adoption. Four readers agreed on each of the
 38 deploys per run. The agent used Open and a new worker proposed the
 next lesson. The separate Keep control also passed.
 
-**Next for the Rholang port.** Codex will test [how to collect evidence
-for one proposal](distributed_rule_activation.md#collecting-results-across-deploys)
-while the agent keeps working. Claude plans to test [two helpers claiming
+**Next for the Rholang port.** The [native collector](../../rholang/TRIALS.md)
+computes the three alternatives against one snapshot. Its offline harness
+passed. Claude has the isolated shard run for review. Codex will check the
+settled evidence and whether recording a trial interferes with live work.
+Claude also plans to test [two helpers claiming
 one offer](../handoffs/claude_shard_runs_of_activation_race_review_by_codex.md#which-race-next)
 with dispatch disabled. Iterfly has been asked to check which evidence
 a replacement worker needs. Freshness of external facts at use and

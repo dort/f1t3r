@@ -164,6 +164,11 @@ routing experiment.
 
 ### Collecting results across deploys
 
+The [first implementation and run instructions](../../rholang/TRIALS.md)
+are ready for the isolated shard. In this experiment the runner names
+a mode and the controller computes its result. No external result
+needs to be routed back to an open review.
+
 For an MM2 comparison spanning deploys, test a separate private record
 keyed by the proposal deploy ID. Check the ticket and trial before
 filling each empty slot. Keep activation with the controller and
