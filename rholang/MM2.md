@@ -62,7 +62,8 @@ On 2026-12-26, [MORK at b0de543](https://github.com/trueagi-io/MORK/tree/b0de543
 agreed on all seven drafts, including the five that failed the behavioural
 tests. The standalone output had 16 input facts, Open for a, b, c and d,
 and Attention for a and c. We built a temporary checkout with nightly Rust
-and PathMap 0.4.0 at `8332a3f` in the adjacent `../PathMap` directory
+and [PathMap 0.4.0 at `8332a3f97d0db487e4694c536e7231dfb6f5c466`](https://github.com/Adam-Vandervorst/PathMap/tree/8332a3f97d0db487e4694c536e7231dfb6f5c466)
+in the adjacent `../PathMap` directory
 using `cargo build --offline -j 2 -p mork` with cached dependencies.
 MORK is optional for the local reference and independent of the node.
 

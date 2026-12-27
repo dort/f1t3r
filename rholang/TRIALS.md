@@ -1,6 +1,7 @@
 # Collecting MM2 trials across deploys
 
-The [Rholang collector](trial_collection.rho) in `d15e172` adds a
+The [Rholang collector](trial_collection.rho) at
+[`1d3c1800b906e7cfdef089416a7976e1c64a7c78`](https://github.com/dort/f1t3r/tree/1d3c1800b906e7cfdef089416a7976e1c64a7c78) adds a
 prerequisite to the [four-role controller](EVIDENCE.md). A runner sends
 `["Trial", proposalID, mode]`. The controller has the facts and program
 that were reviewed. The only choices are Keep, Augment and Replace.
