@@ -126,6 +126,31 @@ class SearchTests(unittest.TestCase):
         self.assertEqual(report["last_complete_batch"], 47)
         self.assertEqual(report["prefix_receipts"]["Adopted"], 1)
 
+    def test_replacement_read_must_settle_in_a_new_block_before_submission(self):
+        fixture = SearchFixture()
+
+        def submit(batch):
+            results = fixture.submit(batch)
+            if fixture.batch == 48:
+                first = fixture.trace[46]["raw"]["views"]["observer"]["block"]
+                for view in results[0]["views"].values():
+                    view["block"] = first
+            return results
+
+        with self.assertRaisesRegex(ValueError, "earlier batch"):
+            race.exercise(RUN, evidence.KEYS, "Search", submit)
+        self.assertEqual(fixture.batch, 48)
+        self.assertEqual(receipt(fixture.trace[-1])["kind"], "Drafted")
+
+        fixture = SearchFixture()
+        result = fixture.run("Search")
+        for later in (48, 49):
+            trace = deepcopy(fixture.trace)
+            for view in trace[later - 1]["raw"]["views"].values():
+                view["block"] = trace[46]["raw"]["views"]["observer"]["block"]
+            with self.subTest(batch=later), self.assertRaisesRegex(ValueError, "earlier batch"):
+                fixture.replay(result, trace)
+
     def test_an_old_draft_cannot_open_review_under_an_identical_new_parent(self):
         fixture = SearchFixture()
         fixture.run("Search")

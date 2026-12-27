@@ -36,7 +36,7 @@ def observe(client, deploy, states, decode):
                 receipts=[decode(p) for p in data.par] if data is not None else [])
 
 
-def agreed(result, signer, term, run):
+def agreed(result, signer, term, run, *, earlier_blocks=()):
     """Accept exactly one receipt per deploy, even though four nodes serve it."""
     deploy, views = result["deploy"], result["views"]
     require(set(views) == set(READERS), "need all three validators and the observer")
@@ -48,6 +48,7 @@ def agreed(result, signer, term, run):
         require(len(view["receipts"]) == 1, f"{node} needs exactly one receipt")
     for node, view in views.items():
         require(view == views["observer"], f"{node} disagrees with observer on block or receipt")
+    require(views["observer"]["block"] not in earlier_blocks, "verdict block reused from an earlier batch")
     receipt, = views["observer"]["receipts"]
     require(receipt["run"] == run, "receipt from another run")
     return receipt
@@ -118,7 +119,7 @@ def exercise(run, keys, scenario, submit):
         installation = trial_collection.install(run, keys, search=drafting, linked=scenario == "Linked")
     else:
         installation = evidence.install(run, keys)
-    uri, seen = None, set()
+    uri, seen, settled_blocks = None, set(), set()
     counts, effects = Counter(), Counter()
 
     def batch(commands):
@@ -134,7 +135,7 @@ def exercise(run, keys, scenario, submit):
             require(result["queue"] == request["queue"], "wrong submission queue")
             require(deploy and deploy not in seen, "duplicate or missing deploy ID")
             seen.add(deploy)
-            receipt = agreed(result, keys[request["role"]], request["term"], run)
+            receipt = agreed(result, keys[request["role"]], request["term"], run, earlier_blocks=settled_blocks)
             kind = receipt["kind"]
             counts[kind] += 1
             if kind != "Installed":
@@ -147,6 +148,9 @@ def exercise(run, keys, scenario, submit):
                 if kind in ("Kept", "Compared", "Authorized", "Adopted", "Ignored") and "state" in receipt:
                     require(receipt["details"] == [], f"{kind} returned unexpected evidence")
             replies.append((receipt, deploy))
+        # The host waits for finality before sending the next batch. Only
+        # deployments submitted together can share the same verdict block.
+        settled_blocks.update(result["views"]["observer"]["block"] for result in results)
         return replies
 
     def issue(role, signal):

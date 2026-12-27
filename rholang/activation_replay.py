@@ -73,8 +73,9 @@ def _check_trial_batch(prefix, requests, results, queues, run, uri):
     require(sum(item.get("receipt_kind") == "Complete" for item in queues) <= 1, "duplicate completion")
 
 
-def _last_batch(requests, results, keys, run):
+def _last_batch(requests, results, keys, run, prefix):
     """Check individual observations only. No joint outcome or successor is inferred."""
+    earlier_blocks = {row["raw"]["views"]["observer"]["block"] for row in prefix}
     queues = []
     for request, raw in zip(requests, results, strict=True):
         deploy, views = raw["deploy"], raw["views"]
@@ -87,7 +88,8 @@ def _last_batch(requests, results, keys, run):
             require(all(v == dict(deploy=deploy, state=state) for v in views.values()),
                     "contradictory evidence for unsettled deploy")
         else:
-            receipt = activation_race.agreed(raw, keys[request["role"]], request["term"], run)
+            receipt = activation_race.agreed(raw, keys[request["role"]], request["term"], run,
+                                             earlier_blocks=earlier_blocks)
             item["receipt_kind"] = receipt["kind"]
         queues.append(item)
     require(any("receipt_kind" not in q for q in queues), "expected a missing verdict")
@@ -151,9 +153,10 @@ def _replay(directory, *, stopped):
             results.append(raw)
         if stopped and number == trace[-1]["batch"]:
             # Reaching this callback means every earlier batch passed the scenario checks.
-            queues = _last_batch(batch, results, keys, run)
+            prefix = trace[:-len(batch)]
+            queues = _last_batch(batch, results, keys, run, prefix)
             if outcome["scenario"] in ("Trials", "TrialTurn") and len(batch) > 1:
-                _check_trial_batch(trace[:-len(batch)], batch, results, queues, run, installation["uri"])
+                _check_trial_batch(prefix, batch, results, queues, run, installation["uri"])
             else:
                 require(all(q.get("receipt_kind") not in ("Stored", "Complete") for q in queues),
                         "unexpected trial receipt")

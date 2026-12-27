@@ -74,6 +74,13 @@ the result B then A, without offering the tool. Practice ends there.
 The subsequent Pause, Inspect and Revise must still include the
 earlier count. A matching final answer alone could hide a lost turn.
 
+The host sends each batch only after the previous batch has settled.
+Two deploys in one batch can share a verdict block. A block already
+finalized in an earlier batch cannot contain a later submission.
+The adapter and replay check this even if all four readers report
+the same block. This also applies to settled replies in a stopped
+batch. Distinct hashes alone do not establish the order of blocks.
+
 Please report the controller and host revisions, reader agreement,
 which trial completed each review, merge rejections and retries, and
 whether replay agrees. A stopped run can already have changed the

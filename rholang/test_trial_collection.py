@@ -145,6 +145,19 @@ class StoppedTrialTests(unittest.TestCase):
             self.assertEqual(report['queues'][other - 1]['receipt_kind'], kind)
             self.assertEqual(report['queues'][queue - 1]['state'], 'DEPLOY_STATE_PENDING')
 
+    def test_concurrent_deploys_can_share_a_block_but_not_one_from_the_prefix(self):
+        fixture = self.stop(number=21)
+        # Queue 1 is pending. Both settled siblings can share a verdict block.
+        for view in fixture.trace[-1]['raw']['views'].values():
+            view['block'] = fixture.trace[-2]['raw']['views']['observer']['block']
+        fixture.save(self.path, fixture.trace, scenario='Trials', refused='pending')
+        self.assertEqual(activation_replay.diagnose(self.path)['last_complete_batch'], 20)
+        for view in fixture.trace[-1]['raw']['views'].values():
+            view['block'] = fixture.trace[-4]['raw']['views']['observer']['block']
+        fixture.save(self.path, fixture.trace, scenario='Trials', refused='pending')
+        with self.assertRaisesRegex(ValueError, 'earlier batch'):
+            activation_replay.diagnose(self.path)
+
     def test_expired_trial_has_no_receipt_and_count_stays_separate(self):
         fixture = self.stop(number=21)
         for view in fixture.trace[-3]['raw']['views'].values():
