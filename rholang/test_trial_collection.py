@@ -53,7 +53,7 @@ class TrialFixture:
             self.slots = {}
         return response
 
-    def submit(self, batch):
+    def submit(self, batch, *, pending_queue=None):
         self.batch += 1
         count = len(batch)
         replies = [None] * count
@@ -65,9 +65,12 @@ class TrialFixture:
             request = batch[index]
             queue, role = request['queue'], request['role']
             deploy = f'{start+index+1:0128x}'
-            receipt = self.reply(request, deploy)
-            view = dict(state=FINAL, block=f'{start+index+1:064x}', deploy=deploy,
-                        term_sha256=digest(request['term']), signer=evidence.KEYS[role], receipts=[receipt])
+            if queue == pending_queue:
+                view = dict(state='DEPLOY_STATE_PENDING', deploy=deploy)
+            else:
+                receipt = self.reply(request, deploy)
+                view = dict(state=FINAL, block=f'{start+index+1:064x}', deploy=deploy,
+                            term_sha256=digest(request['term']), signer=evidence.KEYS[role], receipts=[receipt])
             replies[index] = dict(queue=queue, deploy=deploy,
                                   views={node: deepcopy(view) for node in race.READERS})
             for stage in ('prepared', 'accepted'):
@@ -79,15 +82,110 @@ class TrialFixture:
     def run(self, scenario='Trials'):
         return race.exercise(RUN, evidence.KEYS, scenario, self.submit)
 
+    def save(self, path, trace, **outcome):
+        outcome['lifecycle'] = {row['raw']['deploy']: {} for row in self.trace}
+        (path/'result.json').write_text(json.dumps(outcome))
+        (path/'sent.jsonl').write_text(''.join(json.dumps(row)+'\n' for row in self.journal))
+        (path/'trace.jsonl').write_text(''.join(json.dumps(row)+'\n' for row in trace))
+
     def replay(self, result, trace):
         with TemporaryDirectory() as tmp:
             path = Path(tmp)
-            lifecycle = {row['raw']['deploy']: {} for row in self.trace}
-            outcome = dict(scenario=result['scenario'], result=result, lifecycle=lifecycle)
-            (path/'result.json').write_text(json.dumps(outcome))
-            (path/'sent.jsonl').write_text(''.join(json.dumps(row)+'\n' for row in self.journal))
-            (path/'trace.jsonl').write_text(''.join(json.dumps(row)+'\n' for row in trace))
+            self.save(path, trace, scenario=result['scenario'], result=result)
             return activation_replay.verify(path)
+
+
+class StoppedTrialTests(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name)
+
+    def stop(self, scenario='Trials', number=35, queue=1):
+        fixture = TrialFixture(order=(1, 2, 0), reverse=True)
+
+        def submit(batch):
+            return fixture.submit(batch, pending_queue=queue if fixture.batch + 1 == number else None)
+
+        with self.assertRaisesRegex(ValueError, 'DEPLOY_STATE_PENDING') as failed:
+            race.exercise(RUN, evidence.KEYS, scenario, submit)
+        self.assertEqual(fixture.batch, number)
+        fixture.save(self.path, fixture.trace, scenario=scenario, refused=str(failed.exception))
+        return fixture
+
+    def test_first_shard_stop_keeps_the_other_queues_evidence(self):
+        fixture = self.stop()
+        self.assertEqual((len(fixture.trace), len(fixture.journal)), (38, 76))
+        with self.assertRaisesRegex(ValueError, 'need a completed run'):
+            activation_replay.verify(self.path)
+        report = activation_replay.diagnose(self.path)
+        self.assertEqual(report['status'], 'incomplete')
+        self.assertEqual((report['last_complete_batch'], report['checked_deploys']), (34, 36))
+        self.assertEqual(report['prefix_receipts']['Complete'], 1)
+        self.assertEqual(report['prefix_receipts']['Kept'], 1)
+        self.assertNotIn('Adopted', report['prefix_receipts'])
+        self.assertEqual(report['queues'], [dict(queue=1, state='DEPLOY_STATE_PENDING'),
+                                            dict(queue=2, state=FINAL, receipt_kind='Stored', mode='Augment')])
+        # Hypothetical later observation. The worker can name an empty slot
+        # but cannot tell whether an outstanding request will fill it.
+        receipt = dict(run=RUN, kind='Trials', effect=['Quiet'],
+                       details=['read', [fixture.state, fixture.slots]])
+        self.assertEqual(set(fixture.slots), {'Augment'})
+        self.assertEqual(trial_collection.resume(receipt, 'read', RUN),
+                         ['Trial', fixture.state[2][0], 'Keep'])
+
+    def test_partial_live_pair_does_not_prove_cancellation(self):
+        for queue, other, kind in ((1, 2, 'Hear'), (2, 1, 'Stored')):
+            self.stop('TrialTurn', 25, queue)
+            report = activation_replay.diagnose(self.path)
+            self.assertEqual(report['last_complete_batch'], 24)
+            self.assertEqual(report['queues'][other - 1]['receipt_kind'], kind)
+            self.assertEqual(report['queues'][queue - 1]['state'], 'DEPLOY_STATE_PENDING')
+
+    def test_expired_trial_has_no_receipt_and_count_stays_separate(self):
+        fixture = self.stop(number=21)
+        for view in fixture.trace[-3]['raw']['views'].values():
+            view['state'] = 'DEPLOY_STATE_EXPIRED'
+        fixture.save(self.path, fixture.trace, scenario='Trials', refused='expired')
+        report = activation_replay.diagnose(self.path)
+        self.assertEqual(report['last_complete_batch'], 20)
+        self.assertEqual(report['queues'][0], dict(queue=1, state='DEPLOY_STATE_EXPIRED'))
+        self.assertEqual([q['receipt_kind'] for q in report['queues'][1:]], ['Stored', 'Stored'])
+        self.assertNotIn('Stored', report['prefix_receipts'])
+
+    def test_diagnostic_requires_a_refusal_and_missing_verdict(self):
+        fixture = TrialFixture()
+        result = fixture.run()
+        fixture.save(self.path, fixture.trace, scenario='Trials', result=result)
+        with self.assertRaisesRegex(ValueError, 'need a refused run'):
+            activation_replay.diagnose(self.path)
+        fixture.save(self.path, fixture.trace, scenario='Trials', refused='other failure')
+        with self.assertRaisesRegex(ValueError, 'expected a missing verdict'):
+            activation_replay.diagnose(self.path)
+
+    def test_incomplete_evidence_is_still_checked(self):
+        fixture = self.stop()
+        for fault, message in [('prefix', 'wrong native trial'), ('reader', 'contradictory'),
+                               ('sibling', 'unrelated trial'), ('term', 'signed term'),
+                               ('journal', 'journal mismatch')]:
+            trace = deepcopy(fixture.trace)
+            if fault == 'prefix':
+                row = next(r for r in trace if r['batch'] == 21)
+                for view in row['raw']['views'].values():
+                    view['receipts'][0]['details'][0] = 'another'
+            elif fault == 'reader':
+                trace[-2]['raw']['views']['validator1']['state'] = 'DEPLOY_STATE_EXPIRED'
+            elif fault == 'sibling':
+                for view in trace[-1]['raw']['views'].values():
+                    view['receipts'][0]['details'][1] = 'Keep'
+            elif fault == 'term':
+                trace[-1]['raw']['views']['validator3']['term_sha256'] = 'wrong'
+            fixture.save(self.path, trace, scenario='Trials', refused='stopped')
+            if fault == 'journal':
+                journal = self.path/'sent.jsonl'
+                journal.write_text(''.join(journal.read_text().splitlines(keepends=True)[:-1]))
+            with self.subTest(fault=fault), self.assertRaisesRegex(ValueError, message):
+                activation_replay.diagnose(self.path)
 
 
 class TrialTests(unittest.TestCase):
