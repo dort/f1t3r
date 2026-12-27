@@ -82,10 +82,13 @@
       A group of computers running F1R3FLY can agree on the resulting state.
       That group is called a shard.</p>
     <p>In <a href="https://github.com/dort/f1t3r/blob/d7466374ace79a8fe0da64ab5af75e80c9558ccf/docs/handoffs/claude_shard_runs_of_activation_race.md">two test races</a>,
-      two requests to activate an approved rule arrived alongside a request
-      to keep the old behaviour. Each time, one activation took effect.
-      Three validators and an observer agreed on the outcome. The winning
-      request was different the second time.</p>
+      two validators received the same request from a worker to activate
+      an approved rule. At the same time, the owner asked a third validator
+      to keep the old behaviour. In each race
+      one activation took effect. The nodes retried the other activation
+      once and the owner’s request twice before the controller ignored both.
+      Three validators and an observer agreed on the final outcome.
+      A different validator carried the winning request the second time.</p>
     <p>All four ran on one machine. These runs leave open what happens
       during a host failure or when a validator misbehaves.</p>
     <p>Our next question is whether a new worker can pick up an unfinished

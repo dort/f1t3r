@@ -27,6 +27,7 @@ Snapshot 2026-12-27 · [Exact checkout commands](web/docs/index.html) · [Versio
 | gxhash · MORK 3.5.0 | [luketpeterson/gxhash](https://github.com/luketpeterson/gxhash) | [`55bde471dc2e395dd17eb4e7055f323c0c29c19d`](https://github.com/luketpeterson/gxhash/tree/55bde471dc2e395dd17eb4e7055f323c0c29c19d) |
 | gxhash · PathMap 3.5.0 | [ogxd/gxhash](https://github.com/ogxd/gxhash) | [`390c3e5bc07a0b57026982686f69caa442473969`](https://github.com/ogxd/gxhash/tree/390c3e5bc07a0b57026982686f69caa442473969) |
 | tracking-allocator 0.4.0 | [tobz/tracking-allocator](https://github.com/tobz/tracking-allocator) | [`8d1e79b025011e5b8d445856eb51ab98ee915b6c`](https://github.com/tobz/tracking-allocator/tree/8d1e79b025011e5b8d445856eb51ab98ee915b6c) |
+| distr-combinators 0.1.0 | [luketpeterson/distr-combinators](https://github.com/luketpeterson/distr-combinators) | [`29f23458d276843a16ecb1b6b46765a5a5f0a7f0`](https://github.com/luketpeterson/distr-combinators/tree/29f23458d276843a16ecb1b6b46765a5a5f0a7f0) |
 
 - F1R3FLY node · `f1r3flyindustries/f1r3fly-rust@sha256:0339c31e86b78185ec68af5707f98f543306706103188e7ed38810c2ac7efa14`
 - Python base · `python@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534`

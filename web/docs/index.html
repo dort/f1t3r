@@ -152,11 +152,20 @@ git -C gxhash-pathmap checkout --detach 390c3e5bc07a0b57026982686f69caa442473969
 <pre><code>git clone --no-checkout https://github.com/tobz/tracking-allocator.git tracking-allocator &amp;&amp;
 git -C tracking-allocator checkout --detach 8d1e79b025011e5b8d445856eb51ab98ee915b6c</code></pre>
 </details></div></li>
+<li id="distr-combinators">
+<div><h3>distr-combinators 0.1.0</h3><a class="repo" href="https://github.com/luketpeterson/distr-combinators">luketpeterson/distr-combinators</a></div>
+<p>Cargo resolves this for MORK’s unification tests when creating the workspace lockfile. The MM2 comparison binary does not compile it.</p>
+<div class="checkout">
+<a class="sha" href="https://github.com/luketpeterson/distr-combinators/tree/29f23458d276843a16ecb1b6b46765a5a5f0a7f0"><code>29f23458d276843a16ecb1b6b46765a5a5f0a7f0</code></a>
+<details><summary>Checkout commands<span class="sr"> for distr-combinators 0.1.0</span></summary>
+<pre><code>git clone --no-checkout https://github.com/luketpeterson/distr-combinators.git distr-combinators &amp;&amp;
+git -C distr-combinators checkout --detach 29f23458d276843a16ecb1b6b46765a5a5f0a7f0</code></pre>
+</details></div></li>
 </ul></section>
 <section class="group" id="images">
 <h2>Container images</h2>
 <ul class="images">
-<li><h3>F1R3FLY node</h3><p>Test shard and deploy queues. Recorded build 0.4.46-canary.6690-38-gb622788b9.</p>
+<li><h3>F1R3FLY node</h3><p>Recorded for the isolated test shard and its deploy queues. Build 0.4.46-canary.6690-38-gb622788b9.</p>
 <pre><code>docker pull f1r3flyindustries/f1r3fly-rust@sha256:0339c31e86b78185ec68af5707f98f543306706103188e7ed38810c2ac7efa14</code></pre></li>
 <li><h3>Python base</h3><p>Python 3.13 slim base for the if containers. Local checks also ran on 3.12.3 and 3.14.10.</p>
 <pre><code>docker pull python@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534</code></pre></li>

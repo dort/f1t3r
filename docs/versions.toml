@@ -94,10 +94,18 @@ version = "0.4.0"
 group = "MORK build inputs"
 role = "Git revision compiled for MORK’s evaluator."
 
+[[source]]
+name = "distr-combinators"
+repo = "luketpeterson/distr-combinators"
+commit = "29f23458d276843a16ecb1b6b46765a5a5f0a7f0"
+version = "0.1.0"
+group = "MORK build inputs"
+role = "Cargo resolves this for MORK’s unification tests when creating the workspace lockfile. The MM2 comparison binary does not compile it."
+
 [[image]]
 name = "F1R3FLY node"
 reference = "f1r3flyindustries/f1r3fly-rust@sha256:0339c31e86b78185ec68af5707f98f543306706103188e7ed38810c2ac7efa14"
-role = "Test shard and deploy queues. Recorded build 0.4.46-canary.6690-38-gb622788b9."
+role = "Recorded for the isolated test shard and its deploy queues. Build 0.4.46-canary.6690-38-gb622788b9."
 
 [[image]]
 name = "Python base"

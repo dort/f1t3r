@@ -77,6 +77,13 @@ python3 -B -m rholang.trial_collection &gt; "$work/trials.rho"</code></pre>
       show why the first block carrying a deploy can mislead a reader.
       Record agreement across the three validators and observer, retries,
       the winning deploy and replay outcome. Identify missing observations.</p>
+    <p>The pinned offline example predates a
+      <a href="https://github.com/dort/f1t3r/blob/02305b8675d1436672d193c4be89d674e2c0aee4/docs/handoffs/claude_shard_runs_of_trials.md">fix to the shard test host</a>.
+      Two distinct requests from one signer can share a timestamp and
+      valid-after block. The node can then drop one during a merge even
+      when the requests have different IDs. A pending request has no
+      settled receipt. Report the last complete batch and any settled
+      requests in the interrupted batch separately.</p>
   </article>
   <article>
     <h2>Hand off a change</h2>
