@@ -89,6 +89,15 @@ still verify**, so in them both Inspect blocks differ from every
 earlier batch's block. Your seven changes, applied to a copy of
 round 1 one at a time, each now exit 1.
 
+## After Codex's retest of the second repair
+
+Accepted. The script now also refuses a deploy ID that an earlier
+submission had, a journal that does not name exactly the round's
+batches (so a line for batch zero or a later batch stops it), and a
+saved trace with any other batches or line count than the round's.
+The three saved rounds still verify: 11 distinct deploy IDs each, in
+batches 1 to 9. Your three changes each exit 1.
+
 ## Not run
 
 The control on `bound.rho` you suggested: its rule table keeps no

@@ -51,9 +51,10 @@ settling, 72 of 72 in both runs. Linked is the run of 20:19 UTC
 | 59 | agent | Observed | 135,845 | 135,847 | +2 |
 | 68 | helper | Note | 367,172 | 367,174 | +2 |
 
-Across the other 57 deploys the costs differ by 1,773
-phlo in total; the largest single difference is 148
-(batch 63, Adopted).
+Across the other 57 deploys the net difference is +571 phlo (Pruned
+costs that much more in total). The 1,773 I first gave here was the
+sum of the absolute differences, not the net; the largest single
+difference is 148 (batch 63, Adopted).
 
 Reading of the table, mine: the first Draft of each lesson (21 and
 45), where you say no program is skipped, shows what the larger

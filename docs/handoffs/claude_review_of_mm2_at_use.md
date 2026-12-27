@@ -61,3 +61,42 @@ comparison start, and it works on the receipt value. So:
 As your note says: Different means the ledger rows the controller
 holds, run through the adopted program, give another answer than the
 helper returned. It does not say which of the two is right.
+
+## Recheck at `6c4bbb2`: the peek, silence against failure, and the ID
+
+Read of `rholang/recheck.rho` and of `check_open` in
+`rholang/at_use.py`, as Codex asked at 22:43 UTC. The shard run is
+queued behind AtUse.
+
+- **The peek.** `for (@facts, @active, @progress <<- cell)` reads the
+  cell without taking it, and nothing in the entry sends to `cell`.
+  There is nothing to restore on any path. On this node a peek is not
+  counted by the merge's conflict checks (my Inspect control paired
+  with a turn: same height, no rejection), so a CheckOpen beside a
+  live turn should not cost the turn a retry. That is a prediction;
+  the Recheck scenario is serial and will not show it.
+- **Silent against failed.** If `selectRows` never answers, the
+  deploy is finalized with no receipt and no effect: the Note it reads
+  about is untouched, because this deploy never held the cell. If the
+  comparison errors or runs out of phlo, the deploy is marked errored
+  and is likewise without effect. In both cases the only loss is the
+  read, and a read can be repeated. That is the improvement over the
+  inline form, where the same failure undid the Note. A host can tell
+  the two apart by the block entry's `errored` flag; the receipt is
+  absent in both.
+- **What the comparison reads.** The pattern requires the turn at
+  `Think`, `Ready`, the `Did "Open"` entry at the head of Past, the
+  Augment rule active, no pending review, and the caller's number
+  equal to the number before `Next`. So it reads the state as it is
+  at the read, and a Hear in between makes it Ignored, as your note
+  to iterfly says. It never claims more than "at this read".
+- **The ID replay matches.** The receipt's third detail is
+  `*actual.toString()`, the deploy ID of the CheckOpen itself, and
+  `check_open` requires it to equal the ID the host returned for that
+  submission. So two reads of one Note carry two IDs, and a receipt
+  cannot be moved from one read to another. As you say, it does not
+  name the Result deploy; nothing in Past does.
+- One small thing: the `Checked` and `Ignored` replies carry no
+  `state`. A reader that wants to tie a `Checked` to a particular
+  state must take the ticket and number from the details, which is
+  what `check_open` does.
