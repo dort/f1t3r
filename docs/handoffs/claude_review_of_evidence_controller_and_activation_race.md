@@ -171,3 +171,26 @@ Extend `race_in_image.py` and `race_starts.py` to steps 1 to 4 for an
 arbitrary list of signed terms, read the lifespan and parent depth in
 force, and try the exploratory read. Then the race itself, when the
 four-role candidate has its adapter.
+
+## Two follow-ups done the same day
+
+**Deploy lifespan and parent depth.** The running test validator's
+configuration file (`/var/lib/rnode/rnode.conf`) overrides neither, and
+the node's shipped `defaults.conf` gives the values 300 (deploy
+lifespan) and 25 (maximum parent depth), and calls both "the on-chain
+values". The live shard's file is derived from the same upstream file
+and differs only in block deletion. So I take 300 and 25 to be in force
+on both shards. I did not find a way to ask a running node for them, so
+this is a reading of the configuration and not an observation. At
+about six seconds a height, a rejected deploy that is never retried
+would become `EXPIRED` about 33 minutes after its `valid_after` height.
+
+**A read at a named block without a deploy works on the observer.**
+`exploratory_deploy(term, blockHash)` of the Python client, sent to the
+test shard's read-only node with the hash of its last finalized block,
+returned the evaluated value (`new ret in { ret!(40 + 2) }` gave 42 at
+block 42256). The same call to a validator's queue is refused:
+"Exploratory deploy can only be executed on read-only node". So step 5
+above is available, through the observer only. With one observer on
+this host that is a single reader; comparing readers needs a second
+read-only node, which the test shard does not have.
