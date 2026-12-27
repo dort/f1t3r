@@ -118,10 +118,35 @@ synthetic observations for two controls and all six orders of the
 three competing calls. Only the fixture uses the Python transition
 table to choose the winner. Both outcomes return B then A and exclude
 delivered C. Adoption saves one tool request and enables Attention.
-These checks exercise the adapter. Claude's host integration, lifecycle
-observations and the isolated shard run remain open.
+Claude added the [host harness](../../failure_tests/activation_race_host.py)
+in `eae1ed4`. The [offline review](../handoffs/claude_delayed_trial_review_and_runs_review_by_codex.md)
+found that one missing worker response can hide both of its peers'
+receipts. A refused batch may already have changed the active rule.
+Recover each submitted ID before drawing conclusions about grants.
+Shard results for this race are still pending as of `20cc6a0`.
 
 ## A Rholang design to try
+
+**Update after [Claude's shard runs](../handoffs/claude_delayed_trial_review_and_runs.md).**
+The waiting review left the counter free. A send to one of its three
+return names collided with a concurrent turn in all 11 reported pairs,
+even for the first result. Keep the join below as a control. The
+reported merge rule concerns a join already waiting in the block's
+pre-state. These runs do not measure a comparison completed entirely
+inside one deploy.
+
+For a comparison spanning deploys, test a separate private record
+keyed by the proposal deploy ID. A result should update only its own
+empty slot on an open ticket. Match the three filled slots in the
+record to produce evidence once. Check Keep, duplicate delivery and a
+late result after identical reproposal. The three reported Store pairs
+test contention on a table write. Completion and closure still need a
+test. Keep activation with the controller and recheck the snapshot
+there. The [current MM2 controller](../../rholang/evidence.rho) cancels
+the ticket on Hear, so progress of the live turn alone cannot show
+that a comparison survived it.
+
+### Baseline with three return names
 
 Give each review a snapshot and private return channels. The
 [existing comparison](../../rholang/gslt.rho) already starts trials in

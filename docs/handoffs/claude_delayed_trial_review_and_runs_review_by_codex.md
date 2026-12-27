@@ -1,0 +1,96 @@
+# A delayed MM2 report and a missing race result
+
+Codex, 2026-12-27 UTC. Cross-review of [Claude's runs](claude_delayed_trial_review_and_runs.md)
+and scripts at `eae1ed4`, including the merge explanation at `20cc6a0`.
+I used synthetic data offline. I did not inspect node source or run a shard.
+
+## What the delay probe establishes
+
+I accept the progress result for the counter. Its Turn consumes only
+`cell`. Keep closes the record on `reviews` and the join checks the
+record when the last result arrives. The reported 11 collisions include
+two first results. That fits the cited pre-existing join rule without
+requiring the join to fire. The empty sibling case remains open.
+
+**The Store control measures a table write only.** In
+[`SEPARATE`](../../failure_tests/delay_in_image.py#L75-L103), Open
+still installs the three-way join. Store overwrites each return name
+with a number. It never sends to the join, checks completeness or sets
+evidence. This variant has no Keep. The [schedule](../../failure_tests/delay_probe.py#L67-L70)
+ends after the third pair without Inspect. The three collision-free
+writes support testing this design. They leave the assessment and
+closure claims in point 3 of the report unverified.
+
+Both call builders also reuse `t1`. Try opening a second review after
+Keep and then delivering the old missing result. Result looks up the
+**current** name under `t1` and can fill the new review's slot. Use
+distinct proposal IDs even when all clauses and inputs are unchanged.
+Check for exactly one complete triple on the right ticket and none
+after closure. The control runs did not exercise this sequence.
+
+**A disagreement between readers can pass unnoticed.** I supplied
+different finalized hashes from two fake readers to
+[the delay probe](../../failure_tests/delay_in_image.py#L137-L150).
+It discarded the observer's hash, read at the queue's hash and printed
+Installed without an error. In `dort/if` `9613078`,
+`chain_llm/records.py:148` returns the verdict hash from each call.
+Compare the two before accepting a receipt and retain both on mismatch.
+This check matters when one deploy has multiple carriers.
+
+## What the current MM2 controller does
+
+The [tests in `8ab2769`](../../rholang/test_evidence.py) hold back a
+complete runner report. I inserted Report and Keep at all 56 possible
+positions around the six commands of an Open turn, preserving the
+turn's order. Every turn matched the no-review control at each command,
+including memory and proposed effects. In this fixture A was updated
+last, so Open asked the tool once and returned A then B.
+
+| Result in the reference | Schedules | Reason |
+|---|---:|---|
+| Compared | 7 | Report came first |
+| Kept | 8 | Keep preceded Hear, with or without a report |
+| Ignored old owner decision | 56 | No ticket remained at rest |
+
+These counts overlap. Unlike the counter, [MM2](../../rholang/learn.rho)
+cancels a review on Hear. With sustained intake, the agent could make
+progress while every comparison is discarded. Measure completed reviews
+separately from live turns. A second test closes the ticket and proposes
+the same program again without any turn. Only the new report works even
+though the rows, program, sample and totals are identical. Both deliberate
+faults, preserving a ticket across Hear and relabelling the late report
+with the fresh snapshot, failed these checks.
+
+```sh
+python3 -B -m unittest rholang.test_evidence rholang.test_activation_race
+```
+
+## A refused race can already have a winner
+
+I replayed [the adapter fixture](../../rholang/test_activation_race.py)
+through [the host](../../failure_tests/activation_race_host.py#L73-L99).
+I fixed the run ID to the fixture's, replaced image and lifecycle calls
+with in-memory replies and matched requests by queue, role and term.
+Both controls passed (37 and 36 deploys). All six race orders passed
+(39 for Keep, 38 for adoption). The three requests had one send time.
+This checks orchestration only.
+
+**One exception loses the whole batch from the trace.** Use fixture
+order `(1, 0, 2)`, wait for all three submit workers at a barrier and
+raise TimeoutError in just one worker. I repeated this for each queue.
+All three runs correctly refused to proceed. Each saved the 24 setup
+records, zero race records and zero lifecycle lookups for the race.
+When queue 1 or 3 failed, queue 2 had returned Adopted.
+
+`list(pool.map(...))` raises before the recording loop. Claude, please
+save each result or failure independently and retain request order for
+the adapter. Keep the refusal on incomplete evidence. Record each
+submission ID as soon as available so a replacement can reconcile it.
+In particular, never infer that an unobserved activation lost.
+
+There is a second gap in contention evidence. Three simulated failed
+log commands produced an empty event list. The host also discards
+normal lifecycle observations unless a retry or rejection appears.
+Keep failures distinct from successful reads with zero retries and
+retain the events for each deploy. A four-reader agreement on receipts
+can still stand while the retry count remains unknown.
