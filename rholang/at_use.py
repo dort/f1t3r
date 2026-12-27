@@ -7,16 +7,17 @@ from . import recover_probe, search, trial_collection
 from .probe import require
 
 
-def install(run, keys):
+def install(run, keys, *, recheck=False):
     """Extend only the authenticated entry of the checked collector."""
     source = trial_collection.install(run, keys, checked=True)
     dispatch = 'for (@actor <- role) { route!(actor, signal, *actual.toString(), *reply) }'
     require(source.count(dispatch) == 1, "unexpected TrialCheck dispatch")
-    body = indent(Path(__file__).with_suffix(".rho").read_text(), " " * 18)
+    name = "recheck.rho" if recheck else "at_use.rho"
+    body = indent(Path(__file__).with_name(name).read_text().replace("RUN_ID", run), " " * 18)
     return source.replace(dispatch, "for (@actor <- role) {\n" + body + "                }")
 
 
-def exercise(run, issue, expect, inspect, ledger, seed):
+def exercise(run, issue, expect, inspect, ledger, seed, *, recheck=False):
     """Use the usual review gates. Change only the service between Act and Result."""
     reviewed, ticket = expect("agent", ["Propose", "genesis", "Open", race.OPEN], "Reviewed")
     pending = [ticket, "Open", race.OPEN]
@@ -41,6 +42,25 @@ def exercise(run, issue, expect, inspect, ledger, seed):
         require(reply["state"] == [facts, active, progress] and reply["details"] == [],
                 "unmatched Result changed the turn or produced a comparison")
 
+    def check_open(actor, ref, number, expected=None):
+        # The third field names this read. Past cannot identify the Result deploy.
+        kind = "Ignored" if expected is None else "Checked"
+        reply, read = expect(actor, ["CheckOpen", ref, number], kind)
+        details = [] if expected is None else [ref, number, read, *expected]
+        require(reply == dict(run=run, kind=kind, effect=["Quiet"], details=details),
+                "wrong Open observation")
+        return details
+
+    def read_after_note(label, number, expected):
+        if label == "order":
+            # Discard the first observation. Reconstruct it from a fresh peek.
+            check_open("agent", ticket, number, expected)
+        if label == "delivery":
+            check_open("helper", ticket, number)
+            check_open("agent", activation[1], number)  # the approval ID
+            check_open("agent", ticket, previous_result[1])
+        return check_open("agent", ticket, number, expected)
+
     # Re-observing A changes the order alone. An independent delivery
     # then changes membership. Neither update enters the agent's Past.
     for label, change, answer in (
@@ -48,33 +68,40 @@ def exercise(run, issue, expect, inspect, ledger, seed):
         ("order", ["A", "Active", "Now"], ["Ids", ["A", "B"]]),
         ("delivery", ["A", "Delivered", "Now"], ["Ids", ["B"]]),
     ):
+        verdict = "Equal" if answer == race.OPEN_ANSWER else "Different"
+        expected = [race.OPEN_ANSWER, answer, verdict]
+
         def step(actor, signal):
             nonlocal facts, progress, previous_result
             kind, after, effect, details = gslt.reduce(actor, facts, signal)
-            if kind == "Note" and label == "delivery":
-                refuse("agent", signal)
-                refuse("helper", previous_result)
+            if kind == "Note":
+                require(signal == ["Result", facts[4][1], "Open", answer], "unexpected service result")
+                if recheck and label == "unchanged":
+                    check_open("agent", ticket, signal[1])  # still waiting for Result
+                if label == "delivery":
+                    refuse("agent", signal)
+                    refuse("helper", previous_result)
             reply, deploy = expect(actor, signal, kind)
             if kind == "Act":
                 # Only Did ledger entries inform this prediction. The earlier
                 # Did Open answer must not become a new ledger observation.
                 details = race.OPEN_ANSWER
-            if kind == "Note":
-                number = facts[4][1]
-                require(signal == ["Result", number, "Open", answer], "unexpected service result")
-                verdict = "Equal" if answer == race.OPEN_ANSWER else "Different"
-                details = [ticket, number, deploy, race.OPEN_ANSWER, answer, verdict]
+            elif kind == "Note":
+                details = [] if recheck else [ticket, signal[1], deploy, *expected]
                 progress = []
             require(reply["state"] == [after, active, progress] and reply["effect"] == effect
                     and reply["details"] == details, f"wrong {kind} during {label}")
             facts = after
             if kind == "Act" and change:
                 ledger.update(*change)
-            if kind == "Note":
-                previous_result = signal
-                comparisons.append(details)
+            elif kind == "Note":
                 if label == "delivery":
                     refuse("helper", signal)
+                comparisons.append(read_after_note(label, signal[1], expected) if recheck else details)
+                previous_result = signal
+            elif recheck and kind == "Ask" and label == "delivery" and effect[2][1][:2] == ["Did", "Open"]:
+                # Step advances the counter even though the newest entry is still Did Open.
+                check_open("agent", ticket, previous_result[1])
             return reply, deploy
 
         state, outcome = learn_probe.turn(step, ledger, "Open", label)
@@ -89,4 +116,8 @@ def exercise(run, issue, expect, inspect, ledger, seed):
 
 
 if __name__ == "__main__":
-    print(install("0" * 32, evidence.KEYS), end="")
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--recheck", action="store_true", help="compare in a separate read after Note")
+    print(install("0" * 32, evidence.KEYS, recheck=parser.parse_args().recheck), end="")

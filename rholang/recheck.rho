@@ -1,0 +1,33 @@
+// Compare on a separate read. Result itself takes the ordinary route.
+match signal {
+  ["CheckOpen", requested, number] => {
+    for (@facts, @active, @progress <<- cell) {
+      new checked in {
+        match [actor, facts, active, progress] {
+          ["agent", ["State", ["Turn", ["Think"]], ["At", ["Next", prior]],
+                     ["Past", ["Add", ["Did", "Open", value], earlier]], ["Ready"]],
+           [[ticket, "Open", program, "Augment"]], []] => {
+            if (requested == ticket and number == prior) {
+              new calculated, verdict in {
+                selectRows!(program, "Open", earlier, {}, [], *calculated) |
+                for (@prediction <- calculated) {
+                  if (prediction == value) { verdict!("Equal") }
+                  else { verdict!("Different") } |
+                  for (@comparison <- verdict) {
+                    checked!("Checked", [ticket, prior, *actual.toString(),
+                                         prediction, value, comparison])
+                  }
+                }
+              }
+            } else { checked!("Ignored", []) }
+          }
+          _ => checked!("Ignored", [])
+        } |
+        for (@kind, @details <- checked) {
+          reply!({"run": "RUN_ID", "kind": kind, "effect": ["Quiet"], "details": details})
+        }
+      }
+    }
+  }
+  _ => route!(actor, signal, *actual.toString(), *reply)
+}

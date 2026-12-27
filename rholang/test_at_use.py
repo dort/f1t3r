@@ -70,6 +70,40 @@ class AtUseTests(unittest.TestCase):
         self.assertEqual(fixture.state[1], [])
         self.assertEqual(fixture.state[2][4], [row(fixture.trace, 27)["deploy"], "Augment"])
 
+    def test_outstanding_tool_keeps_the_act_history_until_one_matching_result(self):
+        ticket = row(self.trace, 20)["deploy"]
+        for act, note in ((33, 34), (40, 41), (47, 50)):
+            state = receipt(self.trace, act)["state"]
+            facts, active, _ = state
+            number = facts[4][1]
+            answer = receipt(self.trace, note)["details"][4]
+            result = ["Result", number, "Open", answer]
+            # Include a real report and approval from this installation.
+            signals = [
+                ["Event", "new"], ["Step"], ["Inspect"], ["Retire", ticket],
+                ["Propose", ticket, "Attention", [["Attention", [["Due", "Now"]]]]],
+                ["Report", receipt(self.trace, 20)["state"], receipt(self.trace, 26)["state"][2][3]],
+                ["Decide", ticket, "Keep"], ["Activate", row(self.trace, 27)["deploy"], evidence.BUILD, race.ROWS],
+                ["Answer", number, ["Wants", "Open"]], ["Answer", number, ["Says", "new"]],
+                ["Answer", number, ["Rests"]], ["Result", ["Zero"], "Open", answer],
+                ["Result", number, "ledger", ["Row", "A", "Delivered", "Now"]], result,
+            ]
+            for actor in evidence.KEYS:
+                for signal in signals:
+                    if actor == "helper" and signal == result:
+                        continue
+                    with self.subTest(act=act, actor=actor, signal=signal[0]):
+                        self.assertEqual(evidence.transition(state, actor, signal, "other"),
+                                         ("Ignored", state, ["Quiet"], []))
+            kind, after, _, _ = evidence.transition(state, "helper", result, "winner")
+            self.assertEqual(kind, "Note")
+            self.assertEqual(after, receipt(self.trace, note)["state"])
+            self.assertEqual(after[0][3][1], ["Add", ["Did", "Open", answer], facts[3][1]])
+            self.assertEqual(after[1:], [active, []])
+            for actor, signal in (("agent", ["Inspect"]), ("helper", ["Result", number, "Open", ["Ids", []]])):
+                self.assertEqual(evidence.transition(after, actor, signal, "late"),
+                                 ("Ignored", after, ["Quiet"], []))
+
     def test_result_wins_even_when_order_alone_changed(self):
         trace = self.trace
         self.assertEqual(self.fixture.replay(self.result, trace), self.result)
