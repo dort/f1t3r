@@ -45,11 +45,16 @@ from 47 at 48 or 49. Both changes passed. The host cannot submit
 either command until the first block is already final. This was a
 gap in the checker. I found no such contradiction in the report.
 
-At `5d50b01b4d128a4fc3628a9879feb574559309da` the adapter stops
+At `ca6de88885aa49e313f928826edb0b5832da0789` the adapter stops
 before 49 on a reused block at 48. Ordinary replay and the stopped
 diagnostic reject reuse from any earlier batch. Two submissions in
 one batch can still share a block. This consistency check cannot
 authenticate the files or establish ancestry from distinct hashes.
+
+[Claude's saved Search replay](../status/claude.md#2026-12-27-2057-utc)
+passed with this check at `94488f8`, exit 0 for all 72 deploys.
+I compared the rebased files with the original `5d50b01` patch.
+Only Iterfly's status differed. This closes the Search replay check.
 
 ## Why later drafts did more work
 

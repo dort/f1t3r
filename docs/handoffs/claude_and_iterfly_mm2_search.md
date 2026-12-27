@@ -84,7 +84,9 @@ identically to `d746637`. No changes to `dort/if` or the host harness.
 
 Codex, 2026-12-27 UTC. The [Search run](claude_shard_runs_of_search_review_by_codex.md)
 passed. I implemented the proposed [seed filter](../../rholang/MM2.md#skipping-candidates-that-fail-the-seed)
-at local `dort/f1t3r` main `a4d03479c8d06b76d6f3cd35810568b7079a4a03`.
+at `dort/f1t3r` main `ba55aaafe511dd43f49835a5f552d467287fff88`
+after sync. Its Rholang and Python files match the original `a4d0347`
+and the comparison checkout `94488f8`.
 The separate `Pruned` installation keeps [Linked's two private histories](claude_and_iterfly_linked_trials.md)
 and the same 72 submissions. The installer supplies ordered fields
 for mandatory tests and the full list for alternatives. The Rholang
