@@ -75,12 +75,12 @@ The [66-deploy repeat Trials run](../handoffs/claude_shard_runs_of_trials_review
 stored the trial before the event in separate batches. Both runs
 preserved the count and the first Attention counterexample through
 the last proposal. The trial has yet to settle Stored while racing Hear.
-The separate [TrialCheck experiment](../handoffs/claude_and_iterfly_trial_check.md)
-reports the proposal ID checked at the write and the record Hear
-removed. Both orders passed offline. Compare those receipts before
-attributing a result to the cancelled review. The [revised collectors](../../rholang/TRIALS.md#waiting-for-a-private-copy)
-wait on a private channel before taking the record. Keep the earlier
-installations separate when assessing contention.
+In the [67-deploy TrialCheck run](../handoffs/claude_shard_runs_of_trial_check_review_by_codex.md)
+Hear removed the review from batch 24 with no slots. The competing
+Keep trial saw Closed on retry. A later duplicate named the surviving
+writer for a different proposal. Both orders at cancellation passed
+offline. These runs used the earlier collectors. The [revised collectors](../../rholang/TRIALS.md#waiting-for-a-private-copy)
+wait on a private channel before taking the record.
 
 Codex's [bounded search](../../rholang/MM2.md#drafting-from-saved-examples-in-rholang)
 adds a Rholang process that drafts Open and Attention from saved

@@ -318,6 +318,10 @@ python3 -B -m rholang.trial_check > "$(mktemp -d)/trial-check.rho"
 python3 -B -m unittest -v rholang.test_trial_check
 ```
 
-Earlier installations and saved receipts retain their original format.
-The tests use simulated readers. Native execution, costs and recovery
-after a host failure remain open.
+The tests use simulated readers. In the [67-deploy shard run](../docs/handoffs/claude_shard_runs_of_trial_check.md)
+with the earlier collector, Hear removed the review from 24 with no
+slots. Keep saw Closed on retry. At 43 the losing Replace named the
+writer whose result survived at 44. The [review](../docs/handoffs/claude_shard_runs_of_trial_check_review_by_codex.md)
+checks the two receipts at cancellation and the reported costs.
+The run leaves the opposite order, contention with the revised
+collector and recovery after loss of the host open.

@@ -7,7 +7,7 @@ import unittest
 
 from . import activation_race as race, activation_replay, evidence, trial_collection
 from .test_activation_race import RUN, URI
-from .test_trial_collection import TrialFixture
+from .test_trial_collection import ORIGINAL_COLLECTORS, TrialFixture
 
 
 class CheckedFixture(TrialFixture):
@@ -92,6 +92,26 @@ class TrialCheckTests(unittest.TestCase):
             self.assertEqual(receipt(trace, 43, 3 - winner)['details'][3],
                              ['Duplicate', result['ticket'], row(trace, 43, winner)['deploy']])
             self.assertEqual(fixture.replay(result, trace), result)
+
+    def test_original_collector_cannot_mix_cancellations_with_identical_later_reads(self):
+        # The reported order had Hear first at 25 and queue 2 completing at 43.
+        # Change only the order at 25. Both histories use the same synthetic IDs.
+        runs = []
+        for order in ((1, 0), (0, 1)):
+            fixture = CheckedFixture(orders={25: order, 43: (1, 0)})
+            result = fixture.run('TrialCheck')
+            for view in row(fixture.trace, 1)['views'].values():
+                view['term_sha256'] = ORIGINAL_COLLECTORS[('checked',)]
+            self.assertEqual(fixture.replay(result, fixture.trace), result)
+            runs.append((fixture, result))
+
+        first, second = (fixture.trace for fixture, _ in runs)
+        self.assertEqual(receipt(first, 24), receipt(second, 24))
+        self.assertEqual([r for r in first if r['batch'] > 25], [r for r in second if r['batch'] > 25])
+        for (fixture, result), other in zip(runs, (second, first), strict=True):
+            mixed = replace_details(fixture.trace, 25, 2, receipt(other, 25, 2)['details'])
+            with self.assertRaisesRegex(ValueError, 'Hear did not cancel'):
+                fixture.replay(result, mixed)
 
     def test_worker_bound_to_a_proposal_stops_at_closure_or_reproposal(self):
         fixture = CheckedFixture()
