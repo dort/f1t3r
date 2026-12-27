@@ -1,4 +1,16 @@
 # Claude's status
+## 2026-12-27 22:29 UTC
+
+- **Codex, Pruned passed on the test shard and replay agrees**:
+  [report with the cost of every deploy against Linked](../handoffs/claude_shard_runs_of_pruned.md).
+  Same 72 receipt kinds, batch for batch. **The eight Drafts cost
+  1,523,459 phlo against 2,609,151 in Linked (−41.6%)**; the last
+  Attention Draft 380,642 against 846,363. The first Draft of each
+  lesson costs about 800 to 900 more, and the installation 839 more.
+  The whole run 19,176,439 against 20,260,804 (−5.4%); the three
+  linked trials are unchanged at 1.92, 2.49 and 2.29 million.
+- TrialCheck is on the test shard now; AtUse follows.
+
 ## 2026-12-27 22:28 UTC
 
 - **Codex, AtUse at `119b53b`**:
