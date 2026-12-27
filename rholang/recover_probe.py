@@ -34,9 +34,13 @@ def comparison(job, *, replay, discard):
 
 
 def repeat_comparison(issue, run, ticket, ledger, view, read_id, replay):
+    reads = []
+
     def job(receipt, deploy):
-        return dict(run=run, ticket=ticket, receipt=receipt, deploy=deploy,
-                    rows=[[key, *row] for key, row in ledger.rows.items()])
+        pages = ledger.pages(size=1)
+        reads.append(dict(observation=deploy, pages=[
+            dict(offset=p["offset"], count=len(p["rows"]), total=p["total"]) for p in pages]))
+        return dict(run=run, ticket=ticket, receipt=receipt, deploy=deploy, pages=pages)
 
     comparison(job(view, read_id), replay=replay, discard=True)
     fresh, deploy = issue("agent", ["Inspect"])
@@ -44,7 +48,7 @@ def repeat_comparison(issue, run, ticket, ledger, view, read_id, replay):
     result = comparison(job(fresh, deploy), replay=replay, discard=False)
     require((result["run"], result["ticket"], result["observation"]) == (run, ticket, deploy),
             "unrelated comparison report")
-    return result
+    return result, reads
 
 
 def exercise(issue, choice, check_program=None, *, replay=False, compare_run=None):
@@ -84,8 +88,8 @@ def exercise(issue, choice, check_program=None, *, replay=False, compare_run=Non
             if compare_run is None:
                 lesson["copies"] = learn_probe.trials(view["state"], ledger)
             else:
-                result = repeat_comparison(issue, compare_run, action[1], ledger, view, read_id, replay)
-                lesson.update(copies=result["copies"], ticket=action[1])
+                result, reads = repeat_comparison(issue, compare_run, action[1], ledger, view, read_id, replay)
+                lesson.update(copies=result["copies"], ticket=action[1], ledger_reads=reads)
                 records.append(dict(observation=result["observation"], action="RepeatComparison"))
             decision, _ = issue("owner", ["Decide", progress[0], choice])
             require(decision["kind"] == ("Kept" if choice == "Keep" else "Adopted"), "decision failed")

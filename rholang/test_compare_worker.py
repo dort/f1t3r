@@ -1,12 +1,13 @@
 """A comparison can be lost between a successful trial and the owner's decision."""
 import json
+from copy import deepcopy
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from . import compare_worker, gslt_probe, helpers, recover, recover_probe
+from . import compare_worker, gslt_probe, helpers, learn_probe, recover, recover_probe
 from .test_learn import RULES
 
 
@@ -39,7 +40,10 @@ class ComparisonRecoveryTests(unittest.TestCase):
         for i, lesson in enumerate(self.report["lessons"]):
             (_, old, lost), (_, new, kept) = self.jobs[2*i:2*i+2]
             self.assertEqual((lost, kept), (subprocess.DEVNULL, subprocess.PIPE))
-            self.assertEqual(set(new), {"run", "ticket", "receipt", "deploy", "rows"})
+            self.assertEqual(set(new), {"run", "ticket", "receipt", "deploy", "pages"})
+            self.assertEqual(lesson["ledger_reads"], [
+                dict(observation=job["deploy"], pages=[dict(offset=i, count=1, total=2) for i in range(2)])
+                for job in (old, new)])
             self.assertNotEqual(new["deploy"], old["deploy"])
             self.assertEqual(new["ticket"], old["ticket"])
             self.assertEqual(new["ticket"], lesson["ticket"])
@@ -72,10 +76,38 @@ class ComparisonRecoveryTests(unittest.TestCase):
 
     def test_service_order_and_contents_must_agree_before_testing_copies(self):
         job = self.jobs[1][1]
-        first, last = job["rows"]
+        first, last = compare_worker.complete_rows(job["pages"])
         for rows in ([first], [last, first], [first, last, last], [first, ["B", "Waiting", "Now"]]):
             with self.subTest(rows=rows), self.assertRaisesRegex(ValueError, "history disagree"):
-                compare_worker.compare(**dict(job, rows=rows))
+                compare_worker.compare(**dict(job, pages=[dict(offset=0, total=len(rows), rows=rows)]))
+
+    def test_page_coverage_checked_before_trials(self):
+        job = self.jobs[1][1]
+        first, last = job["pages"]
+        with patch.object(learn_probe, "trials", side_effect=AssertionError("compared a partial ledger")):
+            for pages in ([], [last], [first], [last, first], [first, first], [first, dict(last, total=3)]):
+                with self.subTest(pages=pages), self.assertRaisesRegex(ValueError, "ledger"):
+                    compare_worker.compare(**dict(job, pages=pages))
+
+    def test_same_omission_in_history_and_service_still_fails_coverage(self):
+        job = deepcopy(self.jobs[1][1])
+        latest = job["pages"][-1]
+        # Simulate a reader renumbering the latest page from zero and
+        # incorrectly limiting Past to that same window.
+        job["pages"] = [dict(latest, offset=0)]
+        facts = job["receipt"]["state"][0]
+        facts[3][1] = ["Add", ["Did", "ledger", ["Row", *latest["rows"][0]]], ["Nil"]]
+        with self.assertRaisesRegex(ValueError, "incomplete ledger snapshot"):
+            compare_worker.compare(**job)
+
+    def test_paging_preserves_last_update_order_and_snapshot(self):
+        service = learn_probe.Ledger()
+        self.assertEqual(compare_worker.complete_rows(service.pages(1)), [])
+        for name in ("A", "B", "C", "A"):
+            service.update(name, "Active", "Now")
+        pages = service.pages(2)
+        service.update("B", "Delivered", "Later")
+        self.assertEqual(compare_worker.complete_rows(pages), [[k, "Active", "Now"] for k in "BCA"])
 
     def test_already_adopted_or_retired_proposal_cannot_be_reviewed_again(self):
         job = self.jobs[3][1]

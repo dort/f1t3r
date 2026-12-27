@@ -11,7 +11,20 @@ from rholang import learn_probe, learn_worker
 from rholang.probe import require
 
 
-def compare(*, run, deploy, ticket, receipt, rows):
+def complete_rows(pages):
+    """Check the service's coverage independently of the controller's history."""
+    require(pages, "missing ledger pages")
+    total = pages[0]["total"]
+    rows = []
+    for page in pages:
+        require(page["total"] == total and page["offset"] == len(rows), "ledger page gap or overlap")
+        require(page["rows"] or (total == 0 and len(pages) == 1), "empty ledger page")
+        rows.extend(page["rows"])
+    require(len(rows) == total, "incomplete ledger snapshot")
+    return rows
+
+
+def compare(*, run, deploy, ticket, receipt, pages):
     """The transport verifies settlement. This worker cannot choose or submit a decision."""
     require(receipt["kind"] == "Observed" and receipt["run"] == run
             and receipt["details"][0] == deploy, "wrong Inspect")
@@ -22,6 +35,7 @@ def compare(*, run, deploy, ticket, receipt, rows):
 
     # The ledger supplies its own ordered snapshot. Reconstructing both
     # sides from Past would conceal lost or out-of-order service updates.
+    rows = complete_rows(pages)
     latest = learn_worker.latest_rows(facts[3][1])
     expected = [[key, *latest[key]] for key in reversed(latest)]
     require(rows == expected, "ledger and controller history disagree")

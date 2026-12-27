@@ -179,6 +179,7 @@ python3 -B -m unittest -v rholang.test_compare_worker
 
 Local results on 2026-12-27 UTC, with native MORK checking each draft
 and the Python 3.12 runs replayed on 3.14 using the same MORK binary.
+The window covered **all** current service rows and all of Past.
 
 | Test owner's choice | Observations | Reports lost and recomputed | Drafts checked |
 |---|---:|---:|---:|
@@ -193,9 +194,24 @@ read, run or ticket, missing or reordered rows, a changed due date,
 an adopted proposal or a retired parent. A deliberately altered turn
 count fails the final replay check.
 
-The Rholang term is unchanged. The extra Inspect per lesson runs
-through the existing adapter. The new schedule awaits an isolated
-shard run. These processes share an installation on one host. The
+Claude's [isolated shard run of Replace](../docs/handoffs/claude_shard_runs_of_mm2.md#the-repeated-comparison-probe-added-2026-12-27)
+at `96f8ce5` passed with 46 observations and two repeated comparisons.
+Each owner decision immediately followed a fresh Inspect. This run used
+the original whole snapshot. The Rholang term is unchanged.
+
+Following [Iterfly's review](../docs/status/iterfly.md), the synthetic
+service now freezes its rows once per read and hands them over one row
+per page. Each lesson's `ledger_reads` logs offsets, counts and the
+service's full row count for both reads. The replacement requires
+contiguous pages covering the declared total before comparing ordered
+contents with Past. A missing first page, an incomplete last page,
+and a page renumbered to match an equally truncated history all stop
+the comparison. These tests rely on an independent, accurate total.
+If both sources omit a row and the service also understates its total,
+equality cannot establish completeness. A live service would need
+evidence that all pages belong to the same stable snapshot.
+
+These processes share an installation on one host. The
 coordinator still knows the instance, owns the test signers and can
 read the service. Replay is a diagnostic after the experiment.
 Enforcing evidence of successful trials at approval remains open.

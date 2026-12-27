@@ -14,10 +14,10 @@ program means, the Rholang controller to check examples and authorize
 changes, and isolated copies to compare complete conversations.
 The host learner now derives a second query from the first.
 [Separate processes can continue each other's lessons](../../rholang/RECOVERY.md)
-using a single controller observation. [Three Replace runs passed on
+using a single controller observation. [Four Replace runs passed on
 the isolated shard](../handoffs/claude_shard_runs_of_mm2.md).
 Retiring a rule during review of a dependent change invalidated the
-old review even after the same clauses were adopted again. Locally,
+old review even after the same clauses were adopted again. On the test shard
 [a replacement process can repeat the comparison](../../rholang/RECOVERY.md#can-the-comparison-report-be-lost-before-approval)
 using a new Inspect and independent service rows.
 

@@ -23,6 +23,13 @@ class Ledger:
         self.rows[key] = status, due
         return ["Row", key, status, due]
 
+    def pages(self, size):
+        """Freeze one ordered service view. Every page reports the full row count."""
+        require(type(size) is int and size > 0, "invalid page size")
+        rows = [[key, *row] for key, row in self.rows.items()]
+        return [dict(offset=i, total=len(rows), rows=rows[i:i+size])
+                for i in range(0, max(1, len(rows)), size)]
+
     def answer(self, request):
         if isinstance(request, list):
             return self.update(*request)
