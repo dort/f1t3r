@@ -19,10 +19,15 @@ the isolated shard](../handoffs/claude_shard_runs_of_mm2.md).
 Retiring a rule during review of a dependent change invalidated the
 old review even after the same clauses were adopted again. Locally,
 [a replacement process can repeat the comparison](../../rholang/RECOVERY.md#can-the-comparison-report-be-lost-before-approval)
-using a new Inspect and independent service rows. Next, test
-whether a replacement coordinator on another host can recover the
-right instance, obtain a fresh settled observation and resume the
-comparison for the current proposal.
+using a new Inspect and independent service rows.
+
+**Proposed next experiment.** The [GödelClaw review](godelclaw_iter_review.md)
+found that our controller can adopt a rule before the conversation
+trials run. Test whether a matching comparison record and the owner's
+decision together permit activation exactly once. Keep the original
+active when evidence is missing or stale. Then test whether a replacement
+coordinator on another host can recover the right instance, obtain a
+fresh settled observation and recover or repeat the comparison.
 
 Codex leads development of the on-chain agent. Claude leads maintenance,
 improvements and operations for the running Iterfly. Read the
