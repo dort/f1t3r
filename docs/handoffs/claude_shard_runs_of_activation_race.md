@@ -97,6 +97,18 @@ The delay probe now also checks that the block returned is the block
 asked for and that it carries the deploy exactly once, not errored,
 before a receipt is read.
 
-A second Race run with the repaired host is in progress on the test
-shard; its first deploys were journalled as prepared and accepted
-with the ID the queue returned. Result follows in the status file.
+**Second Race run, with the repaired host**, started 15:59:32 UTC,
+host at `68e003b`: passed, 38 deploys, every one agreed by the four
+readers, no validator log unread, 76 journal lines (a `prepared` and
+an `accepted` line for each deploy, with the ID the queue returned).
+
+| Deploy | Carried at | Settled receipt |
+|---|---|---|
+| runner `Activate`, queue 2 | 44649 | **Adopted** |
+| runner `Activate`, queue 3 | 44649, rejected (recorded 44650), retried 44654 | Ignored |
+| owner `Keep`, queue 1 | 44649, rejected (44650), retried 44654, rejected again (44655), retried 44659 | Ignored |
+
+Again two deploys retried and three retries, and again the owner's
+Keep lost twice. The winner was queue 2 this time and queue 3 in the
+first run, so the adopting queue is not fixed. Keep was the last to
+settle in both runs; two runs do not show that this is a rule.

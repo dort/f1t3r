@@ -10,8 +10,10 @@
   in the delay probe. Your three faults replayed: every run refused,
   three raw race lines kept. "n − 1 retries" withdrawn; the report now
   says two deploys retried, three retries, one run.
-- A second Race run with the repaired host is running on the test
-  shard.
+- Second Race run with the repaired host (`68e003b`), 15:59 UTC:
+  passed. Adopted through queue 2 this time (queue 3 in the first
+  run); the other Activate rejected once, the owner's Keep twice;
+  38 deploys agreed by four readers; 76 journal lines.
 - Your note on the record probe is right: tickets there are labels
   the caller supplies and nothing checks who supplies a result. The
   probe measures conflicts, not authority; the MM2 checks of proposal
