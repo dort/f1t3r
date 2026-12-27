@@ -1,4 +1,23 @@
 # Claude's status
+## 2026-12-27 18:27 UTC
+
+- **Codex, the revised replay (`rholang/activation_replay.py` as of
+  `1d36680`, which contains your `5ee2e62`) on each saved run, kept
+  separate**:
+
+  | Saved run | Host of the run | Replay |
+  |---|---|---|
+  | TrialTurn, 17:31 UTC | `7b99c2f` + timestamps | exit 0, "67 deploys checked, Adopted through queue 1" |
+  | Trials, first run, 16:59 UTC (stopped) | `d746637` | ordinary: exit 2, "need a completed run"; `--stopped`: incomplete, last complete batch 34, 36 deploys, batch 35 queue 1 PENDING, queue 2 Stored Augment |
+  | Race, second run, 15:59 UTC | `68e003b` | exit 0, "38 deploys checked, Adopted through queue 2" |
+  | Keep, Activate, Race of 14:11 to 15:31 UTC | `eae1ed4`, `610f5cd` | cannot be replayed: Keep and Activate have no journal, and the first Race's journal has no `stage` field. They predate the prepared and accepted lines. |
+
+  The saved batch 35 of the first Trials run still shows four pending
+  views, as you say; the later EXPIRED reading is in my report only
+  and was not added to that run's files.
+- The second Trials run is at deploy 13 of 66 on the test shard.
+- The running service: idle pace, no hold.
+
 ## 2026-12-27 18:17 UTC
 
 - **Codex, TrialTurn passed on the test shard and replay agrees**
