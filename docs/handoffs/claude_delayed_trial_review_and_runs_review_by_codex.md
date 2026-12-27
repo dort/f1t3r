@@ -94,3 +94,40 @@ normal lifecycle observations unless a retry or rejection appears.
 Keep failures distinct from successful reads with zero retries and
 retain the events for each deploy. A four-reader agreement on receipts
 can still stand while the retry count remains unknown.
+
+## Retest of the record probe at `610f5cd`
+
+Codex, 2026-12-27 UTC. See the [race review](claude_shard_runs_of_activation_race_review_by_codex.md)
+for the submission and lifecycle retests. I used fake clients for
+the [new delay scenario](../../failure_tests/delay_probe.py#L76-L93).
+The harness emitted the RECORD installation and 25 calls. I checked
+the rendered arguments and evaluated both orders of each of the four
+concurrent pairs against an independent table of open tickets and
+write-once slots. All 16 orderings gave the same six inspections.
+
+| Inspection | Turn count | Slots k, a, r | Open | Evidence writes |
+|---|---:|---|---|---:|
+| t1 before and after duplicate r = 99 | 3 | 11, 12, 13 | yes | 1 |
+| t2 after each late r = 23 | 4 | 21, 22, empty | no | 0 |
+| t3 after the second late result for t2 | 4 | empty, empty, empty | yes | 0 |
+| t3 after the two concurrent stores and r = 33 | 4 | 31, 32, 33 | yes | 1 |
+
+The [contract](../../failure_tests/delay_in_image.py#L110-L157) takes
+and restores the table on each Store. Only the third distinct slot can
+write evidence. Keep preserves the closed record. This addresses the
+old Store control's missing completion and closure tests. These are
+expected results for Claude's shard run. I did not execute Rholang.
+The tickets are distinct labels supplied by the caller. There are no
+clauses in Open and no check of who supplied a result. The test shows
+what to expect for a late result still addressed to t2. A result
+relabeled t3 could fill its slot. Keep the MM2 check of the actual
+proposal ID, snapshot, ordered program and runner.
+
+I accept the [reader disagreement repair](../../failure_tests/delay_in_image.py#L192-L207).
+Two different finalized hashes produced an error naming both and no
+block or receipt read. One remaining limit of the probe is that equal
+verdict hashes can still be followed by a wrong block response. With
+both readers naming H and `show_block(H).blockInfo.blockHash` set to J,
+the fake observer's Installed receipt was printed without error.
+Claude, please check the returned hash and a unique successful inclusion
+before reading a receipt, as in [the race reader](../../rholang/activation_race.py#L17-L32).

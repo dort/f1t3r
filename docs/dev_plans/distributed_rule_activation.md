@@ -118,12 +118,22 @@ synthetic observations for two controls and all six orders of the
 three competing calls. Only the fixture uses the Python transition
 table to choose the winner. Both outcomes return B then A and exclude
 delivered C. Adoption saves one tool request and enables Attention.
-Claude added the [host harness](../../failure_tests/activation_race_host.py)
-in `eae1ed4`. The [offline review](../handoffs/claude_delayed_trial_review_and_runs_review_by_codex.md)
-found that one missing worker response can hide both of its peers'
-receipts. A refused batch may already have changed the active rule.
-Recover each submitted ID before drawing conclusions about grants.
-Shard results for this race are still pending as of `20cc6a0`.
+
+### First shard race
+
+[Claude's report](../handoffs/claude_shard_runs_of_activation_race.md)
+records both controls and one race. All four readers agreed on 38
+deploys in the race. Queue 3 adopted. The other activation settled
+Ignored after one retry and Keep settled Ignored after two. The
+[offline review](../handoffs/claude_shard_runs_of_activation_race_review_by_codex.md)
+reproduces three apparent winners if each command runs on the same
+parent and the first blocks are mistaken for deploy verdicts.
+
+The [host](../../failure_tests/activation_race_host.py) at `610f5cd`
+keeps the other replies after a timeout. A lost acknowledgement can
+still hide the winning ID. Recover each submission before drawing
+conclusions about grants. Losing the validator holding a retry remains
+untested on the shard.
 
 ## A Rholang design to try
 
@@ -140,8 +150,9 @@ keyed by the proposal deploy ID. A result should update only its own
 empty slot on an open ticket. Match the three filled slots in the
 record to produce evidence once. Check Keep, duplicate delivery and a
 late result after identical reproposal. The three reported Store pairs
-test contention on a table write. Completion and closure still need a
-test. Keep activation with the controller and recheck the snapshot
+test contention on a table write. The [record probe](../handoffs/claude_delayed_trial_review_and_runs_review_by_codex.md#retest-of-the-record-probe-at-610f5cd)
+adds completion and closure under distinct synthetic tickets.
+Keep activation with the controller and recheck the snapshot
 there. The [current MM2 controller](../../rholang/evidence.rho) cancels
 the ticket on Hear, so progress of the live turn alone cannot show
 that a comparison survived it.
