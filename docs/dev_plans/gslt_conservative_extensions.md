@@ -562,14 +562,17 @@ an inconclusive result. A proposal cannot define “preserved” by returning
    witness, including hidden moves, the enabled rules and both snapshots.
    Check permissions and progress separately. A long internal loop that
    eventually ends may still miss the reply deadline.
-4. **Check the artifact that will run.** For a bounded rule language,
-   generate the executable description and the model from the same
-   canonical data. Use independent expected results to catch a shared
-   translation error. For helpers and existing code, compare observed
-   test-shard traces against the model at each transition. Add adverse
-   fixtures for missing dependencies, extra sends and a worker running
-   stale code. Unrestricted code needs isolation and explicit review
-   beyond any finite model results.
+4. **Check the artifact that will run.** Exercise the Rholang processes
+   on the isolated shard. Derive checks from the [required observations](#what-exactly-should-be-preserved)
+   and the intended change. For example, a locally derived answer may
+   remove a tool request. Check the answer, its source revision, the
+   absence of that request and what the next turn can do. Try concurrent
+   inputs, missing dependencies, extra sends and a worker running stale
+   code. A model can suggest counterexamples. Exact transition comparisons
+   apply only to experiments that explicitly share a transition table.
+   Keep independent expected outcomes to catch shared translation errors.
+   Unrestricted code still needs isolation and explicit review.
+   See the [owner's direction](port_iter_to_metta_il.md#design-the-port-in-rholang).
 5. **Bind evidence to the decision.** Record base and candidate IDs,
    component and state versions, migration, dependencies, policy,
    observers, checker and test versions, explored bounds, counterexamples,

@@ -1,7 +1,7 @@
 # Porting iter to MeTTa-IL so that the agent lives in the shard
 
-**Current priority, 2026-12-27 UTC.** Start with [the executable
-GSLT rules and the comparison of test copies](../../rholang/GSLT.md).
+**Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
+Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
 Rholang port. When a proposed rule overlaps an existing one, examine
 whether to keep, augment or replace it. Test each alternative on
@@ -95,6 +95,26 @@ Restated as points:
 4. The end result is an agent that lives in the shard and keeps working
    when any single node fails.
 5. This plan is broad strokes. Technical details come later.
+
+### Design the port in Rholang
+
+Owner direction, 2026-12-27. The existing iter supplies examples of what
+an agent can do and what people rely on. The Python models in this repo
+explore particular designs. Neither defines the architecture of f1t3r.
+
+For each capability, identify who may act, which facts they need, what
+must survive and which actions depend on each other. Express those
+dependencies directly as communicating Rholang processes. Let independent
+work proceed concurrently. Combine steps, split them, replace an algorithm
+or add a capability where that improves the agent. The six GSLT rules
+are a first vocabulary that can itself evolve.
+
+Test the resulting system against the owner's policies and observable
+guarantees. Check what a user receives, what the shard authorizes, what
+the agent remembers and whether it can keep working. A new implementation
+can use different processes, data structures and numbers of model calls.
+Account for costs and effects, including any new authority a change needs.
+See the [proposed activation race](distributed_rule_activation.md#what-the-shard-test-must-establish).
 
 ### The owner's instruction on self-improvement (2026-12-25)
 
@@ -413,12 +433,13 @@ decide which copy acts.**
 
 1. Settle what "MeTTa-IL" refers to and whether our shard can run it
    (challenges 1 and 2). This decides between approaches A, B and C.
-2. Describe iter's loop as a state machine independent of any language.
-   Map the six GSLT rules and their guards to durable state, permitted
-   actions and recovery cases. Identify decisions available without an LLM.
+2. Use the [description of today's loop](iter_loop_description.md) to
+   identify useful behaviours, obligations and opportunities for change.
+   Map the six GSLT rules to Rholang processes and identify which events
+   must be ordered, which can run together and which calls can disappear.
    Include [how iter changes itself](iter_loop_description.md#9-self-improvement-in-the-port).
-   Inventory the working components and their state, capture the initial
-   version and write examples that the port must reproduce.
+   Inventory the working components and their state. For each scenario
+   state the guarantees to preserve and the intended changes.
 3. Decide how each kind of outside event enters and leaves the chain
    (model calls, Telegram, tools, the wake-up) and how the helpers are
    duplicated without duplicate actions (challenges 3, 4, 6, 7).

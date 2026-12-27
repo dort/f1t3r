@@ -70,67 +70,81 @@ different views. Before any production claim, check the effective
 on-chain parameters, independently controlled keys and hosts, and the
 maximum faulty stake the deployment must withstand.
 
-## One experiment before more crash recovery
+## Why check the deploy verdict?
 
 In [two earlier races](../handoffs/claude_validator_conflict_findings.md)
 the losing Start first returned `Started` in a block that later finalized.
 Its deploy was pending and ultimately returned `Ignored` on retry. That
 is why the [deploy verdict][verdict] matters even with a private cell.
 
-For the [four-role candidate](../../rholang/EVIDENCE.md) at `ed3d5a4`,
-I ran all six orders of an owner's Keep and two submissions of the same
-authorized Activate in the Python reference. Both submissions used the
-runner role with distinct deploy IDs. All nine existing evidence tests
-also passed.
+## What the shard test must establish
 
-| First accepted command | Orders | Final state | Other commands |
-|---|---:|---|---|
-| Keep | 2 | Original retained, review cleared | Both ignored |
-| Activate | 4 | Open installed once, practice pending | Both ignored |
+Use one reviewed change to the Open query, a known parent revision and
+synthetic facts owned by the shard. Keep external dispatch disabled.
+Start with controls in which Keep and activation each succeed alone.
+Then submit the owner's Keep and two attempts to use the same approval
+through different validator queues. Leave the winner to the shard.
+When ordering matters, establish it with a settled decision before
+submitting the next request.
 
-To reproduce, run this from the repository root with the existing
-[fixture](../../rholang/test_evidence.py).
+| Observation | Required consequence |
+|---|---|
+| Keep closes the review | The original remains active. Neither a late result nor a repeated approval can install that candidate. |
+| Activation consumes the approval | The reviewed Open rule becomes active once. A second submission grants nothing. Retirement requires a separate decision. |
+| The parent changes before adoption | The old review grants no authority over the new revision, even if its clauses look identical. |
+| A decision is still pending or readers disagree | Hold effects. Record uncertainty and check again when settlement advances. |
 
-```sh
-python3 -B - <<'PY'
-from itertools import permutations
-from rholang.evidence import transition
-from rholang.test_evidence import EvidenceTests
+Check the verdict for each deploy and read its receipt at the block
+named by that verdict. Compare independent observations of the same
+settled history. Count actual grants and effects across the whole run.
+A correct final rule could conceal a duplicate grant. Confirm that a
+new agent process can use the selected rule and start another lesson.
+Record stalled or expired work separately. A run in which nothing
+finishes provides no evidence of progress.
 
-t = EvidenceTests()
-t.setUp()
-cases = {
-    'K': ('owner', ['Decide', 'ticket', 'Keep']),
-    'A': ('runner', t.activate),
-    'B': ('runner', t.activate),
+## A Rholang design to try
+
+Give each review a snapshot and private return channels. The
+[existing comparison](../../rholang/gslt.rho) already starts trials in
+parallel. In the next design, record the open review and return the
+live state immediately. Only the review should wait for results. For a
+proposal that overlaps an existing rule, the core coordination could
+look like this inside the comparison contract.
+
+```rho
+new original, augmented, replacement in {
+  trial!(snapshot, [], answer, control, *original) |
+  trial!(snapshot, [rule, "Augment"], answer, control, *augmented) |
+  trial!(snapshot, [rule, "Replace"], answer, control, *replacement) |
+  for (@k <- original & @a <- augmented & @r <- replacement) {
+    assess!(review, k, a, r)
+  }
 }
-original = [t.review[0], [], []]
-installed = [t.review[0], [t.review[2] + ['Replace']], ['Practice', 'Open']]
-for order in permutations(cases):
-    state = t.authorized
-    results = []
-    for step in order:
-        outcome, state, effect, _ = transition(state, *cases[step], step)
-        assert effect == ['Quiet']
-        results.append(outcome)
-    kept = order[0] == 'K'
-    assert results == ['Kept' if kept else 'Adopted', 'Ignored', 'Ignored']
-    assert state == (original if kept else installed)
-    print(''.join(order), results)
-PY
 ```
 
-These are legal orders in the reference, with no priority by wall clock.
-The runner can submit an activation until Keep takes effect. If the
-activation wins, withdrawal requires a new retirement decision.
-Next, use synthetic data owned by the shard and keep external dispatch
-disabled. Add the missing adapter and race these commands through
-different validator queues. Check each finalized deploy at its named
-block and compare subsequent settled inspections on the same history.
-Allow pending or expired requests and record them separately. Require
-one legal outcome if a command succeeds, no change if none takes effect,
-and no contradictory grants. A conflicting or unverifiable client view
-must leave dispatch idle. Test that last condition with local fixtures.
+This sketch uses the existing trial interface. The proposed `assess`
+process receives a complete set of results for one review in any
+completion order. It can report evidence only. The controller checks
+the still-open review, parent, relevant facts and owner's decision
+when consuming authority to publish. Test this by withholding one
+result until a later deploy. The owner must be able to close the
+review with Keep and the agent must still be able to take a turn.
+Deliver the missing result and check that the review stays closed.
+
+For the MM2 lesson the agent could also derive Open directly from
+shard facts, removing a tool request and the wait for its answer.
+Check which items it returns, their order where significant, freshness,
+and what the next lesson can learn. The [fixed counts](../../rholang/evidence.py)
+of 13 turns and 26 model requests belong to the earlier script. Future
+trials can measure savings against the same workload.
+
+## Earlier evidence
+
+The [four-role candidate](../../rholang/EVIDENCE.md) at `ed3d5a4`
+has no shard adapter yet. The [six serial orders recorded in the
+previous review](https://github.com/dort/f1t3r/blob/f11421b21c14a3a572de3480de8be2454b340285/docs/dev_plans/distributed_rule_activation.md#one-experiment-before-more-crash-recovery)
+exercise a Python model. The new test should read what the shard
+decided directly, without having a host predict each receipt.
 
 The earlier [stale service example](../../rholang/EVIDENCE.md#what-the-controller-cannot-see)
 remains real. A join cannot freeze an independent service. For a rule

@@ -1,5 +1,11 @@
 # Iter as six executable rules
 
+**Scope.** These six rules describe one experiment. [The port plan](../docs/dev_plans/port_iter_to_metta_il.md#design-the-port-in-rholang)
+leaves their number, granularity and scheduling open. The
+[original probe](gslt_probe.py) predicts receipts with a Python
+transition table. That checks agreement for this fixture. New designs
+can be tested directly against [observable guarantees on the shard](../docs/dev_plans/distributed_rule_activation.md#what-the-shard-test-must-establish).
+
 The [six rules](iter_rules.json) are the starting point. The
 [compiler and local interpreter](gslt.py) read the same patterns.
 The [Rholang kernel](kernel.rho) supplies the private state and
