@@ -5,7 +5,7 @@ logs. This module never signs, opens connections or dispatches effects.
 """
 from collections import Counter
 
-from . import evidence, gslt, learn_probe, learn_worker, mm2, recover_probe
+from . import evidence, gslt, learn, learn_probe, learn_worker, mm2, recover, recover_probe
 from .bound import URI
 from .deploy import digest
 from .probe import require
@@ -100,7 +100,8 @@ def exercise(run, keys, scenario, submit):
 
     def inspect():
         view, read = expect("agent", ["Inspect"], "Observed")
-        require(view["details"][0] == read, "unrelated observation")
+        target = "Attention" if view["state"][1] else "Open"
+        require(view["details"] == [read, target, recover.SEED], "unrelated observation or lesson seed")
         return view, read
 
     installed, _ = expect("owner", None, "Installed")
@@ -174,9 +175,19 @@ def exercise(run, keys, scenario, submit):
     program = mm2.compile_program(action[3])
     base = OPEN if adopted else []
     require(program[:len(base)] == base, "worker changed the selected program")
-    next_review, _ = issue("agent", ["Propose", parent, goal, program[len(base):]])
-    require(next_review["kind"] in ("Revise", "Reviewed") and next_review["state"][:2] == after[:2],
-            "next lesson could not start")
+    delta = program[len(base):]
+    require(learn.legal(delta, goal), "invalid next lesson draft")
+    next_review, proposal = issue("agent", ["Propose", parent, goal, delta])
+    # Check the installed examples independently of the verdict label. A
+    # replacement must inherit the separating row or the exact new ticket.
+    report = learn.example(program, goal)
+    if report[0] == "Witness":
+        _, key, status, due, want, _ = report
+        kind, progress = "Revise", ["Learning", {key: [status, due, want]}]
+    else:
+        kind, progress = "Reviewed", [proposal, goal, delta]
+    require(next_review["kind"] == kind and next_review["details"] == report
+            and next_review["state"] == [after[0], active, progress], "wrong next lesson evidence")
     grants = {k: counts[k] for k in ("Started", "Authorized", "Adopted", "Kept")}
     expected_kept = 2 if collecting else int(not adopted)
     require(grants == dict(Started=0, Authorized=1, Adopted=int(adopted), Kept=expected_kept),

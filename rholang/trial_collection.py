@@ -9,6 +9,8 @@ from textwrap import indent
 from . import evidence, learn_probe
 from .probe import require
 
+COUNT_EVENT = 'turn.during-review.count'
+
 
 def install(run, keys):
     # Reuse the tested signer, registry and dispatch envelope. Split before
@@ -53,11 +55,21 @@ def open_slot(pair, ticket, mode, number):
     return [deploy, result]
 
 
+def count_history(facts):
+    return ['Add', ['User', COUNT_EVENT], facts[3][1]]
+
+
+def check_hear(reply, facts):
+    history = count_history(facts)
+    after = ['State', ['Turn', ['Think']], facts[2], ['Past', history], ['Ready']]
+    require(reply['kind'] == 'Hear' and reply['state'] == [after, [], []] and reply['details'] == [],
+            'Hear did not cancel the review and preserve the live history')
+
+
 def interrupt(batch, expect, issue, ledger, facts, ticket, concurrent):
     """Vary only when Keep is submitted relative to the live count request."""
     trial = ('runner', ['Trial', ticket, 'Keep'])
     number = facts[2][1]
-    history = ['Add', ['User', 'turn.during-review.count'], facts[3][1]]
     interruption = {}
 
     def submit_turn(role, signal):
@@ -76,15 +88,14 @@ def interrupt(batch, expect, issue, ledger, facts, ticket, concurrent):
             open_slot(attempt, ticket, 'Keep', number)
         else:
             require(reply['kind'] == 'Ignored' and reply['details'] == [], 'unexpected competing trial')
-        after = ['State', ['Turn', ['Think']], facts[2], ['Past', history], ['Ready']]
-        require(heard[0]['kind'] == 'Hear' and heard[0]['state'] == [after, [], []],
-                'Hear did not cancel the review and preserve the live history')
+        check_hear(heard[0], facts)
         if concurrent:
             require_empty(expect, 'trial record still present after Hear')
             interruption.update(ticket=ticket, trial=deploy, verdict=reply['kind'], event=heard[1])
         return heard
 
     seed, outcome = learn_probe.turn(submit_turn, ledger, 'count', 'during-review')
+    history = count_history(facts)
     counted = ['Add', ['Did', 'count', ['Count', '3']], history]
     prompts = [['AskModel', number, history], ['AskModel', ['Next', number], counted]]
     rested = ['State', ['Turn', ['Rest']], ['At', ['Next', ['Next', number]]],
@@ -138,11 +149,12 @@ def finish(batch, expect, run, snapshot, old, report):
     """Race late work with two current trials, restart, then race two identical completions."""
     ticket = snapshot[2][0]
     require(ticket != old, 'proposal ID reused')
-    expect('helper', ['Trial', ticket, 'Replace'], 'Ignored')
+    helper, _ = expect('helper', ['Trial', ticket, 'Replace'], 'Ignored')
+    require(helper['details'] == [], 'helper trial returned evidence')
     late, first, second = batch([('runner', ['Trial', old, 'Replace']),
                                 ('runner', ['Trial', ticket, 'Keep']),
                                 ('runner', ['Trial', ticket, 'Augment'])])
-    require(late[0]['kind'] == 'Ignored', 'old result admitted')
+    require(late[0]['kind'] == 'Ignored' and late[0]['details'] == [], 'old result admitted')
     slots = {}
     number = snapshot[0][2][1]
 
@@ -163,8 +175,10 @@ def finish(batch, expect, run, snapshot, old, report):
     command = missing()
     require(command == ['Trial', ticket, 'Replace'], 'replacement lost the missing trial')
     attempts = batch([('runner', command), ('runner', command)])
-    require(sorted(r['kind'] for r, _ in attempts) == ['Complete', 'Ignored'], 'duplicate completion')
-    remember(next(pair for pair in attempts if pair[0]['kind'] == 'Complete'), 'Replace', 'Complete')
+    complete, duplicate = sorted(attempts, key=lambda pair: pair[0]['kind'])
+    require(complete[0]['kind'] == 'Complete' and duplicate[0]['kind'] == 'Ignored', 'duplicate completion')
+    require(duplicate[0]['details'] == [], 'duplicate trial returned evidence')
+    remember(complete, 'Replace', 'Complete')
     require(missing() == ['Ready', ticket], 'completed evidence changed')
 
 

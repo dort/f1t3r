@@ -9,7 +9,7 @@ from collections import Counter, defaultdict
 import json
 from pathlib import Path
 
-from . import activation_race, gslt
+from . import activation_race, gslt, learn, trial_collection
 from .bound import unique
 from .probe import require
 
@@ -22,7 +22,58 @@ class _StoppedBatch(Exception):
         self.queues = queues
 
 
-def _last_batch(requests, results, keys, run, uri):
+def _check_trial_batch(prefix, requests, results, queues, run, uri):
+    """Bound what the settled replies can claim without deciding any pending call."""
+    # The scenario has checked each preceding Reviewed and Trials receipt.
+    # Only the duplicate Replace batch starts with slots already filled.
+    slots = {}
+    for row in reversed(prefix):
+        receipt, = row["raw"]["views"]["observer"]["receipts"]
+        if receipt["kind"] == "Trials":
+            snapshot, slots = receipt["details"][1]
+            break
+        if receipt["kind"] == "Reviewed":
+            snapshot = receipt["state"]
+            break
+    else:
+        raise ValueError("no preceding trial snapshot")
+
+    facts, _, (ticket, _, _) = snapshot
+    current = {gslt.Call(["Trial", ticket, mode]).term(run, uri): mode for mode in learn.MODES}
+    hear = gslt.Call(["Event", trial_collection.COUNT_EVENT]).term(run, uri)
+    # A pending view may predate a competing writer's verdict. An expired
+    # deploy cannot supply a slot or account for a duplicate or cancellation.
+    possible = Counter(req["term"] for req, item in zip(requests, queues, strict=True)
+                       if item["state"] != "DEPLOY_STATE_EXPIRED")
+    available = set(slots) | {current[term] for term in possible if term in current}
+    for request, raw, item in zip(requests, results, queues, strict=True):
+        if "receipt_kind" not in item:
+            continue
+        reply, = raw["views"]["observer"]["receipts"]
+        require(reply["effect"] == ["Quiet"], "unexpected effect in trial batch")
+        term = request["term"]
+        if request["role"] == "agent":
+            require(term == hear, "wrong competing event")
+            trial_collection.check_hear(reply, facts)
+            continue
+        mode = current.get(term)
+        if reply["kind"] == "Ignored":
+            require(reply["details"] == [] and (mode is None or possible[term] > 1 or possible[hear]),
+                    "unexplained ignored trial")
+            continue
+        require(request["role"] == "runner" and mode is not None and mode not in slots
+                and reply["kind"] in ("Stored", "Complete")
+                and reply["details"][:3] == [ticket, mode, raw["deploy"]], "unrelated trial receipt")
+        trial_collection.open_slot((reply, raw["deploy"]), ticket, mode, facts[2][1])
+        item["mode"] = mode
+        if reply["kind"] == "Complete":
+            require(available == set(learn.MODES), "missing mode for completion")
+        else:
+            require(len(slots) + 1 < len(learn.MODES), "last slot must complete")
+    require(sum(item.get("receipt_kind") == "Complete" for item in queues) <= 1, "duplicate completion")
+
+
+def _last_batch(requests, results, keys, run):
     """Check individual observations only. No joint outcome or successor is inferred."""
     queues = []
     for request, raw in zip(requests, results, strict=True):
@@ -38,13 +89,6 @@ def _last_batch(requests, results, keys, run, uri):
         else:
             receipt = activation_race.agreed(raw, keys[request["role"]], request["term"], run)
             item["receipt_kind"] = receipt["kind"]
-            if receipt["kind"] in ("Stored", "Complete"):
-                ticket, mode, identity, _ = receipt["details"]
-                trial = gslt.Call(["Trial", ticket, mode]).term(run, uri)
-                require(request["role"] == "runner" and trial == request["term"]
-                        and identity == deploy and receipt["effect"] == ["Quiet"],
-                        "unrelated trial receipt")
-                item["mode"] = mode
         queues.append(item)
     require(any("receipt_kind" not in q for q in queues), "expected a missing verdict")
     return queues
@@ -107,7 +151,12 @@ def _replay(directory, *, stopped):
             results.append(raw)
         if stopped and number == trace[-1]["batch"]:
             # Reaching this callback means every earlier batch passed the scenario checks.
-            queues = _last_batch(batch, results, keys, run, installation["uri"])
+            queues = _last_batch(batch, results, keys, run)
+            if outcome["scenario"] in ("Trials", "TrialTurn") and len(batch) > 1:
+                _check_trial_batch(trace[:-len(batch)], batch, results, queues, run, installation["uri"])
+            else:
+                require(all(q.get("receipt_kind") not in ("Stored", "Complete") for q in queues),
+                        "unexpected trial receipt")
             raise _StoppedBatch(queues)
         return results
 

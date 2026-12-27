@@ -153,6 +153,80 @@ class StoppedTrialTests(unittest.TestCase):
         self.assertEqual([q['receipt_kind'] for q in report['queues'][1:]], ['Stored', 'Stored'])
         self.assertNotIn('Stored', report['prefix_receipts'])
 
+    def test_partial_verdicts_must_match_the_open_review(self):
+        for batch, missing, sibling, changes in [
+            (35, 1, 2, [dict(kind='Complete'), dict(kind='Ignored', details=[]),
+                        dict(kind='Act', effect=['RunTool', ['Zero'], 'Open'])]),
+            (25, 1, 2, [dict(kind='Ignored'), dict(state=[gslt.initial(), [], []]),
+                        dict(effect=['AskModel'])]),
+            (40, 2, 1, [dict(kind='Stored'), dict(details=['old evidence'])]),
+            (43, 1, 2, [dict(kind='Stored')]),
+        ]:
+            fixture = self.stop('TrialTurn', batch, missing)
+            self.assertEqual(activation_replay.diagnose(self.path)['stopped_batch'], batch)
+            for change in changes:
+                trace = deepcopy(fixture.trace)
+                row, = [r for r in trace if r['batch'] == batch and r['queue'] == sibling]
+                for view in row['raw']['views'].values():
+                    view['receipts'][0].update(change)
+                fixture.save(self.path, trace, scenario='TrialTurn', refused='stopped')
+                with self.subTest(batch=batch, change=change), self.assertRaises(ValueError):
+                    activation_replay.diagnose(self.path)
+
+    def test_expired_keep_and_settled_augment_at_batch_35(self):
+        fixture = self.stop()
+        for view in fixture.trace[-2]['raw']['views'].values():
+            view['state'] = 'DEPLOY_STATE_EXPIRED'
+        fixture.save(self.path, fixture.trace, scenario='Trials', refused='expired')
+        report = activation_replay.diagnose(self.path)
+        self.assertEqual((report['last_complete_batch'], report['checked_deploys']), (34, 36))
+        self.assertEqual(report['queues'], [dict(queue=1, state='DEPLOY_STATE_EXPIRED'),
+                                            dict(queue=2, state=FINAL, receipt_kind='Stored', mode='Augment')])
+        for result in ([['Ids', ['C']], ['Quiet']], [['Ids', ['B', 'A']], ['Quiet']],
+                       [['Ids', ['B', 'A']], ['RunTool', ['Zero'], 'Open']]):
+            for view in fixture.trace[-1]['raw']['views'].values():
+                view['receipts'][0]['details'][3] = result
+            fixture.save(self.path, fixture.trace, scenario='Trials', refused='expired')
+            with self.subTest(result=result), self.assertRaisesRegex(ValueError, 'wrong native trial'):
+                activation_replay.diagnose(self.path)
+
+    def test_a_pending_last_writer_might_have_won_but_an_expired_one_cannot(self):
+        fixture = self.stop(number=43)
+        # Both queues requested the missing Replace. The first poll can
+        # precede the other queue's verdict, even if it eventually wins.
+        for view in fixture.trace[-1]['raw']['views'].values():
+            view['receipts'][0].update(kind='Ignored', details=[])
+        fixture.save(self.path, fixture.trace, scenario='Trials', refused='stopped')
+        report = activation_replay.diagnose(self.path)
+        self.assertEqual(report['queues'][1]['receipt_kind'], 'Ignored')
+        self.assertEqual(report['prefix_receipts']['Complete'], 1)
+        for view in fixture.trace[-2]['raw']['views'].values():
+            view['state'] = 'DEPLOY_STATE_EXPIRED'
+        fixture.save(self.path, fixture.trace, scenario='Trials', refused='expired')
+        with self.assertRaises(ValueError):
+            activation_replay.diagnose(self.path)
+
+    def test_pending_slot_can_explain_one_completion_only(self):
+        fixture = self.stop(number=21)
+        for view in fixture.trace[-1]['raw']['views'].values():
+            view['receipts'][0]['kind'] = 'Complete'
+        fixture.save(self.path, fixture.trace, scenario='Trials', refused='stopped')
+        report = activation_replay.diagnose(self.path)
+        self.assertEqual(report['queues'][-1]['receipt_kind'], 'Complete')
+        self.assertNotIn('Complete', report['prefix_receipts'])
+        for view in fixture.trace[-2]['raw']['views'].values():
+            view['receipts'][0]['kind'] = 'Complete'
+        fixture.save(self.path, fixture.trace, scenario='Trials', refused='stopped')
+        with self.assertRaisesRegex(ValueError, 'duplicate completion'):
+            activation_replay.diagnose(self.path)
+        for view in fixture.trace[-3]['raw']['views'].values():
+            view['state'] = 'DEPLOY_STATE_EXPIRED'
+        for view in fixture.trace[-2]['raw']['views'].values():
+            view['receipts'][0]['kind'] = 'Stored'
+        fixture.save(self.path, fixture.trace, scenario='Trials', refused='expired')
+        with self.assertRaisesRegex(ValueError, 'missing mode'):
+            activation_replay.diagnose(self.path)
+
     def test_diagnostic_requires_a_refusal_and_missing_verdict(self):
         fixture = TrialFixture()
         result = fixture.run()
@@ -305,6 +379,40 @@ class TrialTests(unittest.TestCase):
             else:
                 self.fail(f'fixture has no target for {fault}')
             with self.subTest(fault=fault), self.assertRaisesRegex(ValueError, message):
+                fixture.replay(result, trace)
+
+    def test_next_attention_draft_must_save_the_counterexample(self):
+        for scenario in ('Trials', 'TrialTurn'):
+            fixture = TrialFixture()
+            result = fixture.run(scenario)
+            view = fixture.trace[-1]['raw']['views']['observer']['receipts'][0]
+            self.assertEqual(view['details'], ['Witness', 'b', 'Active', 'Later', 'No', 'Yes'])
+            self.assertEqual(view['state'][2], ['Learning', {'b': ['Active', 'Later', 'No']}])
+            for index, change, message in [
+                (-2, dict(details=[fixture.trace[-2]['raw']['deploy'], 'Attention',
+                                   ['other', 'Active', 'Now', 'Yes']]), 'observation'),
+                (-1, dict(kind='Reviewed'), 'next lesson'),
+                (-1, dict(details=['Witness', 'b', 'Active', 'Later', 'Yes', 'No']), 'next lesson'),
+                (-1, dict(state=[*view['state'][:2], []]), 'next lesson'),
+                (-1, dict(state=[*view['state'][:2], ['Learning', {'c': ['Waiting', 'Now', 'Yes']}]]),
+                 'next lesson'),
+            ]:
+                trace = deepcopy(fixture.trace)
+                for reader in trace[index]['raw']['views'].values():
+                    reader['receipts'][0].update(change)
+                with self.subTest(scenario=scenario, change=change), self.assertRaisesRegex(ValueError, message):
+                    fixture.replay(result, trace)
+
+    def test_ignored_trials_never_contribute_evidence(self):
+        fixture = TrialFixture()
+        result = fixture.run('TrialTurn')
+        for batch, message in [(39, 'helper trial'), (40, 'old result'), (43, 'duplicate trial')]:
+            trace = deepcopy(fixture.trace)
+            row, = [r for r in trace if r['batch'] == batch
+                    and r['raw']['views']['observer']['receipts'][0]['kind'] == 'Ignored']
+            for view in row['raw']['views'].values():
+                view['receipts'][0]['details'] = ['stale evidence']
+            with self.subTest(batch=batch), self.assertRaisesRegex(ValueError, message):
                 fixture.replay(result, trace)
 
     def test_worker_requires_related_observation(self):
