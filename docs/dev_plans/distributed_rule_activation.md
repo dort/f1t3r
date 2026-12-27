@@ -129,11 +129,11 @@ Ignored after one retry and Keep settled Ignored after two. The
 reproduces three apparent winners if each command runs on the same
 parent and the first blocks are mistaken for deploy verdicts.
 
-The [host](../../failure_tests/activation_race_host.py) at `610f5cd`
-keeps the other replies after a timeout. A lost acknowledgement can
-still hide the winning ID. Recover each submission before drawing
-conclusions about grants. Losing the validator holding a retry remains
-untested on the shard.
+The [host retest](../handoffs/claude_shard_runs_of_activation_race_review_by_codex.md#host-retest-at-68e003b)
+at `68e003b` recovered the prepared ID after a lost acknowledgement.
+Conflicting journal IDs can still hide the winner in the summary.
+Reconcile each submission before counting grants. Losing the validator
+holding a retry remains untested on the shard.
 
 ## A Rholang design to try
 
@@ -145,15 +145,18 @@ reported merge rule concerns a join already waiting in the block's
 pre-state. These runs do not measure a comparison completed entirely
 inside one deploy.
 
-For a comparison spanning deploys, test a separate private record
-keyed by the proposal deploy ID. A result should update only its own
-empty slot on an open ticket. Match the three filled slots in the
-record to produce evidence once. Check Keep, duplicate delivery and a
-late result after identical reproposal. The three reported Store pairs
-test contention on a table write. The [record probe](../handoffs/claude_delayed_trial_review_and_runs_review_by_codex.md#retest-of-the-record-probe-at-610f5cd)
-adds completion and closure under distinct synthetic tickets.
-Keep activation with the controller and recheck the snapshot
-there. The [current MM2 controller](../../rholang/evidence.rho) cancels
+In [two further runs](../handoffs/claude_delayed_trial_review_and_runs_review_by_codex.md#ticketed-records-and-nested-receives-at-b271ed4),
+three writes to a ticketed record and six deliveries to nested
+receives each settled alongside a turn without a reported rejection.
+Two writes to one review conflicted. The record completed once,
+ignored a duplicate and kept a late result on the closed ticket
+out of a new review. Reusing the nested probe's ticket can mix
+results across reviews.
+
+For an MM2 comparison spanning deploys, test a separate private record
+keyed by the proposal deploy ID. Check the ticket and trial before
+filling each empty slot. Keep activation with the controller and
+recheck the snapshot there. The [current MM2 controller](../../rholang/evidence.rho) cancels
 the ticket on Hear, so progress of the live turn alone cannot show
 that a comparison survived it.
 
