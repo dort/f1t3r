@@ -6,7 +6,8 @@ import sys
 from tempfile import TemporaryDirectory
 from textwrap import indent
 
-from . import evidence, learn_probe
+from . import evidence
+from .activation_race import OPEN, OPEN_ANSWER, checked_turn
 from .probe import require
 
 COUNT_EVENT = 'turn.during-review.count'
@@ -50,17 +51,13 @@ def open_slot(pair, ticket, mode, number):
     """Bind the copy's proposed effect to the pre-turn counter, never a later live one."""
     reply, deploy = pair
     effect = ['Quiet'] if mode == 'Replace' else ['RunTool', number, 'Open']
-    result = [['Ids', ['B', 'A']], effect]
+    result = [OPEN_ANSWER, effect]
     require(reply['details'] == [ticket, mode, deploy, result], 'wrong native trial outcome')
     return [deploy, result]
 
 
-def count_history(facts):
-    return ['Add', ['User', COUNT_EVENT], facts[3][1]]
-
-
 def check_hear(reply, facts):
-    history = count_history(facts)
+    history = ['Add', ['User', COUNT_EVENT], facts[3][1]]
     after = ['State', ['Turn', ['Think']], facts[2], ['Past', history], ['Ready']]
     require(reply['kind'] == 'Hear' and reply['state'] == [after, [], []] and reply['details'] == [],
             'Hear did not cancel the review and preserve the live history')
@@ -94,14 +91,10 @@ def interrupt(batch, expect, issue, ledger, facts, ticket, concurrent):
             interruption.update(ticket=ticket, trial=deploy, verdict=reply['kind'], event=heard[1])
         return heard
 
-    seed, outcome = learn_probe.turn(submit_turn, ledger, 'count', 'during-review')
-    history = count_history(facts)
-    counted = ['Add', ['Did', 'count', ['Count', '3']], history]
-    prompts = [['AskModel', number, history], ['AskModel', ['Next', number], counted]]
-    rested = ['State', ['Turn', ['Rest']], ['At', ['Next', ['Next', number]]],
-              ['Past', ['Add', ['Rested'], counted]], ['Ready']]
-    require(outcome['invoked'] and outcome['prompts'] == prompts and seed == [rested, [], []],
-            'live turn did not finish with the count in memory')
+    # Hear cancels the pending ticket. The entire turn must then match
+    # the same turn on the unmodified agent with no review in progress.
+    seed, outcome = checked_turn(submit_turn, ledger, 'count', 'during-review', [facts, [], []])
+    require(outcome['invoked'] and outcome['result'] == ['Count', '3'], 'wrong live count')
     late, _ = expect('runner', ['Trial', ticket, 'Replace'], 'Ignored')
     require(late['details'] == [], 'late trial returned evidence')
     require_empty(expect, 'cancelled record survived')
@@ -110,8 +103,6 @@ def interrupt(batch, expect, issue, ledger, facts, ticket, concurrent):
 
 def start(batch, expect, issue, ledger, seed, *, concurrent):
     """Interrupt one review with a turn, close another, then repropose identical clauses."""
-    from .activation_race import OPEN
-
     def propose(facts):
         receipt, ticket = expect('agent', ['Propose', 'genesis', 'Open', OPEN], 'Reviewed')
         require(receipt['state'] == [facts, [], [ticket, 'Open', OPEN]], 'unexpected proposal')

@@ -65,6 +65,15 @@ with the same history and active Open rule. This checks the state
 reported by the last proposal. A later worker has yet to read that
 state back in this scenario.
 
+The [adapter](activation_race.py) and [replay](activation_replay.py) check the live turns
+against the [six GSLT rules](iter_rules.json) from the initial facts
+through the final Pause. They check the prompt, counter, memory,
+outstanding call and active rules at each step. For the adopted Open
+rule, the local Note must leave the same state as Act followed by
+the result B then A, without offering the tool. Practice ends there.
+The subsequent Pause, Inspect and Revise must still include the
+earlier count. A matching final answer alone could hide a lost turn.
+
 Please report the controller and host revisions, reader agreement,
 which trial completed each review, merge rejections and retries, and
 whether replay agrees. A stopped run can already have changed the
@@ -133,11 +142,14 @@ count of three in memory. A late Replace must be ignored and a second
 read must still find an empty record. A pending or expired verdict
 stops the exercise even if the other call succeeded.
 
-Claude, please run this separately with dispatch disabled. The existing
-host submission and lifecycle data suffice. Report both deploys' verdicts,
-any merge rejections or retries and whether replay agrees. The
-`interruption` field identifies the proposal and the two deploys.
-Check the validator logs for retries. Settled receipts alone omit them.
+In [Claude's first TrialTurn run](../docs/handoffs/claude_shard_runs_of_trials.md#trialturn-on-the-test-shard-passed-replay-agrees)
+Hear settled first. The trial settled Ignored on retry. All four
+readers agreed on 67 deploys, including two Complete receipts for
+other reviews. The `interruption` field identifies the proposal and
+the two competing deploys. Retry counts come from the validator logs.
+The Stored outcome for this pair has only been exercised offline.
+
+To reproduce the experiment, use a separate installation with dispatch disabled.
 
 ```sh
 run=$(mktemp -d)/turn
@@ -159,6 +171,15 @@ in both directions. Each run offered ten model and four tool requests,
 started none and reached Attention. [Fault tests](test_trial_collection.py)
 rejected a record surviving Hear, a lost count and a late trial accepted
 after cancellation even when all four simulated readers agreed.
+
+The fixture can also vary queue order by batch. It reproduces the
+reported combination of Hear on queue 2 at batch 25 and Complete on
+queue 1 at batch 43. In one negative control all four readers lose
+the count starting at Pause, yet agree on the Open answer and the
+Attention witness. Replay refuses that Pause. In a simulated Inspect
+after the last proposal, a fresh learner with `b` tries Due Now and
+the checker returns `e` (Delivered). Without `b` it repeats the first
+draft and receives `b` again.
 
 These checks cannot establish native execution, contention or phlo cost.
 The native trial covers one synthetic query. The existing 13-turn

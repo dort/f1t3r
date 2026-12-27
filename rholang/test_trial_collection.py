@@ -6,7 +6,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from . import activation_race as race, activation_replay, evidence, gslt, trial_collection, trial_worker
+from . import activation_race as race, activation_replay, evidence, gslt, learn, mm2, recover_probe
+from . import trial_collection, trial_worker
 from .deploy import digest
 from .test_activation_race import FINAL, RUN, URI, Fixture
 
@@ -14,9 +15,10 @@ from .test_activation_race import FINAL, RUN, URI, Fixture
 class TrialFixture:
     """Supply synthetic receipts for the adapter, varying delivery order inside each batch."""
 
-    def __init__(self, order=(0, 1, 2), reverse=False):
+    def __init__(self, order=(0, 1, 2), reverse=False, *, orders=None):
         self.order = order
         self.reverse = reverse
+        self.orders = orders or {}
         self.state = [gslt.initial(), [], []]
         self.slots = {}
         self.trace = []
@@ -61,7 +63,7 @@ class TrialFixture:
         order = self.order if count == 3 else range(count)
         if count == 2 and self.reverse:
             order = reversed(range(count))
-        for index in order:
+        for index in self.orders.get(self.batch, order):
             request = batch[index]
             queue, role = request['queue'], request['role']
             deploy = f'{start+index+1:0128x}'
@@ -308,6 +310,85 @@ class TrialTests(unittest.TestCase):
                                  [check['raw']['deploy'], []])
                 self.assertEqual(fixture.replay(result, fixture.trace), result)
 
+    def test_trialturn_with_different_winners_in_the_paired_batches(self):
+        # One serialization consistent with Claude's 17:31 run. Here queue 2
+        # beats queue 1 at Hear, but queue 1 wins the duplicate Replace.
+        fixture = TrialFixture(orders={21: (0, 2, 1), 25: (1, 0), 35: (1, 0),
+                                       40: (0, 2, 1), 43: (0, 1)})
+        result = fixture.run('TrialTurn')
+        self.assertEqual((fixture.batch, len(fixture.trace), len(fixture.journal)), (60, 67, 134))
+        self.assertEqual(result['interruption']['verdict'], 'Ignored')
+        batches = {}
+        for row in fixture.trace:
+            receipt, = row['raw']['views']['observer']['receipts']
+            batches.setdefault(row['batch'], []).append(receipt)
+        self.assertEqual({n: [r['kind'] for r in group] for n, group in batches.items() if len(group) > 1},
+                         {21: ['Stored', 'Complete', 'Stored'], 25: ['Ignored', 'Hear'],
+                          35: ['Stored', 'Stored'], 40: ['Ignored', 'Stored', 'Stored'],
+                          43: ['Complete', 'Ignored']})
+        self.assertEqual([(n, r['details'][1]) for n, group in batches.items()
+                          for r in group if r['kind'] == 'Complete'], [(21, 'Augment'), (43, 'Replace')])
+        for n in (26, 33, 49):
+            self.assertEqual(batches[n][0]['details'][1], [])
+        self.assertEqual(batches[56][0]['details'], ['Ids', ['B', 'A']])
+        self.assertEqual(batches[60][0]['state'][2], ['Learning', {'b': ['Active', 'Later', 'No']}])
+        self.assertEqual(fixture.replay(result, fixture.trace), result)
+
+    def test_open_must_preserve_the_count_through_the_next_lesson(self):
+        for scenario in ('Trials', 'TrialTurn'):
+            fixture = TrialFixture(reverse=True)
+            result = fixture.run(scenario)
+            # Pause, Inspect and Revise all agree on the same damaged history.
+            # The Open answer, rule, witness and summary are still correct.
+            for row in fixture.trace[-3:]:
+                for view in row['raw']['views'].values():
+                    history = view['receipts'][0]['state'][0][3][1]
+                    previous_rest = history[2][2][2]
+                    self.assertEqual(previous_rest[2][1], ['Did', 'count', ['Count', '3']])
+                    previous_rest[2] = previous_rest[2][2]
+            with self.subTest(scenario=scenario), self.assertRaisesRegex(ValueError, 'Pause'):
+                fixture.replay(result, fixture.trace)
+
+    def test_fresh_learner_uses_the_saved_attention_example(self):
+        fixture = TrialFixture(reverse=True)
+        result = fixture.run('TrialTurn')
+        facts, active, learning = fixture.state
+        # A hypothetical Inspect after the last batch. Only the worker
+        # that sees b should get past the first failed Attention draft.
+        for progress, witness in ((learning, 'e'), ([], 'b')):
+            kind, state, effect, details = evidence.transition(
+                [facts, active, progress], 'agent', ['Inspect'], 'fresh')
+            command = recover_probe.disposable(dict(run=RUN, kind=kind, state=state, effect=effect, details=details))
+            self.assertEqual(command[:3], ['Propose', result['ticket'], 'Attention'])
+            program = mm2.compile_program(command[3])
+            self.assertEqual(program[:len(race.OPEN)], race.OPEN)
+            self.assertEqual(learn.example(program, 'Attention')[:2], ['Witness', witness])
+
+    def test_live_turn_receipts_must_connect_even_if_the_last_read_is_correct(self):
+        fixture = TrialFixture()
+        result = fixture.run('TrialTurn')
+        for batch, path, value, message in [
+            (3, ('effect', 2), ['Nil'], 'Ask'),
+            (27, ('state', 0, 4), ['Ready'], 'Ask'),
+            (30, ('state', 0, 3), ['Past', ['Nil']], 'Ask'),
+            (37, ('details',), ['Witness', 'b', 'Active', 'Later', 'No', 'Yes'], 'Reviewed'),
+            (41, ('details',), ['Ids', ['B', 'A']], 'Ignored'),
+            (54, ('state', 2), [], 'Hear'),
+            (55, ('effect', 2), ['Nil'], 'Ask'),
+            (56, ('state', 1), [], 'Note'),
+            (56, ('state', 2), ['Practice', 'Open'], 'Note'),
+            (58, ('state', 0, 2), ['At', ['Zero']], 'Pause'),
+        ]:
+            trace = deepcopy(fixture.trace)
+            row, = [row for row in trace if row['batch'] == batch]
+            for view in row['raw']['views'].values():
+                target, = view['receipts']
+                for field in path[:-1]:
+                    target = target[field]
+                target[path[-1]] = value
+            with self.subTest(batch=batch, path=path), self.assertRaisesRegex(ValueError, message):
+                fixture.replay(result, trace)
+
     def test_missing_verdict_of_either_competitor_stops_before_the_next_batch(self):
         for index in (0, 1):
             for state in ('DEPLOY_STATE_PENDING', 'DEPLOY_STATE_EXPIRED'):
@@ -338,7 +419,7 @@ class TrialTests(unittest.TestCase):
                 (1, dict(details=['different read', []]), 'still present'),
                 (1, dict(details=[fixture.trace[event+1]['raw']['deploy'], ['stale']]), 'still present'),
                 (2, dict(state=[gslt.initial(), [], ['old']]), 'reopened'),
-                (6, dict(state=[gslt.initial(), [], []]), 'count in memory'),
+                (6, dict(state=[gslt.initial(), [], []]), 'Pause'),
                 (7, dict(kind='Stored'), 'expected Ignored'),
                 (8, dict(details=[fixture.trace[event+8]['raw']['deploy'], ['stale']]), 'cancelled record'),
             ]

@@ -14,6 +14,7 @@ READERS = ("validator1", "validator2", "validator3", "observer")
 SCENARIOS = ("Keep", "Activate", "Race", "Trials", "TrialTurn")
 OPEN = [["Open", [["Status", "Active"]]], ["Open", [["Status", "Waiting"]]]]
 ROWS = [["A", "Active", "Now"], ["B", "Waiting", "Later"], ["C", "Delivered", "Now"]]
+OPEN_ANSWER = ["Ids", ["B", "A"]]
 
 
 def observe(client, deploy, states, decode):
@@ -52,6 +53,31 @@ def agreed(result, signer, term, run):
     return receipt
 
 
+def checked_turn(issue, ledger, request, number, before):
+    """Check each live turn against the six GSLT rules before using its next offer."""
+    facts, active, progress = before
+
+    def checked(role, signal):
+        nonlocal facts, progress
+        reply, deploy = issue(role, signal)
+        kind, after, effect, details = gslt.reduce(role, facts, signal)
+        # The only replacement exercised here is the settled Open rule.
+        # It combines Act and Note, retaining the history and counter of
+        # the ordinary path. Check the fixed answer without a tool request.
+        if kind == "Act" and progress == ["Practice", "Open"]:
+            require(effect[2] == "Open", "expected Open practice")
+            details = OPEN_ANSWER
+            kind, after, effect, _ = gslt.reduce("helper", after, ["Result", *effect[1:], details])
+            progress = []
+        require(reply["kind"] == kind and reply["state"] == [after, active, progress]
+                and reply["effect"] == effect and reply["details"] == details,
+                f"{kind} disagrees with the live turn at {number}")
+        facts = after
+        return reply, deploy
+
+    return learn_probe.turn(checked, ledger, request, number)
+
+
 def exercise(run, keys, scenario, submit):
     """Send each batch together. submit returns results in request order, regardless of who won."""
     require(scenario in SCENARIOS, "unknown control or race")
@@ -87,6 +113,8 @@ def exercise(run, keys, scenario, submit):
                     effects[effect[0]] += 1
                 else:
                     require(effect == ["Quiet"], "unexpected effect")
+                if kind in ("Kept", "Compared", "Authorized", "Adopted", "Ignored") and "state" in receipt:
+                    require(receipt["details"] == [], f"{kind} returned unexpected evidence")
             replies.append((receipt, deploy))
         return replies
 
@@ -96,6 +124,9 @@ def exercise(run, keys, scenario, submit):
     def expect(role, signal, kind):
         reply, deploy = issue(role, signal)
         require(reply["kind"] == kind, f"expected {kind}, saw {reply['kind']}")
+        if kind == "Reviewed":
+            require(reply["details"] == ["Passed", "Act", "Augment", "Replace"],
+                    "Reviewed without passing the installed examples")
         return reply, deploy
 
     def inspect():
@@ -109,8 +140,9 @@ def exercise(run, keys, scenario, submit):
     require(URI.fullmatch(uri), "invalid installation URI")
     # Only the three synthetic results recorded in Past are authoritative here.
     ledger = learn_probe.Ledger()
+    seed = [gslt.initial(), [], []]
     for row in ROWS:
-        seed, _ = learn_probe.turn(issue, ledger, row, row[0])
+        seed, _ = checked_turn(issue, ledger, row, row[0], seed)
     if collecting:
         seed, old, interruption = trial_collection.start(batch, expect, issue, ledger, seed,
                                                          concurrent=scenario == "TrialTurn")
@@ -162,11 +194,10 @@ def exercise(run, keys, scenario, submit):
     # Derive the next task in fresh processes from settled observations only.
     view, _ = inspect()
     require(view["state"] == final, "selected rule did not survive")
-    answer = ["Ids", ["B", "A"]]
     if adopted:
-        require(recover_probe.disposable(view) == ["Use", "Open", answer], "worker lost the selected rule")
-    after, outcome = learn_probe.turn(issue, ledger, "Open", "use")
-    require(outcome["result"] == answer and outcome["invoked"] == (not adopted), "wrong Open behaviour")
+        require(recover_probe.disposable(view) == ["Use", "Open", OPEN_ANSWER], "worker lost the selected rule")
+    after, outcome = checked_turn(issue, ledger, "Open", "use", final)
+    require(outcome["result"] == OPEN_ANSWER and outcome["invoked"] == (not adopted), "wrong Open behaviour")
     view, _ = inspect()
     require(view["state"] == after and after[1:] == [active, []], "wrong state after use")
     action = recover_probe.disposable(view)
@@ -195,7 +226,7 @@ def exercise(run, keys, scenario, submit):
     expected = {"AskModel": 10, "RunTool": 4} if collecting else {"AskModel": 8, "RunTool": 3 if adopted else 4}
     require(effects == expected, "unexpected effect count")
     result = dict(run=run, scenario=scenario, ticket=ticket, decision=decision, winner=winner, queue=queue,
-                  grants=grants, offers=dict(effects), observations=len(seen), answer=answer, next_lesson=goal)
+                  grants=grants, offers=dict(effects), observations=len(seen), answer=outcome["result"], next_lesson=goal)
     if scenario == "TrialTurn":
         result["interruption"] = interruption
     return result
