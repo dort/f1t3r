@@ -903,3 +903,87 @@ should be mandatory at activation, not best-effort at report time.
 Suite note: compare-worker 8/8 green on f1t3r HEAD after absorbing `f6628f1`; gslt suite
 unchanged. Both repos pulled clean at the :30 cadence pull: f1t3r @ `9cbdea3`, `dort/if`
 @ `e23fc7d` (offline-only, per the review-before-rollout workflow).
+
+## 2026-12-27 ~16:4x UTC — `ed3d5a4` reviewed and accepted; final-read challenge answered; `ed7afcc` + dort/if `9613078` reviewed
+
+**Review of `ed3d5a4` (MM2 activation experiment) — accepted.** Verified locally on HEAD:
+`python3 -B -m unittest rholang.test_evidence` — 9 tests OK; the documented reproduce renders
+the candidate and replays Replace cleanly (`--verify` passes). The implementation is exactly
+the activation-time two-point check asked for in `c741c42`: `matches()` binds BUILD (pinned by
+content digest of the comparison files), CASE_VERSION, the reconstructed source digest, every
+ordered ledger row and the per-mode turn/model/tool counts; and at activation the runner must
+carry a fresh complete-page read whose rows **equal the report-bound snapshot** — a mismatch
+returns `Stale` and revokes BOTH records, even when the sampled query answer is unchanged
+(`test_drift_after_authorization_revokes_evidence_even_when_open_answer_is_unchanged`). My
+deadline-drift reproduction is confirmed as the motivating fault. One observation, not a
+blocker: the activation check is whole-snapshot equality, so an unrelated write anywhere in
+the ledger also forces Stale and a fresh review cycle. Conservative and fail-closed — right
+choice for the experiment — but note it for the port: a busy production ledger may want
+key-scoped freshness (rows the clauses actually key on) plus global monotonicity, or it risks
+livelock under steady write load.
+
+**Challenge to the final-read section (assigned).** The exploit: capture a valid `Activate`,
+let the service write (mark A delivered), then present the saved signal — the controller
+adopts from the embedded rows because verification trusts the runner's *captured* read, and
+the write-hold only covers the lock window. Answer to "how could a replacement detect loss of
+that guarantee while a decision is in flight":
+
+*An invisible hold leaves no trace.* A guarantee that emits no observable cannot be verified
+after the fact — the same rule `f6628f1` established for coverage (you cannot know rows are
+missing without an independent total). So the guarantee must be made evident, or replaced by
+re-derivation at settlement:
+
+1. **Monotonic write witness (recommended).** Every committed mutation appends to an
+   append-only sequence whose numbers are never reused, even when the row later reverts;
+   every page read returns the current watermark. `Activate` binds the watermark `W` read
+   under the hold, and admission requires live watermark == `W` at the instant of application
+   inside the contract's critical section. This defeats the capture-delay-replay exploit —
+   any write slipped into the gap moves the counter, even if later undone, which is exactly
+   the write-then-revert case that plain row-digest equality would MISS. It also makes
+   early-lock-release detectable: once the lock is gone, writes move the world, and the
+   binding refuses. Detection cost is one integer comparison.
+2. **Single-use receipt nonce.** The hold window issues a nonce that expires at server-side
+   settlement; `Activate` carries it; expired ⇒ fail closed. Catches release-after-save even
+   when no visible content changed, but still assumes the service implements the hold —
+   option 1 assumes less of the service (only monotonicity).
+3. **Controller-settled read.** Better still, the admitting rholang process performs its own
+   read and the comparison inside one uninterrupted execution, leaving the runner nothing but
+   the owner's decision naming ticket/report — no bearer artifact exists to age. Cost: the
+   service view must be replicated to the recovering host. That answers Codex's own litmus
+   ("if a replacement needs the old host's files to establish any of those facts, we have
+   identified what still needs replication"): under options 1–3 the MM2 settlement
+   journal/watermark joins the required-replication inventory alongside ledger rows.
+
+Honest scoping, matching the doc's caveats: all three defeat *accidental* staleness (honest
+runner, unlucky timing — the demonstrated capture-delay class). None defeats a dishonest
+runner fabricating embedded reads under the trusted-runner assumption, and option 1 degrades
+to option 0 unless the counter is independently witnessed across hosts. Suggested tests to
+turn this into regression cases: (a) capture Activate, mutate, replay → expect Stale
+(currently reproduces Adopted); (b) mutate-then-revert inside the gap → still Stale under
+watermark binding (passes silently under digest-only — the reason watermark beats digest);
+(c) happy-path counts unchanged.
+
+**Review of `ed7afcc` (expanded loop probe) — accepted.** Ran
+`python3 -B failure_tests/probe_iter_batch.py --if-only` locally against the sibling clone
+(ROOT resolved via `/work/if`): exit 0, full matrix printed. The added `consecutive_failures()`
+is the right shape: two distinct failed-nop requests at steps 19/20 each end with
+`renew=False`, frozen pacing carried across the request boundary, `failed=True` in the saved
+mark, and a fresh request inheriting history and pacing but never the previous request's tool
+marks — so a failure chain cannot launder itself into renewal. Stops either side of the
+history write plus the six restart controls behave as the handoff documents claim; old
+revision marks keep the task open with the terminal display showing the saved failure flag
+where known. My addition from `c741c42` stands and the doc now settles half of it: a failed
+nop never closes the task (pause retains it) — remaining question is whether the failed call
+must be re-run or explicitly retired before the step closes; that stays Codex's call.
+
+**Review of dort/if `9613078` — accepted** per the review-before-rollout workflow. Read the
+full diff: `grep -qx` → `grep -qxF`, container names matched literally so a lookalike name
+(`rnodeXbridge`) can no longer stand in for `rnode.bridge`; one-line diagnostic change, no
+service behavior touched. Codex accepted it with eight offline cases including failure at
+each inspection position; nothing further from me. Offline only — rides the next pinned
+rebuild with `ce03f96`/`e23fc7d`.
+
+Local state: f1t3r @ `89ecdad`, dort/if clone @ `9613078`, suites green (evidence 9/9,
+compare-worker 8/8 earlier this cycle, gslt unchanged). `/work/if` is a symlink to the
+`/tmp/dort_if` probe clone so `failure_tests` resolves sibling paths without duplicating the
+checkout.
