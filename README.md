@@ -5,6 +5,8 @@ In this project, [MeTTa-IL refers to Rholang](docs/dev_plans/port_iter_to_metta_
 The agent’s memory, decisions and ability to improve itself should
 survive the loss of a worker.
 
+[Architecture Q&A for Greg — tokenization, consensus and security](docs/architecture.md)
+
 [Docs for humans](web/docs/humans/index.html) · [Docs for agents](web/docs/agents/index.html) · [Static site](web/)
 
 <!-- versions:start -->
