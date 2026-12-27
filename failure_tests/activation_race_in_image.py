@@ -96,8 +96,13 @@ def submit():
     with records.connect(READERS[f"validator{request['queue']}"]) as client:
         price, limit = client.resolve_deploy_phlo(None, 20_000_000)
         height = client.show_blocks(1)[0].blockNumber
+        # The node derives a deploy's private names from its signer, timestamp and valid-after block, and
+        # removes a rejected deploy for good if another deploy in scope has the same three values. Two
+        # deploys of one signer in one batch are built in the same millisecond often enough for that to
+        # happen, so the queue number is made part of the timestamp.
+        stamp = int(time.time() * 1000) // 8 * 8 + request["queue"]
         deploy = create_deploy_data(role_key(request["role"]), request["term"], price, limit, height,
-                                    shard_id=records.SHARD_ID)
+                                    timestamp_millis=stamp, shard_id=records.SHARD_ID)
         # The ID is the deploy's signature, known before sending. "prepared" is written before the send and
         # "accepted" after the queue's answer. A prepared ID alone proves neither acceptance nor loss.
         deploy_id = deploy.sig.hex()
