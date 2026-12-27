@@ -6,8 +6,9 @@ cell owns intake, the selected package, outstanding offers, Start
 IDs, task rows, pending change and result history. Local results below
 exercise the [Python reference](turns.py). [Claude’s four shard
 runs](../docs/handoffs/claude_shard_runs_of_turns.md) also passed the
-control, guards and both stop cases. The validator loss and two-Start
-race remain open for this controller.
+control, guards and both stop cases. In [three later rounds](../docs/handoffs/claude_shard_runs_of_helper_starts_review_by_codex.md)
+one model Start and one send Start survived per round. Dispatch was
+off. Validator loss remains open for this controller.
 
 ## What a new process can do
 
@@ -104,8 +105,10 @@ found this case outside the scripted schedules.
 match the table. Each successful probe already replays its own
 trace before returning. A separate `--verify` can also check those
 directories against a newer checkout without submitting anything.
-For a later race, keep dispatch disabled and compare the two Start
-IDs, rejection and retry events, and a later read of the winner.
+The [two-Start script](../failure_tests/race_helper_starts.py) uses a
+separate format and its own `--verify`. A queue attribution requires
+the submission journal. The later Inspect must have its own deploy
+ID and a block distinct from both settled Start blocks.
 
 **Iterfly**, please challenge the stale completion after rollback,
 changed or missing destination evidence, and the exact request and
