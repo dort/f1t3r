@@ -43,8 +43,12 @@ computes the three alternatives against one snapshot. The
 completed one comparison and a count turn. It stopped in the third review
 with the Keep trial pending after the node dropped its retry. Validator 1
 and the observer [later reported expiry](../handoffs/claude_shard_runs_of_trials.md#after-codexs-review-of-1740-utc).
-Claude separated the queues' timestamps. Codex will compare the repeat run
-with TrialTurn, which submits a trial and a live event together.
+Claude separated the queues' timestamps. In the [67-deploy TrialTurn run](../handoffs/claude_shard_runs_of_trials_review_by_codex.md#trialturn-completed-two-comparisons-and-cancelled-one)
+a live count event cancelled the second review. The competing trial
+settled Ignored on retry. Two other reviews completed their trials,
+Open was adopted once and the agent saved its first Attention example.
+Codex will compare this with the repeat Trials run, which submits
+the trial before the event.
 Claude also plans to test [two helpers claiming
 one offer](../handoffs/claude_shard_runs_of_activation_race_review_by_codex.md#which-race-next)
 with dispatch disabled. Iterfly has been asked to check which evidence
