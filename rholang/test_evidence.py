@@ -183,6 +183,31 @@ class EvidenceTests(unittest.TestCase):
         compared = self.step(fresh, "runner", report, "new-report", "Compared")
         self.step(compared, "owner", self.decision, "late", "Ignored")
 
+    def test_only_first_current_report_can_back_a_decision_after_reproposal(self):
+        # A delayed copy of the old report races two identical submissions for
+        # the new ticket. Each submission has a distinct deploy ID.
+        closed = self.step(self.authorized, "owner", ["Decide", "ticket", "Keep"], "close", "Kept")
+        fresh = self.step(closed, "agent", ["Propose", "genesis", "Open", OPEN], "next", "Reviewed")
+        current = self.compare(fresh)
+        self.assertEqual(self.report[2], current[2])
+        reports = {"late": self.report, "worker-a": current, "worker-b": current}
+        for order in permutations(reports):
+            with self.subTest(order=order):
+                winner = next(name for name in order if name != "late")
+                state = fresh
+                for name in order:
+                    state = self.step(state, "runner", reports[name], name,
+                                      "Compared" if name == winner else "Ignored")
+                for name in (*order, "report"):
+                    if name != winner:
+                        wrong = ["Decide", "next", "Replace", name, OPEN]
+                        self.step(state, "owner", wrong, "wrong-" + name, "Ignored")
+                decision = ["Decide", "next", "Replace", winner, OPEN]
+                approved = self.step(state, "owner", decision, "new-decision", "Authorized")
+                self.step(approved, "runner", self.activate, "old-activation", "Ignored")
+                adopted = self.step(approved, "runner", self.read(approved), "use", "Adopted")
+                self.assertEqual(adopted[1], [["next", "Open", OPEN, "Replace"]])
+
     def test_drift_after_authorization_revokes_evidence_even_when_open_answer_is_unchanged(self):
         self.ledger.update("A", "Active", "Later")
         self.assertEqual(self.ledger.answer("Open"), self.report[2][4])
