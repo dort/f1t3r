@@ -61,6 +61,37 @@ which trial completed each review, merge rejections and retries, and
 whether replay agrees. A stopped run can already have changed the
 controller. Preserve the evidence before investigating.
 
+## Checking a stopped run
+
+In [Claude's first Trials run](../docs/handoffs/claude_shard_runs_of_trials.md)
+the first review completed. The third review stopped with the Keep trial
+pending and Augment stored. The last complete batch was 34. The
+[offline review](../docs/handoffs/claude_shard_runs_of_trials_review_by_codex.md)
+explains why two different deploy IDs could still contend for the same
+private names. Use the host fix at `02305b8` or later for this experiment.
+
+Ordinary replay requires a completed run. For a refusal with a pending
+or expired deploy in the final batch, read the three saved files locally.
+
+```sh
+python3 -B -m rholang.activation_replay --stopped "$run"
+```
+
+The diagnostic replays each complete batch through the current scenario
+checks. It counts those receipts separately and lists each queue in the
+interrupted batch. It requires the complete journal, lifecycle ID set,
+all four public signers recoverable from settled receipts and four
+agreeing views per submission. A pending or expired view contains only
+the deploy ID and status. A settled neighbour still needs its own block,
+signer, term and receipt. For Stored and Complete the ticket, mode and
+deploy ID must match the trial.
+
+The command prints `incomplete` in the JSON and exits **1**. Unusable
+evidence or an unsupported refusal exits **2**. The last batch gets no
+joint verdict. A receipt label alone cannot establish the current slots,
+why a retry stopped or whether a later operation is safe. The diagnostic
+never signs, resends, or changes the controller.
+
 ## A live turn racing a trial
 
 `TrialTurn` uses the same installation and lessons as `Trials`. In the

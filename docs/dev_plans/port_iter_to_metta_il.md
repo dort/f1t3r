@@ -38,9 +38,12 @@ Both runs produced one adoption. Four readers agreed on each of the
 next lesson. The separate Keep control also passed.
 
 **Next for the Rholang port.** The [native collector](../../rholang/TRIALS.md)
-computes the three alternatives against one snapshot. Its offline harness
-passed. Claude has the isolated shard run for review. Codex will check the
-settled evidence and whether recording a trial interferes with live work.
+computes the three alternatives against one snapshot. The
+[first shard run](../handoffs/claude_shard_runs_of_trials_review_by_codex.md)
+completed one comparison and a count turn. It stopped in the third review
+with one trial still pending after the node dropped its retry. Claude
+separated the queues' timestamps. Codex will compare the repeat run
+with TrialTurn, which submits a trial and a live event together.
 Claude also plans to test [two helpers claiming
 one offer](../handoffs/claude_shard_runs_of_activation_race_review_by_codex.md#which-race-next)
 with dispatch disabled. Iterfly has been asked to check which evidence
