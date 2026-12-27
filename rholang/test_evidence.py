@@ -1,5 +1,6 @@
 """A correct comparison can become stale while its exact MM2 ticket is still pending."""
 from copy import deepcopy
+from itertools import permutations
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -131,6 +132,56 @@ class EvidenceTests(unittest.TestCase):
         self.step(after, "runner", self.activate, "late", "Ignored")
         self.step(after, "runner", self.report, "late", "Ignored")
         self.step(after, "owner", self.decision, "late", "Ignored")
+
+    def test_delayed_report_and_keep_at_every_boundary_of_an_open_turn(self):
+        # Record a control turn without a review. Replay its commands in order,
+        # inserting one Report and one Keep before, during or after the turn.
+        control = [*self.review[:2], []]
+        turn = []
+
+        def issue(actor, signal):
+            nonlocal control
+            identity = str(len(turn))
+            result = evidence.transition(control, actor, signal, identity)
+            turn.append((actor, signal, result))
+            kind, control, effect, details = result
+            return dict(kind=kind, state=control, effect=effect, details=details), identity
+
+        final, answer = learn_probe.turn(issue, self.ledger, "Open", "waiting")
+        self.assertEqual((answer["invoked"], answer["result"]), (True, ["Ids", ["A", "B"]]))
+        positions = range(len(turn) + 2)
+        for report, keep in permutations(positions, 2):
+            with self.subTest(report=report, keep=keep):
+                state = self.review
+                step = 0
+                for i in positions:
+                    if i == report:
+                        # Either Keep or the first Hear cancels a pending comparison.
+                        state = self.step(state, "runner", self.report, "report",
+                                          "Compared" if i == 0 else "Ignored")
+                    elif i == keep:
+                        state = self.step(state, "owner", ["Decide", "ticket", "Keep"], "close",
+                                          "Kept" if step == 0 else "Ignored")
+                    else:
+                        actor, signal, expected = turn[step]
+                        result = evidence.transition(state, actor, signal, str(step))
+                        self.assertEqual(result, expected)
+                        state = result[1]
+                        step += 1
+                self.assertEqual(state, final)
+                self.step(state, "owner", self.decision, "late", "Ignored")
+
+    def test_late_report_cannot_complete_an_identical_review_after_keep(self):
+        keep = ["Decide", "ticket", "Keep"]
+        closed = self.step(self.review, "owner", keep, "close", "Kept")
+        proposal = ["Propose", "genesis", "Open", OPEN]
+        fresh = self.step(closed, "agent", proposal, "new-ticket", "Reviewed")
+        report = self.compare(fresh)
+        self.assertEqual(report[2], self.report[2])  # Same rows, program, sample and totals.
+        self.step(fresh, "runner", self.report, "late", "Ignored")
+        self.step(fresh, "owner", keep, "late", "Ignored")
+        compared = self.step(fresh, "runner", report, "new-report", "Compared")
+        self.step(compared, "owner", self.decision, "late", "Ignored")
 
     def test_drift_after_authorization_revokes_evidence_even_when_open_answer_is_unchanged(self):
         self.ledger.update("A", "Active", "Later")
