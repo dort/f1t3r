@@ -41,7 +41,11 @@ def keys():
     from in_image import key_pair
     from f1r3fly.crypto import PrivateKey
     from chain_llm import fund
-    (FIXTURE / "payer.key").write_text(key_pair()[0])
+    # The second development key pays. Each role key gets 10**12, a thousand times what the longest
+    # scenario has cost; the first project's default of 10**15 per key emptied the first development key
+    # on the test shard after some forty runs.
+    (FIXTURE / "payer.key").write_text(key_pair()[1])
+    fund.AMOUNT, fund.MINIMUM_BALANCE = 10**12, 10**11
     public = {}
     for role in ("owner", "runner"):
         key = PrivateKey.generate()
