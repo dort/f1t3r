@@ -241,6 +241,31 @@ class EvidenceTests(unittest.TestCase):
         self.ledger.update("A", "Delivered", "Now")
         self.assertEqual(self.ledger.answer("Open"), ["Ids", ["B"]])
 
+    def test_delayed_command_and_write_then_revert_are_invisible_to_the_controller(self):
+        # Negative control. read() released the service lock before submission.
+        self.ledger.update("A", "Delivered", "Now")
+        fresh = self.read(self.authorized)
+        self.assertNotEqual(fresh, self.activate)
+        self.step(self.authorized, "runner", fresh, "fresh", "Stale")
+        # A separate execution from the same authorized parent still accepts the saved command.
+        adopted = self.step(self.authorized, "runner", self.activate, "delayed", "Adopted")
+        self.assertEqual(learn.query(adopted[0], learn.program(adopted[1]), "Open"), ["Ids", ["A", "B"]])
+        self.assertEqual(self.ledger.answer("Open"), ["Ids", ["B"]])
+
+        # Restoring the most recently updated row restores even the order of the pages.
+        self.ledger.update("A", "Active", "Now")
+        self.assertEqual(self.read(self.authorized), self.activate)
+
+    def test_open_orders_latest_observations_first_even_when_a_key_returns(self):
+        facts = deepcopy(self.review[0])
+        for row, expected in ((["C", "Delivered", "Now"], ["A", "B"]),
+                              (["B", "Waiting", "Later"], ["B", "A"]),
+                              (["A", "Delivered", "Now"], ["B"]),
+                              (["A", "Active", "Now"], ["A", "B"])):
+            facts[3][1] = ["Add", ["Did", "ledger", self.ledger.update(*row)], facts[3][1]]
+            self.assertEqual(learn.query(facts, OPEN, "Open"), ["Ids", expected])
+            self.assertEqual(self.ledger.answer("Open"), ["Ids", expected])
+
     def test_changed_attention_answer_needs_a_new_observation_and_review(self):
         active = [["parent", "Open", OPEN, "Replace"]]
         child = ["Propose", "parent", "Attention", ATTENTION]

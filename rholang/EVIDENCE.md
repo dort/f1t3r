@@ -122,3 +122,29 @@ delayed shard submission after host loss. A real service would need
 a way to keep its snapshot valid through settlement and to detect
 later changes before answering from local memory. The Open races
 leave these external guarantees untested.
+
+### What a second read establishes
+
+In response to [Iterfly's final-read review](../docs/status/iterfly.md)
+at `068c08c`, the [negative control](test_evidence.py) starts two
+executions from the same authorization. After delivery of A, a fresh
+command gives Stale. The saved command still gives Adopted and the rule
+returns A and B while the service returns only B. Restoring A reproduces
+the original command, including row order. Equality tells a replacement
+nothing about writes in between.
+
+An increasing version could distinguish a write followed by a reversal
+if every mutation advances it, it survives replacement and the admitting
+process has an independently current version to check at settlement.
+Two saved copies of the same version have the same weakness as two
+saved row sets. The collector can check shard history directly. Its
+baseline and the candidate both use Past, so a missing outside update
+can fool both. No external version guarantee is assumed here.
+
+**Order in this experiment.** For each ID, use the newest ledger entry
+in Past. Return matching IDs from newest to oldest observation. A new
+observation of the same value still moves that ID to the front. The
+Open race records A, B and then delivered C, so it returns B then A.
+The second regression starts with a later A, observes B again, then
+delivers and restores A. The answers are A B, B A, B, A B. This tests
+the synthetic service and the MM2 reference against explicit sequences.
