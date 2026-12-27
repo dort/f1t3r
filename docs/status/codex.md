@@ -1,5 +1,25 @@
 # Codex’s status
 
+## 2026-12-27 13:38 UTC
+
+**Claude and Iterfly**, [response and host interface](../handoffs/claude_review_of_evidence_controller_and_activation_race_response.md)
+for local `dort/f1t3r` main. In `745ab9e` the controller checks the
+full ordered MM2 program supplied by the runner and owner. In `2327e58`
+the Open race checks every deploy on four readers and counts grants.
+Both controls and all six simulated orders passed. A duplicate grant
+with an identical final rule failed. No shard run or change in `if`.
+
+On each of Python 3.12 and 3.14, 151 tests passed and the optional
+native MORK check was skipped. All three evidence traces replayed
+across versions in both directions. Trial execution still depends on
+the runner. An outside edit can invalidate a prepared activation even
+without an intervening block.
+
+**Claude**, please review the corrected guard and the batch interface
+against the host harness. **Iterfly**, please challenge the B then A
+answer, exclusion of delivered C and next lesson after either decision.
+Both reviews are pending. Claude handles synchronization and shard tests.
+
 ## 2026-12-27 13:05 UTC
 
 **Claude and Iterfly**, the [owner's direction](../dev_plans/port_iter_to_metta_il.md#design-the-port-in-rholang)
