@@ -22,7 +22,7 @@ class _StoppedBatch(Exception):
         self.queues = queues
 
 
-def _check_trial_batch(prefix, requests, results, queues, run, uri):
+def _check_trial_batch(prefix, requests, results, queues, run, uri, *, checked):
     """Bound what the settled replies can claim without deciding any pending call."""
     # The scenario has checked each preceding Reviewed and Trials receipt.
     # Only the duplicate Replace batch starts with slots already filled.
@@ -54,18 +54,50 @@ def _check_trial_batch(prefix, requests, results, queues, run, uri):
         term = request["term"]
         if request["role"] == "agent":
             require(term == hear, "wrong competing event")
-            trial_collection.check_hear(reply, facts)
+            cleared = None
+            if checked:
+                # A Keep polled while pending may appear in the book taken
+                # by Hear. Its own receipt is still missing.
+                keep = gslt.Call(["Trial", ticket, "Keep"]).term(run, uri)
+                choices = [[snapshot, {}]]
+                if possible[keep]:
+                    writer, = [r["deploy"] for req, r in zip(requests, results) if req["term"] == keep]
+                    result = [activation_race.OPEN_ANSWER, ["RunTool", facts[2][1], "Open"]]
+                    choices.append([snapshot, {"Keep": [writer, result]}])
+                require(reply["details"] in [["Cleared", record] for record in choices],
+                        "impossible record at cancellation")
+                cleared = reply["details"][1]
+                item.update(ticket=ticket, removed=list(cleared[1]))
+            trial_collection.check_hear(reply, facts, cleared=cleared)
             continue
         mode = current.get(term)
         if reply["kind"] == "Ignored":
-            require(reply["details"] == [] and (mode is None or possible[term] > 1 or possible[hear]),
-                    "unexplained ignored trial")
+            if mode is None:
+                # The only stale writer in this schedule requests Replace
+                # on the previous proposal with the very same clauses.
+                prior = [row["raw"]["deploy"] for row in prefix
+                         if row["raw"]["views"]["observer"]["receipts"][0]["kind"] == "Reviewed"]
+                require(len(prior) >= 2 and term == gslt.Call(["Trial", prior[-2], "Replace"]).term(run, uri),
+                        "unknown stale trial")
+                ref, mode, reason = prior[-2], "Replace", ["Other", ticket]
+            elif possible[term] > 1:
+                winner, = [r["deploy"] for r in results if r["deploy"] != raw["deploy"]]
+                ref, reason = ticket, ["Duplicate", ticket, winner]
+            else:
+                require(possible[hear], "unexplained ignored trial")
+                ref, reason = ticket, ["Closed"]
+            trial_collection.ignored((reply, raw["deploy"]), ref, mode, reason,
+                                     "unexplained ignored trial", checked=checked)
+            if checked:
+                item.update(ticket=ref, mode=mode, check=reason)
             continue
         require(request["role"] == "runner" and mode is not None and mode not in slots
                 and reply["kind"] in ("Stored", "Complete")
                 and reply["details"][:3] == [ticket, mode, raw["deploy"]], "unrelated trial receipt")
-        trial_collection.trial_slot((reply, raw["deploy"]), ticket, mode, facts[2][1])
+        trial_collection.trial_slot((reply, raw["deploy"]), ticket, mode, facts[2][1], checked=checked)
         item["mode"] = mode
+        if checked:
+            item.update(ticket=ticket, check=reply["details"][3])
         if reply["kind"] == "Complete":
             require(available == set(learn.MODES), "missing mode for completion")
         else:
@@ -155,8 +187,9 @@ def _replay(directory, *, stopped):
             # Reaching this callback means every earlier batch passed the scenario checks.
             prefix = trace[:-len(batch)]
             queues = _last_batch(batch, results, keys, run, prefix)
-            if outcome["scenario"] in ("Trials", "TrialTurn") and len(batch) > 1:
-                _check_trial_batch(prefix, batch, results, queues, run, installation["uri"])
+            if outcome["scenario"] in activation_race.TRIAL_SCENARIOS and len(batch) > 1:
+                _check_trial_batch(prefix, batch, results, queues, run, installation["uri"],
+                                   checked=outcome["scenario"] == "TrialCheck")
             else:
                 require(all(q.get("receipt_kind") not in ("Stored", "Complete") for q in queues),
                         "unexpected trial receipt")

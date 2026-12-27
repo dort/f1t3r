@@ -1,0 +1,78 @@
+    // Only a runner reaches this check. Return the ID actually read,
+    // including the first writer if this mode already has a result.
+    contract slotCheck(@record, @ticket, @mode, out) = {
+      match record {
+        [] => out!(["Closed"])
+        [[_, _, [ref, _, _]], slots] => {
+          if (ticket != ref) { out!(["Other", ref]) }
+          else {
+            if (slots.contains(mode)) {
+              out!(["Duplicate", ref, slots.get(mode).nth(0)])
+            } else {
+              if (mode == "Keep" or mode == "Augment" or mode == "Replace") {
+                out!(["Matched", ref])
+              } else { out!(["Unsupported", ref]) }
+            }
+          }
+        }
+      }
+    } |
+
+    // The caller has taken the book. Restore exactly one record in
+    // every branch and use the final check for the writer's receipt.
+    contract recordTrial(@snapshot, @ticket, @mode, @identity, @result, @current, out) = {
+      new finalCheck in {
+        slotCheck!(current, ticket, mode, *finalCheck) |
+        for (@verdict <- finalCheck) {
+          if (verdict == ["Matched", ticket]) {
+            if (current.nth(0) == snapshot and result != []) {
+              new updated in {
+                updated!(current.nth(1).set(mode, [identity, result])) |
+                for (@next <- updated) {
+                  book!([snapshot, next]) |
+                  if (next.contains("Keep") and next.contains("Augment") and next.contains("Replace")) {
+                    out!("Complete", [ticket, mode, identity, verdict, result])
+                  } else { out!("Stored", [ticket, mode, identity, verdict, result]) }
+                }
+              }
+            } else {
+              book!(current) |
+              out!("Ignored", [ticket, mode, identity, ["Unverified", ticket], []])
+            }
+          } else {
+            book!(current) | out!("Ignored", [ticket, mode, identity, verdict, []])
+          }
+        }
+      }
+    } |
+
+    contract collect(@ticket, @mode, @identity, out) = {
+      for (@start <<- book) {
+        new first in {
+          slotCheck!(start, ticket, mode, *first) |
+          for (@initial <- first) {
+            if (initial == ["Matched", ticket]) {
+              new computed in {
+                simulate!(start.nth(0), mode, *computed) |
+                for (@result <- computed; @current <- book) {
+                  recordTrial!(start.nth(0), ticket, mode, identity, result, current, *out)
+                }
+              }
+            } else { out!("Ignored", [ticket, mode, identity, initial, []]) }
+          }
+        }
+      }
+    } |
+
+    // A separate peek could miss a competing writer. Return the very
+    // record that Hear consumed when cancelling this review.
+    contract changeBook(@replacement, @kind, @details, ready) = {
+      if (replacement == "unchanged") { ready!(details) }
+      else {
+        for (@removed <- book) {
+          book!(replacement) |
+          if (kind == "Hear") { ready!(["Cleared", removed]) }
+          else { ready!(details) }
+        }
+      }
+    } |

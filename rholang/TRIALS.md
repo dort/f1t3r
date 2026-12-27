@@ -251,3 +251,53 @@ Three rival rules miss the due date, Waiting status or delivery.
 In each case Augment can retain the right final history despite
 a wrong prediction. See the [handoff](../docs/handoffs/claude_and_iterfly_linked_trials.md)
 for the separate shard exercise. Native cost and settlement are open.
+
+## Which proposal did the trial see?
+
+`TrialCheck` uses the same 67 submissions as TrialTurn and a separate
+[collector](trial_check.rho). A runner still requests a computation by
+proposal deploy ID and mode. The collector checks the book before running
+the copy and again when it takes the book to write. It can store a result
+only if the entire snapshot still matches and the slot remains empty.
+
+The runner's receipt carries the requested proposal, mode, trial deploy
+ID, check and result. An ignored trial has an empty result. A helper
+still receives no details.
+
+| Check | Observation |
+|---|---|
+| Matched, proposal ID | The write used this review. Stored or Complete carries the result. |
+| Closed | The book was empty at the check. The reason for closure needs separate evidence. |
+| Other, current proposal ID | Another review was open, even if it proposed identical clauses. |
+| Duplicate, current proposal ID, first writer ID | This mode already had a result for that proposal. |
+| Unsupported or Unverified, proposal ID | Unknown mode, or a changed snapshot or failed computation. No write. |
+
+When Hear cancels a review it returns the record it actually removed.
+In batch 25 a Stored Keep must appear there with its own deploy ID and
+result. If Keep saw Closed, Hear must have removed that same review with
+no slots. Batch 26 must then read an empty book before the first Step.
+Those observations distinguish the two orders of changes to the book.
+They cannot date a worker's initial peek or establish the order of polls.
+The extra evidence increases receipt size and includes the synthetic
+review snapshot. Keep this test on synthetic histories.
+
+The [replacement worker](trial_worker.py) can take the proposal ID of
+the interrupted job alongside a verified Trials read. It returns Idle
+after cancellation, Changed with the current ID after reproposal, or
+the next missing mode or Ready for a matching ID. An unbound read can
+still discover the current job. Neither path authorizes submission.
+The [stopped diagnostic](activation_replay.py) checks a settled sibling
+even when its writer still polled pending. An expired writer cannot
+explain a slot or a duplicate.
+
+Render the synthetic installation and run the [offline tests](test_trial_check.py)
+from the repository root.
+
+```sh
+python3 -B -m rholang.trial_check > "$(mktemp -d)/trial-check.rho"
+python3 -B -m unittest -v rholang.test_trial_check
+```
+
+Earlier installations and saved receipts retain their original format.
+The tests use simulated readers. Native execution, costs and recovery
+after a host failure remain open.

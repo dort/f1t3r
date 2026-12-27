@@ -12,7 +12,8 @@ from .probe import require
 
 READERS = ("validator1", "validator2", "validator3", "observer")
 DRAFT_SCENARIOS = ("Search", "Linked", "Pruned")
-SCENARIOS = ("Keep", "Activate", "Race", "Trials", "TrialTurn", *DRAFT_SCENARIOS)
+TRIAL_SCENARIOS = ("Trials", "TrialTurn", "TrialCheck")
+SCENARIOS = ("Keep", "Activate", "Race", *TRIAL_SCENARIOS, *DRAFT_SCENARIOS)
 OPEN = [["Open", [["Status", "Active"]]], ["Open", [["Status", "Waiting"]]]]
 ROWS = [["A", "Active", "Now"], ["B", "Waiting", "Later"], ["C", "Delivered", "Now"]]
 OPEN_ANSWER = ["Ids", ["B", "A"]]
@@ -113,12 +114,14 @@ def authorize(expect, inspect, snapshot, report):
 def exercise(run, keys, scenario, submit):
     """Send each batch together. submit returns results in request order, regardless of who won."""
     require(scenario in SCENARIOS, "unknown control or race")
-    collecting = scenario in ("Trials", "TrialTurn")
+    collecting = scenario in TRIAL_SCENARIOS
+    checked = scenario == "TrialCheck"
     drafting = scenario in DRAFT_SCENARIOS
     linked = scenario in ("Linked", "Pruned")
     if collecting or drafting:
         from . import trial_collection
-        installation = trial_collection.install(run, keys, search=drafting, linked=linked, pruned=scenario == "Pruned")
+        installation = trial_collection.install(run, keys, search=drafting, linked=linked,
+                                                pruned=scenario == "Pruned", checked=checked)
     else:
         installation = evidence.install(run, keys)
     uri, seen, settled_blocks = None, set(), set()
@@ -191,13 +194,13 @@ def exercise(run, keys, scenario, submit):
                     grants=grants, offers=dict(effects))
     if collecting:
         seed, old, interruption = trial_collection.start(batch, expect, issue, ledger, seed,
-                                                         concurrent=scenario == "TrialTurn")
+                                                         scenario=scenario, run=run)
     reviewed, ticket = expect("agent", ["Propose", "genesis", "Open", OPEN], "Reviewed")
     pending = [ticket, "Open", OPEN]
     require(reviewed["state"] == [seed[0], [], pending], "wrong review or parent")
     report = comparison(run, ledger, inspect, reviewed["state"])
     if collecting:
-        trial_collection.finish(batch, expect, run, reviewed["state"], old, report)
+        trial_collection.finish(batch, expect, run, reviewed["state"], old, report, checked=checked)
     decide, activation = authorize(expect, inspect, reviewed["state"], report)
     decision = activation[1]
 
@@ -258,6 +261,6 @@ def exercise(run, keys, scenario, submit):
     require(effects == expected, "unexpected effect count")
     result = dict(run=run, scenario=scenario, ticket=ticket, decision=decision, winner=winner, queue=queue,
                   grants=grants, offers=dict(effects), observations=len(seen), answer=outcome["result"], next_lesson=goal)
-    if scenario == "TrialTurn":
+    if scenario in ("TrialTurn", "TrialCheck"):
         result["interruption"] = interruption
     return result

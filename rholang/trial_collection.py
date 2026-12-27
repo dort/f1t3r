@@ -13,10 +13,11 @@ from .probe import require
 COUNT_EVENT = 'turn.during-review.count'
 
 
-def install(run, keys, *, search=False, linked=False, pruned=False):
+def install(run, keys, *, search=False, linked=False, pruned=False, checked=False):
     # Reuse the tested signer, registry and dispatch envelope. Split before
     # taking the live cell, so a runner never has to take it to record a trial.
     require(not pruned or (search and linked), 'Pruned requires the Linked search scenario')
+    require(not checked or not (search or linked), 'TrialCheck requires the original trial copies')
     source = evidence.install(run, keys)
     boundary = '  contract entry(@envelope, reply) = {'
     require(source.count(boundary) == 1 and source.endswith('}\n'), 'unexpected MM2 entry')
@@ -34,18 +35,21 @@ def install(run, keys, *, search=False, linked=False, pruned=False):
         from .search import contracts
         entry = contracts(run, pruned=pruned).replace('    AUTHENTICATED_ENTRY', indent(entry.rstrip(), '  '))
     native = Path(__file__).with_suffix('.rho').read_text().replace('RUN_ID', run)
+    if checked:
+        from .trial_check import extend
+        native = extend(native)
     if linked:
         from .linked import extend
         native = extend(native)
     return prefix + native.replace('    AUTHENTICATED_ENTRY', indent(entry.rstrip(), '  ')) + '}\n'
 
 
-def resume(receipt, read, run):
-    """A new process gets only the settled trial observation, with no coordinator memory."""
+def resume(receipt, read, run, expected_ticket=None):
+    """Give a fresh process one settled observation and optionally the proposal to resume."""
     with TemporaryDirectory() as directory:
         worker = Path(__file__).with_name('trial_worker.py').resolve()
         result = subprocess.run([sys.executable, '-IBS', str(worker)], env={}, cwd=directory,
-                                input=json.dumps([receipt, read, run]), capture_output=True,
+                                input=json.dumps([receipt, read, run, expected_ticket]), capture_output=True,
                                 text=True, check=True, timeout=10)
         return json.loads(result.stdout)
 
@@ -53,29 +57,40 @@ def resume(receipt, read, run):
 def require_empty(expect, message):
     reply, read = expect('runner', ['Trials'], 'Trials')
     require(reply['details'] == [read, []], message)
+    return reply, read
 
 
-def trial_slot(pair, ticket, mode, number, goal='Open', answer=OPEN_ANSWER, *, comparison=None):
+def trial_slot(pair, ticket, mode, number, goal='Open', answer=OPEN_ANSWER, *, comparison=None, checked=False):
     """Bind the copy's proposed effect to the pre-turn counter, never a later live one."""
     reply, deploy = pair
     effect = ['Quiet'] if mode == 'Replace' else ['RunTool', number, goal]
     result = [answer, effect]
     if comparison is not None:
         result.append(comparison)
-    require(reply['details'] == [ticket, mode, deploy, result], 'wrong native trial outcome')
+    check = [['Matched', ticket]] if checked else []
+    require(reply['details'] == [ticket, mode, deploy, *check, result], 'wrong native trial outcome')
     return [deploy, result]
 
 
-def check_hear(reply, facts):
+def ignored(pair, ticket, mode, reason, message, *, checked):
+    reply, deploy = pair
+    expected = [ticket, mode, deploy, reason, []] if checked else []
+    require(reply['kind'] == 'Ignored' and reply['details'] == expected, message)
+
+
+def check_hear(reply, facts, *, cleared=None):
     history = ['Add', ['User', COUNT_EVENT], facts[3][1]]
     after = ['State', ['Turn', ['Think']], facts[2], ['Past', history], ['Ready']]
-    require(reply['kind'] == 'Hear' and reply['state'] == [after, [], []] and reply['details'] == [],
+    details = ['Cleared', cleared] if cleared is not None else []
+    require(reply['kind'] == 'Hear' and reply['state'] == [after, [], []] and reply['details'] == details,
             'Hear did not cancel the review and preserve the live history')
 
 
-def interrupt(batch, expect, issue, ledger, facts, ticket, concurrent):
+def interrupt(batch, expect, issue, ledger, facts, ticket, *, scenario, run):
     """Vary only when Keep is submitted relative to the live count request."""
     trial = ('runner', ['Trial', ticket, 'Keep'])
+    concurrent = scenario != 'Trials'
+    checked = scenario == 'TrialCheck'
     number = facts[2][1]
     interruption = {}
 
@@ -91,28 +106,38 @@ def interrupt(batch, expect, issue, ledger, facts, ticket, concurrent):
             attempt = expect(*trial, 'Stored')
             heard = issue(role, signal)
         reply, deploy = attempt
+        slots = {}
         if reply['kind'] == 'Stored':
-            trial_slot(attempt, ticket, 'Keep', number)
+            slots['Keep'] = trial_slot(attempt, ticket, 'Keep', number, checked=checked)
         else:
-            require(reply['kind'] == 'Ignored' and reply['details'] == [], 'unexpected competing trial')
-        check_hear(heard[0], facts)
+            ignored(attempt, ticket, 'Keep', ['Closed'], 'unexpected competing trial', checked=checked)
+        cleared = [[facts, [], [ticket, 'Open', OPEN]], slots] if checked else None
+        check_hear(heard[0], facts, cleared=cleared)
         if concurrent:
-            require_empty(expect, 'trial record still present after Hear')
+            record, read = require_empty(expect, 'trial record still present after Hear')
             interruption.update(ticket=ticket, trial=deploy, verdict=reply['kind'], event=heard[1])
+            if checked:
+                require(resume(record, read, run, ticket) == ['Idle'], 'worker resumed a cancelled trial')
+                interruption.update(check=reply['details'][3], removed=list(slots))
+                # The extension evidence has now been checked. The ordinary
+                # GSLT rewrite still sees only the base Hear fields.
+                return dict(heard[0], details=[]), heard[1]
         return heard
 
     # Hear cancels the pending ticket. The entire turn must then match
     # the same turn on the unmodified agent with no review in progress.
     seed, outcome = checked_turn(submit_turn, ledger, 'count', 'during-review', [facts, [], []])
     require(outcome['invoked'] and outcome['result'] == ['Count', '3'], 'wrong live count')
-    late, _ = expect('runner', ['Trial', ticket, 'Replace'], 'Ignored')
-    require(late['details'] == [], 'late trial returned evidence')
+    late = expect('runner', ['Trial', ticket, 'Replace'], 'Ignored')
+    ignored(late, ticket, 'Replace', ['Closed'], 'late trial returned evidence', checked=checked)
     require_empty(expect, 'cancelled record survived')
     return seed, interruption
 
 
-def start(batch, expect, issue, ledger, seed, *, concurrent):
+def start(batch, expect, issue, ledger, seed, *, scenario, run):
     """Interrupt one review with a turn, close another, then repropose identical clauses."""
+    checked = scenario == 'TrialCheck'
+
     def propose(facts):
         receipt, ticket = expect('agent', ['Propose', 'genesis', 'Open', OPEN], 'Reviewed')
         require(receipt['state'] == [facts, [], [ticket, 'Open', OPEN]], 'unexpected proposal')
@@ -130,23 +155,24 @@ def start(batch, expect, issue, ledger, seed, *, concurrent):
     require(observation == read and snapshot == [seed[0], [], [control, 'Open', OPEN]]
             and set(slots) == set(modes), 'wrong parallel control')
     for mode, pair in zip(modes, group, strict=True):
-        require(slots[mode] == trial_slot(pair, control, mode, seed[0][2][1]), 'wrong parallel result')
+        require(slots[mode] == trial_slot(pair, control, mode, seed[0][2][1], checked=checked),
+                'wrong parallel result')
     kept, _ = expect('owner', ['Decide', control, 'Keep'], 'Kept')
     require(kept['state'] == seed, 'closing the control changed the original')
     interrupted = propose(seed[0])
-    seed, interruption = interrupt(batch, expect, issue, ledger, seed[0], interrupted, concurrent)
+    seed, interruption = interrupt(batch, expect, issue, ledger, seed[0], interrupted, scenario=scenario, run=run)
     old = propose(seed[0])
     partial = ('Keep', 'Augment')
     attempts = batch([('runner', ['Trial', old, mode]) for mode in partial])
     for mode, pair in zip(partial, attempts, strict=True):
         require(pair[0]['kind'] == 'Stored', 'old trials did not settle')
-        trial_slot(pair, old, mode, seed[0][2][1])
+        trial_slot(pair, old, mode, seed[0][2][1], checked=checked)
     kept, _ = expect('owner', ['Decide', old, 'Keep'], 'Kept')
     require(kept['state'] == seed, 'closing the review changed the original')
     return seed, old, interruption
 
 
-def finish(batch, expect, run, snapshot, old, report):
+def finish(batch, expect, run, snapshot, old, report, *, checked=False):
     """Race late work with two current trials, restart, then race two identical completions."""
     ticket = snapshot[2][0]
     require(ticket != old, 'proposal ID reused')
@@ -155,13 +181,13 @@ def finish(batch, expect, run, snapshot, old, report):
     late, first, second = batch([('runner', ['Trial', old, 'Replace']),
                                 ('runner', ['Trial', ticket, 'Keep']),
                                 ('runner', ['Trial', ticket, 'Augment'])])
-    require(late[0]['kind'] == 'Ignored' and late[0]['details'] == [], 'old result admitted')
+    ignored(late, old, 'Replace', ['Other', ticket], 'old result admitted', checked=checked)
     slots = {}
     number = snapshot[0][2][1]
 
     def remember(pair, mode, kind):
         require(pair[0]['kind'] == kind, 'wrong native trial outcome')
-        slots[mode] = trial_slot(pair, ticket, mode, number)
+        slots[mode] = trial_slot(pair, ticket, mode, number, checked=checked)
 
     remember(first, 'Keep', 'Stored')
     remember(second, 'Augment', 'Stored')
@@ -171,14 +197,17 @@ def finish(batch, expect, run, snapshot, old, report):
     def missing():
         reply, read = expect('runner', ['Trials'], 'Trials')
         require(reply['details'] == [read, [snapshot, slots]], 'wrong stored trial evidence')
-        return resume(reply, read, run)
+        if checked:
+            require(resume(reply, read, run, old) == ['Changed', ticket], 'worker followed a new proposal')
+        return resume(reply, read, run, ticket)
 
     command = missing()
     require(command == ['Trial', ticket, 'Replace'], 'replacement lost the missing trial')
     attempts = batch([('runner', command), ('runner', command)])
     complete, duplicate = sorted(attempts, key=lambda pair: pair[0]['kind'])
     require(complete[0]['kind'] == 'Complete' and duplicate[0]['kind'] == 'Ignored', 'duplicate completion')
-    require(duplicate[0]['details'] == [], 'duplicate trial returned evidence')
+    ignored(duplicate, ticket, 'Replace', ['Duplicate', ticket, complete[1]],
+            'duplicate trial returned evidence', checked=checked)
     remember(complete, 'Replace', 'Complete')
     require(missing() == ['Ready', ticket], 'completed evidence changed')
 
