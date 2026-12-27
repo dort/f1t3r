@@ -1,0 +1,114 @@
+    // Check each actual successor against the fixed script. The next step
+    // receives the copy's real state, including the previous question.
+    contract walkCopy(@rules, @mode, @facts, @script, @trace, out) = {
+      match script {
+        [] => out!(["Passed", trace, facts])
+        [step ...tail] => {
+          new plan, actual in {
+            match [facts, step] {
+              [["State", _, counter, ["Past", h], _], ["Hear"]] => {
+                plan!("agent", ["Event", "linked"], "Hear",
+                      ["State", ["Turn", ["Think"]], counter, ["Past", ["Add", ["User", "linked"], h]], ["Ready"]],
+                      ["Quiet"], [], tail)
+              }
+              [["State", _, ["At", n], ["Past", h], _], ["Ask"]] => {
+                plan!("agent", ["Step"], "Ask",
+                      ["State", ["NoTurn"], ["At", ["Next", n]], ["Past", h], ["Model", n]],
+                      ["AskModel", n, h], [], tail)
+              }
+              [["State", _, counter, ["Past", h], ["Model", n]], ["Call", op, value]] => {
+                if (op == "Attention" and mode == "Replace") {
+                  plan!("helper", ["Answer", n, ["Wants", op]], "Note",
+                        ["State", ["Turn", ["Think"]], counter, ["Past", ["Add", ["Did", op, value], h]], ["Ready"]],
+                        ["Quiet"], value, tail)
+                } else {
+                  new prediction in {
+                    if (op == "Attention" and mode == "Augment") { prediction!(value) }
+                    else { prediction!([]) } |
+                    for (@extra <- prediction) {
+                      plan!("helper", ["Answer", n, ["Wants", op]], "Act",
+                            ["State", ["NoTurn"], counter, ["Past", h], ["Tool", n, op]],
+                            ["RunTool", n, op], extra, [["Result", n, op, value]] ++ tail)
+                    }
+                  }
+                }
+              }
+              [["State", _, counter, ["Past", h], _], ["Result", n, op, value]] => {
+                plan!("helper", step, "Note",
+                      ["State", ["Turn", ["Think"]], counter, ["Past", ["Add", ["Did", op, value], h]], ["Ready"]],
+                      ["Quiet"], [], tail)
+              }
+              [["State", _, counter, ["Past", h], ["Model", n]], ["Pause"]] => {
+                plan!("helper", ["Answer", n, ["Rests"]], "Pause",
+                      ["State", ["Turn", ["Rest"]], counter, ["Past", ["Add", ["Rested"], h]], ["Ready"]],
+                      ["Quiet"], [], tail)
+              }
+            } |
+            for (@actor, @signal, @tag, @want, @offer, @details, @rest <- plan) {
+              admit!(actor, signal, "copy", facts, rules, [], *actual) |
+              for (@kind, @after, @chosen, @pending, @effect, @extra <- actual) {
+                if (kind == tag and after == want and effect == offer and extra == details and
+                    chosen == rules and pending == []) {
+                  // The final history retains every Result. Save each call's
+                  // proposed effect and prediction without duplicating prompts.
+                  if (step.nth(0) == "Call") {
+                    walkCopy!(rules, mode, after, rest, trace ++ [[effect, extra]], *out)
+                  } else { walkCopy!(rules, mode, after, rest, trace, *out) }
+                } else {
+                  out!(["Witness", step, [tag, want, rules, [], offer, details],
+                        [kind, after, chosen, pending, effect, extra]])
+                }
+              }
+            }
+          }
+        }
+      }
+    } |
+
+    contract branchCopy(@rules, @mode, @status, out) = {
+      new expected in {
+        if (status == "Waiting") { expected!(["Ids", ["B"]]) }
+        else { expected!(["Ids", []]) } |
+        for (@answer <- expected) {
+          walkCopy!(rules, mode,
+            ["State", ["Turn", ["Rest"]], ["At", ["Zero"]],
+             ["Past", ["Add", ["Did", "ledger", ["Row", "B", "Waiting", "Later"]], ["Nil"]]], ["Ready"]],
+            [["Hear"], ["Ask"], ["Call", "Attention", ["Ids", []]],
+             ["Ask"], ["Call", "ledger", ["Row", "B", status, "Now"]],
+             ["Ask"], ["Call", "Attention", answer], ["Ask"], ["Pause"]], [], *out)
+        }
+      }
+    } |
+
+    // Preserve the ordinary live-snapshot check. A linked witness must
+    // never be treated as a successful nonempty trial by the collector.
+    contract linkedTrial(@snapshot, @mode, out) = {
+      new sample in {
+        simulate!(snapshot, mode, *sample) |
+        for (@base <- sample) {
+          match [snapshot, base] {
+            [[_, [[parent, "Open", program, _]], [ticket, "Attention", delta]], [answer, offer]] => {
+              new chosen, first, second in {
+                if (mode == "Keep") { chosen!(snapshot.nth(1)) }
+                else { chosen!(snapshot.nth(1) ++ [[ticket, "Attention", delta, mode]]) } |
+                for (@rules <- chosen) {
+                  branchCopy!(rules, mode, "Waiting", *first) |
+                  for (@a <- first) {
+                    if (a.nth(0) == "Passed") {
+                      branchCopy!(rules, mode, "Delivered", *second) |
+                      for (@b <- second) {
+                        if (b.nth(0) == "Passed") {
+                          out!([answer, offer, ["Linked", parent, program ++ delta, a, b]])
+                        } else { out!(["Witness", "Delivered", b]) }
+                      }
+                    } else { out!(["Witness", "Waiting", a]) }
+                  }
+                }
+              }
+            }
+            [[_, [], [_, "Open", _]], _] => out!(base)
+            _ => out!([])
+          }
+        }
+      }
+    } |

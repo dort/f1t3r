@@ -70,19 +70,24 @@ def review(expect, before, goal):
     raise ValueError("no reviewed program within the example bound")
 
 
-def trials(expect, snapshot, answer):
+def trials(expect, snapshot, answer, *, linked):
     """Check one independent native trial of each mode, in submission order."""
     facts, _, (ticket, goal, _) = snapshot
     slots = {}
     for mode in learn.MODES:
         kind = "Complete" if mode == learn.MODES[-1] else "Stored"
         pair = expect("runner", ["Trial", ticket, mode], kind)
-        slots[mode] = trial_collection.trial_slot(pair, ticket, mode, facts[2][1], goal, answer)
+        comparison = None
+        if linked and goal == "Attention":
+            from .linked import expected
+            comparison = expected(snapshot, mode)
+        slots[mode] = trial_collection.trial_slot(pair, ticket, mode, facts[2][1], goal, answer,
+                                                  comparison=comparison)
     record, read = expect("runner", ["Trials"], "Trials")
     require(record["details"] == [read, [snapshot, slots]], "wrong trial record for learned rule")
 
 
-def exercise(run, issue, expect, inspect, ledger, state):
+def exercise(run, issue, expect, inspect, ledger, state, *, linked=False):
     """Run on the same four-role transport as Trials, one submission at a time."""
     refused(expect, state, "helper")
     lessons = []
@@ -91,7 +96,7 @@ def exercise(run, issue, expect, inspect, ledger, state):
         facts, active, pending = snapshot
         refused(expect, snapshot)
         answer = ledger.answer(goal)
-        trials(expect, snapshot, answer)
+        trials(expect, snapshot, answer, linked=linked)
         report = race.comparison(run, ledger, inspect, snapshot)
         _, activate = race.authorize(expect, inspect, snapshot, report)
         adopted, _ = expect("runner", activate, "Adopted")

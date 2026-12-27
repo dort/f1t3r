@@ -11,7 +11,7 @@ from .deploy import digest
 from .probe import require
 
 READERS = ("validator1", "validator2", "validator3", "observer")
-SCENARIOS = ("Keep", "Activate", "Race", "Trials", "TrialTurn", "Search")
+SCENARIOS = ("Keep", "Activate", "Race", "Trials", "TrialTurn", "Search", "Linked")
 OPEN = [["Open", [["Status", "Active"]]], ["Open", [["Status", "Waiting"]]]]
 ROWS = [["A", "Active", "Now"], ["B", "Waiting", "Later"], ["C", "Delivered", "Now"]]
 OPEN_ANSWER = ["Ids", ["B", "A"]]
@@ -112,9 +112,10 @@ def exercise(run, keys, scenario, submit):
     """Send each batch together. submit returns results in request order, regardless of who won."""
     require(scenario in SCENARIOS, "unknown control or race")
     collecting = scenario in ("Trials", "TrialTurn")
-    if collecting or scenario == "Search":
+    drafting = scenario in ("Search", "Linked")
+    if collecting or drafting:
         from . import trial_collection
-        installation = trial_collection.install(run, keys, search=scenario == "Search")
+        installation = trial_collection.install(run, keys, search=drafting, linked=scenario == "Linked")
     else:
         installation = evidence.install(run, keys)
     uri, seen = None, set()
@@ -173,9 +174,9 @@ def exercise(run, keys, scenario, submit):
     seed = [gslt.initial(), [], []]
     for row in ROWS:
         seed, _ = checked_turn(issue, ledger, row, row[0], seed)
-    if scenario == "Search":
+    if drafting:
         from . import search
-        lessons = search.exercise(run, issue, expect, inspect, ledger, seed)
+        lessons = search.exercise(run, issue, expect, inspect, ledger, seed, linked=scenario == "Linked")
         grants = {k: counts[k] for k in ("Started", "Authorized", "Adopted", "Kept")}
         require(grants == dict(Started=0, Authorized=2, Adopted=2, Kept=0)
                 and counts["Complete"] == 2, "wrong search grants or completions")

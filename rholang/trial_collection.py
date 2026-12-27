@@ -13,7 +13,7 @@ from .probe import require
 COUNT_EVENT = 'turn.during-review.count'
 
 
-def install(run, keys, *, search=False):
+def install(run, keys, *, search=False, linked=False):
     # Reuse the tested signer, registry and dispatch envelope. Split before
     # taking the live cell, so a runner never has to take it to record a trial.
     source = evidence.install(run, keys)
@@ -33,6 +33,9 @@ def install(run, keys, *, search=False):
         from .search import contracts
         entry = contracts(run).replace('    AUTHENTICATED_ENTRY', indent(entry.rstrip(), '  '))
     native = Path(__file__).with_suffix('.rho').read_text().replace('RUN_ID', run)
+    if linked:
+        from .linked import extend
+        native = extend(native)
     return prefix + native.replace('    AUTHENTICATED_ENTRY', indent(entry.rstrip(), '  ')) + '}\n'
 
 
@@ -51,11 +54,13 @@ def require_empty(expect, message):
     require(reply['details'] == [read, []], message)
 
 
-def trial_slot(pair, ticket, mode, number, goal='Open', answer=OPEN_ANSWER):
+def trial_slot(pair, ticket, mode, number, goal='Open', answer=OPEN_ANSWER, *, comparison=None):
     """Bind the copy's proposed effect to the pre-turn counter, never a later live one."""
     reply, deploy = pair
     effect = ['Quiet'] if mode == 'Replace' else ['RunTool', number, goal]
     result = [answer, effect]
+    if comparison is not None:
+        result.append(comparison)
     require(reply['details'] == [ticket, mode, deploy, result], 'wrong native trial outcome')
     return [deploy, result]
 
