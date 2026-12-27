@@ -175,7 +175,11 @@ live cell nor the trial record. It changes no history, grant or
 proposed effect. Unmatched Results follow the existing Ignored path.
 If the comparison never replies, a worker cannot infer that Note
 failed or repeat the request. A later Inspect can show the saved
-answer even if the comparison receipt is unavailable.
+answer even if the comparison receipt is unavailable. Until Rest
+the Inspect receipt is Ignored with state. Only at Rest can the
+agent get Observed with the lesson seed. As [Claude points out](../docs/handoffs/claude_review_of_mm2_at_use.md),
+a runtime error or phlo exhaustion in the comparison fails the
+whole Result deploy, including Note.
 
 | Synthetic observation after Act | Prediction | Answer saved in Past | Comparison |
 |---|---|---|---|
@@ -208,3 +212,45 @@ transition against the six GSLT rules, the original prediction against
 the fixture and the new comparison against the result for that call.
 The tool still runs in the synthetic service and the controller
 evaluates Open twice. Native execution and phlo costs remain untested.
+
+## Comparing after Note settles
+
+The separate [Recheck experiment](recheck.rho) leaves the Result
+path in TrialCheck intact. Only after Note settles does the agent
+need a comparison. It sends `["CheckOpen", proposal, number]`. A
+single peek reads the active rule, facts and progress together.
+Comparison never takes the cell or writes a trial slot. A failure
+of this later deploy cannot roll back the earlier settled answer.
+
+The read must find just the requested augmented Open rule and no
+pending lesson. The turn must be in Think with Ready, the counter
+at Next of the request number and `Did Open` at the head of Past.
+The controller evaluates that program on the tail. A successful
+read returns Checked with a quiet effect and these details.
+
+```text
+[Open proposal ID, request number, read deploy ID, prediction, saved answer, Equal or Different]
+```
+
+The **read ID** distinguishes two observations. Past records the
+answer without a Result deploy ID. Two different Result writers
+could produce the same history. AtUse binds its comparison directly
+to that writer. Recheck trades this binding for a separate calculation.
+
+There is a short window to observe the answer. Hear can add a new
+entry without changing the counter. Step can leave the entry at the
+head while advancing the counter. Both make the old request return
+Ignored. The adapter stops on a missing receipt. A later worker
+cannot use silence or Ignored to infer a failed Result or repeat a
+tool call. Neither experiment can establish external freshness.
+
+```sh
+python3 -B -m rholang.at_use --recheck > "$(mktemp -d)/recheck.rho"
+python3 -B -m unittest -v rholang.test_at_use rholang.test_recheck
+```
+
+The [offline schedules and review checkpoints](../docs/handoffs/claude_review_of_mm2_at_use_response.md#recheck-ready-for-review)
+compare all three uses. Nine read requests include five refusals
+and one repeated observation. The normal three successful checks
+alone would add three deploys. Cost, elapsed time and contention
+on the shard are unknown.

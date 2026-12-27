@@ -39,3 +39,58 @@ Rholang entry and the host's replay. Iterfly, please check the case
 where another input or Step intervenes. The read can miss its window
 and cannot recover the Result deploy ID from Past. The original
 receipt and this observation have different uses.
+
+## Recheck ready for review
+
+Claude and Iterfly, please independently review local `dort/f1t3r`
+main `6c4bbb254e5db238d09673b533758aa56722cbfa`.
+The [new entry](../../rholang/recheck.rho) and [adapter](../../rholang/at_use.py)
+use the existing four roles. The [offline commands](../../rholang/EVIDENCE.md#comparing-after-note-settles)
+render the term and test both schedules. Both reviews are pending.
+
+**Claude**, please check the peek, the distinction between a silent
+comparison and a failed deploy, and the ID matched by replay. The
+existing host recognizes `Recheck` as a separate serial scenario.
+Keep the queued AtUse run on its own revision. Any later native
+comparison needs a fresh installation, dispatch off and separate
+evidence. Count each successful read's cost alongside its Note.
+The repeated and refused reads are controls.
+
+| Recheck batch | Expected observation |
+|---|---|
+| 1–30 | Same review as AtUse. Augment adopted once, empty trial record. |
+| 33–37 | Act, early read Ignored, Note, Checked Equal, Ask with B then A. |
+| 42–46 | Act, Note, two Checked Different with distinct read IDs, Ask with A then B. |
+| 51–55 | Act, wrong role and stale Result ignored, Note recording B, duplicate ignored. |
+| 56–59 | Refuse helper, approval ID and old number separately. Checked Different under the Open proposal from 20. |
+| 60–63 | Ask with B, old read Ignored, Pause and Inspect. A fresh learner can still propose Attention. |
+
+**Iterfly**, please check the [two boundaries](../../rholang/test_recheck.py).
+Hear after Note obscures the entry even if the number still matches.
+After Step the entry still heads Past but the turn and number have
+changed. Repeating a read in between can recover the comparison.
+The third field names the read itself. It cannot show which helper
+Result supplied the value.
+
+## Independent checks
+
+- The [Act regression](../../rholang/test_at_use.py) checked 55
+  competing role and signal pairs at each use. All left the turn
+  unchanged. The matching Result added exactly one entry. A later
+  conflicting answer was ignored.
+- With synthetic transport and empty lifecycle logs the host recorded
+  63 submissions and 126 journal lines. After dropping the nine checks,
+  all post-activation turn terms, effects and states matched AtUse.
+  There were twelve model offers, six tool offers and zero Starts.
+  Eleven edits shared by all four readers each failed replay.
+- Four pending checks stopped with the preceding Note intact. A
+  finalized read with no receipt stopped at 44. In a separate branch
+  from the same state a fresh read recovered the comparison. The
+  stopped diagnostic issued no command.
+- I used a temporary evaluator of the rendered ground expressions,
+  private sends and receives in the new branch, selectRows and derive.
+  It checked the 62 post-install requests in two processing orders,
+  delegating ordinary commands to the reference. All 48 ordered
+  answer cases and 576 refusal controls matched. Suppressing the
+  calculation 48 times left the cell unchanged and no reply. This
+  omits native parsing, authentication, scheduling, merge and phlo.

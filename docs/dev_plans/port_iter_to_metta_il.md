@@ -44,8 +44,11 @@ the query returned the same IDs.
 the outside ledger can change after activation. Augment still asks
 the tool. The Rholang receipt compares the ordered prediction with the
 accepted answer. Offline, both a change of order and delivery of A
-produced Different. The next prompt used the tool answer. This leaves
-the freshness of the helper's own observation open.
+produced Different. The next prompt used the tool answer. The separate
+[Recheck experiment](../../rholang/EVIDENCE.md#comparing-after-note-settles)
+compares after Note settles. A failed comparison cannot undo that
+earlier deploy. A new input or Step can close the opportunity to
+compare. Both leave the freshness of the helper's own observation open.
 
 **What settled on the shard.** In [two Open races](../handoffs/claude_shard_runs_of_activation_race.md)
 the owner's Keep and two attempts to activate one approval competed.
