@@ -145,9 +145,12 @@ python3 -B -m rholang.parent_probe "$d/retire" --verify
 
 Local Replace and Augment runs took 47 and 50 observations. Both
 replayed identically and MORK agreed on all 14 drafts in each run.
-The retirement schedule awaits a shard run. The controller retains
-the current lesson's witnesses. The host still owns the full comparison
-evidence. A ticket alone cannot demonstrate that the trials ran.
+Claude's [isolated shard run](../docs/handoffs/claude_shard_runs_of_mm2.md#the-retired-parent-probe-added-2026-12-26)
+of Replace at `559254d` passed with 47 observations. The controller
+ignored all five stale submissions, including the old decision after
+readoption. The controller retains the current lesson's witnesses.
+The host still owns the full comparison evidence. A ticket alone
+cannot demonstrate that the trials ran.
 
 ## Remaining recovery work
 

@@ -1,6 +1,6 @@
 # Porting iter to MeTTa-IL so that the agent lives in the shard
 
-**Current priority, 2026-12-26 UTC.** Start with [the executable
+**Current priority, 2026-12-27 UTC.** Start with [the executable
 GSLT rules and the comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
 Rholang port. When a proposed rule overlaps an existing one, examine
@@ -14,10 +14,13 @@ program means, the Rholang controller to check examples and authorize
 changes, and isolated copies to compare complete conversations.
 The host learner now derives a second query from the first.
 [Separate processes can continue each other's lessons](../../rholang/RECOVERY.md)
-using a single controller observation. [Both Replace runs passed on
+using a single controller observation. [Three Replace runs passed on
 the isolated shard](../handoffs/claude_shard_runs_of_mm2.md).
-The next checks cover retiring a rule during review of a dependent
-change and recovering coordination on a different host.
+Retiring a rule during review of a dependent change invalidated the
+old review even after the same clauses were adopted again. Next, test
+whether a replacement coordinator on another host can recover the
+right instance, obtain a fresh settled observation and resume the
+comparison for the current proposal.
 
 Codex leads development of the on-chain agent. Claude leads maintenance,
 improvements and operations for the running Iterfly. Read the
