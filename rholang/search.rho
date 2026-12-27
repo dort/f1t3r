@@ -47,8 +47,8 @@
       match options {
         [] => {
           match shape {
-            "One" => choose!(base, goal, rows, fields, "Both", fields, *out)
-            "Both" => choose!(base, goal, rows, fields, "Either", fields, *out)
+            "One" => choose!(base, goal, rows, fields, "Both", REQUIRED_OPTIONS, *out)
+            "Both" => choose!(base, goal, rows, fields, "Either", EITHER_OPTIONS, *out)
             "Either" => out!([])
           }
         }
@@ -69,13 +69,13 @@
       new training, config, result in {
         samples!(WITNESS_KEYS, seen, [SEED_CASE], *training) |
         match active {
-          [] => config!("genesis", "Open", [], FIELDS)
+          [] => config!("genesis", "Open", [], OPEN_FIELDS)
           [[parent, "Open", program, _]] => {
-            config!(parent, "Attention", program, FIELDS ++ [["Open", "Yes"]])
+            config!(parent, "Attention", program, ATTENTION_FIELDS)
           }
         } |
         for (@ref, @goal, @base, @fields <- config; @rows <- training) {
-          choose!(base, goal, rows, fields, "One", fields, *result) |
+          choose!(base, goal, rows, fields, "One", REQUIRED_OPTIONS, *result) |
           for (@delta <- result) {
             if (delta == []) { out!("Inconclusive", [identity, []]) }
             else { out!("Drafted", [identity, ["Propose", ref, goal, delta]]) }

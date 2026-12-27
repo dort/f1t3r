@@ -232,3 +232,44 @@ phlo each. The last Attention draft cost 846,387 phlo. The
 [review](../docs/handoffs/claude_shard_runs_of_search_review_by_codex.md)
 counts the programs tried at each step. The first lesson's costs
 and recovery on a different host remain open.
+
+## Skipping candidates that fail the seed
+
+`Pruned` repeats [Linked](TRIALS.md#two-linked-attention-queries)
+with a smaller search. Both lessons start with the positive example
+Active and due Now. A single test must match it. In a conjunction
+both tests must match it. For those two shapes the [installer](search.py)
+keeps only Status Active and Due Now, plus Open Yes for Attention.
+The [Rholang search](search.rho) still evaluates Open from the
+installed parent. It tests the seed and every saved example until
+the first disagreement.
+
+For two alternative clauses we keep the full vocabulary. For example,
+Waiting fails on the seed, yet Active **or** Waiting is the correct
+Open rule. Removing only impossible candidates keeps the original
+order of all possible solutions. This argument requires a positive
+seed and a new goal that the parent cannot already assert.
+
+The full lists shrink from 36 to 18 programs for Open and from 49 to
+27 for Attention. The search usually stops earlier. These are offline
+counts for the two lessons. Each row evaluation runs one candidate
+with its parent on one example.
+
+| Last draft | Programs in Linked | Programs in Pruned | Row evaluations in Linked | Row evaluations in Pruned |
+|---|---:|---:|---:|---:|
+| Open at 25 | 24 | 6 | 34 | 16 |
+| Attention at 52 | 28 | 6 | 39 | 17 |
+
+Render the separate installation and compare the two searches offline.
+
+```sh
+python3 -B -m rholang.search --pruned > "$(mktemp -d)/pruned.rho"
+python3 -B -m unittest -v rholang.test_search rholang.test_linked
+```
+
+The [tests](test_search.py) compare the first solution or exhaustion
+under every assignment of Yes, No or absent to the other seven rows.
+The [Linked fixture](test_linked.py) checks the same submissions and
+replies after installation using fixed synthetic IDs. The rendered
+term grows by 187 bytes. Actual installation and Draft costs in phlo
+remain to be measured.

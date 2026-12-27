@@ -11,7 +11,8 @@ from .deploy import digest
 from .probe import require
 
 READERS = ("validator1", "validator2", "validator3", "observer")
-SCENARIOS = ("Keep", "Activate", "Race", "Trials", "TrialTurn", "Search", "Linked")
+DRAFT_SCENARIOS = ("Search", "Linked", "Pruned")
+SCENARIOS = ("Keep", "Activate", "Race", "Trials", "TrialTurn", *DRAFT_SCENARIOS)
 OPEN = [["Open", [["Status", "Active"]]], ["Open", [["Status", "Waiting"]]]]
 ROWS = [["A", "Active", "Now"], ["B", "Waiting", "Later"], ["C", "Delivered", "Now"]]
 OPEN_ANSWER = ["Ids", ["B", "A"]]
@@ -113,10 +114,11 @@ def exercise(run, keys, scenario, submit):
     """Send each batch together. submit returns results in request order, regardless of who won."""
     require(scenario in SCENARIOS, "unknown control or race")
     collecting = scenario in ("Trials", "TrialTurn")
-    drafting = scenario in ("Search", "Linked")
+    drafting = scenario in DRAFT_SCENARIOS
+    linked = scenario in ("Linked", "Pruned")
     if collecting or drafting:
         from . import trial_collection
-        installation = trial_collection.install(run, keys, search=drafting, linked=scenario == "Linked")
+        installation = trial_collection.install(run, keys, search=drafting, linked=linked, pruned=scenario == "Pruned")
     else:
         installation = evidence.install(run, keys)
     uri, seen, settled_blocks = None, set(), set()
@@ -180,7 +182,7 @@ def exercise(run, keys, scenario, submit):
         seed, _ = checked_turn(issue, ledger, row, row[0], seed)
     if drafting:
         from . import search
-        lessons = search.exercise(run, issue, expect, inspect, ledger, seed, linked=scenario == "Linked")
+        lessons = search.exercise(run, issue, expect, inspect, ledger, seed, linked=linked)
         grants = {k: counts[k] for k in ("Started", "Authorized", "Adopted", "Kept")}
         require(grants == dict(Started=0, Authorized=2, Adopted=2, Kept=0)
                 and counts["Complete"] == 2, "wrong search grants or completions")

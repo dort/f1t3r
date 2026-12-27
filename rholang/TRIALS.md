@@ -239,7 +239,7 @@ reconstruct these summaries. It checks them on submission and readback.
 The controller still requires the longer host comparison, the owner's
 decision and a matching service read before activation.
 
-From the f1t3r root, render the installation and run five offline tests.
+From the f1t3r root, render the installation and run the offline tests.
 
 ```sh
 python3 -B -m rholang.linked > "$(mktemp -d)/linked.rho"

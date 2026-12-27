@@ -11,12 +11,32 @@ FIELDS = [[name, value] for index, name in ((1, "Status"), (2, "Due"))
           for value in sorted({row[index] for row in learn.CASES})]
 
 
-def contracts(run):
+def field_options(goal):
+    """Compile only the seed constraint. Either disjunct can cover a positive seed."""
+    _, status, due, label = recover.SEED
+    require(label == "Yes", "pruning requires a positive seed")
+    # Keep the installed order. Never assume a value for a derived predicate.
+    required = [test for test in FIELDS if test in (["Status", status], ["Due", due])]
+    parent = [["Open", "Yes"]] if goal == "Attention" else []
+    return {"required": required + parent, "either": FIELDS + parent}
+
+
+def contracts(run, *, pruned=False):
     source = Path(__file__).with_suffix(".rho").read_text()
     keys = [row[0] for row in learn.CASES if row[0] != recover.SEED[0]]
     seed = [*recover.SEED, recover.SEED[-1]]
+    if pruned:
+        open_fields = json.dumps(field_options("Open"))
+        attention_fields = json.dumps(field_options("Attention"))
+    else:
+        # Preserve both older installations byte for byte for receipt replay.
+        open_fields = json.dumps(FIELDS)
+        attention_fields = open_fields + ' ++ [["Open", "Yes"]]'
     return (source.replace("RUN_ID", run).replace("WITNESS_KEYS", json.dumps(keys))
-            .replace("SEED_CASE", json.dumps(seed)).replace("FIELDS", json.dumps(FIELDS)))
+            .replace("SEED_CASE", json.dumps(seed))
+            .replace("OPEN_FIELDS", open_fields).replace("ATTENTION_FIELDS", attention_fields)
+            .replace("REQUIRED_OPTIONS", 'fields.get("required")' if pruned else "fields")
+            .replace("EITHER_OPTIONS", 'fields.get("either")' if pruned else "fields"))
 
 
 def refused(expect, state, role="agent"):
@@ -117,4 +137,10 @@ def exercise(run, issue, expect, inspect, ledger, state, *, linked=False):
 
 
 if __name__ == "__main__":
-    print(trial_collection.install("0" * 32, evidence.KEYS, search=True), end="")
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--pruned", action="store_true", help="render Linked with seed pruning")
+    args = parser.parse_args()
+    print(trial_collection.install("0" * 32, evidence.KEYS, search=True,
+                                   linked=args.pruned, pruned=args.pruned), end="")

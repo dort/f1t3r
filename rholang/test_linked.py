@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from . import activation_race as race, activation_replay, evidence, gslt, learn, linked, trial_collection
-from .test_search import RUN, URI, SearchFixture, receipt
+from .test_search import RUN, URI, SearchFixture, draft_work, receipt
 
 
 def run_copy(snapshot, mode, status):
@@ -39,7 +39,8 @@ def run_copy(snapshot, mode, status):
 class LinkedFixture(SearchFixture):
     def reply(self, request, deploy):
         if self.batch == 1:
-            assert request["term"] == trial_collection.install(RUN, evidence.KEYS, search=True, linked=True)
+            assert request["term"] == trial_collection.install(RUN, evidence.KEYS, search=True,
+                                                               linked=True, pruned=self.pruned)
             return dict(run=RUN, kind="Installed", uri=URI, version=1)
         reply = super().reply(request, deploy)
         if reply["kind"] in ("Stored", "Complete") and self.state[2][1] == "Attention":
@@ -51,6 +52,33 @@ class LinkedFixture(SearchFixture):
 
 
 class LinkedTests(unittest.TestCase):
+    def test_pruned_search_preserves_every_linked_submission_and_reply_after_installation(self):
+        original, pruned = LinkedFixture(), LinkedFixture()
+        pruned.pruned = True
+        reference = original.run("Linked")
+        result = pruned.run("Pruned")
+        self.assertEqual(result, dict(reference, scenario="Pruned"))
+        self.assertEqual(pruned.replay(result, pruned.trace), result)
+        self.assertNotEqual(pruned.trace[0], original.trace[0])
+        self.assertEqual(pruned.trace[1:], original.trace[1:])
+        self.assertEqual(pruned.journal, original.journal)
+        # The two histories use identical synthetic IDs. A changed scenario
+        # label must still fail the check of the installation term.
+        with self.assertRaisesRegex(ValueError, "signed term"):
+            pruned.replay(reference, pruned.trace)
+
+        work = {}
+        for row in pruned.trace:
+            draft = receipt(row)
+            if draft["kind"] == "Drafted":
+                _, active, progress = draft["state"]
+                goal = draft["details"][1][2]
+                seen = progress[1] if progress else {}
+                _, programs, rows = draft_work(learn.program(active), goal, seen, pruned=True)
+                work[row["batch"]] = (programs, rows)
+        self.assertEqual(work, {21: (1, 1), 23: (2, 4), 25: (6, 16), 45: (1, 1),
+                                47: (2, 4), 48: (2, 4), 50: (4, 10), 52: (6, 17)})
+
     def test_only_copy_transitions_and_no_change_to_earlier_installations(self):
         source = Path(linked.__file__).with_suffix(".rho").read_text()
         self.assertNotRegex(source, r"\b(cell|book|entry|route|govern|resume|publish|register)\b")

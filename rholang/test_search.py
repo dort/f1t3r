@@ -1,6 +1,6 @@
 """Bounded search reference and synthetic receipts. No Rholang runtime or shard."""
 from copy import deepcopy
-from itertools import combinations
+from itertools import combinations, product
 import json
 import os
 from pathlib import Path
@@ -13,27 +13,34 @@ from .test_activation_race import RUN, URI
 from .test_trial_collection import TrialFixture
 
 
-def candidates(goal):
+def candidates(goal, *, pruned=False):
     fields = search.FIELDS + ([["Open", "Yes"]] if goal == "Attention" else [])
-    for test in fields:
+    options = search.field_options(goal) if pruned else {"required": fields, "either": fields}
+    for test in options["required"]:
         yield [[goal, [test]]]
-    for left, right in combinations(fields, 2):
+    for left, right in combinations(options["required"], 2):
         yield [[goal, [left, right]]]
-    for left, right in combinations(fields, 2):
+    for left, right in combinations(options["either"], 2):
         yield [[goal, [left]], [goal, [right]]]
 
 
-def bounded(base, goal, witnesses):
-    rows = [recover.SEED[1:], *witnesses.values()]
-    for delta in candidates(goal):
-        program = base + delta
-        if all(((goal, "Yes") in mm2.derive(program, status, due)) == (want == "Yes")
-               for status, due, want in rows):
-            return delta
-    return []
+def draft_work(base, goal, witnesses, *, pruned=False):
+    """Count programs and row derivations in the installed order, independent of map insertion."""
+    rows = [recover.SEED[1:]] + [witnesses[k] for k, *_ in learn.CASES[1:] if k in witnesses]
+    count = checks = 0
+    for count, delta in enumerate(candidates(goal, pruned=pruned), 1):
+        for status, due, want in rows:
+            checks += 1
+            if ((goal, "Yes") in mm2.derive(base + delta, status, due)) != (want == "Yes"):
+                break
+        else:
+            return delta, count, checks
+    return [], count, checks
 
 
 class SearchFixture(TrialFixture):
+    pruned = False
+
     def reply(self, request, deploy):
         if self.batch == 1:
             assert request["term"] == trial_collection.install(RUN, evidence.KEYS, search=True)
@@ -47,7 +54,7 @@ class SearchFixture(TrialFixture):
             return reply
         goal = learn.TARGETS[len(active)]
         parent = active[-1][0] if active else "genesis"
-        delta = bounded(learn.program(active), goal, progress[1] if progress else {})
+        delta, _, _ = draft_work(learn.program(active), goal, progress[1] if progress else {}, pruned=self.pruned)
         if not delta:
             return dict(reply, kind="Inconclusive", details=[deploy, []])
         return dict(reply, kind="Drafted", details=[deploy, ["Propose", parent, goal, delta]])
@@ -63,7 +70,7 @@ class SearchTests(unittest.TestCase):
         term = trial_collection.install(RUN, evidence.KEYS, search=True)
         self.assertTrue(term.startswith(previous.split("    contract entry(")[0]))
         self.assertEqual(term.count("contract entry("), 1)
-        self.assertNotRegex(term, r"RUN_ID|AUTHENTICATED_ENTRY|WITNESS_KEYS|SEED_CASE|FIELDS")
+        self.assertNotRegex(term, r"RUN_ID|AUTHENTICATED_ENTRY|WITNESS_KEYS|SEED_CASE|FIELDS|_OPTIONS")
         wrapper = search.contracts(RUN)
         self.assertIn("<<- cell", wrapper)
         self.assertNotRegex(wrapper, r"cell!|book!|govern!|admit!|rewrite!|resume!|\s<- cell")
@@ -73,22 +80,67 @@ class SearchTests(unittest.TestCase):
         for case in learn.CASES[1:]:
             self.assertNotIn(json.dumps(case), wrapper)
 
+    def test_pruned_installer_uses_the_seed_only_for_mandatory_tests(self):
+        wrapper = search.contracts(RUN, pruned=True)
+        self.assertNotRegex(wrapper, r"REQUIRED_OPTIONS|EITHER_OPTIONS|FIELDS|WITNESS_KEYS|SEED_CASE")
+        self.assertIn('"One", fields.get("required"), *result', wrapper)
+        self.assertIn('"Both", fields.get("required"), *out', wrapper)
+        self.assertIn('"Either", fields.get("either"), *out', wrapper)
+        for goal, prefix in (("Open", '"genesis", "Open", []'), ("Attention", 'parent, "Attention", program')):
+            extras = [["Open", "Yes"]] if goal == "Attention" else []
+            options = {"required": [["Status", "Active"], ["Due", "Now"]] + extras,
+                       "either": search.FIELDS + extras}
+            self.assertIn(f"config!({prefix}, {json.dumps(options)})", wrapper)
+        self.assertIn("checkRows!(base ++ delta, goal, rows, *checked)", wrapper)
+        with self.assertRaisesRegex(ValueError, "Linked"):
+            trial_collection.install(RUN, evidence.KEYS, search=True, pruned=True)
+
     def test_every_subset_of_counterexamples_matches_the_general_learner(self):
         for index, goal in enumerate(learn.TARGETS):
             base = race.OPEN if index else []
             self.assertEqual(len(list(candidates(goal))), (36, 49)[index])
+            self.assertEqual(len(list(candidates(goal, pruned=True))), (18, 27)[index])
+            maxima = (0, 0, 0, 0)
             for mask in range(1 << (len(learn.CASES) - 1)):
                 seen = {row[0]: [row[1], row[2], row[3 + index]]
                         for i, row in enumerate(learn.CASES[1:]) if mask & (1 << i)}
                 examples = [recover.SEED] + [[key, *row] for key, row in seen.items()]
                 program = mm2.compile_program(mm2.synthesize(base, goal, examples))
                 with self.subTest(goal=goal, mask=mask):
-                    self.assertEqual(base + bounded(base, goal, seen), program)
+                    delta, count, rows = draft_work(base, goal, seen)
+                    pruned, tried, checks = draft_work(base, goal, seen, pruned=True)
+                    self.assertEqual(base + delta, program)
+                    self.assertEqual(pruned, delta)
+                    self.assertLessEqual(tried, count)
+                    self.assertLessEqual(checks, rows)
+                    maxima = tuple(map(max, maxima, (count, rows, tried, checks)))
+            self.assertEqual(maxima, ((24, 39, 6, 21), (28, 44, 6, 22))[index])
+
+    def test_pruning_preserves_the_first_solution_or_exhaustion_for_arbitrary_other_labels(self):
+        # Change each non-seed label independently, including omitting it.
+        # The general learner can try larger programs, so compare with the
+        # original bounded search on these synthetic lessons.
+        cases = learn.CASES[1:]
+        for goal, base in (("Open", []), ("Attention", race.OPEN)):
+            for labels in product((None, "Yes", "No"), repeat=len(cases)):
+                seen = {k: [s, d, label] for (k, s, d, *_), label in zip(cases, labels, strict=True) if label}
+                original, count, rows = draft_work(base, goal, seen)
+                pruned, tried, checks = draft_work(base, goal, seen, pruned=True)
+                self.assertEqual(pruned, original, (goal, labels))
+                self.assertLessEqual(tried, count)
+                self.assertLessEqual(checks, rows)
+
+    def test_pruning_keeps_disjuncts_that_do_not_match_the_seed(self):
+        # Waiting must still be available as an alternative to Active.
+        seen = {"c": ["Waiting", "Now", "Yes"], "b": ["Active", "Later", "Yes"]}
+        self.assertEqual(draft_work([], "Open", seen, pruned=True), (race.OPEN, 6, 16))
+        self.assertEqual(draft_work([], "Open", seen), (race.OPEN, 24, 34))
         # Two diagonal positives with the other two corners marked No
         # need more than two tests. Exhaustion cannot count as a draft.
-        self.assertEqual(bounded([], "Open", {"b": ["Active", "Later", "No"],
-                                              "c": ["Waiting", "Now", "No"],
-                                              "d": ["Waiting", "Later", "Yes"]}), [])
+        diagonal = {"b": ["Active", "Later", "No"], "c": ["Waiting", "Now", "No"],
+                    "d": ["Waiting", "Later", "Yes"]}
+        for pruned in (False, True):
+            self.assertEqual(draft_work([], "Open", diagonal, pruned=pruned)[0], [])
 
     def test_search_and_replay(self):
         fixture = SearchFixture()

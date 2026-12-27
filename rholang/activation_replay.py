@@ -194,7 +194,7 @@ if __name__ == "__main__":
         checked = verify(args.directory)
     except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
         parser.error(f"cannot verify run ({error})")
-    if checked["scenario"] in ("Search", "Linked"):
+    if checked["scenario"] in activation_race.DRAFT_SCENARIOS:
         print(f"{checked['observations']} deploys checked, Open and Attention adopted and used")
     else:
         print(f"{checked['observations']} deploys checked, {checked['winner']} through queue {checked['queue']}")
