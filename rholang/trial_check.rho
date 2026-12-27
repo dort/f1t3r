@@ -54,9 +54,9 @@
             if (initial == ["Matched", ticket]) {
               new computed in {
                 simulate!(start.nth(0), mode, *computed) |
-                for (@result <- computed; @current <- book) {
+                for (@result <- computed) { for (@current <- book) {
                   recordTrial!(start.nth(0), ticket, mode, identity, result, current, *out)
-                }
+                } }
               }
             } else { out!("Ignored", [ticket, mode, identity, initial, []]) }
           }

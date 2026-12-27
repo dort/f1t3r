@@ -111,7 +111,7 @@ def authorize(expect, inspect, snapshot, report):
     return decide, ["Activate", decision, evidence.BUILD, rows]
 
 
-def exercise(run, keys, scenario, submit):
+def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
     """Send each batch together. submit returns results in request order, regardless of who won."""
     require(scenario in SCENARIOS, "unknown control or race")
     collecting = scenario in TRIAL_SCENARIOS
@@ -122,6 +122,8 @@ def exercise(run, keys, scenario, submit):
         from . import trial_collection
         installation = trial_collection.install(run, keys, search=drafting, linked=linked,
                                                 pruned=scenario == "Pruned", checked=checked)
+        if replay_installation_hash is not None:
+            installation = trial_collection.replay_installation(installation, replay_installation_hash)
     else:
         installation = evidence.install(run, keys)
     uri, seen, settled_blocks = None, set(), set()

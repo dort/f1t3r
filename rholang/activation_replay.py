@@ -164,7 +164,8 @@ def _replay(directory, *, stopped):
         if "signer" in view:
             keys.setdefault(row["role"], view["signer"])
 
-    installation = trace[0]["raw"]["views"]["observer"]["receipts"][0]
+    first = trace[0]["raw"]["views"]["observer"]
+    installation = first["receipts"][0]
     run = installation["run"] if stopped else outcome["result"]["run"]
     records = iter(trace)
     number = 0
@@ -197,7 +198,10 @@ def _replay(directory, *, stopped):
         return results
 
     try:
-        result = activation_race.exercise(run, keys, outcome["scenario"], replay)
+        # Select one exact installation. All four readers still have to
+        # confirm its term, including when checking a stopped history.
+        result = activation_race.exercise(run, keys, outcome["scenario"], replay,
+                                          replay_installation_hash=first["term_sha256"])
     except _StoppedBatch as stop:
         prefix = trace[:-len(stop.queues)]
         counts = Counter(row["raw"]["views"]["observer"]["receipts"][0]["kind"] for row in prefix)

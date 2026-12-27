@@ -61,6 +61,7 @@
                     } else { out!([]) }
                   }
                 }
+                _ => out!([])
               }
             }
           }
@@ -78,7 +79,7 @@
                 (mode == "Keep" or mode == "Augment" or mode == "Replace")) {
               new computed in {
                 simulate!(start.nth(0), mode, *computed) |
-                for (@result <- computed; @current <- book) {
+                for (@result <- computed) { for (@current <- book) {
                   match current {
                     [snapshot, filled] => {
                       if (snapshot == start.nth(0) and not filled.contains(mode) and result != []) {
@@ -95,7 +96,7 @@
                     }
                     _ => { book!(current) | out!("Ignored", []) }
                   }
-                }
+                } }
               }
             } else { out!("Ignored", []) }
           }

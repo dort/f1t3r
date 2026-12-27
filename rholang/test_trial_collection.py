@@ -98,6 +98,53 @@ class TrialFixture:
             return activation_replay.verify(path)
 
 
+# Rendered at 40b754a with RUN and evidence.KEYS. Trials and TrialTurn
+# share one installation. Every other scenario has its own signed term.
+ORIGINAL_COLLECTORS = {
+    (): 'f067cc16a582c20815d4065b3904c66186c66fdd048f68a7a8cd752ebb34cf14',
+    ('checked',): '942f1df4bab927336a34d5b1c361692daff8d6ae99323a9af1b8f598f6f3f1d7',
+    ('search',): '3ee7591a9928fb21921605bd7619e18fb56b28d216ba226cf63b26ea5eceb856',
+    ('search', 'linked'): '7fa8b72f7efd274f47dd1d78e7267c404b9465d75eb1110d3716d58858b6625a',
+    ('search', 'linked', 'pruned'): '862b9d89e6cef0cd6a0ae72b67d2cfb32480329053bf34d3e6e4f37bf049bfba',
+}
+
+
+class CollectorInstallationTests(unittest.TestCase):
+    def test_only_a_computed_result_can_start_waiting_for_the_book(self):
+        for options, original in ORIGINAL_COLLECTORS.items():
+            with self.subTest(options=options):
+                term = trial_collection.install(RUN, evidence.KEYS, **dict.fromkeys(options, True))
+                copy = term.split('match a.nth(2) {')[1].split('\n              }')[0]
+                self.assertIn('["AskModel", n, _] =>', copy)
+                self.assertTrue(copy.endswith('_ => out!([])'))
+                self.assertEqual(term.count('for (@result <- computed) { for (@current <- book) {'), 1)
+                self.assertNotRegex(term, r'for \([^)]*(?:;[^)]*<- book|<- book[^)]*;)')
+                previous = trial_collection.replay_installation(term, original)
+                self.assertEqual(digest(previous), original)
+                self.assertIn('for (@result <- computed; @current <- book)', previous)
+                # Neither partial edit is a known installation.
+                no_default = term.replace('                _ => out!([])\n', '')
+                joined = previous.replace(copy.rsplit('\n', 1)[0], copy)
+                for mixed in (no_default, joined):
+                    with self.assertRaisesRegex(ValueError, 'signed term'):
+                        trial_collection.replay_installation(term, digest(mixed))
+
+    def test_replay_still_requires_one_installation_across_all_readers(self):
+        fixture = TrialFixture()
+        result = fixture.run()
+        views = fixture.trace[0]['raw']['views']
+        views['observer']['term_sha256'] = ORIGINAL_COLLECTORS[()]
+        with self.assertRaisesRegex(ValueError, 'signed term'):
+            fixture.replay(result, fixture.trace)
+        for view in views.values():
+            view['term_sha256'] = ORIGINAL_COLLECTORS[()]
+        self.assertEqual(fixture.replay(result, fixture.trace), result)
+        for view in views.values():
+            view['term_sha256'] = ORIGINAL_COLLECTORS[('checked',)]
+        with self.assertRaisesRegex(ValueError, 'signed term'):
+            fixture.replay(result, fixture.trace)
+
+
 class StoppedTrialTests(unittest.TestCase):
     def setUp(self):
         directory = TemporaryDirectory()
@@ -115,6 +162,16 @@ class StoppedTrialTests(unittest.TestCase):
         self.assertEqual(fixture.batch, number)
         fixture.save(self.path, fixture.trace, scenario=scenario, refused=str(failed.exception))
         return fixture
+
+    def test_earlier_collector_can_still_be_diagnosed_at_a_pending_trial(self):
+        fixture = self.stop()
+        for view in fixture.trace[0]['raw']['views'].values():
+            view['term_sha256'] = ORIGINAL_COLLECTORS[()]
+        fixture.save(self.path, fixture.trace, scenario='Trials', refused='pending')
+        report = activation_replay.diagnose(self.path)
+        self.assertEqual(report['last_complete_batch'], 34)
+        self.assertNotIn('receipt_kind', report['queues'][0])
+        self.assertEqual(report['queues'][1]['receipt_kind'], 'Stored')
 
     def test_first_shard_stop_keeps_the_other_queues_evidence(self):
         fixture = self.stop()

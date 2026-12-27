@@ -8,6 +8,7 @@ from textwrap import indent
 
 from . import evidence
 from .activation_race import OPEN, OPEN_ANSWER, checked_turn
+from .deploy import digest
 from .probe import require
 
 COUNT_EVENT = 'turn.during-review.count'
@@ -42,6 +43,24 @@ def install(run, keys, *, search=False, linked=False, pruned=False, checked=Fals
         from .linked import extend
         native = extend(native)
     return prefix + native.replace('    AUTHENTICATED_ENTRY', indent(entry.rstrip(), '  ')) + '}\n'
+
+
+def replay_installation(term, recorded_hash):
+    """Recognize the exact pre-fix collector for this scenario, run and signer set."""
+    if digest(term) == recorded_hash:
+        return term
+    # Before the nested receives, both collectors used a join and the copy
+    # had no fallback for a Step without AskModel. Only restore them together.
+    previous = term
+    for current, old in (
+        ('\n                _ => out!([])\n', '\n'),
+        ('for (@result <- computed) { for (@current <- book) {', 'for (@result <- computed; @current <- book) {'),
+        ('\n                } }\n', '\n                }\n'),
+    ):
+        require(previous.count(current) == 1, 'unexpected trial collector')
+        previous = previous.replace(current, old)
+    require(digest(previous) == recorded_hash, 'unknown signed term for trial installation')
+    return previous
 
 
 def resume(receipt, read, run, expected_ticket=None):
