@@ -4,7 +4,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from . import activation_race as race, activation_replay, evidence, gslt, last_open, learn_worker, trial_collection
+from . import activation_race as race, activation_replay, evidence, gslt, last_open
+from . import learn_probe, learn_worker, search, trial_collection
 from .test_activation_race import RUN, URI
 from .test_recheck import RecheckFixture
 from .test_trial_check import CheckedFixture, receipt, row
@@ -34,14 +35,17 @@ class LastOpenFixture(CheckedFixture):
         reply = super().reply(request, deploy)
         if reply["kind"] == "Retired" and not self.state[1]:
             self.pending = self.recorded = None
-        elif (reply["kind"] == "Act" and reply["effect"][2] == "Open"
-              and active and active[0][3] == "Augment"):
-            prediction = learn_worker.predict(facts[3][1], active[0][2], "Open")
-            self.pending = active[0][0], facts[4][1], deploy, prediction
-            self.recorded = None
+        elif reply["kind"] == "Act" and reply["effect"][2] == "Open":
+            # Find Open by name independently of its position in the rendered match.
+            for ticket, goal, program, mode in active:
+                if goal == "Open" and mode == "Augment":
+                    prediction = learn_worker.predict(facts[3][1], program, goal)
+                    self.pending = ticket, facts[4][1], deploy, prediction
+                    self.recorded = None
         elif reply["kind"] == "Note" and self.pending:
             ticket, number, act, prediction = self.pending
-            assert facts[4] == ["Tool", number, "Open"] and active[0][0] == ticket
+            assert facts[4] == ["Tool", number, "Open"]
+            assert any(rule[:2] == [ticket, "Open"] for rule in active)
             answer = self.state[0][3][1][1][2]
             self.recorded = ticket, number, act, deploy, prediction, answer
             self.pending = None
@@ -72,6 +76,7 @@ class LastOpenTests(unittest.TestCase):
                          term.split("book!([])")[1].split("contract route")[0])
         restore, rest = term.split("contract restore(")[1].split("contract request(")
         self.assertIn('["Pending", ticket, number, identity, ["Ids", ids]]', restore)
+        self.assertEqual(restore.count('[[ticket, "Open", _, "Augment"] ...rest]'), 2)
         self.assertIn("ticket == ref and number == prior", restore)
         self.assertIn('["Recorded", ticket, number, act, identity, prediction, answer]', restore)
         self.assertNotIn(" <- ", restore)
@@ -184,6 +189,68 @@ class LastOpenTests(unittest.TestCase):
         reviewed = fixture.command("agent", ["Propose", "genesis", "Open", race.OPEN], "again")
         self.assertEqual(reviewed["kind"], "Reviewed")
         self.assertEqual(fixture.command("agent", ["LastOpen"], "new")["kind"], "Ignored")
+
+    def test_attention_keeps_open_first_and_cannot_displace_its_comparison(self):
+        for mode in ("Augment", "Replace"):
+            with self.subTest(mode=mode):
+                self.check_child(mode)
+
+    def check_child(self, mode):
+        # Branch at Open adoption, before the service changes in the ordinary schedule.
+        fixture = LastOpenFixture()
+        fixture.batch = 29
+        fixture.state = receipt(self.trace, 29)["state"]
+        parent, = fixture.state[1]
+        ledger = learn_probe.Ledger()
+        for values in race.ROWS:
+            ledger.update(*values)
+        issued = {}
+
+        def issue(role, signal):
+            deploy = f"branch.{len(issued)}"
+            issued[deploy] = role, signal
+            return fixture.command(role, signal, deploy), deploy
+
+        def expect(role, signal, kind):
+            reply, deploy = issue(role, signal)
+            self.assertEqual(reply["kind"], kind)
+            return reply, deploy
+
+        def inspect():
+            return expect("agent", ["Inspect"], "Observed")
+
+        def read():
+            return last_open.recover(*issue("agent", ["LastOpen"]), RUN)
+
+        state, _ = learn_probe.turn(issue, ledger, "Open", "first")
+        saved = read()
+        self.assertEqual(saved[0], parent[0])
+        review, _ = learn_probe.propose(issue, state[1], "Attention")
+        child = review[2]
+        search.trials(expect, review, ledger.answer("Attention"), linked=False, checked=True)
+        report = race.comparison(RUN, ledger, inspect, review)
+        _, activate = race.authorize(expect, inspect, review, report, mode=mode)
+        adopted, _ = expect("runner", activate, "Adopted")
+        self.assertEqual(adopted["state"][1], [parent, [*child, mode]])
+
+        _, use = learn_probe.turn(issue, ledger, "Attention", "child")
+        self.assertEqual((use["invoked"], use["result"]), (mode == "Augment", ["Ids", ["A"]]))
+        expect("owner", ["Retire", parent[0]], "Ignored")
+        self.assertEqual(read(), saved)
+        _, use = learn_probe.turn(issue, ledger, "Open", "second")
+        self.assertTrue(use["invoked"])
+        latest = read()
+        self.assertEqual(latest[0], parent[0])
+        self.assertNotEqual(latest[1], saved[1])
+        self.assertEqual(issued[latest[2]], ("helper", ["Answer", latest[1], ["Wants", "Open"]]))
+        self.assertEqual(issued[latest[3]], ("helper", ["Result", latest[1], "Open", race.OPEN_ANSWER]))
+        self.assertEqual(latest[4:], [race.OPEN_ANSWER, race.OPEN_ANSWER, "Equal"])
+
+        retired, _ = expect("owner", ["Retire", child[0]], "Retired")
+        self.assertEqual(retired["state"][1], [parent])
+        self.assertEqual(read(), latest)
+        expect("owner", ["Retire", parent[0]], "Retired")
+        self.assertIsNone(read())
 
     def test_pending_result_or_read_stops_without_a_new_attempt(self):
         for batch in (35, 37, 44, 49, 55, 61, 62):
