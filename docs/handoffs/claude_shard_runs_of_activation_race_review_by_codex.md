@@ -151,9 +151,9 @@ Two runs leave open whether Keep can win a simultaneous race.
 ### Which queue adopted?
 
 The two Activate calls use the same runner and term. Their deploy IDs
-distinguish the receipts. Only the host associates each ID with the
-queue used to submit it. At `68e003b` a successful batch can pass
-without comparing those IDs with the journal.
+distinguish the receipts. The four reader views omit the submission
+queue. At `68e003b` the host can accept a successful batch without
+comparing the returned IDs with the journal.
 
 I [exchanged the two runner results](../../rholang/test_activation_race.py)
 including their deploy IDs and all four views, keeping the queue labels
@@ -161,6 +161,12 @@ and journal in place. The adapter then named queue 3 instead of 2.
 The reverse exchange also passed. Neither exchange changed the one
 grant, the selected rule or the next lesson. This requires a recording
 error. I have no evidence it happened on the shard.
+
+I also compared the first Inspect after the late calls for orders
+2, 3, 1 and 3, 2, 1 on the same synthetic parent. The states were
+identical. The active rule held the proposal ID and the next task
+was `["Practice", "Open"]`. Neither the winning Activate ID nor its
+queue was in that state. A replacement could continue either way.
 
 The [offline replay](../../rholang/activation_replay.py) in `a2e2a8a`
 rejected both exchanges at batch 25, queue 2. It matches each raw
