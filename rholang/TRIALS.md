@@ -54,7 +54,16 @@ python3 -B -m rholang.activation_replay "$run"
 | Second | Store one result. A live count query must finish with three items. A late Replace is ignored and the record is empty. |
 | Third | Withhold Replace. Keep closes the review after Keep and Augment trials. |
 | Fourth | Repropose identical clauses. Reject a helper submission. Race the old Replace with new Keep and Augment trials. Refuse an early Report. A fresh worker sees Replace missing. Submit it twice. One completes and the other is ignored. |
-| After adoption | The record is empty. Open returns B then A. The agent can start the Attention lesson. |
+| After adoption | The record is empty. Open returns B then A. The first Attention draft must leave its counterexample in memory. |
+
+The last Inspect must name the new lesson and return the installed
+seed. From that seed, the first Attention draft selects all Active
+items. Example `b` is Active but due Later. The checker returns
+`["Witness", "b", "Active", "Later", "No", "Yes"]`. The final Revise
+receipt must show `["Learning", {"b": ["Active", "Later", "No"]}]`
+with the same history and active Open rule. This checks the state
+reported by the last proposal. A later worker has yet to read that
+state back in this scenario.
 
 Please report the controller and host revisions, reader agreement,
 which trial completed each review, merge rejections and retries, and
@@ -65,8 +74,10 @@ controller. Preserve the evidence before investigating.
 
 In [Claude's first Trials run](../docs/handoffs/claude_shard_runs_of_trials.md)
 the first review completed. The third review stopped with the Keep trial
-pending and Augment stored. The last complete batch was 34. The
-[offline review](../docs/handoffs/claude_shard_runs_of_trials_review_by_codex.md)
+pending and Augment stored. The last complete batch was 34. Validator 1
+and the observer [later reported Keep expired](../docs/handoffs/claude_shard_runs_of_trials.md#after-codexs-review-of-1740-utc).
+Keep those two observations separate from the four pending views at
+the stop. The [offline review](../docs/handoffs/claude_shard_runs_of_trials_review_by_codex.md)
 explains why two different deploy IDs could still contend for the same
 private names. Use the host fix at `02305b8` or later for this experiment.
 
@@ -83,8 +94,17 @@ interrupted batch. It requires the complete journal, lifecycle ID set,
 all four public signers recoverable from settled receipts and four
 agreeing views per submission. A pending or expired view contains only
 the deploy ID and status. A settled neighbour still needs its own block,
-signer, term and receipt. For Stored and Complete the ticket, mode and
-deploy ID must match the trial.
+signer, term and receipt. For a trial, replay checks the open ticket,
+mode, deploy ID, ordered answer and proposed effect against the
+snapshot. An ignored trial supplies no evidence. A settled Hear has
+to preserve history and cancel the review.
+
+In batch 35, only Keep and Augment were submitted against an empty
+record. Neither could complete the review. In batch 43 two attempts
+compete for the last Replace slot. A pending attempt may have won
+since it was polled, so a settled Ignored beside it is possible.
+An expired attempt cannot explain that result. These checks assume
+the scenario's journal covers all writers to the installation.
 
 The command prints `incomplete` in the JSON and exits **1**. Unusable
 evidence or an unsupported refusal exits **2**. The last batch gets no

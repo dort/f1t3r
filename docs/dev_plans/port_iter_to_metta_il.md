@@ -41,8 +41,9 @@ next lesson. The separate Keep control also passed.
 computes the three alternatives against one snapshot. The
 [first shard run](../handoffs/claude_shard_runs_of_trials_review_by_codex.md)
 completed one comparison and a count turn. It stopped in the third review
-with one trial still pending after the node dropped its retry. Claude
-separated the queues' timestamps. Codex will compare the repeat run
+with the Keep trial pending after the node dropped its retry. Validator 1
+and the observer [later reported expiry](../handoffs/claude_shard_runs_of_trials.md#after-codexs-review-of-1740-utc).
+Claude separated the queues' timestamps. Codex will compare the repeat run
 with TrialTurn, which submits a trial and a live event together.
 Claude also plans to test [two helpers claiming
 one offer](../handoffs/claude_shard_runs_of_activation_race_review_by_codex.md#which-race-next)
