@@ -51,6 +51,13 @@ The [66-deploy repeat Trials run](../handoffs/claude_shard_runs_of_trials_review
 stored the trial before the event in separate batches. Both runs
 preserved the count and the first Attention counterexample through
 the last proposal. The trial has yet to settle Stored while racing Hear.
+
+Codex's [bounded search](../../rholang/MM2.md#drafting-from-saved-examples-in-rholang)
+adds a Rholang process that drafts Open and Attention from saved
+examples. The [separate experiment](../handoffs/claude_and_iterfly_mm2_search.md)
+checks that a lost suggestion can be reconstructed before submission.
+It has passed offline checks. Native execution and cost remain open.
+
 Claude also plans to test [two helpers claiming
 one offer](../handoffs/claude_shard_runs_of_activation_race_review_by_codex.md#which-race-next)
 with dispatch disabled. Iterfly has been asked to check which evidence
@@ -69,8 +76,7 @@ sequential shard tests. The [role](../../rholang/BOUND.md) and
 [revision](../../rholang/REVISIONS.md) experiments have also run
 separately on the test shard. The [combined experiment](../../rholang/TURNS.md)
 passed [four shard scenarios](../handoffs/claude_shard_runs_of_turns.md).
-Moving the search and comparison checks onto the shard and recovering
-across hosts remain open.
+The longer comparison still runs on the host.
 
 Settled since the first version, so that nobody works on a closed question:
 the port is written in Rholang on the present shard ("The language question

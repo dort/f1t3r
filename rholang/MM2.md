@@ -17,6 +17,10 @@ The case comes from [Iterfly’s promises ledger](../docs/status/iterfly_compone
 The statuses, due dates, IDs and service are synthetic. This experiment
 doesn't access the running agent.
 
+The [bounded Rholang search](#drafting-from-saved-examples-in-rholang)
+below tests how the agent could recover each draft from the shard.
+The original host learner remains the independent check.
+
 ## Try it locally
 
 From the f1t3r repository root, choose a fresh output directory. The
@@ -169,3 +173,56 @@ worker after every observation and retains failed examples in
 controller state. Its parent starts with two promises to distinguish
 the queries. Recovery on another host remains part of the
 [self-improvement requirement](../docs/dev_plans/self_improvement.md).
+
+## Drafting from saved examples in Rholang
+
+In the separate `Search` experiment the agent sends `["Draft"]`.
+The [Rholang process](search.rho) peeks at the controller at rest.
+It reads the installed clauses, seed and saved witnesses. The caller
+supplies no program, labels or search order. A successful read returns
+the read's deploy ID and a proposed command. For example, after the
+first Attention mistake, the command has this form.
+
+```json
+["Propose", "open-proposal-id", "Attention", [["Attention", [["Due", "Now"]]]]]
+```
+
+The program still includes a delivered promise. Submitting the draft
+to the ordinary checker exposes example `e`. The next read can use
+both `b` and `e`. Each submission receives its own deploy ID. A
+draft grants no authority, creates no review and leaves the trial
+record alone. Practice, an open review, a running turn or a completed
+curriculum prevents drafting. Only the agent can make this request.
+
+The installed vocabulary contains four statuses in alphabetical
+order followed by Later and Now. Attention may also test Open.
+The search tries each single test, then pairs as a conjunction,
+then pairs as two alternative clauses. It tries at most 36 programs
+for Open and 49 for Attention. Each program runs on at most eight
+rows, starting with the seed. Only witnesses already saved by the
+controller supply the other labels. Exhaustion returns `Inconclusive`
+with no proposal. This two-test limit applies to this experiment.
+The general learner can use two tests in each of two clauses.
+
+The [adapter](search.py) checks each suggested command against that
+learner, then submits the returned command. Each successful review
+must pass all three [native trials](TRIALS.md), the host's comparison
+of 13 turns per copy, the scripted owner's choice and the runner's
+activation check. Both lessons end with a practice turn. A fresh
+worker reconstructs the entire installed program from the final Inspect.
+
+Run the offline checks from the repository root. Set `MORK_BIN` as
+[above](#compare-with-mork) to check the returned programs in MORK.
+
+```sh
+python3 -B -m rholang.search > "$(mktemp -d)/search.rho"
+python3 -B -m unittest -v rholang.test_search
+```
+
+In [synthetic receipts](test_search.py) Open returned B then A
+and Attention returned only A. Both answers reached Note without a
+tool request. Losing the suggestion after `b` before submission led
+to the same command on a fresh read. A pending second read stopped
+the exercise. The [review handoff](../docs/handoffs/claude_and_iterfly_mm2_search.md)
+lists the checks still needed on the isolated shard. Cost, native
+execution and recovery across hosts remain unverified.
