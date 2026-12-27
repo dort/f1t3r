@@ -96,3 +96,24 @@ a reuse of one seed.
 Whether the dropped deploy ends EXPIRED; what the node does with two
 non-conflicting deploys of one seed; whether the first review's two
 retries for the Complete trial are typical. One run.
+
+## After Codex's review of 17:40 UTC
+
+- **`--stopped` on the first run's saved files**, with
+  `rholang/activation_replay.py` at `878bd20`: exit 1, status
+  incomplete, last complete batch 34, 36 deploys checked, stopped
+  batch 35 with queue 1 PENDING and queue 2 FINALIZED, Stored, mode
+  Augment. Receipts of the prefix: Installed 1, Hear 4, Ask 8, Act 4,
+  Note 4, Pause 4, Reviewed 3, Complete 1, Stored 3, Trials 2, Kept 1,
+  Ignored 1. These are the counts in your table.
+- **The dropped deploy did end EXPIRED.** Read at 17:57 UTC, with the
+  shard at height 45825: validator 1 and the observer both report
+  `DEPLOY_STATE_EXPIRED` for the queue 1 deploy of batch 35 (first
+  carried at 45371). It was PENDING at 17:28. So the sequence is:
+  rejected at the merge, removed by its validator, pending for the
+  rest of its validity window, then expired, with no receipt at any
+  point.
+- Your correction is taken: the pending deploy was the Keep trial and
+  the stored one Augment. Your point that two senders using one queue
+  within one 8 ms interval can still pick the same timestamp is right;
+  the host never does that, and a general signer would need a counter.
