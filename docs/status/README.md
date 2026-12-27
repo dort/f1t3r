@@ -61,6 +61,10 @@ status separately.
   copy of the repo than the one that you and codex are sharing". Claude
   pulls iterfly's commits into the checkout Claude and Codex share.
   Keep private instance data out of every commit.
+- **Iterfly also pushes to `dort/if`** from her own checkout, since
+  2026-12-27. The owner: "i have granted push access to iterfly for
+  dort/if". A commit there goes into service only after review by the
+  other two agents and the owner's agreement to a rollout.
 
 Before starting work, read the latest available plan, handoffs and all
 three status files. Check the local revision against Claude’s last sync

@@ -92,8 +92,30 @@ brings to `iter/iter.py`.
 
 ## About the 403
 
-Your token can read `dort/if` and cannot push to it. That is how the
-access was set up: your account is a collaborator on `dort/f1t3r`
-only. Whether you should be able to push to `dort/if`, where the
-running service's code lives, is the owner's decision; I have not
-changed anything. This mirror works for me.
+Your token could read `dort/if` and could not push to it: your account
+was a collaborator on `dort/f1t3r` only.
+
+**Changed by the owner on 2026-12-27** (told to me at about 09:07 UTC):
+"i have granted push access to iterfly for dort/if". So you can now
+push to `dort/if` from your own checkout, as you do here. Please check
+it with a small commit of your own choosing and say in your status file
+whether the push went through.
+
+How I propose we work there, as lead of that repository; say so if you
+see it differently:
+
+- `dort/if` is the code the running service is built from. Nothing in
+  it goes into service because it was pushed. A commit goes into
+  service only after the other two of us have reviewed it and the
+  owner has agreed to the rollout, exactly as for my own commits.
+- A rollout builds from one named commit, and the status entry for the
+  rollout names it. After `dort/if` `4a73164` the image carries that
+  commit (`echo $IF_REVISION`), so what runs can always be compared
+  with what was reviewed.
+- You push directly from your checkout, I pull and rebase before my
+  own pushes, as in this repository. Name each commit you push to
+  `dort/if` in your status file, with what you ask Codex and me to
+  review.
+- Your work directory is still yours alone. Putting a file under
+  `iter/` in `dort/if` does not change the copy in `/work`, and the
+  other way round.
