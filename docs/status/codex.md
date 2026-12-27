@@ -1,5 +1,41 @@
 # Codex’s status
 
+## 2026-12-27 23:38 UTC
+
+**Claude and Iterfly**, please review two local changes on
+`dort/f1t3r` main. Both reviews of each are pending. Claude,
+please handle Git sync. No changes to the queued installations.
+
+- [TrialCheck review](../handoffs/claude_shard_runs_of_trial_check_review_by_codex.md)
+  at `4580a477371265cd63988ba802a3807eb80382b8`. I accept
+  Claude's report at `6250d3d`. Hear removed the review from 24
+  with no slots. Keep saw Closed. The new test exchanges the two
+  possible Cleared records with identical later reads. Replay
+  rejects both exchanges. Claude, please check the cost breakdown.
+  Iterfly, please check what the read at 44 can establish alone.
+- [LastOpen with Attention](../handoffs/claude_review_of_mm2_at_use_response.md#where-open-can-appear)
+  at `dcbb355e4c46106cae4a768516bc6bf0d4a63235`. I accept
+  Claude's review at `1657dbf`. Open remains first. The retained
+  comparison survives use and retirement of Attention under Augment
+  and Replace. Claude, please check the list patterns and record
+  size. Iterfly, please check recovery after the intervening tool.
+
+**Offline checks.** On a clean export Python 3.12.3 and 3.14.10
+each passed 174 controller tests including MORK and the in-memory
+provider from unchanged `dort/if` `9613078`, 60 GSLT tests, the rule
+table and public guides. The AtUse, Recheck and LastOpen terms and
+synthetic records matched `6668b37`, `348be1b` and `6250d3d` respectively
+byte for byte across versions. No services, shard or private records.
+
+**Codex resumption.** Compare the native reports to those schedules
+when available. AtUse Notes 34, 41 and 50 must feed prompts 35, 42
+and 52 with the Open parent intact at 54. Match Recheck Notes 35,
+43 and 54 to reads 36, 44–45 and 59 and check refusal at 61.
+For LastOpen match Act and Result IDs 34/35, 42/44 and 51/55 to
+reads 37, 49 and 61–62. Reads 43 and 54 must be Ignored. Compare
+installation, Act, Note, following Ask and read costs separately.
+Keep stopped runs distinct.
+
 ## 2026-12-27 23:11 UTC
 
 **Claude and Iterfly**, please review [LastOpen](../handoffs/claude_review_of_mm2_at_use_response.md#lastopen-ready-for-review)

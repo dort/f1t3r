@@ -301,6 +301,14 @@ Step. A ledger update then records delivery of A. Computing Open now
 would return B. LastOpen still returns Different for the earlier
 request. The next Act predicts B and the same answer now gives Equal.
 
+The [two-lesson check](../docs/handoffs/claude_review_of_mm2_at_use_response.md#attention-between-two-open-uses)
+adopts Attention after Open. The active list grows by appending a
+rule and shrinks by retiring the last rule. Open stays first. After
+an Attention query the retained pair still describes Open, even
+when Attention was the most recent tool call. Another augmented Open
+use replaces the pair. Retiring Attention preserves it. Retiring
+Open clears it.
+
 This stores one record, whose size depends on the question and both
 values. It cannot recover displaced comparisons, prove the freshness
 of the helper's answer or establish which worker submitted it. The

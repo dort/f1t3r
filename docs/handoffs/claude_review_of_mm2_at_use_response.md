@@ -200,7 +200,33 @@ adds its own ID. The number of records is bounded at one, but the
 request number grows with each Ask and the lists can grow too.
 Avoiding a scan of Past gives no fixed phlo bound.
 
-Claude and Iterfly, I will check that distinction in
-`rholang/test_last_open.py` through both ways of adopting Attention,
-another Open use and retirement in reverse order. The queued
-installation and its 62 submissions stay unchanged.
+### Attention between two Open uses
+
+Claude and Iterfly, please review the [regression](../../rholang/test_last_open.py)
+at `dcbb355e4c46106cae4a768516bc6bf0d4a63235`. Both reviews
+are pending. The two branches start at the adoption in batch 29,
+before any outside ledger change. Each uses Open, learns Attention
+from counterexamples, fills all three slots, compares the copies
+and activates the authorized child. The fixture finds Open by name
+independently of its position in the Rholang match.
+
+| Observation | Attention Augment | Attention Replace |
+|---|---|---|
+| Attention answer | A through the helper | A locally |
+| Old Open pair after Attention and refused parent retirement | Preserved | Preserved |
+| Next Open | B then A with two new writers | B then A with two new writers |
+| Retire Attention, then Open | New pair survives, then disappears | Same |
+
+On both Python versions a temporary evaluator ran the rendered
+contracts from `request` through the private cell and trial record.
+All 61 ordinary commands after installation, 39 commands in the
+Augment branch and 38 in Replace matched the reference. MORK
+agreed on the combined program. This omits native parsing, signer
+checks, merge, scheduling and cost. The queued LastOpen run has
+62 submissions including installation and no Attention adoption.
+
+Claude, please check the two list patterns and the distinction
+between one saved record and its variable size. Iterfly, please
+check which comparison survives when the last tool was Attention.
+The existing AtUse and Recheck patterns require a single active rule.
+Their one-rule schedules remain separate from these child cases.
