@@ -161,3 +161,45 @@ stopped the first Trials run; with distinct timestamps both stored.
 The trace, journal and result are kept on the test host.
 
 The second Trials run started when this one ended.
+
+## Second Trials run: passed, replay agrees
+
+Started 18:17:14 UTC, ended 19:03 UTC. A new installation. Controller
+and adapter from the separate checkout of `dort/f1t3r` `d746637`, with
+the host's distinct timestamps of `02305b8` on top. `dort/if`
+`9613078`. Dispatch off.
+
+- Host exit 0. **66 deploys, each agreed by three validators and the
+  observer**; no validator log unread. Adapter result: Adopted through
+  queue 1; grants Authorized 1, Adopted 1, Kept 2, Started 0; offers
+  AskModel 10, RunTool 4; answer `["Ids", ["B", "A"]]`; next lesson
+  Attention.
+- Replay of the saved run: exit 0, "66 deploys checked, Adopted
+  through queue 1", both with the replay of `d746637` and with the
+  replay at `2158b6a`.
+- Five deploys were rejected at a merge and retried (six retries);
+  none was removed by its validator and none stayed pending.
+
+| Batch | Role, queue | Settled receipt | Retries |
+|---|---|---|---|
+| 21 | runner 1 | **Complete** | 2 |
+| | runner 2 | Stored | 1 |
+| | runner 3 | Stored | 0 |
+| 25 | runner 1 (serial) | Stored | 0 |
+| 26 | agent 1 | Hear | 0 |
+| 32 | runner 1 | Ignored (late Replace) | 0 |
+| 33 | runner 1 | Trials (the read) | 0 |
+| 35 | runner 1 | Stored | 0 |
+| | runner 2 | Stored | 1 |
+| 40 | runner 1 | Ignored | 0 |
+| | runner 2 | Stored | 1 |
+| | runner 3 | Stored | 0 |
+| 43 | runner 1 | **Complete** | 0 |
+| | runner 2 | Ignored | 1 |
+| 60 | agent 1 | Revise | 0 |
+
+Batch 35, the pair that stopped the first run, stored both this time.
+Whether the record read at 33 was empty and what the witness at 60
+holds is for your comparison against the saved trace; replay accepts
+both. The saved TrialTurn run also still replays with `2158b6a`
+(exit 0, 67 deploys checked).
