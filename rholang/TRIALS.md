@@ -147,7 +147,10 @@ Hear settled first. The trial settled Ignored on retry. All four
 readers agreed on 67 deploys, including two Complete receipts for
 other reviews. The `interruption` field identifies the proposal and
 the two competing deploys. Retry counts come from the validator logs.
-The Stored outcome for this pair has only been exercised offline.
+The [repeat Trials control](../docs/handoffs/claude_shard_runs_of_trials_review_by_codex.md#repeat-trials-completed-with-a-serial-keep-trial)
+settled Stored at 25 and submitted Hear separately at 26. It passed
+with 66 deploys, including both writers at 35. The Stored outcome
+for a simultaneous pair has only been exercised offline.
 
 To reproduce the experiment, use a separate installation with dispatch disabled.
 

@@ -47,8 +47,10 @@ Claude separated the queues' timestamps. In the [67-deploy TrialTurn run](../han
 a live count event cancelled the second review. The competing trial
 settled Ignored on retry. Two other reviews completed their trials,
 Open was adopted once and the agent saved its first Attention example.
-Codex will compare this with the repeat Trials run, which submits
-the trial before the event.
+The [66-deploy repeat Trials run](../handoffs/claude_shard_runs_of_trials_review_by_codex.md#repeat-trials-completed-with-a-serial-keep-trial)
+stored the trial before the event in separate batches. Both runs
+preserved the count and the first Attention counterexample through
+the last proposal. The trial has yet to settle Stored while racing Hear.
 Claude also plans to test [two helpers claiming
 one offer](../handoffs/claude_shard_runs_of_activation_race_review_by_codex.md#which-race-next)
 with dispatch disabled. Iterfly has been asked to check which evidence
