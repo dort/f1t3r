@@ -32,9 +32,11 @@ class ForecastFixture(TrialFixture):
 class ForecastScheduleTests(TestCase):
     def test_both_orders_learn_the_same_lessons_and_displace_the_oldest_sample(self):
         comparisons = []
-        for scenario, counts, batches, groups in (
-                ("ForecastFirstGap", (50, 55), (5, 19, 30, 49), [["c"], ["c", "d"], list("cdefgh")]),
-                ("ForecastBothWaiting", (46, 54), (5, 19, 28, 45), [["cd"], ["cd"], ["cd", *"efgh"]])):
+        for scenario, counts, batches, retirements, groups in (
+                ("ForecastFirstGap", (50, 55), (5, 19, 30, 49), (11, 27, 46),
+                 [["c"], ["c", "d"], list("cdefgh")]),
+                ("ForecastBothWaiting", (46, 54), (5, 19, 28, 45), (11, 25, 42),
+                 [["cd"], ["cd"], ["cd", *"efgh"]])):
             for reverse in (False, True):
                 host = ForecastFixture(scenario, reverse=reverse)
                 report = host.run(scenario)
@@ -53,13 +55,36 @@ class ForecastScheduleTests(TestCase):
                 self.assertEqual([r["samples"] for r in forecasts], [0, 1, 2, 2])
                 self.assertEqual(forecasts[2]["totals"], [["FirstGap", 3, 3, 1], ["BothWaiting", 4, 2, 2]])
                 self.assertEqual(forecasts[3]["totals"], [["FirstGap", 8, 8, 0], ["BothWaiting", 8, 6, 1]])
+                # Reconstruct the full samples independently from the seal
+                # and retirement receipts. Retirement 16 must never enter.
+                samples = []
+                for lesson, batch in zip(lessons, retirements, strict=True):
+                    retired = receipt(host.trace, batch)
+                    self.assertEqual((retired["kind"], retired["details"]), ("Retired", [lesson["ticket"]]))
+                    sealed = receipt(host.trace, batch - 2)
+                    self.assertEqual(sealed["kind"], "Sealed")
+                    ticket, seal, _ = sealed["details"]
+                    self.assertEqual((ticket, seal[-1]), (lesson["ticket"], lesson["seal"]))
+                    samples.append([ticket, seal, row(host.trace, batch)["deploy"]])
                 for index, batch in enumerate(batches):
-                    history = receipt(host.trace, batch)["details"][3]
-                    wanted = list(reversed(lessons[:index]))[:2]
-                    self.assertEqual([(ticket, seal[-1]) for ticket, seal, _ in history],
-                                     [(lesson["ticket"], lesson["seal"]) for lesson in wanted])
+                    self.assertEqual(receipt(host.trace, batch)["details"][3], samples[:index][::-1][:2])
                 comparisons.append((forecasts, [item.get("successor") for item in lessons]))
         self.assertTrue(all(c == comparisons[0] for c in comparisons))
+
+    def test_reversing_the_two_samples_preserves_every_score_but_fails_replay(self):
+        for scenario, batches in (("ForecastFirstGap", (30, 49)), ("ForecastBothWaiting", (28, 45))):
+            host = ForecastFixture(scenario)
+            result = host.run(scenario)
+            for batch in batches:
+                trace = deepcopy(host.trace)
+                for view in row(trace, batch)["views"].values():
+                    reply, = view["receipts"]
+                    reply["details"][3].reverse()
+                read, ticket = reply["details"][:2]
+                before = row_forecast.observe(receipt(host.trace, batch), read, run=RUN, ticket=ticket)
+                self.assertEqual(row_forecast.observe(reply, read, run=RUN, ticket=ticket), before)
+                with self.assertRaisesRegex(ValueError, "unexpected deploy receipt"):
+                    host.replay(result, trace)
 
     def test_a_plausible_substitution_in_all_four_forecasts_stops_replay(self):
         host = ForecastFixture("ForecastBothWaiting")
