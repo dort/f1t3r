@@ -24,9 +24,9 @@ Deploy IDs shortened to their first 12 characters.
 |---|---|---|
 | 46 | Open adopted (`304402201f66`) | Adopted, **Recorded**: proposal `304402207ef1`, epoch the same, **Trials** with three distinct writers `30450221009f`, `3045022100ad`, `30450221008a`, report `3044022067d8`, approval `304402203329`, activation `304402201f66` |
 | 122 | Attention adopted (`3045022100d3`) | Adopted, **Recorded**: proposal `3045022100d0`, **Samples** with grant `3045022100d2` and the one writer `304402201f59`, report `3045022100b7`, approval `3045022100f6`, activation `3045022100d3` |
-| 132 | a read by the agent before Pause | Ignored |
+| 132 | a Draft by the agent, after Pause (corrected: I had written "a read … before Pause") | Ignored |
 | 133 | read | Adoptions: both rules, both records |
-| 134 to 136 | a runner read; an old activation; an old decision | Ignored, all three |
+| 134 to 136 | a runner read; an old activation; the owner trying to retire Open while Attention depends on it (corrected: I had written "an old decision") | Ignored, all three |
 | 137 | read again | Adoptions: unchanged |
 | 138 | the owner retires Attention | Retired |
 | 139 | activation again | Ignored |
