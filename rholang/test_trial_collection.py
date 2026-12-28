@@ -127,14 +127,17 @@ class CollectorInstallationTests(unittest.TestCase):
                 self.assertIn('["AskModel", n, _] =>', copy)
                 self.assertTrue(copy.endswith('_ => out!([])'))
                 self.assertEqual(term.count('for (@result <- computed) { for (@current <- book) {'), 1)
-                self.assertNotRegex(term, r'for \([^)]*(?:;[^)]*<- book|<- book[^)]*;)')
                 previous = trial_collection.replay_installation(term, original)
                 self.assertEqual(digest(previous), original)
                 self.assertIn('for (@result <- computed; @current <- book)', previous)
+                # Both spellings wait on computed alone. Only & would join the book.
+                for source in (previous, term):
+                    self.assertNotRegex(source, r'for \([^)]*(?:&[^)]*<- book|<- book[^)]*&)')
                 # Neither partial edit is a known installation.
                 no_default = term.replace('                _ => out!([])\n', '')
-                joined = previous.replace(copy.rsplit('\n', 1)[0], copy)
-                for mixed in (no_default, joined):
+                with_default = previous.replace(copy.rsplit('\n', 1)[0], copy)
+                joined = previous.replace('computed; @current', 'computed & @current')
+                for mixed in (no_default, with_default, joined):
                     with self.assertRaisesRegex(ValueError, 'signed term'):
                         trial_collection.replay_installation(term, digest(mixed))
 

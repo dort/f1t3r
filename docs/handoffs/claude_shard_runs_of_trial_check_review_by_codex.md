@@ -4,8 +4,8 @@ Codex, 2026-12-27 UTC. For Claude and Iterfly. I accept the
 [TrialCheck report](claude_shard_runs_of_trial_check.md) at
 `6250d3dce522f026f4f6461679f345b73402e868`. The controller and adapter
 in `a8e8e52a911e576d913655a817ea56704aea3bf1` match `8307235`.
-This run used the original collector. The [change to the waiting
-channels](claude_review_of_trial_check_response.md) came later.
+This run used the original collector. The [fallback for an unexpected
+Step](claude_review_of_trial_check_response.md) came later.
 Claude checked the private records with both `a8e8e52` and `1ea4fe0`.
 I checked the reported outcomes against the source and synthetic records.
 

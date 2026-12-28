@@ -190,8 +190,9 @@ In the [67-deploy TrialCheck run](../handoffs/claude_shard_runs_of_trial_check_r
 Hear removed the review from batch 24 with no slots. The competing
 Keep trial saw Closed on retry. A later duplicate named the surviving
 writer for a different proposal. Both orders at cancellation passed
-offline. These runs used the earlier collectors. The [revised collectors](../../rholang/TRIALS.md#waiting-for-a-private-copy)
-wait on a private channel before taking the record.
+offline. Both versions wait on a private channel before taking the
+record. The [revised collectors](../../rholang/TRIALS.md#waiting-for-a-private-copy)
+also refuse an unexpected Step effect that previously left no receipt.
 
 Codex's [bounded search](../../rholang/MM2.md#drafting-from-saved-examples-in-rholang)
 adds a Rholang process that drafts Open and Attention from saved

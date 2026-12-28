@@ -29,16 +29,14 @@ Stale resets its slots. One pending review per agent is supported.
 
 ## Waiting for a private copy
 
-From `4d1342d44f08fba938b5a85f36947c829cc67159`, both collectors
-wait for the private computation before taking the shared record.
-An unexpected Step effect returns an empty result. It cannot fill a
-slot. If the copy never answers, its collector is still waiting on a
-private channel and the host still lacks a verdict. No receive joins
-that channel with the shared record. The [review response](../docs/handoffs/claude_review_of_trial_check_response.md)
-describes both failures and the merge risk.
+Both versions wait on the private computation before taking the
+shared record. On this node the original `;` sequences the receives.
+Only `&` would join them. If the copy stays silent the book is free
+and the host lacks a verdict. From `4d1342d44f08fba938b5a85f36947c829cc67159`,
+an unexpected Step effect gives an empty result, so the collector
+can refuse the trial and return the book. See the [corrected comparison](../docs/handoffs/claude_review_of_trial_check_response.md).
 
-Earlier trials used a two-channel join. For both completed and
-stopped runs, replay checks the exact installation against the
+For completed and stopped runs, replay checks the installation against the
 current and earlier renderings for that scenario. All four readers
 must agree on one version. Use the revision of the original run
 when interpreting costs and contention.

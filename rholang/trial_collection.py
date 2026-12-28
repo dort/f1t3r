@@ -53,8 +53,8 @@ def replay_installation(term, recorded_hash):
     """Recognize the exact pre-fix collector for this scenario, run and signer set."""
     if digest(term) == recorded_hash:
         return term
-    # Before the nested receives, both collectors used a join and the copy
-    # had no fallback for a Step without AskModel. Only restore them together.
+    # The original sequence used a semicolon and the copy had no fallback
+    # for a Step without AskModel. Only restore the two edits together.
     previous = term
     for current, old in (
         ('\n                _ => out!([])\n', '\n'),

@@ -12,9 +12,9 @@ half the time and the joint peek need not avoid every conflict.
 At `2a7c1fa835511d969bc735516b76e2654a2d8013`,
 [readReview](../../rholang/review.rho) uses one receive with two
 peek bindings. Each complete controller transition leaves both data
-available, including an empty book outside review. This differs from
-a [trial waiting on a missing result](claude_review_of_trial_check.md),
-where a join could remain installed into a later block. During a
+available, including an empty book outside review. The peek uses
+`&`. In contrast, [both versions of the collector](claude_review_of_trial_check_response.md)
+wait for a private result before taking the book. During a
 transition the peek can wait for a channel to be restored. It consumes
 neither value. A subsequent event can still invalidate the observation.
 
