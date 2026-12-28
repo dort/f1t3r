@@ -4,10 +4,29 @@ from .probe import require
 from .protocol import check_receipt
 
 
-def recover(run, uri, signer, admitted, before, attempts, fresh, observations):
+def check_boundaries(order, settled, observed):
+    """Check independently retained (block, height) pairs on one trusted finalized history.
+
+    Only the ordered checkpoints belong here, never competing submissions.
+    Heights alone cannot establish ancestry, finality or the absence of other writes.
+    """
+    require(set(order) == settled.keys(), "missing or extra settlement checkpoint")
+    previous, blocks = -1, set()
+    for deploy in order:
+        block, height = settled[deploy]
+        require(isinstance(block, str) and block and block not in blocks
+                and type(height) is int and height > previous, "unordered settlement checkpoints")
+        require(deploy not in observed or observed[deploy] == block, "different settlement block")
+        blocks.add(block)
+        previous = height
+
+
+def recover(run, uri, signer, admitted, before, attempts, fresh, observations, *, settled):
     """Trust a verified admission and a separate journal of the two read IDs and intervening
     submissions. The first read settled before any attempt. The second can see zero or one
-    winner for this group. No other writers are in scope. Never submit or clear an attempt.
+    winner for this group. Check the reads against separately supplied settlement
+    records. The journal alone cannot exclude another writer. Reject any extra
+    change visible in the book. Never submit or clear an attempt.
     """
     scope = ordered_rows.scope(run)
     (ticket, _, _, book, _), claims = admitted
@@ -28,16 +47,17 @@ def recover(run, uri, signer, admitted, before, attempts, fresh, observations):
         require(signal == expected, "submission for another group")
 
     term = gslt.Call(["RowAdmissions"]).term(run, uri)
-    replies, blocks = {}, set()
+    replies, blocks = {}, {}
     for raw in observations:
         deploy = raw["deploy"]
         require(deploy in (before, fresh) and deploy not in replies, "unrelated or duplicate read")
-        receipt = activation_race.agreed(raw, signer, term, run, earlier_blocks=blocks)
-        blocks.add(raw["views"]["observer"]["block"])
+        receipt = activation_race.agreed(raw, signer, term, run, earlier_blocks=blocks.values())
+        blocks[deploy] = raw["views"]["observer"]["block"]
         if deploy == before:
             check_receipt(receipt, earlier)
         replies[deploy] = receipt
     require(fresh in replies, "missing fresh read")
+    check_boundaries([before, fresh], settled, blocks)
     receipt = replies[fresh]
     action = row_worker.resume(receipt, fresh, scope, ticket)
     current = receipt["details"][1][0][3]

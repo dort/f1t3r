@@ -24,9 +24,13 @@ def view(state, read):
     return dict(deploy=read, views={node: deepcopy(record) for node in activation_race.READERS})
 
 
-def audit(prior, *reads, attempts=None):
+BOUNDARIES = {"held": ("block-held", 12), "fresh": ("block-fresh", 15)}
+
+
+def audit(prior, *reads, attempts=None, settled=BOUNDARIES):
     return row_recovery.recover(RUN, URI, RUNNER, prior, "held",
-                                {"late": FINISH} if attempts is None else attempts, "fresh", reads)
+                                {"late": FINISH} if attempts is None else attempts, "fresh", reads,
+                                settled=settled)
 
 
 class RecoveryTests(TestCase):
@@ -102,3 +106,21 @@ class RecoveryTests(TestCase):
             altered[0][key] = value
             with self.assertRaises(ValueError):
                 audit(prior, view(altered, "fresh"), held)
+
+    def test_separate_settlement_boundaries_and_another_writer_on_the_same_ticket(self):
+        prior = waiting(ACTIVE + NOW)
+        fresh, held = view(prior, "fresh"), view(prior, "held")
+        for settled in ({}, {"fresh": BOUNDARIES["fresh"]},
+                        dict(BOUNDARIES, held=("first-carrier", 12)),
+                        dict(BOUNDARIES, fresh=("block-fresh", 12)),
+                        dict(BOUNDARIES, fresh=("block-fresh", 11)),
+                        dict(BOUNDARIES, fresh=("block-held", 16))):
+            with self.assertRaisesRegex(ValueError, "settlement"):
+                audit(prior, fresh, held, settled=settled)
+        other = complete(prior, "f", "outside")
+        with self.assertRaises(ValueError):
+            audit(prior, view(other, "fresh"), held)
+        # An unknown finish on the outstanding c claim is visible too.
+        done, _ = admitted_rows.transition(prior, "runner", FINISH, "outside", run=RUN)
+        with self.assertRaisesRegex(ValueError, "unrecorded completion"):
+            audit(prior, view(done, "fresh"), held)

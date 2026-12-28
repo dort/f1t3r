@@ -161,6 +161,23 @@ class AdmissionsTests(unittest.TestCase):
             self.assertEqual(len(winners), 2)
             self.assertEqual(state[0][3]["c"][0], next(w for w in order if w.startswith("c")))
 
+    def test_private_d_failure_survives_only_if_committed_before_c_closes_the_prefix(self):
+        state = admit(admit(complete(begin(ACTIVE), "ab", "pair"), "c", "one"), "d", "two")
+        c = rows.prepare_finish(state, ["FinishRows", "draft", "one", "c"], "by-c", run=RUN)
+        d = rows.prepare_finish(state, ["FinishRows", "draft", "two", "d"], "by-d", run=RUN)
+        first, checked = d(state)
+        self.assertEqual(checked["kind"], "Checked")
+        self.assertEqual(first[0][3]["d"], ["by-d", ordered_rows.verdict(ACTIVE, "d")])
+        both, _ = c(first)
+        closed, _ = c(state)
+        same, late = d(closed)
+        self.assertEqual((same, late["kind"]), (closed, "Ignored"))
+        self.assertNotIn("d", closed[0][3])
+        self.assertEqual(both[0][3]["d"], first[0][3]["d"])
+        for book in (closed, both):
+            self.assertEqual(row_worker.resume(**observation(book)),
+                             ["Teach", "draft", "by-c", "by-c", learn.example(ACTIVE, "Open")])
+
     def test_serial_lesson_and_full_pass_for_all_drafts_in_both_pair_orders(self):
         for program in candidates("Open"):
             for groups in (("ab", "cd", "ef", "gh"), ("hg", "fe", "dc", "ba")):

@@ -62,6 +62,23 @@ class RowCellsTests(unittest.TestCase):
                 self.assertIn(f'["runner", "{key}"] => checkOne!(ref, {json.dumps([key, *data])}, '
                               f'identity, *slot{slot}, *out)', term)
 
+    def test_every_joined_slot_exists_even_before_begin_and_after_retirement(self):
+        for layout in row_cells.SCENARIOS:
+            slots = ["slotAll"] if layout == "RowShared" else ["slot" + k.upper() for k in row_cells.ORDER]
+            for retain in (False, True):
+                term = row_cells.install(RUN, evidence.KEYS, layout, retain=retain)
+                initial, body = term.split("  cell!([", 1)
+                # The peek includes every slot. Governance must restore the
+                # same set in both the clear and the preserve branches.
+                for slot in slots:
+                    self.assertEqual(initial.count(slot + "!([], {})"), 1)
+                for text in ("if (next == []) { " + " | ".join(s + "!([], {})" for s in slots) + " }",
+                             "else { " + " | ".join(f"{s}!(job, part{i})" for i, s in enumerate(slots)) + " }",
+                             " & ".join(f"_, @part{i} <<- {s}" for i, s in enumerate(slots))):
+                    self.assertIn(text, body)
+                self.assertIn("slot!(current, book.set(key, entry))", body)
+                self.assertIn('slot!(current, book) | out!("Ignored", [])', body)
+
     def test_both_orders_and_layouts_match_the_serial_learner_at_replacement(self):
         reference = None
         for scenario in row_cells.SCENARIOS:

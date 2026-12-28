@@ -17,7 +17,8 @@ def observed(state, deploy, signal=None):
 
 
 def observation(signal, deploy, reply):
-    record = dict(deploy=deploy, state=FINAL, block="block-" + deploy, signer=evidence.KEYS["runner"],
+    block = f"{int(deploy, 16):064x}" if len(deploy) == 128 else "block-" + deploy
+    record = dict(deploy=deploy, state=FINAL, block=block, signer=evidence.KEYS["runner"],
                   term_sha256=digest(gslt.Call(signal).term(RUN, URI)), receipts=[reply])
     return dict(deploy=deploy, views={node: deepcopy(record) for node in activation_race.READERS})
 
@@ -41,10 +42,24 @@ class SealRecoveryTests(TestCase):
         self.reads = [self.before["deploy"], self.fresh["deploy"]]
         self.empty = observed([], "empty")
 
-    def audit(self, *observations, retired=False, archive=None):
+    def audit(self, *observations, retired=False, archive=None, change=None):
         retirement = (self.retire["deploy"], "empty") if retired else None
+        # Pin the original synthetic checkpoint blocks independently of
+        # the observations under test. Each numbered batch was serial here.
+        blocks = {row(trace, n)["deploy"]: row(trace, n)["views"]["observer"]["block"]
+                  for trace in self.traces for n in (19, 21, 22, 28, 30)}
+        order = [*self.reads, *(retirement or ()), *([archive] if archive else [])]
+        settled = {dep: (blocks.get(dep, "block-" + dep), i) for i, dep in enumerate(order)}
+        if change:
+            settled.update(change)
         return seal_recovery.recover(RUN, URI, evidence.KEYS, self.prior, self.attempts,
-                                     self.reads, observations, retirement=retirement, archive=archive)
+                                     self.reads, observations, settled=settled, retirement=retirement, archive=archive)
+
+    def test_refuse_conflicting_settlement_record_even_if_all_readers_agree(self):
+        block = self.fresh["views"]["observer"]["block"]
+        for checkpoint in (("unrelated", 1), (block, 0), (block, True)):
+            with self.assertRaisesRegex(ValueError, "settlement"):
+                self.audit(self.before, self.fresh, change={self.reads[1]: checkpoint})
 
     def test_two_layouts_keep_the_witness_without_inferring_a_verdict_or_retry(self):
         for trace in self.traces:

@@ -2,12 +2,13 @@
 from . import activation_race, gslt, retired_rows, row_cells, row_worker
 from .probe import require
 from .protocol import check_receipt
+from .row_recovery import check_boundaries
 
 
-def recover(run, uri, keys, prior, attempts, reads, observations, *, retirement=None, archive=None):
+def recover(run, uri, keys, prior, attempts, reads, observations, *, settled, retirement=None, archive=None):
     """Trust the verified unsealed book and independent journal of requests.
 
-    Reads are ordered settled checkpoints. The first precedes submission of
+    Check the reads against independent settlement records. The first precedes submission of
     the SealRows attempts. Only those attempts can intervene. Optional
     retirement is (owner deploy, subsequent empty read) after the live reads.
     A seal may settle between any checkpoints or after the final one. The
@@ -41,14 +42,19 @@ def recover(run, uri, keys, prior, attempts, reads, observations, *, retirement=
         if archive is not None:
             expect(archive, ["RetiredRows", ticket])
 
-    replies, blocks = {}, set()
+    replies, blocks = {}, {}
     for raw in observations:
         deploy = raw["deploy"]
         require(deploy in requests and deploy not in replies, "unrelated or duplicate observation")
         signer, term = requests[deploy]
-        replies[deploy] = activation_race.agreed(raw, signer, term, run, earlier_blocks=blocks)
-        blocks.add(raw["views"]["observer"]["block"])
+        replies[deploy] = activation_race.agreed(raw, signer, term, run, earlier_blocks=blocks.values())
+        blocks[deploy] = raw["views"]["observer"]["block"]
     require(requests.keys() - replies.keys() <= attempts.keys(), "missing checkpoint")
+
+    order = [*reads, *(retirement or ())]
+    if archive is not None:
+        order.append(archive)
+    check_boundaries(order, settled, blocks)
 
     def apply(state, signal, deploy, role="runner"):
         return row_cells.transition(state, role, signal, deploy, run=run)
