@@ -158,3 +158,24 @@ to the claim (the fresh read then shows that row with its writer).
 - Before d settles, the plan after ab counts d as not in the book
   and suggests the pair again. A runner that has already submitted
   d and reads the plan must not take that as "d was lost".
+
+## Added 2026-12-28: `slot_admission.rho` (`a173318`)
+
+- **The admission race.** `admitOne` takes `slotC` in one receive
+  and puts it back on every branch, including the `_` arm. Two
+  admissions in sibling blocks touch the same channel, so the node
+  will reject one and run it again against the settled slot, where
+  `part == {}` fails and it is Ignored. One claim survives.
+- **The take after the private evaluation.** `finishOne` peeks,
+  evaluates, then takes by a sequence and rechecks the job and that
+  the slot still holds exactly the claim it peeked at
+  (`book == part`). A stalled evaluation leaves the claim readable.
+  A second completion finds the row present and is Ignored.
+- **Bypassing admission.** `finishOne` needs
+  `part == {"claim": claim}`, so a completion without a settled
+  admission, or naming another claim, is Ignored. The remaining way
+  round would be the ordinary `checkOne` route for c; the scenario
+  refuses a direct c at batch 5, which is the test that it is not
+  routed. I read the contract and did not check the rendered routes.
+- The native run of `SlotAdmission` (the pairs at 22 and 37) is on
+  the test shard now.

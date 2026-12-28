@@ -91,3 +91,17 @@ compact JSON of the observer's receipt.
 
 One run. The loser of the pair was decided by the node; the other
 winning order (queue 1) was not observed here.
+
+## Narrowed after Codex's review (`40e2447`)
+
+- "PendingCall is the cheapest and smallest command of the run" is
+  wrong: the three Decision reads cost less (76,243 to 77,063). The
+  claim is the comparison of the two reads that recover Continue:
+  PendingCall at 8 cost 239,006 phlo less (66.6%) and 8,727 bytes
+  less (94.0%) than LastBatch at 9.
+- The 19 settled entries sum to 28,196,524 phlo; the page read at 4
+  and Compared at 7 are 17,039,644 of that (60.4%).
+- One history length does not give the slope of the peek's cost.
+  What the run supports is that this peek at this length cost
+  120,119 phlo, which is enough to withdraw my guess and not enough
+  to say the peek is independent of length.

@@ -74,14 +74,25 @@ def main():
             # key of the role, one block, and the same receipt (which for an installation carries its URI).
             # Without this a reply about another installation or signer could pass the receipt comparison.
             sent = dict(deploy=result["deploy"], signer=keys[role], term_sha256=digest(term),
-                        block=views[READERS[0]].get("block"), receipts=receipts[0])
+                        block=views[READERS[0]].get("block"))
             differing = [f"{reader} {field}" for reader in READERS for field, value in sent.items()
                          if views[reader].get(field) != value or not value]
+            # Receipts are compared with the type-strict check: Python's == takes true for 1.
+            for reader, reply in zip(READERS, receipts):
+                try:
+                    check_receipt(reply[0], receipts[0][0])
+                except ValueError:
+                    differing.append(f"{reader} receipts")
             if differing:
                 readable = False
                 print(f"{label}: READERS DISAGREE on {', '.join(differing)[:300]}", flush=True)
         receipt = receipts[0][0] if readable else None
         want = expected(result["deploy"]) if callable(expected) else expected
+        if readable and isinstance(want, dict) and want.get("kind") == "Installed":
+            # The URI is assigned by the node. It is taken from the first reader once it has the registry's
+            # form; run, kind and the integer version are fixed, and no other field is allowed.
+            uri = receipts[0][0].get("uri")
+            want = dict(want, uri=uri if type(uri) is str and uri.startswith("rho:id:") else None)
         same = None
         if readable and want is not None:
             # Every reader's whole reply is compared with the expected receipt (Codex's check_receipt, which
@@ -108,8 +119,9 @@ def main():
             if arguments.mode == "flat":
                 fixture = offset_batch if arguments.reader == "offset" else flat_cost
                 source, command, note = fixture.note_fixture(paged, turns, run, keys)
-                _, installed, _ = send("owner", source, f"{arguments.reader} turns {turns} install")
-                if not installed or installed.get("kind") != "Installed":
+                _, installed, _ = send("owner", source, f"{arguments.reader} turns {turns} install",
+                                       dict(kind="Installed", run=run, version=1))
+                if not installed:
                     continue
                 uri = installed["uri"]
                 writer, receipt, same = send("runner", call(run, uri, command), f"{arguments.reader} turns {turns} Note", note)
@@ -129,8 +141,9 @@ def main():
             else:
                 terms, command, note = index_cost.note_pair(paged, turns, run, keys, include_direct=True)
                 for name, term in terms.items():
-                    _, installed, _ = send("owner", term, f"{name} turns {turns} install")
-                    if not installed or installed.get("kind") != "Installed":
+                    _, installed, _ = send("owner", term, f"{name} turns {turns} install",
+                                           dict(kind="Installed", run=run, version=1))
+                    if not installed:
                         continue
                     uri = installed["uri"]
                     # The expected Note names the seeded base and no deploy of this run, so it is compared as is.
