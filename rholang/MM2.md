@@ -470,6 +470,34 @@ plans in the six completed Forecast intervals. Each line gives the
 strategy, starting batch, two ranges, actual checks, batches and
 reported phlo from that plan through recovery. These intervals overlap.
 
+### Pricing a live recovery
+
+On a separate copy, `["RowQuote", ticket]` adds two estimated
+phlo totals to the RowRemaining reply. The [reader](row_quote.rho)
+counts occupied rows in that same snapshot. Even a result after
+the first failure increases the size of the book. It prices the
+shortest and longest paths with two places, nothing in flight and
+all replies received. It makes no choice and authorizes no spending.
+
+```sh
+python3 -B -m rholang.row_quote FirstGap
+python3 -B -m rholang.row_quote BothWaiting
+python3 -B -m unittest -v rholang.test_row_quote
+MORK_BIN="$MORK_BIN" python3 -B -m unittest -v experiments.gslt.test_row_quote
+python3 -B -m experiments.gslt.check_row_quote --mork "$MORK_BIN"
+```
+
+The [comparison](../experiments/gslt/check_row_quote.py) reconstructs
+prices from the c and d lessons on Forecast. For each unsealed
+plan on a completed Bounds ticket, it prints the starting batch,
+both estimates, two prices given the actual command counts and
+the reported charge through recovery. The estimate itself has no
+native measurement. [Actual charges](../docs/handoffs/claude_shard_runs_of_bounds_review_by_codex.md#what-the-occupied-slots-predict)
+exceeded the longest estimate at 15 of 22 starts. Expect MORK to
+confirm 12 and 10 complete histories and withhold 804 and 650
+controls. Every earlier submission on the same ticket still needs
+a verified reply even when it precedes the priced interval.
+
 ### Changing the lesson on a copy
 
 The [ranked selector](row_teaching.rho) tests a deliberate change

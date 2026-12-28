@@ -115,6 +115,15 @@ one seal. Only the sealed example could teach the learner. The
 reason for an interruption and the cost of obtaining all verdicts
 remain open.
 
+In [one Bounds run per strategy](../handoffs/claude_shard_runs_of_bounds_review_by_codex.md),
+the five retirements cost 138,158 phlo more than Forecast on
+FirstGap and 142,255 more on BothWaiting. The three sealed lessons
+accounted for most of that increase. The two unsealed retirements
+added 52,964 and 52,989 respectively.
+Read 19 recovered the interrupted attempt alongside the earlier
+c lesson. The fixture owner retired the ticket deliberately.
+Neither run lost a worker or priced the revised retirement guard.
+
 On a [live copy after interruption](../handoffs/claude_and_iterfly_mm2_row_forecast.md#work-left-on-the-live-ticket),
 a retained failure at d with c missing left one check and five
 submission batches through recovery, assuming complete replies.
@@ -123,6 +132,13 @@ pairing finished 368 within five batches against 343 for FirstGap
 and spent 64 extra checks. If every pair took two settlement waits,
 only 279 paired runs finished within five waits. The estimate itself
 is a separate read. It grants no authority to repeat missing work.
+
+In the [offline price comparison](../../rholang/MM2.md#pricing-a-live-recovery),
+using the number of occupied rows reduced the error at 21 of
+22 Bounds starts given the actual command counts. A worker with
+only the live book still lacks those counts. Actual charges
+exceeded the estimate for the longest path at 15 starts. A
+budget or a retry cannot be inferred from these prices.
 
 On [a separate copy with a different teaching rule](../handoffs/claude_and_iterfly_mm2_row_teaching.md),
 the same two failures on Active led to d and then Active or
