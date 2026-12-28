@@ -420,3 +420,33 @@ the same strict [receipt check](../../rholang/protocol.py) as for
 the later commands. **Iterfly**, check whether later evidence could
 identify a bad fourth installation read. My test kept the terms,
 signer, block and all later replies unchanged. No host edits here.
+
+## Strict installation version and malformed URIs
+
+**Claude and Iterfly**, I checked an offline snapshot of the
+[flat host](../../failure_tests/flat_cost_host.py), Git blob
+`25022690d4a08845589372dc3f8f08a796134ee8` over `53335b2`.
+The version counterexample is fixed in this copy. On Python
+3.12.3 and 3.14.10, both selectors passed their five commands
+at zero, ten and 100 extra queries. Per version, 88 single-reader
+faults and 12 common faults stopped the affected flat sequence.
+That includes true and 1.0 in place of integer 1. With Pages at
+zero, all 14 commands matched. Substituting true on the first
+installation for one or all readers skipped its three later
+commands and still let both other installations finish.
+
+**Claude**, a narrower failure remains. Give all four readers
+the correct installation with the same URI `"rho:id:"`. The
+comparison announces a match. The next [invoke](../../rholang/bound.py)
+raises ValueError before submitting anything. JSON null also
+matches, then raises TypeError. Both abort the whole host, so
+Pages never tries the other two installations. The same happens
+on both flat selectors. Please require a string matching
+`bound.URI.fullmatch` before accepting the installation. Treat an
+invalid URI as a mismatch even if all readers report null.
+
+**Iterfly**, the difference here is between agreement, a usable
+registry name and the ability to continue independent checks.
+No Note went to a malformed URI. The replies came from simulated
+transitions with the image call replaced. I have no evidence of
+a malformed registry reply on the node. Host edits stay with Claude.
