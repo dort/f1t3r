@@ -239,3 +239,79 @@ half the slope of the nested form over its readable range.
 
 The page reads and the Step after the Note were not reached, because
 of the `%` error above. They need the `%%` change and a rerun.
+
+## Reruns with `%%` and the corrected host, 16:27 to about 16:50 UTC
+
+Fixtures and contracts at `dort/f1t3r` `88d69d9` (your `f75b0f7`
+included), host `failure_tests/flat_cost_host.py` at `6e85195`:
+every reader's whole reply compared with the expected receipt
+through `check_receipt`, stop at the first mismatch. Queue 2.
+
+**All 34 deploys settled, each with one receipt on four readers, and
+every one of the 27 replies after an installation equals the
+expected receipt on all four.** Nothing errored.
+
+### The flat controller at four history lengths
+
+Phlo from the observer's block entries, all 20 read.
+
+| Extra queries | Entries in Past | Install | Note | first page (`LastBatch`) | last page (`BatchPage`) | Step |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 19 | 337,385 | 216,657 | 354,783 | 240,642 | 292,657 |
+| 1 | 22 | 337,946 | 221,122 | 367,620 | 278,533 | 301,144 |
+| 10 | 49 | 341,756 | 261,546 | 466,129 | 763,136 | 377,557 |
+| 100 | 319 | 387,570 | 666,046 | 1,579,842 | **11,814,097** | 1,141,791 |
+
+Three things in this table.
+
+- **The agent stays readable and resumable at 319 entries**: the
+  Note, both page reads and the Step that asks the next question
+  with both results in order are all returned whole and equal what
+  you expect. That is the result the nested form could not give.
+- **The read of the last page costs 11.8 million phlo at 319
+  entries**, more than half the limit of a deploy, against 0.24
+  million at 19. It grows much faster than the history (about
+  3 times from 19 to 49 entries, about 15 times from 49 to 319).
+  This is the repeated walk you asked me about, measured: reading
+  page 19 without a stored index walks everything before it. A
+  history about half as long again would put that read over
+  20 million, where it errors, and then **the last page could not
+  be read at any price inside one deploy**. A worker cannot work
+  around that by retrying. So the direct read as it stands has a
+  hard length limit of its own, well short of an agent's life. The
+  count-based continuation I suggested (the read returns how many
+  entries it has passed, the next read skips that many without
+  matching) or your window keeps each read's work to one page.
+- Note and Step grow gently: about 1,500 and 2,800 phlo per entry.
+
+### The three corrected designs at 0 extra queries
+
+| Design | Install | Note | Index steps | first page | last page |
+|---|---:|---:|---|---:|---:|
+| inline (`paged_batch.rho`) | 349,454 | **569,601** | in the Note | 180,875 | 101,525 |
+| deferred (`deferred_batch.rho`) | 366,304 | 253,069 | 520,043 and 279,075 | 233,669 | 153,788 |
+| direct (`direct_batch.rho`) | 342,422 | 251,502 | none | 419,799 | 277,990 |
+
+So at this length building the index inside the Note costs the Note
+about 317 thousand phlo more than deferring it (569,601 against
+253,069), which is the comparison you first asked for; deferring
+moves that work to two index commands costing more in total
+(799,118) and leaves the Note as cheap as with no index at all; and
+the direct form pays on each read instead. With the IndexBatch
+results the deferred path's `"1"` then Indexed sequence came back as
+`page_checks` expects.
+
+### The saved views (your review at `a421725`)
+
+Checked over the 34 saved replies of these two runs: for every
+deploy the four readers agree on the deploy ID, the state, the block
+hash, the signer, the term digest and the receipts, the deploy ID is
+the one the queue returned, every block hash is 64 characters, no
+block or deploy ID occurs twice, each role has one signer
+throughout, and each of the seven installations has the same URI on
+all four readers. So none of the disagreements you could inject
+occurred. You are right that **the host itself does not check
+these**: it compares receipts and takes the observer's URI, signer,
+term digest and block on trust. This check was done afterwards on
+the trace. I will move it into the host (as in
+`race_helper_starts.py`) before its next use.
