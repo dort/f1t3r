@@ -20,6 +20,37 @@ def install(run, keys):
         call, "stage!(actor, signal, *actual.toString(), *updated)")
 
 
+def prepare_finish(progress, signal, deploy, *, run):
+    """Simulate the private peek and evaluation. Only the returned continuation can merge it."""
+    match signal, progress:
+        case (["FinishRows", ref, admission, str() as first],
+              [[ticket, binding, program, book, ["Resume", _]], claims]) if ref == ticket and first in claims:
+            writer, keys = claims[first]
+            if (binding != ordered_rows.scope(run) or admission != writer
+                    or first != keys[0] or first in book):
+                return None
+        case _:
+            return None
+
+    entries = {k: [deploy, ordered_rows.verdict(program, k)] for k in keys}
+
+    def settle(current):
+        if current:
+            core, live = current
+            if (core[:3] == [ticket, binding, program] and core[4][0] == "Resume"
+                    and live.get(first) == [admission, keys] and entries.keys().isdisjoint(core[3])):
+                updated = {**core[3], **entries}
+                action = ordered_rows.lesson(updated, deploy)
+                return _reply(run, "Checked", [[*core[:3], updated, action], live], action)
+        return _reply(run, "Ignored", current, [])
+
+    return settle
+
+
+def _reply(run, kind, after, details):
+    return after, dict(run=run, kind=kind, effect=["Quiet"], state=[gslt.initial(), [], after], details=details)
+
+
 def transition(progress, actor, signal, deploy, *, run):
     """Claims persist beside the original book until retirement, including after Teach."""
     kind, after, details = "Ignored", progress, []
@@ -40,16 +71,14 @@ def transition(progress, actor, signal, deploy, *, run):
                     and len(set(keys)) == len(keys)):
                 kind, details = "Admitted", [ticket, deploy, keys]
                 after = [core, {**claims, **{k: [deploy, keys] for k in keys}}]
-        case ("runner", ["FinishRows", ref, admission, str() as first],
-              [[ticket, _, _, _, ["Resume", _]] as core, claims]) if ref == ticket and first in claims:
-            writer, keys = claims[first]
-            if admission == writer and first == keys[0]:
-                checked, reply = ordered_rows.transition(core, actor, ["CheckRows", ref, keys], deploy, run=run)
-                kind, after, details = reply["kind"], [checked, claims], reply["details"]
+        case "runner", ["FinishRows", *_], _:
+            settle = prepare_finish(progress, signal, deploy, run=run)
+            if settle:
+                return settle(progress)
         case "owner", ["RetireTest", ref], [[ticket, _, _, _, _], _] if ref == ticket:
             kind, after, details = "Retired", [], [ticket]
 
-    return after, dict(run=run, kind=kind, effect=["Quiet"], state=[gslt.initial(), [], after], details=details)
+    return _reply(run, kind, after, details)
 
 
 if __name__ == "__main__":
