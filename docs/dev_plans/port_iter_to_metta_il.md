@@ -21,6 +21,12 @@ only Replace after a refill. This bounds trial admissions alone. A
 new input still invalidates the review. The [design review](controller_variants_against_f1r3fly_direction_review_by_codex.md)
 separates the fixed scripts from the live evidence that needs rechecking.
 
+In the [92-deploy Refill run](../handoffs/claude_shard_runs_of_refill_review_by_codex.md)
+on one test installation, both lessons retained their first two
+writers and results through the grant. Each needed only Replace
+to complete the book. One Attention trial settled on retry. The
+host kept its files throughout.
+
 In the separate [Carry experiment](../../rholang/TRIALS.md#keeping-fixed-histories-across-a-live-turn),
 a count turn interrupts Attention with two completed trials. A new
 worker recovers the candidate from one read. Offline, the new review
