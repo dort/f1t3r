@@ -21,10 +21,10 @@ def start(directory):
     return state, run
 
 
-def long_history(directory):
+def long_history(directory, turns=100):
     state, run = start(directory)
     archive = state[5]
-    for n in range(100):
+    for n in range(turns):
         for i, (actor, signal, kind) in enumerate(query(state[0][2][1])):
             state, _, _ = step(state, run, actor, signal, f"query-{n}-{i}", kind)
             require(state[5] == archive, "ordinary query rewrote the archive")

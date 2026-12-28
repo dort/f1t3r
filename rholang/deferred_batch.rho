@@ -1,0 +1,139 @@
+  // Note writes only the ordinary LastBatch slot. An older archive can
+  // remain present until the first successful index step for this writer.
+  contract indexStatus(@saved, @record, @requested, @key, out) = {
+    match saved {
+      [] => out!([])
+      [_, _, _, _, writer] => {
+        if (requested != [] and requested != [writer]) {
+          out!(["Displaced", requested.nth(0), key, writer])
+        } else {
+          match record {
+            [] => out!(["Indexing", writer, "0"])
+            [ref, step, work] => {
+              if (ref != writer) { out!(["Indexing", writer, "0"]) }
+              else {
+                match work {
+                  ["Indexed", _] => out!(["Indexed", writer])
+                  ["Seek", _] => out!(["Indexing", writer, step.toString()])
+                  ["Build", _, _, _, _, _, _, _] => out!(["Indexing", writer, step.toString()])
+                  _ => out!(["Incomplete"])
+                }
+              }
+            }
+            _ => out!(["Incomplete"])
+          }
+        }
+      }
+      _ => out!(["Incomplete"])
+    }
+  } |
+  // A late start may have to skip newer entries. Stop at the first
+  // adjacent pair and require both IDs before using the earlier history.
+  contract seekBatch(@past, @saved, @skipped, out) = {
+    if (skipped == PAGE_WIDTH) { out!(["Seek", past]) }
+    else {
+      match past {
+        ["Add", ["Did", "open_tasks", value],
+          ["Add", ["Did", "propose", [_, ticket, check, _, _, _]], prior]] => {
+          if (ticket == saved.nth(2) and check == saved.nth(3)) {
+            out!(["Build", prior, saved.nth(0), 0, past.nth(2).nth(1).nth(2), value, 0, {}])
+          } else { out!(["Incomplete"]) }
+        }
+        ["Add", _, tail] => seekBatch!(tail, saved, skipped + 1, *out)
+        _ => out!(["Incomplete"])
+      }
+    }
+  } |
+  // One Next at most per Add. The worker independently counts questions
+  // from the reassembled history. A short history cannot hide extra Nexts.
+  contract cutPage(@past, @number, @depth, @items, out) = {
+    if (items.length() == PAGE_WIDTH or past == ["Nil"]) {
+      out!([past, number, depth, items])
+    } else {
+      match [past, number] {
+        [["Add", item, tail], ["Next", rest]] => cutPage!(tail, rest, depth + 1, items ++ [item], *out)
+        [["Add", item, tail], ["Zero"]] => cutPage!(tail, number, depth, items ++ [item], *out)
+        _ => out!([])
+      }
+    }
+  } |
+  contract buildPage(@work, @saved, out) = {
+    match work {
+      ["Build", past, number, depth, first, value, page, pages] => {
+        new cut in {
+          cutPage!(past, number, depth, [], *cut) |
+          for (@result <- cut) {
+            match result {
+              [tail, rest, count, items] => {
+                new added in {
+                  added!(pages.set(page.toString(), [saved.nth(4), page.toString(), items])) |
+                  for (@updated <- added) {
+                    if (tail == ["Nil"]) {
+                      if (rest == ["Zero"] and items != []) {
+                        out!(["Indexed", [[count, saved.nth(1), first, [saved.nth(4), value]], page + 1, updated]])
+                      } else { out!(["Incomplete"]) }
+                    } else { out!(["Build", tail, rest, count, first, value, page + 1, updated]) }
+                  }
+                }
+              }
+              _ => out!(["Incomplete"])
+            }
+          }
+        }
+      }
+      _ => out!(work)
+    }
+  } |
+  contract indexStep(@past, @saved, @previous, @writer, @key, out) = {
+    new status in {
+      indexStatus!(saved, previous, [writer], key, *status) |
+      for (@current <- status) {
+        if (current == ["Indexing", writer, key]) {
+          new start, found, result in {
+            match previous {
+              [ref, step, work] => {
+                if (ref == writer) { start!(step, work) }
+                else { start!(0, ["Seek", past]) }
+              }
+              _ => start!(0, ["Seek", past])
+            } |
+            for (@ordinal, @cursor <- start) {
+              match cursor {
+                ["Seek", tail] => seekBatch!(tail, saved, 0, *found)
+                _ => found!(cursor)
+              } |
+              for (@work <- found) { buildPage!(work, saved, *result) } |
+              for (@next <- result) {
+                archive!([writer, ordinal + 1, next]) |
+                indexStatus!(saved, [writer, ordinal + 1, next], [writer], key, *out)
+              }
+            }
+          }
+        } else { archive!(previous) | out!(current) }
+      }
+    }
+  } |
+  // Only index commands take archive. Take it BEFORE peeking at the
+  // live writer. Note never waits for archive, so there is no cycle.
+  contract advanceBatch(@previous, @writer, @key, out) = {
+    for (@facts, _, _, _, @saved <<- cell) {
+      indexStep!(facts.nth(3).nth(1), saved, previous, writer, key, *out)
+    }
+  } |
+  contract indexedPage(@saved, @record, @requested, @key, out) = {
+    new status in {
+      indexStatus!(saved, record, requested, key, *status) |
+      for (@current <- status) {
+        match current {
+          ["Indexed", writer] => readPage!([writer], record.nth(2).nth(1), requested, key, *out)
+          _ => out!(current)
+        }
+      }
+    }
+  } |
+  contract readIndex(@facts, @store, @job, @saved, @record, out) = {
+    new result in {
+      indexedPage!(saved, record, [], "0", *result) |
+      for (@page <- result) { readBatch!(facts, store, job, page, *out) }
+    }
+  } |

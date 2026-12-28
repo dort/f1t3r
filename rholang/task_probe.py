@@ -120,6 +120,16 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
             return [request, part]
 
         receipt, read = put("runner", ["LastBatch"], "LastBatch")
+        ordinal = 0
+        while receipt["details"][1][:1] == ["Indexing"]:
+            writer = expected_batch["second"][0]
+            payload = dict(receipt=receipt, read=read, run=run, writer=writer)
+            command = batch_worker.index_request(**payload) if replay else isolated(batch_worker, **payload)
+            require(command == ["IndexBatch", writer, str(ordinal)], "wrong index position")
+            put("runner", command, "IndexBatch")
+            # Drop the write reply. A replacement uses only the fresh observation.
+            receipt, read = put("runner", ["LastBatch"], "LastBatch")
+            ordinal += 1
         match receipt["details"][1]:
             case ["Page", writer, *_]:
                 view = collect_pages([[read, receipt]], run, writer, fetch, replay=replay)
@@ -451,6 +461,8 @@ def main():
                           help="peek at the pending job and the last completed question on two channels together")
     delivery.add_argument("--paged-batch", dest="protocol", action="store_const", const="paged-batch",
                           help="recover completed questions in pages bound to the Note writer")
+    delivery.add_argument("--deferred-batch", dest="protocol", action="store_const", const="deferred-batch",
+                          help="build the completed question index in separate runner commands after Note")
     args = parser.parse_args()
     protocol = args.protocol or "tasks"
     if args.verify:

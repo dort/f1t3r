@@ -33,7 +33,6 @@ def reader_route(run, kind, signal, peek, call):
 
 
 def install(run, keys, *, retain=False):
-    source = task_batch.install(run, keys)
     # Keep the original term identical for replay. Only the completed
     # record changes. The outstanding job always takes precedence.
     if retain:
@@ -46,13 +45,18 @@ def install(run, keys, *, retain=False):
         else { findBatch!(facts.nth(3).nth(1), saved, *out) }
       }"""
     contracts = Path(__file__).with_name(storage).read_text()
+    reader = reader_route(run, "LastBatch", '["LastBatch"]', "@facts, @store, @job, _, @saved <<- cell",
+                          "readBatch!(facts, store, job, saved, *result)")
+    return render(run, keys, contracts, names, snapshot, completed, reader)
+
+
+def render(run, keys, contracts, names, snapshot, completed, reader):
+    source = task_batch.install(run, keys)
     shared = Path(__file__).with_name("read_batch.rho").read_text()
     require(shared.count("COMPLETED_BATCH") == 1, "unexpected batch reader")
     contracts += shared.replace("COMPLETED_BATCH", completed)
-    reader = reader_route(run, "LastBatch", '["LastBatch"]', "@facts, @store, @job, _, @saved <<- cell",
-                          "readBatch!(facts, store, job, saved, *result)")
-    # Preserve the previous installation byte for byte for replay. All four
-    # readers observe the same five-field cell, each with its own projection.
+    # Preserve the previous installation byte for byte for replay.
+    # Each reader projects the same five-field cell.
     require(source.count(" <<- cell") == 3, "unexpected task readers")
     source = source.replace(" <<- cell", ", _ <<- cell")
     start = "cell!(" + ", ".join(map(json.dumps, task_batch.initial())) + ")"

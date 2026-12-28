@@ -744,3 +744,86 @@ holds the cell. Pending reads, the original prompt and final assembly
 still include the full history. The [controls](test_paged_batch.py)
 exercise displacement at every cut and show why a structurally valid
 receipt still needs independent verification. See the [handoff](../docs/handoffs/claude_and_iterfly_mm2_paged_batch.md).
+
+## Building one page at a time after Note
+
+The [deferred installation](deferred_batch.rho) moves the history
+walk into separate runner commands. Its Note follows the original
+[LastBatch](#recovering-the-last-two-calls-from-one-read) route.
+It saves the question number, offered store, proposal ID, check ID
+and Note writer. It never needs the archive. The two Did entries
+in Past still contain both results.
+
+```sh
+d=$(mktemp -d)
+python3 -B -m rholang.deferred_batch > "$d/deferred.rho"
+python3 -B -m rholang.task_probe "$d/run" --deferred-batch --choice Replace
+python3 -B -m rholang.task_probe "$d/run" --deferred-batch --verify
+python3 -B -m unittest -v rholang.test_deferred_batch
+python3 -B -m rholang.task_probe "$d/base" --paged-batch --choice Replace
+python3 -B -m rholang.index_cost "$d/base" --turns 100 --terms "$d/pair"
+```
+
+Expect 210 observations in the deferred run and its replay. In the
+206-observation baseline, rollback 150 supplies the starting point
+for the [long branch and matched Note fixtures](index_cost.py).
+The last command writes two installation terms and a JSON file
+with the same runner command and expected public receipt. Both
+installations start with the synthetic pending pair and empty
+recovery fields. The two earlier fixture confirmations in Past
+retain their source run ID. No commands are submitted.
+
+### Where a replacement starts
+
+- A LastBatch read still prioritizes a pending Check or Continue.
+  A completed pair without a finished index gives
+  `["Indexing", writer, position]`. For a known writer a pinned
+  BatchPage read gives the same progress during a pending repair.
+- The [worker](batch_worker.py) takes a verified progress receipt
+  and suggests `["IndexBatch", writer, position]`. The runner
+  supplies no history. Only the exact next position advances the
+  index. If the reply is lost, read again. The position counts
+  indexing commands, including any spent looking for the pair.
+- Each command can skip up to 16 newer entries looking for the
+  adjacent results. Both IDs must match. Once found, the command
+  can also pack up to 16 earlier entries and count one Next per
+  entry until the saved number reaches Zero. The archive preserves
+  the remaining tails and the pages already built. A broken tail
+  gives Incomplete. A failed index cannot reopen the live call.
+- After the last page, read the [ordinary writer-bound pages](#recovering-the-original-question).
+  The worker checks the exact question count after assembly.
+  Unfinished work never supplies a page, even for an earlier
+  position. Historical recovery grants no authority to dispatch.
+
+Only IndexBatch takes the archive. It takes it **before** peeking
+at the cell. The old writer may finish after the repair's Note,
+but the new writer cannot start indexing until the old writer
+returns the archive. Joined reads compare the archive writer to
+the current slot. A mismatch means position zero for the new
+writer and Displaced for the old one. Reversing the order can
+[erase a page of the repair](test_deferred_batch.py) when a
+worker acts on an old peek after the repair has started indexing.
+
+### Work moved off the turn
+
+The first draft below returned A and D. With 100 extra queries,
+the worker stopped after building page zero. The agent took Step
+and a fresh worker found position one. The final pages recovered
+the same offer, compiled answer and both results as inline indexing.
+
+| Extra queries | Prior entries | Inline cell | Inline archive | Deferred cell | Index commands | Largest archive write | All archive writes |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 18 | 2,457 | 1,909 | 2,746 | 2 | 1,932 | 3,680 |
+| 1 | 21 | 2,566 | 1,977 | 2,873 | 2 | 2,000 | 3,840 |
+| 10 | 48 | 3,547 | 2,599 | 4,016 | 3 | 2,776 | 7,948 |
+| 100 | 318 | 13,357 | 8,974 | 15,446 | 20 | 12,586 | 207,962 |
+
+Sizes are compact JSON bytes of successor values. The first three
+size columns measure Note. The last two measure later index writes.
+Note no longer walks Past or counts Nexts. Its cell still grows
+with history and carries the saved unary number on subsequent
+turns. Each archive write still carries the unprocessed history
+and all finished pages. The total can grow quadratically in the
+history length. The entry limit gives no fixed byte or phlo bound.
+The [handoff](../docs/handoffs/claude_and_iterfly_mm2_deferred_batch.md)
+covers the repair, interrupted writes and the limits of these tests.

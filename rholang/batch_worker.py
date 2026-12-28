@@ -40,6 +40,19 @@ def recover(receipt, run, read):
     return view(record, [read])
 
 
+def index_request(receipt, run, read, writer):
+    """Only verified progress on this Note can suggest the next index command."""
+    if not isinstance(receipt, dict) or receipt.get("kind") not in ("LastBatch", "BatchPage"):
+        raise ValueError("expected an index observation")
+    match checked(receipt, run, read, receipt["kind"]):
+        case ["Indexing", ref, str() as key] if (
+            ref == writer and isinstance(writer, str) and writer and read != writer and
+            key.isascii() and key.isdecimal() and (key == "0" or not key.startswith("0"))
+        ):
+            return ["IndexBatch", writer, key]
+    raise ValueError("no matching index position")
+
+
 def recover_pages(pages, run, writer):
     """Resume from a verified prefix or a pinned reread of page zero."""
     if not pages or not isinstance(writer, str) or not writer:
@@ -147,4 +160,10 @@ def view(record, reads):
 
 if __name__ == "__main__":
     payload = json.load(sys.stdin)
-    print(json.dumps((recover_pages if "pages" in payload else recover)(**payload)))
+    if "pages" in payload:
+        worker = recover_pages
+    elif "writer" in payload:
+        worker = index_request
+    else:
+        worker = recover
+    print(json.dumps(worker(**payload)))
