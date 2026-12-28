@@ -384,6 +384,15 @@ failed even when the two questions used the same tool and returned
 the same IDs. This bounds entries per reply. The completing Note
 still builds the entire index while holding the cell.
 
+In the [deferred F5 test](../../rholang/TURNS.md#building-one-page-at-a-time-after-note),
+the latest Note identifies which index is usable. A runner takes
+the archive before reading that writer. The live turn never needs
+the archive. Losing an index reply left the next position visible
+through Step. In the [reversed order](../handoffs/claude_and_iterfly_mm2_deferred_batch.md#why-the-order-matters)
+a stale runner erased the repair’s first page. Limiting each command
+to 16 history entries per page still left 207,962 bytes of archive
+writes for 318 entries in the offline fixture.
+
 ### Offline specification of the change protocol
 
 The [executable example](../../experiments/gslt/task_changes.py) and

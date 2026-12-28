@@ -772,6 +772,12 @@ decide which copy acts.**
    interruption the next read either matched the original writer
    or reported that the repair had displaced it. Building the
    index still required the entire history during Note.
+   In the [deferred experiment](../handoffs/claude_and_iterfly_mm2_deferred_batch.md)
+   Note left indexing to separate runner commands. The next Step
+   proceeded after page zero. A replacement resumed at position
+   one and recovered the exact question. A late write could not
+   erase progress on the repair. Each command built at most one
+   page but still rewrote the remaining history and earlier pages.
    Dispatch stayed off. Actual delivery and outage checks with this
    proposed tool remain open.
 5. Add memory, the remaining tools and the idle loop. Exercise creation,
