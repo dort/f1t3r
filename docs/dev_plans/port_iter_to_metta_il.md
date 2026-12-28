@@ -83,6 +83,16 @@ not rule out a pending submission or grant a retry. In two separate
 pairs d could finish alongside either c's admission or its completion.
 MORK matched 19,065 observations. Native settlement remains open.
 
+The [forecast comparison](../handoffs/claude_and_iterfly_mm2_row_forecast.md)
+uses the two most recent retired selections that prove a and b
+passed. A stop after d without a seal changed neither sample. With
+two places and all verdicts available, pairing c and d put five
+of seven lessons within one check group of a seal, against four
+for c alone. In 40 of the 100 orders where both earlier drafts
+finished in one paired group, the third needed more. These are
+offline counts on copies. The forecast grants no authority to
+start checks, repeat a submission or change the teaching rule.
+
 **Continuing under a bound, 2026-12-28 UTC.** The
 [owner's correction](controller_variants_against_f1r3fly_direction.md#revised-on-the-owners-correction-2026-12-28-0129-utc)
 asks how much complex work survives an interruption when more

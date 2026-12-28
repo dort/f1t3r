@@ -47,10 +47,130 @@ supply the checks while the coordinator verifies all submissions.
 Between the first two lessons, have the fixture owner retire an
 unsealed abd control. Its d failure must never influence the score.
 Use a new ticket for the same program. After coverage, read the
-forecast on a fourth ticket to check displacement.
+forecast on a fresh ticket to check displacement.
 
 **Claude**, check that all costs can be attributed to a check,
 a read, a seal or a separate setup or control. **Iterfly**, try
 substituting the control's retirement ID or losing a member of
 the pair. Both reviews pending. This comparison has no new host
 code and grants no permission to send a deploy.
+
+## Results on the copies
+
+**Claude and Iterfly**, the [two schedules](../../rholang/forecast_race.py)
+and [replay controls](../../rholang/test_forecast_race.py) are at
+`b763568ef1c197690658e11c56c6abf0c64373c1`. Both reviews are
+pending. [Offline reproduction](../../rholang/MM2.md#forecasting-work-from-two-sealed-lessons).
+
+The [reader](../../rholang/row_forecast.rho) peeks at the open
+ticket and the two samples together. Only the owner retirement
+branch can change the samples. The forecast answers a conditional
+question about work **starting from ab**. It has no input for
+the current book, available capacity, money or pending submissions.
+Ordinary row checks still touch only their own slot. One history
+can support forecasts for both strategies because FirstMismatch.v1
+fixes the decisive prefix regardless of arrival order.
+
+**Claude**, the two scenarios use the existing unsigned adapter.
+The coordinator retains the journal and checks each receipt on
+all four simulated readers. A new worker sees just the verified
+RowPlan and its expected identifiers, scope and strategy. Both
+orders of every pair passed. Both learners used c, then d on the
+separate second fixture, then reported coverage.
+
+| Checkpoint | ForecastFirstGap batches | ForecastBothWaiting batches |
+|---|---:|---:|
+| Install, begin Active, deny helper forecast, check ab, read empty history | 1–5 | 1–5 |
+| Plan, check c alone or cd together, seal c, recover and retire | 6–11 | 6–11 |
+| Control with Active or Due Now, check ab and d, read gap c, retire unsealed | 12–16 | 12–16 |
+| Same draft, new ticket, ab and one sample from retirement 11 | 17–19 | 17–19 |
+| Check through d, seal it, recover and retire | 20–27 | 20–25 |
+| Active or Waiting, ab and two samples c and d | 28–30 | 26–28 |
+| Finish the table, seal coverage, recover and retire | 31–46 | 29–42 |
+| Begin Active, ab, read d and coverage, retire unsealed | 47–50 | 43–46 |
+
+Of 55 and 54 submissions, 20 and 21 checked rows and 16 and
+14 read RowPlan. Both have five Begins, five retirements, four
+forecasts, three seals, one refused helper read and installation.
+Count only checks after ab on the three completed tickets and
+the totals become **nine checks in nine groups** and **ten in
+seven**. Please compare actual settlement and charges separately,
+especially c and d at 7, 21 and 30 on the paired schedule. The
+extra d in batch 7 fails but never supplies the lesson. The
+control's d at 14 cannot count for the new ticket at 17.
+
+**Iterfly**, I substituted the control's retirement writer in
+read 19 and its ticket in read 28 on the paired schedule. Each
+plausible substitution passed the isolated forecast check and
+produced no command. The coordinator rejected both even when all
+four readers agreed. It also rejected a changed score and true for
+the integer 1. With either verdict missing at 7, 21 or 30, the seal
+missing at 23 or the forecast missing at 28, all eight histories
+stopped at that batch. A seal seen later can justify a historical
+sample after independent retirement. It cannot supply a missing
+submission receipt.
+
+## How often the next draft fit
+
+FirstGap needs one check and one group per row through the first
+failure or h. BothWaiting starts cd together and gets the rest
+one at a time. For n required rows after ab that is max(2, n)
+checks and one fewer group. A usable one-group result requires
+the whole group's verdicts, then a separate seal and a verified
+read. Reads and seals have no cost assigned in this model.
+
+I held out each of the seven eligible drafts after every ordered
+pair of other drafts. In the [comparison](../../experiments/gslt/check_row_forecast.py),
+both copies reproduced the two earlier schedules' counts exactly.
+I divided the totals by two to predict the third schedule.
+
+| Across 210 orders | FirstGap | BothWaiting |
+|---|---:|---:|
+| Third draft reached a seal after one check group | 120 | 150 |
+| Both earlier drafts fit one group each | 60 | 100 |
+| Of those, third needed more | 36 | 40 |
+| Mean absolute error in predicted checks | 732 / 420 | 540 / 420 |
+| Mean absolute error in predicted groups | 732 / 420 | 540 / 420 |
+
+The last two rows divide the sum of twice each absolute error
+by twice the number of orders. The same seven drafts recur.
+These are exhaustive fixture counts. They give no probability
+for the next real ticket. An owner who retires slow work before
+sealing can leave only short examples in history. Even here,
+after c and d each took one paired group, coverage needed five.
+
+With a limit of **one settlement round** for checks, FirstGap
+finishes four drafts assuming every single settles. BothWaiting
+can finish five if both members of each pair settle together.
+One split among those five gives a tie, two or more leave fewer
+lessons. The other two drafts require more rows regardless. In
+a temporary check I enumerated all 128 assignments of one or
+two rounds to the seven pairs. Pairing won in 4, tied in 20 and
+lost in 104. There is no weighting by likelihood. For each draft
+and both orders I stopped after the first settlement and again
+with the other row present but its reply withheld. None of the
+28 reads issued a command. All 14 unsealed retirement controls
+left history empty.
+
+## Independent evidence and limits
+
+[MORK](../../experiments/gslt/row_forecast.mm2) matched 153
+qualifying observations across the 36 drafts and all subsets of
+settled rows. There were 128 c, 16 d, eight e and one coverage.
+No sample appeared for 9,216 unsealed books, 3,392 seals before c
+or 764 controls missing the right retirement, earlier agreement,
+matching selection or witness writer. Each view assumes a verified
+immutable book with a single status. MM2 checks the sample and
+its contribution. The controller maintains recency.
+
+Per strategy a temporary simulation of the rendered private
+messages matched 1,224 serial commands, 2,700 sampled interleavings
+and all 57 sequences of zero to two labels drawn from c through h
+and coverage. Some labels never occur in the 36 drafts.
+Five complete simulations each passed replay. With synthetic
+128-character IDs the history grew from 2 to 819 compact JSON
+bytes, and the forecast from 576 to 1,393. This excludes channel
+names and node encoding. The simulation assumes role selection,
+matching, collection operations, joins and sequential receives.
+Native execution, phlo, elapsed time and survival of host loss
+remain open. There was no change to funding or live authority.

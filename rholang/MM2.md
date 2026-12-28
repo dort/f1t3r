@@ -336,6 +336,41 @@ and 6,457 completed observations. All 63,652 omission controls
 should be silent. The [schedule and limits](../docs/handoffs/claude_and_iterfly_mm2_slot_admission.md)
 distinguish a lost reply from a lost private result.
 
+### Forecasting work from two sealed lessons
+
+On a separate copy of each RowPlan installation, the existing
+owner retirement saves the last two eligible selections. Each
+sample names the Begin, seal and retirement writers. The seal must
+establish that a and b passed. An unsealed retirement leaves both
+samples intact, even if d already disproved the draft.
+
+The runner's `["RowForecast", ticket]` [read](row_forecast.rho)
+peeks at the open ticket and history together. It projects the
+work from a book containing just two agreements, a and b, with
+two places available. It never consults this draft's results.
+Each score gives the strategy, total checks, total submission
+groups and number of samples that needed just one group before
+sealing. Divide by the number of samples for the historical means.
+With no samples there is no estimate. The [coordinator](forecast_race.py)
+still needs RowPlan and every outstanding verdict to continue.
+
+```sh
+python3 -B -m rholang.row_forecast FirstGap
+python3 -B -m rholang.row_forecast BothWaiting
+python3 -B -m unittest -v rholang.test_row_forecast rholang.test_forecast_race
+MORK_BIN="$MORK_BIN" python3 -B -m unittest -v experiments.gslt.test_row_forecast
+python3 -B -m experiments.gslt.check_row_forecast --mork "$MORK_BIN"
+```
+
+Expect 55 and 54 simulated submissions respectively. After c and
+d were selected on different drafts, the forecast for BothWaiting
+is four checks in two groups, with both lessons reachable in one
+group each. The next draft passes every row and takes five groups.
+The [MM2 comparison](../experiments/gslt/row_forecast.mm2) should
+produce 153 samples and none on 13,372 controls. The [results](../docs/handoffs/claude_and_iterfly_mm2_row_forecast.md)
+cover all 210 orders of two training drafts and a different third.
+Nothing here selects a policy or estimates actual phlo.
+
 ## What the copies test
 
 For each passing program the host makes three independent copies of
