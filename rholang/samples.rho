@@ -1,0 +1,92 @@
+    // A third owner unit converts two untouched units to one reservation
+    // for these three modes. No ordinary Trial can spend this reservation.
+    contract sampleRequest(@signal, @identity, out) = {
+      for (@start <- book) {
+        match start {
+          [snapshot, slots, [epoch, writer, units, debits]] => {
+            new checked in {
+              // changeBook also takes the book before the archive.
+              for (@saved <<- archive) { lookupScripts!(snapshot, saved, *checked) } |
+              for (@pairs <- checked) {
+                if (slots == {} and debits == {} and signal.nth(1) == snapshot.nth(2).nth(0)
+                    and signal.nth(2) == writer and pairs.contains("Keep")
+                    and pairs.contains("Augment") and pairs.contains("Replace")) {
+                  new checkedPairs in {
+                    checkPairs!(["Keep", "Augment", "Replace"], pairs, {}, *checkedPairs) |
+                    for (@sources <- checkedPairs) {
+                      if (sources == {}) { book!(start) | out!("Ignored", []) }
+                      else {
+                        match [signal, units] {
+                          [["FundSamples", ticket, base], ["Unit", "Unit"]] => {
+                            book!([snapshot, {}, [epoch, identity, ["Keep", "Augment", "Replace"], {}]]) |
+                            out!("Funded", [ticket, base, identity, ["Keep", "Augment", "Replace"]])
+                          }
+                          [["Samples", ticket, base], ["Keep", "Augment", "Replace"]] => {
+                            new debit in {
+                              debit!([epoch, identity, [], {"Samples": [base, identity]}]) |
+                              for (@spent <- debit) {
+                                book!([snapshot, {}, spent]) |
+                                runSamples!(snapshot, spent, pairs, sources, *out)
+                              }
+                            }
+                          }
+                          _ => { book!(start) | out!("Ignored", []) }
+                        }
+                      }
+                    }
+                  }
+                } else { book!(start) | out!("Ignored", []) }
+              }
+            }
+          }
+          _ => { book!(start) | out!("Ignored", []) }
+        }
+      }
+    } |
+
+    // Only private, previously completed pairs qualify. No fallback to
+    // running expensive scripts inside the three-sample deploy.
+    contract checkPairs(@modes, @pairs, @sources, out) = {
+      match modes {
+        [] => out!(sources)
+        [mode ...tail] => {
+          match pairs.get(mode) {
+            [origin, first, ["Linked", _, _, ["Passed", _, _], ["Passed", _, _]]] => {
+              checkPairs!(tail, pairs, sources.set(mode, ["Reused", origin, first]), *out)
+            }
+            _ => out!({})
+          }
+        }
+      }
+    } |
+
+    // Wait on private names only. A Hear can clear the debited book.
+    contract runSamples(@snapshot, @spent, @pairs, @sources, out) = {
+      new keep, augment, replace in {
+        simulate!(snapshot, "Keep", *keep) |
+        simulate!(snapshot, "Augment", *augment) |
+        simulate!(snapshot, "Replace", *replace) |
+        for (@k <- keep) { for (@a <- augment) { for (@r <- replace) {
+          new results in {
+            match [k, a, r] {
+              [[_, _], [_, _], [_, _]] => {
+                results!({
+                  "Keep": [spent.nth(1), k ++ [pairs.get("Keep").nth(2)]],
+                  "Augment": [spent.nth(1), a ++ [pairs.get("Augment").nth(2)]],
+                  "Replace": [spent.nth(1), r ++ [pairs.get("Replace").nth(2)]]
+                })
+              }
+              _ => results!({})
+            } |
+            for (@slots <- results) {
+              for (@current <- book) {
+                if (current == [snapshot, {}, spent] and slots != {}) {
+                  book!([snapshot, slots, spent]) |
+                  out!("Complete", [snapshot.nth(2).nth(0), "Samples", spent.nth(1), slots, sources])
+                } else { book!(current) | out!("Ignored", []) }
+              }
+            }
+          }
+        } } }
+      }
+    } |

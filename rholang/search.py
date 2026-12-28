@@ -111,10 +111,10 @@ def exercise(run, issue, expect, inspect, ledger, state, *, scenario):
     """Run on the same four-role transport as Trials, one submission at a time."""
     from . import carry, linked
     expected_pair = linked.expected
-    if scenario in ("Delivery", "Revalidate"):
+    if scenario in ("Delivery", "Revalidate", "Samples"):
         from . import delivery
         expected_pair = delivery.expected
-    tracked = scenario in ("Debits", "Delivery", "Revalidate")
+    tracked = scenario in ("Debits", "Delivery", "Revalidate", "Samples")
     suggested = scenario == "NextTrial" or tracked
     carrying = scenario == "Carry" or suggested
     refill = scenario == "Refill" or carrying
@@ -134,15 +134,24 @@ def exercise(run, issue, expect, inspect, ledger, state, *, scenario):
                 snapshot, sources = carry.interrupt(run, issue, expect, ledger, snapshot)
         facts, active, pending = snapshot
         answer = ledger.answer(goal)
-        if refill:
+        grouped = scenario == "Samples" and goal == "Attention"
+        if grouped:
+            from . import samples
+            book, trials_read, read = samples.finish(run, expect, snapshot, answer, sources)
+        elif refill:
             from .refill import bounded_trials
             book = bounded_trials(run, expect, snapshot, answer, sources=sources, return_book=True,
                                   suggested=suggested, tracked=tracked, expected_pair=expected_pair)
         else:
             trials(expect, snapshot, answer, linked=scenario in ("Linked", "Pruned"))
-        report = race.comparison(run, ledger, inspect, snapshot)
-        if carrying:
-            report = [*report, book[2][0]]
+        if grouped:
+            from . import revalidate
+            report = revalidate.recover_report(run, trials_read, read, inspect, ledger, grouped=True)
+            require(report[1] == snapshot, "wrong sample snapshot")
+        else:
+            report = race.comparison(run, ledger, inspect, snapshot)
+            if carrying:
+                report = [*report, book[2][0]]
         if sources:
             # A count changes the question number and Past, but the old
             # snapshot would still pass every test on the report body.
@@ -150,6 +159,11 @@ def exercise(run, issue, expect, inspect, ledger, state, *, scenario):
             stale, _ = expect("runner", ["Report", previous, report[2], previous[2][0]], "Ignored")
             require(stale["state"] == snapshot, "accepted an earlier report")
         decide, activate = race.authorize(expect, inspect, snapshot, report)
+        if grouped:
+            from . import compare_worker
+            current = compare_worker.complete_rows(ledger.pages(1))
+            require(current == activate[3], "changed ledger after sample approval")
+            activate = [*activate[:3], current]
         if scenario == "Revalidate" and goal == "Attention":
             from . import revalidate
             book, sources, activate = revalidate.reopen(run, expect, inspect, ledger, book,
@@ -167,7 +181,9 @@ def exercise(run, issue, expect, inspect, ledger, state, *, scenario):
         require(view["state"] == state and state[2] == [], "lost the learned rule or practice turn")
         lessons.append(dict(goal=goal, witnesses=witnesses, ticket=pending[0],
                             decision=activate[1], answer=answer))
-        if refill:
+        if grouped:
+            lessons[-1]["samples"] = book[2][3]["Samples"]
+        elif refill:
             lessons[-1]["reused"] = [book[1][mode][0] for mode in ("Keep", "Augment")]
             if book[2][0] != pending[0]:
                 lessons[-1]["reset"] = book[2][0]

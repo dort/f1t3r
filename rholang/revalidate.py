@@ -16,9 +16,9 @@ def installation(run, keys):
     return term.replace(default, arm + "        // All other changes discard the archive.")
 
 
-def recover_report(run, trials, read, inspect, ledger):
+def recover_report(run, trials, read, inspect, ledger, *, grouped=False):
     """Recover the epoch from a settled book, without the earlier Stale receipt or job."""
-    action = trial_collection.resume(trials, read, run, funded=True, tracked=True)
+    action = trial_collection.resume(trials, read, run, funded=True, tracked=True, grouped=grouped)
     require(action[0] == "Ready", "incomplete or disputed trial evidence")
     snapshot, slots, (epoch, _, _, _) = trials["details"][1]
     require(snapshot[2][1] == "Attention", "expected the Attention review")

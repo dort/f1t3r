@@ -664,3 +664,71 @@ samples and the learned rule now return an empty list.
 python3 -B -m rholang.revalidate > "$(mktemp -d)/revalidate.rho"
 python3 -B -m unittest -v rholang.test_revalidate
 ```
+
+## Three live samples in one deploy
+
+[Samples](samples.rho) tests whether a review can reach a decision in
+fewer commands between inputs. It adds a choice to a separate
+[Revalidate installation](samples.py). The serial path remains available.
+Both paths need one unit each for Keep, Augment and Replace.
+
+The grouped path is available only after all six fixed Attention
+histories have survived an interruption. The current Open prefix
+and ordered candidate must match the archive. The controller checks
+the shapes of the three pairs and relies on its private writer for
+their contents. A missing pair cannot start more work in this path.
+
+1. On an empty book the fixture owner funds two ordinary units.
+   `["FundSamples", ticket, writer]` adds one and reserves the three
+   for the named modes together. Only the owner can do this. The two
+   original units must be untouched and there must be no slots or
+   debits. If an individual trial spends first, the supplement fails.
+2. A replacement reads NextTrial or Trials with `funded=True`,
+   `tracked=True` and `grouped=True`. For NextTrial also set
+   `suggested=True`. The worker returns `["Samples", ticket, grant]`
+   for this reservation. An individual Trial cannot draw on it.
+3. The runner's command spends all three units together, releases
+   the book and runs the three private copies on the same snapshot.
+   Each recomputes the answer and proposed effect. The final write
+   requires the exact debited book. One Complete names the original
+   script writers separately from the common live writer.
+4. A matching debit with no slots gives Check. The book cannot be
+   refilled while that debit stands. The same read cannot tell a
+   slow copy from a lost refusal. An empty result fills no slots.
+   A whole deploy failure can roll back the debit as well.
+
+Only a tagged Samples debit permits a shared writer. The
+[comparison worker](revalidate.py) checks the three live results and
+all six histories against a new Inspect, independent ledger pages and
+the installed scripts. The original Report, owner decision and
+activation gates still apply. Hear can still cancel the review. A
+Stale reset retains the fixed histories and requires new funding.
+
+### The next question arrives after ten commands
+
+In the [offline test](test_samples.py) both schedules start from
+proposal 107 with the same archive. Give a fresh process one read
+before each trial submission. Omit refusal controls in both schedules.
+After command ten, ask for Attention.
+
+| Commands | Individual trials | Grouped samples |
+|---|---|---|
+| 1–4 | Fund two, read, Keep, read | Fund two, supplement, read, Samples |
+| 5–8 | Augment, fund one, read, Replace | Trials, Inspect, Report, Decide |
+| 9–10 | Trials, Inspect | Inspect, Activate after a fresh service read |
+| Next question | Hear removes all three slots. The tool answers A. | The adopted rule answers A locally. |
+
+Both schedules spent three units. This is a comparison by command
+count. It gives no timing or phlo bound. The grouped deploy must fit
+all three live checks and can lose them all together. An earlier
+input can still prevent adoption. With only one unit between turns
+the [earlier limit](#one-trial-between-turns) still applies.
+
+The full synthetic schedule includes refused commands and both
+lessons. It takes 132 deploys with Samples and 138 with Delivery.
+Both use the same six histories and issue the same live offers.
+
+```sh
+python3 -B -m rholang.samples > "$(mktemp -d)/samples.rho"
+python3 -B -m unittest -v rholang.test_samples
+```

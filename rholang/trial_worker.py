@@ -60,10 +60,39 @@ def unmatched_debits(debits, slots, modes, read, ticket, epoch, writer, units):
     return unmatched
 
 
-def next_trial(receipt, read, run, expected_ticket=None, funded=False, suggested=False, tracked=False):
+def sample_action(snapshot, slots, allowance, read):
+    """Read only the dedicated Samples reservation or spend. One deploy writes all three slots."""
+    ticket, goal, _ = snapshot[2]
+    epoch, writer, units, debits = allowance
+    modes = ['Keep', 'Augment', 'Replace']
+    if (goal != 'Attention' or not isinstance(slots, dict)
+            or not all(isinstance(i, str) and i and i != read for i in (ticket, epoch, writer))
+            or writer in (ticket, epoch)):
+        raise ValueError('unrelated sample observation')
+    if units == modes and slots == {} and debits == {}:
+        return ['Samples', ticket, writer]
+    if (units != [] or not isinstance(debits, dict) or set(debits) != {'Samples'}
+            or not isinstance(debits['Samples'], list) or len(debits['Samples']) != 2):
+        raise ValueError('missing sample debit')
+    grant, spend = debits['Samples']
+    if spend != writer or not isinstance(grant, str) or not grant or grant in (ticket, epoch, writer, read):
+        raise ValueError('unrelated sample debit')
+    if not slots:
+        return ['Check', ticket, epoch, [['Samples', writer, []]]]
+    if set(slots) != set(modes):
+        raise ValueError('partial sample write')
+    for mode, slot in slots.items():
+        if not check_slots({mode: slot}, snapshot, epoch, read) or slot[0] != writer:
+            raise ValueError('unrelated sample slot')
+    return ['Ready', ticket]
+
+
+def next_trial(receipt, read, run, expected_ticket=None, funded=False, suggested=False, tracked=False,
+               grouped=False):
     kind = 'NextTrial' if suggested else 'Trials'
     if (receipt['run'] != run or receipt['kind'] != kind or receipt['effect'] != ['Quiet']
-            or receipt['details'][0] != read or ((suggested or tracked) and not funded)):
+            or receipt['details'][0] != read or ((suggested or tracked) and not funded)
+            or (grouped and not tracked)):
         raise ValueError('unrelated trial observation')
     if suggested:
         _, record, choice = receipt['details']
@@ -77,6 +106,14 @@ def next_trial(receipt, read, run, expected_ticket=None, funded=False, suggested
         snapshot, slots, allowance = record
         if tracked:
             epoch, writer, units, debits = allowance
+            if grouped and (units == ['Keep', 'Augment', 'Replace']
+                            or isinstance(debits, dict) and 'Samples' in debits):
+                action = sample_action(snapshot, slots, allowance, read)
+                if expected_ticket is not None and snapshot[2][0] != expected_ticket:
+                    return ['Changed', snapshot[2][0]]
+                if suggested and choice != ('Samples' if action[0] == 'Samples' else []):
+                    raise ValueError('suggestion disagrees with sample reservation')
+                return action
         else:
             epoch, writer, units = allowance
         if (not all(isinstance(i, str) and i and i != read for i in (epoch, writer))
