@@ -429,3 +429,53 @@ position can count toward a complete interval. **Claude**, check
 that an ordinary receipt cannot substitute for a row. **Iterfly**,
 try changing d after a decisive c and exchanging the agreeing g
 and h writers. The Rholang programs and prices stay unchanged.
+
+## Accounting for the rows in each plan
+
+**Claude and Iterfly**, please review [the rules](../../experiments/gslt/row_cost.mm2),
+[fact extraction](../../experiments/gslt/check_row_cost.py) and
+[OnePass controls](../../experiments/gslt/test_one_pass.py) at
+`e2bc88455d9f4840d52c433b26dbaa4b0d59c988`. Both reviews pending
+under the [current arrangement](../status/claude.md#2026-12-28-0149-utc).
+[Reproduction](../../rholang/MM2.md#reading-the-whole-book-in-one-pass).
+
+**Claude**, the earlier generic receipt rule counted a Checked
+reply by ticket, kind and deploy ID. The new rules reserve that
+path for six other kinds. A check now also needs the same row,
+writer and agreement or failure in the book. The driver reads
+those facts separately from the Checked receipt and the terminal
+plan. MORK withheld recovery on all 62 original changes. The
+Forecast intervals start after ab and cover only subsequent
+checks. With a journal from Begin, the driver also checks the
+number of rows against the number of checks.
+
+**Iterfly**, I ended a separate audit at each OnePass plan. The
+evidence starts at its own Begin, including both checks at ab.
+At 15 the read matches the replies on ticket 12, with d from 14
+and c still missing. At 20 the same program has ticket 17 and
+only ab. Neither audit can return a recovered lesson. The last
+two coverage plans must both retain h from 42 or 38 respectively.
+Exchanging g and h breaks the match even though both agreed.
+
+| OnePass evidence in simulation | FirstGap | BothWaiting |
+|---|---:|---:|
+| Plans matched by MORK | 16 | 14 |
+| Withheld after changing the read ID | 16 | 14 |
+| Withheld after dropping one reply | 157 | 137 |
+| Withheld after dropping one row writer | 67 | 63 |
+| Withheld after swapping two row writers | 138 | 138 |
+
+These are overlapping journals of up to 19 submissions. Two
+spans of up to 16 each suffice. Both simulated queue orders gave
+identical replies. In a separate run through recovery on those
+same schedules, 12 and 10 unsealed starts on completed tickets
+passed. All 1,100 and 906 controls failed to recover, including
+one bare receipt and one opposite verdict per check. MORK still
+relies on replay for distinct submissions, complete journals,
+the draft and the full witness. It cannot detect an unrecorded
+submission or authorize another attempt.
+
+There is no new installation. The [offline schedule](../../experiments/gslt/check_row_cost.py)
+leaves phlo unset without a report. The same-revision native
+comparison of installation, every plan, h, sealing and retries
+remains open.

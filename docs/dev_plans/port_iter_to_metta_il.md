@@ -148,6 +148,12 @@ result. Offline, the three reads required 30 private contract
 calls instead of 59. The book, advice and separate seal stayed
 the same. The effect on phlo is unknown.
 
+In the [OnePass journal audit](../handoffs/claude_review_of_mm2_row_checks_response.md#accounting-for-the-rows-in-each-plan),
+MM2 matched all 30 simulated plans to the checks on their own
+tickets. Exchanging two writers broke the match even when both
+rows agreed. A match at the interruption still left c unresolved.
+Recovery of a lesson requires separate evidence of the seal.
+
 On [a separate copy with a different teaching rule](../handoffs/claude_and_iterfly_mm2_row_teaching.md),
 the same two failures on Active led to d and then Active or
 Waiting. The original order taught c and led to Due Now. With
