@@ -68,6 +68,8 @@ def recover_pages(pages, run, writer):
             case _:
                 raise ValueError("invalid page observation")
         kind = "LastBatch" if index == 0 and receipt.get("kind") == "LastBatch" else "BatchPage"
+        if receipt.get("kind") == "SavePage":
+            kind = "SavePage"
         record = checked(receipt, run, read, kind)
         if read == writer or read in reads:
             raise ValueError("repeated page writer")
@@ -83,7 +85,7 @@ def recover_pages(pages, run, writer):
                 raise ValueError("wrong batch page")
         if index == 0:
             layout, total = form, limit
-        if form != layout or not 0 < len(items) <= PAGE_WIDTH:
+        if form != layout or (kind == "SavePage" and form != "Slice") or not 0 < len(items) <= PAGE_WIDTH:
             raise ValueError("invalid page form or size")
         if form == "Page":
             if type(limit) is not int or limit != total or index >= limit:

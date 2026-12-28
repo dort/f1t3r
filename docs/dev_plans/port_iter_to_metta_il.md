@@ -786,6 +786,13 @@ decide which copy acts.**
    an index. After Step it could still read the draft until the
    repair's Note displaced it. Reading all 318 entries in 20 pages
    skipped 3,040 entries in repeated walks from the same pair.
+   In the [one-page experiment](../../rholang/TURNS.md#keeping-only-the-unread-tail-and-the-last-page)
+   a runner saved the remaining history with each page. After Step
+   a replacement recovered a lost page without repeating the walk.
+   The 20 writes totaled 120,332 bytes for the draft. These are
+   offline results. [The node test](../handoffs/claude_shard_runs_of_index_cost.md)
+   found that deeply nested live receipts could become unreadable
+   even when a command ran without an execution error.
    Dispatch stayed off. Actual delivery and outage checks with this
    proposed tool remain open.
 5. Add memory, the remaining tools and the idle loop. Exercise creation,

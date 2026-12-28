@@ -1,0 +1,102 @@
+  // A peek can use the most recent slice only for the current Note.
+  // Earlier pages are still readable from Past without resetting the writer.
+  contract readWindow(@past, @saved, @record, @writer, @key, out) = {
+    match [saved, record] {
+      [[_, _, _, _, current], [_, _, ["Slice", ref, position, _, _, _]]] => {
+        if (current == writer and ref == writer and position == key) {
+          out!(record.nth(2))
+        } else { directPage!(past, saved, [writer], key, *out) }
+      }
+      _ => directPage!(past, saved, [writer], key, *out)
+    }
+  } |
+  // Return the unread tail privately. Never include it in the page receipt.
+  contract cutWindow(@past, @items, out) = {
+    match past {
+      ["Add", item, tail] => {
+        if (items.length() == PAGE_WIDTH) { out!([past, "More", items]) }
+        else { cutWindow!(tail, items ++ [item], *out) }
+      }
+      ["Nil"] => {
+        if (items == []) { out!([]) }
+        else { out!([past, "End", items]) }
+      }
+      _ => out!([])
+    }
+  } |
+  contract packWindow(@past, @header, @writer, @page, @key, out) = {
+    new cut in {
+      cutWindow!(past, [], *cut) |
+      for (@result <- cut) {
+        match result {
+          [tail, flag, items] => out!([page + 1, tail, ["Slice", writer, key, flag, header, items]])
+          _ => out!([])
+        }
+      }
+    }
+  } |
+  contract startWindow(@past, @saved, @writer, @key, out) = {
+    if (key != "0") { out!([]) }
+    else {
+      new found in {
+        findBatch!(past, saved, *found) |
+        for (@pair <- found) {
+          match pair {
+            ["Complete", number, store, prior, first, second] => {
+              new counted in {
+                countNext!(number, 0, *counted) |
+                for (@depth <- counted) {
+                  if (depth == []) { out!([]) }
+                  else { packWindow!(prior, [depth, store, first, second], writer, 0, key, *out) }
+                }
+              }
+            }
+            _ => out!([])
+          }
+        }
+      }
+    }
+  } |
+  // A duplicate returns the same slice. A delayed page zero cannot rewind
+  // a reader. Only a different completing Note permits a fresh start.
+  contract moveWindow(@past, @saved, @previous, @writer, @key, out) = {
+    match previous {
+      [] => startWindow!(past, saved, writer, key, *out)
+      [page, tail, ["Slice", ref, position, flag, _, _]] => {
+        if (ref != writer) { startWindow!(past, saved, writer, key, *out) }
+        else {
+          if (position == key) { out!(previous) }
+          else {
+            if (flag == "More" and ("${n}" % {"n": page}) == key) {
+              packWindow!(tail, [], writer, page, key, *out)
+            } else { out!([]) }
+          }
+        }
+      }
+      _ => out!([])
+    }
+  } |
+  // The runner has already taken archive. Note never takes it.
+  contract saveWindow(@previous, @writer, @key, out) = {
+    for (@facts, _, _, _, @saved <<- cell) {
+      match saved {
+        [] => { archive!(previous) | out!([]) }
+        [_, _, _, _, current] => {
+          if (writer != current) {
+            archive!(previous) | out!(["Displaced", writer, key, current])
+          } else {
+            new updated in {
+              moveWindow!(facts.nth(3).nth(1), saved, previous, writer, key, *updated) |
+              for (@next <- updated) {
+                match next {
+                  [_, _, slice] => { archive!(next) | out!(slice) }
+                  _ => { archive!(previous) | out!(["Incomplete"]) }
+                }
+              }
+            }
+          }
+        }
+        _ => { archive!(previous) | out!(["Incomplete"]) }
+      }
+    }
+  } |

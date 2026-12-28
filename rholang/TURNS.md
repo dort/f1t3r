@@ -917,3 +917,63 @@ a whole-cell peek and large private messages. A reader with too
 little phlo could repeatedly fail at the same page. No native cost
 or availability claim follows from these counts. See the [tests](test_direct_batch.py)
 and [review handoff](../docs/handoffs/claude_and_iterfly_mm2_direct_batch.md).
+
+## Keeping only the unread tail and the last page
+
+The separate [window controller](window_batch.rho) keeps the
+[direct reader](#reading-a-page-directly-from-past) as a fallback.
+A runner can also advance a private copy of the history. The live
+turn never needs that copy. This tests repeated work offline.
+[Claude's depth findings](../docs/handoffs/claude_shard_runs_of_index_cost.md#all-four-history-lengths-two-more-limits-of-the-node-both-about-nesting)
+still apply to the live receipts of this installation.
+
+```sh
+d=$(mktemp -d)
+python3 -B -m rholang.window_batch > "$d/window.rho"
+python3 -B -m rholang.task_probe "$d/run" --window-batch --choice Replace
+python3 -B -m rholang.task_probe "$d/run" --window-batch --verify
+python3 -B -m unittest -v rholang.test_window_batch
+python3 -B -m rholang.task_probe "$d/base" --paged-batch --choice Replace
+python3 -B -m rholang.window_cost "$d/base" --turns 100
+```
+
+The short run and replay have 218 observations each. The runner
+still gets Check or Continue for unfinished calls. Otherwise
+LastBatch identifies the available Note writer. It returns no
+history for a completed pair. A worker with that writer can choose
+either operation.
+
+- SavePage takes the archive **before** peeking at the live writer.
+  With position "0" it finds the adjacent results, checks both IDs
+  and counts the question number. On each advance it stores the
+  next position, the remaining history and one Slice. Only that
+  Slice goes into the reply. The same position gives the same
+  Slice. Skipping or rewinding gives Incomplete. Even a refusal
+  puts the previous archive back and can cost a write.
+- BatchPage peeks at both channels together. For the latest saved
+  position it returns the Slice without walking Past. Any other
+  position uses the direct reader. After the repair's Note, both
+  operations on the earlier writer return Displaced even when the
+  old page still occupies the archive.
+
+The [comparison](window_cost.py) dropped page zero, took Step and
+replaced the reader. It also dropped the full final page of the
+repair. Both replies were recovered by BatchPage without another
+walk. A separate worker received only the run, writer and verified
+prefix after each page. The whole question matched the uninterrupted
+offer and both results. Each answer was A and D at revision 3.
+
+| Question | Entries | Saves | Largest write | Last write | All writes | Deferred writes | Direct skips |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Draft | 318 | 20 | 11,025 | 1,150 | 120,332 | 207,962 | 3,040 |
+| Repair | 320 | 20 | 11,357 | 1,468 | 122,074 | 214,703 | 3,040 |
+
+Write columns count compact JSON bytes of archive successors only.
+The sequential pass skipped no entries. It still copied the
+shrinking tail on every write. Total bytes can grow quadratically.
+In a [loss of the entire prefix](test_window_batch.py), another
+reader had reached page 19. Recovering pages 0 through 18 during
+the repair skipped 2,736 earlier entries and one newer entry per
+read. Page 19 alone was still cached. A missing archive datum would
+block both page operations. It cannot block the live Note.
+[Review request](../docs/handoffs/claude_and_iterfly_mm2_window_batch.md).

@@ -120,6 +120,12 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
             return [request, part]
 
         receipt, read = put("runner", ["LastBatch"], "LastBatch")
+        if receipt["details"][1][:1] == ["Available"]:
+            writer = expected_batch["second"][0]
+            require(receipt["details"] == [read, ["Available", writer]], "wrong available batch")
+            put("runner", ["SavePage", writer, "0"], "SavePage")
+            # Discard the reply. Read the same position without another write.
+            read, receipt = fetch(["BatchPage", writer, "0"])
         ordinal = 0
         while receipt["details"][1][:1] == ["Indexing"]:
             writer = expected_batch["second"][0]
@@ -465,6 +471,8 @@ def main():
                           help="build the completed question index in separate runner commands after Note")
     delivery.add_argument("--direct-batch", dest="protocol", action="store_const", const="direct-batch",
                           help="read completed question pages directly from Past without an index")
+    delivery.add_argument("--window-batch", dest="protocol", action="store_const", const="window-batch",
+                          help="save the last question page and unread tail separately from the live cell")
     args = parser.parse_args()
     protocol = args.protocol or "tasks"
     if args.verify:

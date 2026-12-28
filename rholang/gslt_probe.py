@@ -16,7 +16,7 @@ from .transport import ROOT, TestShard
 CHOICES = ("Keep", "Augment", "Replace", "Extend")
 TASK_PROTOCOLS = ("tasks", "task-send", "task-confirm", "task-buffer", "task-correction", "task-restore",
                   "task-decision", "task-race", "task-batch", "last-batch", "saved-batch", "archived-batch",
-                  "paged-batch", "deferred-batch", "direct-batch")
+                  "paged-batch", "deferred-batch", "direct-batch", "window-batch")
 
 
 def replay_page_source(source, recorded_hash):
@@ -130,8 +130,10 @@ def execute(directory, header, submit=None, saved=None, *, check_program=None):
                 from . import task_batch as kernel
                 options.update(correction=True, restore=True, recover_decisions=True, batch=True)
             elif header["protocol"] in ("last-batch", "saved-batch", "archived-batch",
-                                        "paged-batch", "deferred-batch", "direct-batch"):
-                if header["protocol"] == "direct-batch":
+                                        "paged-batch", "deferred-batch", "direct-batch", "window-batch"):
+                if header["protocol"] == "window-batch":
+                    from . import window_batch as kernel
+                elif header["protocol"] == "direct-batch":
                     from . import direct_batch as kernel
                 elif header["protocol"] == "deferred-batch":
                     from . import deferred_batch as kernel

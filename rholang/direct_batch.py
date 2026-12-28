@@ -8,11 +8,15 @@ from .last_batch import initial
 from .paged_batch import lookup
 
 
-def install(run, keys):
+def page_contracts():
     contracts = Path(__file__).with_name("last_batch.rho").read_text()
     contracts += contract("paged_batch.rho", "countNext")
     contracts += Path(__file__).with_suffix(".rho").read_text().replace("PAGE_WIDTH", str(PAGE_WIDTH))
-    names = "saveBatch, findBatch, countNext, skipPages, takeSlice, directPage"
+    return contracts, "saveBatch, findBatch, countNext, skipPages, takeSlice, directPage"
+
+
+def install(run, keys):
+    contracts, names = page_contracts()
     completed = 'directPage!(facts.nth(3).nth(1), saved, [], "0", *out)'
     readers = (
         last_batch.reader_route(run, "LastBatch", '["LastBatch"]', "@facts, @store, @job, _, @saved <<- cell",
@@ -46,6 +50,11 @@ def direct_page(past, saved, requested, key, work):
                 case _:
                     return ["Incomplete"]
         page += 1
+    return cut_slice(prior, writer, key, work, (number, store, first, second) if page == 0 else None)[0]
+
+
+def cut_slice(prior, writer, key, work, metadata=None):
+    """Return the public slice and the private remainder of the list."""
     items = []
     while len(items) < PAGE_WIDTH:
         match prior:
@@ -54,27 +63,28 @@ def direct_page(past, saved, requested, key, work):
             case ["Nil"]:
                 break
             case _:
-                return ["Incomplete"]
+                return ["Incomplete"], []
     work["taken"] = len(items)
     if not items:
-        return ["Incomplete"]
+        return ["Incomplete"], []
     match prior:
         case ["Add", _, _]:
             flag = "More"
         case ["Nil"]:
             flag = "End"
         case _:
-            return ["Incomplete"]
+            return ["Incomplete"], []
     header = []
-    if page == 0:
+    if metadata is not None:
+        number, store, first, second = metadata
         while number != ["Zero"]:
             match number:
                 case ["Next", number]:
                     work["nexts"] += 1
                 case _:
-                    return ["Incomplete"]
+                    return ["Incomplete"], []
         header = [work["nexts"], store, first, second]
-    return ["Slice", writer, key, flag, header, items]
+    return ["Slice", writer, key, flag, header, items], prior
 
 
 def read(state, signal):
