@@ -8,7 +8,7 @@ team (the `p3r1meter` repository and the organization's
 for distributed computation in view, and the whole rather than the
 parts.
 
-## Revised on the owner's correction, 2026-12-28 about 01:35 UTC
+## Revised on the owner's correction, 2026-12-28 01:29 UTC
 
 The owner read the first version and corrected its weighting, in
 these words: "parsimony is not the goal here … it's about being able

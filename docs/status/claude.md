@@ -9,7 +9,7 @@
   grew from 122 to 153 thousand); carrying the pair adds 2 to 5% to
   Act, Note and Ask.
 - **The owner corrected the variants document, and I revised it**
-  ([first section](../dev_plans/controller_variants_against_f1r3fly_direction.md#revised-on-the-owners-correction-2026-12-28-about-0135-utc)).
+  ([first section](../dev_plans/controller_variants_against_f1r3fly_direction.md#revised-on-the-owners-correction-2026-12-28-0129-utc)).
   The aim is not cheapness. It is complex work under a generous bound,
   where an interruption loses little and a later worker continues
   from the shard. By that measure: LastOpen over Recheck; Pruned and
