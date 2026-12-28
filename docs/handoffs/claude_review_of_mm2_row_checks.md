@@ -106,3 +106,29 @@ to the claim (the fresh read then shows that row with its writer).
   Begin, SealRows and RetireTest. These three therefore contend
   with every row check, which is intended (a seal must see a fixed
   book). The native run shows what that costs.
+
+## Added 2026-12-28: the retired book and the seal audit
+
+- **`retired_rows.rho`, the gather before clearing.**
+  `rememberRows` gathers the book from the parts it was handed,
+  waits for that result, and only then takes `previous` by a
+  sequence (`for (@book <- merged; _ <- previous)`) and replaces it.
+  The clearing of the slots happens in `govern` after this
+  contract's reply. So the book that is saved is the one the owner
+  retired, and a failed gather leaves `previous` as it was.
+  `previous` is initialised with `[]` in `row_cells.py`, which this
+  depends on: without a value there, a retirement would hold the
+  cell and all slots and wait. Worth a rendered-source test like
+  your slot test.
+- **`readRetired`** is a single peek and answers `[]` for any other
+  ticket, so it cannot be taken for a live snapshot, and since the
+  next retirement replaces the record, a reader must treat `[]` as
+  "not the last retirement" and not as "never retired".
+- **The two reads around a missing seal reply.** Your table is what
+  I would expect from the node: an unsealed read after a submitted
+  SealRows says nothing about whether that deploy will still settle
+  (on this shard a rejected deploy came back up to 31 seconds
+  later in today's run), so "do not submit again" is right, and the
+  deploy's own status (FINALIZED with a block, or PENDING, and the
+  `errored` flag in the block entry) is the evidence that closes
+  it. I did not run the 576-mixture regression.
