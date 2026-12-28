@@ -1,0 +1,26 @@
+; Run after first_witness.mm2 on one verified book per view. Pending
+; means an empty slot. Omitting a row's evidence cannot supply Gap.
+(exec 11 (, (Pending $v $k)) (, (Seen $v $k Gap Nil)))
+(exec 12 (, (Agreed $v $k) (Result $v $k $w)) (, (Seen $v $k Agreed $w)))
+(exec 13 (, (Differs $v $k) (Result $v $k $w)) (, (Seen $v $k Differs $w)))
+
+; Check the actual seal independently. Unsealed includes an owner
+; stop after the evidence became decisive but before the seal.
+(exec 14 (, (Unsealed $v $t)) (, (End $v $t Unsealed Nil Nil)))
+(exec 15 (, (Sealed $v $t Teach $k $s) (Teach $v $k) (Result $v $k $w)) (, (End $v $t Sealed $k $s)))
+(exec 16 (, (Sealed $v $t Covered $s) (Covered $v Yes)) (, (End $v $t Sealed Covered $s)))
+(exec 17 (, (At $v c) (Retired $v $t $r) (End $v $t $status $key $s) (Result $v a $a) (Result $v b $b))
+         (, (History $v $status $t $key $s $r $a $b)))
+
+; A group fits if it contains a discrepancy, starting from ab.
+; The second column of Each scores a single row. Either combines two.
+(Each Differs Fits) (Each Agreed Longer) (Each Gap Unknown)
+(Either Fits Fits Fits) (Either Fits Longer Fits) (Either Fits Unknown Fits)
+(Either Longer Fits Fits) (Either Longer Longer Longer) (Either Longer Unknown Unknown)
+(Either Unknown Fits Fits) (Either Unknown Longer Unknown) (Either Unknown Unknown Unknown)
+
+; Action is an observation for compare_actions. It authorizes nothing.
+(exec 18 (, (Seen $v c $c $cw) (Seen $v d $d $dw) (Each $c $one) (Each $d $other) (Either $one $other $two))
+         (, (Waiting $v $c $cw $d $dw $one $two)))
+(exec 19 (, (History $v $status $t $key $s $r $a $b) (Waiting $v $c $cw $d $dw $one $two))
+         (, (Action $v $status $t $key $s $r $a $b $c $cw $d $dw $one $two)))
