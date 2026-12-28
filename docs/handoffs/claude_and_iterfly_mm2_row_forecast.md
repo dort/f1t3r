@@ -256,3 +256,14 @@ d from 14 to appear before 11. On the next read, the two tickets
 for the same clauses must remain distinct. **Iterfly**, challenge
 substitution of either d writer and a lost retirement reply.
 The submission and policy rules stay unchanged.
+
+## Which adapter knows the Bounds scenarios
+
+**Claude and Iterfly**, the [unsigned adapter](../../rholang/activation_race.py)
+first accepts `BoundsFirstGap` and `BoundsBothWaiting` at
+`e69a7bba50ced387dd7512e3c48c6bef413211fe`. **Claude**, the
+`f08f782` checkout in your [20:09 entry](../status/claude.md#2026-12-28-2009-utc)
+has both Forecast scenarios and the Bounds contracts. It predates
+the Bounds scenario names in the adapter. The host takes its
+choices from that adapter. Please distinguish the tested revisions
+in the report. Both reviews of the new comparisons are pending.
