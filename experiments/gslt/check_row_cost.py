@@ -27,9 +27,9 @@ def charges(text, scenario):
         yield int(batch), int(queue), kind, int(phlo.replace(",", ""))
 
 
-def measure(text, strategy, reverse=False):
+def schedule(text, strategy, reverse=False, *, bounds=False):
     """Use replay for the shape and writers. The host report alone supplies charges."""
-    scenario = "Forecast" + strategy
+    scenario = ("Bounds" if bounds else "Forecast") + strategy
     host = ForecastFixture(scenario, reverse=reverse)
     result = host.run(scenario)
     host.replay(result, host.trace)
@@ -49,6 +49,11 @@ def measure(text, strategy, reverse=False):
         final = last["details"][2]
         require(final[0] == ticket and final[-1][-1] == lesson["seal"], "wrong recovered lesson")
         intervals.append(rows)
+    return payments, intervals
+
+
+def measure(text, strategy, reverse=False):
+    payments, intervals = schedule(text, strategy, reverse)
     # The forecast just before the third interval has the only training
     # evidence used by the copy. Replay checks it against both retirements.
     before = INTERVALS[strategy][-1][0] - 1
@@ -85,16 +90,25 @@ def compare(strategy, intervals, forecast):
                 actual_phlo=sum(r[3] for r in coverage))
 
 
-def cases(intervals):
+def cases(intervals, *, cut=None):
     """Keep the final book even in controls that lose a receipt from the journal."""
     for number, rows in enumerate(intervals):
         # Use small, unique symbols for the already verified synthetic deploy IDs.
         symbols = {writer: f"w{i}" for i, (_, writer, _, _) in enumerate(rows)}
         _, _, plan, _ = rows[-1]
-        read, _, (_, _, _, book, seal), _ = plan["details"]
+        read, _, (ticket, _, _, book, seal), _ = plan["details"]
         ref, closing, recovery = f"t{number}", symbols[seal[-1]], symbols[read]
-        require(len(rows) <= 16, "interval exceeds the four MM2 passes")
-        facts = [("At", "a"), ("End", ref, str(len(rows)))]
+        if cut is None:
+            require(len(rows) <= 16, "interval exceeds the four MM2 passes")
+            boundary = ("End", ref, str(len(rows)))
+        else:
+            require(0 < cut <= 16 and 0 < len(rows) - cut <= 16, "span exceeds the four MM2 passes")
+            _, writer, start, _ = rows[cut]
+            require(rows[0][1] == ticket and start["kind"] == "RowPlan" and
+                    start["details"][2][0] == ticket and not start["details"][2][-1], "wrong cut")
+            ref = symbols[ticket]
+            boundary = ("PriceFrom", ref, str(len(rows)), str(cut), symbols[writer])
+        facts = [boundary, ("At", "a")]
         for key, (writer, verdict) in book.items():
             facts.append(("Agreed" if verdict == ["Agreed"] else "Differs", key))
             if writer in symbols:
@@ -104,6 +118,8 @@ def cases(intervals):
             item = reply["kind"], symbols[writer]
             posted.append(("Posted", ref, str(i), str(i + 1), *item))
             receipts.append(("Verified", ref, *item))
+            if cut is not None and reply["kind"] == "RowPlan" and not reply["details"][2][-1]:
+                facts.append(("OpenPlan", ref, symbols[writer]))
         key = seal[1] if seal[0] == "Teach" else "Covered"
         witness = symbols[book[key][0]] if key != "Covered" else "None"
         evidence = ("Read", ref, recovery, *seal[:-1], closing)
@@ -111,6 +127,13 @@ def cases(intervals):
         yield complete + [evidence], ("Recovered", ref, key, witness, closing, recovery)
         yield complete + [("Read", ref, "w0", *seal[:-1], closing)], None
         yield complete + [(*evidence[:-1], "different")], None
+        if cut is not None:
+            # Moving both the writer and the position to the final read
+            # preserves every submission and receipt. That read is sealed.
+            yield [(*boundary[:-1], recovery), *complete[1:], evidence], None
+            yield [(*boundary[:3], str(len(rows) - 1), recovery), *complete[1:], evidence], None
+            opened = ("OpenPlan", ref, boundary[-1])
+            yield [fact for fact in complete if fact != opened] + [evidence], None
         for i, receipt in enumerate(receipts):
             yield facts + [evidence] + posted[:i] + posted[i + 1:] + receipts, None
             missing = facts + [evidence] + posted + receipts[:i] + receipts[i + 1:]

@@ -1,4 +1,4 @@
-; One view of a completed or interrupted Forecast interval. The coordinator
+; One view of a completed or interrupted Forecast or Bounds interval. The coordinator
 ; supplies a complete, linear journal numbered from zero, in batch and
 ; queue order. A Verified fact requires the checked receipt for that ID.
 ; A journal position says nothing about which member of a pair ran first.
@@ -6,19 +6,27 @@
          (, (Span $v $t $i $j)))
 
 ; Each pass doubles the maximum length of a fully accounted interval.
-; The longest schedule here has 15 submissions through the recovery read.
+; Each side of a cut can have at most 16 submissions.
 (exec 12 (, (Span $v $t $i $j) (Span $v $t $j $k)) (, (Span $v $t $i $k)))
 (exec 13 (, (Span $v $t $i $j) (Span $v $t $j $k)) (, (Span $v $t $i $k)))
 (exec 14 (, (Span $v $t $i $j) (Span $v $t $j $k)) (, (Span $v $t $i $k)))
 (exec 15 (, (Span $v $t $i $j) (Span $v $t $j $k)) (, (Span $v $t $i $k)))
 
+; End describes a single interval. In a separate view, PriceFrom selects
+; a cut in a journal starting at Begin. Replay supplies OpenPlan only
+; for unsealed reads. Both sides of the cut need every verified reply.
+(exec 16 (, (End $v $t $n) (Span $v $t 0 $n)) (, (Accounted $v $t $n)))
+(exec 17 (, (PriceFrom $v $t $n $cut $p) (OpenPlan $v $t $p) (Posted $v $t 0 1 Begun $t)
+            (Posted $v $t $cut $j RowPlan $p) (Span $v $t 0 $cut) (Span $v $t $cut $n))
+         (, (Accounted $v $t $n)))
+
 ; Require both writers and check the selected lesson against first_witness.
 ; Action reports recovery. No forecast or price can establish it.
-(exec 16 (, (End $v $t $n) (Span $v $t 0 $n)
+(exec 18 (, (Accounted $v $t $n)
             (Posted $v $t $i $j Sealed $s) (Posted $v $t $j $n RowPlan $r))
          (, (Complete $v $t $s $r)))
-(exec 17 (, (Complete $v $t $s $r) (Read $v $t $r Teach $k $s)
+(exec 19 (, (Complete $v $t $s $r) (Read $v $t $r Teach $k $s)
             (Teach $v $k) (Result $v $k $by))
          (, (Action $v Recovered $t $k $by $s $r)))
-(exec 18 (, (Complete $v $t $s $r) (Read $v $t $r Covered $s) (Covered $v Yes))
+(exec 20 (, (Complete $v $t $s $r) (Read $v $t $r Covered $s) (Covered $v Yes))
          (, (Action $v Recovered $t Covered None $s $r)))
