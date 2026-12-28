@@ -66,6 +66,13 @@ answered A. Grouping puts more work at risk in one deploy. The
 [comparison](../handoffs/claude_and_iterfly_mm2_samples.md) gives
 no timing guarantee. An earlier input can still cancel the review.
 
+In the separate [Adoptions experiment](../../rholang/RECOVERY.md#which-activation-installed-each-rule),
+one read recovered the trial, report, approval and activation IDs
+for both active rules after their books had cleared. Offline two
+competing activations gave identical Inspect results whichever
+won. The new read identified the winner. Retiring Attention kept
+Open's record. Earlier grants still need separate evidence.
+
 The [Debits experiment](../../rholang/TRIALS.md#attributing-a-debit-without-a-slot)
 keeps the latest admission ID for each of the three modes beside
 the allowance. Offline a replacement could identify a missing

@@ -159,6 +159,12 @@ preserves the final state and fails the receipt count. Recovering
 the current rule and auditing the route taken to install it require
 different evidence.
 
+The separate [Adoptions experiment](../../rholang/RECOVERY.md#which-activation-installed-each-rule)
+tests Iterfly's suggestion to record the winning deploy at adoption.
+One read recovers the writers of both active rules after the trials
+have cleared. Retirement removes the entry for that rule. Counting
+all past grants and attributing a queue still need separate records.
+
 The [ordered row tests](../../rholang/EVIDENCE.md#what-a-second-read-establishes)
 also show why a version supplied only by the runner cannot establish
 currency. These trials assume synthetic shard facts. A service write

@@ -12,7 +12,7 @@ from .probe import require
 
 READERS = ("validator1", "validator2", "validator3", "observer")
 DRAFT_SCENARIOS = ("Search", "Linked", "Pruned", "Refill", "Carry", "NextTrial", "Debits", "Delivery",
-                   "Revalidate", "Samples")
+                   "Revalidate", "Samples", "Adoptions")
 TRIAL_SCENARIOS = ("Trials", "TrialTurn", "TrialCheck")
 USE_SCENARIOS = ("AtUse", "Recheck", "LastOpen")
 SCENARIOS = ("Keep", "Activate", "Race", *TRIAL_SCENARIOS, *DRAFT_SCENARIOS, *USE_SCENARIOS)
@@ -139,6 +139,9 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
             installation = last_open.install(run, keys)
         else:
             installation = at_use.install(run, keys, recheck=scenario == "Recheck")
+    elif scenario == "Adoptions":
+        from . import adoptions
+        installation = adoptions.installation(run, keys)
     elif scenario == "Samples":
         from . import samples
         installation = samples.installation(run, keys)
@@ -241,7 +244,7 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
         from . import search
         lessons = search.exercise(run, issue, expect, inspect, ledger, seed, scenario=scenario)
         # (grants, refused for lack of units, non-final slot writes)
-        schedule = "NextTrial" if scenario in ("Debits", "Delivery") else scenario
+        schedule = {"Debits": "NextTrial", "Delivery": "NextTrial", "Adoptions": "Samples"}.get(scenario, scenario)
         funding = {"Refill": (4, 2, 4), "Carry": (5, 3, 6), "NextTrial": (7, 2, 7),
                    "Revalidate": (6, 3, 6), "Samples": (7, 1, 5)}
         if schedule in funding:

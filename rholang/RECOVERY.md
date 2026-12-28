@@ -253,6 +253,56 @@ python3 -B -m rholang.instance --pending > "$(mktemp -d)/pending.rho"
 This is a one-tool fixture. A read after Note cannot recover the
 cleared writers or prove which earlier replies were refused.
 
+## Which activation installed each rule?
+
+Two identical Activate commands can leave exactly the same Inspect
+with different winning deploys. Once the trial book closes, even the
+trial writers disappear. In the separate [Adoptions experiment](adoptions.rho),
+the live cell stores one short record beside each active rule. It
+holds at most two records in this installation. The agent can read
+both lists in one peek, including during a turn.
+
+The [renderer](adoptions.py) extends [Samples](TRIALS.md#three-live-samples-in-one-deploy).
+Only an accepted adoption adds a record. It takes the proposal,
+report and approval IDs from the comparison in the cell, the epoch
+and trial evidence from the book being removed, and the winning
+activation ID from the authenticated call. The ordinary prompt,
+trial snapshots and admission checks never read the new field.
+
+Send `["Adoptions"]` as the fixture agent. Give `adoptions.recover`
+one verified receipt, its read ID and the run ID. It checks the
+ordered clauses against the installed examples and pairs each
+active rule with its record by proposal ID.
+
+```
+[proposal, epoch, trials, report, approval, activation]
+```
+
+For individual trials, `trials` is `["Trials", keep, augment, replace]`
+with the three successful slot writers. A later debit can belong to
+a different attempt. For a grouped Attention trial it is
+`["Samples", grant, writer]`. The Samples debit binds that grant to
+the one writer of all three slots. Neither format retains the fixed
+script histories or their original writers.
+
+Retiring Attention removes its record and preserves Open. Relearning
+the same clauses gets new IDs. The read names the active writers at
+one observation. It cannot count earlier grants, identify a queue,
+settle a missing verdict or authorize another attempt. A plausible
+substitution of unrelated IDs can pass the isolated reader. Replay
+checks each ID against the earlier receipts and the submission journal.
+
+```sh
+python3 -B -m rholang.adoptions > "$(mktemp -d)/adoptions.rho"
+python3 -B -m unittest -v rholang.test_adoptions
+```
+
+The offline adapter checks 140 synthetic deploys on one installation.
+Through 132 the commands after installation and the decoded replies
+match Samples. Reads 133 and 137 identify both adoptions. After
+retirement at 138, the old activation fails and read 140 names
+only Open. No external effects are dispatched.
+
 ## Remaining recovery work
 
 The next recovery boundary is the coordinator itself. A replacement

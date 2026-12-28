@@ -110,6 +110,9 @@ def trials(expect, snapshot, answer, *, linked, checked=False):
 def exercise(run, issue, expect, inspect, ledger, state, *, scenario):
     """Run on the same four-role transport as Trials, one submission at a time."""
     from . import carry, linked
+    audit = scenario == "Adoptions"
+    if audit:
+        scenario = "Samples"
     expected_pair = linked.expected
     if scenario in ("Delivery", "Revalidate", "Samples"):
         from . import delivery
@@ -168,7 +171,7 @@ def exercise(run, issue, expect, inspect, ledger, state, *, scenario):
             from . import revalidate
             book, sources, activate = revalidate.reopen(run, expect, inspect, ledger, book,
                                                         report, decide, activate)
-        adopted, _ = expect("runner", activate, "Adopted")
+        adopted, writer = expect("runner", activate, "Adopted")
         practice = [facts, active + [[*pending, "Replace"]], ["Practice", goal]]
         require(adopted["state"] == practice, "adopted a different draft")
         trial_collection.require_empty(expect, "learned trial record survived adoption")
@@ -181,6 +184,10 @@ def exercise(run, issue, expect, inspect, ledger, state, *, scenario):
         require(view["state"] == state and state[2] == [], "lost the learned rule or practice turn")
         lessons.append(dict(goal=goal, witnesses=witnesses, ticket=pending[0],
                             decision=activate[1], answer=answer))
+        if audit:
+            writers = (["Samples", *book[2][3]["Samples"]] if grouped else
+                       ["Trials", *(book[1][mode][0] for mode in learn.MODES)])
+            lessons[-1]["adoption"] = [pending[0], book[2][0], writers, decide[3], activate[1], writer]
         if grouped:
             lessons[-1]["samples"] = book[2][3]["Samples"]
         elif refill:
@@ -192,6 +199,9 @@ def exercise(run, issue, expect, inspect, ledger, state, *, scenario):
     refused(expect, state)
     require(recover_probe.disposable(view) == ["Complete", mm2.source(learn.program(state[1]))],
             "worker did not recover the installed program")
+    if audit:
+        from . import adoptions
+        adoptions.audit(run, expect, state, [lesson["adoption"] for lesson in lessons], activate)
     return lessons
 
 
