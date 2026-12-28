@@ -45,6 +45,13 @@ Attention during the 25 interruptions. Once input paused, three
 new live samples reused those histories and the usual checks led to
 adoption and local use.
 
+The [Debits experiment](../../rholang/TRIALS.md#attributing-a-debit-without-a-slot)
+keeps the latest admission ID for each of the three modes beside
+the allowance. Offline a replacement could identify a missing
+Keep result after both a grant and an Augment spend. A later
+Keep admission can displace the earlier ID. The surviving evidence
+cannot establish how many attempts ran or authorize a retry.
+
 The [p3r1meter R05 review](p3r1meter_review.md) gives a conditional
 argument for ordered local answers over any finite history of supported
 rows. The [Linked experiment](../../rholang/TRIALS.md#two-linked-attention-queries)
