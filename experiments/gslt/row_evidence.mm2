@@ -1,0 +1,10 @@
+; Run after first_witness.mm2 on the same immutable views. A verified
+; book supplies Free or Claim explicitly for each Pending key. A bare
+; Resume never authorizes work. Group names encode ordered row keys.
+(exec 11 (, (Resume $v $k) (Free $v $k)) (, (Action $v AdmitRows $k)))
+(exec 12 (, (Resume $v $k) (Claim $v $k $id $group)) (, (Action $v Await $id $group)))
+
+; A lesson cites both the command that closed the prefix and the one
+; that found the discrepancy. Order of the rows cannot tell us either ID.
+(exec 13 (, (Teach $v $k) (Closed $v $close) (Result $v $k $by)) (, (Action $v Teach $k $close $by)))
+(exec 14 (, (Covered $v Yes) (Closed $v $close)) (, (Action $v Covered $close)))

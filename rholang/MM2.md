@@ -179,6 +179,23 @@ offline transitions. An admission cannot show how much work ran,
 and an unanswered command gives no permission to repeat it.
 [Evidence and limitations](../docs/handoffs/claude_and_iterfly_mm2_admitted_rows.md).
 
+The [MM2 comparison](../experiments/gslt/row_evidence.mm2) refines
+the first discrepancy rules above. For each unfinished row the
+fixture supplies an explicit Free or Claim from one verified view.
+For a lesson it supplies the closing writer and each result writer
+separately. Run with the [same MORK build](#compare-with-mork).
+
+```sh
+python3 -B -m experiments.gslt.check_row_evidence --mork "$MORK_BIN"
+```
+
+For each of three drafts the [driver](../experiments/gslt/check_row_evidence.py)
+compares 6,561 single-row books and 81 books of pairs. Expect 19,926
+matching decisions in total and no concrete action in 20,268 controls
+with one required fact withheld. The rules assume verified inputs.
+A missing or incomplete read cannot establish Free. The comparison
+runs in an isolated MORK space and changes no installed authority.
+
 ## What the copies test
 
 For each passing program the host makes three independent copies of
