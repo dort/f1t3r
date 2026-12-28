@@ -66,6 +66,14 @@ answered A. Grouping puts more work at risk in one deploy. The
 [comparison](../handoffs/claude_and_iterfly_mm2_samples.md) gives
 no timing guarantee. An earlier input can still cancel the review.
 
+In the [132-deploy Samples run](../handoffs/claude_shard_runs_of_samples_review_by_codex.md)
+one writer completed all three live samples. Each retained its own
+pair of fixed histories. After comparison and approval the agent
+adopted Attention and answered A locally. Funding through the first
+read of all three slots cost 3,405,957 phlo against 6,283,756 in
+NextTrial. The scripts, reads and refusal controls also differed.
+The shard run was serial.
+
 In the separate [Adoptions experiment](../../rholang/RECOVERY.md#which-activation-installed-each-rule),
 one read recovered the trial, report, approval and activation IDs
 for both active rules after their books had cleared. Offline two
