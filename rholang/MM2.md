@@ -401,6 +401,12 @@ read 19 shows two attempts but only one seal. A replacement needs
 the verified journal to distinguish a missing reply from a check
 that was never submitted.
 
+If an occupied row examined during [retirement](../docs/handoffs/claude_review_of_mm2_row_checks_response.md#preserving-the-live-ticket-and-history)
+is malformed, RetireTest returns Ignored and preserves the ticket,
+slots and earlier history. This is a private fault control. A missing
+row still gives Gap. Replay also recognizes the exact earlier
+Bounds installations from `18b6f348c14649355bbe456f91593421c635a761`.
+
 ### Changing the lesson on a copy
 
 The [ranked selector](row_teaching.rho) tests a deliberate change
@@ -411,6 +417,9 @@ training keys, the table version and MostEliminated.v1. Row
 checks still use the protected table. At SealRows, a higher
 scoring gap blocks a lower scoring discrepancy. The first in
 table order wins a tie. Coverage always needs all eight results.
+Only an absent key can give Gap. An [unreadable occupied entry](../docs/handoffs/claude_review_of_mm2_row_checks_response.md#an-occupied-row-cannot-be-resumed)
+refuses the seal even below a winning witness. The runner cannot
+replace an existing entry by checking the row again.
 
 ```sh
 python3 -B -m rholang.row_teaching a

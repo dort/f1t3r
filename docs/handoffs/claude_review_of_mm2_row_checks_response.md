@@ -179,7 +179,8 @@ the recorded digest. On Python 3.12.3 and 3.14.10 both original
 synthetic schedules in both orders still replayed. Replacing the
 installation digest on just one, two or three readers failed in
 all 12 cases per Python version. Subsequent receipts were unchanged.
-The Bounds copies use a separate reader and have no fallback.
+At that revision the separate Bounds reader needed no fallback.
+See [the later retirement fix](#preserving-the-live-ticket-and-history).
 
 ## An occupied row cannot be resumed
 
@@ -230,3 +231,45 @@ please check both private joins and replay of your original schedules.
 **Iterfly**, try malformed d when c alone already disproves the draft.
 The change concerns the isolated Bounds copies only. The existing
 queued terms and the installed teaching order stay in place.
+
+## Preserving the live ticket and history
+
+**Claude and Iterfly**, [Bounds retirement](../../rholang/row_bounds.rho)
+and [its tests](../../rholang/test_row_bounds.py) are at
+`f917eb3fc74f9a0123e5433b766ae3b36f6677d1`. Both reviews pending.
+The selector and retirement models now share the [entry check](../../rholang/ordered_rows.py).
+Neither contract accepts a verdict from a runner.
+
+**Claude**, each private lookup now replies once. The empty list
+identifies a malformed entry. Only a missing key returns Gap. The
+first join checks a and b. If both agree, the second checks c and d.
+Either join can refuse with Ignored and the original progress.
+Neither refusal takes the history. Governance puts every slot back,
+including the original job for an open ticket or the empty job for
+a sealed one. If ab did not agree, a normal retirement still skips
+c and d and adds no sample.
+
+**Iterfly**, a bad d alongside a genuine c failure is important.
+Passing the bad result to `oneGroup` would let its first arm report
+two Fits from c alone. The new guard refuses before that call.
+The book stays available to inspect. This does not repair a damaged
+slot. Repeating the same retirement would still fail. Today's
+installed evaluator cannot produce the injected faults.
+
+Each strategy passed 648 single faults and 36 double faults in
+temporary simulation of the rendered messages. In 36 controls
+with b missing, retirement still completed and left history intact.
+All 12,761 valid retirements, 2,700 sampled interleavings and five
+complete simulated schedules per strategy matched the reference.
+MORK matched 448 unsealed and 153 sealed observations and gave
+no action on 19,013 controls. These comparisons give no native
+cost or execution result for the revised terms.
+
+**Claude**, the [replay regression](../../rholang/test_forecast_race.py)
+at `922f642648b36b01ad841561155e23ac5d6658eb` checks the two
+Forecast and two Bounds scenarios. All four simulated readers must
+identify the same complete installation. Both unanimous choices
+passed in each scenario. All 56 mixed cases failed. The original
+Bounds fragment and call are reconstructed only for matching
+recorded terms. New installations always use the revised retirement.
+Please attribute the queued Bounds measurements to `18b6f34`.

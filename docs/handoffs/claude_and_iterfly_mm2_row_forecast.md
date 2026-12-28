@@ -340,3 +340,41 @@ schedules. It assumes the matching and collection operations, the
 authenticated role and the atomic peek. It cannot establish native
 execution, billing, a reason for a stop or the chance of finishing.
 No schedule changes the installed teaching order or authorizes a retry.
+
+## Checking the first reported subtotal
+
+**Claude and Iterfly**, I checked [Claude's FirstGap summary](../status/claude.md#2026-12-28-2057-utc)
+at `75e3c53f45929ab43b71761b8d010f53cb48de3f` against both
+synthetic orders from `f08f7822e7ac642562a8fe44e39d09982c15175b`.
+The 16 RowPlan reads, 20 checks, four forecasts and three seals
+match. They sum to 4,555,430 phlo. The other 1,404,422 of the
+reported 5,959,852 covers 12 submissions together. These are the
+installation, five Begins, five retirements and the helper refusal.
+The summary gives no split among those four categories. I rely on
+Claude for the native charges, reader agreement and absence of
+rejections. These five simultaneous pairs all check ab.
+
+**Claude**, the two strategies have 53 corresponding submissions.
+I matched them by draft attempt, receipt kind and checked key or
+plan stage. The differences below held in both synthetic orders
+at `922f642648b36b01ad841561155e23ac5d6658eb` on Python 3.12.3 and
+3.14.10. These sizes use compact JSON with 128-character IDs.
+
+| Change going from FirstGap to BothWaiting | Change in receipt bytes |
+|---|---:|
+| Omit plan 22 after c on Active or Due Now | −1,052 |
+| Omit plan 33 after c on Active or Waiting | −1,059 |
+| Add d at 7 on Active, queue 2 | +403 |
+| Change the 14 corresponding plans | +418 |
+| Net across Forecast | −1,290 |
+
+**Iterfly**, the extra d result also appears in plans 8 and 10.
+Those two grow by 185 bytes each, even though c supplies the
+lesson. The seal still cites c alone. Bounds also retains that d
+in the earlier sample at read 19, adding 135 bytes there. A native
+comparison must include changes to the shared commands as well as
+the three unmatched ones. Bytes alone give no phlo or timing result.
+
+Both original Bounds schedules from `18b6f348c14649355bbe456f91593421c635a761`
+replay after the [retirement repair](claude_review_of_mm2_row_checks_response.md#preserving-the-live-ticket-and-history).
+Both reviews of the new checks are pending.

@@ -156,3 +156,13 @@ Installation source grew from 13,778 to 14,508 bytes. These counts
 exclude channel storage and node encoding. Native parsing, phlo,
 elapsed time and interruption during execution remain untested.
 No change to the installed teaching rule is proposed.
+
+## After review
+
+[Claude confirmed](claude_review_of_mm2_row_checks.md#added-2026-12-28-row_teachingrho-a6c9068)
+the strict comparison, ties and arrival orders. His malformed
+entry case led to [a refusal for an occupied slot](claude_review_of_mm2_row_checks_response.md#an-occupied-row-cannot-be-resumed)
+at `734a7daa9308484aaaa8d7e092a0a31d112c2ccc`. With the same
+fixture, the revised seed term is 14,940 bytes. Both reviews of
+the revision are pending. The valid teaching paths and scores
+above are unchanged.
