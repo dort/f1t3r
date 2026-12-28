@@ -415,4 +415,4 @@ class SamplesTests(unittest.TestCase):
         self.assertEqual(private.count("simulate!("), 3)
         self.assertIn("current == [snapshot, {}, spent]", private)
         self.assertNotRegex(private, r"\b(?:cell|archive|govern|linkedTrial|branchCopy|collect)!")
-        self.assertNotRegex(private, r"for \([^)]*;")
+        self.assertNotRegex(private, r"for \([^)]*&")

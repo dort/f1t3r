@@ -101,7 +101,7 @@ class RefillTests(unittest.TestCase):
         self.assertEqual(term.split("contract entry(")[1], base.split("contract entry(")[1])
         self.assertEqual(term.count("contract slotCheck("), 1)
         self.assertEqual(term.count("change!([[after, chosen, waiting], {}, [identity, identity, []]])"), 2)
-        self.assertNotRegex(term, r"RUN_ID|AUTHENTICATED_ENTRY|for \([^)]*(?:;[^)]*<- book|<- book[^)]*;)")
+        self.assertNotRegex(term, r"RUN_ID|AUTHENTICATED_ENTRY|for \([^)]*(?:&[^)]*<- book|<- book[^)]*&)")
         self.assertIn('["owner", ["Fund", ticket, base, units]]', term)
         self.assertNotIn('["Trial", ticket, mode]]', term)
         self.assertIn("book!([snapshot, next, current.nth(2)])", term)

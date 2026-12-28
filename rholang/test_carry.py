@@ -82,7 +82,7 @@ class CarryTests(unittest.TestCase):
         self.assertNotIn("archive", original)
         self.assertEqual(term.count("archive!("), 2)
         self.assertEqual(term.count("for (@saved <- archive)"), 1)
-        self.assertNotRegex(term, r"for \([^)]*(?:;[^)]*<- (?:book|archive)|<- (?:book|archive)[^)]*;)")
+        self.assertNotRegex(term, r"for \([^)]*(?:&[^)]*<- (?:book|archive)|<- (?:book|archive)[^)]*&)")
         self.assertIn('["agent", ["Scripts"]] => for (@saved <<- archive)', term)
         self.assertIn("active == prefix and delta == candidate", term)
         self.assertIn('["Hear", [[_, active, [ticket, "Attention", delta]], slots, _], []]', term)

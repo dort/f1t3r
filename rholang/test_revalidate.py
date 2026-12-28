@@ -144,6 +144,26 @@ class RevalidateTests(unittest.TestCase):
             self.reset(f, race.ROWS[::-1])
             self.assertEqual(f.archive, [])
 
+    def test_delayed_owner_keep_still_names_the_reopened_proposal(self):
+        # Keep closes the whole proposal. Only an approval to change the
+        # rules requires the current comparison. Neither can restore a grant.
+        ticket = row(self.trace, 63)["deploy"]
+        keep = ["Decide", ticket, "Keep"]
+        for read, state, scripts in ((78, 81, None), (85, 83, 84), (104, 106, 84), (104, 109, 84)):
+            with self.subTest(state=state):
+                f = self.at_book(self.trace, read, state, scripts)
+                initial = deepcopy((f.state, f.record(), f.archive))
+                self.assertEqual(f.command("runner", keep, "other")["kind"], "Ignored")
+                self.assertEqual((f.state, f.record(), f.archive), initial)
+                result = f.command("owner", keep, "close")
+                self.assertEqual(result["kind"], "Kept")
+                self.assertEqual(result["state"], [*initial[0][:2], []])
+                self.assertEqual((f.record(), f.archive), ([], []))
+                self.assertEqual(f.command("owner", keep, "again")["kind"], "Ignored")
+                for approval in (81, 109):
+                    activate = ["Activate", row(self.trace, approval)["deploy"], evidence.BUILD, race.ROWS]
+                    self.assertEqual(f.command("runner", activate, f"late-{approval}")["kind"], "Ignored")
+
     def test_stale_never_relabels_pairs_from_three_earlier_proposals(self):
         control = DeliveryFixture()
         control.run("Delivery")
