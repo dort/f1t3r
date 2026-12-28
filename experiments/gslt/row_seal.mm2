@@ -1,4 +1,10 @@
 ; Run after first_witness.mm2, one immutable, verified RowSnapshot per view.
+; Supply exactly one status per live view. check_row_seal.live_case
+; checks that premise before the join. A RetiredRows read supplies
+; Archived instead and can never request new work here.
+; compare_actions requires exactly the expected Action on EVERY live
+; view. A missing action (including a seal on a different key) or an
+; extra action is a failed comparison. Only controls expect silence.
 ; An unsealed prefix can justify requesting a seal but cannot teach yet.
 (exec 11 (, (Unsealed $v Yes) (Resume $v $k)) (, (Action $v CheckRow $k)))
 (exec 12 (, (Unsealed $v Yes) (Teach $v $k) (Result $v $k $by)) (, (Action $v SealRows)))

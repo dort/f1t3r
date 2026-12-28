@@ -3,7 +3,7 @@ import argparse
 from itertools import product
 from pathlib import Path
 
-from rholang import learn, learn_probe, row_cells, row_worker
+from rholang import learn, learn_probe, retired_rows, row_cells, row_worker
 from rholang.probe import require
 from rholang.test_search import candidates
 from .check_row_evidence import RUN, compare_actions
@@ -26,6 +26,23 @@ def outcome(state):
     raise ValueError("unexpected replacement action")
 
 
+def live_case(state, facts):
+    """Only a verified live snapshot can supply a single consistent seal status."""
+    expected = ("Sealed", *state[-1]) if state[-1] else ("Unsealed", "Yes")
+    statuses = [fact for fact in facts if fact[0] in ("Unsealed", "Sealed", "Archived")]
+    require(statuses == [expected], "missing, contradictory or unrelated seal status")
+    return facts, outcome(state)
+
+
+def archived_case(state, facts):
+    """Retire this exact book on a copy. Its prefix is still provable but never actionable."""
+    retired, _ = retired_rows.transition((state, []), "owner", ["RetireTest", "draft"], "retire", run=RUN)
+    _, receipt = retired_rows.transition(retired, "runner", ["RetiredRows", "draft"], "read", run=RUN)
+    history = retired_rows.history(receipt, "read", RUN, "draft", "retire")
+    require(history["book"] == state[3] and history["seal"] == state[4], "lost historical evidence")
+    return [*facts, ("Archived", history["retirement"], *(history["seal"] or ["Unsealed"]))], None
+
+
 def cases(drafts):
     for draft in drafts:
         start = ["Begin", "genesis", "Open", draft]
@@ -43,8 +60,9 @@ def cases(drafts):
                 facts.extend([("Agreed" if result == ["Agreed"] else "Differs", key), ("Result", key, writer)])
 
             # Facts about the rows alone never establish the state of the seal.
-            before = outcome(state)
-            yield [*facts, ("Unsealed", "Yes")], before
+            live, before = live_case(state, [*facts, ("Unsealed", "Yes")])
+            yield live, before
+            yield archived_case(state, facts)
             yield facts, None
             after, reply = row_cells.transition(state, "runner", ["SealRows", "draft"], "commit", run=RUN)
             if before[0] == "CheckRow":
@@ -52,8 +70,9 @@ def cases(drafts):
                 continue
             require(reply["kind"] == "Sealed", "lost prefix decision")
             sealed = ("Sealed", *after[-1])
-            decision = outcome(after)
-            yield [*facts, sealed], decision
+            live, decision = live_case(after, [*facts, sealed])
+            yield live, decision
+            yield archived_case(after, facts)
             if decision[0] == "Teach":
                 key = decision[1]
                 # A seal for another key cannot justify this particular lesson.
@@ -71,7 +90,8 @@ def check(mork):
     for program in drafts:
         learn_probe.check_mork(mork, program)
     counts = compare_actions(mork, "row_seal.mm2", cases(drafts))
-    counts["controls"] = counts.pop("withheld")
+    counts["archives"] = counts["CheckRow"] + counts["SealRows"] + counts["Teach"] + counts["Covered"]
+    counts["controls"] = counts.pop("withheld") - counts["archives"]
     require(len(drafts) == 36 and counts["CheckRow"] + counts["SealRows"] == len(drafts) * 2**8
             and counts["SealRows"] == counts["Teach"] + counts["Covered"]
             and counts["controls"] == len(drafts) * 2**8 + 3 * counts["Teach"] + counts["Covered"],
