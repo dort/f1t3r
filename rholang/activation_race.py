@@ -11,7 +11,7 @@ from .deploy import digest
 from .probe import require
 
 READERS = ("validator1", "validator2", "validator3", "observer")
-DRAFT_SCENARIOS = ("Search", "Linked", "Pruned", "Refill")
+DRAFT_SCENARIOS = ("Search", "Linked", "Pruned", "Refill", "Carry")
 TRIAL_SCENARIOS = ("Trials", "TrialTurn", "TrialCheck")
 USE_SCENARIOS = ("AtUse", "Recheck", "LastOpen")
 SCENARIOS = ("Keep", "Activate", "Race", *TRIAL_SCENARIOS, *DRAFT_SCENARIOS, *USE_SCENARIOS)
@@ -131,8 +131,9 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
     collecting = scenario in TRIAL_SCENARIOS
     checked = scenario == "TrialCheck"
     drafting = scenario in DRAFT_SCENARIOS
-    refill = scenario == "Refill"
-    linked = scenario in ("Linked", "Pruned", "Refill")
+    carrying = scenario == "Carry"
+    refill = scenario == "Refill" or carrying
+    linked = scenario in ("Linked", "Pruned") or refill
     if scenario in USE_SCENARIOS:
         from . import at_use
         if scenario == "LastOpen":
@@ -140,6 +141,9 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
             installation = last_open.install(run, keys)
         else:
             installation = at_use.install(run, keys, recheck=scenario == "Recheck")
+    elif carrying:
+        from . import carry
+        installation = carry.installation(run, keys)
     elif collecting or drafting:
         from . import trial_collection
         installation = trial_collection.install(run, keys, search=drafting, linked=linked,
@@ -218,14 +222,17 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
                     grants=grants, offers=dict(effects))
     if drafting:
         from . import search
-        lessons = search.exercise(run, issue, expect, inspect, ledger, seed, linked=linked, refill=refill)
+        lessons = search.exercise(run, issue, expect, inspect, ledger, seed, linked=linked,
+                                  refill=refill, carrying=carrying)
         if refill:
-            require(counts["Funded"] == 4 and counts["Unfunded"] == 2 and counts["Stored"] == 4,
+            required = (5, 3, 6) if carrying else (4, 2, 4)
+            require((counts["Funded"], counts["Unfunded"], counts["Stored"]) == required,
                     "wrong trial funding or reuse")
         grants = {k: counts[k] for k in ("Started", "Authorized", "Adopted", "Kept")}
         require(grants == dict(Started=0, Authorized=2, Adopted=2, Kept=0)
                 and counts["Complete"] == 2, "wrong search grants or completions")
-        require(effects == {"AskModel": 10, "RunTool": 3}, "unexpected search effects")
+        offers = dict(AskModel=12, RunTool=4) if carrying else dict(AskModel=10, RunTool=3)
+        require(effects == offers, "unexpected search effects")
         return dict(run=run, scenario=scenario, observations=len(seen), lessons=lessons,
                     grants=grants, offers=dict(effects))
     if collecting:

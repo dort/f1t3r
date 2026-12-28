@@ -85,5 +85,20 @@ def spend_trace(receipt, read, run, command, deploy):
     return 'Unknown'
 
 
+def repropose(receipt, read, run):
+    """Recover only the candidate. The controller must review it under a fresh proposal ID."""
+    if (receipt['run'] != run or receipt['kind'] != 'Scripts' or receipt['effect'] != ['Quiet']
+            or receipt['details'][0] != read):
+        raise ValueError('unrelated script observation')
+    saved = receipt['details'][1]
+    if not saved:
+        return ['Idle']
+    ((parent, goal, _, _),), delta, modes = saved
+    if goal != 'Open' or not parent or not delta or not modes:
+        raise ValueError('no interrupted Attention lesson')
+    return ['Propose', parent, 'Attention', delta]
+
+
 if __name__ == '__main__':
-    print(json.dumps(next_trial(*json.load(sys.stdin))))
+    job = json.load(sys.stdin)
+    print(json.dumps(repropose(**job) if isinstance(job, dict) else next_trial(*job)))

@@ -386,3 +386,72 @@ phlo. This experiment neither meters those costs nor changes live
 release policy. A Hear still cancels a review. Native execution,
 restarting the signing host, and preserving work across a change of
 inputs remain open.
+
+## Keeping fixed histories across a live turn
+
+[Carry](carry.rho) uses Refill's admission and final checks. Hear
+still ends a review. It now saves one small part of a completed
+Attention slot, the two [linked histories](linked.rho) and the IDs
+of the proposal and trial that computed them. Both scripts start at
+Zero with the same prescribed B row. They use no live counter, Past
+or service. The candidate ID is carried through the test rules but
+does not enter any effect or result of these scripts. The script,
+checker and GSLT rules are fixed for this installation.
+
+The private archive holds one Open prefix, one ordered Attention
+delta and at most three pairs indexed by mode. The prefix includes
+the parent ID, clauses and adoption mode. On Hear the controller
+takes the book and then the archive. It saves only successful slots
+present at that take. A second interruption adds missing modes and
+preserves the first writers. Every change restores both records.
+A trial only peeks at the archive and waits for its copy without
+holding either record. Its final write still checks the snapshot,
+epoch and slot. A matching program under a different parent cannot
+reuse a pair. Retirement, adoption, Keep, Stale or a different
+reviewed candidate clears the archive.
+
+A fresh agent process receives a verified Scripts read and can
+reconstruct Propose. Even that exact proposal needs a new review,
+an empty book, new grants and new live samples in all three modes.
+For a match, the copy recomputes the answer and proposed effect
+on the new live snapshot and attaches the saved pair. Its successful
+receipt adds `["Reused", originalProposal, originalWriter]`. A miss
+runs both scripts. Callers cannot supply results. A new comparison
+against independent service rows, an owner decision and a fresh
+read at activation remain necessary.
+
+Carry also binds the runner's signed command to the book epoch.
+The runner appends the epoch from the completed Trials read to
+`["Report", snapshot, body]`. A Stale activation can restore the
+same proposal and snapshot. Even after three new trials, the old
+command fails at the epoch check. The body itself may be identical.
+The controller still relies on the runner for an independent service
+read and the longer comparison. A new epoch cannot prove they ran.
+Earlier installations retain their original command format.
+
+Run the [offline controls](test_carry.py) from the repository root.
+
+```sh
+python3 -B -m rholang.carry > "$(mktemp -d)/carry.rho"
+python3 -B -m unittest -v rholang.test_carry
+```
+
+In the 112-deploy synthetic schedule, a count turn interrupts
+Attention after read 71. After the turn, Keep and Augment cite
+the original writers at 67 and 69. Their new offers use the next
+request number after two more Asks. Replace runs its two scripts.
+A report naming the old snapshot fails even with an identical
+comparison body. The adopted rule answers A locally.
+
+Other offline branches record delivery of A (the answer becomes
+empty), reverse tests in an equivalent conjunction and retire and
+re-adopt identical Open clauses. The last two cases rerun all six
+histories. A second interruption after authorization preserves all
+three pairs but invalidates the old report, decision and activation.
+
+Only the fixed work survives. If every review is interrupted before
+a decision, learning can still starve. A refill bounds settled trial
+admissions. An entire deploy that runs out of phlo can roll back its
+debit. A [missing verdict](../docs/handoffs/claude_review_of_mm2_refill_response.md)
+remains a stop. No signing host restart, native execution or external
+effect is demonstrated here.

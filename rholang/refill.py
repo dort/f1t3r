@@ -31,9 +31,11 @@ def extend(collector):
     return collector.replace(initial, "change!([[after, chosen, waiting], {}, [identity, identity, []]])")
 
 
-def bounded_trials(run, submit, snapshot, answer):
+def bounded_trials(run, submit, snapshot, answer, *, stop=False, sources=None, epoch=None):
     """Audit the full record independently. Each worker receives just its own settled read."""
     facts, _, (ticket, goal, _) = snapshot
+    if epoch is None:
+        epoch = ticket
     slots = {}
     one = ["Unit"]
     two = one * 2
@@ -51,7 +53,7 @@ def bounded_trials(run, submit, snapshot, answer):
 
     def recover(writer, units):
         reply, read = expect("runner", ["Trials"], "Trials")
-        require(reply["details"] == [read, [snapshot, slots, [ticket, writer, units]]],
+        require(reply["details"] == [read, [snapshot, slots, [epoch, writer, units]]],
                 "wrong trial balance or surviving slots")
         return trial_collection.resume(reply, read, run, funded=True)
 
@@ -59,11 +61,12 @@ def bounded_trials(run, submit, snapshot, answer):
         require(command == ["Trial", ticket, mode, writer], "worker chose the wrong trial")
         pair = expect("runner", command, kind)
         comparison = linked.expected(snapshot, mode) if goal == "Attention" else None
+        source = sources.get(mode) if sources else None
         slots[mode] = trial_collection.trial_slot(pair, ticket, mode, facts[2][1], goal, answer,
-                                                  comparison=comparison, checked=True)
+                                                  comparison=comparison, checked=True, source=source)
         return pair[1]
 
-    first = fund(ticket, two)
+    first = fund(epoch, two)
     keep = finish(recover(first, two), "Keep", first, "Stored")
     augment = finish(recover(keep, one), "Augment", keep, "Stored")
     # Force an over-budget request independently of the replacement's choice.
@@ -73,6 +76,8 @@ def bounded_trials(run, submit, snapshot, answer):
             "unrelated exhaustion receipt")
     wait = recover(augment, [])
     require(wait == ["Wait", ticket, "Replace", augment], "worker continued without resources")
+    if stop:
+        return [snapshot, slots, [epoch, augment, []]]
 
     refill = ["Fund", ticket, wait[3], one]
     wrong, _ = expect("runner", refill, "Ignored")

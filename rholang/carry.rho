@@ -1,0 +1,126 @@
+    // Only Hear can save a script pair. The lookup key includes the
+    // entire active prefix (parent ID, mode and ordered clauses) and
+    // the ordered Attention delta. Scripts and rules are installation-local.
+    contract lookupScripts(@snapshot, @saved, out) = {
+      match [snapshot, saved] {
+        [[_, active, [_, "Attention", delta]], [prefix, candidate, entries]] => {
+          if (active == prefix and delta == candidate) { out!(entries) }
+          else { out!({}) }
+        }
+        _ => out!({})
+      }
+    } |
+
+    // Add only previously missing modes. Never relabel an old computation
+    // with the writer of a later live sample, even after another Hear.
+    contract savePairs(@ticket, @modes, @slots, @saved, out) = {
+      match modes {
+        [] => out!(saved)
+        [mode ...rest] => {
+          if (slots.contains(mode) and not saved.contains(mode)) {
+            match slots.get(mode) {
+              [writer, [_, _, ["Linked", parent, program, a, b]]] => {
+                savePairs!(ticket, rest, slots,
+                  saved.set(mode, [ticket, writer, ["Linked", parent, program, a, b]]), *out)
+              }
+              _ => savePairs!(ticket, rest, slots, saved, *out)
+            }
+          } else { savePairs!(ticket, rest, slots, saved, *out) }
+        }
+      }
+    } |
+
+    contract remember(@kind, @removed, @replacement, @saved, out) = {
+      match [kind, removed, replacement] {
+        ["Hear", [[_, active, [ticket, "Attention", delta]], slots, _], []] => {
+          new previous, combined in {
+            lookupScripts!(removed.nth(0), saved, *previous) |
+            for (@entries <- previous) {
+              savePairs!(ticket, ["Keep", "Augment", "Replace"], slots, entries, *combined)
+            } |
+            for (@pairs <- combined) {
+              if (pairs == {}) { out!([]) }
+              else { out!([active, delta, pairs]) }
+            }
+          }
+        }
+        ["Reviewed", _, [snapshot, _, _]] => {
+          new matching in {
+            lookupScripts!(snapshot, saved, *matching) |
+            for (@entries <- matching) {
+              if (entries == {}) { out!([]) } else { out!(saved) }
+            }
+          }
+        }
+        // Stale, Kept, Retired, Adopted and Hear during Open discard everything.
+        _ => out!([])
+      }
+    } |
+
+    contract changeBook(@replacement, @kind, @details, ready) = {
+      if (replacement == "unchanged") { ready!(details) }
+      else {
+        for (@removed <- book) {
+          for (@saved <- archive) {
+            new updated in {
+              remember!(kind, removed, replacement, saved, *updated) |
+              for (@next <- updated) {
+                archive!(next) | book!(replacement) |
+                if (kind == "Hear") { ready!(["Cleared", removed]) }
+                else { ready!(details) }
+              }
+            }
+          }
+        }
+      }
+    } |
+
+    // The caller already spent one unit. Peek before computing. Never
+    // hold the archive or book while waiting on a copy.
+    contract tryScripts(@snapshot, @mode, out) = {
+      for (@saved <<- archive) {
+        new matching in {
+          lookupScripts!(snapshot, saved, *matching) |
+          for (@entries <- matching) {
+            if (entries.contains(mode)) {
+              match entries.get(mode) {
+                [origin, writer, pair] => {
+                  new sample in {
+                    simulate!(snapshot, mode, *sample) |
+                    for (@base <- sample) {
+                      match base {
+                        [answer, offer] => out!([answer, offer, pair], ["Reused", origin, writer])
+                        _ => out!([], [])
+                      }
+                    }
+                  }
+                }
+              }
+            } else {
+              new fresh in {
+                linkedTrial!(snapshot, mode, *fresh) |
+                for (@result <- fresh) { out!(result, []) }
+              }
+            }
+          }
+        }
+      }
+    } |
+
+    // Preserve Refill's final slot, snapshot, epoch and allowance checks.
+    // Cite the original work only on a successful write to this new book.
+    contract runTrial(@snapshot, @epoch, @ticket, @mode, @identity, out) = {
+      new computed in {
+        tryScripts!(snapshot, mode, *computed) |
+        for (@result, @source <- computed) {
+          new recorded in {
+            recordTrial!(snapshot, epoch, ticket, mode, identity, result, *recorded) |
+            for (@kind, @details <- recorded) {
+              if ((kind == "Stored" or kind == "Complete") and source != []) {
+                out!(kind, details ++ [source])
+              } else { out!(kind, details) }
+            }
+          }
+        }
+      }
+    } |

@@ -37,6 +37,11 @@ def run_copy(snapshot, mode, status):
 
 
 class LinkedFixture(SearchFixture):
+    def linked_result(self, mode):
+        parent, _, program, _ = self.state[1][0]
+        return ["Linked", parent, program + self.state[2][2],
+                run_copy(self.state, mode, "Waiting"), run_copy(self.state, mode, "Delivered")]
+
     def reply(self, request, deploy):
         if self.batch == 1:
             assert request["term"] == trial_collection.install(RUN, evidence.KEYS, search=True,
@@ -45,9 +50,7 @@ class LinkedFixture(SearchFixture):
         reply = super().reply(request, deploy)
         if reply["kind"] in ("Stored", "Complete") and self.state[2][1] == "Attention":
             _, mode, _, result = reply["details"]
-            parent, _, program, _ = self.state[1][0]
-            result.append(["Linked", parent, program + self.state[2][2],
-                           run_copy(self.state, mode, "Waiting"), run_copy(self.state, mode, "Delivered")])
+            result.append(self.linked_result(mode))
         return reply
 
 

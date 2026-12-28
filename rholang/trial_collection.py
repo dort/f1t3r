@@ -69,10 +69,14 @@ def replay_installation(term, recorded_hash):
 
 def resume(receipt, read, run, expected_ticket=None, *, funded=False):
     """Give a fresh process one settled observation and optionally the proposal to resume."""
+    return worker_request([receipt, read, run, expected_ticket, funded])
+
+
+def worker_request(job):
     with TemporaryDirectory() as directory:
         worker = Path(__file__).with_name('trial_worker.py').resolve()
         result = subprocess.run([sys.executable, '-IBS', str(worker)], env={}, cwd=directory,
-                                input=json.dumps([receipt, read, run, expected_ticket, funded]), capture_output=True,
+                                input=json.dumps(job), capture_output=True,
                                 text=True, check=True, timeout=10)
         return json.loads(result.stdout)
 
@@ -83,7 +87,8 @@ def require_empty(expect, message):
     return reply, read
 
 
-def trial_slot(pair, ticket, mode, number, goal='Open', answer=OPEN_ANSWER, *, comparison=None, checked=False):
+def trial_slot(pair, ticket, mode, number, goal='Open', answer=OPEN_ANSWER, *,
+               comparison=None, checked=False, source=None):
     """Bind the copy's proposed effect to the pre-turn counter, never a later live one."""
     reply, deploy = pair
     effect = ['Quiet'] if mode == 'Replace' else ['RunTool', number, goal]
@@ -91,7 +96,8 @@ def trial_slot(pair, ticket, mode, number, goal='Open', answer=OPEN_ANSWER, *, c
     if comparison is not None:
         result.append(comparison)
     check = [['Matched', ticket]] if checked else []
-    require(reply['details'] == [ticket, mode, deploy, *check, result], 'wrong native trial outcome')
+    origin = [source] if source is not None else []
+    require(reply['details'] == [ticket, mode, deploy, *check, result, *origin], 'wrong native trial outcome')
     return [deploy, result]
 
 

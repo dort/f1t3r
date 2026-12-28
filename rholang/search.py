@@ -107,26 +107,43 @@ def trials(expect, snapshot, answer, *, linked, checked=False):
     require(record["details"] == [read, [snapshot, slots]], "wrong trial record for learned rule")
 
 
-def exercise(run, issue, expect, inspect, ledger, state, *, linked=False, refill=False):
+def exercise(run, issue, expect, inspect, ledger, state, *, linked=False, refill=False, carrying=False):
     """Run on the same four-role transport as Trials, one submission at a time."""
     refused(expect, state, "helper")
     lessons = []
     for goal in learn.TARGETS:
         snapshot, witnesses = review(expect, state, goal)
-        facts, active, pending = snapshot
         refused(expect, snapshot)
+        sources = None
+        if carrying and goal == "Attention":
+            from . import carry
+            previous = snapshot
+            snapshot, sources = carry.interrupt(run, issue, expect, ledger, snapshot)
+        facts, active, pending = snapshot
         answer = ledger.answer(goal)
         if refill:
             from .refill import bounded_trials
-            reused = bounded_trials(run, expect, snapshot, answer)
+            reused = bounded_trials(run, expect, snapshot, answer, sources=sources)
         else:
             trials(expect, snapshot, answer, linked=linked)
         report = race.comparison(run, ledger, inspect, snapshot)
+        if carrying:
+            # bounded_trials verified the epoch in every read, including
+            # the completed book. Neither lesson resets in this schedule.
+            report = [*report, pending[0]]
+        if sources:
+            # A count changes the question number and Past, but the old
+            # snapshot would still pass every test on the report body.
+            require(evidence.matches(previous, report[2]), "invalid old comparison control")
+            stale, _ = expect("runner", ["Report", previous, report[2], previous[2][0]], "Ignored")
+            require(stale["state"] == snapshot, "accepted an earlier report")
         _, activate = race.authorize(expect, inspect, snapshot, report)
         adopted, _ = expect("runner", activate, "Adopted")
         practice = [facts, active + [[*pending, "Replace"]], ["Practice", goal]]
         require(adopted["state"] == practice, "adopted a different draft")
         trial_collection.require_empty(expect, "learned trial record survived adoption")
+        if sources:
+            carry.scripts(expect, [])
         refused(expect, practice)
         state, outcome = race.checked_turn(issue, ledger, goal, goal, practice)
         require(not outcome["invoked"] and outcome["result"] == answer, "wrong learned answer")
@@ -136,6 +153,8 @@ def exercise(run, issue, expect, inspect, ledger, state, *, linked=False, refill
                             decision=activate[1], answer=answer))
         if refill:
             lessons[-1]["reused"] = reused
+        if sources:
+            lessons[-1]["scripts"] = sources
     refused(expect, state)
     require(recover_probe.disposable(view) == ["Complete", mm2.source(learn.program(state[1]))],
             "worker did not recover the installed program")

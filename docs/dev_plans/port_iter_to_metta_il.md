@@ -21,6 +21,16 @@ only Replace after a refill. This bounds trial admissions alone. A
 new input still invalidates the review. The [design review](controller_variants_against_f1r3fly_direction_review_by_codex.md)
 separates the fixed scripts from the live evidence that needs rechecking.
 
+In the separate [Carry experiment](../../rholang/TRIALS.md#keeping-fixed-histories-across-a-live-turn),
+a count turn interrupts Attention with two completed trials. A new
+worker recovers the candidate from one read. Offline, the new review
+reused four fixed histories while recomputing every live sample.
+Delivery changed the answer. Re-adoption of the same parent clauses
+under a new ID forced all six histories to run again. Each trial
+still needs a unit. A [failed deploy](../handoffs/claude_review_of_mm2_refill_response.md)
+can roll its debit back. Repeated interruptions can still prevent a
+decision.
+
 The [p3r1meter R05 review](p3r1meter_review.md) gives a conditional
 argument for ordered local answers over any finite history of supported
 rows. The [Linked experiment](../../rholang/TRIALS.md#two-linked-attention-queries)
