@@ -38,6 +38,7 @@ class SlotRaceTests(TestCase):
             self.assertEqual(free[1], admitted[1])
             self.assertEqual(set(free[1][3]), set("abd"))
             self.assertEqual(free[2], ["Free"])
+            self.assertEqual(admitted[2], ["Claim", row(trace, 8)["deploy"]])
             for index, (claim, completion, last) in enumerate(((8, 12, 17), (22, 26, 30), (34, 37, 43))):
                 _, core, status = receipt(trace, last)["details"]
                 self.assertEqual(status, ["Claim", row(trace, claim)["deploy"]])
@@ -47,6 +48,21 @@ class SlotRaceTests(TestCase):
             self.assertEqual((c["outcome"], c["witness"]), ("c", row(trace, 12)["deploy"]))
             self.assertEqual((d["outcome"], d["witness"]), ("d", row(trace, 22, 2)["deploy"]))
             self.assertEqual(covered["outcome"], "Covered")
+            # d survives the outstanding admission of c, the gap, the c
+            # completion and the separate seal without changing writers.
+            entry = receipt(trace, 22, 2)["details"][2]
+            self.assertEqual(entry[0], d["witness"])
+            for batch in (24, 28, 30):
+                _, core, status = receipt(trace, batch)["details"]
+                self.assertEqual(status, ["Claim", row(trace, 22)["deploy"]])
+                self.assertEqual(core[3]["d"], entry)
+                self.assertEqual(core[4], [] if batch < 30 else ["Teach", "d", row(trace, 29)["deploy"]])
+            self.assertEqual(receipt(trace, 29)["details"][2], entry)
+            # At 37 c finishes under an earlier claim while d runs directly.
+            before, after = [receipt(trace, n)["details"][1] for n in (41, 43)]
+            self.assertEqual(before[:4], after[:4])
+            self.assertEqual((before[4], after[4]), ([], ["Covered", row(trace, 42)["deploy"]]))
+            self.assertEqual([after[3][key][0] for key in "cd"], [row(trace, 37, q)["deploy"] for q in (1, 2)])
 
     def test_a_missing_verdict_stops_the_coordinator_even_with_one_known_writer(self):
         for stop in (22, 37):
