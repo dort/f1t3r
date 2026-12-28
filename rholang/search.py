@@ -109,7 +109,12 @@ def trials(expect, snapshot, answer, *, linked, checked=False):
 
 def exercise(run, issue, expect, inspect, ledger, state, *, scenario):
     """Run on the same four-role transport as Trials, one submission at a time."""
-    tracked = scenario == "Debits"
+    from . import linked
+    expected_pair = linked.expected
+    if scenario == "Delivery":
+        from . import delivery
+        expected_pair = delivery.expected
+    tracked = scenario in ("Debits", "Delivery")
     suggested = scenario == "NextTrial" or tracked
     carrying = scenario == "Carry" or suggested
     refill = scenario == "Refill" or carrying
@@ -123,7 +128,8 @@ def exercise(run, issue, expect, inspect, ledger, state, *, scenario):
             from . import carry, next_trial
             previous = snapshot
             if suggested:
-                snapshot, sources = next_trial.interrupt(run, issue, expect, ledger, snapshot, tracked=tracked)
+                snapshot, sources = next_trial.interrupt(run, issue, expect, ledger, snapshot,
+                                                         tracked=tracked, expected_pair=expected_pair)
             else:
                 snapshot, sources = carry.interrupt(run, issue, expect, ledger, snapshot)
         facts, active, pending = snapshot
@@ -131,7 +137,7 @@ def exercise(run, issue, expect, inspect, ledger, state, *, scenario):
         if refill:
             from .refill import bounded_trials
             reused = bounded_trials(run, expect, snapshot, answer, sources=sources,
-                                    suggested=suggested, tracked=tracked)
+                                    suggested=suggested, tracked=tracked, expected_pair=expected_pair)
         else:
             trials(expect, snapshot, answer, linked=scenario in ("Linked", "Pruned"))
         report = race.comparison(run, ledger, inspect, snapshot)

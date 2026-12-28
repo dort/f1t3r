@@ -70,7 +70,7 @@ def read_book(run, expect, book, *, saved_modes=None):
 
 
 def bounded_trials(run, submit, snapshot, answer, *, stop=False, sources=None, epoch=None,
-                   suggested=False, tracked=False):
+                   suggested=False, tracked=False, expected_pair=linked.expected):
     """Audit the full record independently. Each worker receives just its own settled read."""
     facts, _, (ticket, goal, _) = snapshot
     if epoch is None:
@@ -88,7 +88,7 @@ def bounded_trials(run, submit, snapshot, answer, *, stop=False, sources=None, e
     def finish(command, mode, writer, kind):
         require(command == ["Trial", ticket, mode, writer], "worker chose the wrong trial")
         pair = expect("runner", command, kind)
-        comparison = linked.expected(snapshot, mode) if goal == "Attention" else None
+        comparison = expected_pair(snapshot, mode) if goal == "Attention" else None
         source = sources.get(mode) if sources else None
         slots[mode] = trial_collection.trial_slot(pair, ticket, mode, facts[2][1], goal, answer,
                                                   comparison=comparison, checked=True, source=source)

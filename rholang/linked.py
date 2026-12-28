@@ -31,10 +31,10 @@ def extend(collector):
     return collector
 
 
-def branch(mode, status):
+def branch(mode, status, *, initial=("Waiting", "Later")):
     """Derive the expected history with the original tool path, including both Results."""
     ledger = learn_probe.Ledger()
-    first = ledger.update("B", "Waiting", "Later")
+    first = ledger.update("B", *initial)
     facts = gslt.initial()
     facts[3] = ["Past", ["Add", ["Did", "ledger", first], ["Nil"]]]
 
@@ -59,11 +59,11 @@ def branch(mode, status):
     return ["Passed", trace, facts]
 
 
-def expected(snapshot, mode):
+def expected(snapshot, mode, *, before_delivery=("Waiting", "Later")):
     _, active, (_, goal, delta) = snapshot
     require(goal == "Attention" and len(active) == 1 and active[0][1] == "Open", "wrong linked lesson")
     return ["Linked", active[0][0], learn.program(active) + delta,
-            branch(mode, "Waiting"), branch(mode, "Delivered")]
+            branch(mode, "Waiting"), branch(mode, "Delivered", initial=before_delivery)]
 
 
 if __name__ == "__main__":

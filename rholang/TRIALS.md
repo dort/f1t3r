@@ -578,3 +578,40 @@ Only the controls exercise debits without results.
 python3 -B -m rholang.debits > "$(mktemp -d)/debits.rho"
 python3 -B -m unittest -v rholang.test_debits
 ```
+
+## Does delivery remove a promise that needed attention?
+
+Both earlier scripts start with B waiting until later. Neither ever
+sees a matching row followed by a nonmatch. The [review controls](../failure_tests/iterfly_queue/search_a2.py)
+found two faults that pass both scripts. Removing the parent's Active
+clause has no effect on either history. A scan that searches older
+rows until one matches also gives the expected answers.
+
+The [Delivery installation](delivery.py) changes only the [private
+scripts](delivery.rho) in Debits. Each copy still answers two questions
+per history, separated by one ledger update. The first history stays
+the same. The second now starts with an active promise due immediately.
+
+| First row | First Attention | Update | Second Attention |
+|---|---|---|---|
+| Waiting, Later | Empty | Waiting, Now | B |
+| Active, Now | B | Delivered, Now | Empty |
+
+In Augment, a correct helper response can hide a bad prediction in the
+final memory. The copy checks the prediction at Act as well as the
+response at Note. In Replace the wrong answer enters the copy's memory
+immediately. Keep still uses the helper. These trials issue no real
+calls. They exercise the program inside the copies, independently of
+the example checks at proposal time and the live sample.
+
+The 138-deploy synthetic schedule keeps the two histories from each
+of the three interrupted reviews. All three new live samples cite
+those original writers. Replay checks the installed term and full
+histories. A worker checking only the slot shape can miss an earlier
+version of the script. The original Debits schedule remains available
+to test delivery of a promise that was due later.
+
+```sh
+python3 -B -m rholang.delivery > "$(mktemp -d)/delivery.rho"
+python3 -B -m unittest -v rholang.test_delivery
+```

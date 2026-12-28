@@ -1,0 +1,20 @@
+    // Test both directions. Bringing the deadline forward adds B.
+    // Delivering a currently active promise removes B even though
+    // the older matching row is still in the copy's Past.
+    contract branchCopy(@rules, @mode, @status, out) = {
+      new fixture in {
+        if (status == "Waiting") {
+          fixture!(["Row", "B", "Waiting", "Later"], ["Ids", []], ["Ids", ["B"]])
+        } else {
+          fixture!(["Row", "B", "Active", "Now"], ["Ids", ["B"]], ["Ids", []])
+        } |
+        for (@initial, @first, @second <- fixture) {
+          walkCopy!(rules, mode,
+            ["State", ["Turn", ["Rest"]], ["At", ["Zero"]],
+             ["Past", ["Add", ["Did", "ledger", initial], ["Nil"]]], ["Ready"]],
+            [["Hear"], ["Ask"], ["Call", "Attention", first],
+             ["Ask"], ["Call", "ledger", ["Row", "B", status, "Now"]],
+             ["Ask"], ["Call", "Attention", second], ["Ask"], ["Pause"]], [], *out)
+        }
+      }
+    } |

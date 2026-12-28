@@ -20,7 +20,7 @@ def installation(run, keys):
     return term
 
 
-def interrupt(run, issue, expect, ledger, snapshot, *, tracked=False):
+def interrupt(run, issue, expect, ledger, snapshot, *, tracked=False, expected_pair=linked.expected):
     """Compare both reads on the same book. Only the suggested job goes first."""
     private = refill.private_receipts(run, expect)
     wrong, _ = private("agent", ["NextTrial"], "Ignored")
@@ -38,7 +38,7 @@ def interrupt(run, issue, expect, ledger, snapshot, *, tracked=False):
         stored = private("runner", command, "Stored")
         slot = trial_collection.trial_slot(stored, ticket, mode, snapshot[0][2][1],
                                           "Attention", ledger.answer("Attention"),
-                                          comparison=linked.expected(snapshot, mode), checked=True)
+                                          comparison=expected_pair(snapshot, mode), checked=True)
         writer = slot[0]
         # A delayed control targets a filled Keep in round one. Later
         # Keep is vacant, but its command still names the displaced grant.

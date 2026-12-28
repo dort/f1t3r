@@ -8,12 +8,14 @@ from . import activation_race as race, activation_replay, evidence, gslt, learn,
 from .test_search import RUN, URI, SearchFixture, draft_work, receipt
 
 
-def run_copy(snapshot, mode, status):
+def run_copy(snapshot, mode, status, *, active_delivery=False):
     """Execute the actual candidate with the MM2 reference, separate from the host's oracle."""
     _, active, proposal = snapshot
     rules = active if mode == "Keep" else active + [[*proposal, mode]]
     facts = gslt.initial()
-    facts[3] = ["Past", ["Add", ["Did", "ledger", ["Row", "B", "Waiting", "Later"]], ["Nil"]]]
+    due = active_delivery and status == "Delivered"
+    first = ["Row", "B", "Active", "Now"] if due else ["Row", "B", "Waiting", "Later"]
+    facts[3] = ["Past", ["Add", ["Did", "ledger", first], ["Nil"]]]
     state = [facts, rules, []]
 
     def issue(actor, signal):
@@ -24,7 +26,7 @@ def run_copy(snapshot, mode, status):
 
     issue("agent", ["Event", "linked"])
     trace = []
-    for tool, result in (("Attention", ["Ids", []]), ("ledger", ["Row", "B", status, "Now"]),
+    for tool, result in (("Attention", ["Ids", ["B"] if due else []]), ("ledger", ["Row", "B", status, "Now"]),
                          ("Attention", ["Ids", ["B"] if status == "Waiting" else []])):
         n = issue("agent", ["Step"])[0][1]
         effect, extra = issue("helper", ["Answer", n, ["Wants", tool]])
@@ -37,10 +39,13 @@ def run_copy(snapshot, mode, status):
 
 
 class LinkedFixture(SearchFixture):
+    active_delivery = False
+
     def linked_result(self, mode):
         parent, _, program, _ = self.state[1][0]
         return ["Linked", parent, program + self.state[2][2],
-                run_copy(self.state, mode, "Waiting"), run_copy(self.state, mode, "Delivered")]
+                run_copy(self.state, mode, "Waiting"),
+                run_copy(self.state, mode, "Delivered", active_delivery=self.active_delivery)]
 
     def reply(self, request, deploy):
         if self.batch == 1:
