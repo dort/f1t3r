@@ -230,6 +230,12 @@ give the 37 submissions for each layout. A separate [admission test](row_recover
 keeps missing completion verdicts unresolved when the later read
 arrives first. Neither test changes the running serial checker.
 
+In the [two shard runs](../docs/handoffs/claude_shard_runs_of_row_cells_review_by_codex.md)
+the shared book required a retry in all seven pairs. The eight
+cells required none. With cells the 16 checks cost 26,637 phlo
+less in total, but seven reads and three successful seals together
+cost 412,605 more. These counts include the settled entries only.
+
 ### Recovering a lost seal reply
 
 The [interruption test](test_seal_recovery.py) withholds SealRows
@@ -295,6 +301,40 @@ The [MM2 check](../experiments/gslt/row_strategy.mm2) compares
 advice before the coordinator consults its journal. Expect 112
 pair suggestions in 18,432 live views. See the [results and limits](../docs/handoffs/claude_and_iterfly_mm2_row_strategy.md)
 for the additional work and the case where a seal overtakes d.
+
+### Recovering an admission from one row cell
+
+On an isolated RowCells copy, only c needs two submissions.
+`["AdmitRow", ticket, "c"]` records its own deploy ID in c's slot.
+`["FinishRow", ticket, "c", admission]` runs the installed private
+check. After the result arrives, the [contract](slot_admission.rho)
+takes the slot and checks the job and the entire earlier map again.
+A duplicate can run the calculation but only one result can enter
+the book. Direct CheckRow for c is refused on this installation.
+
+`["SlotSnapshot"]` peeks at the metadata and all eight slots at
+once. The [replacement](row_worker.py) receives one verified read
+without a submission journal. It reports c as Free, Admitted with
+the admission ID, or Completed with both writers. Separately it
+reports a gap, a prefix ready to seal, a sealed lesson or coverage.
+None of these observations issues a command. An admission may
+still be pending when the slot looks free.
+
+Render the copy, replay the unsigned scenario and compare the
+observations with [MM2](../experiments/gslt/slot_admission.mm2).
+
+```sh
+python3 -B -m rholang.slot_admission
+python3 -B -m unittest -v rholang.test_slot_admission rholang.test_slot_race
+MORK_BIN="$MORK_BIN" python3 -B -m unittest -v experiments.gslt.test_slot_admission
+python3 -B -m experiments.gslt.check_slot_admission --mork "$MORK_BIN"
+```
+
+Expect 50 synthetic deploys in 43 batches, lessons c and d and
+complete coverage. MORK should match 6,304 free, 6,304 admitted
+and 6,457 completed observations. All 63,652 omission controls
+should be silent. The [schedule and limits](../docs/handoffs/claude_and_iterfly_mm2_slot_admission.md)
+distinguish a lost reply from a lost private result.
 
 ## What the copies test
 

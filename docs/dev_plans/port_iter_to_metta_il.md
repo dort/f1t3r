@@ -47,7 +47,12 @@ the same checks use one shared book or eight private cells. A
 separate command seals the first discrepancy or complete coverage.
 Offline, the two layouts returned the same lesson and next draft
 in either queue order. The separate cells copy the draft while
-open. Native settlement and charges remain unmeasured. In the
+open. In [one shard run of each layout](../handoffs/claude_shard_runs_of_row_cells_review_by_codex.md),
+the shared book required one retry in each of seven pairs.
+All seven pairs settled without a retry with separate cells.
+Both runs preserved the same lessons. The 37 settled entries
+totaled 3,101,328 phlo with the book and 3,779,600 with cells.
+These results give no general latency advantage. In the
 [admission audit](../handoffs/claude_and_iterfly_mm2_admitted_rows.md#the-earlier-read-arrives-last),
 a delayed old read could not undo a fresh lesson. Both private
 copies could run while only one wrote c. The fresh read could
@@ -69,6 +74,14 @@ spent one extra check on the other four. Both orders preserved the
 serial lessons. A replacement needed the submission journal to tell
 whether the missing c was already in flight. These are offline counts.
 The time and cost of the strategies on the shard remain open.
+
+The [SlotAdmission experiment](../handoffs/claude_and_iterfly_mm2_slot_admission.md)
+keeps c's admission in its own cell. In the offline comparison
+the same abd book showed a free c, then an admitted c. After
+completion the reader could name both c writers. It still could
+not rule out a pending submission or grant a retry. In two separate
+pairs d could finish alongside either c's admission or its completion.
+MORK matched 19,065 observations. Native settlement remains open.
 
 **Continuing under a bound, 2026-12-28 UTC.** The
 [owner's correction](controller_variants_against_f1r3fly_direction.md#revised-on-the-owners-correction-2026-12-28-0129-utc)
@@ -888,7 +901,11 @@ decide which copy acts.**
    both reads led to the same Continue. In either simulated order
    one Note returned A and D and one command was Ignored. Page zero
    named the winner. Losing either verdict stopped the comparison.
-   Native completion of this longer sequence remains unverified.
+   In the [19-deploy PendingCall run](../handoffs/claude_shard_runs_of_pending_call_review_by_codex.md),
+   queue 2 completed question 210. Queue 1 was Ignored on retry.
+   Both results reached question 211. The two reads recovering the
+   same command cost 120,119 phlo for PendingCall and 359,125 for
+   LastBatch. Only LastBatch identified the writer after completion.
    Dispatch stayed off. Actual delivery and outage checks with this
    proposed tool remain open.
 5. Add memory, the remaining tools and the idle loop. Exercise creation,

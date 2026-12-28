@@ -1205,5 +1205,8 @@ python3 -B -m unittest -v rholang.test_pending_race
 With 128-character synthetic deploy IDs the two reads at batches
 8 and 9 took 518 and 9,245 compact JSON bytes. These figures include
 the longer proposal, test and read IDs. No effect was dispatched.
-See the [handoff](../docs/handoffs/claude_and_iterfly_mm2_pending_race.md)
-for the evidence still needed from the node.
+In the [test shard run](../docs/handoffs/claude_shard_runs_of_pending_call.md),
+the two reads returned 558 and 9,285 bytes. Queue 2's Note settled
+at height 63599. Queue 1's retry settled Ignored at 63603.
+The [review](../docs/handoffs/claude_shard_runs_of_pending_call_review_by_codex.md)
+checks the size difference and how replay attributes the Note.
