@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from . import activation_race, activation_replay, evidence, gslt, row_bounds, row_cells, row_forecast
+from . import activation_race, activation_replay, evidence, gslt, one_pass, row_bounds, row_cells, row_forecast
 from .test_activation_race import RUN, URI
 from .test_row_bounds import ORIGINAL_BOUNDS
 from .test_row_forecast import ORIGINAL_FORECAST
@@ -17,19 +17,22 @@ from .test_trial_collection import TrialFixture
 class ForecastFixture(TrialFixture):
     def __init__(self, scenario, reverse=False):
         super().__init__(reverse=reverse)
-        self.bounds = scenario in activation_race.BOUNDS_SCENARIOS
-        self.strategy = (activation_race.BOUNDS_SCENARIOS if self.bounds else activation_race.FORECAST_SCENARIOS)[scenario]
+        self.one_pass = scenario in activation_race.ONE_PASS_SCENARIOS
+        self.bounds = scenario in activation_race.BOUNDS_SCENARIOS or self.one_pass
+        self.strategy = activation_race.PLAN_SCENARIOS[scenario]
         self.state = [], []
 
     def reply(self, request, deploy):
         if self.batch == 1:
             assert request["term"] == row_cells.install(RUN, evidence.KEYS, "RowCells",
                                                         strategy=self.strategy, forecast=not self.bounds,
-                                                        bounds=self.bounds)
+                                                        bounds=self.bounds, one_pass=self.one_pass)
             return dict(run=RUN, kind="Installed", uri=URI, version=1)
         (run, signal), _ = json.JSONDecoder().raw_decode(request["term"].split("entry!(", 1)[1])
         assert run == RUN and request["term"] == gslt.Call(signal).term(run, URI)
         model = row_bounds if self.bounds else row_forecast
+        if self.one_pass:
+            model = one_pass
         self.state, result = model.transition(self.state, request["role"], signal, deploy,
                                               run=run, strategy=self.strategy)
         return result

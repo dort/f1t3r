@@ -1,10 +1,11 @@
-"""Compare the two RowPlan strategies with MM2 on all subsets of all bounded Open drafts."""
+"""Compare both RowPlan readers and both strategies with MM2 on every bounded Open draft."""
 import argparse
 from itertools import product
 from pathlib import Path
 
-from rholang import learn_probe, row_cells, row_strategy, row_worker
+from rholang import learn_probe, one_pass, row_cells, row_strategy, row_worker
 from rholang.probe import require
+from rholang.protocol import check_receipt
 from rholang.test_search import candidates
 from .check_row_evidence import RUN, compare_actions
 from .check_row_seal import snapshot
@@ -12,7 +13,12 @@ from .check_row_seal import snapshot
 
 def advice(state, strategy):
     _, reply = row_strategy.transition(state, "runner", ["RowPlan", "draft"], "read", run=RUN, strategy=strategy)
-    step = row_worker.resume(reply, "read", row_cells.scope(RUN), "draft", strategy)
+    # MM2 compares the advice. Check the entire book too, including all
+    # writers after the first gap or failure, before reducing to an action.
+    _, collected = one_pass.transition((state, []), "runner", ["RowPlan", "draft"], "read",
+                                       run=RUN, strategy=strategy)
+    check_receipt(collected, reply)
+    step = row_worker.resume(collected, "read", row_cells.scope(RUN), "draft", strategy)
     match step:
         case ["Suggest", "draft", [key]]:
             return "Single", key

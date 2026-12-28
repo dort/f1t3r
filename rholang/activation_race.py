@@ -19,7 +19,9 @@ TRIAL_SCENARIOS = ("Trials", "TrialTurn", "TrialCheck")
 USE_SCENARIOS = ("AtUse", "Recheck", "LastOpen")
 FORECAST_SCENARIOS = {"Forecast" + strategy: strategy for strategy in STRATEGIES}
 BOUNDS_SCENARIOS = {"Bounds" + strategy: strategy for strategy in STRATEGIES}
-ROW_SCENARIOS = (*ROW_LAYOUTS, "SlotAdmission", *FORECAST_SCENARIOS, *BOUNDS_SCENARIOS)
+ONE_PASS_SCENARIOS = {"OnePass" + strategy: strategy for strategy in STRATEGIES}
+PLAN_SCENARIOS = {**FORECAST_SCENARIOS, **BOUNDS_SCENARIOS, **ONE_PASS_SCENARIOS}
+ROW_SCENARIOS = (*ROW_LAYOUTS, "SlotAdmission", *PLAN_SCENARIOS)
 SCENARIOS = ("Keep", "Activate", "Race", "PendingCall", *TRIAL_SCENARIOS, *DRAFT_SCENARIOS,
              *USE_SCENARIOS, *ROW_SCENARIOS)
 OPEN = [["Open", [["Status", "Active"]]], ["Open", [["Status", "Waiting"]]]]
@@ -146,15 +148,16 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
     if scenario in ROW_SCENARIOS:
         from . import row_cells, row_race
         split_c = scenario == "SlotAdmission"
-        bounds = scenario in BOUNDS_SCENARIOS
-        strategy = BOUNDS_SCENARIOS.get(scenario) or FORECAST_SCENARIOS.get(scenario)
+        one_pass = scenario in ONE_PASS_SCENARIOS
+        bounds = scenario in BOUNDS_SCENARIOS or one_pass
+        strategy = PLAN_SCENARIOS.get(scenario)
         layout = scenario if scenario in ROW_LAYOUTS else "RowCells"
         installation = row_cells.install(run, keys, layout, split_c=split_c, strategy=strategy,
-                                         forecast=scenario in FORECAST_SCENARIOS, bounds=bounds)
+                                         forecast=scenario in FORECAST_SCENARIOS, bounds=bounds, one_pass=one_pass)
         if scenario in FORECAST_SCENARIOS and replay_installation_hash is not None:
             from . import row_forecast
             installation = row_forecast.replay_installation(installation, replay_installation_hash)
-        if bounds and replay_installation_hash is not None:
+        if scenario in BOUNDS_SCENARIOS and replay_installation_hash is not None:
             from . import row_bounds
             installation = row_bounds.replay_installation(installation, replay_installation_hash)
     elif scenario == "PendingCall":

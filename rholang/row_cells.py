@@ -30,7 +30,7 @@ def _route(run, signal, call):
 
 
 def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False, forecast=False, bounds=False,
-            training=None, cost=False, remaining=False):
+            training=None, cost=False, remaining=False, one_pass=False):
     require(scenario in SCENARIOS and ORDER == list("abcdefgh"), "unexpected row layout")
     if strategy is not None:
         require(strategy in STRATEGIES and scenario == "RowCells" and not retain, "unexpected strategy copy")
@@ -40,6 +40,8 @@ def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False, 
         require(forecast or remaining, "cost requires a forecast or live estimate")
     if bounds:
         require(strategy is not None and not forecast, "bounds require a separate strategy copy")
+    if one_pass:
+        require(bounds, "one-pass plans require a Bounds copy")
     if remaining:
         require(strategy is not None and not forecast and not bounds, "remaining work requires a separate strategy copy")
     if split_c:
@@ -85,7 +87,8 @@ def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False, 
         body += Path(__file__).with_name("retired_rows.rho").read_text()
         retire = 'rememberRows!(identity, progress, parts, *out)'
     if strategy is not None:
-        body += Path(__file__).with_name("row_strategy.rho").read_text().replace("ROW_STRATEGY", strategy)
+        plan_source = "one_pass.rho" if one_pass else "row_strategy.rho"
+        body += Path(__file__).with_name(plan_source).read_text().replace("ROW_STRATEGY", strategy)
     if forecast:
         body += Path(__file__).with_name("row_forecast.rho").read_text()
         retire = 'sampleSeal!(ticket, progress.nth(3), identity, *out)'
@@ -126,6 +129,8 @@ def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False, 
         names += ", previous, rememberRows, readRetired"
     if strategy is not None:
         names += ", rowPlan"
+    if one_pass:
+        names += ", planParts"
     if forecast:
         names += ", samples, sampleSeal, scoreHistory, rowForecast"
         if cost:

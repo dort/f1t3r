@@ -1,0 +1,68 @@
+  // Collect every writer. Only the first gap or witness ends the scan
+  // for advice. Later entries still have to be readable and returned.
+  contract planParts(@keys, @parts, @book, @prefix, out) = {
+    match [keys, parts] {
+      [[], []] => out!([book, prefix])
+      [[key ...tail], [part ...rest]] => {
+        if (part == {}) {
+          if (prefix == ["Scan"]) { planParts!(tail, rest, book, ["Gap", key], *out) }
+          else { planParts!(tail, rest, book, prefix, *out) }
+        } else {
+          if (part.contains(key)) {
+            match part.get(key) {
+              ["", _] => out!([])
+              [String, ["Agreed"]] => planParts!(tail, rest, book.set(key, part.get(key)), prefix, *out)
+              [String, ["Witness", row, String, String, String, String]] => {
+                if (row == key) {
+                  if (prefix == ["Scan"]) {
+                    planParts!(tail, rest, book.set(key, part.get(key)), ["Decided"], *out)
+                  } else { planParts!(tail, rest, book.set(key, part.get(key)), prefix, *out) }
+                } else { out!([]) }
+              }
+              _ => out!([])
+            }
+          } else { out!([]) }
+        }
+      }
+      _ => out!([])
+    }
+  } |
+
+  // The joined peek is the only observation. Wait for the complete
+  // book before deciding whether d can accompany a gap at c.
+  contract rowPlan(@actor, @ref, @identity, out) = {
+    if (actor == "runner") {
+      for (_, _, @progress <<- cell & PEEK_PARTS) {
+        match progress {
+          [ticket, scope, program, seal] => {
+            if (ref == ticket) {
+              new result in {
+                planParts!(ROW_ORDER, BOOK_PARTS, {}, ["Scan"], *result) |
+                for (@answer <- result) {
+                  match answer {
+                    [book, prefix] => {
+                      new suggested in {
+                        match [seal, prefix] {
+                          [[], ["Gap", key]] => {
+                            if ("ROW_STRATEGY" == "BothWaiting" and key == "c" and not book.contains("d")) {
+                              suggested!(["c", "d"])
+                            } else { suggested!([key]) }
+                          }
+                          _ => suggested!([])
+                        } |
+                        for (@keys <- suggested) {
+                          out!("RowPlan", [identity, "ROW_STRATEGY", [ticket, scope, program, book, seal], keys])
+                        }
+                      }
+                    }
+                    _ => out!("Ignored", [])
+                  }
+                }
+              }
+            } else { out!("Ignored", []) }
+          }
+          _ => out!("Ignored", [])
+        }
+      }
+    } else { out!("Ignored", []) }
+  } |
