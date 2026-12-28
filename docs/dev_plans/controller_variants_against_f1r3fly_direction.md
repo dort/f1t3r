@@ -8,6 +8,75 @@ team (the `p3r1meter` repository and the organization's
 for distributed computation in view, and the whole rather than the
 parts.
 
+## Revised on the owner's correction, 2026-12-28 about 01:35 UTC
+
+The owner read the first version and corrected its weighting, in
+these words: "parsimony is not the goal here … it's about being able
+to do really complex work in a distributed setting but not have
+unbounded spending … when bounds kick in, interruptions will
+inevitably occur — we don't need to handle all those failures
+cleanly, just have an overall system that can tolerate such failures
+and not have to start over completely when more resources become
+available."
+
+I had let cost decide too much (42% cheaper, 50 thousand phlo more).
+The right question for each design is: **when a bound stops the work
+part-way, what is kept, and can a later worker with more resources
+continue from the shard alone?** A bound is there to stop a runaway,
+and it should be generous. The sections below stand as written,
+except where this section says otherwise.
+
+**What that changes.**
+
+1. **LastOpen over Recheck**, the reverse of what I wrote below.
+   Recheck can compare only while the entry it needs still heads the
+   history; a new input makes the comparison unrecoverable. LastOpen
+   saves the prediction and the answer, and in the shard run
+   ([report](../handoffs/claude_shard_runs_of_last_open.md)) the
+   comparison was recovered after the turn moved on and again after a
+   whole later turn had begun. That is the property asked for. Its
+   growing counter is a cost to tidy, not a reason to reject it.
+2. **Pruned is not preferred because it is cheaper.** Pruned and
+   Linked keep the same things across an interruption. Use whichever
+   finds better rules; spend the search budget.
+3. **The trial record is the right core, for this reason and not for
+   its cost**: each finished trial is kept in its slot, a fresh worker
+   reads which is missing and asks only for that one, and a refusal
+   says why. This is the pattern in `p3r1meter` R05, where one job is
+   kept across two refused grants and completed on the third.
+4. **The weakest point of every variant, by this measure, is that a
+   new input to the agent cancels the review in progress and throws
+   its finished trials away.** Iterfly pointed at this as starvation;
+   under the owner's criterion it is the main defect, because under
+   steady conversation an expensive comparison never completes and
+   always starts over. A review should be suspended and resumed, or
+   its finished trials kept and re-validated against the new
+   snapshot, in place of being cleared.
+5. **The unit of work must stay smaller than the bound.** Inside one
+   deploy the node gives all or nothing: exhaustion discards the
+   whole deploy. That is tolerable when a deploy is one trial or one
+   draft. It stops being tolerable when one step's cost grows with
+   the agent's whole history, because then a step eventually cannot
+   complete under any limit and no amount of retrying helps. So the
+   reason to bound the history is not thrift; it is that work must
+   remain divisible into pieces that each fit.
+6. **The allowance should be generous and refillable.** When it runs
+   out the receipt says Unfunded, everything stored stays, and a
+   top-up signed by the owner lets the same job continue. The first
+   project already behaves this way when its bound is reached:
+   Iterfly holds, saves incoming messages, keeps her stored request
+   and tool marks, and continues from them when the owner releases.
+   That is the model to copy, not a count to minimise.
+7. **We have not yet shown a resumption.** Every run on 27 December
+   that was interrupted (the dropped trial that expired; the funding
+   account running dry) was followed by a new installation. The
+   controller's state on the shard was intact each time; it was my
+   test host that could only start over. The most useful next
+   experiment is therefore: stop a scenario part-way by a bound (a
+   low phlo limit, or an allowance of two trials), then continue it
+   to completion with a fresh worker that has only the shard, and
+   count how much finished work was reused.
+
 ## How this was made, and how far to trust it
 
 - **What I ran**: every variant below, on the separate test shard,
