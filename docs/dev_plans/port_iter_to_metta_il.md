@@ -140,6 +140,14 @@ only the live book still lacks those counts. Actual charges
 exceeded the estimate for the longest path at 15 starts. A
 budget or a retry cannot be inferred from these prices.
 
+At the last gap the [three plan reads](../handoffs/claude_review_of_mm2_row_checks_response.md#price-of-the-last-check-on-a-full-open-pass)
+accounted for over 93% of the shortfall on each Bounds copy.
+In the [one-pass experiment](../../rholang/MM2.md#reading-the-whole-book-in-one-pass)
+the reader finds the first gap or failure while collecting every
+result. Offline, the three reads required 30 private contract
+calls instead of 59. The book, advice and separate seal stayed
+the same. The effect on phlo is unknown.
+
 On [a separate copy with a different teaching rule](../handoffs/claude_and_iterfly_mm2_row_teaching.md),
 the same two failures on Active led to d and then Active or
 Waiting. The original order taught c and led to Due Now. With

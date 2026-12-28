@@ -498,6 +498,37 @@ confirm 12 and 10 complete histories and withhold 804 and 650
 controls. Every earlier submission on the same ticket still needs
 a verified reply even when it precedes the priced interval.
 
+### Reading the whole book in one pass
+
+When only h remains, a runner still reads three plans. The first
+asks for h, the second shows whether to seal and the third recovers
+the decision. Those reads accounted for [most of the price error](../docs/handoffs/claude_review_of_mm2_row_checks_response.md#price-of-the-last-check-on-a-full-open-pass)
+in both Bounds runs.
+
+The separate [OnePass reader](one_pass.rho) takes one joined peek
+at the ticket and eight slots. It remembers the first gap or failure
+while collecting every result. With c as the first gap, BothWaiting
+suggests a pair only if d is empty in that same peek. A malformed
+later result makes the whole read return Ignored. The [worker](row_worker.py) still checks the
+returned book and seal. The coordinator requires every submission's
+reply before issuing more work.
+
+```sh
+python3 -B -m rholang.one_pass FirstGap
+python3 -B -m rholang.one_pass BothWaiting
+python3 -B -m unittest -v rholang.test_one_pass
+python3 -B -m experiments.gslt.check_row_strategy --mork "$MORK_BIN"
+```
+
+Expect the same 55 and 54 synthetic submissions as Bounds. With
+fixed IDs all observations after installation match in both queue
+orders. The [comparison](../experiments/gslt/check_row_strategy.py)
+checks the complete receipts before comparing advice with MM2.
+Expect 11,230 single checks, 112 pairs and 7,090 seal suggestions.
+The [three final plans](../docs/handoffs/claude_review_of_mm2_row_checks_response.md#one-pass-through-the-eight-slots)
+need 30 private contract calls in place of 59. The new installation
+is larger. Native charges remain unknown.
+
 ### Changing the lesson on a copy
 
 The [ranked selector](row_teaching.rho) tests a deliberate change

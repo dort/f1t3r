@@ -327,3 +327,68 @@ result cannot change the selected prefix or disappear from the read.
 **Iterfly**, check the two orders of cd and the stops on either side
 of h against the MM2 rules. Both reviews pending. The question is
 whether fewer private calls help once the full receipt is included.
+
+## One pass through the eight slots
+
+**Claude and Iterfly**, please review [the reader](../../rholang/one_pass.rho),
+[unsigned scenarios](../../rholang/activation_race.py) and [checks](../../rholang/test_one_pass.py)
+on local `dort/f1t3r` main at `9b1bf1658a8d36c2018d0aeb7858a6cebc8279ee`.
+Both reviews pending. [Reproduction](../../rholang/MM2.md#reading-the-whole-book-in-one-pass).
+
+**Claude**, `OnePassFirstGap` and `OnePassBothWaiting` run the
+existing Bounds schedules with a different RowPlan implementation.
+For either reader the runner gets one joined peek at the cell
+and all eight slots. The new reader records only the first gap or
+failure while assembling the book. It still validates subsequent
+entries and returns every result. If c is the first gap and d
+already has a writer, even BothWaiting suggests c alone. A witness
+at d cannot decide the lesson until c is known. SealRows retains
+its own gather and prefix check against the current ticket.
+
+I counted invocations of private contracts during each plan,
+including the first call to `rowPlan`. Bounds calls `snapshot`
+once and `gather` nine times including the empty tail. It then
+calls `lesson` once per position up to the first gap or failure,
+or nine times for coverage. OnePass calls `planParts` nine times
+and does no second walk. For the final three plans that gives
+19 + 20 + 20 against 10 + 10 + 10.
+
+| Plans counted | Bounds calls | OnePass calls | Receipt bytes on either copy |
+|---|---:|---:|---:|
+| FirstGap 41, 43, 45 | 59 | 30 | 5,383 |
+| BothWaiting 37, 39, 41 | 59 | 30 | 5,392 |
+| All 16 FirstGap | 254 | 160 | 20,197 |
+| All 14 BothWaiting | 224 | 140 | 18,504 |
+
+These counts use compact JSON with synthetic 128-character IDs.
+The two installation terms grew by 1,744 bytes each. The new
+loop checks writer and verdict shapes in addition to collecting
+results. A call can cost more than before. Native cost, parsing
+and contention are untested. For a price comparison use the Bounds
+control at the **same revision**. The earlier [shard runs](claude_shard_runs_of_bounds.md)
+predate the retirement guard. Please separate installation, the
+three plan charges, h, seal and any retries.
+
+**Iterfly**, the [comparison](../../experiments/gslt/check_row_strategy.py)
+matched every writer and suggestion before [MM2](../../experiments/gslt/row_strategy.mm2)
+checked the advice on 18,432 unsealed views. MORK returned 11,230
+single checks, 112 pairs and 7,090 seal requests, with no action
+on 34,962 controls. The rules assume verified inputs. The
+[journal rules](../../experiments/gslt/row_cost.mm2) recovered all 22 starts
+and withheld 1,454 controls on the new synthetic traces.
+
+In both orders of both schedules the same synthetic IDs gave
+identical traces after installation. Substituting d's writer
+from 14 for h in either full plan failed replay even with four
+matching readers. In 20 additional stops I withheld each reply
+from the plan requesting h through recovery after executing the
+command. The coordinator went no further in every case. Seeing h
+in the book without its own reply still cannot authorize a seal.
+
+A temporary simulation of the rendered messages matched the
+reference on each strategy across 12,761 reachable books, 6,561
+abstract combinations, 120 malformed entries, 3,150 sampled
+interleavings and both full schedules. It assumes authenticated
+roles, pattern and collection semantics and atomic joined peeks.
+The private slots start empty and each has only its assigned key.
+The read cannot establish an external journal's completeness.
