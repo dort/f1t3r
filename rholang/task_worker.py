@@ -192,9 +192,37 @@ def paired_action(job, store, history, turn, pending, read):
     return action
 
 
+def batch_action(job, store, history, pending, read):
+    if len(job) < 2 or not store[2] or store[3] or job[1] != store[1]:
+        raise ValueError("wrong batch revision")
+    match job, pending:
+        case ["Batch", base, ["Testing", ticket, _, _]], ["Tool", _, "propose"]:
+            writers = [read, base, ticket]
+            action = ["Check", ticket]
+        case ["NextCall", base, ticket, check, waiting], ["Tool", _, "open_tasks"]:
+            writers = [read, base, ticket, check]
+            match history:
+                case ["Add", ["Did", "propose", [kind, ref, tested, _, _, _] as result], _]:
+                    if (ref != ticket or tested != check or kind not in ("Compared", "Revise")
+                            or waiting != (result if kind == "Compared" else ["Lesson", ticket])):
+                        raise ValueError("wrong batch comparison")
+                case _:
+                    raise ValueError("missing batch comparison")
+            action = ["Continue", base, ticket, check]
+        case _:
+            raise ValueError("wrong batch phase")
+    if not all(isinstance(i, str) and i for i in writers) or len(set(writers)) != len(writers):
+        raise ValueError("missing or repeated batch writer")
+    return action
+
+
 def next_action(facts, store, job, run, read, records, *, buffered_by=None):
     _, turn, (_, counter), (_, history), pending = facts
     revision, base, current, fallback, rows = store
+    if job and job[0] in ("Batch", "NextCall"):
+        if turn != ["NoTurn"] or len(pending) != 3 or counter != ["Next", pending[1]]:
+            raise ValueError("wrong batch question")
+        return batch_action(job, store, history, pending, read)
     if job[:1] == ["Pair"]:
         action = paired_action(job, store, history, turn, pending, read)
         if action is not None:

@@ -1,0 +1,53 @@
+  // A single answer requests two local operations on the offered revision.
+  // Only a lesson with the original Extend tool can enter this path.
+  contract govern(@actor, @signal, @identity, @facts, @store, @job, out) = {
+    match [actor, signal, job, facts.nth(4)] {
+      ["helper", ["Answer", number, ["Batch", ["Define", _, _, _], ["Wants", "open_tasks"]]],
+       ["Lesson", _], ["Model", _]] => {
+        if (store.nth(2) != [] and store.nth(3) == []) {
+          new result in {
+            taskStep!(actor, ["Answer", number, signal.nth(2).nth(1)], identity, facts, store, job, *result) |
+            for (@kind, @after, _, @testing, @effect, @details <- result) {
+              if (kind == "Proposed") {
+                out!(kind, after, store, ["Batch", store.nth(1), testing], effect, details)
+              } else { decline!(facts, store, job, *out) }
+            }
+          }
+        } else { decline!(facts, store, job, *out) }
+      }
+      ["runner", ["Check", ref], ["Batch", base, testing], ["Tool", number, "propose"]] => {
+        if (base == store.nth(1)) {
+          new result in {
+            taskStep!(actor, signal, identity, facts, store, testing, *result) |
+            for (@kind, @after, _, @waiting, @effect, @details <- result) {
+              if (kind == "Compared" or kind == "Revise") {
+                // Keep Note's history, but the turn still owes the second
+                // result for this question. No intervening Ask or choice.
+                out!(kind, ["State", ["NoTurn"], after.nth(2), after.nth(3), ["Tool", number, "open_tasks"]],
+                     store, ["NextCall", base, ref, identity, waiting], effect, details)
+              } else { decline!(facts, store, job, *out) }
+            }
+          }
+        } else { decline!(facts, store, job, *out) }
+      }
+      ["runner", ["Continue", writer, ref, check], ["NextCall", base, ticket, tested, waiting],
+       ["Tool", number, "open_tasks"]] => {
+        if (writer == base and base == store.nth(1) and ref == ticket and check == tested) {
+          new value, noted in {
+            selectIds!(store.nth(2).nth(4).nth(3), store.nth(4), [], *value) |
+            for (@ids <- value) {
+              rewrite!("helper", facts, ["Result", number, "open_tasks", ids], *noted) |
+              for (@step <- noted) {
+                if (step.nth(0) == "Note" and step.nth(2) == ["Quiet"]) {
+                  out!("Note", step.nth(1), store, waiting, ["Quiet"], [base, ids, []])
+                } else { decline!(facts, store, job, *out) }
+              }
+            }
+          }
+        } else { decline!(facts, store, job, *out) }
+      }
+      [_, _, ["Batch" ...rest], _] => decline!(facts, store, job, *out)
+      [_, _, ["NextCall" ...rest], _] => decline!(facts, store, job, *out)
+      _ => correctionStep!(actor, signal, identity, facts, store, job, *out)
+    }
+  } |

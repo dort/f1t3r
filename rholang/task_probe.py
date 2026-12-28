@@ -22,11 +22,12 @@ def isolated(module, **payload):
 
 
 def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, buffering=False,
-             correction=False, restore=False, recover_decisions=False, race=False):
+             correction=False, restore=False, recover_decisions=False, race=False, batch=False):
     require(choice in ("Keep", "Augment", "Replace"), "choose the second decision")
     require(not restore or correction, "worker restoration needs the correction run")
     require(not recover_decisions or restore, "decision recovery needs the restoration run")
     require(not race or recover_decisions, "competing drafts need decision recovery")
+    require(not batch or (recover_decisions and not race), "batch needs the separate decision controller")
     require(not (buffering or correction) or destination is not None, "buffering requires confirmation")
     hold_send = hold_send or destination is not None
     decisions, queries = [], []
@@ -99,6 +100,18 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
         require(answer == expected, "decision read disagrees with the earlier comparison")
         return answer
 
+    def finish_batch(base, ticket, tested, mode, expected):
+        # A replacement knows neither the Check receipt nor the first worker's plan.
+        call = inspect("Continue")
+        require(call == ["Continue", base, ticket, tested] == inspect("Continue"), "lost batch position")
+        put("owner", ["Decide", ticket, tested, mode], "Ignored")
+        put("agent", ["Step"], "Ignored")
+        put("helper", call, "Ignored")
+        put("runner", [*call[:3], ticket], "Ignored")
+        note, _ = put("runner", call, "Note")
+        require(note["details"] == [base, expected, []], "batch used the proposed tool")
+        put("runner", call, "Ignored")
+
     def lesson(create, mode, *, resumed=None):
         nonlocal rival, original
         if resumed is None:
@@ -112,6 +125,7 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
         if create:
             answer(n, ["Wants", "open_tasks"], "Ignored")
         competing = race and not create and mode is not None
+        batched = batch and not create and mode is not None
         drafts = ["initial"] if create else ["regression", "repair"]
         if competing:
             drafts.append("alternative")
@@ -120,15 +134,16 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
                 original = context[2]
                 rival = ["Decide", *original[1:3], mode]
                 put("owner", rival, "Ignored")
-            offer = ["AskModel", n, context]
-            proposal = task_model.propose(offer) if replay else isolated(task_model, offer=offer)
-            draft = proposal[2][3]
+            payload = dict(offer=["AskModel", n, context], batch=batched)
+            proposal = task_model.propose(**payload) if replay else isolated(task_model, **payload)
+            draft = proposal[2][1][3] if batched else proposal[2][3]
             draft[3] = mm2.compile_program(draft[3])
             if mode is None:
                 for old in stale_bases(base):
                     answer(n, ["Define", old, context[2][1], draft], "Ignored")
             if attempt in ("repair", "alternative"):
                 answer(n, ["Define", base, [], draft], "Ignored")
+            prior = context[3]
             _, ticket = put("helper", proposal, "Proposed")
             put("helper", proposal, "Ignored")
             check = inspect("Check")
@@ -137,10 +152,16 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
             bad = attempt == "regression"
             result, tested = put("runner", check, "Revise" if bad else "Compared")
             put("runner", check, "Ignored")
+            expected = ["Add", ["Did", "propose", result["details"]], prior]
+            if batched:
+                value = ["Ids", ["A"]]
+                finish_batch(base, ticket, tested, mode, value)
+                expected = ["Add", ["Did", "open_tasks", value], expected]
             require(inspect("Step") == ["Step"], "missing continuation")
+            previous = n
             n, context = ask()
-            require(context[1][2] == current and context[1][4] == rows and
-                    context[3][1] == ["Did", "propose", result["details"]], "check changed live state")
+            require(n == ["Next", previous] and context[1][2] == current and context[1][4] == rows
+                    and context[3] == expected, "wrong history or counter after check")
             if bad:
                 require(result["details"][-1] == ["Witness", "done", "No", "Yes"], "lost counterexample")
             if attempt == "alternative":
@@ -357,6 +378,8 @@ def main():
                           help="recover the owner choices while a new comparison awaits a decision")
     delivery.add_argument("--race-drafts", dest="protocol", action="store_const", const="task-race",
                           help="compare two task drafts against the same base and submit the second choice first")
+    delivery.add_argument("--batch-edit", dest="protocol", action="store_const", const="task-batch",
+                          help="use the offered tool after proposing a change in the same model answer")
     args = parser.parse_args()
     protocol = args.protocol or "tasks"
     if args.verify:

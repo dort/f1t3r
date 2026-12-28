@@ -469,3 +469,54 @@ files. A missing decision alone cannot distinguish a displaced draft
 from a pending one. The ordered observations establish which lost.
 The schedules do not measure contention or demonstrate native shard
 execution. Dispatch stays off.
+
+## An edit and a use in the same model answer
+
+A model sees an open-only tool. Its answer proposes including
+waiting tasks and requests the tool in the same batch. Which
+definition should run? The [F4 test](../docs/dev_plans/failure_test_definition.md#f-self-improvement)
+requires the one offered in the question.
+
+```sh
+d=$(mktemp -d)
+python3 -B -m rholang.task_batch > "$d/batch.rho"
+python3 -B -m rholang.task_probe "$d/replace" --batch-edit --choice Replace
+python3 -B -m rholang.task_probe "$d/replace" --batch-edit --verify
+python3 -B -m unittest -v rholang.test_task_batch
+```
+
+This [separate controller](task_batch.rho) admits exactly two
+operations in this order during a correction lesson with the
+original tool. The helper's one Answer supplies Define followed
+by a request for open_tasks. Check runs the original protected
+comparison and records its result. The same cell write keeps
+the question number, sets the pending tool to open_tasks and
+saves the base, proposal and check writers with the continuation.
+
+A fresh runner reads all three writers and requests Continue.
+The controller selects IDs using the active manifest and applies
+the GSLT Note. The runner cannot supply IDs, choose a program or
+ask for an external effect. A duplicate cannot add another entry.
+The next Ask advances by one question and carries both results.
+Only after Pause can the owner adopt a checked change.
+
+| Replace observations | What the next worker sees |
+|---|---|
+| 72–89 | The model proposed a rule that includes completed tasks. Check 78 returned the witness. Note 86 used the original tool and returned A. Both results reached question 89. |
+| 92–107 | The repair names 74. Check 96 predicts A and C under Replace. Readers 98 and 99 agree on Continue. The owner cannot change the tool yet. Note 104 returns A. |
+| 110–120 | After Pause the owner adopts at 113. The next question names that writer. Note 120 returns A and C. |
+| 139–159 | The second synthetic confirmation and both batch histories survive rollback 150. Note 159 returns A and D. |
+
+Expect 205 observations for Replace and Augment, 183 for Keep.
+With Augment, 120 returns A and predicts A and C separately.
+The trace coordinator retains both destination files. Dispatch
+stays off. Native execution and interrupted external calls in a
+batch remain untested.
+
+With the sibling `if` checkout at `cb9aac38aaad4c81f91025dc0de7a318a7f2e0f4`,
+run `python3 -B -m failure_tests.probe_task_batch`. That [offline
+comparison](../failure_tests/probe_task_batch.py) uses the loop's
+file paths, progress marks and revision reader with simulated tools.
+A direct edit changes what the second call reads, even though the
+original description still says open. The port stores a proposal
+and preserves the active definition throughout the batch.

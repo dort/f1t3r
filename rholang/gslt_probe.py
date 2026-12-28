@@ -15,7 +15,7 @@ from .transport import ROOT, TestShard
 
 CHOICES = ("Keep", "Augment", "Replace", "Extend")
 TASK_PROTOCOLS = ("tasks", "task-send", "task-confirm", "task-buffer", "task-correction", "task-restore",
-                  "task-decision", "task-race")
+                  "task-decision", "task-race", "task-batch")
 
 
 def exercise(submit, choice):
@@ -114,6 +114,9 @@ def execute(directory, header, submit=None, saved=None, *, check_program=None):
             elif header["protocol"] == "task-race":
                 from . import task_race as kernel
                 options.update(correction=True, restore=True, recover_decisions=True, race=True)
+            elif header["protocol"] == "task-batch":
+                from . import task_batch as kernel
+                options.update(correction=True, restore=True, recover_decisions=True, batch=True)
         from .evidence import KEYS as reference_keys
         from .task_probe import exercise as scenario
         require(header["mode"] == "reference", "task tool experiment is local only")

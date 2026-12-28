@@ -3,7 +3,7 @@ import json
 import sys
 
 
-def propose(offer):
+def propose(offer, *, batch=False):
     tag, number, (context, (_, base, current, _, _), job, history) = offer
     if (tag, context) != ("AskModel", "Context"):
         raise ValueError("expected a proposal question")
@@ -17,12 +17,19 @@ def propose(offer):
     elif current and not parent:
         statuses = ["open", "done", "waiting"]
     else:
+        if batch and history[1][:2] == ["Did", "open_tasks"]:
+            history = history[2]  # The protected verdict preceded the local use.
         tag, tool, (kind, rejected, _, _, _, witness) = history[1]
         if ((tag, tool, kind, rejected) != ("Did", "propose", "Revise", parent)
                 or witness != ["Witness", "done", "No", "Yes"]):
             raise ValueError("missing the completed-task counterexample")
         statuses = ["open", "waiting"]
-    return define(number, base, parent, statuses)
+    proposal = define(number, base, parent, statuses)
+    if batch:
+        if not current:
+            raise ValueError("no offered open_tasks tool")
+        proposal[2] = ["Batch", proposal[2], ["Wants", "open_tasks"]]
+    return proposal
 
 
 def define(number, base, parent, statuses):
