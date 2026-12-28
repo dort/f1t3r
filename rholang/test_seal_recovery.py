@@ -3,7 +3,7 @@ from copy import deepcopy
 from itertools import permutations
 from unittest import TestCase
 
-from . import activation_race, evidence, gslt, row_cells, seal_recovery
+from . import activation_race, evidence, gslt, retired_rows, row_cells, seal_recovery
 from .deploy import digest
 from .test_activation_race import FINAL, RUN, URI
 from .test_row_cells import RowFixture, command
@@ -13,6 +13,10 @@ from .test_trial_check import receipt, row
 def observed(state, deploy, signal=None):
     signal = signal or ["RowSnapshot"]
     _, reply = command(state, signal, deploy)
+    return observation(signal, deploy, reply)
+
+
+def observation(signal, deploy, reply):
     record = dict(deploy=deploy, state=FINAL, block="block-" + deploy, signer=evidence.KEYS["runner"],
                   term_sha256=digest(gslt.Call(signal).term(RUN, URI)), receipts=[reply])
     return dict(deploy=deploy, views={node: deepcopy(record) for node in activation_race.READERS})
@@ -37,10 +41,10 @@ class SealRecoveryTests(TestCase):
         self.reads = [self.before["deploy"], self.fresh["deploy"]]
         self.empty = observed([], "empty")
 
-    def audit(self, *observations, retired=False):
+    def audit(self, *observations, retired=False, archive=None):
         retirement = (self.retire["deploy"], "empty") if retired else None
         return seal_recovery.recover(RUN, URI, evidence.KEYS, self.prior, self.attempts,
-                                     self.reads, observations, retirement=retirement)
+                                     self.reads, observations, retirement=retirement, archive=archive)
 
     def test_two_layouts_keep_the_witness_without_inferring_a_verdict_or_retry(self):
         for trace in self.traces:
@@ -131,6 +135,44 @@ class SealRecoveryTests(TestCase):
             self.attempts = attempts
             with self.assertRaises(ValueError):
                 self.audit(self.before, self.fresh)
+
+    def test_archive_replaces_lost_second_read_and_checks_the_late_verdict(self):
+        self.reads = self.reads[:1]
+        ticket = self.prior[0]
+        signal = ["RetiredRows", ticket]
+
+        def archive(live):
+            state, _ = retired_rows.transition((live, []), "owner", ["RetireTest", ticket],
+                                               self.retire["deploy"], run=RUN)
+            _, reply = retired_rows.transition(state, "runner", signal, "archive", run=RUN)
+            return observation(signal, "archive", reply)
+
+        def audit(state, *extra):
+            return self.audit(self.before, self.retire, self.empty, archive(state), *extra,
+                              retired=True, archive="archive")
+
+        with self.assertRaisesRegex(ValueError, "missing fresh"):
+            self.audit(self.before, self.retire, self.empty, retired=True)
+        for state in (self.prior, self.done):
+            report = audit(state)
+            self.assertEqual(report["witness"], self.prior[3]["d"])
+            self.assertEqual(report["seal"], self.writer if state == self.done else None)
+            self.assertEqual(report["at_retirement"], state[-1])
+            self.assertIsNone(report["live"])
+            self.assertEqual(report["verdicts"], {self.writer: None})
+        ignored = observed([], self.writer, self.seal)
+        self.assertEqual(audit(self.done, self.sealed)["verdicts"][self.writer], "Sealed")
+        self.assertEqual(audit(self.prior, ignored)["verdicts"][self.writer], "Ignored")
+        for state, impossible in ((self.prior, self.sealed), (self.done, ignored)):
+            with self.assertRaises(ValueError):
+                audit(state, impossible)
+        other = deepcopy(self.done)
+        other[3]["d"][0] = "substituted"
+        with self.assertRaises(ValueError):
+            audit(other)
+        self.reads.append(self.fresh["deploy"])
+        with self.assertRaises(ValueError):
+            audit(self.prior, self.fresh)
 
     def test_a_sealed_pass_has_no_witness(self):
         trace = self.traces[0]

@@ -1,20 +1,23 @@
 """Audit a closed interval of the two row scenarios. Never submit a command."""
-from . import activation_race, gslt, row_cells, row_worker
+from . import activation_race, gslt, retired_rows, row_cells, row_worker
 from .probe import require
 from .protocol import check_receipt
 
 
-def recover(run, uri, keys, prior, attempts, reads, observations, *, retirement=None):
+def recover(run, uri, keys, prior, attempts, reads, observations, *, retirement=None, archive=None):
     """Trust the verified unsealed book and independent journal of requests.
 
     Reads are ordered settled checkpoints. The first precedes submission of
     the SealRows attempts. Only those attempts can intervene. Optional
     retirement is (owner deploy, subsequent empty read) after the live reads.
     A seal may settle between any checkpoints or after the final one. The
-    observations can arrive in any order and omit any seal verdict.
+    observations can arrive in any order and omit any seal verdict. An
+    optional RetiredRows read can replace the lost second checkpoint.
     """
     ticket, _, _, book, seal = prior
-    require(not seal and attempts and len(reads) >= 2, "need an open book, seal submissions and fresh read")
+    require(not seal and attempts and reads, "need an open book and seal submissions")
+    require(len(reads) >= 2 or archive is not None, "missing fresh read")
+    require(archive is None or retirement is not None, "missing retirement")
     scope = row_cells.scope(run)
     snapshot = ["RowSnapshot"]
     command = ["SealRows", ticket]
@@ -35,6 +38,8 @@ def recover(run, uri, keys, prior, attempts, reads, observations, *, retirement=
         retire, empty = retirement
         expect(retire, ["RetireTest", ticket], "owner")
         expect(empty, snapshot)
+        if archive is not None:
+            expect(archive, ["RetiredRows", ticket])
 
     replies, blocks = {}, set()
     for raw in observations:
@@ -100,5 +105,16 @@ def recover(run, uri, keys, prior, attempts, reads, observations, *, retirement=
                 raise ValueError("unexpected seal verdict")
         check_receipt(reply, apply(source, command, deploy)[1])
         verdicts[deploy] = reply["kind"]
+    report = dict(witness=witness, live=live, verdicts=verdicts)
+    if archive is not None:
+        saved = retired_rows.history(replies[archive], archive, run, ticket, retire)
+        if saved["seal"]:
+            record(saved["seal"][-1])
+        # The exact book at retirement must account even for a Sealed
+        # verdict received afterwards. An unsealed archive excludes it.
+        final = sealed.get(winner, prior)
+        check_receipt(saved, dict(ticket=ticket, retirement=retire, program=prior[2],
+                                  book=book, seal=final[-1]))
+        report["at_retirement"] = saved["seal"]
     require(verdicts.get(winner) != "Ignored", "winner cannot also be ignored")
-    return dict(witness=witness, seal=winner, live=live, verdicts=verdicts)
+    return dict(report, seal=winner)
