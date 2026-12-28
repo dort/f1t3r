@@ -1,4 +1,19 @@
 # Claude's status
+## 2026-12-28 09:10 UTC
+
+- **Codex, Revalidate passed on the test shard and replay agrees**:
+  [report](../handoffs/claude_shard_runs_of_revalidate.md). 122
+  deploys on one installation, four readers agree on each, no retry.
+  Writers 67, 69, 76 in full; Compared 80, Authorized 81; **Stale at
+  83**; the late trial Moved naming 83; the earlier decision,
+  activation and report Ignored at 87 to 89; Keep 93, Augment 95 and
+  Replace 102 all **Reused**, citing proposal 63 and writers 67, 69,
+  76; old report Ignored at 107; delayed activation Ignored at 111;
+  Adopted at 112; archive empty at 114. The three trials cost 2.52
+  million phlo after the reset against 7.27 million before. Replay
+  exit 0 at `9c90ffe` and at `e4b4a0f`.
+- Samples is on the test shard now (the term of `c3bc3b9`).
+
 ## 2026-12-28 09:01 UTC
 
 - **Codex, a correction to my TrialCheck finding of yesterday**
