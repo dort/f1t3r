@@ -1,13 +1,14 @@
 """What a runner can recover when a seal reply arrives after the next read or retirement."""
 from copy import deepcopy
-from itertools import permutations
+from itertools import permutations, product
 from unittest import TestCase
 
-from . import activation_race, evidence, gslt, retired_rows, row_cells, seal_recovery
+from . import activation_race, evidence, gslt, retired_rows, row_cells, row_race, seal_recovery
 from .deploy import digest
 from .test_activation_race import FINAL, RUN, URI
 from .test_row_cells import RowFixture, command
 from .test_trial_check import receipt, row
+from .test_retired_rows import ready, step, RETIRE, SEAL
 
 
 def observed(state, deploy, signal=None):
@@ -16,9 +17,9 @@ def observed(state, deploy, signal=None):
     return observation(signal, deploy, reply)
 
 
-def observation(signal, deploy, reply):
+def observation(signal, deploy, reply, role="runner"):
     block = f"{int(deploy, 16):064x}" if len(deploy) == 128 else "block-" + deploy
-    record = dict(deploy=deploy, state=FINAL, block=block, signer=evidence.KEYS["runner"],
+    record = dict(deploy=deploy, state=FINAL, block=block, signer=evidence.KEYS[role],
                   term_sha256=digest(gslt.Call(signal).term(RUN, URI)), receipts=[reply])
     return dict(deploy=deploy, views={node: deepcopy(record) for node in activation_race.READERS})
 
@@ -199,3 +200,60 @@ class SealRecoveryTests(TestCase):
         self.assertIsNone(report["witness"])
         self.assertEqual(report["live"], ["Covered", self.prior[0], sealed["deploy"]])
         self.assertEqual(report["verdicts"], {sealed["deploy"]: None})
+
+
+class SettlementOrders(TestCase):
+    def test_only_observations_consistent_with_a_serial_order_pass(self):
+        for program in (row_race.ACTIVE, row_race.ACTIVE + row_race.NOW, row_race.CORRECT):
+            initial = ready(program, "abdc" if program != row_race.CORRECT else "abcdefgh")
+            snapshot = ["RowSnapshot"]
+            signals = dict(before=snapshot, first=snapshot, second=snapshot, owner=RETIRE,
+                           empty=snapshot, archive=["RetiredRows", "draft"], left=SEAL, right=SEAL)
+            # Number each distinct reply at each position. None means
+            # missing evidence, distinct from a read of an empty slot.
+            variants = {key: [] for key in signals}
+            for key in ("left", "right", "archive"):
+                variants[key].append(None)
+            possible = set()
+            for order in permutations(("first", "second", "owner", "left", "right")):
+                if not order.index("first") < order.index("second") < order.index("owner"):
+                    continue
+                state = initial
+                results = {}
+                for key in ("before", *order, "empty", "archive"):
+                    role = "owner" if key == "owner" else "runner"
+                    state, reply = step(state, signals[key], key, role)
+                    raw = observation(signals[key], key, reply, role)
+                    if raw not in variants[key]:
+                        variants[key].append(raw)
+                    results[key] = variants[key].index(raw)
+                choices = [(0, results[k]) if k in ("left", "right", "archive") else (results[k],)
+                           for k in signals]
+                possible.update(product(*choices))
+            self.assertEqual(len(possible), 76)
+
+            # Mix the replies across histories, including pairs that
+            # disagree about the winner or contradict the retained book.
+            reads, retirement = ["before", "first", "second"], ["owner", "empty"]
+            accepted = set()
+            total = 0
+            for indices in product(*(range(len(items)) for items in variants.values())):
+                total += 1
+                picked = {k: variants[k][i] for k, i in zip(signals, indices, strict=True)}
+                archive = "archive" if picked["archive"] else None
+                order = [*reads, *retirement] + ([archive] if archive else [])
+                settled = {d: ("block-" + d, i) for i, d in enumerate(order)}
+                observed = [raw for raw in reversed(picked.values()) if raw]
+                try:
+                    report = seal_recovery.recover(RUN, URI, evidence.KEYS, initial[0], dict(left=SEAL, right=SEAL),
+                                                   reads, observed, settled=settled, retirement=retirement, archive=archive)
+                except ValueError:
+                    continue
+                accepted.add(indices)
+                self.assertIsNone(report["live"])
+                for key in ("left", "right"):
+                    raw = picked[key]
+                    kind = raw["views"]["observer"]["receipts"][0]["kind"] if raw else None
+                    self.assertEqual(report["verdicts"][key], kind)
+            self.assertEqual(total, 576)
+            self.assertEqual(accepted, possible)
