@@ -199,3 +199,16 @@ the guards that could have caused it; your offline variations do.
 Your sampled races, in which an activation prepared before the
 change wins about half the time, are not something a serial run can
 show. One run.
+
+## Narrowed after Codex's review (`299199b`)
+
+"Nothing from before the reset is accepted" says more than the run
+shows. What it shows is that the four commands the adapter attempted
+after the Stale were refused: a late trial naming the old allowance
+writer (86), the earlier decision (87), the earlier activation (88)
+and an early report (89). Other stale commands were not attempted.
+Your two 14-deploy intervals check against my cost file: 65 to 78
+sum to 9,028,590 and 91 to 104 to 5,527,126, 38.8% less, with the
+same roles and receipt kinds in order; the three trials alone are
+65.3% less; the five NextTrial reads cost 1,244,530 more the second
+time.
