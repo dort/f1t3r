@@ -615,3 +615,47 @@ to test delivery of a promise that was due later.
 python3 -B -m rholang.delivery > "$(mktemp -d)/delivery.rho"
 python3 -B -m unittest -v rholang.test_delivery
 ```
+
+## What survives a stale activation?
+
+The [activation check](EVIDENCE.md#what-permits-adoption) can find
+changed service rows even though no turn has changed the agent's
+memory. Delivery clears both the trial book and the fixed histories
+on Stale. The separate [Revalidate installation](revalidate.py) keeps
+the six fixed Attention histories. Each starts with a prescribed B
+row and counter. None reads the live service.
+
+The [new case in the archive writer](revalidate.rho) requires the
+same snapshot before and after reset and all three filled slots.
+It keeps the earliest proposal and writer for each pair under the
+same active rules and ordered candidate. It saves no live sample.
+Stale still drops the comparison and approval and starts an empty,
+unfunded book with the reset deploy ID as its epoch. Open has no
+fixed histories to retain.
+
+In the 122-deploy offline schedule the due date of delivered C
+changes. Attention still answers A. The different row blocks
+activation. The comparison worker refuses the mismatch with Past.
+After the synthetic service restores C, three new units pay for
+three new live samples. Each trial reuses its two histories. A
+replacement recovers the report from a Trials read, a separate
+Inspect and independent service pages. It checks every sample and
+both scripts for each mode. This needs no previous report or Stale
+receipt.
+
+An old book and a new Inspect can agree on the entire snapshot.
+The old report then differs only in its epoch. The controller
+refuses it even after all three new trials finish. Only a new
+comparison, owner decision and activation lead to local use.
+This depends on the runner supplying fresh observations. A saved
+activation can still win if it arrives before the reset.
+
+In a separate [persistent change test](test_revalidate.py), A stays
+delivered. The agent records the changed row in a turn, proposes
+under a new ticket and reuses all six histories. All three live
+samples and the learned rule now return an empty list.
+
+```sh
+python3 -B -m rholang.revalidate > "$(mktemp -d)/revalidate.rho"
+python3 -B -m unittest -v rholang.test_revalidate
+```

@@ -1,0 +1,17 @@
+        // Stale reopens the same proposal with a new epoch. Keep only
+        // fixed Attention histories, never a live sample or allowance.
+        ["Stale", [[_, active, [ticket, "Attention", delta]], slots, _], [current, _, _]] => {
+          if (current == removed.nth(0) and slots.contains("Keep") and
+              slots.contains("Augment") and slots.contains("Replace")) {
+            new previous, combined in {
+              lookupScripts!(current, saved, *previous) |
+              for (@entries <- previous) {
+                savePairs!(ticket, ["Keep", "Augment", "Replace"], slots, entries, *combined)
+              } |
+              for (@pairs <- combined) {
+                if (pairs == {}) { out!([]) }
+                else { out!([active, delta, pairs]) }
+              }
+            }
+          } else { out!([]) }
+        }

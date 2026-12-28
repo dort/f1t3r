@@ -109,12 +109,12 @@ def trials(expect, snapshot, answer, *, linked, checked=False):
 
 def exercise(run, issue, expect, inspect, ledger, state, *, scenario):
     """Run on the same four-role transport as Trials, one submission at a time."""
-    from . import linked
+    from . import carry, linked
     expected_pair = linked.expected
-    if scenario == "Delivery":
+    if scenario in ("Delivery", "Revalidate"):
         from . import delivery
         expected_pair = delivery.expected
-    tracked = scenario in ("Debits", "Delivery")
+    tracked = scenario in ("Debits", "Delivery", "Revalidate")
     suggested = scenario == "NextTrial" or tracked
     carrying = scenario == "Carry" or suggested
     refill = scenario == "Refill" or carrying
@@ -124,8 +124,8 @@ def exercise(run, issue, expect, inspect, ledger, state, *, scenario):
         snapshot, witnesses = review(expect, state, goal)
         refused(expect, snapshot)
         sources = None
-        if carrying and goal == "Attention":
-            from . import carry, next_trial
+        if carrying and goal == "Attention" and scenario != "Revalidate":
+            from . import next_trial
             previous = snapshot
             if suggested:
                 snapshot, sources = next_trial.interrupt(run, issue, expect, ledger, snapshot,
@@ -136,22 +136,24 @@ def exercise(run, issue, expect, inspect, ledger, state, *, scenario):
         answer = ledger.answer(goal)
         if refill:
             from .refill import bounded_trials
-            reused = bounded_trials(run, expect, snapshot, answer, sources=sources,
-                                    suggested=suggested, tracked=tracked, expected_pair=expected_pair)
+            book = bounded_trials(run, expect, snapshot, answer, sources=sources, return_book=True,
+                                  suggested=suggested, tracked=tracked, expected_pair=expected_pair)
         else:
             trials(expect, snapshot, answer, linked=scenario in ("Linked", "Pruned"))
         report = race.comparison(run, ledger, inspect, snapshot)
         if carrying:
-            # bounded_trials verified the epoch in every read, including
-            # the completed book. Neither lesson resets in this schedule.
-            report = [*report, pending[0]]
+            report = [*report, book[2][0]]
         if sources:
             # A count changes the question number and Past, but the old
             # snapshot would still pass every test on the report body.
             require(evidence.matches(previous, report[2]), "invalid old comparison control")
             stale, _ = expect("runner", ["Report", previous, report[2], previous[2][0]], "Ignored")
             require(stale["state"] == snapshot, "accepted an earlier report")
-        _, activate = race.authorize(expect, inspect, snapshot, report)
+        decide, activate = race.authorize(expect, inspect, snapshot, report)
+        if scenario == "Revalidate" and goal == "Attention":
+            from . import revalidate
+            book, sources, activate = revalidate.reopen(run, expect, inspect, ledger, book,
+                                                        report, decide, activate)
         adopted, _ = expect("runner", activate, "Adopted")
         practice = [facts, active + [[*pending, "Replace"]], ["Practice", goal]]
         require(adopted["state"] == practice, "adopted a different draft")
@@ -166,7 +168,9 @@ def exercise(run, issue, expect, inspect, ledger, state, *, scenario):
         lessons.append(dict(goal=goal, witnesses=witnesses, ticket=pending[0],
                             decision=activate[1], answer=answer))
         if refill:
-            lessons[-1]["reused"] = reused
+            lessons[-1]["reused"] = [book[1][mode][0] for mode in ("Keep", "Augment")]
+            if book[2][0] != pending[0]:
+                lessons[-1]["reset"] = book[2][0]
         if sources:
             lessons[-1]["scripts"] = sources
     refused(expect, state)

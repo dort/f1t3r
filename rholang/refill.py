@@ -70,8 +70,8 @@ def read_book(run, expect, book, *, saved_modes=None):
 
 
 def bounded_trials(run, submit, snapshot, answer, *, stop=False, sources=None, epoch=None,
-                   suggested=False, tracked=False, expected_pair=linked.expected):
-    """Audit the full record independently. Each worker receives just its own settled read."""
+                   suggested=False, tracked=False, expected_pair=linked.expected, return_book=False):
+    """Return the two writers retained through refill, or the full audited book for recovery."""
     facts, _, (ticket, goal, _) = snapshot
     if epoch is None:
         epoch = ticket
@@ -118,6 +118,8 @@ def bounded_trials(run, submit, snapshot, answer, *, stop=False, sources=None, e
     repeated, _ = expect("owner", refill, "Ignored")
     require(repeated["details"] == [], "replayed refill")
     require(recover(final, []) == ["Ready", ticket], "worker lost the completed review")
+    if return_book:
+        return serial_book(snapshot, slots, [epoch, final, []], tracked=tracked)
     return [keep, augment]
 
 

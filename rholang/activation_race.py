@@ -11,7 +11,8 @@ from .deploy import digest
 from .probe import require
 
 READERS = ("validator1", "validator2", "validator3", "observer")
-DRAFT_SCENARIOS = ("Search", "Linked", "Pruned", "Refill", "Carry", "NextTrial", "Debits", "Delivery")
+DRAFT_SCENARIOS = ("Search", "Linked", "Pruned", "Refill", "Carry", "NextTrial", "Debits", "Delivery",
+                   "Revalidate")
 TRIAL_SCENARIOS = ("Trials", "TrialTurn", "TrialCheck")
 USE_SCENARIOS = ("AtUse", "Recheck", "LastOpen")
 SCENARIOS = ("Keep", "Activate", "Race", *TRIAL_SCENARIOS, *DRAFT_SCENARIOS, *USE_SCENARIOS)
@@ -138,6 +139,9 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
             installation = last_open.install(run, keys)
         else:
             installation = at_use.install(run, keys, recheck=scenario == "Recheck")
+    elif scenario == "Revalidate":
+        from . import revalidate
+        installation = revalidate.installation(run, keys)
     elif scenario == "Delivery":
         from . import delivery
         installation = delivery.installation(run, keys)
@@ -235,14 +239,17 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
         lessons = search.exercise(run, issue, expect, inspect, ledger, seed, scenario=scenario)
         # (grants, refused for lack of units, non-final slot writes)
         schedule = "NextTrial" if scenario in ("Debits", "Delivery") else scenario
-        funding = {"Refill": (4, 2, 4), "Carry": (5, 3, 6), "NextTrial": (7, 2, 7)}
+        funding = {"Refill": (4, 2, 4), "Carry": (5, 3, 6), "NextTrial": (7, 2, 7),
+                   "Revalidate": (6, 3, 6)}
         if schedule in funding:
             required = funding[schedule]
             require((counts["Funded"], counts["Unfunded"], counts["Stored"]) == required,
                     "wrong trial funding or reuse")
         grants = {k: counts[k] for k in ("Started", "Authorized", "Adopted", "Kept")}
-        require(grants == dict(Started=0, Authorized=2, Adopted=2, Kept=0)
-                and counts["Complete"] == 2, "wrong search grants or completions")
+        resets = int(scenario == "Revalidate")
+        require(grants == dict(Started=0, Authorized=2 + resets, Adopted=2, Kept=0)
+                and counts["Complete"] == 2 + resets and counts["Stale"] == resets,
+                "wrong search grants or completions")
         turns = {"Carry": 1, "NextTrial": 3}.get(schedule, 0)
         offers = dict(AskModel=10 + 2 * turns, RunTool=3 + turns)
         require(effects == offers, "unexpected search effects")
