@@ -73,7 +73,7 @@ checks together saved one submission group on three drafts and
 spent one extra check on the other four. Both orders preserved the
 serial lessons. A replacement needed the submission journal to tell
 whether the missing c was already in flight. These are offline counts.
-The time and cost of the strategies on the shard remain open.
+The Forecast runs below give costs for three of those drafts.
 
 The [SlotAdmission experiment](../handoffs/claude_and_iterfly_mm2_slot_admission.md)
 keeps c's admission in its own cell. In the offline comparison
@@ -96,6 +96,15 @@ for c alone. In 40 of the 100 orders where both earlier drafts
 finished in one paired group, the third needed more. These are
 offline counts on copies. The forecast grants no authority to
 start checks, repeat a submission or change the teaching rule.
+
+In [one Forecast run per strategy](../handoffs/claude_shard_runs_of_forecast_review_by_codex.md),
+BothWaiting saved 100,972 phlo overall. From the first plan after ab
+through the read recovering each lesson, pairing cost 114,492 more
+on c, saved 112,143 on d and saved 113,309 on full coverage.
+Neither run reported a retry. The separate [offline cost estimate](../../rholang/MM2.md#estimating-the-cost-through-recovery)
+based on c and d predicted the wrong price order for coverage.
+Both strategies needed more checks and dearer reads than their
+earlier examples suggested. Elapsed time remains open.
 
 The [interruption comparison](../handoffs/claude_and_iterfly_mm2_row_forecast.md#the-two-windows-disagree-about-what-survived)
 also counts unsealed retirements after ab. With d already disproving

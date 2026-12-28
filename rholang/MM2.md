@@ -371,6 +371,38 @@ produce 153 samples and none on 13,372 controls. The [results](../docs/handoffs/
 cover all 210 orders of two training drafts and a different third.
 Nothing here selects a policy or estimates actual phlo.
 
+### Estimating the cost through recovery
+
+On separate [RowCost copies](row_cost.rho) the runner can ask
+`["RowCost", ticket]`. A single RowForecast peek supplies the
+ticket and the two most recent eligible sealed samples. The reply
+adds one row per strategy with its name, plans, seals, submission
+batches and estimated phlo, summed over those samples. Divide by
+the number of samples to predict one more evaluation. With no
+samples the estimates list is empty. The read issues no commands.
+
+Start at the first plan after ab. For each check group count one
+plan and all checks in that group. Add a plan before sealing, the
+seal and one last plan recovering it. The [fixed unit prices](row_cost.py)
+come from the first two completed intervals in [Claude's tables](../docs/handoffs/claude_shard_runs_of_forecast.md#all-deploys).
+The third interval tests the prediction. No charge for the new
+reader itself is known.
+
+```sh
+python3 -B -m rholang.row_cost FirstGap
+python3 -B -m rholang.row_cost BothWaiting
+python3 -B -m unittest -v rholang.test_row_cost
+MORK_BIN="$MORK_BIN" python3 -B -m unittest -v experiments.gslt.test_row_cost
+python3 -B -m experiments.gslt.check_row_cost --mork "$MORK_BIN"
+```
+
+Expect predictions of six and five batches against 15 and 13
+for full coverage. The [price comparison](../docs/handoffs/claude_shard_runs_of_forecast_review_by_codex.md#predicting-the-third-interval)
+uses both synthetic queue orders. [MM2](../experiments/gslt/row_cost.mm2)
+checks receipt completeness for these intervals after replay.
+Expect three recoveries for each strategy and no recovery in 114
+and 110 controls. A price estimate cannot settle a missing reply.
+
 ### Counting interrupted checks
 
 The separate [RowBounds copies](row_bounds.rho) keep the two most
