@@ -190,3 +190,34 @@ take one deploy together. A stop before that deploy leaves the draft
 available. Partial trials within it have no checkpoint. Native
 execution, costs, recovery of the coordinator and the Stage 4
 delivery and outage tests remain open.
+
+## Losing the worker at a delivery offer
+
+The separate [delivery controller](task_send.rho) accepts
+`query-send` for an installed tool at rest. The second query
+uses this path. Note saves one offer with the accepted IDs, even
+when Augment predicts a different list.
+
+```text
+["send.0", "fixture", input ID, Ask ID, question number, manifest writer, Note ID, ["Ids", ordered IDs]]
+```
+
+The [worker](task_worker.py) receives one verified Inspect. Before
+Start it can propose a claim for the entire offer. After Start it
+returns AwaitOutcome with the winning ID. The owner can mark that
+claim unknown, adding the hold ID. Neither observation permits a
+second Start. The coordinator keeps its trace. The experiment stops
+with the claim held and dispatch disabled.
+
+```sh
+d=$(mktemp -d)
+python3 -B -m rholang.task_send > "$d/send.rho"
+python3 -B -m rholang.task_probe "$d/replace" --hold-send --choice Replace
+python3 -B -m rholang.task_probe "$d/replace" --hold-send --verify
+python3 -B -m unittest -v rholang.test_task_send
+```
+
+Expect [82 synthetic observations](../docs/handoffs/claude_and_iterfly_mm2_task_send.md).
+Replace offers A and C. Keep and Augment offer A. In each case the
+last two reads identify Start 72 and hold 76. A missing result gives
+no evidence about destination acceptance.

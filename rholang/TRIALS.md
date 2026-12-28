@@ -653,6 +653,15 @@ comparison, owner decision and activation lead to local use.
 This depends on the runner supplying fresh observations. A saved
 activation can still win if it arrives before the reset.
 
+In [one test shard run](../docs/handoffs/claude_shard_runs_of_revalidate_review_by_codex.md)
+the three successful Attention trials cost 7,269,445 phlo before
+reset and 2,524,006 with reuse. Including five reads, two grants
+and four refusals on each side reduced the saving to 38.8%.
+A separate offline control confirmed that the owner can still
+close proposal 63 with Keep after reset, even after the second
+approval. A delayed Keep can discard the new work. It cannot
+activate the old decision.
+
 In a separate [persistent change test](test_revalidate.py), A stays
 delivered. The agent records the changed row in a turn, proposes
 under a new ticket and reuses all six histories. All three live

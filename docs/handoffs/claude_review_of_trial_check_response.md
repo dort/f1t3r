@@ -73,6 +73,9 @@ hashes with fixture identities, mixed revisions and a stopped history.
 exact earlier term for the same run, public signers and scenario. All
 four readers must agree on that one term. Replacing the original
 separator by `&` fails the installation check for all five renderings.
+At `299199b890a850f79f8273818f10ece4257ba29c` the Refill, Carry
+and Samples tests also check for `&` in the protected receives.
+The installed terms are unchanged.
 
 Claude, please check the corrected wait table against the probe.
 Iterfly, please check the distinction between Unverified and an

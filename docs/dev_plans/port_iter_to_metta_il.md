@@ -114,6 +114,13 @@ returned to its earlier contents. When A stayed delivered, a new
 turn recorded that fact. The next proposal reused all six histories
 and learned to return an empty list.
 
+In the [122-deploy Revalidate run](../handoffs/claude_shard_runs_of_revalidate_review_by_codex.md)
+Stale preserved the fixed histories under proposal 63. Each new
+trial cited its original writer. After the service restored C, a
+new report and owner decision led to adoption and a local answer
+of A. In an offline control a delayed owner Keep could still close
+the entire proposal after reset.
+
 The [p3r1meter R05 review](p3r1meter_review.md) gives a conditional
 argument for ordered local answers over any finite history of supported
 rows. The [Linked experiment](../../rholang/TRIALS.md#two-linked-attention-queries)
@@ -705,8 +712,11 @@ decide which copy acts.**
    fresh scripted model processes supplied the first MM2 definition,
    a regression and its repair through the loop. In offline checks
    Replace returned A, then A and C. Rollback preserved the new rows
-   and returned A and D. The results reached the next prompt. Repeat
-   the delivery and outage checks with this proposed tool.
+   and returned A and D. The results reached the next prompt.
+   In a separate [delivery experiment](../handoffs/claude_and_iterfly_mm2_task_send.md)
+   a replacement recovered one synthetic offer before Start and
+   waited for evidence afterward. Dispatch stayed off. Actual delivery
+   and outage checks with this proposed tool remain open.
 5. Add memory, the remaining tools and the idle loop. Exercise creation,
    repair, disabling and rollback across every kind of change, including
    new executable behaviour, state migration and the shell workspace.

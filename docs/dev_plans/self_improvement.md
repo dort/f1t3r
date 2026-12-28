@@ -283,6 +283,12 @@ and another proposal over the surviving rows. The coordinator kept
 its journal. Native execution, delivery during an outage and recovery
 of an independent host remain open.
 
+The [interrupted delivery experiment](../../rholang/TURNS.md#losing-the-worker-at-a-delivery-offer)
+binds the question, active manifest writer and ordered local answer
+to a single synthetic offer. A fresh worker could claim it before
+Start. After Start, the offer and winner survived attempted rollback.
+The fixture stops without sending or settling the delivery.
+
 ### Offline specification of the change protocol
 
 The [executable example](../../experiments/gslt/task_changes.py) and
