@@ -67,7 +67,7 @@
         else {
           if (position == key) { out!(previous) }
           else {
-            if (flag == "More" and ("${n}" % {"n": page}) == key) {
+            if (flag == "More" and ("${n}" %% {"n": page}) == key) {
               packWindow!(tail, [], writer, page, key, *out)
             } else { out!([]) }
           }

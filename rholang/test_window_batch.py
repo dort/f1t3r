@@ -35,7 +35,7 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(source.count("cell!("), 2)
         self.assertIn("@saved <<- cell & @previous <<- archive", source)
         self.assertIn("for (@facts, _, _, _, @saved <<- cell)", source)
-        self.assertIn('("${n}" % {"n": page}) == key', source)
+        self.assertIn('("${n}" %% {"n": page}) == key', source)
         live = '["' + self.run_id + '", signal] =>'
         self.assertEqual(source.split(live)[1], direct_batch.install(self.run_id, evidence.KEYS).split(live)[1])
         with self.assertRaisesRegex(ValueError, "local only"):

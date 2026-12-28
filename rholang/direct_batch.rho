@@ -1,7 +1,7 @@
   // At a page boundary compare the canonical decimal key. Never convert
   // caller input to an offset or continue past the end of Past.
   contract skipPages(@past, @key, @page, @skipped, out) = {
-    if (skipped == 0 and ("${n}" % {"n": page}) == key) {
+    if (skipped == 0 and ("${n}" %% {"n": page}) == key) {
       takeSlice!(past, [], *out)
     } else {
       match past {

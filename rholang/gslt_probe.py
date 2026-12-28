@@ -19,13 +19,17 @@ TASK_PROTOCOLS = ("tasks", "task-send", "task-confirm", "task-buffer", "task-cor
                   "paged-batch", "deferred-batch", "direct-batch", "window-batch")
 
 
-def replay_page_source(source, recorded_hash):
-    """Recognize the original simulated installations. Never submit their integer toString calls."""
+def replay_page_source(source, recorded_hash, *, had_to_string=True):
+    """Match exact historic simulations only. New installations always use %%."""
     if digest(source) == recorded_hash:
         return source
+    single = source.replace('"${n}" %% {"n": ', '"${n}" % {"n": ')
+    if digest(single) == recorded_hash:
+        return single
+    require(had_to_string, "wrong deploy term")
     original = source
     for field in ("index", "step", "page"):
-        original = original.replace('("${n}" % {"n": ' + field + '})', field + ".toString()")
+        original = original.replace('("${n}" %% {"n": ' + field + '})', field + ".toString()")
     require(digest(original) == recorded_hash, "wrong deploy term")
     return original
 
@@ -172,8 +176,9 @@ def execute(directory, header, submit=None, saved=None, *, check_program=None):
         if saved is not None:
             row = next(saved, None)
             require(row is not None and row["signal"] == signal, "unexpected or missing signal")
-            if not call and header["protocol"] in ("paged-batch", "deferred-batch", "direct-batch"):
-                source = replay_page_source(source, row["term_sha256"])
+            if not call and header["protocol"] in ("paged-batch", "deferred-batch", "direct-batch", "window-batch"):
+                source = replay_page_source(source, row["term_sha256"],
+                                            had_to_string=header["protocol"] != "window-batch")
             deploy = row["deploy"]
         elif submit:
             row = submit(actor, call, trace.queue, uri, digest(source))

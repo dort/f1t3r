@@ -14,8 +14,8 @@
               else {
                 match work {
                   ["Indexed", _] => out!(["Indexed", writer])
-                  ["Seek", _] => out!(["Indexing", writer, ("${n}" % {"n": step})])
-                  ["Build", _, _, _, _, _, _, _] => out!(["Indexing", writer, ("${n}" % {"n": step})])
+                  ["Seek", _] => out!(["Indexing", writer, ("${n}" %% {"n": step})])
+                  ["Build", _, _, _, _, _, _, _] => out!(["Indexing", writer, ("${n}" %% {"n": step})])
                   _ => out!(["Incomplete"])
                 }
               }
@@ -66,7 +66,7 @@
             match result {
               [tail, rest, count, items] => {
                 new added in {
-                  added!(pages.set(("${n}" % {"n": page}), [saved.nth(4), ("${n}" % {"n": page}), items])) |
+                  added!(pages.set(("${n}" %% {"n": page}), [saved.nth(4), ("${n}" %% {"n": page}), items])) |
                   for (@updated <- added) {
                     if (tail == ["Nil"]) {
                       if (rest == ["Zero"] and items != []) {

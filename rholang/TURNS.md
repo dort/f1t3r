@@ -674,13 +674,14 @@ batch reply to 16 history entries. It keeps the live cell, decisions
 and two-call guard from the [archive experiment](#keeping-the-completed-pair-on-a-second-channel).
 Only the fixture runner can request pages. Dispatch remains off.
 
-**Runtime correction for all three page experiments.** In [Claude's
+**Runtime correction for page experiments.** In [Claude's
 probe](../docs/handoffs/claude_shard_runs_of_index_cost.md) the original
 inline Note errored and spent its entire limit. On this node
-`toString()` expects an unforgeable name. The paged, deferred and
-direct terms now use `"${n}" % {"n": page}` for decimal keys and
-positions. The earlier simulated traces still replay against their
-original terms. The revised paths need a shard check.
+`toString()` expects an unforgeable name. The [second probe](../docs/handoffs/claude_shard_runs_of_index_cost.md#correction-1559-utc-the-interpolation-operator-is--and-i-gave-you-)
+found that a single `%` errors on a map. Paged, Deferred, Direct,
+Window and Flat now use `"${n}" %% {"n": page}` for decimal keys
+and positions. Older simulations still replay against their original
+terms. The revised paths need a shard check.
 
 ```sh
 d=$(mktemp -d)

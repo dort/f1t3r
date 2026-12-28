@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from . import batch_worker, deferred_batch, direct_batch, evidence, gslt_probe, helpers, page_cost, paged_batch, task_probe
+from . import flat_batch, window_batch
 from .deploy import digest
 
 
@@ -15,12 +16,33 @@ class PageKeyTests(unittest.TestCase):
         # Integer toString aborts the deploy on this node. Check the rendered
         # routes, including the index status branches the Note fixture skips.
         for kernel, counts in ((paged_batch, {"index": 4}), (deferred_batch, {"step": 2, "page": 2}),
-                               (direct_batch, {"page": 1})):
+                               (direct_batch, {"page": 1}), (window_batch, {"page": 2}), (flat_batch, {"page": 1})):
             source = kernel.install("0" * 32, evidence.KEYS)
             self.assertIn("*actual.toString()", source)
             self.assertNotIn(".toString(", re.sub(r"\*\w+\.toString\(\)", "", source))
+            self.assertNotIn('"${n}" % {', source)
             for field, count in counts.items():
-                self.assertEqual(source.count('"${n}" % {"n": ' + field + '}'), count)
+                self.assertEqual(source.count('"${n}" %% {"n": ' + field + '}'), count)
+
+    def test_exact_single_percent_terms_replay_without_mixing_versions(self):
+        # Rendered at 68ee6d2. Window and Flat never had integer toString.
+        for kernel, old in (
+            (paged_batch, "d73c120d1e6e2ec9990b9ef75cf1a800eeaf0935c2388bb59684603d984de817"),
+            (deferred_batch, "b4b8c8fa720efb93771a9b91852d33c70a94cb4590db85980036e520eec52fec"),
+            (direct_batch, "930ed8f1fd855b0524aa3bb2eb85bbae68a59746080745bbc2c717969138f28a"),
+            (window_batch, "99b2b456d522074fc22d3ef1cee87849d81244dad7a379414c2809276139a5e9"),
+            (flat_batch, "67d298bfa35277e2f1aabde79923870e14bb9b45471dfe2758988bfa20d43735"),
+        ):
+            source = kernel.install("0" * 32, evidence.KEYS)
+            self.assertNotEqual(digest(source), old)
+            self.assertEqual(digest(gslt_probe.replay_page_source(source, old)), old)
+            if kernel in (window_batch, flat_batch):
+                never_used = source.replace('("${n}" %% {"n": page})', "page.toString()")
+                with self.assertRaisesRegex(ValueError, "wrong deploy term"):
+                    gslt_probe.replay_page_source(source, digest(never_used), had_to_string=False)
+            if source.count("%%") > 1:
+                with self.assertRaisesRegex(ValueError, "wrong deploy term"):
+                    gslt_probe.replay_page_source(source, digest(source.replace("%%", "%", 1)))
 
     def test_only_exact_pre_fix_installations_can_replay(self):
         # Simulated terms from 4ae9095, rendered with the same run and roles.

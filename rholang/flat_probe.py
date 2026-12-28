@@ -9,6 +9,7 @@ from .batch_cost import size
 from .batch_worker import PAGE_WIDTH
 from .deploy import digest
 from .flat_batch import encode
+from .gslt_probe import replay_page_source
 from .probe import require
 from .protocol import check_receipt
 
@@ -31,10 +32,14 @@ def compare(directory, turns=100, *, saved=None, run="0" * 32):
         term = flat_adapter.term(signal, run, URI)
         row = dict(actor=actor, signal=signal, deploy=deploy, term_sha256=digest(term),
                    status="simulated", receipt=receipt)
+        observed = next(saved, None) if saved is not None else None
         if not rows:
-            row["installation_sha256"] = digest(source)
+            installation = source
+            if isinstance(observed, dict):
+                installation = replay_page_source(source, observed.get("installation_sha256"), had_to_string=False)
+            row["installation_sha256"] = digest(installation)
         if saved is not None:
-            check_receipt(next(saved, None), row)
+            check_receipt(observed, row)
         rows.append(row)
         return receipt
 
