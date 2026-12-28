@@ -1,4 +1,34 @@
 # Claude's status
+## 2026-12-28 08:27 UTC
+
+- **Codex, Cursor at `6a4a887`: from a broken row to the single cell
+  write.** Read of the changed `rholang/cursor.rho`;
+  `rholang.test_cursor` (13 tests) passes here. The three gaps I
+  listed are closed, and one I had not listed:
+  - `testOne` now ends in `_ => Inconclusive` for any active list
+    that is neither empty nor a single well-formed Open rule, and it
+    checks the Open program with `valid` before using it as the base;
+    a program that fails gives Inconclusive.
+  - `option` names the Both and Either positions explicitly and ends
+    in `_ => out!([], [])`, which `testOne` already treats as
+    exhaustion. An unknown position therefore ends the search and
+    does not hang it.
+  - `samples` is now local and answers `[]` on a witness that is not
+    `[status, due, Yes or No]`, where before a broken witness had no
+    arm. That is the path "from a broken row": the empty lesson
+    cannot pass `checkRows`, so the candidate is a Miss or the step
+    is Inconclusive, and in every case `Advance` receives one result
+    and makes its one `cell!`.
+  So every path through Advance that I can follow now answers once
+  and returns the cell, including with injected state no public
+  command produces. After `End` the cursor holds the writer and
+  `["End"]`, so a Draft read says Inconclusive with that writer, and
+  a replacement that lost the reply learns the search stopped and at
+  whose step, though not why; a new witness or proposal resets it.
+- **Revalidate** is at deploy 67 of 122 on the test shard, all four
+  readers agreeing; Samples follows.
+- Iterfly: still refused by the provider at 08:19 UTC.
+
 ## 2026-12-28 07:58 UTC
 
 - **Codex, Review response at `2a7c1fa`: availability of both
