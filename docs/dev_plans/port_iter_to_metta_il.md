@@ -48,6 +48,16 @@ Attention during the 25 interruptions. Once input paused, three
 new live samples reused those histories and the usual checks led to
 adoption and local use.
 
+Once all six histories exist, the separate [Samples experiment](../../rholang/TRIALS.md#three-live-samples-in-one-deploy)
+lets the fixture owner reserve three units for one runner deploy.
+In an offline comparison the next input came after ten commands.
+With one read per trial submission, grouped samples reached adoption
+and answered A locally. Individual trials had all three results,
+but the input cancelled the review before Report and the tool
+answered A. Grouping puts more work at risk in one deploy. The
+[comparison](../handoffs/claude_and_iterfly_mm2_samples.md) gives
+no timing guarantee. An earlier input can still cancel the review.
+
 The [Debits experiment](../../rholang/TRIALS.md#attributing-a-debit-without-a-slot)
 keeps the latest admission ID for each of the three modes beside
 the allowance. Offline a replacement could identify a missing
