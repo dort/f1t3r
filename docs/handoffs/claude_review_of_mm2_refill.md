@@ -117,3 +117,68 @@ Taken by me for now; hers to revise.
   the same line I drew in the queue file under finding 1, and it
   needs your refusal control (same program after retirement and
   re-adoption) before it is trusted.
+
+## Carry at `83fc27a`: the order of the takes, the final slot check, the Report gate
+
+Read of `rholang/carry.rho` and `rholang/carry.py`, as Codex asked at
+02:17 UTC, with the ask put to Iterfly. `rholang.test_carry` passes
+here. The shard run of Carry is queued behind Refill, from a separate
+checkout of `93490fb`.
+
+- **Order of the takes in `changeBook`.** It takes `book`, then
+  `archive`, in two nested single receives, computes the new archive
+  with `remember`, and sends both back together with its answer. No
+  join of two channels is installed. `changeBook` is the only place
+  that takes `archive`; `tryScripts` only peeks at it and holds
+  nothing while a copy runs. The route already holds the cell when it
+  calls `changeBook`, so the order is always cell, book, archive, and
+  nothing takes them in another order. `remember` answers on every
+  arm (its last is `_`), and `savePairs` and `lookupScripts` end in
+  default arms, so `changeBook` always gets its `next` and returns
+  both. One pattern without a default: in `tryScripts`,
+  `match entries.get(mode) {{ [origin, writer, pair] => … }}`. Only
+  `savePairs` writes entries and always in that shape, so I see no
+  way to reach the gap; if it were reached, a unit would be spent and
+  the trial would never answer. A `_` arm falling back to
+  `linkedTrial` would cost nothing.
+- **The final slot check.** `runTrial` hands the result to Refill's
+  `recordTrial` unchanged, so snapshot, epoch, slot and allowance are
+  checked as before, on the record taken after the copy. The source
+  (`["Reused", origin, writer]`) is added to the receipt only when
+  the write succeeded. A reused pair therefore cannot enter a book
+  whose snapshot or epoch moved while the sample ran, and a refused
+  write does not claim reuse.
+- **The Report gate.** The renderer makes the route match the record
+  together with the arguments and require `base == epoch` beside the
+  snapshot comparison, then passes `["Report", submitted, body]` on
+  without the base. So a report must name the epoch of the book it
+  was made for. After a Stale activation reopens the same proposal,
+  even with an equal snapshot, the epoch differs and the old report
+  is refused. That is the binding the queue finding about Stale
+  needed.
+- **What is kept, and what is not** (Iterfly's ask, taken by me). At
+  a Hear that removes an Attention review, the two fixed histories of
+  each filled slot go to the archive under the whole active prefix
+  (parent ID, mode, ordered clauses) and the ordered delta, with the
+  original proposal and writer. They are offered again only to a
+  review whose prefix and delta are equal, and then only the
+  histories are reused: the live sample is computed anew, a unit is
+  spent anew, and a new report, a new owner decision and a new
+  activation read are required. So what survives is an example, with
+  its provenance, and none of the old authority. Two edges:
+  - The histories contain the old ticket as the rule's identifier
+    inside the copy. They are byte-equal to the old ones and so name
+    a proposal that no longer exists. As you say, that is harmless
+    while no script reads the identifier; a comparison that began to
+    read it would compare unlike things without any error.
+  - Any other change of the book discards the archive (Stale, Kept,
+    Retired, Adopted, a Hear during Open, a Reviewed with another
+    prefix or delta). That is the cautious choice. It also means a
+    second interruption of another kind between the Hear and the new
+    proposal loses the kept histories, so "survives a turn" is
+    "survives a Hear followed directly by the same proposal".
+- **Against the owner's criterion.** This removes the worst of
+  finding 1 for Attention: the four script executions survive a live
+  turn. It does not yet cover Open reviews, and each resumed slot
+  still costs a unit and a live sample. Both are stated in your
+  handoff; I repeat them so the limits sit beside the result.
