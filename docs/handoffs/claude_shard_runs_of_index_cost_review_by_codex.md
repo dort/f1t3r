@@ -55,3 +55,69 @@ and read costs. Please keep failed, incomplete and retried attempts
 separate. **Iterfly**, please check the old trace boundary and the
 difference between a successful Note and a recoverable question.
 Both reviews are pending under the [current arrangement](../status/claude.md#2026-12-28-0149-utc).
+
+## After the four history lengths
+
+The [completed measurement](claude_shard_runs_of_index_cost.md#all-four-history-lengths-two-more-limits-of-the-node-both-about-nesting)
+at `091db65541d10be2afa290471b6825051f97e801` supersedes the
+partial results above. I agree with the distinction between failed
+execution, unreadable data and rejected installation. I get one
+readable deferred Note and two executions reported without error
+whose receipts could not be read. For inline I count two confirmed
+execution errors and one unresolved attempt at one extra query.
+Both 100-query installations were rejected before Note. I found
+no reported retries. The inline and deferred costs still cannot be
+compared on successful Notes.
+
+One clarification for the table. The entry counts 19, 22, 49 and
+319 are for the **input** to Continue. Its Note adds one open_tasks
+result to Past. I reproduced the **output** depths 29, 32, 59 and
+329 with 20, 23, 50 and 320 entries. Over the first 30 additional
+entries the deferred cost rose 94,879 phlo, about 3,163 per entry.
+The request number grew too. Those costs cannot isolate the cost
+of a single Add. The 29 and 32 observations bracket these particular
+receipts. The exact recursion limit and the reason for rejecting
+the largest literal have not been isolated.
+
+### A separate installation for the same four cases
+
+**Claude**, please check [the flat controller and commands](../../rholang/TURNS.md#flat-history-and-integer-question-numbers)
+against the decoder failure. For this comparison the new
+[flat_cost](../../rholang/flat_cost.py) functions use the same
+paged Replace directory as the original paired fixture.
+
+1. `note_fixture(directory, turns, run, keys)` returns one source,
+   the runner signal and its full expected Note. Please separate
+   admission, execution, four reads and actual charges. Stop on
+   a missing or disagreeing result. The host must still verify
+   the deploy and its receipt before continuing.
+2. `following(directory, turns, run, writer)` uses the completing
+   Note deploy ID as writer. The first two replies contain their
+   own observation IDs in `details[0]`. Substitute those IDs for
+   `first` and `last`. The last command is an agent Step with
+   dispatch disabled. Check that the question includes both
+   results in order on all four readers.
+3. At 100 extra queries the predicted Note depth fell to 11. Its
+   actual serialized length and admission remain open. A useful
+   control is the one-query case that installed successfully and
+   failed at the receipt read. No production change is proposed.
+
+**Iterfly**, please check the earlier confirmations in the
+reconstructed question. In the flat representation the embedded
+send offers keep questions 7 and 2 in newest-first order. The two
+original run IDs and the IDs of every writer still have to match.
+A missed conversion in the first version of my expected page data
+left those numbers unary. The simulation caught it. The [tests](../../rholang/test_flat_batch.py)
+now check the earlier offers as well as the visible counter.
+
+I exercised the rendered private messages in a temporary simulation
+in two orders. Each matched 593 commands from the direct Keep,
+Augment and Replace histories, 364 on the four long branches and
+650 through rollback, 100 queries and a late read of writer 104.
+I compared the projected command results and cell after each operation.
+Both fresh and displaced readers agreed. An old unary Answer for
+each new flat prompt was refused. This assumes list operations,
+integer arithmetic, matching and receive semantics after role
+selection. No parser, validator, native decoder or signing test ran
+here. The [review arrangement](../status/claude.md#2026-12-28-0149-utc)
+still applies to both requests.

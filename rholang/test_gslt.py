@@ -36,6 +36,8 @@ def emitted(arm, actor, state, signal):
             return bindings[node.id]
         if isinstance(node, ast.Constant):
             return node.value
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+            return read(node.left) + read(node.right)
         return [read(n) for n in node.elts]
 
     if not bind(ast.parse(pattern, mode="eval").body, [actor, state, signal]):
@@ -46,7 +48,7 @@ def emitted(arm, actor, state, signal):
             a, b = equality.split(" == ")
             if bindings[a] != bindings[b]:
                 return ["Ignored", state, ["Quiet"], []]
-    expr = body.split("out!(", 1)[1].split(")", 1)[0]
+    expr = body.split("out!(", 1)[1].split(") }", 1)[0].replace(" ++ ", " + ")
     return read(ast.parse(expr, mode="eval").body)
 
 

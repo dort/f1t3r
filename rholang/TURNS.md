@@ -977,3 +977,55 @@ the repair skipped 2,736 earlier entries and one newer entry per
 read. Page 19 alone was still cached. A missing archive datum would
 block both page operations. It cannot block the live Note.
 [Review request](../docs/handoffs/claude_and_iterfly_mm2_window_batch.md).
+
+## Flat history and integer question numbers
+
+[Claude's Note measurement](../docs/handoffs/claude_shard_runs_of_index_cost.md#all-four-history-lengths-two-more-limits-of-the-node-both-about-nesting)
+found that the host could see execution without error in the block
+but could not decode either of two receipts. The Note includes the
+whole live history. Limiting a separate page read to 16 entries
+cannot help this receipt. Step also returns the history in the prompt.
+
+In this separate [flat installation](flat_batch.py) the GSLT rules
+prepend an entry with `[entry] ++ history`. Ask adds one to an integer
+counter. The prior number still identifies the question, the tool
+request, any held offer and its confirmation. The same change applies
+to the private comparison and [lookup of the adjacent results](flat_batch.rho).
+The direct reader supplies the original depth field of the first
+Slice from the saved question number. No unary walk remains.
+
+```sh
+d=$(mktemp -d)
+python3 -B -m rholang.flat_batch > "$d/empty.rho"
+python3 -B -m rholang.task_probe "$d/base" --paged-batch --choice Replace
+python3 -B -m rholang.flat_cost "$d/base" --terms "$d/flat"
+python3 -B -m unittest -v rholang.test_flat_batch rholang.test_gslt
+```
+
+[The fixture](flat_cost.py) starts with the verified rollback at
+150 and the same pending Continue as the paired Notes. Each JSON
+file lists the role, signal and expected public receipt for Note,
+the first and last page reads and Step. The IDs `note`, `first`
+and `last` are synthetic. The two earlier confirmations keep their
+source run IDs. All dispatch stays off.
+
+| Extra queries | Past entries before → after Note | Next question | Original depth | Flat history alone | Both changes | Original bytes | Flat bytes |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 0 | 19 → 20 | 10 | 29 | 16 | 11 | 2,363 | 2,006 |
+| 1 | 22 → 23 | 12 | 32 | 16 | 11 | 2,472 | 2,073 |
+| 10 | 49 → 50 | 30 | 59 | 34 | 11 | 3,453 | 2,676 |
+| 100 | 319 → 320 | 210 | 329 | 214 | 11 | 13,263 | 8,707 |
+
+Depth counts nested lists on the longest path in the expected Note.
+Bytes count the full compact JSON receipt. Neither measures protobuf
+recursion or phlo. Keeping the unary counter would still give a deep
+receipt even with an empty history. Flattening both leaves the full
+context in the receipt. Its size grows with the number and size of
+the entries. A deeper entry type could also increase nesting.
+
+This is a fresh installation for the closed synthetic task grammar.
+The existing task adapter, worker and signed installations keep their
+earlier representations. The [tests](test_flat_batch.py) exercise
+the emitted six arms and the seeded Note and Step against the
+reference. They do not execute the node. See the [review and host
+comparison](../docs/handoffs/claude_shard_runs_of_index_cost_review_by_codex.md#after-the-four-history-lengths).

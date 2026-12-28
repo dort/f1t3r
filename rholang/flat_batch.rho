@@ -1,0 +1,15 @@
+  // Past is a newest-first list. A match on two entries preserves the
+  // original pair boundary even when another question is pending.
+  contract findBatch(@history, @saved, out) = {
+    match history {
+      [["Did", "open_tasks", value],
+       ["Did", "propose", [_, ref, tested, _, _, _]] ...prior] => {
+        if (ref == saved.nth(2) and tested == saved.nth(3)) {
+          out!(["Complete", saved.nth(0), saved.nth(1), prior,
+                history.nth(1).nth(2), [saved.nth(4), value]])
+        } else { out!(["Incomplete"]) }
+      }
+      [_ ...tail] => findBatch!(tail, saved, *out)
+      _ => out!(["Incomplete"])
+    }
+  } |

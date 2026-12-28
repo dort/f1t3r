@@ -402,6 +402,18 @@ next call awaits Continue. After that Note the same request gives
 Displaced. There is no saved position in the history walk. If the
 reader cannot afford the last page, retrying repeats that walk.
 
+The [one-page alternative](../../rholang/TURNS.md#keeping-only-the-unread-tail-and-the-last-page)
+keeps a private copy of the unread tail and latest reply. A worker
+that lost the reply recovered it after Step without repeating the
+walk. Losing the prefix while another worker advanced still required
+direct reads. Both designs depend on a readable live turn. Two
+[deferred Notes](../handoffs/claude_shard_runs_of_index_cost_review_by_codex.md#after-the-four-history-lengths)
+ran without a reported execution error but returned no decodable
+receipt. An unreadable result must leave the action unresolved.
+The [flat fixture](../../rholang/TURNS.md#flat-history-and-integer-question-numbers)
+tests reducing nesting without discarding any entries or changing
+the version that answered the question.
+
 ### Offline specification of the change protocol
 
 The [executable example](../../experiments/gslt/task_changes.py) and

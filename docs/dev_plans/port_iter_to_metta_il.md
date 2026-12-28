@@ -793,6 +793,11 @@ decide which copy acts.**
    offline results. [The node test](../handoffs/claude_shard_runs_of_index_cost.md)
    found that deeply nested live receipts could become unreadable
    even when a command ran without an execution error.
+   A separate [flat controller](../../rholang/TURNS.md#flat-history-and-integer-question-numbers)
+   prepends entries to a list and counts questions with an integer.
+   With 320 entries the expected Note depth fell from 329 to 11.
+   The first and last page and the next Ask still matched offline.
+   Native admission and receipt decoding remain open.
    Dispatch stayed off. Actual delivery and outage checks with this
    proposed tool remain open.
 5. Add memory, the remaining tools and the idle loop. Exercise creation,
