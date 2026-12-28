@@ -1,0 +1,131 @@
+"""Reconcile the published Forecast charges, then hold out coverage and interrupt recovery."""
+import argparse
+from collections import Counter
+from pathlib import Path
+import re
+
+from rholang import row_cost
+from rholang.probe import require
+from rholang.test_forecast_race import ForecastFixture
+from .check_row_evidence import compare_actions
+
+REPORT = Path(__file__).resolve().parents[2] / "docs/handoffs/claude_shard_runs_of_forecast.md"
+# First plan after ab to the plan recovering the seal, inclusive.
+INTERVALS = {
+    "FirstGap": ((6, 10), (20, 26), (31, 45)),
+    "BothWaiting": ((6, 10), (20, 24), (29, 41)),
+}
+
+
+def charges(text, scenario):
+    """Only the four columns of the published deploy table are data."""
+    table = text.split(f"\n{scenario}:\n", 1)[1].strip().split("\n\n", 1)[0]
+    for line in table.splitlines()[2:]:
+        match = re.fullmatch(r"\| (\d+) \| (\d+) \| (\w+) \| (\d{1,3}(?:,\d{3})*) \|", line)
+        require(match, "malformed charge")
+        batch, queue, kind, phlo = match.groups()
+        yield int(batch), int(queue), kind, int(phlo.replace(",", ""))
+
+
+def measure(text, strategy, reverse=False):
+    """Use replay for the shape and writers. The host report alone supplies charges."""
+    scenario = "Forecast" + strategy
+    host = ForecastFixture(scenario, reverse=reverse)
+    result = host.run(scenario)
+    host.replay(result, host.trace)
+    payments = []
+    for row, (batch, queue, kind, phlo) in zip(host.trace, charges(text, scenario), strict=True):
+        raw = row["raw"]
+        reply, = raw["views"]["observer"]["receipts"]
+        require((batch, queue, kind) == (row["batch"], row["queue"], reply["kind"]), "wrong charge order")
+        payments.append((batch, raw["deploy"], reply, phlo))
+    intervals = []
+    for (start, end), lesson in zip(INTERVALS[strategy], result["lessons"], strict=True):
+        rows = [item for item in payments if start <= item[0] <= end]
+        first, last = rows[0][2], rows[-1][2]
+        require(first["kind"] == last["kind"] == "RowPlan", "missing endpoint read")
+        ticket, _, _, book, seal = first["details"][2]
+        require(ticket == lesson["ticket"] and set(book) == {"a", "b"} and not seal, "wrong initial plan")
+        final = last["details"][2]
+        require(final[0] == ticket and final[-1][-1] == lesson["seal"], "wrong recovered lesson")
+        intervals.append(rows)
+    # The forecast just before the third interval has the only training
+    # evidence used by the copy. Replay checks it against both retirements.
+    before = INTERVALS[strategy][-1][0] - 1
+    forecast, = [reply for b, _, reply, _ in payments if b == before]
+    require(forecast["kind"] == "RowForecast", "missing forecast before coverage")
+    return sum(item[3] for item in payments), intervals, forecast
+
+
+def compare(strategy, intervals, forecast):
+    """Estimate the next interval before using its own charges or number of groups."""
+    c, d, coverage = intervals
+    paid, counts = Counter(), Counter()
+    for _, _, reply, cost in c + d:
+        paid[reply["kind"]] += cost
+        counts[reply["kind"]] += 1
+    rates = tuple(paid[k] // counts[k] for k in ("Checked", "RowPlan", "Sealed"))
+    require(rates == row_cost.RATES[strategy], "different calibration")
+    _, ticket, scope, past, scores = forecast["details"]
+    first = coverage[0][2]
+    live, run = first["details"][2], first["run"]
+    require(forecast["run"] == run and live[:2] == [ticket, scope], "different test")
+    _, reply = row_cost.transition((live, past), "runner", ["RowCost", live[0]], "read",
+                                   run=run, strategy=strategy)
+    projection = row_cost.observe(reply, "read", run=run, ticket=live[0])
+    require(projection["samples"] == 2 and projection["totals"] == scores and not projection["commands"],
+            "wrong window or authority")
+    estimate, = [row for row in projection["costs"] if row[0] == strategy]
+    # A second calculation gives the same rates the actual command mix.
+    # This separates wrong work counts from the errors in the unit prices.
+    prices = dict(zip(("Checked", "RowPlan", "Sealed"), rates, strict=True))
+    repriced = sum(prices[reply["kind"]] for _, _, reply, _ in coverage)
+    return dict(batches_twice=estimate[-2], phlo_twice=estimate[-1],
+                actual_batches=len({r[0] for r in coverage}), repriced=repriced,
+                actual_phlo=sum(r[3] for r in coverage))
+
+
+def cases(intervals):
+    """Keep the final book even in controls that lose a receipt from the journal."""
+    for number, rows in enumerate(intervals):
+        # Use small, unique symbols for the already verified synthetic deploy IDs.
+        symbols = {writer: f"w{i}" for i, (_, writer, _, _) in enumerate(rows)}
+        _, _, plan, _ = rows[-1]
+        read, _, (_, _, _, book, seal), _ = plan["details"]
+        ref, closing, recovery = f"t{number}", symbols[seal[-1]], symbols[read]
+        require(len(rows) <= 16, "interval exceeds the four MM2 passes")
+        facts = [("At", "a"), ("End", ref, str(len(rows)))]
+        for key, (writer, verdict) in book.items():
+            facts.append(("Agreed" if verdict == ["Agreed"] else "Differs", key))
+            if writer in symbols:
+                facts.append(("Result", key, symbols[writer]))
+        posted, receipts = [], []
+        for i, (_, writer, reply, _) in enumerate(rows):
+            item = reply["kind"], symbols[writer]
+            posted.append(("Posted", ref, str(i), str(i + 1), *item))
+            receipts.append(("Verified", ref, *item))
+        key = seal[1] if seal[0] == "Teach" else "Covered"
+        witness = symbols[book[key][0]] if key != "Covered" else "None"
+        evidence = ("Read", ref, recovery, *seal[:-1], closing)
+        complete = facts + posted + receipts
+        yield complete + [evidence], ("Recovered", ref, key, witness, closing, recovery)
+        yield complete + [("Read", ref, "w0", *seal[:-1], closing)], None
+        yield complete + [(*evidence[:-1], "different")], None
+        for i, receipt in enumerate(receipts):
+            yield facts + [evidence] + posted[:i] + posted[i + 1:] + receipts, None
+            missing = facts + [evidence] + posted + receipts[:i] + receipts[i + 1:]
+            yield missing, None
+            yield missing + [("Verified", "other", *receipt[2:])], None
+            yield missing + [(*receipt[:-1], "different")], None
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mork", type=Path, required=True)
+    args = parser.parse_args()
+    text = REPORT.read_text()
+    for name in INTERVALS:
+        total, intervals, forecast = measure(text, name)
+        require(measure(text, name, True) == (total, intervals, forecast), "order changed the comparison")
+        print(name, total, compare(name, intervals, forecast))
+        print(dict(compare_actions(args.mork, "row_cost.mm2", cases(intervals))))
