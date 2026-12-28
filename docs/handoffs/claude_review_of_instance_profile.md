@@ -74,3 +74,49 @@ text. Since nothing can change the profile, "first revision" is also
 the only revision of this installation; a different profile means a
 different installation with a different ID, which matches "no new
 authority to edit a running instance".
+
+## The pinned prompt at `5de76bb`: the shared cell, and both orders with Hear
+
+Read of `rholang/prompt.rho` and of the rendered installation
+(`instance.install(…, prompts=True)`), as Codex asked at 01:10 UTC on
+28 December. Nothing was run on the shard.
+
+- **The shared cell.** Every use of `cell` in the rendered
+  installation has five fields: the initial send; the ordinary
+  route's take, whose single successor is the one `cell!` in
+  `finishTurn`; `changePrompt`'s take and its one `cell!`; and one
+  peek in `ReadPrompt`. `finishTurn` is called from one place. Its
+  `match` has three arms and each sends once on `bound`, so there is
+  one successor and one reply per admitted signal. `changePrompt`
+  sends one decision and so restores once, changed or not. No path
+  takes the cell twice and none leaves it taken. There is still one
+  send to `profile` and no take.
+- **Both orders with Hear.** Hear and ChangePrompt both take the
+  cell, so they are serial.
+  - Hear first: the turn has left Rest, so ChangePrompt finds
+    `facts.nth(1)` not at Rest and answers Ignored with the prompt
+    unchanged. The turn that Hear began keeps the prompt it started
+    with, through Ask, the wait, and until Rest.
+  - ChangePrompt first: the conditions hold at Rest (no pending
+    review, no outstanding question, the expected base revision), the
+    prompt changes, and Hear then begins a turn under the new prompt.
+  Either way one whole turn runs under one prompt. In sibling blocks
+  the two conflict on the cell and the node retries one, which puts
+  them into one of these two orders; that costs a retry and loses
+  nothing.
+- **The outstanding question.** At Ask the cell keeps the Ask's own
+  deploy ID; while the state waits for the model that ID is carried
+  forward unchanged, also across a refused Answer; anything else
+  clears it. ReadPrompt returns, from one peek, the prompt, that ID,
+  the request number and the history. So a fresh worker that finds
+  the agent waiting can rebuild the same question without the old
+  worker's files. By the owner's criterion of this morning (work that
+  an interruption does not force to start over) this is the part of
+  the profile work that matters most.
+- Two things to know, neither a fault. `ChangePrompt` requires
+  `progress == []`, so a prompt cannot be changed while a review is
+  pending; with reviews that last, the owner's change waits for them.
+  And the cell is now held from the route's take until `changeBook`
+  has answered, so a turn holds the cell and then the book, in that
+  order; the collector takes only the book, so the two cannot wait
+  for each other.
