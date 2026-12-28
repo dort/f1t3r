@@ -20,8 +20,8 @@ ForecastFirstGap 20:08:55 to 20:45:42 UTC; ForecastBothWaiting
 | Largest deploy | 229,816 (coverage seal) | 229,753 (coverage seal) |
 
 Replay for both: "… deploys checked, lessons c and d and a complete
-Open pass", with the replay of `f08f782`. The replay at `494e51e`
-is in the last section.
+Open pass", with the replay of `f08f782` and again with the replay at
+`494e51e`, both exit 0.
 
 ## Costs by what they pay for
 
