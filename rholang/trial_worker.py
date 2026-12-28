@@ -31,12 +31,18 @@ def check_slots(slots, snapshot, epoch, read):
     return True
 
 
-def next_trial(receipt, read, run, expected_ticket=None, funded=False):
-    if (receipt['run'] != run or receipt['kind'] != 'Trials' or receipt['effect'] != ['Quiet']
-            or receipt['details'][0] != read):
+def next_trial(receipt, read, run, expected_ticket=None, funded=False, suggested=False):
+    kind = 'NextTrial' if suggested else 'Trials'
+    if (receipt['run'] != run or receipt['kind'] != kind or receipt['effect'] != ['Quiet']
+            or receipt['details'][0] != read or (suggested and not funded)):
         raise ValueError('unrelated trial observation')
-    record = receipt['details'][1]
+    if suggested:
+        _, record, choice = receipt['details']
+    else:
+        _, record = receipt['details']
     if record == []:
+        if suggested and choice != []:
+            raise ValueError('trial suggested on a closed review')
         return ['Idle']
     if funded:
         snapshot, slots, (epoch, writer, units) = record
@@ -54,12 +60,17 @@ def next_trial(receipt, read, run, expected_ticket=None, funded=False):
         return ['Changed', ticket]
     if not check_slots(slots, snapshot, epoch, read):
         return ['Unverified', ticket]
-    for mode in modes:
-        if mode not in slots:
-            if funded:
-                return ['Trial' if units else 'Wait', ticket, mode, writer]
-            return ['Trial', ticket, mode]
-    return ['Ready', ticket]
+    missing = [mode for mode in modes if mode not in slots]
+    if not missing:
+        if suggested and choice != []:
+            raise ValueError('trial suggested on a complete review')
+        return ['Ready', ticket]
+    mode = choice if suggested else missing[0]
+    if mode not in missing:
+        raise ValueError('suggestion disagrees with trial slots')
+    if funded:
+        return ['Trial' if units else 'Wait', ticket, mode, writer]
+    return ['Trial', ticket, mode]
 
 
 def spend_trace(receipt, read, run, command, deploy):

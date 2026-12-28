@@ -1,0 +1,43 @@
+    // Prefer a missing slot whose two fixed histories still have to run.
+    // If every missing mode has a pair, try the missing slots in order.
+    contract pickTrial(@modes, @slots, @pairs, out) = {
+      match modes {
+        [] => {
+          if (pairs == {}) { out!([]) }
+          else { pickTrial!(["Keep", "Augment", "Replace"], slots, {}, *out) }
+        }
+        [mode ...rest] => {
+          if (slots.contains(mode)) { pickTrial!(rest, slots, pairs, *out) }
+          else {
+            if (pairs.contains(mode)) {
+              match pairs.get(mode) {
+                [_, _, ["Linked", _, _, ["Passed", _, _], ["Passed", _, _]]] =>
+                  pickTrial!(rest, slots, pairs, *out)
+                _ => out!(mode)
+              }
+            } else { out!(mode) }
+          }
+        }
+      }
+    } |
+
+    // Two peeks can straddle a change. Only collect can spend, using
+    // the ticket and writer of the book returned with this suggestion.
+    contract suggestTrial(@identity, out) = {
+      for (@record <<- book) {
+        match record {
+          [snapshot, slots, _] => {
+            for (@saved <<- archive) {
+              new matching, choice in {
+                lookupScripts!(snapshot, saved, *matching) |
+                for (@entries <- matching) {
+                  pickTrial!(["Keep", "Augment", "Replace"], slots, entries, *choice)
+                } |
+                for (@mode <- choice) { out!("NextTrial", [identity, record, mode]) }
+              }
+            }
+          }
+          _ => out!("NextTrial", [identity, record, []])
+        }
+      }
+    } |

@@ -31,6 +31,14 @@ still needs a unit. A [failed deploy](../handoffs/claude_review_of_mm2_refill_re
 can roll its debit back. Repeated interruptions can still prevent a
 decision.
 
+With [one trial between turns](../../rholang/TRIALS.md#one-trial-between-turns),
+the original worker picked Keep 25 times. In a separate offline
+experiment the Rholang controller suggested missing fixed histories
+first. All six survived by the third turn. Neither schedule adopted
+Attention during the 25 interruptions. Once input paused, three
+new live samples reused those histories and the usual checks led to
+adoption and local use.
+
 The [p3r1meter R05 review](p3r1meter_review.md) gives a conditional
 argument for ordered local answers over any finite history of supported
 rows. The [Linked experiment](../../rholang/TRIALS.md#two-linked-attention-queries)

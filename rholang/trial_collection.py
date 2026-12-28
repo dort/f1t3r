@@ -67,9 +67,9 @@ def replay_installation(term, recorded_hash):
     return previous
 
 
-def resume(receipt, read, run, expected_ticket=None, *, funded=False):
+def resume(receipt, read, run, expected_ticket=None, *, funded=False, suggested=False):
     """Give a fresh process one settled observation and optionally the proposal to resume."""
-    return worker_request([receipt, read, run, expected_ticket, funded])
+    return worker_request([receipt, read, run, expected_ticket, funded, suggested])
 
 
 def worker_request(job):

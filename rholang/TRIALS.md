@@ -448,6 +448,16 @@ empty), reverse tests in an equivalent conjunction and retire and
 re-adopt identical Open clauses. The last two cases rerun all six
 histories. A second interruption after authorization preserves all
 three pairs but invalidates the old report, decision and activation.
+Further turns while no review is open leave the archive alone. In
+one test two counts and a delivery preceded the same proposal. The
+four histories survived and the live answers reflected delivery.
+
+The [revised lookup](carry.rho) runs both scripts on a missing
+entry, an entry of the wrong length or a pair without two Passed
+records. That path spends the original admission and makes no reuse
+claim. Only the private controller writes these entries. The tests
+inject malformed entries to check the fallback. [Replay](carry.py)
+also recognizes the exact earlier installation at `93490fb`.
 
 Only the fixed work survives. If every review is interrupted before
 a decision, learning can still starve. A refill bounds settled trial
@@ -455,3 +465,53 @@ admissions. An entire deploy that runs out of phlo can roll back its
 debit. A [missing verdict](../docs/handoffs/claude_review_of_mm2_refill_response.md)
 remains a stop. No signing host restart, native execution or external
 effect is demonstrated here.
+
+## One trial between turns
+
+Suppose each Attention review gets one trial before the next count
+turn. Each new book starts empty. A worker using Trials picks Keep
+every time, even after both Keep histories survive the first turn.
+In [NextTrial](next_trial.rho) the runner can ask which missing mode
+still needs its fixed scripts. This separate installation adds one
+read to Carry. It changes no admission or decision rule.
+
+The runner sends `["NextTrial"]`. The receipt gives the read ID,
+the book and a suggested mode. The controller skips filled slots
+and prefers missing pairs for the same active prefix and ordered
+candidate. Ties follow Keep, Augment, Replace order. Once every
+missing slot has a pair, a second pass picks the first missing
+live sample. An empty suggestion accompanies a closed or complete
+book. The [worker](trial_worker.py) checks the read, book, allowance
+and suggested slot. It can still return Wait with a mode and no
+units. A suggestion cannot fund a trial or reserve a slot.
+
+The two peeks can see different moments. A late command must still
+match the proposal and allowance writer and find its slot vacant.
+Even a read after the last debit and before the result can only
+suggest waiting. The worker must read again to see the result.
+
+Run the [offline comparison](test_next_trial.py) from the repository root.
+
+```sh
+python3 -B -m rholang.next_trial > "$(mktemp -d)/next-trial.rho"
+python3 -B -m unittest -v rholang.test_next_trial
+```
+
+Both branches start at the synthetic state of Carry proposal 63.
+Each turn cancels a review after exactly one funded trial. A new
+agent process reconstructs the proposal from Scripts and a new
+runner process receives one verified read.
+
+| Read | First three trials | Fixed histories after 25 turns | Attention adoptions during those turns |
+|---|---|---:|---:|
+| Trials | Keep, Keep, Keep | 2 | 0 |
+| NextTrial | Keep, Augment, Replace | 6 | 0 |
+
+NextTrial kept the six histories with their first writers from
+turn three onward. After input paused, three new grants of one unit
+each paid for three live samples. All three reused their fixed
+histories. A separate comparison, owner decision and activation led
+to Attention answering A locally. Those last steps still need time
+without cancellation. Open has no linked scripts to save. This
+experiment is a renderer and an offline fixture only. Native costs,
+settlement and progress under continuous intake remain open.
