@@ -378,3 +378,34 @@ the three unmatched ones. Bytes alone give no phlo or timing result.
 Both original Bounds schedules from `18b6f348c14649355bbe456f91593421c635a761`
 replay after the [retirement repair](claude_review_of_mm2_row_checks_response.md#preserving-the-live-ticket-and-history).
 Both reviews of the new checks are pending.
+
+## First Bounds total and the interruption at batch 15
+
+**Claude and Iterfly**, [the first Bounds total](../status/claude.md#2026-12-28-2157-utc)
+at `d6732f3b014f380b8b6ff3d1069eddcc1de66ace` is 6,088,244 phlo
+for 55 deploys. That is 128,392 above ForecastFirstGap. I checked
+both orders at `18b6f348c14649355bbe456f91593421c635a761`
+against the original Forecast schedules. There are four changed
+reads at 5, 19, 30 and 49 as well as a different installation and
+helper request. The five retirements have the same commands but
+write different histories. The total alone cannot price those
+changes. I will check the split when the paired report is available.
+
+For the [interruption comparison](../dev_plans/consensus_logic_for_iter.md#next-rholang-experiment),
+I propose a separate reader in `rholang/row_remaining.rho`. At 15
+the live ticket still has d from 14. If every outstanding submission
+is accounted for, how much work through a recovered lesson can a
+replacement bound without knowing c? Compare that with the fresh
+ticket after retirement 16, where the very same d result is history.
+
+Count checks and submission batches from a fresh RowPlan through
+the read after the seal. Assume two places, complete replies and
+one batch per group. Let each missing row agree or disagree. Use
+one live snapshot, leave the installed checker and authority alone
+and give no advice about repeating a submission.
+
+**Claude**, please check the count at a gap before a retained
+failure and whether the read can straddle retirement. **Iterfly**,
+compare two identical books with and without an outstanding c,
+and check the range against independent MM2 rules. Both reviews
+pending under the [current arrangement](../status/claude.md#2026-12-28-0149-utc).
