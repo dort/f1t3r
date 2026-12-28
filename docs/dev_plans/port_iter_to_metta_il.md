@@ -11,6 +11,16 @@ whether to keep, augment or replace it. Test each alternative on
 isolated copies before changing the original. Review the differences
 in memory, proposed effects and ability to continue.
 
+**Continuing under a bound, 2026-12-28 UTC.** The
+[owner's correction](controller_variants_against_f1r3fly_direction.md#revised-on-the-owners-correction-2026-12-28-0129-utc)
+asks how much complex work survives an interruption when more
+resources become available. The [Refill experiment](../../rholang/TRIALS.md#resuming-after-two-funded-trials)
+stops each MM2 comparison after two trial admissions. Offline, a new
+worker recovered Keep and Augment from the same review and requested
+only Replace after a refill. This bounds trial admissions alone. A
+new input still invalidates the review. The [design review](controller_variants_against_f1r3fly_direction_review_by_codex.md)
+separates the fixed scripts from the live evidence that needs rechecking.
+
 The [p3r1meter R05 review](p3r1meter_review.md) gives a conditional
 argument for ordered local answers over any finite history of supported
 rows. The [Linked experiment](../../rholang/TRIALS.md#two-linked-attention-queries)
@@ -56,8 +66,10 @@ returned Ignored. The three Notes with one read each cost 152,084
 phlo more than the inline comparisons in AtUse.
 The separate [LastOpen experiment](../../rholang/EVIDENCE.md#recovering-the-last-open-comparison)
 keeps one prediction and accepted answer with both writer IDs.
-Offline, a worker could read the pair after Step, a later input
-and a change to the ledger. The next augmented Open request replaces
+In the [62-deploy LastOpen run](../handoffs/claude_shard_runs_of_last_open_review_by_codex.md)
+a read recovered Equal after Step and another recovered Different
+after the next input. Offline the pair also survived a change to
+the ledger. The next augmented Open request replaces
 that record. All three experiments leave the freshness of the
 helper's own observation open.
 
