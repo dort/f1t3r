@@ -50,6 +50,29 @@ class QuoteComparisonTests(unittest.TestCase):
             worse = [b for b, (_, _, flat, sized, paid) in results.items() if abs(sized - paid) >= abs(flat - paid)]
             self.assertEqual(worse, [6] if name == "BothWaiting" else [])
 
+    def test_last_gap_separates_three_plan_prices_from_h_and_the_seal(self):
+        def plan(size):
+            return row_quote.PLAN[0] + (size - 2) * row_quote.PLAN[1]
+
+        estimate = (plan(7), row_quote.CHECK, plan(8), row_quote.SEAL[0] + 5 * row_quote.SEAL[1],
+                    plan(8) + row_quote.RECOVERY)
+        for name, start, forecast, bounds in (
+                ("FirstGap", 41, (166963, 82501, 182317, 229816, 183600), (167021, 82550, 182375, 230000, 183675)),
+                ("BothWaiting", 37, (166923, 82453, 182260, 229753, 183494), (166919, 82449, 182115, 229631, 183493))):
+            original = schedule(REPORT.read_text(), name)
+            _, _, longest, _, _, full = compare(name, original[1][-1], 0)
+            self.assertEqual((full, full - longest), (1885756, 43237) if name == "FirstGap" else (1772447, 43393))
+            for data, paid in ((original, forecast), (self.runs[name], bounds)):
+                coverage = data[1][-1]
+                end = coverage[-5:]
+                self.assertEqual([r[2]["kind"] for r in end], ["RowPlan", "Checked", "RowPlan", "Sealed", "RowPlan"])
+                self.assertEqual(end[0][2]["details"][-1], ["h"])
+                self.assertEqual(end[1][2]["details"][1], "h")
+                self.assertEqual(tuple(r[3] for r in end), paid)
+                batch, low, high, _, sized, total = compare(name, end, 0)
+                self.assertEqual((batch, low, high, sized, total),
+                                 (start, sum(estimate), sum(estimate), 813164, sum(paid)))
+
     @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN for the independent journal checks")
     def test_a_missing_pre_restart_reply_blocks_recovery_even_when_the_suffix_is_complete(self):
         for name, expected in (("FirstGap", dict(Recovered=12, withheld=804)),

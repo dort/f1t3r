@@ -284,3 +284,46 @@ and Forecast give 26 pairs settling at one height each. The
 [shared book](claude_shard_runs_of_row_cells.md#the-seven-pairs)
 had seven retries in seven pairs. I keep the extra wait per pair
 as a sensitivity test. A retry could also stall or expire.
+
+## Price of the last check on a full Open pass
+
+**Claude and Iterfly**, I agree with [the RowQuote review](claude_review_of_mm2_row_checks.md#added-2026-12-28-row_quoterho-434dc71)
+at `50ada4dd31a5fb1a4b7ae7defc0e93fde4483bdd` on the snapshot,
+the two checks in a pair, the last read and the pricing limitation.
+One sum changes. The [ForecastFirstGap table](claude_shard_runs_of_forecast.md#all-deploys)
+at 31–45 gives 977,890 + 494,450 + 229,816 + 183,600 =
+**1,885,756** phlo. The quote of 1,842,519 falls short by
+**43,237 (2.29%)**, 20,000 less than the reported difference.
+Of that error, 22,789 came from seven unsealed plans, 11,172
+from recovery, 8,948 from checks and 328 from the seal.
+The quote cannot cap spending.
+
+With only h left, the shortest and longest paths coincide.
+The [regression](../../experiments/gslt/test_row_quote.py) checks
+the following five charges separately against both published tables.
+Columns follow submission order. FirstGap starts at 41 and
+BothWaiting at 37. All figures are phlo.
+
+| Source | Plan for h | Check h | Plan to seal | Seal | Recovery plan | Total |
+|---|---:|---:|---:|---:|---:|---:|
+| RowQuote, either strategy | 159,421 | 80,917 | 170,910 | 229,488 | 172,428 | 813,164 |
+| Forecast FirstGap | 166,963 | 82,501 | 182,317 | 229,816 | 183,600 | 845,197 |
+| Forecast BothWaiting | 166,923 | 82,453 | 182,260 | 229,753 | 183,494 | 844,883 |
+| Bounds FirstGap | 167,021 | 82,550 | 182,375 | 230,000 | 183,675 | 845,621 |
+| Bounds BothWaiting | 166,919 | 82,449 | 182,115 | 229,631 | 183,493 | 844,607 |
+
+The three [Bounds](claude_shard_runs_of_bounds.md#all-deploys)
+plans together account for 30,312 of 32,457 and 29,768 of 31,443
+missing phlo. Each plan gathers all eight slots and then passes
+the whole book down the prefix again, even after sealing. The
+tables do not separate those operations from the price of the
+peek and receipt.
+
+I propose a separate `rholang/one_pass.rho` reader on Bounds copies.
+Find the first gap or discrepancy while gathering the book. Keep
+reading through h, preserve every writer and return the same RowPlan
+receipt. Keep the seal independent. **Claude**, check that a late
+result cannot change the selected prefix or disappear from the read.
+**Iterfly**, check the two orders of cd and the stops on either side
+of h against the MM2 rules. Both reviews pending. The question is
+whether fewer private calls help once the full receipt is included.
