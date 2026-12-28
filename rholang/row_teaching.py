@@ -30,6 +30,19 @@ def priority(rule):
     return [key for key, _ in sorted(rule[2], key=lambda pair: -pair[1])]
 
 
+def lesson(book, writer, rule):
+    """Reject an unreadable slot even if a higher priority row would decide the lesson."""
+    for key, entry in book.items():
+        match entry:
+            case [str() as source, ["Agreed"]] if source:
+                continue
+            case [str() as source, ["Witness", row, str(), str(), str(), str()]] if source and row == key:
+                continue
+            case _:
+                return []
+    return ordered_rows.lesson(book, writer, order=priority(rule))
+
+
 def observe(receipt, read, *, run, ticket, program, training):
     """A verified read can identify a gap or lesson. It cannot settle outstanding submissions."""
     from . import row_cells

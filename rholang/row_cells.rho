@@ -84,7 +84,7 @@
             for (@book <- merged) {
               lesson!(LESSON_INPUTS, *verdict) |
               for (@action <- verdict) {
-                match action {
+                match action {LESSON_REFUSAL
                   ["Resume", key] => out!("Gap", progress, [ticket, key])
                   ["Teach", key, writer] => {
                     out!("Sealed", [ticket, scope, program, action], [ticket, action, book.get(key)])

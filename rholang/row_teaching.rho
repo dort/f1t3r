@@ -6,19 +6,27 @@
     match remaining {
       [] => out!(choice)
       [[key, score] ...tail] => {
-        if (best < (score + 1)) {
-          if (book.contains(key)) {
-            match book.get(key) {
-              [_, ["Agreed"]] => lesson!(tail, book, writer, best, choice, *out)
-              [_, ["Witness", _, _, _, _, _]] => {
-                lesson!(tail, book, writer, score + 1, ["Teach", key, writer], *out)
+        // Validate even lower priorities. Only an absent key can be
+        // resumed. An occupied, unreadable slot refuses the whole seal.
+        if (book.contains(key)) {
+          match book.get(key) {
+            ["", _] => out!([])
+            [String, ["Agreed"]] => lesson!(tail, book, writer, best, choice, *out)
+            [String, ["Witness", row, String, String, String, String]] => {
+              if (row != key) { out!([]) }
+              else {
+                if (best < (score + 1)) {
+                  lesson!(tail, book, writer, score + 1, ["Teach", key, writer], *out)
+                } else { lesson!(tail, book, writer, best, choice, *out) }
               }
-              _ => out!(["Resume", key])
             }
-          } else {
-            lesson!(tail, book, writer, score + 1, ["Resume", key], *out)
+            _ => out!([])
           }
-        } else { lesson!(tail, book, writer, best, choice, *out) }
+        } else {
+          if (best < (score + 1)) {
+            lesson!(tail, book, writer, score + 1, ["Resume", key], *out)
+          } else { lesson!(tail, book, writer, best, choice, *out) }
+        }
       }
     }
   } |

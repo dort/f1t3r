@@ -38,10 +38,14 @@ class TeachingTests(TestCase):
         original = row_cells.install(RUN, evidence.KEYS, "RowCells")
         self.assertEqual(digest(original), "54637ac21c529548b8810df3bfbb785c2cc67f2675f95513899252c968f5b7f5")
         term = row_cells.install(RUN, evidence.KEYS, "RowCells", training="a")
-        self.assertNotRegex(term, r"FirstMismatch|LESSON_INPUTS|ROW_|_PARTS|_PK|Reviewed|Adopted")
+        self.assertNotRegex(term, r"FirstMismatch|LESSON_|ROW_|_PARTS|_PK|Reviewed|Adopted")
         self.assertIn(json.dumps(row_cells.scope(RUN, training="a")), term)
         self.assertIn('lesson!(scope.nth(4).nth(2), book, identity, 0, ["Covered", identity], *verdict)', term)
         self.assertIn('if (best < (score + 1))', term)
+        selector = term.split("contract lesson(")[1].split("contract gather(")[0]
+        self.assertIn('_ => out!([])', selector)
+        self.assertEqual(selector.count('["Resume", key]'), 1)
+        self.assertIn('[] => out!("Ignored", progress, [])', term.split("match action {")[1])
         self.assertEqual(term.split("contract checkOne(")[1].split("contract decideRows(")[0],
                          original.split("contract checkOne(")[1].split("contract decideRows(")[0])
         for bad in ("", "d", "aa", "ai", ["a"]):
@@ -113,6 +117,29 @@ class TeachingTests(TestCase):
         full = start("hgfedcba", CORRECT, training)
         done, _ = step(full, ["SealRows", "t"], "seal", training=training)
         self.assertEqual(observe(done, training), ["Covered", "t", "seal"])
+
+    def test_an_occupied_malformed_slot_is_never_a_gap_or_a_lesson(self):
+        # Inject a private fault. The runner cannot supply a row result.
+        # h has lower priority than the earlier d witness or gap.
+        for keys, bad, program in (("abd", "d", ACTIVE), ("abdh", "h", ACTIVE),
+                                   ("abh", "h", ACTIVE), ("abcdefgh", "h", CORRECT)):
+            for entry in ([], ["by", ["Unknown"]], ["by", ["Agreed", "extra"]],
+                          ["by", ["Witness", bad]], ["by", ["Witness", "c", "Waiting", "Now", "Yes", "No"]],
+                          ["by", ["Witness", bad, True, "Now", "Yes", "No"]],
+                          [False, ["Agreed"]], ["", ["Agreed"]]):
+                with self.subTest(keys=keys, entry=entry):
+                    state = start(keys, program)
+                    state[3][bad] = entry
+                    original = deepcopy(state)
+                    same, reply = step(state, ["SealRows", "t"], "seal")
+                    self.assertEqual(same, original)
+                    self.assertEqual(reply, dict(run=RUN, kind="Ignored", details=[], effect=["Quiet"],
+                                                 state=[gslt.initial(), [], [*original[:3], []]]))
+                    self.assertEqual(read(same)["details"], ["read", original])
+                    with self.assertRaises(ValueError):
+                        observe(same)
+                    self.assertEqual(step(same, ["CheckRow", "t", bad], "retry")[1]["kind"], "Ignored")
+                    self.assertEqual(step(same, ["RetireTest", "t"], "retire", "owner")[0], [])
 
     def test_a_real_failure_under_the_wrong_rule_is_not_a_valid_seal(self):
         done, _ = step(start("abcd"), ["SealRows", "t"], "seal")

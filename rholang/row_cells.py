@@ -56,10 +56,12 @@ def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False, 
     if training is None:
         body += contract("ordered_rows.rho", "lesson")
         inputs = "ROW_ORDER, book, identity"
+        refusal = ""
     else:
         require(not shared and not retain and not split_c and strategy is None, "use a separate teaching copy")
         body += Path(__file__).with_name("row_teaching.rho").read_text()
         inputs = 'scope.nth(4).nth(2), book, identity, 0, ["Covered", identity]'
+        refusal = '\n                  [] => out!("Ignored", progress, [])'
     if shared:
         body += '  contract gather(@keys, @parts, @book, out) = { out!(parts.nth(0)) } |\n'
     else:
@@ -96,7 +98,8 @@ def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False, 
     for token, value in {
         "SNAPSHOT_KIND": reader, "SNAPSHOT_REPLY": reply,
         "RETIRE_ROWS": retire,
-        "LESSON_INPUTS": inputs, "ROW_SCOPE": json.dumps(scope(run, training=training)),
+        "LESSON_INPUTS": inputs, "LESSON_REFUSAL": refusal,
+        "ROW_SCOPE": json.dumps(scope(run, training=training)),
         "ROW_ORDER": json.dumps(ORDER),
         "ROW_ROUTES": "\n      ".join(routes), "BOOK_PARTS": "[" + ", ".join(parts) + "]",
         "PEEK_PARTS": " & ".join(f"_, @{p} <<- {s}" for s, p in pairs),
@@ -176,13 +179,14 @@ def transition(state, role, signal, deploy, *, run, training=None):
         case "runner", ["RowSnapshot"], _:
             kind, details = "RowSnapshot", [deploy, state]
         case "runner", ["SealRows", ref], [ticket, binding, program, book, []] if ref == ticket:
-            order = ORDER if training is None else row_teaching.priority(binding[-2])
-            action = ordered_rows.lesson(book, deploy, order=order)
-            if action[0] == "Resume":
-                kind, details = "Gap", [ticket, action[1]]
-            else:
-                after = [ticket, binding, program, book, action]
-                kind, details = "Sealed", [ticket, action, book[action[1]] if action[0] == "Teach" else []]
+            action = (ordered_rows.lesson(book, deploy, order=ORDER) if training is None
+                      else row_teaching.lesson(book, deploy, binding[-2]))
+            match action:
+                case ["Resume", key]:
+                    kind, details = "Gap", [ticket, key]
+                case ["Teach", _, _] | ["Covered", _]:
+                    after = [ticket, binding, program, book, action]
+                    kind, details = "Sealed", [ticket, action, book[action[1]] if action[0] == "Teach" else []]
         case "owner", ["RetireTest", ref], [ticket, _, _, _, _] if ref == ticket:
             kind, after, details = "Retired", [], [ticket]
     reply = dict(run=run, kind=kind, effect=["Quiet"], details=details)
