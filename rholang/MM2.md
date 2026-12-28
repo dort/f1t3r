@@ -115,6 +115,37 @@ status and due date per ID. There is no cross-ID join, recursive
 `exec`, arbitrary Rholang evaluation or access to the private state
 channel from MM2.
 
+## When two rows disprove the same rule
+
+The first Open draft misses both waiting promises. Giving the learner
+row c (due now) leads to a guess about deadlines and another mistake
+at b. Giving it d (due later) leads directly to Active or Waiting.
+Both routes reach the same rule here. A race to return the first
+failure can change the next draft.
+
+Run the [offline comparison](../experiments/gslt/check_first_witness.py)
+from the repository root with the [same MORK build](#compare-with-mork).
+
+```sh
+python3 -B -m experiments.gslt.check_first_witness --mork "$MORK_BIN"
+```
+
+The host supplies each choice of example to the existing learner.
+MORK checks all four training histories against the full ground facts.
+Then the [MM2 rules](../experiments/gslt/first_witness.mm2) check
+every assignment of Agreed, Differs or Pending to the eight rows.
+This separate experiment uses MORK joins across view and row, outside
+the smaller language available to a candidate. Each view is immutable,
+has exactly one observation per row and starts at a. No absence test
+or input validation is implicit in the rules.
+
+Expect 86,385 facts across 6,561 synthetic views. Exactly one view
+covers the table. 3,280 can teach the first discrepancy in table order
+and 3,280 need the earliest outstanding check. Of those needing work,
+3,025 already contain a discrepancy later in the table. This checks
+the information needed to resume. The shard still runs the serial
+`checkRows` in [learn.rho](learn.rho).
+
 ## What the copies test
 
 For each passing program the host makes three independent copies of

@@ -1,0 +1,21 @@
+; One immutable view per $v. Supply (At $v a) and exactly one of
+; Agreed, Differs or Pending per protected row. Only the checker can
+; attest these inputs. Pending is an explicit gap in this view.
+; The positive rules operate on a fresh space for each set of views.
+
+; A single completed discrepancy refutes the draft, even past a gap.
+(exec 00 (, (Differs $v $k)) (, (Refuted $v $k)))
+
+; Reach the next row only with evidence for the entire earlier prefix.
+(exec 01 (, (At $v a) (Agreed $v a)) (, (At $v b)))
+(exec 02 (, (At $v b) (Agreed $v b)) (, (At $v c)))
+(exec 03 (, (At $v c) (Agreed $v c)) (, (At $v d)))
+(exec 04 (, (At $v d) (Agreed $v d)) (, (At $v e)))
+(exec 05 (, (At $v e) (Agreed $v e)) (, (At $v f)))
+(exec 06 (, (At $v f) (Agreed $v f)) (, (At $v g)))
+(exec 07 (, (At $v g) (Agreed $v g)) (, (At $v h)))
+(exec 08 (, (At $v h) (Agreed $v h)) (, (Covered $v Yes)))
+
+; The ordered learner gets one action even when several rows differ.
+(exec 09 (, (At $v $k) (Differs $v $k)) (, (Teach $v $k)))
+(exec 10 (, (At $v $k) (Pending $v $k)) (, (Resume $v $k)))
