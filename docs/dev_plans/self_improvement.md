@@ -363,6 +363,18 @@ still contained three rows after rollback when a new question
 contained four. The cell retains the latest pair's writers only.
 Recovering it can require a long walk through later history.
 
+The [F5 storage comparison](../../rholang/TURNS.md#saving-the-whole-batch-at-note)
+retains the question and both results at the completing Note.
+Keeping them in the cell eliminates the scan and duplicates
+the question on every subsequent write. In the [two-channel
+experiment](../../rholang/TURNS.md#keeping-the-completed-pair-on-a-second-channel)
+the live cell holds only the winning writer for that record.
+The record stayed untouched through 500 ordinary writes offline.
+One joined peek detected a previous record with a different writer.
+Substitution of an earlier record with the current writer still
+passed the worker alone and failed replay. All three options
+require the full earlier history to reconstruct the exact prompt.
+
 ### Offline specification of the change protocol
 
 The [executable example](../../experiments/gslt/task_changes.py) and

@@ -75,6 +75,8 @@ class SavedBatchTests(unittest.TestCase):
             self.assertEqual(old["copied_entries"], 10)
             self.assertEqual(old["saved_bytes"] - old["index_bytes"], 1112)
             self.assertEqual(sample["extra_query_bytes"], 5*n*1112)
+            self.assertEqual(old["writer_bytes"], 13)
+            self.assertEqual(sample["avoided_with_archive"], 5*n*(1370-13))
             self.assertEqual(new["find_calls"], 1)
             self.assertEqual(new["copied_entries"], 18 + 3*n)
             self.assertEqual(new["saved_bytes"] - new["index_bytes"], 1819 + 91*n)

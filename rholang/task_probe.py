@@ -429,6 +429,8 @@ def main():
                           help="recover the two-call question and results from one read through rollback")
     delivery.add_argument("--saved-batch", dest="protocol", action="store_const", const="saved-batch",
                           help="keep the completed pair with its original question instead of walking Past")
+    delivery.add_argument("--archived-batch", dest="protocol", action="store_const", const="archived-batch",
+                          help="peek at the pending job and the last completed question on two channels together")
     args = parser.parse_args()
     protocol = args.protocol or "tasks"
     if args.verify:

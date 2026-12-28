@@ -757,6 +757,11 @@ decide which copy acts.**
    a worker without a journal recovered the original question,
    both results and the winning writer in one read after rollback.
    Looking up an older result takes more work as history grows.
+   In the [storage comparison](../handoffs/claude_and_iterfly_mm2_saved_batch.md)
+   a separate channel retained the pair. A single joined peek
+   recovered it after 100 more queries without scanning the later
+   history. Only the writer ID went into each live cell update.
+   The next completed pair still copied 318 earlier entries.
    Dispatch stayed off. Actual delivery and outage checks with this
    proposed tool remain open.
 5. Add memory, the remaining tools and the idle loop. Exercise creation,

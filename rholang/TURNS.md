@@ -622,3 +622,47 @@ predict physical storage, phlo, latency or success under a node's
 resource limit. The [controls](test_saved_batch.py) include an
 earlier, intact record substituted for the latest one. A worker with
 only that read accepts it. Full replay rejects it.
+
+## Keeping the completed pair on a second channel
+
+A [third installation](archived_batch.rho) keeps the same record
+on a private channel called archive. Only the latest Note writer
+stays in the fifth field of the live cell. The archive starts with
+one empty value. A Note that finishes NextCall consumes the old
+record while holding the cell. Only then can it publish the new
+record and return the writer for the cell. Ordinary queries and
+refused commands leave archive alone.
+
+The [runner route](archived_batch.py) peeks at both channels in
+one receive. If a send has yet to occur, the joined receive waits.
+An unfinished job takes priority. With neither call outstanding,
+a record for a different writer gives Incomplete. A missing channel
+value would prevent the join altogether. The two empty values at
+installation mean that the controller has recorded no pair yet.
+
+```sh
+d=$(mktemp -d)
+python3 -B -m rholang.archived_batch > "$d/archive.rho"
+python3 -B -m rholang.task_probe "$d/run" --archived-batch --choice Replace
+python3 -B -m rholang.task_probe "$d/run" --archived-batch --verify
+python3 -B -m rholang.batch_cost "$d/run"
+python3 -B -m unittest -v rholang.test_archived_batch rholang.test_saved_batch
+```
+
+The comparison now checks all three controllers at each step.
+For 100 ordinary queries after rollback it counts 500 successor
+writes. Only the fifth cell field differs. Compact JSON of that
+field gives the following sizes.
+
+| Storage | Bytes per query step | Bytes over 500 writes | findBatch calls on the final read |
+|---|---:|---:|---:|
+| Index into Past | 258 | 129,000 | 306 |
+| Completed pair in cell | 1,370 | 685,000 | 0 |
+| Writer in cell, pair in archive | 13 | 6,500 | 0 |
+
+The 1,370-byte archive value remains present throughout. At the
+next completion after 100 turns it becomes 13,016 bytes and the
+new writer field takes eight bytes. The synthetic ID changed from
+`local-104` to `note`. Archive still incurs a large write at
+completion and a large read on recovery. Past itself continues
+growing. See the [race and substitution checks](../docs/handoffs/claude_and_iterfly_mm2_saved_batch.md).

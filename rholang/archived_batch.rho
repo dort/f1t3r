@@ -1,0 +1,29 @@
+  // Only the route holding cell may replace the previous completed pair.
+  // The live writer and the new record are both needed for a joined peek.
+  contract publishBatch(@kind, @after, @store, @job, @identity, @latest, out) = {
+    match [kind, job] {
+      ["Note", ["NextCall", _, _, _, _]] => {
+        new result in {
+          saveBatch!(kind, after, store, job, identity, [], *result) |
+          for (@record <- result; _ <- archive) {
+            archive!(record) | out!([identity])
+          }
+        }
+      }
+      _ => out!(latest)
+    }
+  } |
+  contract readArchive(@facts, @store, @job, @latest, @record, out) = {
+    new checked in {
+      match [latest, record] {
+        [[], []] => checked!([])
+        [[writer], ["Complete", _, _, _, _, [ref, _]]] => {
+          if (writer == ref) { checked!(record) }
+          else { checked!(["Incomplete"]) }
+        }
+        _ => checked!(["Incomplete"])
+      } |
+      // Even a damaged previous completion cannot hide an outstanding call.
+      for (@saved <- checked) { readBatch!(facts, store, job, saved, *out) }
+    }
+  } |
