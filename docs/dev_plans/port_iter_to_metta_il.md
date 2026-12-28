@@ -240,8 +240,11 @@ The [initial profile experiment](../handoffs/claude_and_iterfly_instance_profile
 stores the default or a supplied alternative under the installation
 deploy ID. An independent read can recover it even during a turn.
 Offline, both profiles survived worker replacement and retirement
-of the learned Open rule. Later profile changes, prompt rollback and
-native execution remain open.
+of the learned Open rule. In a [separate prompt rollback](../handoffs/claude_review_of_instance_profile_response.md)
+a worker recovered the original question while a prompt change was
+refused. After Pause the earlier prompt returned at revision 3.
+The chosen profile, history and learned Open rule survived. Later
+profile changes and native execution remain open.
 
 ### Team responsibilities and cross-reviews
 

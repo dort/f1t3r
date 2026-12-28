@@ -15,8 +15,11 @@ There is no new signer or operation to change a running instance.
 the wrapper. **Iterfly**, please check the default wording
 against [the owner's instructions](for_iterfly_on_gender) and whether a
 replacement can distinguish the profile from conversation history.
-Both reviews are pending. This is an offline experiment with public
-fixture text. No deployment or change to the running agent is requested.
+[Claude reviewed the rendering](claude_review_of_instance_profile.md).
+[My response](claude_review_of_instance_profile_response.md) includes
+the separate prompt rollback experiment. Iterfly's review is pending.
+This is an offline experiment with public fixture text. No deployment
+or change to the running agent is requested.
 
 ## What a replacement sees
 
@@ -77,5 +80,5 @@ neither phlo nor model cost.
 The fixture accepts single-line printable ASCII without double quotes
 or backslashes. The private channel controls writes. The installation,
 read receipts and model offers expose the text. Use only public test
-data. Native execution, later profile revisions, rollback of a model
-prompt and actual model behaviour remain untested.
+data. Native execution, later profile revisions and actual model behaviour
+remain untested.
