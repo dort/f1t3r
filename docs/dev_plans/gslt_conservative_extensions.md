@@ -23,6 +23,12 @@ applies the idea of checking a derivation to our MM2 example. It gives
 an argument for all finite histories in the supported row domain and
 a MORK comparison that fails to distinguish two drafts if one row is lost.
 
+**2026-12-28 UTC.** The [consensus logic experiments](consensus_logic_for_iter.md)
+add the learner to the observers of a change. Two checkers can agree
+on every final rule and teach different examples along the way.
+Compare what a new worker learns after an interruption as well as
+what the user sees after the last step.
+
 **Recommendation. Make iter name the behaviour it intends to change and
 make a separate checker look for the smallest example of anything else
 changing.** Start with a small model of the actions that can cost money,

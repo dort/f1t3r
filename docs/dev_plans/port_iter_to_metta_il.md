@@ -11,6 +11,15 @@ whether to keep, augment or replace it. Test each alternative on
 isolated copies before changing the original. Review the differences
 in memory, proposed effects and ability to continue.
 
+**Parallel learning, 2026-12-28 UTC.** The [consensus logic study](consensus_logic_for_iter.md)
+found two examples that disprove the same draft and lead to different
+next proposals. Preserve the installed teaching order in the
+[next Rholang experiment](consensus_logic_for_iter.md#next-rholang-experiment).
+Let checks finish independently, retain verified discrepancies and
+resume only the earlier rows still needed to choose the lesson.
+Compare alternate teaching policies on copies as deliberate rule
+changes. A stopped check supplies no counterexample.
+
 **Continuing under a bound, 2026-12-28 UTC.** The
 [owner's correction](controller_variants_against_f1r3fly_direction.md#revised-on-the-owners-correction-2026-12-28-0129-utc)
 asks how much complex work survives an interruption when more

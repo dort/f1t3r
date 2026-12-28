@@ -27,6 +27,13 @@ and its host remains untested.
 
 ## What must carry over
 
+The [parallel learning proposal](consensus_logic_for_iter.md#what-a-replacement-worker-must-be-able-to-recover)
+distinguishes a reproducible answer from the actual evidence that
+led to a decision. Retain the selected example, its supporting checks,
+the policy that selected it and the original writer. A replacement
+worker may recompute missing pure checks on fixed inputs. It must not
+replace a recorded decision by running the race again.
+
 The [Python reference](https://github.com/dort/if/blob/a48770cba099d949f0c1861a419cafc3821f6a95/iter/README.md#L3-L11)
 lets iter change its own behaviour as it works. Its
 [extension interfaces](https://github.com/dort/if/blob/a48770cba099d949f0c1861a419cafc3821f6a95/iter/reprogramming.txt)

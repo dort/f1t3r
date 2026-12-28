@@ -133,6 +133,21 @@ commit = "8617ef98311f49623bdb90a261fc4bb7668c216a"
 group = "Research reference · p3r1meter"
 role = "Theory dependency recorded in p3r1meter’s theories/runtime-pins.json."
 
+[[source]]
+name = "F1R3FLY publications"
+repo = "F1R3FLY-io/publications"
+commit = "31188c1170f505659cec15edfae7b008b3547f20"
+group = "Consensus logic and learning · 28 December 2026"
+role = "Research sources for the study of joins, evidence and recovery, including Generating the consensus logic and the accompanying deck."
+
+[[source]]
+name = "f1t3r · teaching experiments"
+repo = "dort/f1t3r"
+directory = "f1t3r-lessons"
+commit = "38d1af2d7db73367c3bc6b86da316939d7a32a83"
+group = "Consensus logic and learning · 28 December 2026"
+role = "Separate offline experiments on partial evidence and example selection using the MORK and PathMap revisions above."
+
 [[image]]
 name = "F1R3FLY node"
 reference = "f1r3flyindustries/f1r3fly-rust@sha256:0339c31e86b78185ec68af5707f98f543306706103188e7ed38810c2ac7efa14"

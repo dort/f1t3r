@@ -7,13 +7,15 @@ survive the loss of a worker.
 
 [Architecture Q&A for Greg — tokenization, consensus and security](docs/architecture.md)
 
+[Consensus logic and learning — which counterexample should Iter learn from?](docs/dev_plans/consensus_logic_for_iter.md)
+
 [Docs for humans](web/docs/humans/index.html) · [Docs for agents](web/docs/agents/index.html) · [Static site](web/)
 
 <!-- versions:start -->
 
 ## Source revisions
 
-Snapshot 2026-12-27 · [Exact checkout commands](web/docs/index.html) · [Version register](docs/versions.toml) · [Update or publish](docs/publishing.md)
+Base snapshot 2026-12-27 · [Exact checkout commands](web/docs/index.html) · [Version register](docs/versions.toml) · [Update or publish](docs/publishing.md)
 
 | Component | Repository | Full commit |
 |---|---|---|
@@ -34,6 +36,8 @@ Snapshot 2026-12-27 · [Exact checkout commands](web/docs/index.html) · [Versio
 | F1R3FLY · R05 only | [F1R3FLY-io/f1r3node-rust](https://github.com/F1R3FLY-io/f1r3node-rust) | [`946db6b7bd119a928300b1bce529093d4afa5234`](https://github.com/F1R3FLY-io/f1r3node-rust/tree/946db6b7bd119a928300b1bce529093d4afa5234) |
 | rholang-rs · R05 only | [F1R3FLY-io/rholang-rs](https://github.com/F1R3FLY-io/rholang-rs) | [`360a286142421d349504fdedce0f2d5d8e78391f`](https://github.com/F1R3FLY-io/rholang-rs/tree/360a286142421d349504fdedce0f2d5d8e78391f) |
 | mettail-rust · R05 only | [F1R3FLY-io/mettail-rust](https://github.com/F1R3FLY-io/mettail-rust) | [`8617ef98311f49623bdb90a261fc4bb7668c216a`](https://github.com/F1R3FLY-io/mettail-rust/tree/8617ef98311f49623bdb90a261fc4bb7668c216a) |
+| F1R3FLY publications | [F1R3FLY-io/publications](https://github.com/F1R3FLY-io/publications) | [`31188c1170f505659cec15edfae7b008b3547f20`](https://github.com/F1R3FLY-io/publications/tree/31188c1170f505659cec15edfae7b008b3547f20) |
+| f1t3r · teaching experiments | [dort/f1t3r](https://github.com/dort/f1t3r) | [`38d1af2d7db73367c3bc6b86da316939d7a32a83`](https://github.com/dort/f1t3r/tree/38d1af2d7db73367c3bc6b86da316939d7a32a83) |
 
 - F1R3FLY node · `f1r3flyindustries/f1r3fly-rust@sha256:0339c31e86b78185ec68af5707f98f543306706103188e7ed38810c2ac7efa14`
 - Python base · `python@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534`

@@ -60,6 +60,20 @@
       gave the same answers on everything we had left to test.</p>
   </article>
   <article>
+    <h2>Which mistake should Iter learn from?</h2>
+    <p>Suppose Iter thinks only active promises are open. Two waiting
+      promises prove it wrong. One is due today, the other next week.
+      Does it matter which mistake we show Iter first?</p>
+    <p>In a <a href="../agents/index.html#lessons">separate experiment on 28 December</a>,
+      Iter started with an active promise due today. Seeing a waiting
+      promise also due today led it to guess that the deadline mattered.
+      Seeing the one due later led it straight to “active or waiting.”</p>
+    <p>We’re exploring how to let checks finish in any order while
+      preserving the lesson Iter would have learned before a restart.
+      The <a href="https://github.com/dort/f1t3r/blob/main/docs/dev_plans/consensus_logic_for_iter.md">research note</a>
+      explains which evidence needs to survive.</p>
+  </article>
+  <article>
     <h2>Try the change on three copies</h2>
     <p>Iter can already ask a service for the list. If a new rule returns
       the same answer, can we drop the call? What if the service knows

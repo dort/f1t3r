@@ -70,6 +70,24 @@ python3 -B -m rholang.trial_collection &gt; "$work/trials.rho"</code></pre>
       runtime. Its proof checks apply to a fixed graph.</p>
   </article>
   <article>
+    <h2 id="lessons">Compare the next lesson offline</h2>
+    <p>For this 28 December follow-up use the
+      <a href="../index.html#f1t3r-lessons">teaching experiments checkout</a>.
+      From its root, set <code>MORK_BIN</code> to the absolute path of the
+      <a href="../index.html#MORK">pinned MORK executable</a> and run both checks.</p>
+    <pre><code>python3 -B -m experiments.gslt.check_first_witness --mork "$MORK_BIN"
+python3 -B -m experiments.gslt.compare_lessons --mork "$MORK_BIN"</code></pre>
+    <p>Expect 86,385 facts across 6,561 synthetic views of eight rows.
+      In 3,025 views a failure is known while an earlier check could
+      still change the lesson. In the second experiment a full scan to
+      choose the most informative error saves one Open draft and costs
+      three extra row checks. Both policies take four Attention drafts.</p>
+    <p>See the <a href="../index.html#publications">consensus logic sources</a>
+      and the <a href="https://github.com/dort/f1t3r/blob/main/docs/dev_plans/consensus_logic_for_iter.md">proposed Rholang test</a>.
+      These checks exercise MM2 in MORK with a host driver. The current
+      Rholang checker still visits the rows in order.</p>
+  </article>
+  <article>
     <h2 id="receipts">Read the shard evidence</h2>
     <p>Use the <a href="../index.html#f1r3node-rust">node and parser</a>,
       <a href="../index.html#images">image digests</a> and

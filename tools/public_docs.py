@@ -48,7 +48,7 @@ def fields(item):
 def markdown():
     yield "## Source revisions"
     yield ""
-    yield f"Snapshot {DATE} · [Exact checkout commands](web/docs/index.html) · [Version register](docs/versions.toml) · [Update or publish](docs/publishing.md)"
+    yield f"Base snapshot {DATE} · [Exact checkout commands](web/docs/index.html) · [Version register](docs/versions.toml) · [Update or publish](docs/publishing.md)"
     yield ""
     yield "| Component | Repository | Full commit |"
     yield "|---|---|---|"
@@ -70,7 +70,7 @@ def snapshot():
 
 
 def webpage():
-    yield f'<p class="stamp">Snapshot <time datetime="{DATE}">{DATE}</time></p>'
+    yield f'<p class="stamp">Base snapshot <time datetime="{DATE}">{DATE}</time></p>'
     for group in dict.fromkeys(item["group"] for item in DATA["source"]):
         yield f'<section class="group">\n<h2>{escape(group)}</h2>'
         yield '<ul class="versions">'
