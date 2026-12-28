@@ -1,0 +1,61 @@
+  // Count only gaps before the first retained witness. Validate every
+  // occupied slot, including later rows. Only agreement may pass a and b.
+  contract countGaps(@keys, @book, @gaps, @found, out) = {
+    match keys {
+      [] => out!([gaps])
+      [key ...tail] => {
+        new result in {
+          rowEvidence!(book, key, *result) |
+          for (@entry <- result) {
+            match [key, entry] {
+              [_, ["Agreed", _]] => countGaps!(tail, book, gaps, found, *out)
+              ["a", _] => out!([])
+              ["b", _] => out!([])
+              [_, ["Differs", _]] => countGaps!(tail, book, gaps, true, *out)
+              [_, ["Gap"]] => {
+                if (found) { countGaps!(tail, book, gaps, true, *out) }
+                else { countGaps!(tail, book, gaps + 1, false, *out) }
+              }
+              _ => out!([])
+            }
+          }
+        }
+      }
+    }
+  } |
+
+  // From a fresh RowPlan through the read of the seal. Two places,
+  // no outstanding submissions, all replies received. The estimate
+  // itself is a separate read and cannot establish those conditions.
+  contract rowRemaining(@actor, @ref, @identity, out) = {
+    new view in {
+      snapshot!(actor, identity, *view) |
+      for (@kind, @details <- view) {
+        match [kind, details] {
+          ["RowSnapshot", [read, [ticket, _, _, book, []]]] => {
+            if (ticket == ref) {
+              new count, bounds in {
+                countGaps!(ROW_ORDER, book, 0, false, *count) |
+                for (@answer <- count) {
+                  match answer {
+                    [0] => bounds!([0, 0, 3, 3])
+                    [n] => {
+                      if ("ROW_STRATEGY" == "BothWaiting" and not book.contains("c") and not book.contains("d")) {
+                        bounds!([2, n, 5, (2 * n) + 1])
+                      } else { bounds!([1, n, 5, (2 * n) + 3]) }
+                    }
+                    _ => bounds!([])
+                  }
+                } |
+                for (@limits <- bounds) {
+                  if (limits == []) { out!("Ignored", []) }
+                  else { out!("RowRemaining", [read, "ROW_STRATEGY", details.nth(1), limits]) }
+                }
+              }
+            } else { out!("Ignored", []) }
+          }
+          _ => out!("Ignored", [])
+        }
+      }
+    }
+  } |
