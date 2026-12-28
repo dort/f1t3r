@@ -79,27 +79,31 @@
     // hold the archive or book while waiting on a copy.
     contract tryScripts(@snapshot, @mode, out) = {
       for (@saved <<- archive) {
-        new matching in {
+        new matching, selected in {
           lookupScripts!(snapshot, saved, *matching) |
           for (@entries <- matching) {
-            if (entries.contains(mode)) {
-              match entries.get(mode) {
-                [origin, writer, pair] => {
-                  new sample in {
-                    simulate!(snapshot, mode, *sample) |
-                    for (@base <- sample) {
-                      match base {
-                        [answer, offer] => out!([answer, offer, pair], ["Reused", origin, writer])
-                        _ => out!([], [])
-                      }
+            if (entries.contains(mode)) { selected!(entries.get(mode)) }
+            else { selected!([]) }
+          } |
+          // A missing or malformed entry takes the same fresh path.
+          for (@cached <- selected) {
+            match cached {
+              [origin, writer, ["Linked", _, _, ["Passed", _, _], ["Passed", _, _]]] => {
+                new sample in {
+                  simulate!(snapshot, mode, *sample) |
+                  for (@base <- sample) {
+                    match base {
+                      [answer, offer] => out!([answer, offer, cached.nth(2)], ["Reused", origin, writer])
+                      _ => out!([], [])
                     }
                   }
                 }
               }
-            } else {
-              new fresh in {
-                linkedTrial!(snapshot, mode, *fresh) |
-                for (@result <- fresh) { out!(result, []) }
+              _ => {
+                new fresh in {
+                  linkedTrial!(snapshot, mode, *fresh) |
+                  for (@result <- fresh) { out!(result, []) }
+                }
               }
             }
           }

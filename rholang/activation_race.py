@@ -144,6 +144,8 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
     elif carrying:
         from . import carry
         installation = carry.installation(run, keys)
+        if replay_installation_hash is not None:
+            installation = carry.replay_installation(installation, replay_installation_hash)
     elif collecting or drafting:
         from . import trial_collection
         installation = trial_collection.install(run, keys, search=drafting, linked=linked,

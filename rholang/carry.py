@@ -2,6 +2,7 @@
 from pathlib import Path
 
 from . import activation_race as race, evidence, refill, trial_collection
+from .deploy import digest
 from .probe import require
 
 
@@ -41,6 +42,19 @@ def extend(collector):
 def installation(run, keys):
     collector = trial_collection.install(run, keys, search=True, linked=True, pruned=True, refill=True)
     return extend(collector)
+
+
+def replay_installation(term, recorded_hash):
+    """Also recognize the exact Carry term queued before the tryScripts fallback."""
+    if digest(term) == recorded_hash:
+        return term
+    before, start, rest = term.partition("    contract tryScripts(")
+    _, end, after = rest.partition("    // Preserve Refill's final slot")
+    require(start and end, "unexpected Carry collector")
+    original = Path(__file__).with_name("replay") / "carry_83fc27a.rho"
+    previous = before + original.read_text() + "\n" + end + after
+    require(digest(previous) == recorded_hash, "unknown signed term for Carry installation")
+    return previous
 
 
 def scripts(expect, expected):

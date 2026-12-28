@@ -1,0 +1,29 @@
+    contract tryScripts(@snapshot, @mode, out) = {
+      for (@saved <<- archive) {
+        new matching in {
+          lookupScripts!(snapshot, saved, *matching) |
+          for (@entries <- matching) {
+            if (entries.contains(mode)) {
+              match entries.get(mode) {
+                [origin, writer, pair] => {
+                  new sample in {
+                    simulate!(snapshot, mode, *sample) |
+                    for (@base <- sample) {
+                      match base {
+                        [answer, offer] => out!([answer, offer, pair], ["Reused", origin, writer])
+                        _ => out!([], [])
+                      }
+                    }
+                  }
+                }
+              }
+            } else {
+              new fresh in {
+                linkedTrial!(snapshot, mode, *fresh) |
+                for (@result <- fresh) { out!(result, []) }
+              }
+            }
+          }
+        }
+      }
+    } |

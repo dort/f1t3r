@@ -6,6 +6,7 @@ import unittest
 
 from . import activation_race as race, carry, evidence, gslt, learn, learn_probe, linked
 from . import refill, trial_collection, trial_worker
+from .deploy import digest
 from .test_activation_race import RUN, URI
 from .test_refill import RefillFixture
 from .test_trial_check import receipt, row
@@ -17,9 +18,16 @@ class CarryFixture(RefillFixture):
         self.archive = []
         self.executed = []
 
+    def cached(self, mode):
+        if self.archive:
+            match self.archive[2].get(mode):
+                case [_, _, ["Linked", _, _, ["Passed", _, _], ["Passed", _, _]]] as entry:
+                    return entry
+
     def linked_result(self, mode):
-        if self.archive and mode in self.archive[2]:
-            return deepcopy(self.archive[2][mode][2])
+        entry = self.cached(mode)
+        if entry:
+            return deepcopy(entry[2])
         self.executed.append((self.state[2][0], mode))
         return super().linked_result(mode)
 
@@ -54,8 +62,9 @@ class CarryFixture(RefillFixture):
             self.archive = []
         elif kind in ("Stored", "Complete") and self.archive:
             mode = reply["details"][1]
-            if mode in self.archive[2]:
-                reply["details"].append(["Reused", *self.archive[2][mode][:2]])
+            entry = self.cached(mode)
+            if entry:
+                reply["details"].append(["Reused", *entry[:2]])
         return reply
 
 
@@ -80,7 +89,9 @@ class CarryTests(unittest.TestCase):
         copy = term.split("contract tryScripts(")[1].split("contract runTrial(")[0]
         self.assertNotRegex(re.sub(r"//.*", "", copy), r"\b(?:book|cell|govern|admit|publish)\b")
         self.assertIn("simulate!(snapshot, mode, *sample)", copy)
-        self.assertIn("linkedTrial!(snapshot, mode, *fresh)", copy)
+        self.assertIn("else { selected!([]) }", copy)
+        self.assertIn('["Linked", _, _, ["Passed", _, _], ["Passed", _, _]]', copy)
+        self.assertRegex(copy, r"_ => \{\s+new fresh in \{\s+linkedTrial!\(snapshot, mode, \*fresh\)")
         self.assertIn("recordTrial!(snapshot, epoch, ticket, mode, identity, result, *recorded)", term)
         self.assertIn("if (base == epoch and snapshot == [facts, active, progress]", term)
         self.assertIn('govern!(actor, ["Report", submitted, body], identity', term)
@@ -90,6 +101,25 @@ class CarryTests(unittest.TestCase):
             return source.split("contract recordTrial(")[1].split("contract collect(")[0]
 
         self.assertEqual(recording(term), recording(original))
+
+    def test_replay_accepts_the_queued_installation_only_on_unanimous_exact_match(self):
+        # Rendered at 93490fb with RUN and evidence.KEYS, before the fallback.
+        original = "5f697a1109bcd15758f9ea665a7896a2de916b451e7b8a8690bc683379ff991a"
+        term = carry.installation(RUN, evidence.KEYS)
+        self.assertNotEqual(digest(term), original)
+        self.assertEqual(digest(carry.replay_installation(term, original)), original)
+        trace = deepcopy(self.trace)
+        views = row(trace, 1)["views"]
+        views["observer"]["term_sha256"] = original
+        with self.assertRaisesRegex(ValueError, "signed term"):
+            self.fixture.replay(self.result, trace)
+        for view in views.values():
+            view["term_sha256"] = original
+        self.assertEqual(self.fixture.replay(self.result, trace), self.result)
+        for view in views.values():
+            view["term_sha256"] = digest(term.replace("base == epoch", "true"))
+        with self.assertRaisesRegex(ValueError, "signed term"):
+            self.fixture.replay(self.result, trace)
 
     def test_replay_rejects_agreed_but_misattributed_or_stale_evidence(self):
         old = receipt(self.trace, 71)["details"][1][1]["Keep"]
@@ -183,6 +213,46 @@ class CarryTests(unittest.TestCase):
 
     def sources(self):
         return {mode: ["Reused", *entry[:2]] for mode, entry in self.f.archive[2].items()}
+
+    def test_malformed_private_entry_runs_both_scripts_without_claiming_reuse(self):
+        review, ticket = self.expect("agent", self.interrupt(), "Reviewed")
+        _, grant = self.expect("owner", ["Fund", ticket, ticket, ["Unit"]], "Funded")
+        saved = self.f
+        origin, writer, pair = saved.archive[2]["Keep"]
+        for broken in ([], [origin, writer], [origin, writer, []], [origin, writer, [*pair[:4], []]],
+                       [origin, writer, pair, "extra"]):
+            with self.subTest(broken=broken):
+                # Inject a private fault. No public command supplies a pair.
+                self.f = deepcopy(saved)
+                self.f.archive[2]["Keep"] = broken
+                reply, deploy = self.expect("runner", ["Trial", ticket, "Keep", grant], "Stored")
+                result = self.f.slots["Keep"][1]
+                self.assertEqual(result[2], linked.expected(review["state"], "Keep"))
+                self.assertEqual(reply["details"], [ticket, "Keep", deploy, ["Matched", ticket], result])
+                self.assertEqual(self.f.executed, [(ticket, "Keep")])
+                self.assertEqual(self.f.record()[2], [ticket, deploy, []])
+
+    def test_more_turns_before_reproposal_keep_the_first_writers_and_use_the_latest_ledger(self):
+        proposal = self.interrupt()
+        saved = deepcopy(self.f.archive)
+        for request in ("count", ["A", "Delivered", "Now"]):
+            after, _ = race.checked_turn(self.issue, self.ledger, request, self.sequence, self.f.state)
+            self.assertEqual(after[1:], [self.old[1], []])
+            trial_collection.require_empty(self.expect, "unexpected review between turns")
+            scripts, read = carry.scripts(self.expect, saved)
+            self.assertEqual(trial_collection.worker_request(dict(receipt=scripts, read=read, run=RUN)), proposal)
+        review, ticket = self.expect("agent", proposal, "Reviewed")
+        snapshot = review["state"]
+        self.assertEqual(self.f.record(), [snapshot, {}, [ticket, ticket, []]])
+        report = self.finish(snapshot, self.sources())
+        self.assertEqual(self.f.executed, [(ticket, "Replace")])
+        self.assertEqual(report[2][4], ["Ids", []])
+        for mode in saved[2]:
+            writer, (answer, effect, pair) = self.f.slots[mode]
+            self.assertNotEqual(writer, saved[2][mode][1])
+            self.assertEqual(pair, saved[2][mode][2])
+            self.assertEqual(answer, ["Ids", []])
+            self.assertEqual(effect, ["RunTool", snapshot[0][2][1], "Attention"])
 
     def test_delivery_recomputes_every_answer_before_comparison_and_local_use(self):
         old_record = race.comparison(RUN, self.ledger, self.inspect, self.old)[2]
