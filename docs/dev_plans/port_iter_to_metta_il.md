@@ -48,6 +48,14 @@ Attention during the 25 interruptions. Once input paused, three
 new live samples reused those histories and the usual checks led to
 adoption and local use.
 
+In the [138-deploy NextTrial run](../handoffs/claude_shard_runs_of_next_trial_review_by_codex.md)
+on one installation, three count turns interrupted three reviews.
+The fourth review reused the six fixed histories from three different
+writers. All three new samples finished after input paused. One
+comparison and owner decision led to local use of Attention. Offline
+the same report body fit all four reviews. Only the fourth snapshot
+with its own epoch passed both checks.
+
 Once all six histories exist, the separate [Samples experiment](../../rholang/TRIALS.md#three-live-samples-in-one-deploy)
 lets the fixture owner reserve three units for one runner deploy.
 In an offline comparison the next input came after ten commands.

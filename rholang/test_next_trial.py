@@ -82,6 +82,26 @@ class NextTrialReplayTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "suggestion"):
             self.fixture.replay(self.result, trace)
 
+    def test_four_identical_report_bodies_require_both_the_current_snapshot_and_epoch(self):
+        # The refusal at 124 changes both fields together. Separate the two guards.
+        book = receipt(self.trace, 122)["details"][1]
+        body = receipt(self.trace, 125)["state"][2][3]
+        reviews = [receipt(self.trace, n)["state"] for n in (63, 79, 93, 107)]
+        for snapshot in reviews:
+            self.assertTrue(evidence.matches(snapshot, body))
+            for _, _, (epoch, _, _) in reviews:
+                f = NextFixture()
+                f.batch = 123
+                f.snapshot, f.slots, (f.epoch, f.writer, _) = deepcopy(book)
+                f.state = f.snapshot
+                f.archive = deepcopy(receipt(self.trace, 106)["details"][1])
+                reply = f.command("runner", ["Report", snapshot, body, epoch], "proof")
+                current = snapshot == f.snapshot and epoch == f.epoch
+                self.assertEqual(reply["kind"], "Compared" if current else "Ignored")
+                self.assertEqual(f.record(), book)
+                if not current:
+                    self.assertEqual(f.state, book[0])
+
     def test_replay_rejects_unanimous_changes_to_writers_and_history(self):
         for batch, path, value in (
             (82, [1, 2, 1], row(self.trace, 66)["deploy"]),
