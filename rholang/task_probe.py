@@ -1,4 +1,4 @@
-"""Scripted model answers for the two open_tasks changes. Offline only."""
+"""Scripted model answers for open_tasks changes. Offline only."""
 import argparse
 import json
 from pathlib import Path
@@ -21,11 +21,14 @@ def isolated(module, **payload):
         return json.loads(result.stdout)
 
 
-def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, buffering=False, correction=False):
+def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, buffering=False,
+             correction=False, restore=False):
     require(choice in ("Keep", "Augment", "Replace"), "choose the second decision")
+    require(not restore or correction, "worker restoration needs the correction run")
     require(not (buffering or correction) or destination is not None, "buffering requires confirmation")
     hold_send = hold_send or destination is not None
     decisions, queries = [], []
+    views = []
     saved = None
 
     def put(role, signal, expected):
@@ -52,9 +55,28 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
         return recovered[1:]
 
     def start(event):
-        _, counter, _, base, *_ = inspect("Idle")
+        view = None
+        if not restore or event == "create":
+            _, counter, _, base, *_ = inspect("Idle")
+        else:
+            receipt, read = put("runner", ["Refresh"], "Refreshed")
+            # Reintroduce the same stale cache even after the first successful refresh.
+            payload = dict(receipt=receipt, read=read, run=run, cached=views[0] if views else None)
+            view = task_worker.refresh(**payload) if replay else isolated(task_worker, **payload)
+            views.append(view)
+            counter, base = view["counter"], view["base"]
+            if event == "include-waiting":
+                for old in stale_bases(base):
+                    put("agent", ["Event", counter, old, event], "Ignored")
         put("agent", ["Event", counter, base, event], "Hear")
-        return ask()
+        number, context = ask()
+        if view is not None:
+            require(number == counter and context[1] == [view[k] for k in (
+                "revision", "base", "manifest", "fallback", "rows")], "refreshed store disagrees with Ask")
+        return number, context
+
+    def stale_bases(base):
+        return [writer for writer in dict.fromkeys(v["base"] for v in views) if writer != base]
 
     def answer(number, body, kind):
         return put("helper", ["Answer", number, body], kind)
@@ -75,6 +97,9 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
             proposal = task_model.propose(offer) if replay else isolated(task_model, offer=offer)
             draft = proposal[2][3]
             draft[3] = mm2.compile_program(draft[3])
+            if mode is None:
+                for old in stale_bases(base):
+                    answer(n, ["Define", old, context[2][1], draft], "Ignored")
             if attempt:
                 answer(n, ["Define", base, [], draft], "Ignored")
             _, ticket = put("helper", proposal, "Proposed")
@@ -91,6 +116,15 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
                     context[3][1] == ["Did", "propose", result["details"]], "check changed live state")
             if bad:
                 require(result["details"][-1] == ["Witness", "done", "No", "Yes"], "lost counterexample")
+        if mode is None:
+            # Leave the new comparison to the owner. Neither prior decision fits.
+            answer(n, ["Rests"], "Pause")
+            for stale in decisions:
+                put("owner", stale, "Ignored")
+            put("runner", ["Refresh"], "Ignored")
+            waiting = inspect("AwaitOwner")
+            require(waiting == ["AwaitOwner", ticket, tested], "lost the next comparison")
+            return waiting
         decision = ["Decide", ticket, tested, mode]
         put("owner", decision, "Ignored")
         answer(n, ["Rests"], "Pause")
@@ -228,6 +262,9 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
         result["statement"] = outcome
     if correction:
         result["first_statement"] = first_statement
+    if restore:
+        result["final"] = lesson(False, None)
+        result["refreshes"] = [[v[k] for k in ("revision", "base", "origin", "same_manifest")] for v in views]
     return result
 
 
@@ -246,6 +283,8 @@ def main():
                           help="save a new question while held and resume it after confirmation and Pause")
     delivery.add_argument("--buffer-correction", dest="protocol", action="store_const", const="task-correction",
                           help="save the waiting-task correction during the first of two held replies")
+    delivery.add_argument("--restore-worker", dest="protocol", action="store_const", const="task-restore",
+                          help="restore the first worker's cache and compare a new proposal after both replies")
     args = parser.parse_args()
     protocol = args.protocol or "tasks"
     if args.verify:

@@ -14,7 +14,7 @@ from .revisions import Expected
 from .transport import ROOT, TestShard
 
 CHOICES = ("Keep", "Augment", "Replace", "Extend")
-TASK_PROTOCOLS = ("tasks", "task-send", "task-confirm", "task-buffer", "task-correction")
+TASK_PROTOCOLS = ("tasks", "task-send", "task-confirm", "task-buffer", "task-correction", "task-restore")
 
 
 def exercise(submit, choice):
@@ -104,6 +104,9 @@ def execute(directory, header, submit=None, saved=None, *, check_program=None):
             elif header["protocol"] == "task-correction":
                 from . import task_correction as kernel
                 options["correction"] = True
+            elif header["protocol"] == "task-restore":
+                from . import task_restore as kernel
+                options.update(correction=True, restore=True)
         from .evidence import KEYS as reference_keys
         from .task_probe import exercise as scenario
         require(header["mode"] == "reference", "task tool experiment is local only")
@@ -139,6 +142,8 @@ def execute(directory, header, submit=None, saved=None, *, check_program=None):
         if call:
             kind, state, effect, details = kernel.transition(state, actor, signal, deploy, **transition_options)
             fields = dict(state=state, effect=effect, details=details)
+            if header["protocol"] == "task-restore" and signal == ["Refresh"]:
+                del fields["state"]  # The runner peek omits Past, including on refusal.
         else:
             kind, fields = "Installed", dict(version=1)
         expected = Expected(fields)

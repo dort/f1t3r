@@ -3,6 +3,37 @@ import json
 import sys
 
 
+def refresh(receipt, run, read, cached):
+    """Only the verified read supplies the cursor and base. The cache is diagnostic."""
+    if (receipt["kind"] != "Refreshed" or receipt["run"] != run or receipt["effect"] != ["Quiet"]
+            or len(receipt["details"]) != 3 or receipt["details"][0] != read):
+        raise ValueError("need the matching settled refresh")
+    _, counter, store = receipt["details"]
+    revision, base, current, fallback, rows = store
+    ticket, check, origin, mode, _ = current
+    # An activation writes its own manifest. Rollback writes a new base
+    # but keeps the original Extend manifest and drops the fallback.
+    if type(revision) is not int or revision < 1:
+        raise ValueError("invalid task revision")
+    writers = [ticket, check, origin, read]
+    if fallback:
+        if (revision < 2 or mode not in ("Augment", "Replace") or len(fallback) != 5
+                or fallback[3] != "Extend"):
+            raise ValueError("inconsistent fallback")
+        writers.extend(fallback[:3])
+    elif mode != "Extend" or revision == 2:
+        raise ValueError("missing fallback")
+    if not fallback and revision > 1:
+        writers.append(base)
+    elif base != origin:
+        raise ValueError("wrong activation writer")
+    if not all(isinstance(w, str) and w for w in writers) or len(set(writers)) != len(writers):
+        raise ValueError("missing or repeated task writer")
+    same = None if cached is None else cached["run"] == run and cached["manifest"] == current
+    return dict(run=run, counter=counter, revision=revision, base=base, origin=origin, manifest=current,
+                fallback=fallback, rows=rows, same_manifest=same)
+
+
 def delivery(job, facts, store, read, *, completed=None, buffered_by=None):
     phase, offer, *writers = job
     slot, route, event, question, number, base, note, value = offer
@@ -125,4 +156,6 @@ def next_action(facts, store, job, run, read, records, *, buffered_by=None):
 
 
 if __name__ == "__main__":
-    print(json.dumps(inspect(**json.load(sys.stdin))))
+    payload = json.load(sys.stdin)
+    operation = refresh if "cached" in payload else inspect
+    print(json.dumps(operation(**payload)))

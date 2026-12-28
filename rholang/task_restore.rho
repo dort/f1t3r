@@ -1,0 +1,16 @@
+            // Read the cursor and the whole tool store from one version of the cell.
+            // Never advertise an idle turn while a comparison or saved input is pending.
+            ["RUN_ID", ["Refresh"]] => {
+              for (@actor <- role) {
+                for (@facts, @store, @job <<- cell) {
+                  match [actor, facts, store, job] {
+                    ["runner", ["State", ["Turn", ["Rest"]], ["At", counter], _, ["Ready"]],
+                     [_, _, [_ ...manifest], _, _], []] => {
+                      reply!({"run": "RUN_ID", "kind": "Refreshed", "effect": ["Quiet"],
+                              "details": [*actual.toString(), counter, store]})
+                    }
+                    _ => reply!({"run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []})
+                  }
+                }
+              }
+            }

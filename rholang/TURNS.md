@@ -330,3 +330,47 @@ The existing task controller permits this lesson when the selector
 exists and has no fallback. With a fallback installed the agent can
 still buffer an ordinary question. A refused correction remains the
 caller's responsibility. If the old turn never pauses the slot waits.
+
+## Restoring the worker with its original cache
+
+The [Refresh request](task_restore.rho) in this separate installation
+lets the runner read the request counter and tool store together
+without receiving Past. A single peek at the private cell must find
+an installed tool, Rest, Ready and an empty job. During a hold, at a
+buffered Pause or while the owner has a comparison to decide, the
+runner needs the ordinary Inspect to see what is pending.
+
+```sh
+d=$(mktemp -d)
+python3 -B -m rholang.task_restore > "$d/restore.rho"
+python3 -B -m rholang.task_probe "$d/replace" --restore-worker --choice Replace
+python3 -B -m rholang.task_probe "$d/replace" --restore-worker --verify
+python3 -B -m unittest -v rholang.test_task_restore
+```
+
+Each returning [worker](task_worker.py) gets the same cache from
+read 22 and one verified Refresh. Each row of `refreshes` gives the
+revision, writer of that revision, writer of the active manifest and
+whether the manifest matches the cache. The first read has no cache.
+
+| Read | Revision | Revision writer | Manifest writer | Rows |
+|---|---:|---:|---:|---|
+| 22 | 1 | 20 | 20 | A open, B done |
+| 99 | 2 | 97 | 97 | C waiting added |
+| 138 and 149 | 3 | 134 | 20 | D open added, C still waiting |
+
+Use **134** in Event and Define after rollback. The selector from
+20 now returns A and D. The next lesson tests the same clauses that
+passed at 88 against the new rows. Keep returns A and D. Augment
+predicts A, C and D while retaining the first result. Replace returns
+A, C and D. Expect 182 observations ending at AwaitOwner for draft
+169 and comparison 173. Augment also takes 182. With Keep the
+revision stays at 1, the waiting row survives and the probe ends
+at 160. All three runs use synthetic destination records as in the
+correction test. Dispatch stays off.
+
+A read cannot reserve the next turn. In a [control](test_task_restore.py)
+AddD between Refresh and Hear leaves both counter and writer valid.
+The controller evaluates the live rows. The same query now returns
+A, C and D instead of A and C. Only the serial schedule checks that
+the recovered store and following prompt agree exactly.
