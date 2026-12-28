@@ -230,7 +230,14 @@ For the port, initialize the default once. Keep subsequent choices in
 the versioned instance state. A replacement worker reads the settled
 profile. Rolling back a tool or a model prompt must preserve that
 profile. Test both a fresh instance and a customized one across restart
-and rollback. This is a port requirement, with implementation pending.
+and rollback.
+
+The [initial profile experiment](../handoffs/claude_and_iterfly_instance_profile.md)
+stores the default or a supplied alternative under the installation
+deploy ID. An independent read can recover it even during a turn.
+Offline, both profiles survived worker replacement and retirement
+of the learned Open rule. Later profile changes, prompt rollback and
+native execution remain open.
 
 ### Team responsibilities and cross-reviews
 

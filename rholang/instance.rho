@@ -1,0 +1,32 @@
+    // One installation, one initial profile. No live command consumes it.
+    profile!(["Profile", *installed.toString(), PROFILE_TEXT]) |
+
+    contract request(@actor, @signal, @identity, reply) = {
+      match [actor, signal] {
+        // A replacement can read during a turn without taking the cell.
+        ["agent", ["ReadProfile"]] => {
+          for (@saved <<- profile) {
+            reply!({"run": "RUN_ID", "kind": "Profile", "effect": ["Quiet"], "details": [identity, saved]})
+          }
+        }
+        [_, ["ReadProfile"]] => {
+          reply!({"run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []})
+        }
+        ["agent", ["Step"]] => {
+          new routed in {
+            route!(actor, signal, identity, *routed) |
+            for (@receipt <- routed) {
+              match [receipt.get("kind"), receipt.get("effect")] {
+                ["Ask", ["AskModel", number, history]] => {
+                  for (@saved <<- profile) {
+                    reply!(receipt.set("effect", ["AskModel", number, ["Context", saved, history]]))
+                  }
+                }
+                _ => reply!(receipt)
+              }
+            }
+          }
+        }
+        _ => route!(actor, signal, identity, *reply)
+      }
+    } |
