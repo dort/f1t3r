@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from . import activation_race as race, activation_replay, adoptions, evidence, gslt, learn, learn_probe
 from . import review, review_worker, trial_collection, trial_worker
+from .deploy import digest
 from .test_activation_race import RUN, URI
 from .test_adoptions import AdoptionsFixture
 from .test_trial_check import receipt, replace_details, row
@@ -79,7 +80,22 @@ class ReviewTests(unittest.TestCase):
             f.archive = deepcopy(receipt(self.trace, 109)["details"][1])
         return f
 
-    def test_only_the_runner_can_read_and_the_cell_is_restored_even_on_mismatch(self):
+    def test_original_take_and_restore_replays_only_with_its_own_installation(self):
+        original = "e82433389ec6e676c35e63325ba4d8f837adde288451f2b45797150909ea92d6"
+        prior = review.installation(RUN, evidence.KEYS, recorded_hash=original)
+        self.assertEqual(digest(prior), original)
+        self.assertIn("@records <- cell", prior)
+        self.assertNotEqual(row(self.trace, 1)["views"]["observer"]["term_sha256"], original)
+        trace = deepcopy(self.trace)
+        for view in row(trace, 1)["views"].values():
+            view["term_sha256"] = original
+        self.assertEqual(self.fixture.replay(self.result, trace), self.result)
+        for view in row(trace, 1)["views"].values():
+            view["term_sha256"] = digest(prior.replace("@records <- cell", "@records <<- cell"))
+        with self.assertRaisesRegex(ValueError, "unknown signed term"):
+            self.fixture.replay(self.result, trace)
+
+    def test_only_the_runner_can_peek_at_both_cells_in_one_receive(self):
         term = review.installation(RUN, evidence.KEYS)
         old = adoptions.installation(RUN, evidence.KEYS)
         self.assertNotIn("readReview", old)
@@ -89,10 +105,9 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(term.count("readReview!("), 1)
         self.assertIn('["runner", ["Review"]] => readReview!(identity, *out)', term)
         reader = term.split("contract readReview(")[1].split("contract inspectBook(")[0]
-        self.assertLess(reader.index(" <- cell"), reader.index(" <<- book"))
-        self.assertEqual(reader.count("cell!("), 1)
-        self.assertIn("cell!(facts, active, progress, records)", reader)
-        self.assertNotRegex(reader, r"\b(book|archive|collect|govern|restore)!|for \([^)]*;")
+        self.assertEqual(reader.count("for ("), 1)
+        self.assertIn("for (@facts, @active, @progress, _ <<- cell & @current <<- book)", reader)
+        self.assertNotRegex(reader, r"\b(cell|book|archive|collect|govern|restore)!| <- ")
 
         for fault in ("none", "snapshot", "slots", "book"):
             f = self.branch()
@@ -194,6 +209,14 @@ class ReviewTests(unittest.TestCase):
         facts, active, (_, pending, _, original, _) = inspect["state"]
         self.assertEqual(trials["details"][1][0], [facts, active, pending])
         self.assertTrue(evidence.matches(trials["details"][1][0], original))
+        # Negative control for two separate peeks. Even all three new slots
+        # can fit the old comparison. No receipt shape check detects this splice.
+        mixed = f.command("runner", ["Review"], "mixed")
+        self.assertEqual(mixed["details"][2], [])
+        mixed["details"][2] = receipt(self.trace, 126)["details"][2]
+        mistaken = review_worker.recover(mixed, "mixed", RUN)
+        self.assertEqual(mistaken, ["CheckLedger", ticket, "reset", old_report, approved[4], "Replace"])
+        self.assertEqual(f.command("runner", review.activation(mistaken, ledger), "late")["kind"], "Ignored")
         self.assertEqual(f.command("runner", ["Report", f.snapshot, body, "reset"], "newer")["kind"], "Compared")
         self.assertEqual(read("pending"), ["AwaitOwner", ticket, "reset", "newer", body[2]])
         decide = ["Decide", ticket, "Augment", old_report, body[2]]

@@ -323,19 +323,23 @@ No external effects are dispatched.
 ## Losing the worker after Report or Decide
 
 In the separate [Review experiment](review.rho) the runner sends
-`["Review"]`. The controller takes the live cell, peeks at the trial
-book and returns the cell unchanged. The peek fixes the observation.
-The controller can process a later change before the runner sees the
-receipt. This read can delay a turn. No process holding the book
-needs to acquire the cell.
+`["Review"]`. One receive peeks at the live cell and the trial book
+together. Neither value is consumed. The controller can process a
+later change before the runner sees the receipt. In [Claude's probe](../docs/handoffs/claude_review_of_mm2_review_recovery.md)
+the earlier take and restore conflicted with a turn in four of four
+pairs. The joint peek had no conflicts in four pairs. That probe
+used a counter and a book. Contention in Review remains unmeasured.
+Replay recognizes the earlier installation by its exact signed term.
 
-Why take the cell? A completed book stays the same through Report and
+Why peek at both together? A completed book stays the same through Report and
 Decide. Inspect shows the report and decision but omits the epoch.
 In the [reset control](test_review.py), Inspect before Stale and
 Trials after new funding and samples agreed on the proposal, facts
 and rules. The old comparison body passed against the new snapshot.
 Stale had already cleared the approval seen by Inspect. Two
-independent peeks could make the same mistake.
+independent peeks could make the same mistake. In the offline control
+the replacement accepted the old proof paired with the new book.
+The controller still refused activation against the old decision.
 
 The receipt has a Quiet effect and details `[read ID, book, proof]`.
 The book is the ordinary Trials record with its snapshot, slots,

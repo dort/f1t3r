@@ -1,26 +1,22 @@
-    // A Stale activation can reopen the very same snapshot. Hold the
-    // cell until the book peek, so the epoch and proof are contemporary.
-    // All book writers either take the cell first or need no cell.
+    // One peek observes the proof and epoch together, even when Stale
+    // reopens the same snapshot. Neither channel needs a successor here.
     contract readReview(@identity, out) = {
-      for (@facts, @active, @progress, @records <- cell) {
-        for (@current <<- book) {
-          cell!(facts, active, progress, records) |
-          match [progress, current] {
-            [["Compared", pending, report, body, approval], [snapshot, slots, _]] => {
-              if (snapshot == [facts, active, pending] and slots.contains("Keep") and
-                  slots.contains("Augment") and slots.contains("Replace")) {
-                out!("Review", [identity, current, [report, body, approval]])
-              } else { out!("Inconsistent", [identity]) }
-            }
-            [[_, _, _], [snapshot, _, _]] => {
-              if (snapshot == [facts, active, progress]) { out!("Review", [identity, current, []]) }
-              else { out!("Inconsistent", [identity]) }
-            }
-            [[], []] => out!("Review", [identity, [], []])
-            [["Learning", _], []] => out!("Review", [identity, [], []])
-            [["Practice", _], []] => out!("Review", [identity, [], []])
-            _ => out!("Inconsistent", [identity])
+      for (@facts, @active, @progress, _ <<- cell & @current <<- book) {
+        match [progress, current] {
+          [["Compared", pending, report, body, approval], [snapshot, slots, _]] => {
+            if (snapshot == [facts, active, pending] and slots.contains("Keep") and
+                slots.contains("Augment") and slots.contains("Replace")) {
+              out!("Review", [identity, current, [report, body, approval]])
+            } else { out!("Inconsistent", [identity]) }
           }
+          [[_, _, _], [snapshot, _, _]] => {
+            if (snapshot == [facts, active, progress]) { out!("Review", [identity, current, []]) }
+            else { out!("Inconsistent", [identity]) }
+          }
+          [[], []] => out!("Review", [identity, [], []])
+          [["Learning", _], []] => out!("Review", [identity, [], []])
+          [["Practice", _], []] => out!("Review", [identity, [], []])
+          _ => out!("Inconsistent", [identity])
         }
       }
     } |

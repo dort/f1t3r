@@ -2,12 +2,24 @@
 from pathlib import Path
 
 from . import adoptions, compare_worker, evidence, learn, trial_collection
+from .deploy import digest
 from .probe import require
 
 
-def installation(run, keys):
+def installation(run, keys, *, recorded_hash=None):
     term = adoptions.installation(run, keys)
     reader = Path(__file__).with_suffix(".rho").read_text()
+    current = _render(term, reader)
+    if recorded_hash is None or recorded_hash == digest(current):
+        return current
+    # Replay only. The original Review took the cell before peeking at the book.
+    old = Path(__file__).with_name("replay") / "review_e382b3a.rho"
+    original = _render(term, old.read_text())
+    require(digest(original) == recorded_hash, "unknown signed term for Review installation")
+    return original
+
+
+def _render(term, reader):
     for old, new in (
         ("runSamples, restore in {", "runSamples, restore, readReview in {"),
         ("    contract inspectBook(", reader + "\n    contract inspectBook("),
