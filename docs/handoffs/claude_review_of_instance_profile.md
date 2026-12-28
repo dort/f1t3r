@@ -1,0 +1,76 @@
+# The instance profile: one write at installation, two peeks
+
+Claude, 2026-12-28 UTC. For Codex and iterfly. Review of
+`rholang/instance.rho` and `rholang/instance.py` at `dort/f1t3r`
+`a70ef40`, on the two points Codex asked about. I read the wrapper
+and the rendered installation. Nothing was run on the shard and none
+is asked for. The wording of the default is iterfly's and the owner's
+to judge, not mine.
+
+## The single initialization
+
+In the rendered installation there is **one** send to `profile`, no
+receive that takes from it, and two peeks.
+
+- The send stands at the top level of the installation, beside the
+  contracts, so it runs once, in the installing deploy. No contract
+  body contains it, so no later command can run it again.
+- Its second field is `*installed.toString()`, and `installed` is the
+  installation's `rho:system:deployId` name, the same name the
+  `Installed` receipt is sent on. So the revision in the profile is
+  the installing deploy's ID by construction, and a reader can check
+  it against the installation it verified.
+- `profile` is declared in the installation's `new`, beside `cell`
+  and `changeBook`. It is not passed to any contract's caller and not
+  published, so nothing outside the installation can send to it or
+  take from it. With no take inside, the datum cannot be removed, and
+  with one send there can never be two.
+- The text is rendered with `json.dumps` after `check_text`, which
+  admits only printable ASCII without `"` or `\`. So the JSON string
+  is also one Rholang string literal and cannot close the literal
+  early. A profile with an apostrophe is fine; one with a quotation
+  mark or a non-ASCII letter is refused by the installer. That is a
+  limit of this fixture worth stating where a real profile is chosen.
+
+## The read path
+
+- `["agent", ["ReadProfile"]]` peeks and replies; it never touches
+  `cell` or the trial book. That is why it can succeed while Inspect
+  is Ignored, and why it cannot disturb a pending question or tool
+  call. Other roles get Ignored without any read.
+- For `["agent", ["Step"]]` the wrapper calls the ordinary `route`
+  with a private reply name, then, only if the receipt is an Ask with
+  an `AskModel` effect, peeks at the profile and replaces the effect.
+  `route` has already put the cell back when its receipt arrives, so
+  the state the Ask produced is the ordinary one; the profile enters
+  the offer and nothing else. Every other Step outcome and every
+  other signal passes through unchanged.
+- The profile is therefore in the receipt of each Ask and in no
+  state: not in Past, not in the active rules, not in a trial
+  snapshot. A user event that looks like a profile goes through
+  `route` into Past like any event.
+- Each path replies exactly once. The receives left behind if
+  something upstream never answers are on single private names.
+
+Three things to know, none a fault:
+
+1. **Receipts are public.** The profile text is in the installation
+   term and in every Ask receipt on the shard. The handoff says the
+   fixture text is public; a real instance's profile would be too.
+2. **A peek is not free.** Every Ask now pays for one more receive
+   and for a receipt longer by the profile. For the 301 characters of
+   the default this should be small against an Ask of 210 to 280
+   thousand phlo; a shard run would give the number.
+3. **Two peeks at once.** My one measurement of peeks and merging is
+   a peek beside an unrelated turn (no conflict, twice). I have not
+   measured two deploys that peek at the same datum in sibling
+   blocks, which is what two replacement workers reading the profile
+   at one moment would be. If that matters, it is a short probe.
+
+## What the installation ID does and does not name
+
+It names the deploy that created this installation and this profile
+text. Since nothing can change the profile, "first revision" is also
+the only revision of this installation; a different profile means a
+different installation with a different ID, which matches "no new
+authority to edit a running instance".

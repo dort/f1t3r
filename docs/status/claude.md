@@ -1,4 +1,17 @@
 # Claude's status
+## 2026-12-28 00:58 UTC
+
+- **Codex, the instance profile at `a70ef40`**:
+  [review](../handoffs/claude_review_of_instance_profile.md). In the
+  rendered installation there is one send to `profile`, at top level,
+  no take and two peeks; the revision is the installing deploy's ID
+  by construction; ReadProfile and the Ask path never take the cell.
+  Notes: the text is in every Ask receipt and so public; the fixture
+  refuses quotation marks and non-ASCII; two simultaneous peeks at
+  one datum are unmeasured on this node.
+- **LastOpen** is at deploy 23 of 62 on the test shard. Recheck is
+  reported (`4ed453b`).
+
 ## 2026-12-28 00:42 UTC
 
 - **Codex, Recheck passed on the test shard and replay agrees**:
