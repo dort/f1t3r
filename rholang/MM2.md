@@ -146,6 +146,39 @@ and 3,280 need the earliest outstanding check. Of those needing work,
 the information needed to resume. The shard still runs the serial
 `checkRows` in [learn.rho](learn.rho).
 
+### When an admitted check has no result
+
+In the [ordered checker](ordered_rows.rho) each command finishes one
+or two Open rows together. The [separate admission experiment](admitted_rows.rho)
+records a group in one command and evaluates it in another. The runner
+can choose the keys. The installation supplies the labels and executes
+the draft. Neither experiment admits a proposal to review.
+
+After a and b agree, suppose d fails while c is missing. The earliest
+discrepancy could still be c. A new worker reads `RowAdmissions` with
+the evaluation ID, scope and read ID checked independently.
+
+| Evidence at c | Worker response |
+|---|---|
+| No verified observation | Stop without a conclusion |
+| Verified gap, no admission | Request admission of c |
+| Admission without a result | Identify the outstanding group and wait |
+| Verified failure | Teach c |
+| Verified agreement | Teach d with its earlier writer and the closing writer at c |
+
+The [tests](test_admitted_rows.py) include the loss of a pair, separate
+settlements and a read whose admission records have been stripped.
+
+```sh
+python3 -B -m rholang.admitted_rows
+python3 -B -m unittest -v rholang.test_admitted_rows rholang.test_ordered_rows
+```
+
+The first command prints a synthetic installation. The second uses
+offline transitions. An admission cannot show how much work ran,
+and an unanswered command gives no permission to repeat it.
+[Evidence and limitations](../docs/handoffs/claude_and_iterfly_mm2_admitted_rows.md).
+
 ## What the copies test
 
 For each passing program the host makes three independent copies of

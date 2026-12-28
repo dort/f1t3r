@@ -18,16 +18,20 @@ def scope(run):
 
 def install(run, keys):
     """Reuse the private MM2 interpreter and the serial checker on singleton rows."""
+    return render(run, keys, Path(__file__).with_suffix(".rho").read_text(), "", "RowBook")
+
+
+def render(run, keys, body, extra_names, reader):
+    """Share the same installed rows and authenticated single-cell peek."""
     require(list(TABLE) == list("abcdefgh"), "the fixture requires the eight ordered rows")
     checks = contract("learn.rho", "derive") + contract("learn.rho", "checkRows")
-    body = Path(__file__).with_suffix(".rho").read_text()
     for name, data in (("ROW_SCOPE", scope(run)), ("ROW_ORDER", list(TABLE)), ("ROW_TABLE", TABLE)):
         body = body.replace(name, json.dumps(data))
     names = "derive, checkRows, openDraft, evaluateRow, collectRows, lesson"
-    source = gslt.kernel(run, keys, names, checks + body, runner=True)
+    source = gslt.kernel(run, keys, names + extra_names, checks + body, runner=True)
     route = f'            ["{run}", signal] =>'
     require(source.count(route) == 1, "unexpected kernel entry")
-    peek = last_batch.reader_route(run, "RowBook", '["RowBook"]', "_, _, @progress <<- cell", "result!(progress)")
+    peek = last_batch.reader_route(run, reader, json.dumps([reader]), "_, _, @progress <<- cell", "result!(progress)")
     return source.replace(route, peek + route)
 
 

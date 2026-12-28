@@ -1,0 +1,126 @@
+  // Each key names its whole group. Only a later command can evaluate it.
+  contract reserveRows(@table, @claims, @keys, @writer, out) = {
+    match keys {
+      [a] => {
+        if (table.contains(a) and not claims.contains(a)) {
+          out!(claims.set(a, [writer, keys]))
+        } else { out!([]) }
+      }
+      [a, b] => {
+        if (a != b and table.contains(a) and table.contains(b) and
+            not claims.contains(a) and not claims.contains(b)) {
+          out!(claims.set(a, [writer, keys]).set(b, [writer, keys]))
+        } else { out!([]) }
+      }
+      _ => out!([])
+    }
+  } |
+  // Wait for private results without taking the live state. RetireTest
+  // and other groups may settle before these results come back.
+  contract prepareRows(@actor, @signal, @identity, out) = {
+    match [actor, signal] {
+      ["runner", ["FinishRows", ref, admission, first]] => {
+        for (_, _, @progress <<- cell) {
+          match progress {
+            [[ticket, ROW_SCOPE, program, book, ["Resume", _]], claims] => {
+              if (ref == ticket and claims.contains(first) and not book.contains(first)) {
+                match claims.get(first) {
+                  [writer, [key ...tail]] => {
+                    if (writer == admission and key == first) {
+                      new result in {
+                        collectRows!(program, ROW_TABLE, {}, [key] ++ tail, identity, *result) |
+                        for (@entries <- result) { out!([[key] ++ tail, entries]) }
+                      }
+                    } else { out!([]) }
+                  }
+                  _ => out!([])
+                }
+              } else { out!([]) }
+            }
+            _ => out!([])
+          }
+        }
+      }
+      _ => out!([])
+    }
+  } |
+  contract stage(@actor, @signal, @identity, out) = {
+    new prepared in {
+      prepareRows!(actor, signal, identity, *prepared) |
+      for (@checked <- prepared; @facts, @active, @progress <- cell) {
+        govern!(actor, signal, identity, facts, active, progress, checked, *out)
+      }
+    }
+  } |
+  // Merge just this group's entries with the current book. In particular
+  // a concurrent result beyond the first gap must retain its own writer.
+  contract mergeRows(@book, @keys, @entries, out) = {
+    match keys {
+      [a] => {
+        if (book.contains(a)) { out!([]) }
+        else { out!(book.set(a, entries.get(a))) }
+      }
+      [a, b] => {
+        if (book.contains(a) or book.contains(b)) { out!([]) }
+        else { out!(book.set(a, entries.get(a)).set(b, entries.get(b))) }
+      }
+      _ => out!([])
+    }
+  } |
+  contract govern(@actor, @signal, @identity, @facts, @active, @progress, @checked, out) = {
+    match [actor, signal, active, progress, checked] {
+      ["agent", ["Begin", "genesis", "Open", [clause ...tail]], [], [], []] => {
+        new syntax in {
+          if (tail.length() < 2) { openDraft!(signal.nth(3), *syntax) }
+          else { syntax!(false) } |
+          for (@ok <- syntax) {
+            if (ok) {
+              out!("Begun", facts, active, [[identity, ROW_SCOPE, signal.nth(3), {}, ["Resume", "a"]], {}],
+                   ["Quiet"], [])
+            } else { out!("Ignored", facts, active, progress, ["Quiet"], []) }
+          }
+        }
+      }
+      ["runner", ["AdmitRows", ref, keys], [],
+       [[ticket, ROW_SCOPE, _, _, ["Resume", _]], claims], []] => {
+        if (ref == ticket) {
+          new accepted in {
+            reserveRows!(ROW_TABLE, claims, keys, identity, *accepted) |
+            for (@next <- accepted) {
+              if (next == []) { out!("Ignored", facts, active, progress, ["Quiet"], []) }
+              else {
+                out!("Admitted", facts, active, [progress.nth(0), next], ["Quiet"], [ticket, identity, keys])
+              }
+            }
+          }
+        } else { out!("Ignored", facts, active, progress, ["Quiet"], []) }
+      }
+      ["runner", ["FinishRows", ref, admission, first], [],
+       [[ticket, ROW_SCOPE, program, book, ["Resume", _]], claims], [keys, entries]] => {
+        if (ref == ticket and claims.contains(first) and entries != []) {
+          if (claims.get(first) == [admission, keys]) {
+            new merged in {
+              mergeRows!(book, keys, entries, *merged) |
+              for (@updated <- merged) {
+                if (updated == []) { out!("Ignored", facts, active, progress, ["Quiet"], []) }
+                else {
+                  new next in {
+                    lesson!(ROW_ORDER, updated, identity, *next) |
+                    for (@action <- next) {
+                      out!("Checked", facts, active, [[ticket, ROW_SCOPE, program, updated, action], claims],
+                           ["Quiet"], action)
+                    }
+                  }
+                }
+              }
+            }
+          } else { out!("Ignored", facts, active, progress, ["Quiet"], []) }
+        } else { out!("Ignored", facts, active, progress, ["Quiet"], []) }
+      }
+      ["owner", ["RetireTest", ref], [], [[ticket, _, _, _, _], _], []] => {
+        if (ref == ticket) { out!("Retired", facts, active, [], ["Quiet"], [ticket]) }
+        else { out!("Ignored", facts, active, progress, ["Quiet"], []) }
+      }
+      _ => out!("Ignored", facts, active, progress, ["Quiet"], [])
+    }
+  } |

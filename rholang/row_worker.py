@@ -1,27 +1,82 @@
-"""Recover one action from a verified RowBook read. No draft evaluation or dispatch."""
+"""Recover one action from a verified row read. No draft evaluation or dispatch."""
 import json
 import sys
 
 
-def resume(receipt, read, scope):
+def validate_groups(claims, book, order, ticket, read):
+    """A group has one admission and either no completions or one common writer."""
+    if not book.keys() <= claims.keys() <= set(order):
+        raise ValueError("unbound row")
+    used = {ticket, read}
+    seen = set()
+    for key, claim in claims.items():
+        if key in seen:
+            continue
+        match claim:
+            case [str() as admission, list() as keys] if admission and admission not in used:
+                used.add(admission)
+            case _:
+                raise ValueError("missing or reused admission")
+        if (len(keys) not in (1, 2) or key not in keys or not all(isinstance(k, str) for k in keys)
+                or len(set(keys)) != len(keys) or any(claims.get(k) != claim for k in keys)):
+            raise ValueError("split admission")
+        seen.update(keys)
+        writers = set()
+        for member in keys:
+            if member not in book:
+                writers.add(None)
+                continue
+            match book[member]:
+                case [str() as source, result] if source and source not in used:
+                    writers.add(source)
+                case _:
+                    raise ValueError("missing or reused completion")
+            match result:
+                case ["Agreed"]:
+                    pass
+                case ["Witness", row, _, _, _, _] if row == member:
+                    pass
+                case _:
+                    raise ValueError("wrong row result")
+        if len(writers) != 1:
+            raise ValueError("split completion")
+        used.update(writers)
+
+
+def resume(receipt, read, scope, evaluation=None):
     match receipt:
-        case {"details": [writer, [ticket, binding, program, dict() as book, action]]}:
+        case {"kind": "RowBook", "details": [writer, core]} if evaluation is None:
+            claims = None
+        case {"kind": "RowAdmissions", "details": [writer, [core, dict() as claims]]} if evaluation:
             pass
         case _:
             raise ValueError("no evaluation")
+    match core:
+        case [str() as ticket, binding, program, dict() as book, action]:
+            pass
+        case _:
+            raise ValueError("no book")
     if (writer != read or binding != scope or not program or not ticket or not read or read == ticket
-            or receipt != dict(run=scope[0], kind="RowBook", effect=["Quiet"], details=receipt["details"])
+            or receipt != dict(run=scope[0], kind=receipt["kind"], effect=["Quiet"], details=receipt["details"])
             or not book.keys() <= set(scope[-1])):
         raise ValueError("wrong evaluation or observation")
+    if claims is not None:
+        if ticket != evaluation:
+            raise ValueError("different evaluation")
+        validate_groups(claims, book, scope[-1], ticket, read)
 
     # A later counterexample cannot fill a gap. A batch may have written
     # two entries, and the writer closing the gap need not own the witness.
     prefix = set()
     for key in scope[-1]:
         if key not in book:
-            if action == ["Resume", key]:
+            if action != ["Resume", key]:
+                raise ValueError("missing earlier check")
+            if claims is None:
                 return ["CheckRows", ticket, [key]]
-            raise ValueError("missing earlier check")
+            if key in claims:
+                return ["Await", ticket, *claims[key]]
+            return ["AdmitRows", ticket, [key]]
         source, result = book[key]
         if not source or source in (ticket, read):
             raise ValueError("missing or reused writer")
