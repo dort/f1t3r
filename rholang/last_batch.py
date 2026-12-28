@@ -113,15 +113,17 @@ def find_batch(history, saved):
     """Return the answer and number of findBatch invocations on this value."""
     number, offered, ticket, check, writer = saved
     calls = 1
-    while history[0] == "Add":
+    while True:
         match history:
             case ["Add", ["Did", "open_tasks", value],
                   ["Add", ["Did", "propose", [_, ref, tested, _, _, _] as result], prior]]:
                 if (ref, tested) == (ticket, check):
                     return ["Complete", number, offered, prior, result, [writer, value]], calls
                 break
-        history = history[2]
-        calls += 1
+            case ["Add", _, history]:
+                calls += 1
+            case _:
+                break
     return ["Incomplete"], calls
 
 

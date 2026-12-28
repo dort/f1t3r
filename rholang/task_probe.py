@@ -131,7 +131,7 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
             receipt, read = put("runner", ["LastBatch"], "LastBatch")
             ordinal += 1
         match receipt["details"][1]:
-            case ["Page", writer, *_]:
+            case ["Page" | "Slice", writer, *_]:
                 view = collect_pages([[read, receipt]], run, writer, fetch, replay=replay)
             case _:
                 payload = dict(receipt=receipt, read=read, run=run)
@@ -463,6 +463,8 @@ def main():
                           help="recover completed questions in pages bound to the Note writer")
     delivery.add_argument("--deferred-batch", dest="protocol", action="store_const", const="deferred-batch",
                           help="build the completed question index in separate runner commands after Note")
+    delivery.add_argument("--direct-batch", dest="protocol", action="store_const", const="direct-batch",
+                          help="read completed question pages directly from Past without an index")
     args = parser.parse_args()
     protocol = args.protocol or "tasks"
     if args.verify:

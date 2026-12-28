@@ -827,3 +827,78 @@ and all finished pages. The total can grow quadratically in the
 history length. The entry limit gives no fixed byte or phlo bound.
 The [handoff](../docs/handoffs/claude_and_iterfly_mm2_deferred_batch.md)
 covers the repair, interrupted writes and the limits of these tests.
+
+## Reading a page directly from Past
+
+The [direct controller](direct_batch.rho) uses the same Note and
+five-field cell as [LastBatch](#recovering-the-last-two-calls-from-one-read).
+It writes no archive. The runner can read the first page as soon as
+the pair completes. The live turn needs no help from the reader.
+
+```sh
+d=$(mktemp -d)
+python3 -B -m rholang.direct_batch > "$d/direct.rho"
+python3 -B -m rholang.task_probe "$d/run" --direct-batch --choice Replace
+python3 -B -m rholang.task_probe "$d/run" --direct-batch --verify
+python3 -B -m unittest -v rholang.test_direct_batch
+python3 -B -m rholang.task_probe "$d/base" --paged-batch --choice Replace
+python3 -B -m rholang.direct_cost "$d/base" --turns 100
+```
+
+The first run and replay each have 206 observations. The last
+command uses the same verified rollback at 150 as the [deferred
+comparison](#work-moved-off-the-turn). It checks each direct reply
+against the indexed entries, replaces the reader after each page
+and compares both recovered batches with the actual offers and
+results. These are offline tests with dispatch disabled.
+
+### Resuming a direct read
+
+1. Ask for LastBatch. Check and Continue still take priority. For a
+   completed pair, keep the Note writer and verified first receipt.
+2. A Slice carries the writer, decimal page number, More or End,
+   header and up to 16 entries. Only page zero carries the header.
+   The [worker](batch_worker.py) requests `["BatchPage", writer, "1"]`
+   after More on page zero. If the receipts are lost, reread from
+   `"0"` with the same writer. An unpinned LastBatch can already be
+   answering a different question.
+3. Each read peeks once. It checks the writer, finds the adjacent
+   results by proposal and check ID, skips whole pages and returns
+   the requested entries. Only a Nil tail gives End, even when the
+   last page has exactly 16 entries. The worker checks turn boundaries
+   and the original question number on assembly. A verified prefix
+   alone cannot establish that the unread tail is intact.
+4. A repair's Note displaces the old writer. Stop on Displaced or
+   Incomplete. A page observed earlier can still arrive late. It
+   describes the old question and gives no authority to act.
+
+### What each read repeats
+
+In the [comparison](direct_cost.py), Step issued the repair question
+after page zero of the draft. A replacement read the rest of the draft
+while the agent awaited that answer. Both batches used the same
+open-only definition and returned A and D. The two original owner
+decisions stayed in the cell.
+
+| Extra queries | Question | Entries returned | Reads | Entries skipped across reads | Nexts counted on page zero | Deferred archive bytes avoided |
+|---:|---|---:|---:|---:|---:|---:|
+| 0 | Draft | 18 | 2 | 16 | 9 | 3,680 |
+| 1 | Draft | 21 | 2 | 16 | 11 | 3,840 |
+| 10 | Draft | 48 | 3 | 48 | 29 | 7,948 |
+| 100 | Draft | 318 | 20 | 3,040 | 209 | 207,962 |
+| 100 | Repair | 320 | 20 | 3,040 | 210 | 214,703 |
+
+For page 19 both reads stepped past 304 entries. The draft returned
+14 more and the repair returned 16. Reading all `p` pages skips
+`16 × p × (p − 1) / 2` entries in addition to the ones returned.
+Any newer entries above the pair also have to be skipped on every
+read. An old pair under 305 newer entries
+needed 306 findBatch calls to locate its ten-entry question.
+
+The draft and repair Note cells still occupied 15,446 and 16,038
+compact JSON bytes with 100 extra queries. The largest replies were
+1,240 and 1,558 bytes. A small reply can still require a long walk,
+a whole-cell peek and large private messages. A reader with too
+little phlo could repeatedly fail at the same page. No native cost
+or availability claim follows from these counts. See the [tests](test_direct_batch.py)
+and [review handoff](../docs/handoffs/claude_and_iterfly_mm2_direct_batch.md).

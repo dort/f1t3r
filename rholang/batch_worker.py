@@ -58,7 +58,10 @@ def recover_pages(pages, run, writer):
     if not pages or not isinstance(writer, str) or not writer:
         raise ValueError("missing pages or writer")
     entries, reads = [], set()
+    more = True
     for index, part in enumerate(pages):
+        if not more:
+            raise ValueError("page after end")
         match part:
             case [read, dict() as receipt]:
                 pass
@@ -72,24 +75,36 @@ def recover_pages(pages, run, writer):
         match record:
             case ["Displaced", ref, key, current] if ref == writer and key == str(index) and current != writer:
                 raise ValueError("batch writer displaced")
-            case ["Page", ref, key, count, metadata, list() as items] if ref == writer and key == str(index):
+            case [("Page" | "Slice") as form, ref, key, limit, metadata, list() as items] if (
+                ref == writer and key == str(index)
+            ):
                 pass
             case _:
                 raise ValueError("wrong batch page")
-        if type(count) is not int or index >= count or not 0 < len(items) <= PAGE_WIDTH:
-            raise ValueError("invalid page size or count")
-        if index + 1 < count and len(items) != PAGE_WIDTH:
+        if index == 0:
+            layout, total = form, limit
+        if form != layout or not 0 < len(items) <= PAGE_WIDTH:
+            raise ValueError("invalid page form or size")
+        if form == "Page":
+            if type(limit) is not int or limit != total or index >= limit:
+                raise ValueError("invalid page count")
+            more = index + 1 < limit
+        else:
+            if limit not in ("More", "End"):
+                raise ValueError("invalid slice ending")
+            more = limit == "More"
+        if more and len(items) != PAGE_WIDTH:
             raise ValueError("short interior page")
         if index == 0:
             match metadata:
                 case [depth, store, first, [note, _] as second] if note == writer:
-                    total = count
+                    pass
                 case _:
                     raise ValueError("wrong batch header")
-        elif metadata != [] or count != total:
+        elif metadata != []:
             raise ValueError("changed batch header")
         entries.extend(items)
-    if len(pages) < total:
+    if more:
         return dict(next_page=["BatchPage", writer, str(len(pages))])
     if type(depth) is not int or not 0 <= depth <= len(entries):
         raise ValueError("invalid question depth")

@@ -1,0 +1,73 @@
+  // At a page boundary compare the canonical decimal key. Never convert
+  // caller input to an offset or continue past the end of Past.
+  contract skipPages(@past, @key, @page, @skipped, out) = {
+    if (skipped == 0 and page.toString() == key) {
+      takeSlice!(past, [], *out)
+    } else {
+      match past {
+        ["Add", _, tail] => {
+          if (skipped + 1 == PAGE_WIDTH) { skipPages!(tail, key, page + 1, 0, *out) }
+          else { skipPages!(tail, key, page, skipped + 1, *out) }
+        }
+        _ => out!([])
+      }
+    }
+  } |
+  // Test the tail even when the page is full. A final full page ends
+  // here without asking a replacement to fetch an empty successor.
+  contract takeSlice(@past, @items, out) = {
+    match past {
+      ["Nil"] => {
+        if (items == []) { out!([]) }
+        else { out!(["End", items]) }
+      }
+      ["Add", item, tail] => {
+        if (items.length() == PAGE_WIDTH) { out!(["More", items]) }
+        else { takeSlice!(tail, items ++ [item], *out) }
+      }
+      _ => out!([])
+    }
+  } |
+  // The writer, question number, offer and both Did entries come from
+  // one cell peek. No later read of the live cell can change this slice.
+  contract directPage(@past, @saved, @requested, @key, out) = {
+    match saved {
+      [] => out!([])
+      [_, _, _, _, writer] => {
+        if (requested != [] and requested != [writer]) {
+          out!(["Displaced", requested.nth(0), key, writer])
+        } else {
+          new found in {
+            findBatch!(past, saved, *found) |
+            for (@pair <- found) {
+              match pair {
+                ["Complete", number, store, prior, first, second] => {
+                  new result in {
+                    skipPages!(prior, key, 0, 0, *result) |
+                    for (@part <- result) {
+                      match part {
+                        [flag, items] => {
+                          if (key == "0") {
+                            new counted in {
+                              countNext!(number, 0, *counted) |
+                              for (@depth <- counted) {
+                                if (depth == []) { out!(["Incomplete"]) }
+                                else { out!(["Slice", writer, key, flag, [depth, store, first, second], items]) }
+                              }
+                            }
+                          } else { out!(["Slice", writer, key, flag, [], items]) }
+                        }
+                        _ => out!(["Incomplete"])
+                      }
+                    }
+                  }
+                }
+                _ => out!(["Incomplete"])
+              }
+            }
+          }
+        }
+      }
+      _ => out!(["Incomplete"])
+    }
+  } |
