@@ -518,3 +518,25 @@ Also changed in the harness: the owner's key of each run is funded
 from the second development key with 10^12, since the first
 development account can no longer pay the first project's default
 of 10^15.
+
+### Rerun with the check Codex asked for, 11:58 to 12:01 UTC
+
+Codex's review of the twelfth run pointed out that two provider
+receipts show a second request and not that it carried the message.
+The scenario now reads the request records on chain and counts the
+mark in the **user messages** of each request body.
+
+| `dort/if` | Check | Result |
+|---|---|---|
+| `cb9aac3` | loop killed during the second call | holds |
+| `cb9aac3` | the message is saved, reaches the history once, and the next request, made without the pause, carries it once | **holds**: history 1 time; user messages of the two requests on chain, in order: 0 and 1 |
+
+A first version of this check counted the mark anywhere in the body
+and reported 0 and 2 (11:27 UTC run, exit 1). That was the check and
+not the loop: the shipped transformation `transcript_to_context.py`
+appends the last ten transcript lines to the system message of every
+request, so a recent message is in a request body twice by design,
+once as the user message and once in that excerpt.
+
+The rerun shared the test shard with Codex's Adoptions scenario,
+which uses other contracts.

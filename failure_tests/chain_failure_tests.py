@@ -729,12 +729,17 @@ def loop_tool_interrupted(run, statement, message=False):
             history = json.loads((work / "experience.json").read_text())
             copies = sum(mark in str(entry.get("content")) for entry in history if entry.get("role") == "user")
             requests, responses, receipts, text = run.counts(scenario, step, start)
+            # Two provider receipts do not show that the second request carried the message (Codex's review of
+            # the twelfth run): the request records on chain are read, and the mark must be absent from the
+            # user messages of the first request and present exactly once in those of the second.
+            carried = [request["held_input"].count(mark) for request in requests]
             run.report(scenario, "a message typed during the tool hold is saved before the owner's statement, and "
-                       "after the step ends with nop it reaches the history once and the next request is made "
-                       "without the pause",
+                       "after the step ends with nop it reaches the history once and the next request, made "
+                       "without the pause, carries it once",
                        saved and stored.get("result") == "stored" and arrived and copies == 1 and len(receipts) == 2
-                       and loop.poll() is None,
+                       and carried == [0, 1] and loop.poll() is None,
                        f"{text}; saved during the hold: {saved}; in the history: {copies} time(s); "
+                       f"in the user messages of the requests on chain, in order: {carried}; "
                        f"state now {(work / 'loop_state.json').read_text()[:160]}")
             return
         if statement == "did-not-run":

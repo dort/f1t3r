@@ -74,6 +74,15 @@ def height(arguments):
     print(records.connect(arguments.observer).show_blocks(1)[0].blockNumber)
 
 
+def user_marks(body):
+    try:
+        messages = json.loads(body).get("messages", [])
+    except ValueError:
+        return []
+    return [mark for message in messages if isinstance(message, dict) and message.get("role") == "user"
+            for mark in re.findall(r"HELD-INPUT-\d+", str(message.get("content")))]
+
+
 def list_records(arguments):
     from chain_llm import records
     _, _, iter_public, bridge_public = key_pair()
@@ -88,7 +97,12 @@ def list_records(arguments):
             step = STEP.search(body.decode("utf-8", "replace"))
             out.append({"kind": "request", "deploy_id": deploy_id, "session": record["session"],
                         "attempt": record["attempt"], "step": step.group(1) if step else None,
-                        "body_sha256": hashlib.sha256(body).hexdigest()})
+                        "body_sha256": hashlib.sha256(body).hexdigest(),
+                        # Marks of the scenario that types a message during a hold, in the user messages of
+                        # this request only. The shipped transformation transcript_to_context.py also copies
+                        # the last transcript lines into the system message, so a recent message is in the
+                        # body a second time by design; that copy is not counted.
+                        "held_input": user_marks(body)})
         elif signer in signers and record.get("kind") == "supersede":
             out.append({"kind": "supersede", "deploy_id": deploy_id, "request": record["request"],
                         "reason": record["reason"], "signer": signers[signer]})
