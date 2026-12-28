@@ -43,9 +43,11 @@ the query returned the same IDs.
 **Evidence at use.** In the [AtUse experiment](../../rholang/EVIDENCE.md#comparing-open-at-use)
 the outside ledger can change after activation. Augment still asks
 the tool. The Rholang receipt compares the ordered prediction with the
-accepted answer. Offline, both a change of order and delivery of A
-produced Different. The next prompt used the tool answer. The separate
-[Recheck experiment](../../rholang/EVIDENCE.md#comparing-after-note-settles)
+accepted answer. In the [54-deploy AtUse run](../handoffs/claude_shard_runs_of_mm2_at_use_review_by_codex.md)
+both a change of order and delivery of A produced Different. Each
+following prompt used the tool answer. Offline, two different service
+histories produced identical receipts but different Attention answers.
+The [Recheck experiment](../../rholang/EVIDENCE.md#comparing-after-note-settles)
 compares after Note settles. A failed comparison cannot undo that
 earlier deploy. A new input or Step can close the opportunity to
 compare. The separate [LastOpen experiment](../../rholang/EVIDENCE.md#recovering-the-last-open-comparison)

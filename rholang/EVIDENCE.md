@@ -211,7 +211,21 @@ and simulated readers. The [adapter](at_use.py) checks every ordinary
 transition against the six GSLT rules, the original prediction against
 the fixture and the new comparison against the result for that call.
 The tool still runs in the synthetic service and the controller
-evaluates Open twice. Native execution and phlo costs remain untested.
+evaluates Open twice.
+
+In [Claude's isolated shard run](../docs/handoffs/claude_shard_runs_of_mm2_at_use.md)
+all four readers agreed on 54 serial deploys. The three Notes matched
+the table and cost 282,418, 321,474 and 362,927 phlo. Each following
+Ask carried the accepted answer. The final Inspect retained the Open
+parent. A fresh learner can draft Attention from that observation.
+The adapter now compiles the draft and checks the ordered Open clauses
+and the proposed extension. It submits no new proposal.
+
+The [two service histories](../docs/handoffs/claude_shard_runs_of_mm2_at_use_review_by_codex.md#identical-receipts-different-next-answers)
+in the offline regression produce identical Open receipts. Delivering
+A leaves nothing due now. Superseding A and moving B's deadline to
+Now leaves B due. In both cases the comparison worker refuses to
+report on Attention when it sees the changed service rows.
 
 ## Comparing after Note settles
 
