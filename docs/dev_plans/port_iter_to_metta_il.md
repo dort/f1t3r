@@ -720,6 +720,11 @@ decide which copy acts.**
    reply. Rollback preserved it. In the [buffering test](../handoffs/claude_and_iterfly_mm2_task_send.md#one-new-question-during-the-hold)
    a new question saved during the hold reached history once after
    Pause. The old prompt stayed unchanged. The fixture has one slot.
+   In the [correction test](../handoffs/claude_and_iterfly_mm2_task_send.md#one-correction-during-the-first-reply)
+   that slot carried a request to include waiting tasks. A replacement
+   recovered the rejected draft and its counterexample. Only the
+   fixture owner could adopt the repair. Both confirmations survived
+   rollback.
    Dispatch stayed off. Actual delivery and outage checks with this
    proposed tool remain open.
 5. Add memory, the remaining tools and the idle loop. Exercise creation,

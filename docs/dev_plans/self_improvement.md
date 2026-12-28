@@ -304,6 +304,14 @@ one entry. This tests the [C4 restart cut](failure_test_definition.md#c4c5--dupl
 offline. A second distinct input while full still needs retention
 by the caller.
 
+In the [two-reply correction test](../../rholang/TURNS.md#a-correction-during-the-first-reply)
+the agent saved a request to include waiting tasks while A was held.
+After Pause the same Hear added C and started one lesson. A new worker
+recovered the example of a completed task wrongly included by the draft.
+The first answer stayed A. After the owner selected Replace the second
+offer contained A and C. This also checks a [reference failure](../handoffs/claude_and_iterfly_held_input_review_by_codex.md)
+in which finishing a wait can overwrite a previously saved message.
+
 ### Offline specification of the change protocol
 
 The [executable example](../../experiments/gslt/task_changes.py) and

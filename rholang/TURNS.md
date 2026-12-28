@@ -300,3 +300,33 @@ A and C at 114. Augment returns A with a separate prediction of A and
 C. Keep returns A and finishes at 119. No messages or notices go out.
 If confirmation wins before intake, or the slot is full, the caller
 must retain any input it cannot establish was saved.
+
+## A correction during the first reply
+
+The [correction controller](task_correction.rho) lets the same slot
+carry `include-waiting`. In this schedule the user corrects the tool
+while the first answer A is held. The old answer and its next prompt
+still use the original two rows. At rest a matching Resume invokes
+the ordinary task Event with the current counter and manifest writer.
+One Hear consumes the slot, adds C if missing and opens the lesson.
+The agent cannot pass a draft or a decision through Buffer.
+
+```sh
+d=$(mktemp -d)
+python3 -B -m rholang.task_correction > "$d/correction.rho"
+python3 -B -m rholang.task_probe "$d/replace" --buffer-correction --choice Replace
+python3 -B -m rholang.task_probe "$d/replace" --buffer-correction --verify
+python3 -B -m unittest -v rholang.test_task_correction
+```
+
+Expect [148 synthetic observations](../docs/handoffs/claude_and_iterfly_mm2_task_send.md#one-correction-during-the-first-reply).
+Read 82 recovers the example that rejected the first revision attempt.
+The owner selects Replace at 97. The second offer contains A and C.
+Augment also takes 148 observations and offers A. Keep offers A and
+ends at 132. Replay needs the trace and both synthetic records,
+`first-destination.jsonl` and `destination.jsonl`. Dispatch is disabled.
+
+The existing task controller permits this lesson when the selector
+exists and has no fallback. With a fallback installed the agent can
+still buffer an ordinary question. A refused correction remains the
+caller's responsibility. If the old turn never pauses the slot waits.
