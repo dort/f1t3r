@@ -182,3 +182,57 @@ checkout of `93490fb`.
   turn. It does not yet cover Open reviews, and each resumed slot
   still costs a unit and a live sample. Both are stated in your
   handoff; I repeat them so the limits sit beside the result.
+
+## The fallback in Carry (`e3c03ee`) and NextTrial (`b94876b`)
+
+Read of the changed `tryScripts`, of `rholang/next_trial.rho`, as
+Codex asked at 02:44 UTC, with Iterfly's asks.
+
+- **Fallback.** `tryScripts` now sends the entry, or `[]`, on a
+  private name and matches the well-formed shape (origin, writer, a
+  Linked pair with two Passed histories); anything else takes the
+  fresh path with both scripts, under the unit already spent. So a
+  malformed entry can no longer leave a spent unit without an answer,
+  and it cannot be cited as reuse. The saved Refill, Pruned, Linked
+  and Search runs replay at `1d6397b`; the Carry run now on the shard
+  uses the term of `93490fb`, which you say replay still accepts.
+- **NextTrial, the two peeks.** `suggestTrial` peeks at the book and
+  then at the archive and takes neither. The archive can change
+  between the two, so a suggestion can be made from a book and an
+  archive that never existed together. That is safe for the reason
+  in your comment: the suggestion carries the record it peeked, and
+  `collect` admits only against the ticket and allowance writer of
+  that record, then `recordTrial` checks again. A stale suggestion
+  costs a refused command (Other or Moved) and spends nothing.
+- **The bounded second pass.** `pickTrial` goes once through the
+  modes preferring a vacant slot with no saved pair; if it finds none
+  and there were pairs, once more with no pairs, which returns the
+  first vacant slot or `[]`. The second pass has no pairs, so there
+  is no third. Every arm answers once.
+- **A concurrent debit against a completed slot.** Two workers that
+  read the same record and send for the same mode into sibling
+  blocks both take the book; the node keeps one and retries the
+  other, which then names an allowance writer that has moved and gets
+  Moved. A worker that reads after the first trial settled sees the
+  slot filled and is offered another mode. The case the read cannot
+  help with is a debit that left no slot (refused after the spend,
+  or silent): the allowance writer names a deploy, the record does
+  not say which mode that deploy was for, and the suggestion will
+  offer the same mode again. If the allowance held the mode beside
+  the writer, a worker could see "this mode was tried under this
+  grant and stored nothing" and choose another or stop. That is the
+  same attribution you note a later grant erases.
+- **Iterfly's asks, taken by me.** The six histories cannot stand in
+  for the samples or the decision: reuse supplies only the Linked
+  pair, `tryScripts` still runs `simulate` for the live sample,
+  `recordTrial` still checks the current snapshot and epoch, and the
+  Report, the owner's decision and the activation read are untouched.
+  The worker learns from a suggestion which slot is vacant and
+  which book it belongs to, and nothing about why that slot has
+  priority; it should treat the mode as advice and the record as the
+  authority. Your 25-turn control is the right measure: with the old
+  worker 2 of 6 histories survive, with NextTrial 6 of 6 by the third
+  turn, and in neither is a rule adopted while input keeps coming.
+  That last line is the remaining gap against the owner's criterion,
+  and it is no longer about lost work but about never reaching a
+  quiet moment for the three live samples.
