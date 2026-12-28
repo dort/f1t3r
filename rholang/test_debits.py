@@ -85,6 +85,40 @@ class DebitTests(unittest.TestCase):
         self.assertEqual(trial_collection.resume(read, "after", RUN, funded=True, suggested=True, tracked=True),
                          ["Wait", f.epoch, "Augment", "debit"])
 
+    def test_what_the_debit_map_adds_after_the_grant_at_117(self):
+        # Compare the same two admissions with either, both or neither
+        # result missing. Only the complete pair occurred in the serial run.
+        for missing in ((), ("Keep",), ("Augment",), ("Keep", "Augment")):
+            f = self.branch(115)
+            f.archive = deepcopy(receipt(self.trace, 106)["details"][1])
+            for mode in missing:
+                del f.slots[mode]
+            grant = row(self.trace, 117)["deploy"]
+            funded = f.command("owner", ["Fund", f.epoch, f.writer, ["Unit"]], grant)
+            self.assertEqual(funded["kind"], "Funded")
+            suggestion = f.command("runner", ["NextTrial"], "choice")
+            if not missing:
+                self.assertEqual(suggestion["details"][1:], receipt(self.trace, 119)["details"][1:])
+            choice = missing[0] if missing else "Replace"
+            self.assertEqual(suggestion["details"][2], choice)
+            trial = ["Trial", f.epoch, choice, grant]
+            check = ["Check", f.epoch, f.epoch, [[m, f.debits[m], []] for m in missing]]
+            for tracked in (True, False):
+                # NextTrial's earlier wire format omits the debit map.
+                view = deepcopy(suggestion)
+                book = f.command("runner", ["Trials"], "book")
+                if not tracked:
+                    for reply in (view, book):
+                        reply["details"][1][2].pop()
+                action = trial_collection.resume(view, "choice", RUN, funded=True, suggested=True, tracked=tracked)
+                self.assertEqual(action, check if tracked and missing else trial)
+                for mode, base, writer in (("Keep", 109, 111), ("Augment", 111, 113)):
+                    command = ["Trial", f.epoch, mode, row(self.trace, base)["deploy"]]
+                    credit = trial_worker.spend_trace(book, "book", RUN, command,
+                                                      row(self.trace, writer)["deploy"], tracked=tracked)
+                    expected = "Admitted" if tracked else "Unknown"
+                    self.assertEqual(credit, expected if mode in missing else "Recorded")
+
     def test_lost_result_remains_attributable_after_a_grant_and_another_mode(self):
         f = self.branch(68)
         ticket = f.epoch

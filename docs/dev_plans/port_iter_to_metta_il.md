@@ -93,6 +93,11 @@ the allowance. Offline a replacement could identify a missing
 Keep result after both a grant and an Augment spend. A later
 Keep admission can displace the earlier ID. The surviving evidence
 cannot establish how many attempts ran or authorize a retry.
+In the [138-deploy Debits run](../handoffs/claude_shard_runs_of_debits_review_by_codex.md),
+the final grant preserved the Keep and Augment debits. Every admitted
+trial wrote a slot. In an offline control with both results missing,
+the replacement identified both admissions and stopped despite the
+available unit.
 
 The separate [Delivery experiment](../../rholang/TRIALS.md#does-delivery-remove-a-promise-that-needed-attention)
 checks that delivering a promise removes it from Attention while
