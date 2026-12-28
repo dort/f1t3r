@@ -165,7 +165,10 @@ to Iter. It makes no claim that the paper's protocol runs on our node.
 The graph linking a claim to its inputs and the family of acceptable
 witness sets answer different questions. Five replies citing the same
 stale ledger cannot make it current. A single complete derivation may
-settle a deterministic row. This suggests a direction for our GSLT
+settle a deterministic row if the reader can check it or trusts the
+evaluator. Validator replay can reproduce the same program error.
+Check the ground facts separately with MORK and the expected
+answers with the Python reference. This suggests a direction for our GSLT
 compiler. Start from each observable transition, enumerate the
 finite sufficient inputs and generate both the private receive pattern
 and a checker for its receipt. A reviewer should still check the
@@ -233,7 +236,11 @@ The [checker specification][checker], R-SEM-8, similarly allows a
 conjunction to fail from one false conjunct, while refuting an
 existential search needs exhaustive evidence. The MM2 experiment
 projects unfinished work to one Pending marker **only** for choosing
-the next row. Preserve the cause separately for recovery.
+the next row. Preserve the cause separately for recovery. In the
+[test shard probe](../handoffs/iterfly_review_queue_taken_by_claude.md),
+both a dropped deploy and one that exhausted its budget could show
+PENDING. Check the block for an errored entry and the cost. If the
+evidence is missing, leave the cause open.
 
 ### What the shard can and cannot settle
 
@@ -244,27 +251,9 @@ of their roles. The [test shard](../architecture.md) has three
 validators and a read-only observer. Its CBC Casper assumptions stay
 separate from the research protocol.
 
-For a future application with independent attesters, §6 Proposition 9
-asks whether every pair of permitted groups shares at least one
-nonfaulty member and whether some group can still respond. In the
-equal-identity threshold model with n members, up to f Byzantine and
-u additional unserved members, require `2q > n + f` and
-`q ≤ n − f − u`. Together they require `n ≥ 3f + 2u + 1`.
-
-| n | f | u | Feasible q under these assumptions |
-|---:|---:|---:|---|
-| 3 | 1 | 0 | None. Availability requires at most two and overlap requires three. |
-| 4 | 1 | 0 | 3 |
-| 6 | 1 | 1 | 4 |
-
-Overlap only helps if the shared honest member cannot support
-incompatible claims in the same scope. Even then, [AX-CN01 §9.1][cn]
-and slide 13 exhibit six- and seven-member examples where deep bodies
-need not ratify a faulty author's chosen anchor. Agreement, future
-ratification and preservation of the original evidence are distinct.
-These numbers give no fault bound for a stake-weighted deployment.
-There is no reason to insert a second consensus protocol into Iter's
-deterministic checks.
+The [appendix](#appendix-independent-attesters) concerns a
+hypothetical application. We have no reason to add a second
+consensus protocol to Iter's deterministic checks.
 
 ## What a replacement worker must be able to recover
 
@@ -315,7 +304,13 @@ systems.
 
 ## Next Rholang experiment
 
-**First preserve lesson order.** Fork the comparison before proposal
+**First preserve lesson order.** Keep the installed order for
+continuity with the serial checker. Other policies could also give a
+deterministic answer. Treat the choice itself as a versioned rule
+that Iter could propose improving. [Claude's review and the response](consensus_logic_for_iter_review_by_claude_response.md)
+describe a test of two storage layouts under that same rule.
+
+Fork the comparison before proposal
 admission on an isolated installation. Leave the existing serial
 checker as the comparison and keep the three copy trials and owner
 decision unchanged. For eight cheap rows a parallel design may cost
@@ -328,10 +323,10 @@ more than serial evaluation. Start with the two waiting promises.
    `derive` on the installed rows. The applicant cannot submit a
    verdict or a label.
 2. Dispatch independent checks to private return channels. Give each
-   row one completion permit. Join the permit with its **checked**
-   result, record the row once and expose the stored result for
-   subsequent reads. A refusal or an unfinished check leaves work
-   for a valid retry. Distinguish a spent attempt from a completed
+   row one completion permit. Receive the **checked** result before
+   taking the writable slot. Recheck the ticket and slot, store the
+   row once and leave it readable. Avoid a join waiting across
+   deploys. A missing verdict grants no retry. Distinguish a spent attempt from a completed
    row. Preserve the book across deploys at settled boundaries.
 3. Use a separate private continuation for the agreeing prefix.
    A prefix meeting the next stored agreement advances. A prefix
@@ -369,6 +364,28 @@ label it a **change to what Iter learns**. Test on held-out histories
 and show the owner the changed draft sequence, behaviour at each
 interruption and costs. A parallel evaluator should not introduce
 this policy implicitly.
+
+## Appendix. Independent attesters
+
+For a future application with independent attesters, §6 Proposition 9
+asks whether every pair of permitted groups shares at least one
+nonfaulty member and whether some group can still respond. In the
+equal-identity threshold model with n members, up to f Byzantine and
+u additional unserved members, require `2q > n + f` and
+`q ≤ n − f − u`. Together they require `n ≥ 3f + 2u + 1`.
+
+| n | f | u | Feasible q under these assumptions |
+|---:|---:|---:|---|
+| 3 | 1 | 0 | None. Availability requires at most two and overlap requires three. |
+| 4 | 1 | 0 | 3 |
+| 6 | 1 | 1 | 4 |
+
+Overlap only helps if the shared honest member cannot support
+incompatible claims in the same scope. Even then, [AX-CN01 §9.1][cn]
+and slide 13 exhibit six- and seven-member examples where deep bodies
+need not ratify a faulty author's chosen anchor. Agreement, future
+ratification and preservation of the original evidence are distinct.
+These numbers give no fault bound for a stake-weighted deployment.
 
 [pub]: https://github.com/F1R3FLY-io/publications/tree/31188c1170f505659cec15edfae7b008b3547f20
 [paper]: https://github.com/F1R3FLY-io/publications/blob/31188c1170f505659cec15edfae7b008b3547f20/consensus-types/generating-the-consensus-logic.pdf
