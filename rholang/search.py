@@ -107,8 +107,11 @@ def trials(expect, snapshot, answer, *, linked, checked=False):
     require(record["details"] == [read, [snapshot, slots]], "wrong trial record for learned rule")
 
 
-def exercise(run, issue, expect, inspect, ledger, state, *, linked=False, refill=False, carrying=False):
+def exercise(run, issue, expect, inspect, ledger, state, *, scenario):
     """Run on the same four-role transport as Trials, one submission at a time."""
+    suggested = scenario == "NextTrial"
+    carrying = scenario in ("Carry", "NextTrial")
+    refill = scenario == "Refill" or carrying
     refused(expect, state, "helper")
     lessons = []
     for goal in learn.TARGETS:
@@ -116,16 +119,17 @@ def exercise(run, issue, expect, inspect, ledger, state, *, linked=False, refill
         refused(expect, snapshot)
         sources = None
         if carrying and goal == "Attention":
-            from . import carry
+            from . import carry, next_trial
+            interrupt = next_trial.interrupt if suggested else carry.interrupt
             previous = snapshot
-            snapshot, sources = carry.interrupt(run, issue, expect, ledger, snapshot)
+            snapshot, sources = interrupt(run, issue, expect, ledger, snapshot)
         facts, active, pending = snapshot
         answer = ledger.answer(goal)
         if refill:
             from .refill import bounded_trials
-            reused = bounded_trials(run, expect, snapshot, answer, sources=sources)
+            reused = bounded_trials(run, expect, snapshot, answer, sources=sources, suggested=suggested)
         else:
-            trials(expect, snapshot, answer, linked=linked)
+            trials(expect, snapshot, answer, linked=scenario in ("Linked", "Pruned"))
         report = race.comparison(run, ledger, inspect, snapshot)
         if carrying:
             # bounded_trials verified the epoch in every read, including

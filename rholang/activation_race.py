@@ -11,7 +11,7 @@ from .deploy import digest
 from .probe import require
 
 READERS = ("validator1", "validator2", "validator3", "observer")
-DRAFT_SCENARIOS = ("Search", "Linked", "Pruned", "Refill", "Carry")
+DRAFT_SCENARIOS = ("Search", "Linked", "Pruned", "Refill", "Carry", "NextTrial")
 TRIAL_SCENARIOS = ("Trials", "TrialTurn", "TrialCheck")
 USE_SCENARIOS = ("AtUse", "Recheck", "LastOpen")
 SCENARIOS = ("Keep", "Activate", "Race", *TRIAL_SCENARIOS, *DRAFT_SCENARIOS, *USE_SCENARIOS)
@@ -131,9 +131,6 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
     collecting = scenario in TRIAL_SCENARIOS
     checked = scenario == "TrialCheck"
     drafting = scenario in DRAFT_SCENARIOS
-    carrying = scenario == "Carry"
-    refill = scenario == "Refill" or carrying
-    linked = scenario in ("Linked", "Pruned") or refill
     if scenario in USE_SCENARIOS:
         from . import at_use
         if scenario == "LastOpen":
@@ -141,13 +138,18 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
             installation = last_open.install(run, keys)
         else:
             installation = at_use.install(run, keys, recheck=scenario == "Recheck")
-    elif carrying:
+    elif scenario == "NextTrial":
+        from . import next_trial
+        installation = next_trial.installation(run, keys)
+    elif scenario == "Carry":
         from . import carry
         installation = carry.installation(run, keys)
         if replay_installation_hash is not None:
             installation = carry.replay_installation(installation, replay_installation_hash)
     elif collecting or drafting:
         from . import trial_collection
+        refill = scenario == "Refill"
+        linked = scenario in ("Linked", "Pruned", "Refill")
         installation = trial_collection.install(run, keys, search=drafting, linked=linked,
                                                 pruned=scenario in ("Pruned", "Refill"), checked=checked,
                                                 refill=refill)
@@ -224,16 +226,18 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
                     grants=grants, offers=dict(effects))
     if drafting:
         from . import search
-        lessons = search.exercise(run, issue, expect, inspect, ledger, seed, linked=linked,
-                                  refill=refill, carrying=carrying)
-        if refill:
-            required = (5, 3, 6) if carrying else (4, 2, 4)
+        lessons = search.exercise(run, issue, expect, inspect, ledger, seed, scenario=scenario)
+        # (grants, refused for lack of units, non-final slot writes)
+        funding = {"Refill": (4, 2, 4), "Carry": (5, 3, 6), "NextTrial": (7, 2, 7)}
+        if scenario in funding:
+            required = funding[scenario]
             require((counts["Funded"], counts["Unfunded"], counts["Stored"]) == required,
                     "wrong trial funding or reuse")
         grants = {k: counts[k] for k in ("Started", "Authorized", "Adopted", "Kept")}
         require(grants == dict(Started=0, Authorized=2, Adopted=2, Kept=0)
                 and counts["Complete"] == 2, "wrong search grants or completions")
-        offers = dict(AskModel=12, RunTool=4) if carrying else dict(AskModel=10, RunTool=3)
+        turns = {"Carry": 1, "NextTrial": 3}.get(scenario, 0)
+        offers = dict(AskModel=10 + 2 * turns, RunTool=3 + turns)
         require(effects == offers, "unexpected search effects")
         return dict(run=run, scenario=scenario, observations=len(seen), lessons=lessons,
                     grants=grants, offers=dict(effects))

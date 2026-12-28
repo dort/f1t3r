@@ -1,7 +1,7 @@
-"""Render Carry with an optional read-only suggestion for a replacement runner."""
+"""Check which Attention histories survive one admission between count turns."""
 from pathlib import Path
 
-from . import carry, evidence
+from . import carry, evidence, learn, linked, refill, trial_collection
 from .probe import require
 
 
@@ -18,6 +18,41 @@ def installation(run, keys):
         require(term.count(old) == 1, "unexpected Carry route")
         term = term.replace(old, new)
     return term
+
+
+def interrupt(run, issue, expect, ledger, snapshot):
+    """Compare both reads on the same book. Only the suggested job goes first."""
+    private = refill.private_receipts(run, expect)
+    wrong, _ = private("agent", ["NextTrial"], "Ignored")
+    require(wrong["details"] == [], "non-runner received a suggestion")
+    pairs = {}
+    one = ["Unit"]
+    for mode in learn.MODES:
+        ticket = snapshot[2][0]
+        grant = refill.fund(private, ticket, ticket, one)
+        funded = [snapshot, {}, [ticket, grant, one]]
+        control = refill.read_book(run, private, funded)
+        command = refill.read_book(run, private, funded, saved_modes=pairs)
+        require(control == ["Trial", ticket, "Keep", grant] and command == ["Trial", ticket, mode, grant],
+                "unexpected choice on a fresh book")
+        stored = private("runner", command, "Stored")
+        slot = trial_collection.trial_slot(stored, ticket, mode, snapshot[0][2][1],
+                                          "Attention", ledger.answer("Attention"),
+                                          comparison=linked.expected(snapshot, mode), checked=True)
+        writer = slot[0]
+        # A delayed control targets a filled Keep in round one. Later
+        # Keep is vacant, but its command still names the displaced grant.
+        late = private("runner", control, "Ignored")
+        reason = ["Duplicate", ticket, writer] if mode == "Keep" else ["Moved", writer]
+        trial_collection.ignored(late, ticket, "Keep", reason, "wrong delayed trial check", checked=True)
+        before = [snapshot, {mode: slot}, [ticket, writer, []]]
+        snapshot, pairs = carry.resume_after_count(run, issue, expect, ledger, before, pairs, mode)
+
+    ticket = snapshot[2][0]
+    fresh = [snapshot, {}, [ticket, ticket, []]]
+    wait = refill.read_book(run, private, fresh, saved_modes=pairs)
+    require(wait == ["Wait", ticket, "Keep", ticket], "saved scripts displaced live trials")
+    return snapshot, {mode: ["Reused", origin, writer] for mode, (origin, writer, _) in pairs.items()}
 
 
 if __name__ == "__main__":

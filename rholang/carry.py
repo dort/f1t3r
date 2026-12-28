@@ -64,10 +64,9 @@ def scripts(expect, expected):
     return response, read
 
 
-def interrupt(run, issue, expect, ledger, snapshot):
-    """At the same empty balance as Refill read 71, accept one live count turn."""
-    facts, active, (old, _, delta) = snapshot
-    before = refill.bounded_trials(run, expect, snapshot, ledger.answer("Attention"), stop=True)
+def resume_after_count(run, issue, expect, ledger, before, pairs, number):
+    """Audit the removed book, then give a new worker only the saved scripts."""
+    (facts, active, (old, _, delta)), slots, _ = before
 
     def turn(role, signal):
         response, deploy = issue(role, signal)
@@ -76,16 +75,27 @@ def interrupt(run, issue, expect, ledger, snapshot):
             response = dict(response, details=[])
         return response, deploy
 
-    after, result = race.checked_turn(turn, ledger, "count", "interrupted", [facts, active, []])
+    after, result = race.checked_turn(turn, ledger, "count", number, [facts, active, []])
     require(result["invoked"] and result["result"] == ["Count", "3"], "lost live count")
-    trial_collection.require_empty(expect, "old trials survived Hear")
-    pairs = {mode: [old, writer, value[2]] for mode, (writer, value) in before[1].items()}
+    trial_collection.require_empty(refill.private_receipts(run, expect), "old trials survived Hear")
+    pairs = pairs.copy()
+    for mode, (writer, value) in slots.items():
+        pairs.setdefault(mode, [old, writer, value[2]])
     saved, read = scripts(expect, [active, delta, pairs])
     proposal = trial_collection.worker_request(dict(receipt=saved, read=read, run=run))
     require(proposal == ["Propose", active[0][0], "Attention", delta], "wrong reconstructed proposal")
     reviewed, ticket = expect("agent", proposal, "Reviewed")
     current = [after[0], active, [ticket, "Attention", delta]]
     require(reviewed["state"] == current and ticket != old, "proposal still names the old review")
+    return current, pairs
+
+
+def interrupt(run, issue, expect, ledger, snapshot):
+    """At the same empty balance as Refill read 71, accept one live count turn."""
+    old = snapshot[2][0]
+    before = refill.bounded_trials(run, expect, snapshot, ledger.answer("Attention"), stop=True)
+    current, pairs = resume_after_count(run, issue, expect, ledger, before, {}, "interrupted")
+    ticket = current[2][0]
     fresh, read = expect("runner", ["Trials"], "Trials")
     require(fresh["details"] == [read, [current, {}, [ticket, ticket, []]]],
             "inherited live slots or allowance")

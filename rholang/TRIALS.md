@@ -512,6 +512,26 @@ turn three onward. After input paused, three new grants of one unit
 each paid for three live samples. All three reused their fixed
 histories. A separate comparison, owner decision and activation led
 to Attention answering A locally. Those last steps still need time
-without cancellation. Open has no linked scripts to save. This
-experiment is a renderer and an offline fixture only. Native costs,
-settlement and progress under continuous intake remain open.
+without cancellation. Open has no linked scripts to save.
+
+### Comparing both reads on the same book
+
+The [NextTrial adapter](next_trial.py) also runs a shorter serial
+schedule through [the four readers and replay](activation_race.py).
+In 138 synthetic deploys, each of three Attention reviews received
+one unit. Trials and NextTrial saw the same empty slots and the same
+grant. Separate workers chose a command from each read. Only the
+NextTrial choice ran first. The late Keep got Duplicate when Keep
+was already stored and Moved when another mode had spent the unit.
+Each count turn exposed the exact book it removed. Scripts after
+each turn identified the accumulated histories and first writers.
+
+After the third count the new book had no units or slots. Two units
+then one more paid for three fresh live samples. Each successful
+receipt cited a different earlier proposal and writer. An old
+Report failed. The fresh comparison, approval and activation led to
+A locally. Replay checks priority against the preceding settled
+history. A worker with just one observation can check vacancy but
+cannot reconstruct priority. This schedule assumes no other writes
+between reads. Native costs, settlement and progress under continuous
+intake remain open.

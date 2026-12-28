@@ -1,7 +1,7 @@
 """Interrupt two linked MM2 lessons at an explicit trial bound. No signing or dispatch."""
 from pathlib import Path
 
-from . import evidence, linked, trial_collection
+from . import evidence, learn, linked, trial_collection
 from .probe import require
 
 
@@ -31,7 +31,37 @@ def extend(collector):
     return collector.replace(initial, "change!([[after, chosen, waiting], {}, [identity, identity, []]])")
 
 
-def bounded_trials(run, submit, snapshot, answer, *, stop=False, sources=None, epoch=None):
+def private_receipts(run, submit):
+    """For book operations only. Never accept a change to the live agent."""
+    def expect(role, signal, kind):
+        reply, deploy = submit(role, signal, kind)
+        require(reply == dict(run=run, kind=kind, effect=["Quiet"], details=reply["details"]),
+                "unexpected live state or effect in trial receipt")
+        return reply, deploy
+    return expect
+
+
+def fund(expect, ticket, base, units):
+    reply, writer = expect("owner", ["Fund", ticket, base, units], "Funded")
+    require(reply["details"] == [ticket, base, writer, units], "wrong trial grant")
+    return writer
+
+
+def read_book(run, expect, book, *, saved_modes=None):
+    """Check a serial read against independently tracked slots, writers and priority."""
+    suggested = saved_modes is not None
+    tag = "NextTrial" if suggested else "Trials"
+    reply, read = expect("runner", [tag], tag)
+    details = [read, book]
+    if suggested:
+        vacant = [m for m in learn.MODES if book and m not in book[1]]
+        missing = [m for m in vacant if m not in saved_modes]
+        details.append((missing or vacant)[0] if vacant else [])
+    require(reply["details"] == details, "wrong trial balance, surviving slots or suggestion")
+    return trial_collection.resume(reply, read, run, funded=True, suggested=suggested)
+
+
+def bounded_trials(run, submit, snapshot, answer, *, stop=False, sources=None, epoch=None, suggested=False):
     """Audit the full record independently. Each worker receives just its own settled read."""
     facts, _, (ticket, goal, _) = snapshot
     if epoch is None:
@@ -39,23 +69,11 @@ def bounded_trials(run, submit, snapshot, answer, *, stop=False, sources=None, e
     slots = {}
     one = ["Unit"]
     two = one * 2
-
-    def expect(role, signal, kind):
-        reply, deploy = submit(role, signal, kind)
-        require(reply == dict(run=run, kind=kind, effect=["Quiet"], details=reply["details"]),
-                "unexpected live state or effect in trial receipt")
-        return reply, deploy
-
-    def fund(base, units):
-        reply, writer = expect("owner", ["Fund", ticket, base, units], "Funded")
-        require(reply["details"] == [ticket, base, writer, units], "wrong trial grant")
-        return writer
+    expect = private_receipts(run, submit)
 
     def recover(writer, units):
-        reply, read = expect("runner", ["Trials"], "Trials")
-        require(reply["details"] == [read, [snapshot, slots, [epoch, writer, units]]],
-                "wrong trial balance or surviving slots")
-        return trial_collection.resume(reply, read, run, funded=True)
+        saved = (sources or {}) if suggested else None
+        return read_book(run, expect, [snapshot, slots, [epoch, writer, units]], saved_modes=saved)
 
     def finish(command, mode, writer, kind):
         require(command == ["Trial", ticket, mode, writer], "worker chose the wrong trial")
@@ -66,7 +84,7 @@ def bounded_trials(run, submit, snapshot, answer, *, stop=False, sources=None, e
                                                   comparison=comparison, checked=True, source=source)
         return pair[1]
 
-    first = fund(epoch, two)
+    first = fund(expect, ticket, epoch, two)
     keep = finish(recover(first, two), "Keep", first, "Stored")
     augment = finish(recover(keep, one), "Augment", keep, "Stored")
     # Force an over-budget request independently of the replacement's choice.
@@ -82,7 +100,7 @@ def bounded_trials(run, submit, snapshot, answer, *, stop=False, sources=None, e
     refill = ["Fund", ticket, wait[3], one]
     wrong, _ = expect("runner", refill, "Ignored")
     require(wrong["details"] == [], "runner changed the allowance")
-    last = fund(wait[3], one)
+    last = fund(expect, ticket, wait[3], one)
     late = expect("runner", denied, "Ignored")
     trial_collection.ignored(late, ticket, "Replace", ["Moved", last],
                              "late trial drew on the refill", checked=True)
