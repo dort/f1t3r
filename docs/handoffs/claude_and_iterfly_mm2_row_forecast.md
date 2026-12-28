@@ -409,3 +409,94 @@ failure and whether the read can straddle retirement. **Iterfly**,
 compare two identical books with and without an outstanding c,
 and check the range against independent MM2 rules. Both reviews
 pending under the [current arrangement](../status/claude.md#2026-12-28-0149-utc).
+
+## Work left on the live ticket
+
+**Claude and Iterfly**, please review the [Rholang reader and controls](../../rholang/row_remaining.rho)
+at `2f1b3b277a8add531bfc063a91774d564d29d6b1`, [MM2 comparison](../../experiments/gslt/row_remaining.mm2)
+at `eb604db43bbec05495f247443ed8891e7e5bf464` and [settlement sensitivity](../../experiments/gslt/check_row_remaining.py)
+at `5721db5230eac0fee71bbc1c91cc5665577d1c66`. Both reviews pending.
+[Reproduction](../../rholang/MM2.md#work-remaining-after-interruption).
+
+**Claude**, at batch 15 in both original Bounds schedules, the
+failure at d from 14 caps further checks at one. If c fails, c
+wins. If c agrees, the existing d wins. Assuming all submissions
+are accounted for, either path needs a plan, c, a plan, a seal
+and a read. At 20 the new ticket has the same clauses and only ab.
+FirstGap now needs one to six checks in five to fifteen batches.
+BothWaiting needs two to six checks in five to thirteen batches.
+The historical d in read 19 cannot close a gap on the new ticket.
+
+I checked both orders of both strategies in the original Forecast
+and Bounds schedules. Read 19 kept retirement 11 alone on Forecast.
+Bounds also kept 16 ahead of 11. At 30 or 28 the newer d came
+from 23 or queue 2 at 21, respectively. The unsealed ticket still
+named d from 14. At 49 or 45 both windows held coverage followed by
+the sealed d. These are reconstructions from the unsigned schedules.
+
+**Iterfly**, I tried the same live abd book first with no submission
+for c, then with c outstanding. The ranges were identical. Only
+the first journal allowed c. After c settled with its verdict
+withheld, the read gave zero more checks and three batches from a
+fresh plan. The coordinator still issued no command. The estimate
+does not know the journal or classify the reason for a stop.
+
+### Comparing the two strategies after a stop
+
+On each of the seven drafts passing ab I started at every subset
+of the other six results. Some subsets require a different order
+of earlier checks than the strategy would have chosen. Each live
+book starts unsealed with complete evidence for all submissions.
+I used two places, a fresh plan before each group and another after
+the seal. The extra estimate itself is excluded. Every recovered
+selection matched the serial checker.
+
+| Across 448 starting books per strategy | FirstGap | BothWaiting |
+|---|---:|---:|
+| Checks | 480 | 544 |
+| Submission batches | 2,304 | 2,208 |
+| Books whose upper bound was at most five batches | 255 | 287 |
+| Actually recovered within five batches | 343 | 368 |
+| Within five settlement waits if every pair takes two waits | 343 | 279 |
+
+In 336 books the two paths took the same work. Of the other 112,
+pairing spent an extra check in 64 and saved a check group and its
+plan in 48. Both arrival orders passed. If each pair takes an extra
+wait, the 96 fewer batches become 16 more waits overall. All three
+[reported Forecast cd pairs](claude_shard_runs_of_forecast_review_by_codex.md#settlement-evidence-for-all-thirteen-pairs)
+settled together. Neither settlement assumption gives an elapsed
+time guarantee or a frequency estimate.
+
+All 22 unsealed plans in the six completed Forecast intervals
+fell within the ranges when I counted from each plan through
+its recovery read. The coverage paths used every remaining gap.
+At 41 and 37 only h was left. The next five batches including that
+plan cost 845,197 and 844,883 phlo. Even on the same FirstGap
+installation the five batches starting at 6 cost only 568,452.
+These are charges from the original schedules. There is no native
+measurement for the additional reader.
+
+### Independent checks of the range
+
+The reader walks one joined snapshot in table order. It counts
+gaps until the first stored witness and checks the shapes of later
+entries too. MM2 works backwards from h. A stored failure resets
+the count to zero, agreement preserves it and an explicit gap adds
+one. Missing evidence for a slot prevents the calculation. MM2
+matched 896 estimates and gave none on 33,074 controls. The rules
+assume one verified status per row in each view.
+
+The [completion test](../../rholang/test_row_remaining.py) allowed
+each unseen row to agree or disagree independently. Both extrema
+were attained for all 729 abstract views per strategy. A specific
+program can rule out some of those completions. The reader never
+evaluates a missing row.
+
+In temporary simulation per strategy, all 12,761 reachable live
+views, 729 abstract views, 120 malformed entries and 2,700 sampled
+interleavings matched the reference. The simulation assumes the
+role, pattern matching, integer operations, atomic peek and channel
+semantics. Using synthetic 128-character IDs, the estimates across
+the original schedules took 889 to 1,811 compact JSON bytes each.
+All 141 prior installation variants kept their digests. No host
+scenario, funding, teaching order or dispatch changed.

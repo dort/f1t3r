@@ -439,6 +439,37 @@ slots and earlier history. This is a private fault control. A missing
 row still gives Gap. Replay also recognizes the exact earlier
 Bounds installations from `18b6f348c14649355bbe456f91593421c635a761`.
 
+### Work remaining after interruption
+
+On a separate strategy copy the runner can ask `["RowRemaining", ticket]`
+while a and b agree and the ticket is unsealed. The [reader](row_remaining.rho)
+uses one snapshot and returns the read ID, strategy, live evaluation
+and four integers giving minimum and maximum checks, then minimum
+and maximum submission batches. It uses only recorded results.
+An occupied slot with a malformed result makes the read return Ignored.
+
+Count from a fresh RowPlan through the read recovering the seal.
+With two places, each check group adds two batches to the initial
+plan, seal and final read. If d already failed and only c is missing
+before it, both strategies give `[1, 1, 5, 5]`. An already decisive
+book gives `[0, 0, 3, 3]`. Exclude the estimate itself. A replacement
+must still account for every submission before acting on a plan.
+
+```sh
+python3 -B -m rholang.row_remaining FirstGap
+python3 -B -m rholang.row_remaining BothWaiting
+python3 -B -m unittest -v rholang.test_row_remaining
+MORK_BIN="$MORK_BIN" python3 -B -m unittest -v experiments.gslt.test_row_remaining
+python3 -B -m experiments.gslt.check_row_remaining --mork "$MORK_BIN"
+```
+
+Expect [MM2](../experiments/gslt/row_remaining.mm2) to match 896
+estimates and stay silent on 33,074 controls. The [comparison](../docs/handoffs/claude_and_iterfly_mm2_row_forecast.md#work-left-on-the-live-ticket)
+also counts recovery within five waits and checks all 22 unsealed
+plans in the six completed Forecast intervals. Each line gives the
+strategy, starting batch, two ranges, actual checks, batches and
+reported phlo from that plan through recovery. These intervals overlap.
+
 ### Changing the lesson on a copy
 
 The [ranked selector](row_teaching.rho) tests a deliberate change

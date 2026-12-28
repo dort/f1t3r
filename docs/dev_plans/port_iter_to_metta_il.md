@@ -115,6 +115,15 @@ one seal. Only the sealed example could teach the learner. The
 reason for an interruption and the cost of obtaining all verdicts
 remain open.
 
+On a [live copy after interruption](../handoffs/claude_and_iterfly_mm2_row_forecast.md#work-left-on-the-live-ticket),
+a retained failure at d with c missing left one check and five
+submission batches through recovery, assuming complete replies.
+Retiring the ticket lost that saving. Across 448 offline resumptions,
+pairing finished 368 within five batches against 343 for FirstGap
+and spent 64 extra checks. If every pair took two settlement waits,
+only 279 paired runs finished within five waits. The estimate itself
+is a separate read. It grants no authority to repeat missing work.
+
 On [a separate copy with a different teaching rule](../handoffs/claude_and_iterfly_mm2_row_teaching.md),
 the same two failures on Active led to d and then Active or
 Waiting. The original order taught c and led to Due Now. With
