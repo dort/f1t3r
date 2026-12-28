@@ -39,7 +39,7 @@ def recorded(history, facts, store, run, read, *, buffered_by=None):
     return ["Recorded", statement]
 
 
-def inspect(receipt, run, read, records=None):
+def inspect(receipt, run, read, records=None, *, correction=False):
     if (receipt["kind"] != "Observed" or receipt["run"] != run or receipt["details"] != [read]
             or receipt["effect"] != ["Quiet"]):
         raise ValueError("need the matching settled inspection")
@@ -48,8 +48,9 @@ def inspect(receipt, run, read, records=None):
         return next_action(facts, store, job, run, read, records)
     _, saved, inner = job
     hold, writer, event = saved
-    if not writer or event not in ("query.1", "query.2"):
-        raise ValueError("invalid saved question")
+    lesson = correction and event == "include-waiting" and store[2] and not store[3]
+    if not writer or (event not in ("query.1", "query.2") and not lesson):
+        raise ValueError("invalid saved input")
     if inner:
         if len(inner) != 4 or inner[0] != "Held" or inner[3] != hold:
             raise ValueError("wrong hold for saved question")

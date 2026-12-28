@@ -21,9 +21,9 @@ def isolated(module, **payload):
         return json.loads(result.stdout)
 
 
-def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, buffering=False):
+def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, buffering=False, correction=False):
     require(choice in ("Keep", "Augment", "Replace"), "choose the second decision")
-    require(not buffering or destination is not None, "buffering requires confirmation")
+    require(not (buffering or correction) or destination is not None, "buffering requires confirmation")
     hold_send = hold_send or destination is not None
     decisions, queries = [], []
     saved = None
@@ -37,10 +37,10 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
 
     def inspect(kind, records=None):
         receipt, read = put("runner", ["Inspect"], "Observed")
-        payload = dict(receipt=receipt, run=run, read=read, records=records)
+        payload = dict(receipt=receipt, run=run, read=read, records=records, correction=correction)
         action = task_worker.inspect(**payload) if replay else isolated(task_worker, **payload)
         if saved is not None:
-            require(action[:2] == ["Buffered", saved], "lost or changed buffered question")
+            require(action[:2] == ["Buffered", saved], "lost or changed buffered input")
             action = action[2]
         require(action[0] == kind, f"expected {kind} on restart")
         return action
@@ -59,8 +59,13 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
     def answer(number, body, kind):
         return put("helper", ["Answer", number, body], kind)
 
-    def lesson(create, mode):
-        n, context = start("create" if create else "include-waiting")
+    def lesson(create, mode, *, resumed=None):
+        if resumed is None:
+            n, context = start("create" if create else "include-waiting")
+        else:
+            n, context = ask()
+            require(context[3] == resumed and context[1][4] == [["A", "open"], ["B", "done"], ["C", "waiting"]],
+                    "correction did not start one lesson")
         _, (_, base, current, _, rows), job, _ = context
         require(bool(current) != create and job == ["Lesson", []], "wrong model context")
         if create:
@@ -118,7 +123,7 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
         require(prompt[3][1] == ["Did", "open_tasks", value], "result missing from prompt")
         answer(again, ["Rests"], "Pause")
 
-    def interrupt(offer):
+    def interrupt(offer, log, *, event=None):
         nonlocal saved
         # Each read goes to a new worker. The first stops before submitting.
         stale = inspect("Start")
@@ -127,10 +132,10 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
         put("runner", start, "Ignored")
         put("owner", ["Rollback", offer[5]], "Ignored")
         _, winner = put("helper", start, "Started")
-        if destination is not None and not replay:
+        if log is not None and not replay:
             # Synthetic input from the expected offer and winning submission.
             # Never reconstruct this separate file from Inspect or on replay.
-            helpers.append(destination, ["Accepted", run, offer, winner])
+            helpers.append(log, ["Accepted", run, offer, winner])
         # Withhold both the winning receipt and any destination evidence.
         put("helper", stale, "Ignored")
         require(inspect("AwaitOutcome") == ["AwaitOutcome", offer, winner], "Start lost")
@@ -142,11 +147,11 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
         put("agent", ["Step"], "Ignored")
         waiting = ["AwaitOutcome", offer, winner, hold]
         require(inspect("AwaitOutcome") == waiting, "hold lost")
-        if destination is None:
+        if log is None:
             require(inspect("AwaitOutcome") == waiting, "hold lost")
-            return waiting
-        if buffering:
-            incoming = ["Buffer", hold, "query.1"]
+            return waiting, None
+        if event:
+            incoming = ["Buffer", hold, event]
             _, intake = put("agent", incoming, "Buffered")
             saved = [hold, intake, incoming[2]]
             require(inspect("AwaitOutcome") == waiting, "intake changed the held offer")
@@ -157,7 +162,7 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
             put("agent", ["Step"], "Ignored")
             require(inspect("AwaitOutcome") == waiting, "duplicate changed the hold")
         try:
-            records = helpers.read(destination)
+            records = helpers.read(log)
         except (OSError, ValueError) as exc:
             raise ValueError("missing or invalid synthetic destination record") from exc
         _, proposal = inspect("ForOwner", records)
@@ -176,12 +181,13 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
         n, context = ask()
         require(context[2] == [] and context[3][1] == ["Did", "send.0", statement]
                 and context[3][2][1] == ["Did", "open_tasks", offer[-1]], "wrong continuation")
-        if buffering:
+        if event:
             put("agent", ["Resume", saved], "Ignored")
         answer(n, ["Rests"], "Pause")
-        if buffering:
+        history = None
+        if event:
             resume = inspect("Resume")
-            require(resume == ["Resume", saved], "wrong question after Pause")
+            require(resume == ["Resume", saved], "wrong input after Pause")
             put("owner", ["Rollback", offer[5]], "Ignored")
             put("agent", ["Resume", [hold, winner, incoming[2]]], "Ignored")
             require(inspect("Resume") == resume, "replacement lost the saved input")
@@ -191,19 +197,24 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
             put("agent", resume, "Ignored")
             put("agent", incoming, "Ignored")
             history = ["Add", ["User", incoming[2]], ["Add", ["Rested"], context[3]]]
-            query(offer[-1][1], ["A", "C"] if choice == "Augment" else None, resumed=history)
-        return statement
+        return statement, history
 
     put("owner", None, "Installed")
     first = lesson(True, "Extend")
-    query(["A"])
-    second = lesson(False, choice)
+    first_offer = query(["A"], send=correction)
+    history = None
+    if correction:
+        first_statement, history = interrupt(first_offer, destination.with_name("first-destination.jsonl"),
+                                             event="include-waiting")
+    second = lesson(False, choice, resumed=history)
     offer = query(["A", "C"] if choice == "Replace" else ["A"],
                   ["A", "C"] if choice == "Augment" else None, send=hold_send)
     if hold_send:
-        outcome = interrupt(offer)
+        outcome, history = interrupt(offer, destination, event="query.1" if buffering else None)
         if destination is None:
             return dict(choice=choice, decisions=decisions, queries=queries, final=outcome)
+        if history is not None:
+            query(offer[-1][1], ["A", "C"] if choice == "Augment" else None, resumed=history)
     if choice != "Keep":
         put("agent", ["AddD", second], "Added")
         put("owner", ["Rollback", first], "Ignored")
@@ -215,6 +226,8 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
     result = dict(choice=choice, decisions=decisions, queries=queries, final=inspect("Idle"))
     if destination is not None:
         result["statement"] = outcome
+    if correction:
+        result["first_statement"] = first_statement
     return result
 
 
@@ -231,6 +244,8 @@ def main():
                           help="supply one synthetic destination record and simulate owner confirmation")
     delivery.add_argument("--buffer-input", dest="protocol", action="store_const", const="task-buffer",
                           help="save a new question while held and resume it after confirmation and Pause")
+    delivery.add_argument("--buffer-correction", dest="protocol", action="store_const", const="task-correction",
+                          help="save the waiting-task correction during the first of two held replies")
     args = parser.parse_args()
     protocol = args.protocol or "tasks"
     if args.verify:

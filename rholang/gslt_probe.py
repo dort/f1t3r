@@ -14,7 +14,7 @@ from .revisions import Expected
 from .transport import ROOT, TestShard
 
 CHOICES = ("Keep", "Augment", "Replace", "Extend")
-TASK_PROTOCOLS = ("tasks", "task-send", "task-confirm", "task-buffer")
+TASK_PROTOCOLS = ("tasks", "task-send", "task-confirm", "task-buffer", "task-correction")
 
 
 def exercise(submit, choice):
@@ -88,19 +88,22 @@ def execute(directory, header, submit=None, saved=None, *, check_program=None):
         reference_keys = kernel.KEYS
         options.update(run=header["run"], replay=saved is not None)
     elif header["protocol"] in TASK_PROTOCOLS:
-        if header["protocol"] in ("task-confirm", "task-buffer"):
-            if header["protocol"] == "task-buffer":
-                from . import task_buffer as kernel
-                options["buffering"] = True
-            else:
-                from . import task_confirm as kernel
-            transition_options["run"] = header["run"]
-            options["destination"] = directory / "destination.jsonl"
+        if header["protocol"] == "tasks":
+            from . import task_tool as kernel
         elif header["protocol"] == "task-send":
             from . import task_send as kernel
             options["hold_send"] = True
         else:
-            from . import task_tool as kernel
+            transition_options["run"] = header["run"]
+            options["destination"] = directory / "destination.jsonl"
+            if header["protocol"] == "task-confirm":
+                from . import task_confirm as kernel
+            elif header["protocol"] == "task-buffer":
+                from . import task_buffer as kernel
+                options["buffering"] = True
+            elif header["protocol"] == "task-correction":
+                from . import task_correction as kernel
+                options["correction"] = True
         from .evidence import KEYS as reference_keys
         from .task_probe import exercise as scenario
         require(header["mode"] == "reference", "task tool experiment is local only")

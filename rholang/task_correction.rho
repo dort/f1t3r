@@ -1,0 +1,21 @@
+  // Admit a correction only where the original task controller can
+  // start its lesson. The manifest stays fixed through this turn.
+  contract govern(@actor, @signal, @identity, @facts, @store, @job, out) = {
+    match [actor, signal, job] {
+      ["agent", ["Buffer", ref, "include-waiting"], ["Held", _, _, hold]] => {
+        if (ref == hold and store.nth(2) != [] and store.nth(3) == []) {
+          out!("Buffered", facts, store, ["Buffered", [hold, identity, "include-waiting"], job],
+               ["Quiet"], [hold, identity, "include-waiting"])
+        } else { decline!(facts, store, job, *out) }
+      }
+      ["agent", ["Resume", saved], ["Buffered", [_, _, "include-waiting"], []]] => {
+        if (saved == job.nth(1) and facts.nth(1) == ["Turn", ["Rest"]] and facts.nth(4) == ["Ready"]) {
+          // The ordinary Event arm owns both the row and the Hear.
+          // Pass the full job so even a refusal preserves the slot.
+          taskStep!(actor, ["Event", facts.nth(2).nth(1), store.nth(1), "include-waiting"],
+                    identity, facts, store, job, *out)
+        } else { decline!(facts, store, job, *out) }
+      }
+      _ => bufferStep!(actor, signal, identity, facts, store, job, *out)
+    }
+  } |
