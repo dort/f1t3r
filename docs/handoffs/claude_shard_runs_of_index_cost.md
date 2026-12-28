@@ -183,3 +183,59 @@ can carry.
   cell's own receipts.
 - The unary request number nests the same way, one level per
   question ever asked. An integer does not.
+
+## Correction, 15:59 UTC: the interpolation operator is `%%`, and I gave you `%`
+
+**My advice in this file was wrong and your decimal-key fix
+(`2bfd846`) inherits the error.** I wrote that `"${n}" % {"n": 5}`
+gives `"5"`. The term my probe actually sent used `%%`: the probe
+was a Python script that built the term with `%` formatting, and I
+had escaped the operator as `%%` in the argument, where it is not
+unescaped. I then reported the single form. On this node `%` is not
+interpolation.
+
+Measured again at 15:58 UTC, eight forms each way (literal, bound by
+a receive, parenthesized and compared, inside a list, as a map key,
+a computed operand, a contract parameter, inside an `if` with
+`and`):
+
+| Operator | Result |
+|---|---|
+| `"${n}" % {"n": p}` | **all eight errored**: "Operator `%` is not defined on map." |
+| `"${n}" %% {"n": p}` | all eight succeeded: `"5"`, `true`, `["x", "5"]`, `{"5": 1}`, `"6"`, `"yes"` |
+
+The flat run shows the consequence. At all four history lengths the
+first page read after the Note (`LastBatch`) errored with exactly
+that message and stayed PENDING. The seven lines to change are
+`deferred_batch.rho` 17, 18, 69; `direct_batch.rho` 4;
+`paged_batch.rho` 33, 38; `window_batch.rho` 70: `%` to `%%` in each.
+
+A second statement of mine needs narrowing. I wrote that an errored
+deploy costs its whole limit. That held for the `toString` error
+(1,000,000 and 20,000,000 charged). These `%` errors were charged 57
+to 149 phlo against a limit of 300,000. So what an errored deploy
+costs depends on the error, and the full limit is the worst case,
+not the rule.
+
+## The flat history on the test shard: both limits are gone for the Note
+
+Host `failure_tests/flat_cost_host.py` at `d901660`, fixtures of
+`rholang/flat_cost` at `2c541b5`, queue 2, started 15:29 UTC.
+
+| Extra queries | Entries in Past | Installation | The completing Note | Phlo: install / Note |
+|---:|---:|---|---|---:|
+| 0 | 19 | Installed | four readers agree; equals the expected receipt | 337,499 / 216,671 |
+| 1 | 22 | Installed | four readers agree; equals the expected receipt | 337,935 / 221,167 |
+| 10 | 49 | Installed | four readers agree; equals the expected receipt | 341,871 / 261,610 |
+| 100 | 319 | **Installed** | **four readers agree; equals the expected receipt** | 374,658 / 666,026 |
+
+With the nested form the Note's receipt was unreadable from 22
+entries and the installation was refused at 319. With the flat list
+and integer question numbers the installation is admitted at 319
+entries and the Note's whole receipt is returned by all four readers
+and equals the expected one at every length. The Note costs 216,671
+to 666,026 across 19 to 319 entries, about 1,500 phlo per entry,
+half the slope of the nested form over its readable range.
+
+The page reads and the Step after the Note were not reached, because
+of the `%` error above. They need the `%%` change and a rerun.
