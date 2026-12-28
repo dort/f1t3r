@@ -21,6 +21,16 @@ def isolated(module, **payload):
         return json.loads(result.stdout)
 
 
+def collect_pages(pages, run, writer, fetch, *, replay=False):
+    """Keep the verified prefix at the coordinator and replace the reader after each page."""
+    while True:
+        payload = dict(pages=pages, writer=writer, run=run)
+        view = batch_worker.recover_pages(**payload) if replay else isolated(batch_worker, **payload)
+        if "next_page" not in view:
+            return view
+        pages.append(fetch(view["next_page"]))
+
+
 def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, buffering=False,
              correction=False, restore=False, recover_decisions=False, race=False, batch=False,
              recover_batch=False):
@@ -105,9 +115,17 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
         return answer
 
     def read_batch():
+        def fetch(signal):
+            part, request = put("runner", signal, "BatchPage")
+            return [request, part]
+
         receipt, read = put("runner", ["LastBatch"], "LastBatch")
-        payload = dict(receipt=receipt, read=read, run=run)
-        view = batch_worker.recover(**payload) if replay else isolated(batch_worker, **payload)
+        match receipt["details"][1]:
+            case ["Page", writer, *_]:
+                view = collect_pages([[read, receipt]], run, writer, fetch, replay=replay)
+            case _:
+                payload = dict(receipt=receipt, read=read, run=run)
+                view = batch_worker.recover(**payload) if replay else isolated(batch_worker, **payload)
         # Only the coordinator retains the original question, answer and results.
         require(view and view == expected_batch, "batch read disagrees with the original calls")
         return view["action"]
@@ -431,6 +449,8 @@ def main():
                           help="keep the completed pair with its original question instead of walking Past")
     delivery.add_argument("--archived-batch", dest="protocol", action="store_const", const="archived-batch",
                           help="peek at the pending job and the last completed question on two channels together")
+    delivery.add_argument("--paged-batch", dest="protocol", action="store_const", const="paged-batch",
+                          help="recover completed questions in pages bound to the Note writer")
     args = parser.parse_args()
     protocol = args.protocol or "tasks"
     if args.verify:

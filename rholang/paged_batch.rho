@@ -1,0 +1,97 @@
+  // Wait for the complete index before taking the old archive. No query
+  // or refused Continue rewrites the index.
+  contract publishBatch(@kind, @after, @store, @job, @identity, @latest, out) = {
+    match [kind, job] {
+      ["Note", ["NextCall", _, _, _, _]] => {
+        new result, indexed in {
+          saveBatch!(kind, after, store, job, identity, [], *result) |
+          for (@pair <- result) { indexBatch!(pair, *indexed) } |
+          for (@record <- indexed; _ <- archive) {
+            archive!(record) | out!([identity])
+          }
+        }
+      }
+      _ => out!(latest)
+    }
+  } |
+  // Count the unary question number once. Sending it on page zero
+  // unchanged would make that page grow with every later question.
+  contract countNext(@number, @depth, out) = {
+    match number {
+      ["Next", tail] => countNext!(tail, depth + 1, *out)
+      ["Zero"] => out!(depth)
+      _ => out!([])
+    }
+  } |
+  // Each page carries its own writer and position. Fill a page before
+  // starting another, including when the last page is exactly full.
+  contract splitPast(@past, @writer, @index, @items, @pages, out) = {
+    match past {
+      ["Add", item, tail] => {
+        if (items.length() == PAGE_WIDTH) {
+          splitPast!(past, writer, index + 1, [],
+                     pages.set(index.toString(), [writer, index.toString(), items]), *out)
+        } else { splitPast!(tail, writer, index, items ++ [item], pages, *out) }
+      }
+      ["Nil"] => {
+        if (items == []) { out!([]) }
+        else { out!([index + 1, pages.set(index.toString(), [writer, index.toString(), items])]) }
+      }
+      _ => out!([])
+    }
+  } |
+  // Only a completing Note gets here. The route still holds the cell.
+  contract indexBatch(@record, out) = {
+    match record {
+      ["Complete", number, store, past, first, [writer, value]] => {
+        new counted, split in {
+          countNext!(number, 0, *counted) |
+          splitPast!(past, writer, 0, [], {}, *split) |
+          for (@depth <- counted; @result <- split) {
+            match result {
+              [total, pages] => {
+                if (depth == []) { out!(["Incomplete"]) }
+                else { out!([[depth, store, first, [writer, value]], total, pages]) }
+              }
+              _ => out!(["Incomplete"])
+            }
+          }
+        }
+      }
+      _ => out!(["Incomplete"])
+    }
+  } |
+  // Only the unpinned LastBatch read can select the latest writer.
+  contract readPage(@latest, @record, @requested, @key, out) = {
+    match [latest, record] {
+      [[], []] => out!([])
+      [[writer], [[depth, store, first, [ref, value]], total, pages]] => {
+        if (writer != ref) { out!(["Incomplete"]) }
+        else {
+          if (requested != [writer] and requested != []) {
+            out!(["Displaced", requested.nth(0), key, writer])
+          } else {
+            if (pages.contains(key)) {
+              match pages.get(key) {
+                [saved, position, items] => {
+                  if (saved == writer and position == key) {
+                    if (key == "0") {
+                      out!(["Page", writer, key, total, [depth, store, first, [ref, value]], items])
+                    } else { out!(["Page", writer, key, total, [], items]) }
+                  } else { out!(["Incomplete"]) }
+                }
+                _ => out!(["Incomplete"])
+              }
+            } else { out!(["Incomplete"]) }
+          }
+        }
+      }
+      _ => out!(["Incomplete"])
+    }
+  } |
+  contract readArchive(@facts, @store, @job, @latest, @record, out) = {
+    new checked in {
+      readPage!(latest, record, [], "0", *checked) |
+      for (@saved <- checked) { readBatch!(facts, store, job, saved, *out) }
+    }
+  } |

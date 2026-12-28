@@ -1,6 +1,8 @@
-"""Read one verified LastBatch receipt without a cache, journal or tool runtime."""
+"""Read verified task batch receipts without a cache, journal or tool runtime."""
 import json
 import sys
+
+PAGE_WIDTH = 16
 
 
 def question_number(history):
@@ -20,16 +22,77 @@ def question_number(history):
     return number
 
 
-def recover(receipt, run, read):
+def checked(receipt, run, read, kind):
     match receipt:
-        case {"kind": "LastBatch", "details": [writer, record]}:
+        case {"details": [writer, record]}:
             if (not isinstance(read, str) or not read or writer != read
-                    or receipt != dict(kind="LastBatch", run=run, effect=["Quiet"], details=[read, record])):
+                    or receipt != dict(kind=kind, run=run, effect=["Quiet"], details=[read, record])):
                 raise ValueError("wrong batch read")
+            return record
         case _:
             raise ValueError("need the matching settled batch read")
+
+
+def recover(receipt, run, read):
+    record = checked(receipt, run, read, "LastBatch")
     if record == []:
         return None
+    return view(record, [read])
+
+
+def recover_pages(pages, run, writer):
+    """Resume from a verified prefix or a pinned reread of page zero."""
+    if not pages or not isinstance(writer, str) or not writer:
+        raise ValueError("missing pages or writer")
+    entries, reads = [], set()
+    for index, part in enumerate(pages):
+        match part:
+            case [read, dict() as receipt]:
+                pass
+            case _:
+                raise ValueError("invalid page observation")
+        kind = "LastBatch" if index == 0 and receipt.get("kind") == "LastBatch" else "BatchPage"
+        record = checked(receipt, run, read, kind)
+        if read == writer or read in reads:
+            raise ValueError("repeated page writer")
+        reads.add(read)
+        match record:
+            case ["Displaced", ref, key, current] if ref == writer and key == str(index) and current != writer:
+                raise ValueError("batch writer displaced")
+            case ["Page", ref, key, count, metadata, list() as items] if ref == writer and key == str(index):
+                pass
+            case _:
+                raise ValueError("wrong batch page")
+        if type(count) is not int or index >= count or not 0 < len(items) <= PAGE_WIDTH:
+            raise ValueError("invalid page size or count")
+        if index + 1 < count and len(items) != PAGE_WIDTH:
+            raise ValueError("short interior page")
+        if index == 0:
+            match metadata:
+                case [depth, store, first, [note, _] as second] if note == writer:
+                    total = count
+                case _:
+                    raise ValueError("wrong batch header")
+        elif metadata != [] or count != total:
+            raise ValueError("changed batch header")
+        entries.extend(items)
+    if len(pages) < total:
+        return dict(next_page=["BatchPage", writer, str(len(pages))])
+    if type(depth) is not int or not 0 <= depth <= len(entries):
+        raise ValueError("invalid question depth")
+    history, number = ["Nil"], ["Zero"]
+    for item in reversed(entries):
+        # In this task controller Hear starts the history or follows Pause.
+        # A splice can preserve the question count but break this adjacency.
+        if not isinstance(item, list) or (item[:1] == ["User"]) != (history == ["Nil"] or history[1] == ["Rested"]):
+            raise ValueError("broken task turn boundary")
+        history = ["Add", item, history]
+    for _ in range(depth):
+        number = ["Next", number]
+    return view(["Complete", number, store, history, first, second], reads)
+
+
+def view(record, reads):
     match record:
         case [phase, number, [revision, base, [proposal, tested, origin, "Extend", tool], [], rows] as store,
               prior, first, second]:
@@ -44,7 +107,7 @@ def recover(receipt, run, read):
     initial = [["A", "open"], ["B", "done"], ["C", "waiting"]]
     if rows not in (initial, initial + [["D", "open"]]) or (revision == 1 and rows != initial):
         raise ValueError("invalid offered rows")
-    writers = [proposal, tested, origin, read]
+    writers = [proposal, tested, origin, *reads]
     if base != origin:
         writers.append(base)
     match phase, first, second:
@@ -83,4 +146,5 @@ def recover(receipt, run, read):
 
 
 if __name__ == "__main__":
-    print(json.dumps(recover(**json.load(sys.stdin))))
+    payload = json.load(sys.stdin)
+    print(json.dumps((recover_pages if "pages" in payload else recover)(**payload)))

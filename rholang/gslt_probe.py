@@ -15,7 +15,8 @@ from .transport import ROOT, TestShard
 
 CHOICES = ("Keep", "Augment", "Replace", "Extend")
 TASK_PROTOCOLS = ("tasks", "task-send", "task-confirm", "task-buffer", "task-correction", "task-restore",
-                  "task-decision", "task-race", "task-batch", "last-batch", "saved-batch", "archived-batch")
+                  "task-decision", "task-race", "task-batch", "last-batch", "saved-batch", "archived-batch",
+                  "paged-batch")
 
 
 def exercise(submit, choice):
@@ -117,8 +118,10 @@ def execute(directory, header, submit=None, saved=None, *, check_program=None):
             elif header["protocol"] == "task-batch":
                 from . import task_batch as kernel
                 options.update(correction=True, restore=True, recover_decisions=True, batch=True)
-            elif header["protocol"] in ("last-batch", "saved-batch", "archived-batch"):
-                if header["protocol"] == "archived-batch":
+            elif header["protocol"] in ("last-batch", "saved-batch", "archived-batch", "paged-batch"):
+                if header["protocol"] == "paged-batch":
+                    from . import paged_batch as kernel
+                elif header["protocol"] == "archived-batch":
                     from . import archived_batch as kernel
                 else:
                     from . import last_batch as kernel

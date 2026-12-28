@@ -666,3 +666,81 @@ new writer field takes eight bytes. The synthetic ID changed from
 `local-104` to `note`. Archive still incurs a large write at
 completion and a large read on recovery. Past itself continues
 growing. See the [race and substitution checks](../docs/handoffs/claude_and_iterfly_mm2_saved_batch.md).
+
+## Resuming a read of a completed batch
+
+The separate [paged installation](paged_batch.rho) limits a completed
+batch reply to 16 history entries. It keeps the live cell, decisions
+and two-call guard from the [archive experiment](#keeping-the-completed-pair-on-a-second-channel).
+Only the fixture runner can request pages. Dispatch remains off.
+
+```sh
+d=$(mktemp -d)
+python3 -B -m rholang.paged_batch > "$d/paged.rho"
+python3 -B -m rholang.task_probe "$d/run" --paged-batch --choice Replace
+python3 -B -m rholang.task_probe "$d/run" --paged-batch --verify
+python3 -B -m rholang.page_cost "$d/run"
+python3 -B -m unittest -v rholang.test_paged_batch
+```
+
+The first run and replay should agree on 206 observations. The
+[measurement](page_cost.py) branches at rollback 150, adds 100 queries
+and asks to include waiting tasks. The first draft would also include
+completed tasks. The check returns Revise. The repair passes comparison.
+Both batches call the still active definition and return A and D.
+The second question includes the first check and answer.
+
+### Recovering the original question
+
+1. At the completing Note, saveBatch finds both results and checks
+   the first against the outstanding job. Then two processes run in
+   parallel. countNext counts the question's nested Next terms.
+   splitPast packs the original history into a
+   map, newest first. Only after both finish can the route take the
+   previous archive entry. It publishes the whole index and returns
+   the new writer for the cell. A broken Add chain produces Incomplete.
+2. A runner sends `["LastBatch"]`. A pending call still takes priority.
+   For a completed batch, page zero names the winning Note and gives the number of
+   pages, question depth, offered store and both results. A fresh worker
+   that knows the writer can reread page zero with
+   `["BatchPage", "note", "0"]` even during the repair.
+3. The [reader](batch_worker.py) accepts verified receipts in order.
+   A prefix gives only the request for the next page. Each pinned
+   read peeks at the cell and archive together. If the repair has
+   completed, the old request returns Displaced with both writer IDs.
+   A reply that was already read can still arrive late.
+4. With all pages present, the reader rebuilds the nested history
+   and question number. It checks the turn boundaries, counts each
+   batch once, and recovers the original AskModel, compiled Answer
+   and both results. Recovery of a completed pair authorizes no action.
+   A reader with neither a verified prefix nor the original writer
+   cannot identify a displaced pair.
+
+### What the bound covers
+
+| Compact JSON bytes unless indicated | First draft | Repair |
+|---|---:|---:|
+| History entries | 318 | 320 |
+| Pages | 20 | 20 |
+| Live cell at Note, either design | 13,357 | 13,938 |
+| Whole archive write | 13,016 | 13,357 |
+| Whole index write | 8,974 | 9,290 |
+| Single archive receipt | 13,119 | 13,460 |
+| Largest page receipt | 1,236 | 1,554 |
+| All page receipts | 11,175 | 11,491 |
+| Single request, Rholang source bytes | 260 | 260 |
+| All page requests, Rholang source bytes | 5,457 | 5,457 |
+
+The flat lists and integer question depth save space in this encoding.
+Counting request source and receipts together, the first read grows
+from 13,379 to 16,632 bytes. These figures use short synthetic IDs.
+They omit signatures, node encoding, internal messages and the cost
+of handing each new worker the entire prefix. They cannot predict phlo.
+
+Only the entry count per completed page is bounded. Each peek still
+matches a whole map and cell. Building the index takes work proportional
+to the history in recursive calls, with a growing map, while the route
+holds the cell. Pending reads, the original prompt and final assembly
+still include the full history. The [controls](test_paged_batch.py)
+exercise displacement at every cut and show why a structurally valid
+receipt still needs independent verification. See the [handoff](../docs/handoffs/claude_and_iterfly_mm2_paged_batch.md).

@@ -12,10 +12,14 @@ def initial():
 
 
 def install(run, keys):
-    source = last_batch.install(run, keys, retain=True)
     contracts = Path(__file__).with_suffix(".rho").read_text()
+    return render(run, keys, contracts, "publishBatch, readArchive")
+
+
+def render(run, keys, contracts, names):
+    source = last_batch.install(run, keys, retain=True)
     for old, new in (
-        ("saveBatch, readBatch, published,", "archive, publishBatch, readArchive, saveBatch, readBatch, published,"),
+        ("saveBatch, readBatch, published,", f"archive, {names}, saveBatch, readBatch, published,"),
         ("  cell!([", "  archive!([]) |\n  cell!(["),
         ("  contract entry(", contracts + "  contract entry("),
         ("_, @saved <<- cell)", "_, @latest <<- cell & @previous <<- archive)"),

@@ -10,6 +10,28 @@ def initial():
     return [*task_batch.initial(), []]
 
 
+def reader_route(run, kind, signal, peek, call):
+    return '''            ["RUN_ID", PAGE_SIGNAL] => {
+              for (@actor <- role) {
+                if (actor == "runner") {
+                  for (PEEK) {
+                    new result in {
+                      READ_CALL |
+                      for (@record <- result) {
+                        reply!({"run": "RUN_ID", "kind": "READ_KIND", "effect": ["Quiet"],
+                                "details": [*actual.toString(), record]})
+                      }
+                    }
+                  }
+                } else {
+                  reply!({"run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []})
+                }
+              }
+            }
+'''.replace("RUN_ID", run).replace("PAGE_SIGNAL", signal).replace("READ_KIND", kind).replace(
+        "PEEK", peek).replace("READ_CALL", call)
+
+
 def install(run, keys, *, retain=False):
     source = task_batch.install(run, keys)
     # Keep the original term identical for replay. Only the completed
@@ -27,24 +49,8 @@ def install(run, keys, *, retain=False):
     shared = Path(__file__).with_name("read_batch.rho").read_text()
     require(shared.count("COMPLETED_BATCH") == 1, "unexpected batch reader")
     contracts += shared.replace("COMPLETED_BATCH", completed)
-    reader = '''            ["RUN_ID", ["LastBatch"]] => {
-              for (@actor <- role) {
-                if (actor == "runner") {
-                  for (@facts, @store, @job, _, @saved <<- cell) {
-                    new result in {
-                      readBatch!(facts, store, job, saved, *result) |
-                      for (@record <- result) {
-                        reply!({"run": "RUN_ID", "kind": "LastBatch", "effect": ["Quiet"],
-                                "details": [*actual.toString(), record]})
-                      }
-                    }
-                  }
-                } else {
-                  reply!({"run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []})
-                }
-              }
-            }
-'''.replace("RUN_ID", run)
+    reader = reader_route(run, "LastBatch", '["LastBatch"]', "@facts, @store, @job, _, @saved <<- cell",
+                          "readBatch!(facts, store, job, saved, *result)")
     # Preserve the previous installation byte for byte for replay. All four
     # readers observe the same five-field cell, each with its own projection.
     require(source.count(" <<- cell") == 3, "unexpected task readers")
