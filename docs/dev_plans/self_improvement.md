@@ -289,6 +289,13 @@ to a single synthetic offer. A fresh worker could claim it before
 Start. After Start, the offer and winner survived attempted rollback.
 The fixture stops without sending or settling the delivery.
 
+In the [confirmation experiment](../../rholang/TURNS.md#recovering-an-owner-confirmation)
+only the fixture owner can record a statement matching the hold,
+winning Start and full offer. The next prompt includes it. A test
+recorded A before revision and A and C after repair. Both statements
+survived rollback. The controller cannot establish that the supplied
+destination record is complete. Silence leaves the hold in place.
+
 ### Offline specification of the change protocol
 
 The [executable example](../../experiments/gslt/task_changes.py) and

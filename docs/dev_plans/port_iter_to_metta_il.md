@@ -715,7 +715,9 @@ decide which copy acts.**
    and returned A and D. The results reached the next prompt.
    In a separate [delivery experiment](../handoffs/claude_and_iterfly_mm2_task_send.md)
    a replacement recovered one synthetic offer before Start and
-   waited for evidence afterward. Dispatch stayed off. Actual delivery
+   waited for evidence afterward. In a [separate confirmation test](../handoffs/claude_and_iterfly_mm2_task_send.md#recovering-one-owner-statement)
+   two readers recovered the same owner statement after losing the
+   reply. Rollback preserved it. Dispatch stayed off. Actual delivery
    and outage checks with this proposed tool remain open.
 5. Add memory, the remaining tools and the idle loop. Exercise creation,
    repair, disabling and rollback across every kind of change, including
