@@ -192,10 +192,12 @@ class CarryTests(unittest.TestCase):
         return self.expect("agent", ["Inspect"], "Observed")
 
     def interrupt(self, request="count"):
+        removed = self.f.record()
+
         def issue(role, signal):
             reply, deploy = self.issue(role, signal)
             if signal[0] == "Event":
-                self.assertEqual(reply["details"][0], "Cleared")
+                self.assertEqual(reply["details"], ["Cleared", removed])
                 reply = dict(reply, details=[])
             return reply, deploy
 
@@ -266,12 +268,40 @@ class CarryTests(unittest.TestCase):
             self.assertEqual(result[2], linked.expected(snapshot, mode))
         self.assertEqual(report[2][4], ["Ids", []])
         self.expect("runner", ["Report", snapshot, old_record, ticket], "Ignored")
+        self.check_empty_practice(report, ticket)
+
+    def check_empty_practice(self, report, ticket):
         _, proof = self.expect("runner", report, "Compared")
         _, decision = self.expect("owner", ["Decide", ticket, "Replace", proof, report[2][2]], "Authorized")
         rows = self.ledger.pages(3)[0]["rows"]
         adopted, _ = self.expect("runner", ["Activate", decision, evidence.BUILD, rows], "Adopted")
         _, outcome = race.checked_turn(self.issue, self.ledger, "Attention", "later", adopted["state"])
         self.assertEqual((outcome["invoked"], outcome["result"]), (False, ["Ids", []]))
+
+    def test_delivery_before_the_first_reuse_preserves_pairs_but_cancels_unspent_units(self):
+        # Branch at the equivalent of read 84. The funded book has no slots.
+        proposal = self.interrupt()
+        saved = deepcopy(self.f.archive)
+        sources = self.sources()
+        _, prior = self.expect("agent", proposal, "Reviewed")
+        grant = refill.fund(self.expect, prior, prior, ["Unit", "Unit"])
+        book, read = self.expect("runner", ["Trials"], "Trials")
+        delayed = trial_collection.resume(book, read, RUN, funded=True)
+        self.assertEqual(delayed, ["Trial", prior, "Keep", grant])
+
+        again = self.interrupt(["A", "Delivered", "Now"])
+        self.assertEqual(again, proposal)
+        carry.scripts(self.expect, saved)
+        review, ticket = self.expect("agent", again, "Reviewed")
+        late = self.expect("runner", delayed, "Ignored")
+        trial_collection.ignored(late, prior, "Keep", ["Other", ticket], "old grant survived", checked=True)
+        empty = [review["state"], {}, [ticket, ticket, []]]
+        self.assertEqual(refill.read_book(RUN, self.expect, empty), ["Wait", ticket, "Keep", ticket])
+
+        report = self.finish(review["state"], sources)
+        self.assertEqual(self.f.executed, [(ticket, "Replace")])
+        self.assertEqual(report[2][4], ["Ids", []])
+        self.check_empty_practice(report, ticket)
 
     def test_retire_and_readopt_the_identical_program_discards_all_saved_scripts(self):
         proposal = self.interrupt()

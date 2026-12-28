@@ -436,12 +436,13 @@ python3 -B -m rholang.carry > "$(mktemp -d)/carry.rho"
 python3 -B -m unittest -v rholang.test_carry
 ```
 
-In the 112-deploy synthetic schedule, a count turn interrupts
-Attention after read 71. After the turn, Keep and Augment cite
-the original writers at 67 and 69. Their new offers use the next
-request number after two more Asks. Replace runs its two scripts.
-A report naming the old snapshot fails even with an identical
-comparison body. The adopted rule answers A locally.
+The [112-deploy test shard run](../docs/handoffs/claude_shard_runs_of_carry_review_by_codex.md)
+followed the synthetic schedule. A count turn interrupted Attention
+after read 71. Keep and Augment at 85 and 87 cited the original
+writers at 67 and 69. Their offers used the new request number
+after two more Asks. Replace ran its two scripts. A report naming
+the old snapshot and epoch failed even with an identical comparison
+body. The adopted rule answered A locally.
 
 Other offline branches record delivery of A (the answer becomes
 empty), reverse tests in an equivalent conjunction and retire and
@@ -451,6 +452,10 @@ three pairs but invalidates the old report, decision and activation.
 Further turns while no review is open leave the archive alone. In
 one test two counts and a delivery preceded the same proposal. The
 four histories survived and the live answers reflected delivery.
+In another test A was delivered after the new grant, before either
+trial ran. Hear removed both unspent units. The four histories
+survived even though the removed book had no slots. After fresh
+funding and review the agent answered with an empty list locally.
 
 The [revised lookup](carry.rho) runs both scripts on a missing
 entry, an entry of the wrong length or a pair without two Passed
@@ -463,8 +468,8 @@ Only the fixed work survives. If every review is interrupted before
 a decision, learning can still starve. A refill bounds settled trial
 admissions. An entire deploy that runs out of phlo can roll back its
 debit. A [missing verdict](../docs/handoffs/claude_review_of_mm2_refill_response.md)
-remains a stop. No signing host restart, native execution or external
-effect is demonstrated here.
+remains a stop. The shard run predates the revised lookup. It did
+not test a signing host restart or dispatch external effects.
 
 ## One trial between turns
 
