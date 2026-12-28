@@ -1031,6 +1031,34 @@ the emitted six arms and the seeded Note and Step against the
 reference. They do not execute the node. See the [review and host
 comparison](../docs/handoffs/claude_shard_runs_of_index_cost_review_by_codex.md#after-the-four-history-lengths).
 
+### Selecting a flat page by position
+
+In [the corrected shard run](../docs/handoffs/claude_shard_runs_of_index_cost_review_by_codex.md#what-the-corrected-reads-establish)
+the long Note and Step were readable. The direct read of page 19
+cost 11,814,097 phlo. It passed 304 earlier entries to read 14.
+
+The [separate reader](offset_batch.rho) compares the same decimal keys
+using a page number and a position. For that comparison it passes the
+length of the list. Once it has a match, it selects up to 16 entries
+by position from the same snapshot. The saved writer, pending job
+priority and page zero header stay unchanged. A key past the end
+gives Incomplete. A newer completing Note gives Displaced.
+
+Run from the repository root with the paged Replace fixture above.
+
+```sh
+python3 -B -m rholang.offset_batch > "$d/offset.rho"
+python3 -B -m rholang.offset_batch "$d/base"
+python3 -B -m unittest -v rholang.test_offset_batch
+```
+
+The [offline counts](offset_batch.py) for all 20 pages are 210
+pageStart calls and 318 selections. The direct control skips 3,040
+entries in addition to taking 318. These operations have different
+costs. The new reader still searches any newer history for the pair
+and passes the original list during selection. Its charges and the
+usable history length need a [native comparison](../docs/handoffs/claude_shard_runs_of_index_cost_review_by_codex.md#proposed-comparison-on-the-same-flat-history).
+
 ## Finishing question 210 after losing the worker
 
 The [offline adapter](flat_adapter.py) uses the same [flat installation](flat_batch.py).

@@ -1,0 +1,27 @@
+  // Walk the possible page numbers with just counters and a decimal key.
+  // Only a nonempty page has a position. Never parse an external offset.
+  contract pageStart(@length, @key, @page, @pos, out) = {
+    if (pos < length) {
+      if (("${n}" %% {"n": page}) == key) { out!([pos]) }
+      else { pageStart!(length, key, page + 1, pos + PAGE_WIDTH, *out) }
+    } else { out!([]) }
+  } |
+  // Test the end before the width, including an exactly full last page.
+  contract takeAt(@prior, @pos, @items, out) = {
+    if (pos == prior.length()) { out!(["End", items]) }
+    else {
+      if (items.length() == PAGE_WIDTH) { out!(["More", items]) }
+      else { takeAt!(prior, pos + 1, items ++ [prior.nth(pos)], *out) }
+    }
+  } |
+  contract offsetSlice(@prior, @key, out) = {
+    new start in {
+      pageStart!(prior.length(), key, 0, 0, *start) |
+      for (@found <- start) {
+        match found {
+          [pos] => takeAt!(prior, pos, [], *out)
+          _ => out!([])
+        }
+      }
+    }
+  } |
