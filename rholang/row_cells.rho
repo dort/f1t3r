@@ -97,7 +97,7 @@
         } else { out!("Ignored", progress, []) }
       }
       ["owner", ["RetireTest", ref], [ticket, _, _, _]] => {
-        if (ref == ticket) { out!("Retired", [], [ticket]) }
+        if (ref == ticket) { RETIRE_ROWS }
         else { out!("Ignored", progress, []) }
       }
       _ => out!("Ignored", progress, [])

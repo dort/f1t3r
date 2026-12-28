@@ -26,7 +26,7 @@ def _route(run, signal, call):
 '''
 
 
-def install(run, keys, scenario):
+def install(run, keys, scenario, *, retain=False):
     require(scenario in SCENARIOS and ORDER == list("abcdefgh"), "unexpected row layout")
     shared = scenario == "RowShared"
     slots = ["slotAll"] if shared else ["slot" + k.upper() for k in ORDER]
@@ -53,7 +53,10 @@ def install(run, keys, scenario):
   } |
 '''
     body += Path(__file__).with_suffix(".rho").read_text()
+    if retain:
+        body += Path(__file__).with_name("retired_rows.rho").read_text()
     for token, value in {
+        "RETIRE_ROWS": 'rememberRows!(identity, progress, parts, *out)' if retain else 'out!("Retired", [], [ticket])',
         "ROW_SCOPE": json.dumps(scope(run)), "ROW_ORDER": json.dumps(ORDER),
         "ROW_ROUTES": "\n      ".join(routes), "BOOK_PARTS": "[" + ", ".join(parts) + "]",
         "PEEK_PARTS": " & ".join(f"_, @{p} <<- {s}" for s, p in pairs),
@@ -65,12 +68,17 @@ def install(run, keys, scenario):
         body = body.replace(token, value)
     names = ("derive, checkRows, openDraft, evaluateRow, lesson, checkOne, requestRow, snapshot, "
              "gather, decideRows, " + ", ".join(slots))
+    if retain:
+        names += ", previous, rememberRows, readRetired"
     source = gslt.kernel(run, keys, names, body, runner=True)
     start, route = "  cell!([", f'            ["{run}", signal] =>'
     require(source.count(start) == source.count(route) == 1, "unexpected kernel entry")
     readers = _route(run, '["CheckRow", ref, key]', "requestRow!(actor, ref, key, *actual.toString(), *updated)")
     readers += _route(run, '["RowSnapshot"]', "snapshot!(actor, *actual.toString(), *updated)")
     init = "".join(f"  {s}!([], {{}}) |\n" for s in slots)
+    if retain:
+        init += "  previous!([]) |\n"
+        readers += _route(run, '["RetiredRows", ref]', "readRetired!(actor, ref, *actual.toString(), *updated)")
     return source.replace(start, init + start).replace(route, readers + route)
 
 
