@@ -99,6 +99,30 @@ class RowCellsTests(unittest.TestCase):
                     reference = report["lessons"]
                 self.assertEqual(report["lessons"], reference)
 
+    def test_mixed_pair_order_keeps_the_earlier_d_writer_until_retirement(self):
+        # Model the surviving writer first in each shared-book pair from
+        # the shard report. Equal heights in RowCells imply no such order.
+        host = RowFixture("RowShared")
+        host.orders = {batch: (1, 0) for batch in (5, 14, 24, 26, 27)}
+        report = host.run(host.scenario)
+        trace = host.trace
+        self.assertEqual(report, host.replay(report, trace))
+        for batch, verdicts in ((5, ["Witness", "Witness"]), (25, ["Agreed", "Agreed"])):
+            siblings = [receipt(trace, batch, queue)["details"] for queue in (1, 2)]
+            self.assertEqual([r[1] for r in siblings], ["c", "d"])
+            self.assertEqual([r[2][1][0] for r in siblings], verdicts)
+        ticket = row(trace, 12)["deploy"]
+        witness = receipt(trace, 15)["details"][2]
+        self.assertEqual(receipt(trace, 16)["details"], [ticket, "c"])
+        decision = ["Teach", "d", row(trace, 20)["deploy"]]
+        self.assertEqual(receipt(trace, 20)["details"], [ticket, decision, witness])
+        for batch, keys in ((17, "abd"), (19, "abcd"), (21, "abcd")):
+            ref, _, _, book, seal = receipt(trace, batch)["details"][1]
+            self.assertEqual((ref, set(book), book["d"]), (ticket, set(keys), witness))
+            self.assertEqual(seal, decision if batch == 21 else [])
+        retired = receipt(trace, 22)
+        self.assertEqual((retired["kind"], retired["details"], retired["state"][2]), ("Retired", [ticket], []))
+
     def test_a_gap_or_late_witness_never_steals_the_seal(self):
         for program in (row_race.ACTIVE, row_race.ACTIVE + row_race.NOW):
             for order in permutations("abcd"):

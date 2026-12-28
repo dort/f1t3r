@@ -39,6 +39,9 @@ class RetiredTests(TestCase):
             self.assertNotRegex(term, r"RETIRE_ROWS|ROW_|_PARTS|RUN_ID|_PK|EXTENSION_|Adopted|Reviewed")
             self.assertEqual(term.count("previous!("), 2)
             self.assertEqual(term.count("previous!([])"), 1)
+            # The gather takes previous even on the first retirement.
+            # Its initial value must be sent at installation.
+            self.assertIn("\n  previous!([]) |\n  cell!([", term)
             self.assertEqual(term.count(" <<- previous"), 1)
             self.assertEqual(term.count(" <- previous"), 1)
             self.assertEqual(term.count(" & "), original.count(" & "))
