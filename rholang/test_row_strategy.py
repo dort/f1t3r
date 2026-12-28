@@ -1,5 +1,6 @@
 """Replace the reader at each settlement. A read alone never determines what is in flight."""
 from copy import deepcopy
+from itertools import product
 import unittest
 from unittest.mock import patch
 
@@ -83,6 +84,36 @@ class StrategyTests(unittest.TestCase):
             pending = audit(now, journal, replies)
             self.assertEqual((pending["missing"], pending["commands"]), (["seal"], []))
         self.assertEqual(pending["step"][:4], ["Teach", "draft", "seal", "by-c"])
+
+    def test_each_subset_of_verdicts_before_and_after_the_seal(self):
+        # Replay the same four settled histories with different deliveries.
+        # Lose any of the c, d and seal replies. The journal stays intact.
+        stops = blocked = seals = 0
+        for draft, order in product((ACTIVE, ACTIVE + NOW), ("cd", "dc")):
+            state = start(draft)
+            journal = {k: ["CheckRow", "draft", k] for k in "abcd"}
+            replies = {}
+            for key in "ab":
+                state, replies[key] = command(state, journal[key], key)
+            for writer in ("", *order, "seal"):
+                if writer == "seal":
+                    journal[writer] = ["SealRows", "draft"]
+                if writer:
+                    state, replies[writer] = command(state, journal[writer], writer)
+                arrived = [k for k in reversed(replies) if k not in ("a", "b")]
+                for mask in product((False, True), repeat=len(arrived)):
+                    seen = {k: replies[k] for k in "ab"}
+                    seen.update((k, replies[k]) for k, keep in zip(arrived, mask, strict=True) if keep)
+                    result = row_strategy.checkpoint(plan(state), "read", run=RUN, ticket="draft",
+                                                     program=draft, strategy="BothWaiting",
+                                                     journal=journal, replies=seen)
+                    self.assertEqual(set(result["missing"]), journal.keys() - seen.keys())
+                    ready = writer == order[-1] and all(mask)
+                    self.assertEqual(result["commands"], [["SealRows", "draft"]] if ready else [])
+                    stops += 1
+                    blocked += bool(result["missing"])
+                    seals += ready
+        self.assertEqual((stops, blocked, seals), (60, 52, 4))
 
     def test_decisive_c_while_d_is_unresolved_and_the_late_private_failure(self):
         state, journal, replies = after("ab")
