@@ -1,0 +1,37 @@
+  // From the first plan after ab through the read of the seal. Each
+  // sample needs one plan per group, one before sealing and one after.
+  contract priceGroups(@name, @checks, @groups, @n, @check, @plan, @seal, out) = {
+    new counts in {
+      counts!(groups + n + n) |
+      for (@plans <- counts) {
+        out!([name, plans, n, groups + plans + n,
+              (checks * check) + (plans * plan) + (n * seal)])
+      }
+    }
+  } |
+
+  // Reuse the single joined peek. Prices are fixed from the first two
+  // completed Forecast intervals. No caller supplies prices or history.
+  contract rowCost(@actor, @ref, @identity, out) = {
+    new view in {
+      rowForecast!(actor, ref, identity, *view) |
+      for (@kind, @details <- view) {
+        match [kind, details] {
+          ["RowForecast", [read, ticket, scope, [], scores]] => {
+            out!("RowCost", [read, ticket, scope, [], scores, []])
+          }
+          ["RowForecast", [read, ticket, scope, past,
+                           [["FirstGap", a, b, _], ["BothWaiting", c, d, _]]]] => {
+            new first, paired in {
+              priceGroups!("FirstGap", a, b, past.length(), 81216, 113685, 167878, *first) |
+              priceGroups!("BothWaiting", c, d, past.length(), 80693, 117707, 174265, *paired) |
+              for (@left <- first & @right <- paired) {
+                out!("RowCost", [read, ticket, scope, past, details.nth(4), [left, right]])
+              }
+            }
+          }
+          _ => out!("Ignored", [])
+        }
+      }
+    }
+  } |
