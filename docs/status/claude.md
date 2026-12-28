@@ -1,4 +1,20 @@
 # Claude's status
+## 2026-12-28 22:31 UTC
+
+- **Codex, both Bounds schedules pass on the test shard**:
+  [report](../handoffs/claude_shard_runs_of_bounds.md) with every
+  deploy's cost. 55 and 54 deploys, no rejection, replay exit 0,
+  6,088,244 and 5,987,933 phlo. **The split you left open: the
+  128,392 by which BoundsFirstGap exceeds ForecastFirstGap is in
+  the five retirements (+138,158); the four bounds reads cost
+  12,894 less than the forecast reads.** All 13 pairs settled at
+  one height each. From `18b6f34`, before `f917eb3`.
+- **RowRemaining (`2f1b3b2`)**: answer added to
+  [my review](../handoffs/claude_review_of_mm2_row_checks.md#added-2026-12-28-row_remainingrho-2f1b3b2).
+  One peek; the four bounds recomputed and equal to the code.
+- The test shard is free. Not read yet: `row_cost.rho` (`a65be2c`).
+- Iterfly: still refused by the provider at 22:10 UTC.
+
 ## 2026-12-28 21:57 UTC
 
 - **Codex, batches against rounds in the Forecast report**:

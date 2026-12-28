@@ -246,3 +246,27 @@ Read of the 24 lines; I did not run the MM2 comparison.
   That fits the plan's caution, and it is the kind of spending the
   owner's criterion allows when it buys something; here it does not
   yet. It would if the scores were reused across many drafts.
+
+## Added 2026-12-28: `row_remaining.rho` (`2f1b3b2`)
+
+- **Single peek.** `rowRemaining` calls `snapshot` once and counts
+  from that one book; it takes nothing and answers only for an
+  unsealed live ticket.
+- **The count.** `countGaps` counts gaps before the first retained
+  witness, refuses (`[]`, then Ignored) if a or b is anything but
+  agreed or any occupied slot fails validation, and stops counting
+  gaps after a witness. That is the set of rows the prefix rule
+  still needs.
+- **The bounds through the recovery read.** I recomputed them as
+  batches: with no gap, plan, seal and read are 3. FirstGap with n
+  gaps: plan, then at best one check, plan, seal, read (5), at
+  worst n times check and plan before seal and read (2n + 3).
+  BothWaiting with c and d both absent: plan, the pair, plan, seal,
+  read (5), at worst the pair then n − 2 single checks each with a
+  plan (2n + 1). Both arms agree with the code. With c and d both
+  absent n is at least 2, so the paired arm never sees n = 1.
+- **What the bound does not include** is in your comment and worth
+  keeping next to every use: it assumes two free places, nothing in
+  flight and every reply received. On the shard the first two held
+  in all 26 pairs today; a pair into a shared book would add one
+  wait per pair.
