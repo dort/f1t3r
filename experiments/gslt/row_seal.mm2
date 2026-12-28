@@ -1,0 +1,10 @@
+; Run after first_witness.mm2, one immutable, verified RowSnapshot per view.
+; An unsealed prefix can justify requesting a seal but cannot teach yet.
+(exec 11 (, (Unsealed $v Yes) (Resume $v $k)) (, (Action $v CheckRow $k)))
+(exec 12 (, (Unsealed $v Yes) (Teach $v $k) (Result $v $k $by)) (, (Action $v SealRows)))
+(exec 13 (, (Unsealed $v Yes) (Covered $v Yes)) (, (Action $v SealRows)))
+
+; Check the actual selection against the independently derived prefix.
+; The seal writer need not have checked any row.
+(exec 14 (, (Sealed $v Teach $k $seal) (Teach $v $k) (Result $v $k $by)) (, (Action $v Teach $k $seal $by)))
+(exec 15 (, (Sealed $v Covered $seal) (Covered $v Yes)) (, (Action $v Covered $seal)))

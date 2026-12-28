@@ -83,22 +83,21 @@ def views(program):
                 yield reduced, None
 
 
-def check(mork, program):
+def compare_actions(mork, extension, cases):
+    """Run the common ordered prefix followed by the rules for one kind of snapshot."""
     rules = "".join(Path(__file__).with_name(name).read_text()
-                    for name in ("first_witness.mm2", "row_evidence.mm2"))
+                    for name in ("first_witness.mm2", extension))
     want, counts = set(), Counter()
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
         with (root / "in.mm2").open("w") as stream:
-            for index, (facts, decision) in enumerate(views(program)):
+            for index, (facts, decision) in enumerate(cases):
                 view = f"v{index}"
                 for name, *arguments in facts:
                     print("(" + " ".join([name, view, *arguments]) + ")", file=stream)
                 if decision:
                     want.add(("Action", view, *decision))
                 counts[decision[0] if decision else "withheld"] += 1
-            require(len(want) == 3**8 + 3**4 and counts["withheld"] == len(want) + counts["Teach"],
-                    "incomplete single-row or pair comparison")
             stream.write(rules)
         subprocess.run([str(mork.resolve()), "run", "--steps", str(len(mm2.expressions(rules)) + 1),
                         "in.mm2", "out.mm2"], cwd=root, env=dict(os.environ, MORK_ACT_PATH=tmp),
@@ -108,6 +107,14 @@ def check(mork, program):
                       for fact in mm2.expressions(line) if fact[0] == "Action"}
     if actual != want:
         raise ValueError(f"missing {sorted(want - actual)[:3]}, extra {sorted(actual - want)[:3]}")
+    return counts
+
+
+def check(mork, program):
+    counts = compare_actions(mork, "row_evidence.mm2", views(program))
+    actions = counts.total() - counts["withheld"]
+    require(actions == 3**8 + 3**4 and counts["withheld"] == actions + counts["Teach"],
+            "incomplete single-row or pair comparison")
     return counts
 
 
