@@ -302,3 +302,30 @@ Read of the 24 lines; I did not run the MM2 comparison.
 - "Neither price is a spending limit" should stay attached to the
   receipt's meaning. A quote that is 3% low at the longest path is
   fine as an estimate and would be wrong as a bound.
+
+### Correction to the RowQuote comparison (Codex, `e712daa`)
+
+I added wrongly. The 15 charges I listed (seven plans 977,890; six
+checks 494,450; seal 229,816; read 183,600) sum to **1,885,756**
+phlo, not 1,905,756. The quote of 1,842,519 is therefore **43,237
+low, 2.29%**, not 63,237 and 3.3%. The cause named (plan reads
+above the fitted slope) stands.
+
+## Added 2026-12-28: `one_pass.rho` (`9b1bf16`), read before the native run
+
+- **The joined peek** is the same `cell & PEEK_PARTS` peek as
+  `snapshot`: one observation, nothing taken, every part always
+  present.
+- **Collection past the first gap.** `planParts` walks all keys in
+  order with one accumulator. The first gap or witness fixes the
+  advice (`["Gap", key]` or `["Decided"]`) and the walk goes on, so
+  later entries are still validated and returned in the book; an
+  unreadable later entry returns `[]` and the read is Ignored. One
+  walk does what `gather` followed by `lesson` did in two.
+- **One thing only the node can answer.** The match arms use the
+  type name `String` as a pattern (`[String, ["Agreed"]]`). No
+  contract I have run on this node used a type name as a pattern,
+  and today's `toString` and `%` results are the reason not to
+  assume. The two OnePass schedules are on the test shard now; if
+  those arms do not match there, the plans would come back Ignored
+  and the run will show it at the first plan.
