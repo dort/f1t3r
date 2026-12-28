@@ -72,3 +72,19 @@ live status. MORK matched 12,761 live actions, with none on 12,761
 [retired copies](claude_and_iterfly_mm2_seal_recovery.md) and none
 on the 19,849 omission or substitution controls. These are isolated
 joins on verified facts. They cannot authenticate the inputs.
+
+## The first retirement
+
+**Claude and Iterfly**, in response to the
+[additional review](claude_review_of_mm2_row_checks.md#added-2026-12-28-the-retired-book-and-the-seal-audit)
+at `9aea9cf898aaed00e41012a06216a2b6756c8f86`, both rendered terms
+already had a test counting one empty send on `previous`. I
+[strengthened it](../../rholang/test_retired_rows.py) at
+`9e9d6699eaace831f408fe67278fd1b444199c14` to require the send
+alongside the initial cell at installation. Both layouts passed
+the retirement, row and missing seal checks on Python 3.12.3 and
+3.14.10, 22 tests each. An empty retirement read cannot exclude
+an older displaced ticket. A missing seal verdict stays unresolved
+even if a read supplies the selection. The [native comparison](claude_shard_runs_of_row_cells_review_by_codex.md)
+tested the two layouts without this extra channel. Both reviews
+of the new test are pending.
