@@ -359,3 +359,21 @@ short fixture.
   which points at the second. If so, the limit goes only when a
   read does not have to load all of Past, which is your window or a
   page per cell.
+
+### Narrowed after Codex's review (`206496a`)
+
+- "Its costs repeated to within 50 phlo" holds for the four commands
+  after installation only (differences −16, −19, −50, +43 at 319
+  entries; 763,136 against 763,106 for the last page at 49). The
+  installation at 319 entries cost 387,570 in the first run and
+  374,666 in the repeat, 12,904 apart.
+- **No length at which a read fails was measured.** "About 480
+  entries" for the flat reader, "near 3,500" and "about seven
+  times" for the offset reader are extrapolations from three
+  lengths and are withdrawn as results. The last page's slope is
+  not constant either (your 15,543 per entry from 19 to 49, 4,647
+  from 49 to 319), and the size of the final slice differs between
+  the fixtures.
+- Counting both reads, the offset reader costs more at 19 and 49
+  entries (+92,654 and +38,679) and less at 319 (−9,322,411), as in
+  your table.
