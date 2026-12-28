@@ -2,17 +2,19 @@
 import json
 from pathlib import Path
 
-from . import gslt, learn, ordered_rows
+from . import gslt, learn, ordered_rows, row_teaching
 from .deferred_batch import contract
 from .probe import require
+from .protocol import check_receipt
 
 SCENARIOS = ("RowShared", "RowCells")
 STRATEGIES = ("FirstGap", "BothWaiting")
 ORDER = list(ordered_rows.TABLE)
 
 
-def scope(run):
-    return [*ordered_rows.scope(run)[:4], "FirstMismatch.v1", list(ORDER)]
+def scope(run, *, training=None):
+    rule = "FirstMismatch.v1" if training is None else row_teaching.policy(training)
+    return [*ordered_rows.scope(run)[:4], rule, list(ORDER)]
 
 
 def _route(run, signal, call):
@@ -27,7 +29,8 @@ def _route(run, signal, call):
 '''
 
 
-def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False, forecast=False, bounds=False):
+def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False, forecast=False, bounds=False,
+            training=None):
     require(scenario in SCENARIOS and ORDER == list("abcdefgh"), "unexpected row layout")
     if strategy is not None:
         require(strategy in STRATEGIES and scenario == "RowCells" and not retain, "unexpected strategy copy")
@@ -49,7 +52,14 @@ def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False, 
         routes.append(f'["runner", "{key}"] => checkOne!(ref, {json.dumps(row)}, identity, *{slot}, *out)')
 
     body = contract("learn.rho", "derive") + contract("learn.rho", "checkRows")
-    body += "".join(contract("ordered_rows.rho", name) for name in ("openDraft", "evaluateRow", "lesson"))
+    body += "".join(contract("ordered_rows.rho", name) for name in ("openDraft", "evaluateRow"))
+    if training is None:
+        body += contract("ordered_rows.rho", "lesson")
+        inputs = "ROW_ORDER, book, identity"
+    else:
+        require(not shared and not retain and not split_c and strategy is None, "use a separate teaching copy")
+        body += Path(__file__).with_name("row_teaching.rho").read_text()
+        inputs = 'scope.nth(4).nth(2), book, identity, 0, ["Covered", identity]'
     if shared:
         body += '  contract gather(@keys, @parts, @book, out) = { out!(parts.nth(0)) } |\n'
     else:
@@ -86,7 +96,8 @@ def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False, 
     for token, value in {
         "SNAPSHOT_KIND": reader, "SNAPSHOT_REPLY": reply,
         "RETIRE_ROWS": retire,
-        "ROW_SCOPE": json.dumps(scope(run)), "ROW_ORDER": json.dumps(ORDER),
+        "LESSON_INPUTS": inputs, "ROW_SCOPE": json.dumps(scope(run, training=training)),
+        "ROW_ORDER": json.dumps(ORDER),
         "ROW_ROUTES": "\n      ".join(routes), "BOOK_PARTS": "[" + ", ".join(parts) + "]",
         "PEEK_PARTS": " & ".join(f"_, @{p} <<- {s}" for s, p in pairs),
         "TAKE_PARTS": "; ".join(f"_, @{p} <- {s}" for s, p in pairs),
@@ -150,12 +161,14 @@ def prepare_check(state, role, signal, deploy, *, run):
     return finish
 
 
-def transition(state, role, signal, deploy, *, run):
+def transition(state, role, signal, deploy, *, run, training=None):
     """Logical view for both layouts. A row writer and a seal writer are distinct."""
+    if state:
+        check_receipt({"scope": state[1]}, {"scope": scope(run, training=training)})
     kind, after, details = "Ignored", state, []
     match role, signal, state:
         case "agent", ["Begin", "genesis", "Open", program], [] if learn.legal(program, "Open"):
-            kind, after = "Begun", [deploy, scope(run), program, {}, []]
+            kind, after = "Begun", [deploy, scope(run, training=training), program, {}, []]
         case "runner", ["CheckRow", _, _], _:
             finish = prepare_check(state, role, signal, deploy, run=run)
             if finish:
@@ -163,7 +176,8 @@ def transition(state, role, signal, deploy, *, run):
         case "runner", ["RowSnapshot"], _:
             kind, details = "RowSnapshot", [deploy, state]
         case "runner", ["SealRows", ref], [ticket, binding, program, book, []] if ref == ticket:
-            action = ordered_rows.lesson(book, deploy)
+            order = ORDER if training is None else row_teaching.priority(binding[-2])
+            action = ordered_rows.lesson(book, deploy, order=order)
             if action[0] == "Resume":
                 kind, details = "Gap", [ticket, action[1]]
             else:

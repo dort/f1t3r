@@ -1,6 +1,6 @@
 """Bounded search reference and synthetic receipts. No Rholang runtime or shard."""
 from copy import deepcopy
-from itertools import combinations, product
+from itertools import product
 import json
 import os
 from pathlib import Path
@@ -9,19 +9,9 @@ import unittest
 
 from . import activation_race as race, activation_replay, evidence, gslt, learn, learn_probe, mm2
 from . import recover, search, trial_collection
+from .search import candidates
 from .test_activation_race import RUN, URI
 from .test_trial_collection import TrialFixture
-
-
-def candidates(goal, *, pruned=False):
-    fields = search.FIELDS + ([["Open", "Yes"]] if goal == "Attention" else [])
-    options = search.field_options(goal) if pruned else {"required": fields, "either": fields}
-    for test in options["required"]:
-        yield [[goal, [test]]]
-    for left, right in combinations(options["required"], 2):
-        yield [[goal, [left, right]]]
-    for left, right in combinations(options["either"], 2):
-        yield [[goal, [left]], [goal, [right]]]
 
 
 def draft_work(base, goal, witnesses, *, pruned=False):

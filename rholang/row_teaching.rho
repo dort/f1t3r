@@ -1,0 +1,24 @@
+  // Only the isolated MostEliminated.v1 copy supplies these scores.
+  // The highest scoring row without agreement decides whether we
+  // need more evidence or can teach. Scan in table order, retaining
+  // the first tie. Even a zero-score gap blocks full coverage.
+  contract lesson(@remaining, @book, @writer, @best, @choice, out) = {
+    match remaining {
+      [] => out!(choice)
+      [[key, score] ...tail] => {
+        if (best < (score + 1)) {
+          if (book.contains(key)) {
+            match book.get(key) {
+              [_, ["Agreed"]] => lesson!(tail, book, writer, best, choice, *out)
+              [_, ["Witness", _, _, _, _, _]] => {
+                lesson!(tail, book, writer, score + 1, ["Teach", key, writer], *out)
+              }
+              _ => out!(["Resume", key])
+            }
+          } else {
+            lesson!(tail, book, writer, score + 1, ["Resume", key], *out)
+          }
+        } else { lesson!(tail, book, writer, best, choice, *out) }
+      }
+    }
+  } |

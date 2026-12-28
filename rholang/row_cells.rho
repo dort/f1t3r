@@ -82,7 +82,7 @@
           new merged, verdict in {
             gather!(ROW_ORDER, parts, {}, *merged) |
             for (@book <- merged) {
-              lesson!(ROW_ORDER, book, identity, *verdict) |
+              lesson!(LESSON_INPUTS, *verdict) |
               for (@action <- verdict) {
                 match action {
                   ["Resume", key] => out!("Gap", progress, [ticket, key])

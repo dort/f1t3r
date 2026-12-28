@@ -41,8 +41,8 @@ def verdict(program, key):
     return ["Agreed"] if want == got else ["Witness", key, status, due, want, got]
 
 
-def lesson(book, writer):
-    for key in TABLE:
+def lesson(book, writer, *, order=TABLE):
+    for key in order:
         if key not in book:
             return ["Resume", key]
         if book[key][1][0] == "Witness":

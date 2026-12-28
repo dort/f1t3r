@@ -1,4 +1,5 @@
 """Check two lessons drafted by the Rholang controller. No signing or external dispatch."""
+from itertools import combinations
 import json
 from pathlib import Path
 
@@ -19,6 +20,18 @@ def field_options(goal):
     required = [test for test in FIELDS if test in (["Status", status], ["Due", due])]
     parent = [["Open", "Yes"]] if goal == "Attention" else []
     return {"required": required + parent, "either": FIELDS + parent}
+
+
+def candidates(goal, *, pruned=False):
+    """Enumerate the installed search order for the bounded one- and two-test fragment."""
+    fields = FIELDS + ([["Open", "Yes"]] if goal == "Attention" else [])
+    options = field_options(goal) if pruned else {"required": fields, "either": fields}
+    for test in options["required"]:
+        yield [[goal, [test]]]
+    for left, right in combinations(options["required"], 2):
+        yield [[goal, [left, right]]]
+    for left, right in combinations(options["either"], 2):
+        yield [[goal, [left]], [goal, [right]]]
 
 
 def contracts(run, *, pruned=False):
