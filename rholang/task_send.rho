@@ -1,0 +1,56 @@
+  // One synthetic destination. Only an explicit agent request enters
+  // this path. The model cannot choose the route or supply the IDs.
+  contract govern(@actor, @signal, @identity, @facts, @store, @job, out) = {
+    match job {
+      ["Request", input] => {
+        match [actor, signal] {
+          ["agent", ["Step"]] =>
+            taskStep!(actor, signal, identity, facts, store, ["Question", input, identity], *out)
+          _ => decline!(facts, store, job, *out)
+        }
+      }
+      ["Question", input, ask] => {
+        match [actor, signal] {
+          ["helper", ["Answer", number, ["Wants", "open_tasks"]]] => {
+            // Use the ordinary checked question, Act and local Note.
+            // Only the accepted value enters the offer, never the shadow.
+            new result in {
+              taskStep!(actor, signal, identity, facts, store, [], *result) |
+              for (@kind, @nextFacts, @chosen, @waiting, @effect, @details <- result) {
+                match [kind, effect, details] {
+                  ["Note", ["Quiet"], [base, ["Ids", ids], _]] => {
+                    out!("Note", nextFacts, store, ["Offered",
+                         ["send.0", "fixture", input, ask, number, base, identity, ["Ids", ids]]],
+                         effect, details)
+                  }
+                  _ => decline!(facts, store, job, *out)
+                }
+              }
+            }
+          }
+          _ => decline!(facts, store, job, *out)
+        }
+      }
+      ["Offered", offer] => {
+        if (actor == "helper" and signal == ["Start", offer]) {
+          out!("Started", facts, store, ["Started", offer, identity], ["Quiet"], [identity])
+        } else { decline!(facts, store, job, *out) }
+      }
+      ["Started", offer, winner] => {
+        if (actor == "owner" and signal == ["Unknown", offer, winner]) {
+          out!("Held", facts, store, ["Held", offer, winner, identity], ["Quiet"], [winner, identity])
+        } else { decline!(facts, store, job, *out) }
+      }
+      ["Held", _, _, _] => decline!(facts, store, job, *out)
+      _ => {
+        match [actor, signal, facts.nth(1)] {
+          ["agent", ["Event", n, writer, "query-send"], ["Turn", ["Rest"]]] => {
+            if (job == [] and n == facts.nth(2).nth(1) and writer == store.nth(1) and store.nth(2) != []) {
+              hear!(facts, store, ["Request", identity], "query-send", *out)
+            } else { decline!(facts, store, job, *out) }
+          }
+          _ => taskStep!(actor, signal, identity, facts, store, job, *out)
+        }
+      }
+    }
+  } |

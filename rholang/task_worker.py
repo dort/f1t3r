@@ -3,6 +3,27 @@ import json
 import sys
 
 
+def delivery(job, facts, store, read):
+    phase, offer, *writers = job
+    slot, route, event, question, number, base, note, value = offer
+    _, turn, counter, (_, history), pending = facts
+    _, entry, previous = history
+    if ((slot, route) != ("send.0", "fixture") or not store[2] or store[1] != base
+            or turn != ["Turn", ["Think"]] or pending != ["Ready"] or counter != ["At", ["Next", number]]
+            or history[0] != "Add" or entry != ["Did", "open_tasks", value]
+            or previous[:2] != ["Add", ["User", "query-send"]]
+            or len(value) != 2 or value[0] != "Ids" or not isinstance(value[1], list)):
+        raise ValueError("delivery does not match the current Note")
+    identities = [event, question, base, note, *writers, read]
+    if (len(writers) != {"Offered": 0, "Started": 1, "Held": 2}[phase]
+            or not all(isinstance(i, str) and i for i in identities)
+            or len(set(identities)) != len(identities)):
+        raise ValueError("missing or repeated delivery writer")
+    if phase == "Offered":
+        return ["Start", offer]
+    return ["AwaitOutcome", offer, *writers]
+
+
 def inspect(receipt, run, read):
     if (receipt["kind"] != "Observed" or receipt["run"] != run or receipt["details"] != [read]
             or receipt["effect"] != ["Quiet"]):
@@ -10,6 +31,8 @@ def inspect(receipt, run, read):
     facts, store, job = receipt["state"]
     _, turn, (_, counter), (_, history), pending = facts
     revision, base, current, fallback, rows = store
+    if job and job[0] in ("Offered", "Started", "Held"):
+        return delivery(job, facts, store, read)
     if pending[0] == "Tool":
         if pending[2] != "propose" or len(job) != 4 or job[0] != "Testing":
             raise ValueError("no matching draft")

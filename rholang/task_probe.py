@@ -21,7 +21,7 @@ def isolated(module, **payload):
         return json.loads(result.stdout)
 
 
-def exercise(submit, choice, *, run, replay):
+def exercise(submit, choice, *, run, replay, hold_send=False):
     require(choice in ("Keep", "Augment", "Replace"), "choose the second decision")
     decisions, queries = [], []
 
@@ -90,25 +90,54 @@ def exercise(submit, choice, *, run, replay):
         decisions.append(decision)
         return writer
 
-    def query(expected, shadow=None):
-        n, context = start("query")
+    def query(expected, shadow=None, *, send=False):
+        n, context = start("query-send" if send else "query")
         revision, base, current, _, _ = context[1]
         require(current[-1][:3] == ["open_tasks", "NoArgs", "Ids"], "schema missing from Ask")
         put("owner", ["Rollback", base], "Ignored")
-        note, _ = answer(n, ["Wants", "open_tasks"], "Note")
+        note, writer = answer(n, ["Wants", "open_tasks"], "Note")
         answer(n, ["Wants", "open_tasks"], "Ignored")
         value = ["Ids", expected]
         require(note["details"] == [base, value, ["Ids", shadow] if shadow else []], "wrong result")
+        queries.append([revision, expected])
+        if send:
+            tag, event, question = context[2]
+            require(tag == "Question", "unbound delivery question")
+            return ["send.0", "fixture", event, question, n, base, writer, value]
         again, prompt = ask()
         require(prompt[3][1] == ["Did", "open_tasks", value], "result missing from prompt")
         answer(again, ["Rests"], "Pause")
-        queries.append([revision, expected])
+
+    def interrupt(offer):
+        # Each read goes to a new worker. The first stops before submitting.
+        stale = inspect("Start")
+        start = inspect("Start")
+        require(start == stale == ["Start", offer], "different replacement offer")
+        put("runner", start, "Ignored")
+        put("owner", ["Rollback", offer[5]], "Ignored")
+        _, winner = put("helper", start, "Started")
+        # Withhold the winning receipt. Nobody has evidence of an outcome.
+        put("helper", stale, "Ignored")
+        require(inspect("AwaitOutcome") == ["AwaitOutcome", offer, winner], "Start lost")
+        put("owner", ["Unknown", offer, offer[6]], "Ignored")
+        _, hold = put("owner", ["Unknown", offer, winner], "Held")
+        put("owner", ["Rollback", offer[5]], "Ignored")
+        put("helper", start, "Ignored")
+        put("helper", ["Finish", offer, winner, "SUCCESS"], "Ignored")
+        put("agent", ["Step"], "Ignored")
+        for _ in range(2):
+            final = inspect("AwaitOutcome")
+            require(final == ["AwaitOutcome", offer, winner, hold], "hold lost")
+        return final
 
     put("owner", None, "Installed")
     first = lesson(True, "Extend")
     query(["A"])
     second = lesson(False, choice)
-    query(["A", "C"] if choice == "Replace" else ["A"], ["A", "C"] if choice == "Augment" else None)
+    offer = query(["A", "C"] if choice == "Replace" else ["A"],
+                  ["A", "C"] if choice == "Augment" else None, send=hold_send)
+    if hold_send:
+        return dict(choice=choice, decisions=decisions, queries=queries, final=interrupt(offer))
     if choice != "Keep":
         put("agent", ["AddD", second], "Added")
         put("owner", ["Rollback", first], "Ignored")
@@ -126,12 +155,15 @@ def main():
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--choice", choices=("Keep", "Augment", "Replace"))
     action.add_argument("--verify", action="store_true")
+    parser.add_argument("--hold-send", action="store_true",
+                        help="stop the second query with a synthetic Start and no outcome")
     args = parser.parse_args()
+    protocol = "task-send" if args.hold_send else "tasks"
     if args.verify:
-        require(helpers.read(args.directory / "trace.jsonl")[0]["protocol"] == "tasks", "wrong protocol")
+        require(helpers.read(args.directory / "trace.jsonl")[0]["protocol"] == protocol, "wrong protocol")
         result = gslt_probe.verify(args.directory)
     else:
-        result = gslt_probe.drive(args.directory, args.choice, protocol="tasks")
+        result = gslt_probe.drive(args.directory, args.choice, protocol=protocol)
     print(json.dumps(result, indent=2))
 
 

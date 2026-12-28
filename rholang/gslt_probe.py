@@ -68,7 +68,7 @@ def exercise(submit, choice):
 
 
 def execute(directory, header, submit=None, saved=None, *, check_program=None):
-    require(header["protocol"] in ("gslt", "learn", "recover", "parent", "compare", "evidence", "tasks")
+    require(header["protocol"] in ("gslt", "learn", "recover", "parent", "compare", "evidence", "tasks", "task-send")
             and header["choice"] in CHOICES, "wrong protocol")
     kernel, scenario, reference_keys = gslt, exercise, LOCAL_KEYS
     state = [gslt.initial(), [], []]
@@ -85,8 +85,12 @@ def execute(directory, header, submit=None, saved=None, *, check_program=None):
         require(header["mode"] == "reference", "four-role experiment is local only")
         reference_keys = kernel.KEYS
         options.update(run=header["run"], replay=saved is not None)
-    elif header["protocol"] == "tasks":
-        from . import task_tool as kernel
+    elif header["protocol"] in ("tasks", "task-send"):
+        if header["protocol"] == "task-send":
+            from . import task_send as kernel
+            options["hold_send"] = True
+        else:
+            from . import task_tool as kernel
         from .evidence import KEYS as reference_keys
         from .task_probe import exercise as scenario
         require(header["mode"] == "reference", "task tool experiment is local only")
@@ -157,7 +161,7 @@ def verify(directory):
 
 def drive(directory, choice, checkout=None, shard=False, *, protocol="gslt", check_program=None):
     keys = LOCAL_KEYS
-    if protocol in ("evidence", "tasks"):
+    if protocol in ("evidence", "tasks", "task-send"):
         from . import evidence
         require(not shard, "four-role experiment is local only")
         keys = evidence.KEYS

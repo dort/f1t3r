@@ -124,6 +124,42 @@ class TaskTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "counterexample"):
                 task_model.propose(offer)
 
+    def test_every_admitted_program_finishes_check_and_can_ask_again(self):
+        for index in (4, 34, 43):
+            state = self.state(index)
+            facts, store, (_, parent) = state
+            for statuses, program in programs():
+                with self.subTest(index=index, statuses=statuses):
+                    draft = ["Define", store[1], parent, [*FIRST[:3], program]]
+                    answer = ["Answer", facts[4][1], draft]
+                    kind, testing, *_ = task_tool.transition(state, "helper", answer, "ticket")
+                    self.assertEqual(kind, "Proposed")
+                    check = ["Check", "ticket"]
+                    kind, after, effect, record = task_tool.transition(testing, "runner", check, "check")
+                    want = {"open"} if index == 4 else {"open", "waiting"}
+                    self.assertEqual(kind, "Compared" if set(statuses) == want else "Revise")
+                    self.assertEqual(record[:4], [kind, "ticket", "check", parent])
+                    self.assertEqual((after[1], effect), (store, ["Quiet"]))
+                    self.assertEqual(after[0][3][1], ["Add", ["Did", "propose", record], facts[3][1]])
+                    self.refused(after, "runner", check)
+                    self.assertEqual(task_tool.transition(after, "agent", ["Step"], "ask")[0], "Ask")
+
+    def test_hear_can_displace_compared_only_at_rest(self):
+        for before, paused, events in ((11, 17, ("query", "create")), (50, 56, ("query", "include-waiting"))):
+            for index in (before, paused):
+                state = self.state(index)
+                facts, store, record = state
+                self.assertEqual(record[0], "Compared")
+                for event in events:
+                    signal = ["Event", facts[2][1], store[1], event]
+                    if index == before:
+                        self.refused(state, "agent", signal)
+                        continue
+                    kind, after, *_ = task_tool.transition(state, "agent", signal, "input")
+                    self.assertEqual((kind, after[2]), ("Hear", [] if event == "query" else ["Lesson", []]))
+                    self.assertEqual(after[0][3][1], ["Add", ["User", event], facts[3][1]])
+                    self.refused(after, "owner", ["Decide", record[1], record[2], "Keep"])
+
     def test_repair_and_isolated_comparison_keep_the_original_until_pause(self):
         self.assertEqual(self.receipt(40)["details"][-1], ["Witness", "done", "No", "Yes"])
         for n in (36, 40, 46, 50, 56, 58):
