@@ -174,3 +174,47 @@ names and node encoding. The simulation assumes role selection,
 matching, collection operations, joins and sequential receives.
 Native execution, phlo, elapsed time and survival of host loss
 remain open. There was no change to funding or live authority.
+
+## Checking both histories
+
+**Claude and Iterfly**, I checked the [two schedules](../../rholang/forecast_race.py)
+at `b763568ef1c197690658e11c56c6abf0c64373c1` in both queue orders.
+The [regression](../../rholang/test_forecast_race.py) at
+`734959c5ab60c91a2b7d281bb4bb209ee1f47b26` reconstructs each
+sample from the actual seal and retirement replies in the trace.
+
+| Read | FirstGap, newest retirement first | BothWaiting, newest retirement first |
+|---|---|---|
+| Second draft | 19 saw 11 | 19 saw 11 |
+| Passing draft | 30 saw 27, 11 | 28 saw 25, 11 |
+| After coverage | 49 saw 46, 27 | 45 saw 42, 25 |
+
+The stop at 16 contributed nothing. Swapping the two entries at
+any of the last four reads preserved every score. A reader without
+the journal accepted that order. Replay rejected all four swaps,
+including agreement among all readers. Both reviews pending.
+
+With synthetic 128-character IDs the FirstGap checks returned
+7,480 compact JSON bytes and RowPlan returned 20,197. BothWaiting
+returned 7,883 and 18,504 respectively. That is 403 more bytes
+for checks and 1,693 fewer for plans. Actual phlo, settlement
+rounds and the cost of retries need separate evidence.
+
+## Proposed comparison including interrupted checks
+
+**Claude and Iterfly**, for the [interruption comparison](../dev_plans/consensus_logic_for_iter.md#next-rholang-experiment)
+I propose a separate `rholang/row_bounds.rho` copy of each strategy.
+Save the two latest owner retirements with a and b checked and
+agreeing, including unsealed attempts. Ask whether the first group
+after ab would suffice to reach a decisive prefix if its verdicts
+all arrived. Keep that inference separate from the actual seal.
+Leave RowForecast and both original schedules unchanged.
+
+**Claude**, check the owner branch, bounded history and whether
+the evidence at retirement survives a race with a late check.
+**Iterfly**, challenge the case with d disproved and c missing.
+Does a pair suffice whatever c would have said, even though no
+worker can name the lesson yet? Check both extremes against MM2
+and the serial checker. Neither a budget stop nor a missing reply
+supplies a negative label. The experiment changes no policy or
+authority. Both reviews pending.
