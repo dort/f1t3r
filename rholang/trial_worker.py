@@ -148,15 +148,30 @@ def next_trial(receipt, read, run, expected_ticket=None, funded=False, suggested
 
 def spend_trace(receipt, read, run, command, deploy, *, tracked=False):
     """Locate a known submission in a later verified Trials read, even without its verdict."""
-    tag, ticket, mode, base = command
-    if (tag != 'Trial' or mode not in ('Keep', 'Augment', 'Replace') or
-            not deploy or deploy in (read, base, ticket)):
+    match command:
+        case ['Samples', ticket, base] if tracked:
+            mode = 'Samples'
+        case ['Trial', ticket, mode, base] if mode in ('Keep', 'Augment', 'Replace'):
+            pass
+        case _:
+            raise ValueError('unrelated trial submission')
+    if (not all(isinstance(i, str) and i for i in (ticket, base, deploy))
+            or deploy in (read, base, ticket)):
         raise ValueError('unrelated trial submission')
-    action = next_trial(receipt, read, run, ticket, funded=True, tracked=tracked)
+    action = next_trial(receipt, read, run, ticket, funded=True, tracked=tracked, grouped=mode == 'Samples')
     if action[0] == 'Unverified':
         raise ValueError('unverified trial slots')
     if action[0] not in ('Changed', 'Idle'):
         _, slots, allowance = receipt['details'][1]
+        if mode == 'Samples':
+            # Only a matching debit attributes these three slots to this submission.
+            # next_trial has checked that either all three name the spender or none exist.
+            debit = allowance[3].get('Samples')
+            if debit is None or debit[1] != deploy:
+                return 'Unknown'
+            if debit[0] != base:
+                raise ValueError('sample spent another grant')
+            return 'Recorded' if slots else 'Admitted'
         for name, slot in slots.items():
             if slot[0] == deploy:
                 if name != mode:

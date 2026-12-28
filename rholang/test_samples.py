@@ -270,6 +270,42 @@ class SamplesTests(unittest.TestCase):
             self.assertEqual(f.command(role, job, str(i))["kind"], "Ignored")
             self.assertEqual(f.record(), spent)
 
+    def test_lost_samples_verdict_needs_the_grant_and_the_actual_writer(self):
+        f = self.branch()
+        command = self.action(receipt(self.trace, 112))
+        attempt = row(self.trace, 114)["deploy"]
+
+        def trace(read, deploy=attempt, submitted=command):
+            return trial_worker.spend_trace(read, read["details"][0], RUN, submitted, deploy, tracked=True)
+
+        # Unchanged after rollback and still waiting for admission look alike.
+        before = f.command("runner", ["Trials"], "before")
+        self.assertEqual(self.action(before), command)
+        self.assertEqual(trace(before), "Unknown")
+        self.assertTrue(f.admit_samples("runner", command, attempt))
+        spent = f.command("runner", ["Trials"], "spent")
+        self.assertEqual(trace(spent), "Admitted")
+        self.assertEqual(trace(spent, "competitor"), "Unknown")
+        self.assertIsNotNone(f.complete(f.record()))
+        after = f.command("runner", ["Trials"], "after")
+        self.assertEqual(trace(after), "Recorded")
+        self.assertEqual(trace(after, "competitor"), "Unknown")
+        self.assertEqual(trace(after, submitted=["Samples", "older", command[2]]), "Unknown")
+        with self.assertRaises(ValueError):
+            trial_worker.spend_trace(after, "after", RUN, command, attempt)
+        with self.assertRaisesRegex(ValueError, "grant"):
+            trace(after, submitted=["Samples", f.epoch, "other"])
+        with self.assertRaises(ValueError):
+            trace(after, submitted=command[:2])
+        with self.assertRaises(ValueError):
+            trace(after, submitted=["Trial", f.epoch, "Keep", command[2]])
+        partial = deepcopy(after)
+        del partial["details"][1][1]["Keep"]
+        with self.assertRaisesRegex(ValueError, "partial"):
+            trace(partial)
+        f.command("agent", ["Event", "turn"], "heard")
+        self.assertEqual(trace(f.command("runner", ["Trials"], "closed")), "Unknown")
+
     def test_hear_before_during_and_after_the_three_copies_closes_the_review(self):
         for cut in ("reserved", "spent", "complete", "approved"):
             f = self.branch()
@@ -307,6 +343,10 @@ class SamplesTests(unittest.TestCase):
         self.assertEqual(f.command("runner", old, "late")["kind"], "Ignored")
         command = self.action(f.command("runner", ["Trials"], "new"))
         self.assertEqual(f.command("runner", command, "fresh")["kind"], "Complete")
+        later = f.command("runner", ["Trials"], "later")
+        first = row(self.trace, 114)["deploy"]
+        self.assertEqual(trial_worker.spend_trace(later, "later", RUN, old, first, tracked=True), "Unknown")
+        self.assertEqual(trial_worker.spend_trace(later, "later", RUN, command, "fresh", tracked=True), "Recorded")
         before = ["Report", f.snapshot, receipt(self.trace, 119)["state"][2][3], ticket]
         self.assertEqual(f.command("runner", before, "stale")["kind"], "Ignored")
         self.assertEqual(f.command("runner", [*before[:3], "reset"], "report")["kind"], "Compared")

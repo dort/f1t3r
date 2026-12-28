@@ -704,6 +704,22 @@ the installed scripts. The original Report, owner decision and
 activation gates still apply. Hear can still cancel the review. A
 Stale reset retains the fixed histories and requires new funding.
 
+### If the Samples receipt is missing
+
+Given a known `["Samples", ticket, grant]` submission and its deploy
+ID, call [`spend_trace`](trial_worker.py) with a later verified Trials
+read and `tracked=True`. A matching ticket and debit `[grant, deploy]`
+give Admitted with zero slots or Recorded with all three slots under
+that writer. A different grant for the same writer or a partial write
+fails validation. A competing writer, a cleared book or the original
+unspent reservation gives Unknown for this submission.
+
+The reservation can look identical before admission and after a
+whole deploy rolls back. A fresh worker can reconstruct the same
+command in either case. That observation alone cannot establish
+exhaustion or justify resubmission. The adapter still stops on a
+missing verdict.
+
 ### The next question arrives after ten commands
 
 In the [offline test](test_samples.py) both schedules start from
