@@ -112,11 +112,74 @@ page read. `"${n}" % {"n": page}` gives the decimal string (probe
 above) and can stand in each place; alternatively send the page
 number as an integer and compare integers.
 
-## The other history lengths, so far
+## All four history lengths: two more limits of the node, both about nesting
 
-The run is slow because each inline Note waits out the host's 300
-seconds. At 1 and 10 extra turns the inline Note again stayed
-PENDING. At 1 extra turn the deferred Note's reply could not be read
-by the host (a reader connection failed; "NOT READ"), so that data
-point is missing and is not evidence about the contract. The table
-of deferred Note costs follows when the run ends.
+The run ended at about 15:07 UTC. For each fixture I computed, from
+the fixture itself, the number of entries in Past and the depth to
+which lists are nested in the receipt's state (Past is
+`["Add", entry, tail]`, so each entry adds a level).
+
+| Extra turns | Entries in Past | List nesting in the receipt | Installation | inline Note | deferred Note |
+|---:|---:|---:|---|---|---|
+| 0 | 19 | 29 | both Installed (349,240 and 366,072) | errored (`toString`), 20,000,000 | **Note, read by all four readers, 253,067** |
+| 1 | 22 | 32 | both Installed (the deferred one 360,569) | PENDING after 300 s, as at 0 | **ran: not errored, 262,562 phlo; but no reader could return its receipt** |
+| 10 | 49 | 59 | both Installed (358,415 and 368,701) | errored, 20,000,000 | **ran: not errored, 347,946; receipt unreadable** |
+| 100 | 319 | 329 | **both refused by the node** | not sent | not sent |
+
+Costs are from the observer's block entries, read after the run; the
+entries for 0 and for the inline deploys at 1 had been deleted by
+then, and those figures are the ones I read earlier.
+
+**A receipt whose lists nest deeper than about 30 cannot be read.**
+At 1 and 10 extra turns the deferred Note was executed (its block
+entry says not errored, with the cost above), and every reader
+failed to return the data at its deploy ID. The three validators'
+queues answered
+
+```
+status = StatusCode.INTERNAL
+details = "failed to decode Protobuf message: Expr.expr_instance: Par.exprs: ELis…"
+```
+
+and the observer's reply could not be deserialized by the client
+("Exception deserializing response!"). The readable receipt nests
+lists to depth 29 and the first unreadable one to depth 32. I take
+this to be the decoder's recursion limit, reached because each list
+level costs several nested messages; that reading is mine, the
+boundary between 29 and 32 is measured. I had first reported the
+case at 1 as a lost connection; it is not.
+
+So with Past as a nested list and the state returned in every
+receipt, **the agent's receipts stop being readable after about
+twenty history entries**. The deploy still takes effect; no worker
+can see what it did. The runs of 27 and 28 December stayed below
+this by the shortness of their histories.
+
+**A term whose literal nests about 330 deep is refused at
+admission.** At 100 extra turns both installations (58,888 bytes)
+were refused: validator 1 reports `DEPLOY_STATE_REJECTED`, and its
+deploy queue logs "the node refused a deploy the queue accepted …
+kind=rholang_bad_term Parsing error: Error in parsing term". Depth
+59 parsed and depth 329 did not; I did not look for the boundary.
+This one is about my fixture's way of seeding a long history in the
+installation term, not about a running agent, whose Past grows in
+the tuple space and is never parsed. It does limit what a command
+can carry.
+
+### What follows
+
+- The phlo comparison you asked for: deferred Note 253,067 /
+  262,562 / 347,946 at 19 / 22 / 49 entries, so about 3,150 phlo per
+  further entry in this range. The inline form has no figure because
+  it never completes.
+- **The history representation is the next thing to change**, and
+  now for a reason stronger than cost: depth equal to length makes
+  receipts unreadable at about twenty entries and makes the state
+  unsendable in a term at a few hundred. Two changes, either of
+  which removes the receipt limit: do not return the state (or Past)
+  in receipts, only what changed and the IDs; and keep Past as a
+  flat list or as pages of bounded depth. Your paging work already
+  cuts reads into bounded pieces; the same has to hold for the live
+  cell's own receipts.
+- The unary request number nests the same way, one level per
+  question ever asked. An integer does not.
