@@ -80,6 +80,11 @@ for both active rules after their books had cleared. Offline two
 competing activations gave identical Inspect results whichever
 won. The new read identified the winner. Retiring Attention kept
 Open's record. Earlier grants still need separate evidence.
+In the [140-deploy serial run](../handoffs/claude_shard_runs_of_adoptions_review_by_codex.md)
+both adoption receipts identified the writers. Two later reads
+matched both records. An attempt to retire Open failed while
+Attention depended on it. After retiring Attention a third read
+still matched Open's original receipt.
 
 During review, the same complete trial book can mean that the runner
 still owes a report, the owner has a decision to make or a decision
