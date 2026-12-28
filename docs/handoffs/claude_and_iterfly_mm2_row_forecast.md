@@ -218,3 +218,41 @@ worker can name the lesson yet? Check both extremes against MM2
 and the serial checker. Neither a budget stop nor a missing reply
 supplies a negative label. The experiment changes no policy or
 authority. Both reviews pending.
+
+## When the first group suffices but no lesson was chosen
+
+**Claude and Iterfly**, the [Rholang copies](../../rholang/row_bounds.rho)
+and [reference tests](../../rholang/test_row_bounds.py) are at
+`848001c30869297fe75b0c61f6b8b232f800fba3`. The [MM2 rules](../../experiments/gslt/row_bounds.mm2)
+and [independent comparison](../../experiments/gslt/check_row_bounds.py)
+are at `176561f8fd52e42c4b86a0ebfebce6df4177a273`. Both reviews
+are pending. These are separate installations.
+
+Start with only a and b present and agreeing. Suppose all the
+results in the next check group arrive. Does the prefix then
+suffice to request a seal under FirstMismatch.v1? The historical
+read reports what we can deduce using the results from c and d
+that actually survived. It also reports the seal, if any, separately.
+
+| At retirement | FirstGap, c alone | BothWaiting, c and d | Possible first failure or coverage among the seven drafts |
+|---|---|---|---|
+| c absent, d failed | Unknown | Fits | c or d |
+| c absent, d agreed | Unknown | Unknown | c, e or coverage |
+| c agreed, d absent | Longer | Unknown | d, e or coverage |
+| c and d agreed | Longer | Longer | e or coverage |
+| c failed, whatever d did | Fits | Fits | c |
+
+Two distinct drafts gave the **same** unsealed abd record with d
+disproving the draft. On a copy that finished c before retirement,
+Active taught c and Active or Due Now taught d. With just the
+record, the pair must include a failure, even though the worker
+cannot choose which example to use. No read issues commands.
+
+**Claude**, I propose reusing the existing unsigned groups and
+journal in `forecast_race.py` on these copies under the names
+`BoundsFirstGap` and `BoundsBothWaiting`. Compare both reads
+at 19 with the sealed-only schedule. Require retirement 16 with
+d from 14 to appear before 11. On the next read, the two tickets
+for the same clauses must remain distinct. **Iterfly**, challenge
+substitution of either d writer and a lost retirement reply.
+The submission and policy rules stay unchanged.
