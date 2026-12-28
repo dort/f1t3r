@@ -21,10 +21,12 @@ def isolated(module, **payload):
         return json.loads(result.stdout)
 
 
-def exercise(submit, choice, *, run, replay, hold_send=False, destination=None):
+def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, buffering=False):
     require(choice in ("Keep", "Augment", "Replace"), "choose the second decision")
+    require(not buffering or destination is not None, "buffering requires confirmation")
     hold_send = hold_send or destination is not None
     decisions, queries = [], []
+    saved = None
 
     def put(role, signal, expected):
         receipt, deploy = submit(role, signal)
@@ -37,6 +39,9 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None):
         receipt, read = put("runner", ["Inspect"], "Observed")
         payload = dict(receipt=receipt, run=run, read=read, records=records)
         action = task_worker.inspect(**payload) if replay else isolated(task_worker, **payload)
+        if saved is not None:
+            require(action[:2] == ["Buffered", saved], "lost or changed buffered question")
+            action = action[2]
         require(action[0] == kind, f"expected {kind} on restart")
         return action
 
@@ -91,8 +96,12 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None):
         decisions.append(decision)
         return writer
 
-    def query(expected, shadow=None, *, send=False):
-        n, context = start("query-send" if send else "query")
+    def query(expected, shadow=None, *, send=False, resumed=None):
+        if resumed is None:
+            n, context = start("query-send" if send else "query")
+        else:
+            n, context = ask()
+            require(context[3] == resumed, "wrong history on resumption")
         revision, base, current, _, _ = context[1]
         require(current[-1][:3] == ["open_tasks", "NoArgs", "Ids"], "schema missing from Ask")
         put("owner", ["Rollback", base], "Ignored")
@@ -110,6 +119,7 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None):
         answer(again, ["Rests"], "Pause")
 
     def interrupt(offer):
+        nonlocal saved
         # Each read goes to a new worker. The first stops before submitting.
         stale = inspect("Start")
         start = inspect("Start")
@@ -135,6 +145,17 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None):
         if destination is None:
             require(inspect("AwaitOutcome") == waiting, "hold lost")
             return waiting
+        if buffering:
+            incoming = ["Buffer", hold, "query.1"]
+            _, intake = put("agent", incoming, "Buffered")
+            saved = [hold, intake, incoming[2]]
+            require(inspect("AwaitOutcome") == waiting, "intake changed the held offer")
+            put("agent", incoming, "Ignored")
+            put("agent", ["Buffer", hold, "query.2"], "Ignored")
+            put("agent", ["Resume", saved], "Ignored")
+            put("helper", start, "Ignored")
+            put("agent", ["Step"], "Ignored")
+            require(inspect("AwaitOutcome") == waiting, "duplicate changed the hold")
         try:
             records = helpers.read(destination)
         except (OSError, ValueError) as exc:
@@ -153,9 +174,24 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None):
         for _ in range(2):
             require(inspect("Recorded") == ["Recorded", statement], "missing owner statement")
         n, context = ask()
-        require(context[3][1] == ["Did", "send.0", statement]
+        require(context[2] == [] and context[3][1] == ["Did", "send.0", statement]
                 and context[3][2][1] == ["Did", "open_tasks", offer[-1]], "wrong continuation")
+        if buffering:
+            put("agent", ["Resume", saved], "Ignored")
         answer(n, ["Rests"], "Pause")
+        if buffering:
+            resume = inspect("Resume")
+            require(resume == ["Resume", saved], "wrong question after Pause")
+            put("owner", ["Rollback", offer[5]], "Ignored")
+            put("agent", ["Resume", [hold, winner, incoming[2]]], "Ignored")
+            require(inspect("Resume") == resume, "replacement lost the saved input")
+            put("agent", resume, "Hear")
+            saved = None
+            require(inspect("Step") == ["Step"], "lost Hear on restart")
+            put("agent", resume, "Ignored")
+            put("agent", incoming, "Ignored")
+            history = ["Add", ["User", incoming[2]], ["Add", ["Rested"], context[3]]]
+            query(offer[-1][1], ["A", "C"] if choice == "Augment" else None, resumed=history)
         return statement
 
     put("owner", None, "Installed")
@@ -189,12 +225,14 @@ def main():
     action.add_argument("--choice", choices=("Keep", "Augment", "Replace"))
     action.add_argument("--verify", action="store_true")
     delivery = parser.add_mutually_exclusive_group()
-    delivery.add_argument("--hold-send", action="store_true",
+    delivery.add_argument("--hold-send", dest="protocol", action="store_const", const="task-send",
                           help="stop the second query with a synthetic Start and no outcome")
-    delivery.add_argument("--confirm-send", action="store_true",
+    delivery.add_argument("--confirm-send", dest="protocol", action="store_const", const="task-confirm",
                           help="supply one synthetic destination record and simulate owner confirmation")
+    delivery.add_argument("--buffer-input", dest="protocol", action="store_const", const="task-buffer",
+                          help="save a new question while held and resume it after confirmation and Pause")
     args = parser.parse_args()
-    protocol = "task-confirm" if args.confirm_send else "task-send" if args.hold_send else "tasks"
+    protocol = args.protocol or "tasks"
     if args.verify:
         require(helpers.read(args.directory / "trace.jsonl")[0]["protocol"] == protocol, "wrong protocol")
         result = gslt_probe.verify(args.directory)

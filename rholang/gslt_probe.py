@@ -14,7 +14,7 @@ from .revisions import Expected
 from .transport import ROOT, TestShard
 
 CHOICES = ("Keep", "Augment", "Replace", "Extend")
-TASK_PROTOCOLS = ("tasks", "task-send", "task-confirm")
+TASK_PROTOCOLS = ("tasks", "task-send", "task-confirm", "task-buffer")
 
 
 def exercise(submit, choice):
@@ -88,8 +88,12 @@ def execute(directory, header, submit=None, saved=None, *, check_program=None):
         reference_keys = kernel.KEYS
         options.update(run=header["run"], replay=saved is not None)
     elif header["protocol"] in TASK_PROTOCOLS:
-        if header["protocol"] == "task-confirm":
-            from . import task_confirm as kernel
+        if header["protocol"] in ("task-confirm", "task-buffer"):
+            if header["protocol"] == "task-buffer":
+                from . import task_buffer as kernel
+                options["buffering"] = True
+            else:
+                from . import task_confirm as kernel
             transition_options["run"] = header["run"]
             options["destination"] = directory / "destination.jsonl"
         elif header["protocol"] == "task-send":

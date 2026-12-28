@@ -1,0 +1,36 @@
+  // Keep one later question outside both Past and the current model offer.
+  // The hold identifies the intake window. The first writer owns the slot.
+  contract govern(@actor, @signal, @identity, @facts, @store, @job, out) = {
+    match job {
+      ["Held", _, _, hold] => {
+        match [actor, signal] {
+          ["agent", ["Buffer", ref, event]] => {
+            if (ref == hold and (event == "query.1" or event == "query.2")) {
+              out!("Buffered", facts, store, ["Buffered", [hold, identity, event], job],
+                   ["Quiet"], [hold, identity, event])
+            } else { decline!(facts, store, job, *out) }
+          }
+          _ => confirmStep!(actor, signal, identity, facts, store, job, *out)
+        }
+      }
+      ["Buffered", saved, pending] => {
+        match [pending, facts.nth(1), facts.nth(4)] {
+          [[], ["Turn", ["Rest"]], ["Ready"]] => {
+            // Once paused, only consumption of this slot can open a turn.
+            if (actor == "agent" and signal == ["Resume", saved]) {
+              hear!(facts, store, [], saved.nth(2), *out)
+            } else { decline!(facts, store, job, *out) }
+          }
+          _ => {
+            new result in {
+              confirmStep!(actor, signal, identity, facts, store, pending, *result) |
+              for (@kind, @after, @chosen, @waiting, @effect, @details <- result) {
+                out!(kind, after, chosen, ["Buffered", saved, waiting], effect, details)
+              }
+            }
+          }
+        }
+      }
+      _ => confirmStep!(actor, signal, identity, facts, store, job, *out)
+    }
+  } |

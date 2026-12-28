@@ -3,7 +3,7 @@ import json
 import sys
 
 
-def delivery(job, facts, store, read, *, completed=None):
+def delivery(job, facts, store, read, *, completed=None, buffered_by=None):
     phase, offer, *writers = job
     slot, route, event, question, number, base, note, value = offer
     _, turn, counter, (_, history), pending = facts
@@ -17,6 +17,8 @@ def delivery(job, facts, store, read, *, completed=None):
     identities = [event, question, base, note, *writers, read]
     if completed is not None:
         identities.append(completed)
+    if buffered_by is not None:
+        identities.append(buffered_by)
     if (len(writers) != {"Offered": 0, "Started": 1, "Held": 2}[phase]
             or not all(isinstance(i, str) and i for i in identities)
             or len(set(identities)) != len(identities)):
@@ -26,14 +28,14 @@ def delivery(job, facts, store, read, *, completed=None):
     return ["AwaitOutcome", offer, *writers]
 
 
-def recorded(history, facts, store, run, read):
+def recorded(history, facts, store, run, read, *, buffered_by=None):
     """Check the statement against the preceding local Note after a lost reply."""
     _, (_, _, statement), previous = history
     tag, (status, source, offer, winner), hold, writer = statement
     if (tag, status, source) != ("OwnerConfirmed", "Accepted", run) or not writer:
         raise ValueError("wrong confirmation")
     prior = [*facts[:3], ["Past", previous], facts[4]]
-    delivery(["Held", offer, winner, hold], prior, store, read, completed=writer)
+    delivery(["Held", offer, winner, hold], prior, store, read, completed=writer, buffered_by=buffered_by)
     return ["Recorded", statement]
 
 
@@ -42,10 +44,58 @@ def inspect(receipt, run, read, records=None):
             or receipt["effect"] != ["Quiet"]):
         raise ValueError("need the matching settled inspection")
     facts, store, job = receipt["state"]
+    if job[:1] != ["Buffered"]:
+        return next_action(facts, store, job, run, read, records)
+    _, saved, inner = job
+    hold, writer, event = saved
+    if not writer or event not in ("query.1", "query.2"):
+        raise ValueError("invalid saved question")
+    if inner:
+        if len(inner) != 4 or inner[0] != "Held" or inner[3] != hold:
+            raise ValueError("wrong hold for saved question")
+    else:
+        check_buffered_confirmation(facts, store, run, read, hold, writer)
+    action = next_action(facts, store, inner, run, read, records, buffered_by=writer)
+    if action[0] == "Idle":
+        action = ["Resume", saved]
+    return ["Buffered", saved, action]
+
+
+def check_buffered_confirmation(facts, store, run, read, hold, writer):
+    """Recover the original send even after more local queries in its turn."""
+    def previous(number):
+        if len(number) != 2 or number[0] != "Next":
+            raise ValueError("missing question number")
+        return number[1]
+
+    _, turn, (_, counter), (_, history), pending = facts
+    if turn == ["Turn", ["Rest"]]:
+        if pending != ["Ready"] or history[:2] != ["Add", ["Rested"]]:
+            raise ValueError("missing Pause")
+        history = history[2]
+        counter = previous(counter)
+    elif pending[:1] == ["Model"]:
+        if turn != ["NoTurn"] or counter != ["Next", pending[1]]:
+            raise ValueError("wrong model question")
+        counter = pending[1]
+    elif turn != ["Turn", ["Think"]] or pending != ["Ready"]:
+        raise ValueError("unexpected continuation")
+    while history[0] == "Add" and history[1][:2] == ["Did", "open_tasks"]:
+        history = history[2]
+        counter = previous(counter)
+    if history[0] != "Add" or history[1][:2] != ["Did", "send.0"]:
+        raise ValueError("missing confirmation")
+    original = ["State", ["Turn", ["Think"]], ["At", counter], ["Past", history], ["Ready"]]
+    _, statement = recorded(history, original, store, run, read, buffered_by=writer)
+    if statement[2] != hold:
+        raise ValueError("wrong confirmation for saved question")
+
+
+def next_action(facts, store, job, run, read, records, *, buffered_by=None):
     _, turn, (_, counter), (_, history), pending = facts
     revision, base, current, fallback, rows = store
     if job and job[0] in ("Offered", "Started", "Held"):
-        waiting = delivery(job, facts, store, read)
+        waiting = delivery(job, facts, store, read, buffered_by=buffered_by)
         if job[0] == "Offered" and records:
             raise ValueError("unexpected destination evidence before Start")
         if job[0] == "Held" and records == [["Accepted", run, job[1], job[2]]]:
