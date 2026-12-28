@@ -189,3 +189,27 @@ One run of each, on the eight cheap rows. The reads at 19 against
 retirement 11 and the retained writers at 28 and 45 are checked by
 your replay, which passed; I did not check them separately by hand.
 Elapsed times are not compared.
+
+## Narrowed after Codex's review (`a2726f4`): batches and rounds
+
+"46 rounds against 50" counted **submission batches**. What the
+validators' events show for settlement is this: every one of the
+13 simultaneous pairs had both members first selected at one height
+and carried in blocks of that same height, with no rejection. So
+each paired batch settled in one round, and no batch of either run
+needed a second. The heights:
+
+| Run | Batch | Height of both members |
+|---|---|---:|
+| FirstGap | 4, 13, 18, 29, 48 | 64509, 64578, 64619, 64704, 64851 |
+| BothWaiting | 4, 7, 13, 18 | 64964, 64990, 65038, 65076 |
+| BothWaiting | 21, 27, 30, 44 | 65100, 65151, 65176, 65281 |
+
+Equal heights give no order between the two writes of a pair. The
+host sends one batch after the previous has settled on all four
+readers, so the number of batches is the number of settlement
+waits in these runs; it is not a measure of time (one pair member
+at 44 took 17.9 s to its last finalisation without any rejection).
+Your decomposition of the 100,972 (plans 22 and 33 saving 225,437;
+the extra d 79,014; the 53 paired entries 45,451 more) is finer
+than mine and I take it.
