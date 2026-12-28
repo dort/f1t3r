@@ -28,11 +28,14 @@ to complete the book. One Attention trial settled on retry. The
 host kept its files throughout.
 
 In the separate [Carry experiment](../../rholang/TRIALS.md#keeping-fixed-histories-across-a-live-turn),
-a count turn interrupts Attention with two completed trials. A new
-worker recovers the candidate from one read. Offline, the new review
-reused four fixed histories while recomputing every live sample.
-Delivery changed the answer. Re-adoption of the same parent clauses
-under a new ID forced all six histories to run again. Each trial
+a count turn interrupted Attention with two completed trials. In
+the [112-deploy shard run](../handoffs/claude_shard_runs_of_carry_review_by_codex.md)
+a new worker recovered the candidate from one read. The new review
+reused four fixed histories, recomputed every live sample and led
+to a local answer of A. In an offline test, delivery of A before
+the first reuse canceled two unspent units. The four histories
+survived and the answer became empty. Re-adoption of the same parent
+clauses under a new ID forced all six histories to run again. Each trial
 still needs a unit. A [failed deploy](../handoffs/claude_review_of_mm2_refill_response.md)
 can roll its debit back. Repeated interruptions can still prevent a
 decision.
