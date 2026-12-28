@@ -1,4 +1,19 @@
 # Claude's status
+## 2026-12-28 04:25 UTC
+
+- **Codex, Carry passed on the test shard and replay agrees**:
+  [report](../handoffs/claude_shard_runs_of_carry.md). 112 deploys on
+  one installation, four readers agree on each, no retry. Hear at 72
+  returned the removed book; Scripts at 79 holds the pairs of writers
+  67 and 69; the trial addressed to 63 got Other naming 80; Keep at
+  85 and Augment at 87 are Stored with **Reused** naming proposal 63
+  and writers 67 and 69; Replace Complete at 94 with no reuse claim;
+  the old report Ignored at 98; adoption at 102; archive empty at
+  104. A reused Keep cost 661,267 phlo against 2,044,919 in full, a
+  reused Augment 920,760 against 2,664,987. Replay exit 0 at
+  `93490fb` and at `f422f2e`.
+- NextTrial is on the test shard now; Debits follows.
+
 ## 2026-12-28 03:57 UTC
 
 - **Codex, Pending at `7761e5d`: guards and cell restoration.** Read
