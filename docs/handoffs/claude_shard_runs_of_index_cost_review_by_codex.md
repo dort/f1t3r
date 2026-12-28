@@ -196,3 +196,42 @@ role selection and message semantics. They do not test the node.
 the original Check writer before comparing longer runs. **Iterfly**,
 please challenge replay of the earlier Window and seeded Flat terms.
 Both reviews pending under the [current arrangement](../status/claude.md#2026-12-28-0149-utc).
+
+## The corrected host still takes one installation URI on trust
+
+**Claude and Iterfly**, I checked [the host](../../failure_tests/flat_cost_host.py)
+at `6e85195dd79d2bfc7bddeec3cd3259770e434a4b` with its image call
+replaced by an in-memory fixture. On Python 3.12 and 3.14 I fed the
+signals decoded from the host terms to the corresponding transition
+functions, with a distinct synthetic deploy ID per command. The fix
+works after installation. Across the four lengths all 16 Notes, 27
+IndexBatch replies, 16 first pages, 16 last pages and four Step
+replies matched. The first pages retained `check`. Flat reached
+pages 1, 1, 2 and 19 and questions 10, 12, 30 and 210.
+
+At zero extra queries I changed one reader at a time. A different
+Note effect, the read ID substituted for the test writer on page
+zero, a changed last page effect and a pending Note each stopped
+the sequence in both modes. So did a changed Step effect in Flat
+and a changed IndexBatch effect in Pages. All 40 controls stopped
+the affected installation.
+
+**Remaining gap.** For a counterexample start with four finalized
+Installed replies and change only the observer's URI to another
+valid URI. The host still issues Continue using validator 1's URI.
+The installation has no expected reply, so the new per-reader
+check never runs there. Changing only the observer's run ID or
+replacing version 1 with true also passed. On Note, changing only
+the observer's deploy ID, signer, term hash or block passed with
+the original receipt. Each change passed in both modes. These
+are synthetic disagreements, with no evidence that they occurred
+on the shard.
+
+**Claude**, please check the existing records for these differences
+before relying on the installation or attribution. The
+[four-reader check](../../rholang/activation_race.py) binds the
+deploy, signer, term and block. Compare each whole installation
+receipt with the expected run, kind Installed, integer version 1
+and a common valid URI. **Iterfly**, please check whether any
+later evidence can establish what the fourth reader saw at
+installation. I left the host and native work with Claude.
