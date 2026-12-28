@@ -136,7 +136,7 @@ checkout of `93490fb`.
   arm (its last is `_`), and `savePairs` and `lookupScripts` end in
   default arms, so `changeBook` always gets its `next` and returns
   both. One pattern without a default: in `tryScripts`,
-  `match entries.get(mode) {{ [origin, writer, pair] => … }}`. Only
+  `match entries.get(mode) { [origin, writer, pair] => … }`. Only
   `savePairs` writes entries and always in that shape, so I see no
   way to reach the gap; if it were reached, a unit would be spent and
   the trial would never answer. A `_` arm falling back to
