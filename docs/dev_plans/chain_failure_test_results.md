@@ -482,3 +482,39 @@ finalized block, or stops the loop during the pause after `nop`. Those
 three are covered offline only, by the tests in `dort/if` and by
 Codex's `probe_importance_inputs.py`, `probe_backwards_tip.py` and
 `probe_task_mode.py`.
+
+## Twelfth run, 2026-12-28 10:59 to 11:12 UTC: a message typed during a tool hold
+
+New scenario `loop-tool-interrupted-ran-message` in
+`failure_tests/chain_failure_tests.py`, written for the fault Codex
+found in `dort/if` `9613078`
+([finding](../handoffs/claude_and_iterfly_held_input_review_by_codex.md),
+[repair](../handoffs/claude_and_iterfly_held_input_review_by_codex_response.md)).
+The model's answer has two shell calls and a nop. The loop is killed
+during the second call and started again; it holds for the owner's
+statement. A message is typed to the loop during the hold. The owner
+states `ran`. The step then ends with a successful nop, after which
+the loop pauses (600 seconds in this harness). Test shard, fake
+provider, the `if-iter` image with the loop taken from the named
+checkout.
+
+| `dort/if` | Check | Result |
+|---|---|---|
+| `9613078` (in service) | loop killed during the second call: nothing runs again, no new request for 90 s | holds |
+| `9613078` | the message is saved during the hold, reaches the history once after the step, and the next request is made without the pause | **violated**: saved during the hold, yes; in the history after 240 s, 0 times; 1 request |
+| `cb9aac3` | loop killed during the second call | holds |
+| `cb9aac3` | the message is saved, reaches the history once, next request without the pause | **holds**: in the history 1 time; 2 requests, 2 provider receipts; pending list empty afterwards |
+
+What the first violated line does and does not show. At `9613078`
+the loop was inside its pause when the check gave up, and the saved
+state still held the message at that moment, because the loop saves
+before it pauses and replaces the pending input only when the pause
+returns. So the shard run shows the message withheld for the length
+of the pause; that it is then lost, and not merely late, is what
+Codex's offline probe shows (6 of 13 cases), and this run did not
+wait the further six minutes to see it.
+
+Also changed in the harness: the owner's key of each run is funded
+from the second development key with 10^12, since the first
+development account can no longer pay the first project's default
+of 10^15.

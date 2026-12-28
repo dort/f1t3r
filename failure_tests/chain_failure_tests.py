@@ -661,13 +661,19 @@ def loop_bounds(run):
         run.kill(bridge)
 
 
-def loop_tool_interrupted(run, statement):
+def loop_tool_interrupted(run, statement, message=False):
     """iter's whole loop is killed while the second of two tool calls is running. The first call has finished
-    and must not run again. The second is not run again until the owner states whether it ran."""
-    scenario, step, start = f"loop-tool-interrupted-{statement}", f"tool-{statement}-{os.getpid()}", run.height()
+    and must not run again. The second is not run again until the owner states whether it ran.
+    With message=True the answer has a third call, nop, and a message is typed to the loop while it waits for
+    the owner's statement. The step then ends with a successful nop, after which the loop pauses; the message,
+    saved and acknowledged during the hold, must still reach the history and the next request (the fault Codex
+    found at dort/if 9613078 with probe_held_input.py: the pause replaced the pending input)."""
+    name = f"loop-tool-interrupted-{statement}" + ("-message" if message else "")
+    scenario, step, start = name, f"tool-{statement}-{'m-' if message else ''}{os.getpid()}", run.height()
     slow = "echo started >> slow.txt; test -e go || sleep 300; echo done >> slow.txt"
+    calls = [("shell", {"cmd": "echo ran >> effect.txt"}), ("shell", {"cmd": slow})] + ([("nop", {})] if message else [])
     with Provider.lock:
-        Provider.behaviours[step] = [("calls", [("shell", {"cmd": "echo ran >> effect.txt"}), ("shell", {"cmd": slow})])]
+        Provider.behaviours[step] = [("calls", calls)]
     work = run.work / scenario / "iter"
     shutil.copytree(run.if_checkout / "iter", work, ignore=shutil.ignore_patterns("__pycache__"))
     env = {"CHAIN_NODE_GRPC_ADDRESS": ITER_NODE, "CHAIN_SIGNING_KEY_FILE": "/work/iter.key",
@@ -708,6 +714,29 @@ def loop_tool_interrupted(run, statement):
                    and (len(requests), len(receipts)) == (1, 1) and loop.poll() is None,
                    f"{text}; effect.txt {lines('effect.txt')}, slow.txt {lines('slow.txt')}, "
                    f"marks {[(mark['tool'], mark['state']) for mark in marks['calls']]}")
+        if message:
+            mark = f"HELD-INPUT-{os.getpid()}"
+            loop.stdin.write(f"failure-test-step:{step} also include the waiting ones {mark}\n".encode())
+            loop.stdin.flush()
+            saved = wait_until("the message typed during the hold is in the saved loop state",
+                               lambda: mark in (work / "loop_state.json").read_text(), 60, 1)
+            stored = run.owner_record("tool-call", *(command.groups() if command else ("", "", "")), statement)
+            # The step ends with nop, so the loop would now pause for SLOW_STEP_DELAY (600 s here). The message
+            # is already pending, so the next step must start at once and carry it.
+            arrived = wait_until("the message reaches the history",
+                                 lambda: mark in (work / "experience.json").read_text(), 240)
+            wait_until("the request that carries the message is answered", lambda: len(receipts_for(step)) >= 2, 120)
+            history = json.loads((work / "experience.json").read_text())
+            copies = sum(mark in str(entry.get("content")) for entry in history if entry.get("role") == "user")
+            requests, responses, receipts, text = run.counts(scenario, step, start)
+            run.report(scenario, "a message typed during the tool hold is saved before the owner's statement, and "
+                       "after the step ends with nop it reaches the history once and the next request is made "
+                       "without the pause",
+                       saved and stored.get("result") == "stored" and arrived and copies == 1 and len(receipts) == 2
+                       and loop.poll() is None,
+                       f"{text}; saved during the hold: {saved}; in the history: {copies} time(s); "
+                       f"state now {(work / 'loop_state.json').read_text()[:160]}")
+            return
         if statement == "did-not-run":
             (work / "go").touch()                         # the call, when it is run again, ends at once
         stored = run.owner_record("tool-call", *(command.groups() if command else ("", "", "")), statement)
@@ -745,6 +774,7 @@ SCENARIOS = {"control": control, "caller-killed": caller_killed_mid_wait, "provi
              "loop-unknown-outcome": loop_unknown_outcome, "loop-bounds": loop_bounds,
              "loop-tool-interrupted-ran": lambda run: loop_tool_interrupted(run, "ran"),
              "loop-tool-interrupted-did-not-run": lambda run: loop_tool_interrupted(run, "did-not-run"),
+             "loop-tool-interrupted-ran-message": lambda run: loop_tool_interrupted(run, "ran", message=True),
              "callers-node-lost": callers_node_lost, "bridges-node-lost": bridges_node_lost,
              "third-node-lost": third_node_lost, "unanswered-past-validity": unanswered_past_validity}
 

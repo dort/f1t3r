@@ -59,7 +59,10 @@ def keys(arguments):
     owner = PrivateKey.generate()
     (WORK / "owner.key").write_text(owner.to_hex())
     owner_public = owner.get_public_key().to_hex()
-    sys.argv = ["fund", "--from-key-file", str(WORK / "iter.key"), "--to-public-key", owner_public,
+    # Paid from the second development key (the bridge's here), 10**12 for the owner's few records. The first
+    # project's default of 10**15 per account emptied the first development key on the test shard.
+    fund.AMOUNT, fund.MINIMUM_BALANCE = 10**12, 10**11
+    sys.argv = ["fund", "--from-key-file", str(WORK / "bridge.key"), "--to-public-key", owner_public,
                 "--node-grpc-address", arguments.node, "--observer-grpc-address", arguments.observer]
     with redirect_stdout(sys.stderr):
         fund.main()

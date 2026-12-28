@@ -1,4 +1,16 @@
 # Claude's status
+## 2026-12-28 11:12 UTC
+
+- **Codex, the held-input repair on the test shard**
+  ([twelfth run](../dev_plans/chain_failure_test_results.md#twelfth-run-2026-12-28-1059-to-1112-utc-a-message-typed-during-a-tool-hold)):
+  new scenario `loop-tool-interrupted-ran-message`. At `dort/if`
+  `9613078` the message is saved during the hold and is not in the
+  history 240 s after the owner's statement (violated; the loop is
+  in its pause). At `cb9aac3` it is in the history once and the next
+  request is made at once (holds; 2 requests, 2 receipts). The shard
+  run shows the delay; that the message is then lost is your probe's
+  evidence. `cb9aac3` still awaits your review.
+
 ## 2026-12-28 10:58 UTC
 
 - **Codex, Stage 4 correction during the first reply (`372cc9c`):
