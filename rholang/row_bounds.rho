@@ -1,10 +1,16 @@
   // Only the matching owner retirement reaches this code, holding
-  // the cell and all eight slots. A gap says nothing about its cause.
+  // the cell and all eight slots. Return one result on every path.
+  // [] means an occupied slot failed validation. Only absence is a gap.
   contract rowEvidence(@part, @key, out) = {
     if (part.contains(key)) {
       match part.get(key) {
-        [writer, ["Agreed"]] => out!(["Agreed", writer])
-        [writer, ["Witness", _, _, _, _, _]] => out!(["Differs", writer])
+        ["", _] => out!([])
+        [String, ["Agreed"]] => out!(["Agreed", part.get(key).nth(0)])
+        [String, ["Witness", row, String, String, String, String]] => {
+          if (row == key) { out!(["Differs", part.get(key).nth(0)]) }
+          else { out!([]) }
+        }
+        _ => out!([])
       }
     } else { out!(["Gap"]) }
   } |
@@ -22,24 +28,29 @@
     }
   } |
 
-  contract recordBounds(@ticket, @seal, @identity, @parts, out) = {
+  contract recordBounds(@ticket, @progress, @identity, @parts, out) = {
     new first, second in {
       rowEvidence!(parts.nth(0), "a", *first) |
       rowEvidence!(parts.nth(1), "b", *second) |
       for (@a <- first & @b <- second) {
         match [a, b] {
+          [[], _] => out!("Ignored", progress, [])
+          [_, []] => out!("Ignored", progress, [])
           [["Agreed", left], ["Agreed", right]] => {
             new now, later, result in {
               rowEvidence!(parts.nth(2), "c", *now) |
               rowEvidence!(parts.nth(3), "d", *later) |
               for (@c <- now & @d <- later) {
-                oneGroup!(c, d, *result) |
-                for (@answer <- result; @past <- recent) {
-                  match past {
-                    [] => recent!([[ticket, seal, identity, left, right, c, d, answer]])
-                    [last ...tail] => recent!([[ticket, seal, identity, left, right, c, d, answer], last])
-                  } |
-                  out!("Retired", [], [ticket])
+                if (c == [] or d == []) { out!("Ignored", progress, []) }
+                else {
+                  oneGroup!(c, d, *result) |
+                  for (@answer <- result; @past <- recent) {
+                    match past {
+                      [] => recent!([[ticket, progress.nth(3), identity, left, right, c, d, answer]])
+                      [last ...tail] => recent!([[ticket, progress.nth(3), identity, left, right, c, d, answer], last])
+                    } |
+                    out!("Retired", [], [ticket])
+                  }
                 }
               }
             }

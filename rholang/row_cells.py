@@ -87,7 +87,7 @@ def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False, 
         retire = 'sampleSeal!(ticket, progress.nth(3), identity, *out)'
     if bounds:
         body += Path(__file__).with_name("row_bounds.rho").read_text()
-        retire = 'recordBounds!(ticket, progress.nth(3), identity, parts, *out)'
+        retire = 'recordBounds!(ticket, progress, identity, parts, *out)'
     reader = "SlotSnapshot" if split_c else "RowSnapshot"
     core = "[ticket, scope, program, book, seal]"
     reply = f'out!("RowSnapshot", [identity, {core}])'

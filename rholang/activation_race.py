@@ -154,6 +154,9 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
         if scenario in FORECAST_SCENARIOS and replay_installation_hash is not None:
             from . import row_forecast
             installation = row_forecast.replay_installation(installation, replay_installation_hash)
+        if bounds and replay_installation_hash is not None:
+            from . import row_bounds
+            installation = row_bounds.replay_installation(installation, replay_installation_hash)
     elif scenario == "PendingCall":
         from . import flat_adapter, pending_race
         installation, seed, continuation = pending_race.fixture(run, keys)

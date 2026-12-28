@@ -32,14 +32,8 @@ def priority(rule):
 
 def lesson(book, writer, rule):
     """Reject an unreadable slot even if a higher priority row would decide the lesson."""
-    for key, entry in book.items():
-        match entry:
-            case [str() as source, ["Agreed"]] if source:
-                continue
-            case [str() as source, ["Witness", row, str(), str(), str(), str()]] if source and row == key:
-                continue
-            case _:
-                return []
+    if not all(ordered_rows.valid_entry(key, entry) for key, entry in book.items()):
+        return []
     return ordered_rows.lesson(book, writer, order=priority(rule))
 
 

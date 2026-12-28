@@ -1,7 +1,24 @@
 """One-group bounds from settled Waiting results, including unsealed retirements."""
-from . import row_cells, row_strategy
+from pathlib import Path
+
+from . import gslt, ordered_rows, row_cells, row_strategy
+from .deploy import digest
 from .probe import require
 from .protocol import check_receipt
+
+
+def replay_installation(term, recorded_hash):
+    """Recognize the exact Bounds installation queued before the retirement fix."""
+    if digest(term) == recorded_hash:
+        return term
+    current = Path(__file__).with_suffix(".rho").read_text()
+    original = Path(__file__).with_name("replay") / "row_bounds_848001c.rho"
+    call = "recordBounds!(ticket, progress, identity, parts, *out)"
+    old_call = "recordBounds!(ticket, progress.nth(3), identity, parts, *out)"
+    require(term.count(current) == term.count(call) == 1, "unexpected Bounds template")
+    previous = term.replace(current, original.read_text()).replace(call, old_call)
+    require(digest(previous) == recorded_hash, "unknown signed term for Bounds installation")
+    return previous
 
 
 def one_group(*rows):
@@ -13,18 +30,20 @@ def one_group(*rows):
 
 def sample(live, retirement):
     ticket, _, _, book, seal = live
-    if not all(k in book and book[k][1] == ["Agreed"] for k in "ab"):
-        return None
 
     def evidence(key):
         if key not in book:
             return ["Gap"]
+        require(ordered_rows.valid_entry(key, book[key]), "unreadable retirement evidence")
         writer, verdict = book[key]
         return ["Agreed" if verdict == ["Agreed"] else "Differs", writer]
 
+    a, b = evidence("a"), evidence("b")
+    if a[0] != "Agreed" or b[0] != "Agreed":
+        return None
     c, d = evidence("c"), evidence("d")
     bounds = [one_group(c[0]), one_group(c[0], d[0])]
-    return [ticket, seal, retirement, book["a"][0], book["b"][0], c, d, bounds]
+    return [ticket, seal, retirement, a[1], b[1], c, d, bounds]
 
 
 def transition(state, role, signal, deploy, *, run, strategy):
@@ -38,7 +57,11 @@ def transition(state, role, signal, deploy, *, run, strategy):
             return state, reply
     after, reply = row_strategy.transition(live, role, signal, deploy, run=run, strategy=strategy)
     if reply["kind"] == "Retired":
-        entry = sample(live, deploy)
+        try:
+            entry = sample(live, deploy)
+        except ValueError:
+            return state, dict(run=run, kind="Ignored", effect=["Quiet"], details=[],
+                               state=[gslt.initial(), [], [*live[:3], live[4]]])
         if entry:
             past = [entry, *past[:1]]
     return (after, past), reply

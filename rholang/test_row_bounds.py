@@ -3,7 +3,8 @@ from copy import deepcopy
 from itertools import product
 from unittest import TestCase
 
-from . import evidence, row_bounds, row_cells
+from . import evidence, gslt, row_bounds, row_cells
+from .deploy import digest
 from .row_race import ACTIVE, CORRECT, NOW
 from .test_activation_race import RUN
 
@@ -50,7 +51,9 @@ class BoundsTests(TestCase):
             self.assertNotRegex(term, r"ROW_|_PARTS|_PK|Adopted|Reviewed|samples")
             self.assertIn("\n  recent!([]) |\n  cell!([", term)
             self.assertEqual(term.count("recordBounds!("), 1)
-            self.assertIn("if (ref == ticket) { recordBounds!(ticket, progress.nth(3), identity, parts, *out) }", term)
+            self.assertIn("if (ref == ticket) { recordBounds!(ticket, progress, identity, parts, *out) }", term)
+            self.assertIn("_ => out!([])", term.split("contract rowEvidence(")[1].split("contract oneGroup(")[0])
+            self.assertIn('if (c == [] or d == []) { out!("Ignored", progress, []) }', term)
             self.assertEqual(term.count(" <- recent"), 1)
             self.assertIn("for (@answer <- result; @past <- recent)", term)
             self.assertIn("for (_, _, @progress <<- cell & @past <<- recent)", term)
@@ -61,6 +64,42 @@ class BoundsTests(TestCase):
         for options in ({}, {"strategy": "FirstGap", "forecast": True}):
             with self.assertRaises(ValueError):
                 row_cells.install(RUN, evidence.KEYS, "RowCells", bounds=True, **options)
+
+    def test_unreadable_evidence_preserves_the_ticket_and_both_prior_retirements(self):
+        past = retire(begin([], "first", ACTIVE, "abc"), seal=True)
+        past = retire(begin(past, "second", ACTIVE, "abd"))
+        for sealed in (False, True):
+            for key in "abcd":
+                for entry in ([], ["by", ["Unknown"]], ["by", ["Witness", "h", "Waiting", "Now", "Yes", "No"]],
+                              ["", ["Agreed"]], [True, ["Agreed"]]):
+                    with self.subTest(key=key, sealed=sealed, entry=entry):
+                        state = begin(past, "t", ACTIVE, "abcd")
+                        if sealed:
+                            state, _ = step(state, ["SealRows", "t"], "seal")
+                        # A private fault at d must stop even when c already failed.
+                        state[0][3][key] = entry
+                        before = deepcopy(state)
+                        same, reply = step(state, ["RetireTest", "t"], "owner", "owner")
+                        self.assertEqual(same, before)
+                        self.assertEqual(reply, dict(run=RUN, kind="Ignored", details=[], effect=["Quiet"],
+                                                    state=[gslt.initial(), [], [*before[0][:3], before[0][4]]]))
+                        self.assertEqual(step(same, ["RowSnapshot"], "read")[1]["details"], ["read", before[0]])
+        # Without agreement on ab, retirement does not inspect the Waiting rows.
+        ineligible = begin(past, "short", ACTIVE, "ad")
+        ineligible[0][3]["d"] = []
+        self.assertEqual(retire(ineligible), past)
+
+    def test_replay_of_the_original_bounds_copy_requires_its_exact_term(self):
+        # At 18b6f34, with RUN and evidence.KEYS.
+        for name, earlier in (("FirstGap", "70a64a451ebe749c47d25a407bddd399b541c9a7977c3a8e89c753b3517164a6"),
+                              ("BothWaiting", "d6a5457feceb7dae0504257488b25a8a4d514fe52a9ac47426c1148dc93c3397")):
+            term = row_cells.install(RUN, evidence.KEYS, "RowCells", strategy=name, bounds=True)
+            self.assertEqual(row_bounds.replay_installation(term, digest(term)), term)
+            previous = row_bounds.replay_installation(term, earlier)
+            self.assertEqual(digest(previous), earlier)
+            self.assertNotEqual(previous, term)
+            with self.assertRaises(ValueError):
+                row_bounds.replay_installation(term, digest(previous + " "))
 
     def test_distinct_lessons_have_the_same_unsealed_abd_evidence(self):
         stopped, taught = [], []

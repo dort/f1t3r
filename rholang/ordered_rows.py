@@ -41,6 +41,16 @@ def verdict(program, key):
     return ["Agreed"] if want == got else ["Witness", key, status, due, want, got]
 
 
+def valid_entry(key, entry):
+    """Check the private evaluator's result shape without running the draft again."""
+    match entry:
+        case [str() as source, ["Agreed"]]:
+            return bool(source)
+        case [str() as source, ["Witness", row, str(), str(), str(), str()]]:
+            return bool(source) and row == key
+    return False
+
+
 def lesson(book, writer, *, order=TABLE):
     for key in order:
         if key not in book:

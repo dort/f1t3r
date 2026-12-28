@@ -1,0 +1,66 @@
+  // Only the matching owner retirement reaches this code, holding
+  // the cell and all eight slots. A gap says nothing about its cause.
+  contract rowEvidence(@part, @key, out) = {
+    if (part.contains(key)) {
+      match part.get(key) {
+        [writer, ["Agreed"]] => out!(["Agreed", writer])
+        [writer, ["Witness", _, _, _, _, _]] => out!(["Differs", writer])
+      }
+    } else { out!(["Gap"]) }
+  } |
+
+  // With only ab initially present, would one complete check group
+  // suffice before the seal? Return FirstGap then BothWaiting.
+  contract oneGroup(@c, @d, out) = {
+    match [c, d] {
+      [["Differs", _], _] => out!(["Fits", "Fits"])
+      [["Agreed", _], ["Differs", _]] => out!(["Longer", "Fits"])
+      [["Agreed", _], ["Agreed", _]] => out!(["Longer", "Longer"])
+      [["Agreed", _], ["Gap"]] => out!(["Longer", "Unknown"])
+      [["Gap"], ["Differs", _]] => out!(["Unknown", "Fits"])
+      [["Gap"], _] => out!(["Unknown", "Unknown"])
+    }
+  } |
+
+  contract recordBounds(@ticket, @seal, @identity, @parts, out) = {
+    new first, second in {
+      rowEvidence!(parts.nth(0), "a", *first) |
+      rowEvidence!(parts.nth(1), "b", *second) |
+      for (@a <- first & @b <- second) {
+        match [a, b] {
+          [["Agreed", left], ["Agreed", right]] => {
+            new now, later, result in {
+              rowEvidence!(parts.nth(2), "c", *now) |
+              rowEvidence!(parts.nth(3), "d", *later) |
+              for (@c <- now & @d <- later) {
+                oneGroup!(c, d, *result) |
+                for (@answer <- result; @past <- recent) {
+                  match past {
+                    [] => recent!([[ticket, seal, identity, left, right, c, d, answer]])
+                    [last ...tail] => recent!([[ticket, seal, identity, left, right, c, d, answer], last])
+                  } |
+                  out!("Retired", [], [ticket])
+                }
+              }
+            }
+          }
+          _ => out!("Retired", [], [ticket])
+        }
+      }
+    }
+  } |
+
+  // No live row evidence is used. Never issue work or choose a lesson.
+  contract rowBounds(@actor, @ref, @identity, out) = {
+    if (actor == "runner") {
+      for (_, _, @progress <<- cell & @past <<- recent) {
+        match progress {
+          [ticket, scope, _, []] => {
+            if (ticket == ref) { out!("RowBounds", [identity, ticket, scope, past]) }
+            else { out!("Ignored", []) }
+          }
+          _ => out!("Ignored", [])
+        }
+      }
+    } else { out!("Ignored", []) }
+  } |
