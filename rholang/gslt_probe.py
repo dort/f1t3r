@@ -15,7 +15,7 @@ from .transport import ROOT, TestShard
 
 CHOICES = ("Keep", "Augment", "Replace", "Extend")
 TASK_PROTOCOLS = ("tasks", "task-send", "task-confirm", "task-buffer", "task-correction", "task-restore",
-                  "task-decision", "task-race", "task-batch")
+                  "task-decision", "task-race", "task-batch", "last-batch")
 
 
 def exercise(submit, choice):
@@ -117,6 +117,9 @@ def execute(directory, header, submit=None, saved=None, *, check_program=None):
             elif header["protocol"] == "task-batch":
                 from . import task_batch as kernel
                 options.update(correction=True, restore=True, recover_decisions=True, batch=True)
+            elif header["protocol"] == "last-batch":
+                from . import last_batch as kernel
+                options.update(correction=True, restore=True, recover_decisions=True, batch=True, recover_batch=True)
         from .evidence import KEYS as reference_keys
         from .task_probe import exercise as scenario
         require(header["mode"] == "reference", "task tool experiment is local only")
@@ -158,7 +161,7 @@ def execute(directory, header, submit=None, saved=None, *, check_program=None):
                 if kernel.lookup(signal):
                     del fields["state"]
                 else:
-                    fields["state"] = state[:3]  # The decision map stays private.
+                    fields["state"] = state[:3]  # Keep decision and batch records out of ordinary reads.
         else:
             kind, fields = "Installed", dict(version=1)
         expected = Expected(fields)

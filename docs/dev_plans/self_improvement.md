@@ -354,6 +354,15 @@ late. An earlier call in the same answer may have changed the file
 since the model saw its description. The experiment covers one
 fixed batch of local operations. External effects remain open.
 
+For F4 and F5 the [LastBatch read](../../rholang/TURNS.md#recovering-the-last-two-calls-from-one-read)
+recovers the offered store and both results from the same cell.
+Offline a worker with no cached question could tell whether the
+local use was pending or already recorded. An earlier result with
+the right value could not complete a later use. The old question
+still contained three rows after rollback when a new question
+contained four. The cell retains the latest pair's writers only.
+Recovering it can require a long walk through later history.
+
 ### Offline specification of the change protocol
 
 The [executable example](../../experiments/gslt/task_changes.py) and

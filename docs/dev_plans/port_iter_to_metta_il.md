@@ -753,6 +753,10 @@ decide which copy acts.**
    a single model answer proposed a repair and requested the
    offered tool. A replacement finished that batch with A.
    Only the next turn after adoption returned A and C.
+   In the [LastBatch experiment](../handoffs/claude_and_iterfly_mm2_last_batch.md)
+   a worker without a journal recovered the original question,
+   both results and the winning writer in one read after rollback.
+   Looking up an older result takes more work as history grows.
    Dispatch stayed off. Actual delivery and outage checks with this
    proposed tool remain open.
 5. Add memory, the remaining tools and the idle loop. Exercise creation,

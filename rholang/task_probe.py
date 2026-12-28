@@ -6,7 +6,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from . import gslt_probe, helpers, mm2, task_model, task_worker
+from . import batch_worker, gslt_probe, helpers, mm2, task_model, task_worker
 from .probe import require
 
 
@@ -22,12 +22,14 @@ def isolated(module, **payload):
 
 
 def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, buffering=False,
-             correction=False, restore=False, recover_decisions=False, race=False, batch=False):
+             correction=False, restore=False, recover_decisions=False, race=False, batch=False,
+             recover_batch=False):
     require(choice in ("Keep", "Augment", "Replace"), "choose the second decision")
     require(not restore or correction, "worker restoration needs the correction run")
     require(not recover_decisions or restore, "decision recovery needs the restoration run")
     require(not race or recover_decisions, "competing drafts need decision recovery")
     require(not batch or (recover_decisions and not race), "batch needs the separate decision controller")
+    require(not recover_batch or batch, "batch recovery needs the two-call form")
     require(not (buffering or correction) or destination is not None, "buffering requires confirmation")
     hold_send = hold_send or destination is not None
     decisions, queries = [], []
@@ -35,6 +37,8 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
     rival = original = None
     views = []
     saved = None
+    expected_batch = {}
+    earlier_call = earlier_result = None
 
     def put(role, signal, expected):
         receipt, deploy = submit(role, signal)
@@ -100,17 +104,39 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
         require(answer == expected, "decision read disagrees with the earlier comparison")
         return answer
 
+    def read_batch():
+        receipt, read = put("runner", ["LastBatch"], "LastBatch")
+        payload = dict(receipt=receipt, read=read, run=run)
+        view = batch_worker.recover(**payload) if replay else isolated(batch_worker, **payload)
+        # Only the coordinator retains the original question, answer and results.
+        require(view and view == expected_batch, "batch read disagrees with the original calls")
+        return view["action"]
+
     def finish_batch(base, ticket, tested, mode, expected):
+        nonlocal earlier_call, earlier_result
         # A replacement knows neither the Check receipt nor the first worker's plan.
-        call = inspect("Continue")
-        require(call == ["Continue", base, ticket, tested] == inspect("Continue"), "lost batch position")
+        def resume():
+            return read_batch() if recover_batch else inspect("Continue")
+
+        call = resume()
+        require(call == ["Continue", base, ticket, tested] == resume(), "lost batch position")
         put("owner", ["Decide", ticket, tested, mode], "Ignored")
         put("agent", ["Step"], "Ignored")
-        put("helper", call, "Ignored")
-        put("runner", [*call[:3], ticket], "Ignored")
-        note, _ = put("runner", call, "Note")
+        if recover_batch and earlier_call:
+            put("helper", earlier_result, "Ignored")
+            put("runner", earlier_call, "Ignored")
+        else:
+            put("helper", call, "Ignored")
+            put("runner", [*call[:3], ticket], "Ignored")
+        note, writer = put("runner", call, "Note")
         require(note["details"] == [base, expected, []], "batch used the proposed tool")
-        put("runner", call, "Ignored")
+        if recover_batch:
+            earlier_call = call
+            earlier_result = ["Result", expected_batch["offer"][1], "open_tasks", expected]
+            expected_batch.update(second=[writer, expected], action=None)
+            read_batch()
+        else:
+            put("runner", call, "Ignored")
 
     def lesson(create, mode, *, resumed=None):
         nonlocal rival, original
@@ -141,12 +167,20 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
             if mode is None:
                 for old in stale_bases(base):
                     answer(n, ["Define", old, context[2][1], draft], "Ignored")
-            if attempt in ("repair", "alternative"):
+            if recover_batch and batched and attempt == "repair":
+                read_batch()
+            elif attempt in ("repair", "alternative"):
                 answer(n, ["Define", base, [], draft], "Ignored")
             prior = context[3]
             _, ticket = put("helper", proposal, "Proposed")
             put("helper", proposal, "Ignored")
-            check = inspect("Check")
+            if recover_batch and batched:
+                testing = ["Testing", ticket, context[2][1], draft]
+                expected_batch.update(offer=payload["offer"], answer=proposal, first=testing,
+                                      second=[], action=["Check", ticket])
+                check = read_batch()
+            else:
+                check = inspect("Check")
             require(check == ["Check", ticket], "worker lost the pending draft")
             put("agent", check, "Ignored")
             bad = attempt == "regression"
@@ -155,6 +189,8 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
             expected = ["Add", ["Did", "propose", result["details"]], prior]
             if batched:
                 value = ["Ids", ["A"]]
+                if recover_batch:
+                    expected_batch.update(first=result["details"], action=["Continue", base, ticket, tested])
                 finish_batch(base, ticket, tested, mode, value)
                 expected = ["Add", ["Did", "open_tasks", value], expected]
             require(inspect("Step") == ["Step"], "missing continuation")
@@ -184,7 +220,10 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
             require(waiting == ["AwaitOwner", ticket, tested], "lost the next comparison")
             return waiting
         decision = ["Decide", ticket, tested, mode]
-        put("owner", decision, "Ignored")
+        if recover_batch and batched:
+            read_batch()
+        else:
+            put("owner", decision, "Ignored")
         answer(n, ["Rests"], "Pause")
         if competing:
             require(inspect("Alternatives") == ["Alternatives", rival[1:3], [ticket, tested]], "lost comparison")
@@ -327,7 +366,10 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
         put("agent", ["AddD", second], "Added")
         put("owner", ["Rollback", first], "Ignored")
         put("owner", ["Rollback", second], "Restored")
-        put("owner", ["Rollback", second], "Ignored")
+        if recover_batch:
+            read_batch()
+        else:
+            put("owner", ["Rollback", second], "Ignored")
         for stale in decisions:
             retry(stale)
         if rival:
@@ -354,6 +396,9 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
         if rival:
             result["rival"] = lookup(*rival[1:3])
         require(inspect("AwaitOwner") == result["final"], "old decision displaced new comparison")
+    if recover_batch:
+        read_batch()
+        result["last_batch"] = [*expected_batch["first"][1:3], *expected_batch["second"]]
     return result
 
 
@@ -380,6 +425,8 @@ def main():
                           help="compare two task drafts against the same base and submit the second choice first")
     delivery.add_argument("--batch-edit", dest="protocol", action="store_const", const="task-batch",
                           help="use the offered tool after proposing a change in the same model answer")
+    delivery.add_argument("--last-batch", dest="protocol", action="store_const", const="last-batch",
+                          help="recover the two-call question and results from one read through rollback")
     args = parser.parse_args()
     protocol = args.protocol or "tasks"
     if args.verify:

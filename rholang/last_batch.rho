@@ -1,0 +1,49 @@
+  // Save only the latest completed pair. Both Did entries and the original
+  // prompt history are already in Past. An ordinary single-call Note, an
+  // ignored continuation and a change of manifest all leave this slot alone.
+  contract saveBatch(@kind, @facts, @store, @job, @identity, @saved, out) = {
+    match [kind, job, facts.nth(4)] {
+      ["Note", ["NextCall", _, ticket, check, _], ["Tool", number, "open_tasks"]] =>
+        out!([number, store, ticket, check, identity])
+      _ => out!(saved)
+    }
+  } |
+  // Walk a value obtained in one peek. Never take the live cell for this scan.
+  contract findBatch(@history, @saved, out) = {
+    match history {
+      ["Add", ["Did", "open_tasks", value],
+        ["Add", ["Did", "propose", [_, ref, tested, _, _, _]], prior]] => {
+        if (ref == saved.nth(2) and tested == saved.nth(3)) {
+          out!(["Complete", saved.nth(0), saved.nth(1), prior,
+                history.nth(2).nth(1).nth(2), [saved.nth(4), value]])
+        } else { out!(["Incomplete"]) }
+      }
+      ["Add", _, tail] => findBatch!(tail, saved, *out)
+      _ => out!(["Incomplete"])
+    }
+  } |
+  // An outstanding pair always takes precedence over a previous completion.
+  contract readBatch(@facts, @store, @job, @saved, out) = {
+    match [job, facts.nth(4), facts.nth(3)] {
+      [["Batch", base, testing], ["Tool", number, "propose"], ["Past", prior]] => {
+        if (base == store.nth(1) and facts.nth(1) == ["NoTurn"] and facts.nth(2) == ["At", ["Next", number]]) {
+          out!(["Check", number, store, prior, testing, []])
+        } else { out!(["Incomplete"]) }
+      }
+      [["NextCall", base, ticket, check, waiting], ["Tool", number, "open_tasks"],
+       ["Past", ["Add", ["Did", "propose", [kind, ref, tested, parent, draft, report]], prior]]] => {
+        if (base == store.nth(1) and facts.nth(1) == ["NoTurn"] and facts.nth(2) == ["At", ["Next", number]] and
+            ref == ticket and tested == check and
+            ((kind == "Compared" and waiting == [kind, ref, tested, parent, draft, report]) or
+             (kind == "Revise" and waiting == ["Lesson", ticket]))) {
+          out!(["Continue", number, store, prior, [kind, ref, tested, parent, draft, report], []])
+        } else { out!(["Incomplete"]) }
+      }
+      [["Batch" ...rest], _, _] => out!(["Incomplete"])
+      [["NextCall" ...rest], _, _] => out!(["Incomplete"])
+      _ => {
+        if (saved == []) { out!([]) }
+        else { findBatch!(facts.nth(3).nth(1), saved, *out) }
+      }
+    }
+  } |

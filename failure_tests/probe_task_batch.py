@@ -35,12 +35,14 @@ def fragments():
             probe_iter_batch.fragment("if", REFERENCE, "iter/iter.py"))
 
 
-def trial(functions, batch, edit, cut):
+def trial(functions, batch, edit, cut, *, restore=False, reverse=False):
     Path("tools").mkdir()
     Path("tools/edit.py").touch()
     tool = Path("tools/open_tasks.py")
     original = [["Include", [["Status", "open"]]]]
     replacement = original + [["Include", [["Status", "waiting"]]]]
+    if reverse:
+        replacement.reverse()
     tool.write_text(mm2.source(original))
     calls, revisions = [], []
 
@@ -93,11 +95,21 @@ def trial(functions, batch, edit, cut):
         history = run(offered)
         assert not cut
     except Stopped:
+        if restore:
+            # Both finished marks survived. The file reverts before a fresh
+            # worker rediscovers tools and rebuilds the interrupted history.
+            assert cut == 2 and scope["tool_revision"](tool) == revisions[0]
+            tool.write_text(mm2.source(original))
         history = run(scope["load_tools"]()[0])
     assert calls == ["edit", "open_tasks"] == [m["tool_call_id"] for m in history if m["role"] == "tool"]
     assert description == "open" and len(revisions) == 1 and (revisions[0] != revision) == edit
     expected = ["A", "C"] if edit else ["A"]
     assert history[-1]["content"] == "Step now: " + str(expected)
+    if restore:
+        marks = scope["load_tool_progress"]("request")
+        assert len(marks) == 2 and all(m["state"] == "finished" for m in marks)
+        assert not scope["load_tool_progress"]("later")
+        return revisions[0], (marks, history, tool.read_bytes())
     print(f"edit={edit} stop after {cut or 'neither'} offered={description} result={expected} calls={calls}")
 
 
@@ -108,6 +120,13 @@ def main():
         for edit in (False, True):
             with TemporaryDirectory() as directory, chdir(directory):
                 trial(functions, batch, edit, cut)
+    recovered = []
+    for reverse in (False, True):
+        with TemporaryDirectory() as directory, chdir(directory):
+            recovered.append(trial(functions, batch, True, 2, restore=True, reverse=reverse))
+    (left, first), (right, second) = recovered
+    assert left != right and first == second
+    print("Two distinct start revisions, identical finished marks, rebuilt history and restored file.")
 
 
 if __name__ == "__main__":

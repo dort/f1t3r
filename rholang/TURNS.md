@@ -520,3 +520,53 @@ file paths, progress marks and revision reader with simulated tools.
 A direct edit changes what the second call reads, even though the
 original description still says open. The port stores a proposal
 and preserves the active definition throughout the batch.
+
+## Recovering the last two calls from one read
+
+Two runners submit the same Continue. Either can win. Ordinary
+Inspect shows the same IDs in both cases, even after the next
+question and rollback. It cannot identify the writer of that Note.
+The separate [LastBatch controller](last_batch.rho) keeps the
+question number, offered store, proposal, check and Note writers
+in a fifth field of the same cell. Only a Note that closes NextCall
+replaces this field. It stays out of prompts and ordinary receipts.
+
+```sh
+d=$(mktemp -d)
+python3 -B -m rholang.last_batch > "$d/last-batch.rho"
+python3 -B -m rholang.task_probe "$d/replace" --last-batch --choice Replace
+python3 -B -m rholang.task_probe "$d/replace" --last-batch --verify
+python3 -B -m unittest -v rholang.test_last_batch
+```
+
+A runner asks for `["LastBatch"]` without supplying any earlier ID.
+An unfinished batch takes precedence. If neither call remains,
+findBatch walks Past from the latest entry to the first adjacent
+pair of results for propose and open_tasks. The proposal and check
+must match the saved writers. A mismatch stops recovery. The process
+works on a single peek and leaves the cell free during the walk.
+Before the first batch an empty read proves nothing about pending
+submissions.
+
+The [worker](batch_worker.py) receives the verified read, run and
+read ID in an empty directory. It reconstructs the exact AskModel
+and compiled Answer terms. It checks the question number against
+the history, counting a batch once. The trace coordinator checks
+both terms and both results against the original observations.
+
+| Replace reads | Recovered position |
+|---|---|
+| 76, 94 | The offer and draft survive. Check is still due. |
+| 80–81, 98–99 | The check supplied a witness or comparison. Continue still needs the original base and both writers. |
+| 87, 91 | Note 86 recorded A. The witness and offer from 72 survive Step 89. |
+| 105, 109 | Note 104 recorded A. The comparison and offer from 89 survive Step 107. |
+| 151, 206 | Even after rollback and another lesson the batch still names revision 1 and three rows. Current revision 3 has four rows. |
+
+Expect 206 observations with Replace or Augment and 184 with Keep.
+A completed record never suggests a command. Only the most recent
+completed pair has a saved writer. Later entries increase the work
+of finding it. The earlier history still travels with the question.
+A plausible substituted writer can pass the worker's structural
+checks. Full replay checks it against the actual Note. See the
+[offline evidence and limits](../docs/handoffs/claude_and_iterfly_mm2_last_batch.md).
+Dispatch stays disabled.
