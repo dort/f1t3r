@@ -1,0 +1,35 @@
+; One verified live snapshot per view. Pending explicitly attests an
+; empty slot. The runner's journal still has to account for submissions.
+(exec 11 (, (Agreed $v $k) (Result $v $k $w)) (, (Slot $v $k Pass)))
+(exec 12 (, (Differs $v $k) (Result $v $k $w)) (, (Slot $v $k Fail)))
+(exec 13 (, (Pending $v $k)) (, (Slot $v $k Gap)))
+
+; Work backwards. A stored discrepancy removes every later gap from
+; consideration. A missing fact blocks the fold even behind a failure.
+(Fold Pass 0 0) (Fold Pass 1 1) (Fold Pass 2 2) (Fold Pass 3 3) (Fold Pass 4 4) (Fold Pass 5 5)
+(Fold Fail 0 0) (Fold Fail 1 0) (Fold Fail 2 0) (Fold Fail 3 0) (Fold Fail 4 0) (Fold Fail 5 0)
+(Fold Gap  0 1) (Fold Gap  1 2) (Fold Gap  2 3) (Fold Gap  3 4) (Fold Gap  4 5) (Fold Gap  5 6)
+(exec 14 (, (Slot $v h $s) (Fold $s 0 $n)) (, (Gaps $v h $n)))
+(exec 15 (, (Slot $v g $s) (Gaps $v h $m) (Fold $s $m $n)) (, (Gaps $v g $n)))
+(exec 16 (, (Slot $v f $s) (Gaps $v g $m) (Fold $s $m $n)) (, (Gaps $v f $n)))
+(exec 17 (, (Slot $v e $s) (Gaps $v f $m) (Fold $s $m $n)) (, (Gaps $v e $n)))
+(exec 18 (, (Slot $v d $s) (Gaps $v e $m) (Fold $s $m $n)) (, (Gaps $v d $n)))
+(exec 19 (, (Slot $v c $s) (Gaps $v d $m) (Fold $s $m $n)) (, (Gaps $v c $n)))
+
+; Only a copy with both Waiting slots empty can spend two checks in
+; its first batch. Each group also requires one new plan.
+(exec 20 (, (Strategy $v $t FirstGap)) (, (Mode $v $t Single)))
+(exec 21 (, (Strategy $v $t BothWaiting) (Result $v c $w)) (, (Mode $v $t Single)))
+(exec 22 (, (Strategy $v $t BothWaiting) (Result $v d $w)) (, (Mode $v $t Single)))
+(exec 23 (, (Strategy $v $t BothWaiting) (Pending $v c) (Pending $v d)) (, (Mode $v $t Pair)))
+
+; Mode, maximum checks, minimum checks, minimum and maximum batches.
+; Include a fresh plan, a seal and its recovery read even with no gaps.
+(Work Single 0 0 3 3)
+(Work Single 1 1 5 5) (Work Single 2 1 5 7) (Work Single 3 1 5 9)
+(Work Single 4 1 5 11) (Work Single 5 1 5 13) (Work Single 6 1 5 15)
+(Work Pair 2 2 5 5) (Work Pair 3 2 5 7) (Work Pair 4 2 5 9)
+(Work Pair 5 2 5 11) (Work Pair 6 2 5 13)
+(exec 24 (, (Unsealed $v $t) (At $v c) (Result $v a $a) (Result $v b $b)
+            (Mode $v $t $mode) (Gaps $v c $n) (Work $mode $n $min $lo $hi))
+         (, (Action $v Remaining $t $min $n $lo $hi)))
