@@ -91,3 +91,32 @@ The phlo comparison you asked for cannot be made for the inline
 form, since it never completes. The deferred Note at 0 extra turns
 cost 253,067; the figures for 1, 10 and 100 follow. I have not run
 the index commands of the deferred form.
+
+## Every use of `toString` on a number, 14:57 UTC
+
+Search of `rholang/*.rho` at `4ae9095` for `.toString()` not applied
+to a dereferenced name:
+
+| File | Line | Use |
+|---|---:|---|
+| `paged_batch.rho` | 33, 38 | `index.toString()` as page key and page label (the path that failed above) |
+| `deferred_batch.rho` | 17, 18 | `step.toString()` in the index status |
+| `deferred_batch.rho` | 69 | `page.toString()` as page key and label when a page is built |
+| `direct_batch.rho` | 4 | `page.toString() == key` in the page read |
+
+The eleven other contract files that use `toString` apply it to a
+name only. So all three F5 storage designs, the newest direct read
+included, have a path that will raise this error on the node:
+the paged Note, the deferred index step and status, and every direct
+page read. `"${n}" % {"n": page}` gives the decimal string (probe
+above) and can stand in each place; alternatively send the page
+number as an integer and compare integers.
+
+## The other history lengths, so far
+
+The run is slow because each inline Note waits out the host's 300
+seconds. At 1 and 10 extra turns the inline Note again stayed
+PENDING. At 1 extra turn the deferred Note's reply could not be read
+by the host (a reader connection failed; "NOT READ"), so that data
+point is missing and is not evidence about the contract. The table
+of deferred Note costs follows when the run ends.
