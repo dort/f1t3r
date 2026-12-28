@@ -184,6 +184,32 @@ class SamplesTests(unittest.TestCase):
                 self.assertEqual(f.record(), [])
                 expect("runner", report, "Ignored")
 
+    def test_sample_route_rejects_wrong_arity_before_taking_the_book(self):
+        # sampleRequest indexes both arguments. Only these exact patterns may call it.
+        term = samples.installation(RUN, evidence.KEYS)
+        route = term.split("contract route(")[1].split("} else {")[0]
+        inspect = term.split("contract inspectBook(")[1].split("contract publish(")[0]
+        self.assertIn("inspectBook!(actor, signal, identity, *response)", route)
+        self.assertEqual(term.count("sampleRequest!("), 2)
+        self.assertIn('match [actor, signal]', inspect)
+        self.assertIn('_ => out!("Ignored", [])', inspect)
+
+        f = self.branch(108)
+        ticket = f.epoch
+        f.command("owner", ["Fund", ticket, ticket, ["Unit", "Unit"]], "two")
+        for role, tag, kind in (("owner", "FundSamples", "Funded"), ("runner", "Samples", "Complete")):
+            self.assertIn(f'signal.nth(0) == "{tag}"', route)
+            self.assertIn(f'["{role}", ["{tag}", _, _]] => sampleRequest!(signal, identity, *out)', inspect)
+            command = [tag, ticket, f.writer]
+            before = deepcopy((f.state, f.record(), f.archive))
+            for signal in (command[:1], command[:2], [*command, "extra"]):
+                with self.subTest(signal=signal):
+                    reply = f.command(role, signal, f"refused.{tag}.{len(signal)}")
+                    self.assertEqual(reply, dict(run=RUN, kind="Ignored", details=[], effect=["Quiet"]))
+                    self.assertEqual((f.state, f.record(), f.archive), before)
+            self.assertEqual(f.command(role, command, f"valid.{tag}")["kind"], kind)
+        self.assertEqual(set(f.slots), set(learn.MODES))
+
     def test_only_owner_with_two_unspent_units_and_all_original_pairs_can_reserve(self):
         for fault in ("one", "three", "role", "base", "ticket", "parent", "delta", "partial", "shape", "spent"):
             f = self.branch(108)
@@ -231,6 +257,11 @@ class SamplesTests(unittest.TestCase):
         self.assertTrue(f.admit_samples("runner", command, "spent"))
         spent = f.record()
         self.assertIsNone(f.complete(spent, failed=True))
+        # The reservation is gone. Trial sees an empty list, while Fund checks the debit.
+        individual = f.command("runner", ["Trial", f.epoch, "Keep", "spent"], "single")
+        self.assertEqual(individual["kind"], "Unfunded")
+        self.assertEqual(individual["details"][3], ["Empty", "spent"])
+        self.assertEqual(f.record(), spent)
         self.assertEqual(self.action(f.command("runner", ["NextTrial"], "read")),
                          ["Check", f.epoch, f.epoch, [["Samples", "spent", []]]])
         report = ["Report", f.snapshot, receipt(self.trace, 119)["state"][2][3], f.epoch]
@@ -340,8 +371,6 @@ class SamplesTests(unittest.TestCase):
         self.assertEqual(term.split("contract entry(")[1], prior.split("contract entry(")[1])
         self.assertEqual(term.split("contract publish(")[1].split("contract route(")[0],
                          prior.split("contract publish(")[1].split("contract route(")[0])
-        self.assertIn('["owner", ["FundSamples", _, _]]', term)
-        self.assertIn('["runner", ["Samples", _, _]]', term)
         private = term.split("contract runSamples(")[1].split("contract inspectBook(")[0]
         self.assertEqual(private.count("simulate!("), 3)
         self.assertIn("current == [snapshot, {}, spent]", private)
