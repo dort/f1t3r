@@ -12,7 +12,7 @@ from .probe import require
 
 READERS = ("validator1", "validator2", "validator3", "observer")
 DRAFT_SCENARIOS = ("Search", "Linked", "Pruned", "Refill", "Carry", "NextTrial", "Debits", "Delivery",
-                   "Revalidate", "Samples", "Adoptions", "Review")
+                   "Revalidate", "Samples", "Adoptions", "Review", "Cursor")
 TRIAL_SCENARIOS = ("Trials", "TrialTurn", "TrialCheck")
 USE_SCENARIOS = ("AtUse", "Recheck", "LastOpen")
 SCENARIOS = ("Keep", "Activate", "Race", *TRIAL_SCENARIOS, *DRAFT_SCENARIOS, *USE_SCENARIOS)
@@ -140,6 +140,9 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
             installation = last_open.install(run, keys)
         else:
             installation = at_use.install(run, keys, recheck=scenario == "Recheck")
+    elif scenario == "Cursor":
+        from . import cursor
+        installation = cursor.installation(run, keys)
     elif scenario == "Review":
         from . import review
         installation = review.installation(run, keys, recorded_hash=replay_installation_hash)

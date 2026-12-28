@@ -1,0 +1,126 @@
+    // A cursor holds the last writer, the remaining search and any
+    // suggestion. Only the controller supplies the search position.
+    new samples, option, testOne, lesson, saveCursor, request in {
+      SAMPLES
+
+      // The single tests precede conjunctions, then disjunctions.
+      // A pair keeps the unvisited left fields and the remaining rights
+      // for this left. Empty suffixes never run checkRows.
+      contract option(@goal, @fields, @position, out) = {
+        match position {
+          [] => option!(goal, fields, ["One", fields.get("required")], *out)
+          ["One", [test ...tail]] => out!([[goal, [test]]], ["One", tail])
+          ["One", []] => option!(goal, fields, ["Both", fields.get("required")], *out)
+          ["Both", []] => option!(goal, fields, ["Either", fields.get("either")], *out)
+          ["Either", []] => out!([], [])
+          [shape, [left ...more]] => option!(goal, fields, [shape, more, left, more], *out)
+          [shape, more, _, []] => option!(goal, fields, [shape, more], *out)
+          ["Both", more, left, [right ...tail]] => {
+            out!([[goal, [left, right]]], ["Both", more, left, tail])
+          }
+          ["Either", more, left, [right ...tail]] => {
+            out!([[goal, [left]], [goal, [right]]], ["Either", more, left, tail])
+          }
+        }
+      } |
+
+      contract lesson(@actor, @facts, @active, @progress, out) = {
+        if (actor == "agent" and facts.nth(1) == ["Turn", ["Rest"]] and
+            facts.nth(4) == ["Ready"] and active.length() < 2) {
+          match progress {
+            [] => out!([{}])
+            ["Learning", seen] => out!([seen])
+            _ => out!([])
+          }
+        } else { out!([]) }
+      } |
+
+      contract testOne(@active, @seen, @position, @identity, out) = {
+        new config, candidate in {
+          match active {
+            [] => config!("genesis", "Open", [], OPEN_FIELDS)
+            [[parent, "Open", program, _]] => config!(parent, "Attention", program, ATTENTION_FIELDS)
+          } |
+          for (@ref, @goal, @base, @fields <- config) {
+            option!(goal, fields, position, *candidate) |
+            for (@delta, @following <- candidate) {
+              if (delta == []) {
+                out!([identity, [], ["End"]], "Inconclusive", [identity])
+              } else {
+                new training, checked in {
+                  samples!(WITNESS_KEYS, seen, [SEED_CASE], *training) |
+                  for (@rows <- training) { checkRows!(base ++ delta, goal, rows, *checked) } |
+                  for (@report <- checked) {
+                    if (report.nth(0) == "Passed") {
+                      out!([identity, following, ["Propose", ref, goal, delta]],
+                           "Tried", [identity, delta, "Fits"])
+                    } else { out!([identity, following, []], "Tried", [identity, delta, "Miss"]) }
+                  }
+                }
+              }
+            }
+          }
+        }
+      } |
+
+      // A new witness rules out the submitted suggestion. It cannot
+      // rescue any earlier miss. A different proposal resets the search.
+      contract saveCursor(@kind, @signal, @identity, @prior, @after, @chosen, @waiting) = {
+        if (kind == "Revise" and signal == prior.nth(2)) {
+          cell!(after, chosen, waiting, [identity, prior.nth(1), []])
+        } else {
+          if (kind == "Revise" or kind == "Reviewed" or kind == "Retired" or kind == "Adopted") {
+            cell!(after, chosen, waiting, [identity, [], []])
+          } else { cell!(after, chosen, waiting, prior) }
+        }
+      } |
+
+      ROUTE
+
+      contract request(@actor, @signal, @identity, reply) = {
+        match signal {
+          ["Draft"] => {
+            for (@facts, @active, @progress, @cursor <<- cell) {
+              new allowed, response in {
+                lesson!(actor, facts, active, progress, *allowed) |
+                for (@context <- allowed) {
+                  match [context, cursor] {
+                    [[_], [writer, _, []]] => response!("Searching", [identity, writer])
+                    [[_], [writer, _, ["End"]]] => response!("Inconclusive", [identity, writer])
+                    [[_], [writer, _, proposal]] => response!("Drafted", [identity, writer, proposal])
+                    _ => response!("Ignored", [])
+                  }
+                } |
+                for (@kind, @details <- response) {
+                  reply!({"run": "RUN_ID", "kind": kind, "state": [facts, active, progress],
+                          "effect": ["Quiet"], "details": details})
+                }
+              }
+            }
+          }
+          ["Advance", ref] => {
+            for (@facts, @active, @progress, @cursor <- cell) {
+              new allowed, result in {
+                lesson!(actor, facts, active, progress, *allowed) |
+                for (@context <- allowed) {
+                  match [context, cursor] {
+                    [[seen], [writer, position, []]] => {
+                      if (ref == writer) { testOne!(active, seen, position, identity, *result) }
+                      else { result!(cursor, "Ignored", []) }
+                    }
+                    _ => result!(cursor, "Ignored", [])
+                  }
+                } |
+                for (@saved, @kind, @details <- result) {
+                  cell!(facts, active, progress, saved) |
+                  reply!({"run": "RUN_ID", "kind": kind, "state": [facts, active, progress],
+                          "effect": ["Quiet"], "details": details})
+                }
+              }
+            }
+          }
+          _ => route!(actor, signal, identity, *reply)
+        }
+      } |
+      AUTHENTICATED_ENTRY
+    }

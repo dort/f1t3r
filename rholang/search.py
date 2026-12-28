@@ -22,7 +22,10 @@ def field_options(goal):
 
 
 def contracts(run, *, pruned=False):
-    source = Path(__file__).with_suffix(".rho").read_text()
+    return render(Path(__file__).with_suffix(".rho").read_text(), run, pruned=pruned)
+
+
+def render(source, run, *, pruned):
     keys = [row[0] for row in learn.CASES if row[0] != recover.SEED[0]]
     seed = [*recover.SEED, recover.SEED[-1]]
     if pruned:
@@ -53,20 +56,21 @@ def read_draft(expect, state, parent, goal):
     return command
 
 
-def review(expect, before, goal):
+def review(expect, before, goal, *, cursor=None):
     """Independently check each read and submit only the returned candidate."""
     facts, active, progress = before
     parent = active[-1][0] if active else "genesis"
     base = learn.program(active)
     witnesses = {}
+    draft = cursor.read if cursor else read_draft
     for _ in range(len(learn.CASES)):
         state = [facts, active, progress]
-        command = read_draft(expect, state, parent, goal)
+        command = draft(expect, state, parent, goal)
         if goal == "Attention" and len(witnesses) == 1:
             # Retain the first suggestion only for audit. Submit the one
             # reconstructed by a second read from the same witness map.
             previous = command
-            command = read_draft(expect, state, parent, goal)
+            command = draft(expect, state, parent, goal)
             require(command == previous, "replacement draft changed")
         # The host learner checks the search order. It supplies no part of the request.
         examples = [recover.SEED] + [[key, *row] for key, row in witnesses.items()]
@@ -83,6 +87,8 @@ def review(expect, before, goal):
             require(key not in witnesses, "no progress on saved examples")
             witnesses[key] = [status, due, want]
             progress = ["Learning", dict(witnesses)]
+            if cursor:
+                cursor.revised(ticket)
         require(reply["details"] == report and reply["state"] == [facts, active, progress],
                 "wrong draft verdict or saved examples")
         if kind == "Reviewed":
@@ -122,10 +128,17 @@ def exercise(run, issue, expect, inspect, ledger, state, *, scenario, original_a
     suggested = scenario == "NextTrial" or tracked
     carrying = scenario == "Carry" or suggested
     refill = scenario == "Refill" or carrying
-    refused(expect, state, "helper")
+    # In Cursor the first interruption can precede any trial. Include
+    # the fourth signer so even this prefix can verify the installation.
+    refused(expect, state, "runner" if scenario == "Cursor" else "helper")
     lessons = []
+    writer = "genesis"
     for goal in learn.TARGETS:
-        snapshot, witnesses = review(expect, state, goal)
+        audit_search = None
+        if scenario == "Cursor":
+            from .cursor import Audit
+            audit_search = Audit(run, writer, goal)
+        snapshot, witnesses = review(expect, state, goal, cursor=audit_search)
         refused(expect, snapshot)
         sources = None
         if carrying and goal == "Attention" and scenario != "Revalidate":
@@ -147,7 +160,7 @@ def exercise(run, issue, expect, inspect, ledger, state, *, scenario, original_a
             book = bounded_trials(run, expect, snapshot, answer, sources=sources, return_book=True,
                                   suggested=suggested, tracked=tracked, expected_pair=expected_pair)
         else:
-            trials(expect, snapshot, answer, linked=scenario in ("Linked", "Pruned"))
+            trials(expect, snapshot, answer, linked=scenario in ("Linked", "Pruned", "Cursor"))
         if grouped:
             from . import revalidate
             report = revalidate.recover_report(run, trials_read, read, inspect, ledger, grouped=True)

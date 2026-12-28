@@ -282,3 +282,60 @@ includes both reads of the repeated suggestion. The three Attention
 trials alone still cost about 6.7 million phlo. The whole run cost
 5.4% less. Each measurement covers one serial installation with
 external dispatch disabled.
+
+## Resuming before a draft exists
+
+A Pruned draft tries several programs in one deploy. If that deploy
+runs out of phlo, the next worker starts at the beginning. In the
+separate [Cursor experiment](cursor.rho), a worker can stop after
+each candidate. The controller holds the remaining search position,
+its last writer and any suggestion in the same private cell as the
+lesson. The example table, order of candidates and four roles are
+unchanged. The agent alone can read or advance this search at rest.
+
+1. `["Draft"]` peeks at the cell. Searching gives the read and
+   writer IDs. The first writer is the marker `genesis`.
+2. `["Advance", writer]` checks that the writer still matches and
+   no suggestion is waiting. Rholang generates the next candidate
+   from the remaining fields. It tests the seed and saved examples
+   until the first miss. Tried names the new writer, candidate and
+   Fits or Miss. A second use of the same writer is Ignored.
+3. After Fits, Drafted gives both IDs and the complete Propose
+   command. A replacement can recover it without running another
+   search. Propose still needs the ordinary eight-row check. The
+   runner and owner retain their separate roles in comparison,
+   decision and activation. Inconclusive ends an exhausted search.
+
+A Miss has a separating example. It remains a miss as long as that
+example and the parent remain unchanged. When the controller rejects
+the saved proposal, it adds a separating example for that candidate
+too. The next Advance can therefore start immediately after it.
+Rejection of a different proposal, opening a review, adoption and
+retirement reset the position. A live turn can change Past and the
+counter. Neither is an input to this search. Both still matter to
+the trials, which use the state at review.
+
+Run the [offline checks](test_cursor.py) from the repository root.
+
+```sh
+python3 -B -m rholang.cursor > "$(mktemp -d)/cursor.rho"
+python3 -B -m unittest -v rholang.test_cursor
+```
+
+| Two lessons with the repeated Attention read | Search candidates tested | Search row evaluations | Most rows in one search deploy | Total deploys |
+|---|---:|---:|---:|---:|
+| Pruned | 24 | 57 | 17 | 72 |
+| Cursor | 12 | 28 | 4 | 101 |
+
+The Cursor schedule includes five delayed duplicates and a separate
+read before each advance. The counts exclude the proposal checker
+and the trials from search work. The [worker](cursor_worker.py)
+gets one verified read per process. [Replay](cursor.py) checks
+the entire order against the journal and receipts. A missing verdict
+stops replay. A new observation can recover the present position
+without explaining the fate of a particular submission.
+
+This bounds a step to one candidate and at most eight training rows.
+Advance changes the cell and can contend with a turn. It still
+returns Past. The bound gives no limit on phlo, total spending or
+time to adoption. The measurements here use synthetic receipts.

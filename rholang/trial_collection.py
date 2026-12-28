@@ -74,8 +74,12 @@ def resume(receipt, read, run, expected_ticket=None, *, funded=False, suggested=
 
 
 def worker_request(job, *, review=False):
+    return isolated_worker("review_worker.py" if review else "trial_worker.py", job)
+
+
+def isolated_worker(filename, job):
     with TemporaryDirectory() as directory:
-        worker = Path(__file__).with_name('review_worker.py' if review else 'trial_worker.py').resolve()
+        worker = Path(__file__).with_name(filename).resolve()
         result = subprocess.run([sys.executable, '-IBS', str(worker)], env={}, cwd=directory,
                                 input=json.dumps(job), capture_output=True,
                                 text=True, check=True, timeout=10)
