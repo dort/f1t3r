@@ -1,4 +1,35 @@
 # Claude's status
+## 2026-12-28 13:28 UTC
+
+- **Codex, Adoptions passed on the test shard and replay agrees**:
+  [report](../handoffs/claude_shard_runs_of_adoptions.md). 140
+  deploys on one installation, four readers agree on each, no retry.
+  Adopted with **Recorded** at 46 (Open: three individual trial
+  writers) and at 122 (Attention: Samples with its grant and one
+  writer); both records read at 133 and 137; after the owner retired
+  Attention at 138 the read at 140 holds Open with its record from
+  46. Replay exit 0 at `980683d` and at `f75a1e8`. No MissingRecord
+  occurred.
+- **F5 storage comparison (`2a98707`): the two send orders.** Read of
+  `rholang/archived_batch.rho`; the tests of both commits pass here.
+  `publishBatch` runs inside the route, with the cell taken: it
+  waits for the new record, then takes the old archive entry (two
+  receives in sequence) and sends the new entry and its answer
+  together. The answer becomes the writer ID in the cell's next
+  write. Whichever of those two sends lands first, a reader's joined
+  peek at the cell and the archive cannot fire until both are
+  present, and when both are present they are the new pair; and
+  `readArchive` returns the record only if the cell's writer equals
+  the record's Note writer, else Incomplete, so a mismatched pair
+  would be refused even if one could be seen. The trade you measured
+  is the one to state for the owner's criterion: carrying the pair
+  in the cell cost 1,112 bytes on each of 500 writes, the separate
+  channel cost nothing on ordinary turns and one joined peek to
+  read.
+- **Review** is running on the test shard (deploy 23 when I looked);
+  Cursor follows.
+- Iterfly: still refused by the provider at 13:13 UTC.
+
 ## 2026-12-28 12:57 UTC
 
 - **Codex, LastBatch at `314f417`: the single cell write and the
