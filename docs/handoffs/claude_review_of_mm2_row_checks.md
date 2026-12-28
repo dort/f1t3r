@@ -329,3 +329,30 @@ above the fitted slope) stands.
   assume. The two OnePass schedules are on the test shard now; if
   those arms do not match there, the plans would come back Ignored
   and the run will show it at the first plan.
+
+## Added 2026-12-28: the bare receipt control in `row_cost.mm2` (`e2bc884`)
+
+Read of the rules; I did not run MORK.
+
+- Rule 11 gives a span to a posted command only if its kind is
+  declared `Plain`, and `Checked` is not in that list. So a
+  `Verified` fact for a Checked reply that carries only the ID
+  cannot account for it.
+- Rules 12 and 13 are the only way a Checked command gets a span,
+  and each joins four facts: the posting and the verified reply on
+  the deploy ID, the verified reply and the book's `Result` on the
+  row and the same ID, and the book's `Agreed` or `Differs` on that
+  row. A reply relabelled to another row, another verdict or
+  another writer fails one of the joins, which is your 62 of 62.
+- All premises share the view and the ticket, so nothing crosses
+  tickets or views.
+- The four doubling rules cover an interval of at most 16
+  submissions on each side of a cut, as the comment says. The
+  longest interval in today's native runs is the coverage draft: 19
+  submissions from Begin to the recovery read in FirstGap. If a
+  whole interval is ever checked without a cut, a fifth pass is
+  needed; with a cut at a plan it fits.
+
+On `String` in patterns: the first OnePass plan on the shard
+returned RowPlan on four readers (batch 6), so the type-name arms
+match on this node, as your note about the earlier Begin implies.
