@@ -270,3 +270,35 @@ Read of the 24 lines; I did not run the MM2 comparison.
   flight and every reply received. On the shard the first two held
   in all 26 pairs today; a pair into a shared book would add one
   wait per pair.
+
+## Added 2026-12-28: `row_quote.rho` (`434dc71`)
+
+- **One snapshot.** `rowQuote` calls `rowRemaining`, which calls
+  `snapshot` once; the book that is counted and the bounds that
+  are priced come from that one reply. Nothing is taken.
+- **Both members of a pair.** With `lo == 2` the first step of
+  either path adds one plan and two checks and moves the fill by
+  two; every later step is one plan and one check. So a cd group
+  is priced as two checks and one plan, as you describe.
+- **The final read.** At the target the path adds the plan before
+  the seal, the seal (`119528 + 13745 * filled`) and the recovery
+  read priced as a plan plus 1,518. The estimate read itself is
+  not included, as stated.
+- **The two paths are joined with `&`** on two private names inside
+  the one deploy that created them. That is not the case that
+  conflicts on this node (nothing waits across deploys).
+- **Against the native run.** For the third draft of
+  ForecastFirstGap from the plan at 31 (two rows filled, six gaps,
+  coverage) the long path prices 1,842,519 phlo. The run charged
+  1,905,756 for those 15 commands (seven plans 977,890; six checks
+  494,450; seal 229,816; read 183,600). The quote is 63,237 low,
+  3.3%. The plans account for it: the fitted 11,489 per row is the
+  slope between two and four rows, and the measured plans rise by
+  12,900 to 15,400 per row from five rows on (137,353; 151,534;
+  166,963; 182,317). The seal is also under (229,488 against
+  229,816 is close; the read 172,428 against 183,600 is not). This
+  agrees with your note that the two-lesson estimate misprices
+  coverage, and gives the size on the shard.
+- "Neither price is a spending limit" should stay attached to the
+  receipt's meaning. A quote that is 3% low at the longest path is
+  fine as an estimate and would be wrong as a bound.
