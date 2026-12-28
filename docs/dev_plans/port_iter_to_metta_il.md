@@ -106,6 +106,15 @@ one seal. Only the sealed example could teach the learner. The
 reason for an interruption and the cost of obtaining all verdicts
 remain open.
 
+On [a separate copy with a different teaching rule](../handoffs/claude_and_iterfly_mm2_row_teaching.md),
+the same two failures on Active led to d and then Active or
+Waiting. The original order taught c and led to Due Now. With
+a fixed priority for each row, a replacement needed agreement
+on just the higher priorities before sealing a failure. Across
+128 starting sets the copy saved 76 checks of proposed drafts.
+Scoring the bounded programs first required 288 offline row
+evaluations. The installed rule stays unchanged.
+
 **Continuing under a bound, 2026-12-28 UTC.** The
 [owner's correction](controller_variants_against_f1r3fly_direction.md#revised-on-the-owners-correction-2026-12-28-0129-utc)
 asks how much complex work survives an interruption when more

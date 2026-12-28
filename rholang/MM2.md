@@ -401,6 +401,34 @@ read 19 shows two attempts but only one seal. A replacement needs
 the verified journal to distinguish a missing reply from a check
 that was never submitted.
 
+### Changing the lesson on a copy
+
+The [ranked selector](row_teaching.rho) tests a deliberate change
+to teaching. At installation the [fixture](row_teaching.py) counts
+how many bounded Open programs each row would eliminate, given
+the training examples. The evaluation records those scores, the
+training keys, the table version and MostEliminated.v1. Row
+checks still use the protected table. At SealRows, a higher
+scoring gap blocks a lower scoring discrepancy. The first in
+table order wins a tie. Coverage always needs all eight results.
+
+```sh
+python3 -B -m rholang.row_teaching a
+python3 -B -m rholang.row_teaching ab
+python3 -B -m unittest -v rholang.test_row_teaching
+MORK_BIN="$MORK_BIN" python3 -B -m unittest -v experiments.gslt.test_row_teaching
+python3 -B -m experiments.gslt.check_row_teaching --mork "$MORK_BIN"
+```
+
+With seed a, d outranks c by eight to five. With a and b,
+both score four and c takes precedence. Expect 50,712 gaps,
+16,872 ready books, 16,744 teaching decisions and 128 complete
+passes. The [comparison](../docs/handoffs/claude_and_iterfly_mm2_row_teaching.md)
+includes the cost of building the score table and an example
+where ranking requires more checks. These isolated copies have
+no trial or activation route. Existing installations retain
+FirstMismatch.v1.
+
 ## What the copies test
 
 For each passing program the host makes three independent copies of
