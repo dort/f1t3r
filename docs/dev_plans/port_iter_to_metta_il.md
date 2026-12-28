@@ -733,6 +733,12 @@ decide which copy acts.**
    recovered the rejected draft and its counterexample. Only the
    fixture owner could adopt the repair. Both confirmations survived
    rollback.
+   In the [worker restoration test](../handoffs/claude_and_iterfly_mm2_task_send.md#returning-after-the-repair-and-rollback)
+   a worker returned with a cache from revision 1. A single read
+   recovered revision 2. After rollback to the original manifest,
+   only revision 3's writer could serve as the base of a new
+   proposal. Keep returned A and D. Replace returned A, C and D
+   in a private comparison that still required an owner decision.
    Dispatch stayed off. Actual delivery and outage checks with this
    proposed tool remain open.
 5. Add memory, the remaining tools and the idle loop. Exercise creation,

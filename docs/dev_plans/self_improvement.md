@@ -310,7 +310,19 @@ After Pause the same Hear added C and started one lesson. A new worker
 recovered the example of a completed task wrongly included by the draft.
 The first answer stayed A. After the owner selected Replace the second
 offer contained A and C. This also checks a [reference failure](../handoffs/claude_and_iterfly_held_input_review_by_codex.md)
-in which finishing a wait can overwrite a previously saved message.
+in which finishing a wait could overwrite a previously saved message.
+The [pause repair](../handoffs/claude_and_iterfly_held_input_review_by_codex.md#review-of-the-pause-repair)
+preserves that input in the Python loop.
+
+In the [worker restoration test](../../rholang/TURNS.md#restoring-the-worker-with-its-original-cache)
+a runner recovered the idle counter and tool store in one peek.
+After rollback the original definition matched the stale cache.
+The revision writer had changed and the rows included C and D.
+The next comparison against revision 3 retained both confirmations.
+Adding D alone changes neither counter nor code revision. The query
+therefore uses the rows in the controller when it runs. A late
+decision fails, but looking up a previous decision after its
+manifest has disappeared remains open.
 
 ### Offline specification of the change protocol
 
