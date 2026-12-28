@@ -1,13 +1,13 @@
 """Interrupt the search before a draft exists. Synthetic state and receipts only."""
 from copy import deepcopy
-from itertools import permutations, product
+from itertools import count, permutations, product
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
 from . import activation_race as race, activation_replay, cursor, cursor_worker, evidence, gslt
-from . import learn, learn_probe, mm2, recover, trial_collection
+from . import learn, learn_probe, mm2, recover, search, trial_collection
 from .deploy import digest
 from .test_activation_race import RUN, URI
 from .test_linked import LinkedFixture
@@ -130,13 +130,15 @@ class CursorTests(unittest.TestCase):
             ledger.update(*entry)
         delayed = ["Advance", row(self.trace, 75)["deploy"]]
         writer = row(self.trace, 77)["deploy"]
+        ids = count()
 
         def issue(role, signal):
-            reply = f.command(signal, signal[0], role)
+            deploy = f"resumed-{next(ids)}"
+            reply = f.command(signal, deploy, role)
             if reply["kind"] == "Hear":
                 for attempt in (["Draft"], ["Advance", writer]):
-                    self.assertEqual(f.command(attempt, "during")["kind"], "Ignored")
-            return reply, signal[0]
+                    self.assertEqual(f.command(attempt, f"during-{next(ids)}")["kind"], "Ignored")
+            return reply, deploy
 
         after, outcome = race.checked_turn(issue, ledger, "count", "during-search", snapshot)
         self.assertEqual(outcome["result"], ["Count", "3"])
@@ -154,6 +156,29 @@ class CursorTests(unittest.TestCase):
         self.assertEqual(f.review_snapshot()[0], after[0])
         self.assertEqual(f.command(["Decide", "proposal", "Replace"], "early", "owner")["kind"], "Ignored")
         self.assertEqual((f.slots, f.trace, f.journal), ({}, [], []))
+
+        def expect(role, signal, kind):
+            reply, deploy = issue(role, signal)
+            self.assertEqual(reply["kind"], kind)
+            return reply, deploy
+
+        def inspect():
+            return expect("agent", ["Inspect"], "Observed")
+
+        # Count left the ledger unchanged. Even a comparison whose entire
+        # body fits both histories must use the post-interruption snapshot.
+        current = f.review_snapshot()
+        search.trials(expect, current, ledger.answer("Attention"), linked=True)
+        report = race.comparison(RUN, ledger, inspect, current)
+        earlier = [snapshot[0], *current[1:]]
+        self.assertTrue(evidence.matches(earlier, report[2]))
+        refused, _ = expect("runner", ["Report", earlier, report[2]], "Ignored")
+        self.assertEqual(refused["state"], current)
+        _, activate = race.authorize(expect, inspect, current, report)
+        adopted, _ = expect("runner", activate, "Adopted")
+        expect("runner", activate, "Ignored")
+        _, practice = race.checked_turn(issue, ledger, "Attention", "after-search", adopted["state"])
+        self.assertEqual((practice["result"], practice["invoked"]), (["Ids", ["A"]], False))
 
     def test_no_supplied_position_or_second_step_from_one_read(self):
         f = self.branch(29)

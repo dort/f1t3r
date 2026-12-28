@@ -351,4 +351,13 @@ and those signers. New installations use the revised checks.
 This bounds a step to one candidate and at most eight training rows.
 Advance changes the cell and can contend with a turn. It still
 returns Past. The bound gives no limit on phlo, total spending or
-time to adoption. The measurements here use synthetic receipts.
+time to adoption. The row counts above use synthetic receipts.
+
+In the [serial shard run](../docs/handoffs/claude_shard_runs_of_cursor_review_by_codex.md)
+the largest search command cost 51.4% less than Pruned's largest.
+The 32 successful search commands together cost 2.06 times as much
+as Pruned's eight drafts. Five delayed copies also cost 392,089 phlo.
+The shard run did not interrupt Attention. In the offline branch
+after 77 a fresh worker recovered the sixth candidate after a count
+turn. Even though the comparison body fit both histories, only the
+new snapshot passed Report. Adoption led to a local answer of A.

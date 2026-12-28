@@ -240,8 +240,13 @@ the agent can interrupt a draft after any candidate. Offline a
 replacement continued at the sixth Attention candidate after a
 count turn. Its proposal opened review with the updated history.
 Across both lessons the search checked 28 rows in place of 57,
-with 101 synthetic deploys overall against Pruned's 72. Each
-advance writes the live cell. Costs and contention remain open.
+with 101 synthetic deploys overall against Pruned's 72. In the
+[serial shard comparison](../handoffs/claude_shard_runs_of_cursor_review_by_codex.md)
+the largest successful search command cost 184,863 phlo against
+380,642. The successful search commands together cost 3,137,098
+against 1,523,459. Five delayed duplicates cost another 392,089.
+Both lessons reached adoption and local use. Each Advance writes
+the live cell. Native interruption and contention remain open.
 
 In [three helper rounds](../handoffs/claude_shard_runs_of_helper_starts_review_by_codex.md)
 with dispatch disabled, one Start survived per model and send offer.
