@@ -1,18 +1,34 @@
 """Forecast checks and submission groups from two retired, sealed Open evaluations."""
+from pathlib import Path
+
 from . import row_cells, row_strategy
+from .deploy import digest
 from .probe import require
 from .protocol import check_receipt
+
+
+def replay_installation(term, recorded_hash):
+    """Only the exact current or original reader for this run, strategy and signer set."""
+    if digest(term) == recorded_hash:
+        return term
+    original = Path(__file__).with_name("replay") / "row_forecast_0e907c1.rho"
+    before, start, rest = term.partition("  contract scoreHistory(")
+    _, end, after = rest.partition("  contract entry(")
+    require(start and end, "unexpected forecast template")
+    previous = before + original.read_text() + end + after
+    require(digest(previous) == recorded_hash, "unknown signed term for forecast installation")
+    return previous
 
 
 def scores(past):
     """Cost through the decisive prefix, starting with only ab and two places."""
     remaining = row_cells.ORDER[2:]
     lengths = []
-    for _, seal, _ in past:
-        match seal:
-            case ["Teach", key, _] if key in remaining:
+    for sample in past:
+        match sample:
+            case [_, ["Teach", key, _], _] if key in remaining:
                 lengths.append(remaining.index(key) + 1)
-            case ["Covered", _]:
+            case [_, ["Covered", _], _]:
                 lengths.append(len(remaining))
             case _:
                 raise ValueError("seal does not establish ab")
@@ -29,7 +45,11 @@ def transition(state, role, signal, deploy, *, run, strategy):
         case ["RowForecast", ref]:
             reply = dict(run=run, kind="Ignored", effect=["Quiet"], details=[])
             if role == "runner" and live and live[0] == ref and not live[-1]:
-                reply.update(kind="RowForecast", details=[deploy, ref, live[1], past, scores(past)])
+                try:
+                    totals = scores(past)
+                except ValueError:
+                    return state, reply
+                reply.update(kind="RowForecast", details=[deploy, ref, live[1], past, totals])
             return state, reply
     after, reply = row_strategy.transition(live, role, signal, deploy, run=run, strategy=strategy)
     if reply["kind"] == "Retired":

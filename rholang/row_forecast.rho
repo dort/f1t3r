@@ -37,12 +37,15 @@
             ["Teach", "g", _] => more!(3)
             ["Teach", "h", _] => more!(4)
             ["Covered", _] => more!(4)
+            _ => more!(0)
           } |
           for (@n <- more) {
-            scoreHistory!(tail, serial + 2 + n, paired + 2 + n, groups + 1 + n, early, either, *out)
+            if (n == 0) { out!([]) }
+            else { scoreHistory!(tail, serial + 2 + n, paired + 2 + n, groups + 1 + n, early, either, *out) }
           }
         }
       }
+      _ => out!([])
     }
   } |
 
@@ -57,7 +60,8 @@
               new result in {
                 scoreHistory!(past, 0, 0, 0, 0, 0, *result) |
                 for (@scores <- result) {
-                  out!("RowForecast", [identity, ticket, scope, past, scores])
+                  if (scores == []) { out!("Ignored", []) }
+                  else { out!("RowForecast", [identity, ticket, scope, past, scores]) }
                 }
               }
             } else { out!("Ignored", []) }

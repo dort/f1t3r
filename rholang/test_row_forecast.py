@@ -3,6 +3,7 @@ from copy import deepcopy
 from unittest import TestCase
 
 from . import evidence, row_cells, row_forecast, row_strategy
+from .deploy import digest
 from .row_race import ACTIVE, CORRECT, NOW
 from .test_activation_race import RUN
 
@@ -37,6 +38,33 @@ def read(state):
 
 
 class ForecastTests(TestCase):
+    def test_unknown_seal_refuses_the_entire_read_even_after_a_valid_sample(self):
+        valid = ["one", ["Teach", "d", "seal"], "owner"]
+        for invalid in (["old", ["Teach", "i", "other"], "retired"],
+                        ["old", ["Other", "other"], "retired"], ["old"]):
+            for past in ([invalid], [valid, invalid], [invalid, valid]):
+                state = begin(past, ACTIVE, "new", "ab")
+                same, reply = step(state, ["RowForecast", "new"], "read")
+                self.assertEqual(same, state)
+                self.assertEqual(reply, dict(run=RUN, kind="Ignored", effect=["Quiet"], details=[]))
+                with self.assertRaises(ValueError):
+                    row_forecast.observe(reply, "read", run=RUN, ticket="new")
+
+    def test_only_the_exact_earlier_forecast_term_can_replay(self):
+        # Rendered at f08f782 with RUN and evidence.KEYS.
+        for name, earlier in (("FirstGap", "fb5d7d51a9c6b1a1dd65f695bcbc80a2123d01634b83e9b8eb64fb38f632b309"),
+                              ("BothWaiting", "9901bbf0de12b3bed0c2dbcba65db4f84273531ff26392d953964f3793f2fd59")):
+            term = row_cells.install(RUN, evidence.KEYS, "RowCells", strategy=name, forecast=True)
+            self.assertEqual(row_forecast.replay_installation(term, digest(term)), term)
+            self.assertIn("_ => more!(0)", term)
+            self.assertIn("if (n == 0) { out!([]) }", term)
+            self.assertIn('if (scores == []) { out!("Ignored", []) }', term)
+            previous = row_forecast.replay_installation(term, earlier)
+            self.assertEqual(digest(previous), earlier)
+            self.assertNotIn("_ => more!(0)", previous)
+            with self.assertRaisesRegex(ValueError, "unknown signed term"):
+                row_forecast.replay_installation(term, digest(term.replace("_ => more!(0)", "")))
+
     def test_rendering_isolates_training_and_peeks_at_ticket_and_history_together(self):
         for name in row_cells.STRATEGIES:
             original = row_cells.install(RUN, evidence.KEYS, "RowCells", strategy=name)

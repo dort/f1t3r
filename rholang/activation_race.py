@@ -151,6 +151,9 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
         layout = scenario if scenario in ROW_LAYOUTS else "RowCells"
         installation = row_cells.install(run, keys, layout, split_c=split_c, strategy=strategy,
                                          forecast=scenario in FORECAST_SCENARIOS, bounds=bounds)
+        if scenario in FORECAST_SCENARIOS and replay_installation_hash is not None:
+            from . import row_forecast
+            installation = row_forecast.replay_installation(installation, replay_installation_hash)
     elif scenario == "PendingCall":
         from . import flat_adapter, pending_race
         installation, seed, continuation = pending_race.fixture(run, keys)
