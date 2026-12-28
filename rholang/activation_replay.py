@@ -106,26 +106,41 @@ def _check_trial_batch(prefix, requests, results, queues, run, uri, *, checked):
     require(sum(item.get("receipt_kind") == "Complete" for item in queues) <= 1, "duplicate completion")
 
 
-def _check_row_batch(prefix, requests, results, queues, run, uri):
-    """Only distinct, previously untested keys are paired in the two row scenarios."""
+def _check_row_batch(prefix, requests, results, queues, run, uri, *, split_c):
+    """Check each surviving row against the current ticket and any earlier c admission."""
     from . import ordered_rows
 
+    claim = None
     for record in reversed(prefix):
         reply, = record["raw"]["views"]["observer"]["receipts"]
+        if reply["kind"] == "Admitted":
+            claim = record["raw"]["deploy"]
         if reply["kind"] == "Begun":
             ticket, _, program, _ = reply["state"][2]
             break
     else:
         raise ValueError("no preceding Open evaluation")
-    terms = {gslt.Call(["CheckRow", ticket, k]).term(run, uri): k for k in ordered_rows.TABLE}
+    commands = {k: ["CheckRow", ticket, k] for k in ordered_rows.TABLE}
+    if split_c:
+        commands["c"] = ["FinishRow", ticket, "c", claim] if claim else ["AdmitRow", ticket, "c"]
+    terms = {gslt.Call(command).term(run, uri): key for key, command in commands.items()}
     for request, raw, item in zip(requests, results, queues, strict=True):
         key = terms.pop(request["term"], None)
         require(key and request["role"] == "runner", "unexpected row request")
         if "receipt_kind" in item:
             receipt, = raw["views"]["observer"]["receipts"]
-            entry = [raw["deploy"], ordered_rows.verdict(program, key)]
-            check_receipt(receipt, dict(run=run, kind="Checked", effect=["Quiet"], details=[ticket, key, entry]))
-            item.update(ticket=ticket, key=key, writer=raw["deploy"])
+            item.update(ticket=ticket, key=key)
+            if commands[key][0] == "AdmitRow":
+                kind, details = "Admitted", [ticket, key, raw["deploy"]]
+                item.update(admission=raw["deploy"])
+            else:
+                entry = [raw["deploy"], ordered_rows.verdict(program, key)]
+                kind, details = "Checked", [ticket, key, entry]
+                item.update(writer=raw["deploy"])
+                if commands[key][0] == "FinishRow":
+                    details.insert(2, claim)
+                    item.update(admission=claim)
+            check_receipt(receipt, dict(run=run, kind=kind, effect=["Quiet"], details=details))
 
 
 def _last_batch(requests, results, keys, run, prefix):
@@ -215,7 +230,8 @@ def _replay(directory, *, stopped):
                 _check_trial_batch(prefix, batch, results, queues, run, installation["uri"],
                                    checked=outcome["scenario"] == "TrialCheck")
             elif outcome["scenario"] in activation_race.ROW_SCENARIOS and len(batch) > 1:
-                _check_row_batch(prefix, batch, results, queues, run, installation["uri"])
+                _check_row_batch(prefix, batch, results, queues, run, installation["uri"],
+                                 split_c=outcome["scenario"] == "SlotAdmission")
             else:
                 require(all(q.get("receipt_kind") not in ("Stored", "Complete") for q in queues),
                         "unexpected trial receipt")

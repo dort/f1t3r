@@ -1,5 +1,5 @@
 """Unsigned two-queue comparison. The host retains the submission journal and reader views."""
-from . import gslt, learn, mm2, recover, recover_probe, row_cells, row_worker, task_probe
+from . import gslt, learn, mm2, recover, recover_probe, row_cells, row_worker, slot_admission, task_probe
 from .probe import require
 from .protocol import check_receipt
 
@@ -8,44 +8,81 @@ NOW = [["Open", [["Due", "Now"]]]]
 CORRECT = ACTIVE + [["Open", [["Status", "Waiting"]]]]
 
 
-def exercise(run, batch):
+def exercise(run, batch, *, split_c=False):
     """Check the entire reply before proceeding. A pair writes distinct keys in either order."""
-    state = []
+    state, claim = [], None
 
-    def accept(role, signal, result, expected):
-        nonlocal state
-        receipt, deploy = result
-        after, wanted = row_cells.transition(state, role, signal, deploy, run=run)
-        require(wanted["kind"] == expected, "unexpected row schedule")
-        check_receipt(receipt, wanted)
-        state = after
-        return receipt, deploy
+    def group(*jobs):
+        nonlocal state, claim
+        results = batch([(role, signal) for role, signal, _ in jobs])
+        for (role, signal, expected), (receipt, deploy) in zip(jobs, results, strict=True):
+            if split_c:
+                (state, claim), wanted = slot_admission.transition((state, claim), role, signal, deploy, run=run)
+            else:
+                state, wanted = row_cells.transition(state, role, signal, deploy, run=run)
+            require(wanted["kind"] == expected, "unexpected row schedule")
+            check_receipt(receipt, wanted)
+        return results
 
     def issue(role, command, kind):
-        result, = batch([(role, command)])
-        return accept(role, command, result, kind)
+        result, = group((role, command, kind))
+        return result
 
     def check(keys):
-        commands = [("runner", ["CheckRow", ticket, key]) for key in keys]
-        results = batch(commands)
-        for (role, signal), result in zip(commands, results, strict=True):
-            accept(role, signal, result, "Checked")
+        group(*(("runner", ["CheckRow", ticket, key], "Checked") for key in keys))
 
     def read():
         receipt, deploy = issue("runner", ["RowSnapshot"], "RowSnapshot")
         return task_probe.isolated(row_worker, receipt=receipt, read=deploy, scope=row_cells.scope(run),
                                    evaluation=ticket)
 
+    def inspect_slot(expected):
+        receipt, deploy = issue("runner", ["SlotSnapshot"], "SlotSnapshot")
+        observation = slot_admission.observe(receipt, deploy, run=run, ticket=ticket, program=program)
+        require(observation["slot"] == expected and not observation["commands"], "wrong slot evidence")
+        return observation["prefix"]
+
+    def split_waiting():
+        # The coordinator has every verdict. The replacement receives none
+        # of them, even when the earlier receipt is still in the journal.
+        admit = ("runner", ["AdmitRow", ticket, "c"], "Admitted")
+        d = ("runner", ["CheckRow", ticket, "d"], "Checked")
+        if program == ACTIVE:
+            issue("runner", ["CheckRow", ticket, "c"], "Ignored")
+            issue(*d)
+            require(inspect_slot(["Free"]) == ["Gap", "c"], "wrong free slot")
+        if program == ACTIVE + NOW:
+            group(admit, d)
+        else:
+            issue(*admit)
+        issue("runner", ["SealRows", ticket], "Gap")
+        require(inspect_slot(["Admitted", claim]) == ["Gap", "c"], "lost admission")
+        finish = ("runner", ["FinishRow", ticket, "c", claim], "Checked")
+        if program == CORRECT:
+            group(finish, d)
+            check("ef")
+            check("gh")
+        else:
+            issue("runner", ["FinishRow", ticket, "c", ticket], "Ignored")
+            issue(*finish)
+        issue("runner", finish[1], "Ignored")
+        completed = ["Completed", claim, state[3]["c"][0]]
+        require(inspect_slot(completed) == ["Ready"], "wrong prefix after completion")
+        return completed
+
     lessons = []
     old = None
     for program, chosen, successor in ((ACTIVE, "c", NOW), (ACTIVE + NOW, "d", CORRECT), (CORRECT, None, None)):
         _, ticket = issue("agent", ["Begin", "genesis", "Open", program], "Begun")
         if program == ACTIVE:
-            issue("helper", ["CheckRow", ticket, "c"], "Ignored")
+            issue("helper", ["AdmitRow" if split_c else "CheckRow", ticket, "c"], "Ignored")
         elif program == ACTIVE + NOW:
             issue("runner", ["CheckRow", old, "d"], "Ignored")
         check("ab")
-        if program == ACTIVE + NOW:
+        if split_c:
+            completed = split_waiting()
+            seal = ["SealRows", ticket]
+        elif program == ACTIVE + NOW:
             check("d")
             issue("runner", ["SealRows", ticket], "Gap")
             # After a stop give the replacement just the verified view.
@@ -60,12 +97,13 @@ def exercise(run, batch):
             else:
                 issue("runner", ["CheckRow", ticket, "d"], "Ignored")
 
-        seal = read()
-        require(seal == ["SealRows", ticket], "unexpected work after prefix")
+        if not split_c:
+            seal = read()
+            require(seal == ["SealRows", ticket], "unexpected work after prefix")
         _, sealed = issue("runner", seal, "Sealed")
         if program == ACTIVE:
             issue("runner", seal, "Ignored")
-        action = read()
+        action = inspect_slot(completed) if split_c else read()
         serial = learn.example(program, "Open")
         if chosen is None:
             require(action == ["Covered", ticket, sealed] and serial[0] == "Passed"

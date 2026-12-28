@@ -6,7 +6,7 @@ logs. This module never signs, opens connections or dispatches effects.
 from collections import Counter
 
 from . import evidence, gslt, learn, learn_probe, learn_worker, mm2, recover, recover_probe
-from .row_cells import SCENARIOS as ROW_SCENARIOS
+from .row_cells import SCENARIOS as ROW_LAYOUTS
 from .bound import URI
 from .deploy import digest
 from .probe import require
@@ -17,6 +17,7 @@ DRAFT_SCENARIOS = ("Search", "Linked", "Pruned", "Refill", "Carry", "NextTrial",
                    "Revalidate", "Samples", "Adoptions", "Review", "Cursor")
 TRIAL_SCENARIOS = ("Trials", "TrialTurn", "TrialCheck")
 USE_SCENARIOS = ("AtUse", "Recheck", "LastOpen")
+ROW_SCENARIOS = (*ROW_LAYOUTS, "SlotAdmission")
 SCENARIOS = ("Keep", "Activate", "Race", "PendingCall", *TRIAL_SCENARIOS, *DRAFT_SCENARIOS,
              *USE_SCENARIOS, *ROW_SCENARIOS)
 OPEN = [["Open", [["Status", "Active"]]], ["Open", [["Status", "Waiting"]]]]
@@ -142,7 +143,8 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
     original_adoptions = False
     if scenario in ROW_SCENARIOS:
         from . import row_cells, row_race
-        installation = row_cells.install(run, keys, scenario)
+        split_c = scenario == "SlotAdmission"
+        installation = row_cells.install(run, keys, "RowCells" if split_c else scenario, split_c=split_c)
     elif scenario == "PendingCall":
         from . import flat_adapter, pending_race
         installation, seed, continuation = pending_race.fixture(run, keys)
@@ -264,7 +266,7 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
     require(URI.fullmatch(uri), "invalid installation URI")
     if scenario in ROW_SCENARIOS:
         check_receipt(installed, dict(run=run, kind="Installed", version=1, uri=uri))
-        lessons = row_race.exercise(run, batch)
+        lessons = row_race.exercise(run, batch, split_c=split_c)
         return dict(run=run, scenario=scenario, observations=len(seen), lessons=lessons)
     if scenario == "PendingCall":
         check_receipt(installed, dict(run=run, kind="Installed", version=1, uri=uri))
