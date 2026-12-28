@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 
-from . import batch_worker, deferred_batch, evidence, page_cost, paged_batch, task_probe
+from . import batch_worker, deferred_batch, direct_batch, evidence, page_cost, paged_batch, task_probe
 from .batch_cost import entries, size
 from .probe import require
 
@@ -16,11 +16,14 @@ def fixture(directory, turns):
     return [*pending[:4], [], []], run, command, view
 
 
-def note_pair(directory, turns, run, keys):
-    """Return two installation sources, one runner command and its expected public receipt.
+KERNELS = {"inline": paged_batch, "deferred": deferred_batch, "direct": direct_batch}
+
+
+def note_pair(directory, turns, run, keys, *, include_direct=False):
+    """Return matched installations, one runner command and its expected public receipt.
 
     The synthetic initial state comes from the replayed paged Replace trace.
-    The completing deploy ID is private to the two recovery fields.
+    Only the private recovery state depends on the completing deploy ID.
     """
     seed, _, command, _ = fixture(directory, turns)
     terms = {}
@@ -29,17 +32,39 @@ def note_pair(directory, turns, run, keys):
     def cell(state):
         return "  cell!(" + ", ".join(map(json.dumps, state[:5])) + ") |"
 
-    for name, kernel in (("inline", paged_batch), ("deferred", deferred_batch)):
+    for name, kernel in KERNELS.items():
+        if name == "direct" and not include_direct:
+            continue
         source = kernel.install(run, keys)
-        original = cell(kernel.initial())
+        initial = kernel.initial()
+        original = cell(initial)
         require(source.count(original) == 1, "unexpected initial cell")
         terms[name] = source.replace(original, cell(seed))
-        kind, after, effect, details = kernel.transition(seed, "runner", command, name, run=run)
+        kind, after, effect, details = kernel.transition(seed[:len(initial)], "runner", command, name, run=run)
         receipt = dict(run=run, kind=kind, state=after[:3], effect=effect, details=details)
         require(kind == "Note" and effect == ["Quiet"] and (expected is None or receipt == expected),
                 "different Note")
         expected = receipt
     return terms, command, expected
+
+
+def page_checks(directory, turns, run, name, writer):
+    """After a verified Note, yield (runner signal, expected record) for its actual deploy ID."""
+    kernel = KERNELS[name]
+    seed, _, command, view = fixture(directory, turns)
+    kind, state, _, _ = kernel.transition(seed[:len(kernel.initial())], "runner", command, writer, run=run)
+    require(kind == "Note", "expected a completed pair")
+    count = entries(view["offer"][2][3])
+    last = (count - 1) // batch_worker.PAGE_WIDTH
+    if kernel is deferred_batch:
+        for i in range(last + 1):
+            signal = ["IndexBatch", writer, str(i)]
+            state, receipt = step(state, run, "runner", signal, "check", "IndexBatch")
+            yield signal, receipt["details"][1]
+    for signal in (["LastBatch"], ["BatchPage", writer, str(last)]):
+        kind, same, effect, details = kernel.transition(state, "runner", signal, "check", run=run)
+        require(kind == signal[0] and same == state and effect == ["Quiet"], "unexpected page read")
+        yield signal, details[1]
 
 
 def step(state, run, actor, command, deploy, expected):
@@ -111,12 +136,15 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, help="verified paged-batch Replace run")
     parser.add_argument("--turns", type=int, choices=(0, 1, 10, 100), default=100)
-    parser.add_argument("--terms", type=Path, help="write the paired synthetic Note fixtures to a new directory")
+    parser.add_argument("--terms", type=Path, help="write matched Note and page fixtures to a new directory")
     args = parser.parse_args()
     if args.terms:
-        terms, command, receipt = note_pair(args.directory, args.turns, "0" * 32, evidence.KEYS)
+        run = "0" * 32
+        terms, command, receipt = note_pair(args.directory, args.turns, run, evidence.KEYS, include_direct=True)
         args.terms.mkdir(exist_ok=False)
         for name, source in terms.items():
             (args.terms / (name + ".rho")).write_text(source)
+            checks = list(page_checks(args.directory, args.turns, run, name, "note"))
+            (args.terms / (name + ".json")).write_text(json.dumps(checks))
         (args.terms / "note.json").write_text(json.dumps(dict(actor="runner", signal=command, receipt=receipt)))
     print(json.dumps(compare(args.directory, args.turns), indent=2))

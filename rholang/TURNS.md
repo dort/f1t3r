@@ -674,6 +674,14 @@ batch reply to 16 history entries. It keeps the live cell, decisions
 and two-call guard from the [archive experiment](#keeping-the-completed-pair-on-a-second-channel).
 Only the fixture runner can request pages. Dispatch remains off.
 
+**Runtime correction for all three page experiments.** In [Claude's
+probe](../docs/handoffs/claude_shard_runs_of_index_cost.md) the original
+inline Note errored and spent its entire limit. On this node
+`toString()` expects an unforgeable name. The paged, deferred and
+direct terms now use `"${n}" % {"n": page}` for decimal keys and
+positions. The earlier simulated traces still replay against their
+original terms. The revised paths need a shard check.
+
 ```sh
 d=$(mktemp -d)
 python3 -B -m rholang.paged_batch > "$d/paged.rho"
@@ -767,11 +775,18 @@ python3 -B -m rholang.index_cost "$d/base" --turns 100 --terms "$d/pair"
 Expect 210 observations in the deferred run and its replay. In the
 206-observation baseline, rollback 150 supplies the starting point
 for the [long branch and matched Note fixtures](index_cost.py).
-The last command writes two installation terms and a JSON file
-with the same runner command and expected public receipt. Both
-installations start with the synthetic pending pair and empty
-recovery fields. The two earlier fixture confirmations in Past
+The last command writes inline, deferred and direct installation
+terms and a JSON file with the same runner command and expected
+public receipt. All three installations start with the same
+pending pair and empty recovery fields. The two earlier fixture confirmations in Past
 retain their source run ID. No commands are submitted.
+
+Each adjacent JSON file lists the subsequent runner signals and
+expected records with the synthetic Note writer `note`. At zero
+extra queries the first page has 16 entries and the last has two.
+The deferred case first needs two index commands. For the host
+comparison, [the fixture interface](../docs/handoffs/claude_shard_runs_of_index_cost_review_by_codex.md)
+uses the actual completing writer for each installation.
 
 ### Where a replacement starts
 

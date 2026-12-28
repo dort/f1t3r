@@ -2,10 +2,38 @@
 from copy import deepcopy
 from itertools import permutations
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 import unittest
 
-from . import batch_worker, evidence, gslt_probe, helpers, page_cost, paged_batch, task_probe
+from . import batch_worker, deferred_batch, direct_batch, evidence, gslt_probe, helpers, page_cost, paged_batch, task_probe
+from .deploy import digest
+
+
+class PageKeyTests(unittest.TestCase):
+    def test_rendered_terms_interpolate_numbers_and_only_stringify_names(self):
+        # Integer toString aborts the deploy on this node. Check the rendered
+        # routes, including the index status branches the Note fixture skips.
+        for kernel, counts in ((paged_batch, {"index": 4}), (deferred_batch, {"step": 2, "page": 2}),
+                               (direct_batch, {"page": 1})):
+            source = kernel.install("0" * 32, evidence.KEYS)
+            self.assertIn("*actual.toString()", source)
+            self.assertNotIn(".toString(", re.sub(r"\*\w+\.toString\(\)", "", source))
+            for field, count in counts.items():
+                self.assertEqual(source.count('"${n}" % {"n": ' + field + '}'), count)
+
+    def test_only_exact_pre_fix_installations_can_replay(self):
+        # Simulated terms from 4ae9095, rendered with the same run and roles.
+        for kernel, original in (
+            (paged_batch, "b7fbde3f19859ad2df2801fd10be655828d83bccfdd6020d7c1ac864b8f3e3bc"),
+            (deferred_batch, "383a26a326e6b8b870063f449474732fae601742e84145579df68c622d5de72d"),
+            (direct_batch, "e407bc3f772ae7558f50b8540f95b38aa246a9eaba7cca651362ff6ec662e195"),
+        ):
+            source = kernel.install("0" * 32, evidence.KEYS)
+            self.assertNotEqual(digest(source), original)
+            self.assertEqual(digest(gslt_probe.replay_page_source(source, original)), original)
+            with self.assertRaisesRegex(ValueError, "wrong deploy term"):
+                gslt_probe.replay_page_source(kernel.install("1" * 32, evidence.KEYS), original)
 
 
 class PageTests(unittest.TestCase):

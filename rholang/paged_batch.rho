@@ -30,12 +30,12 @@
       ["Add", item, tail] => {
         if (items.length() == PAGE_WIDTH) {
           splitPast!(past, writer, index + 1, [],
-                     pages.set(index.toString(), [writer, index.toString(), items]), *out)
+                     pages.set(("${n}" % {"n": index}), [writer, ("${n}" % {"n": index}), items]), *out)
         } else { splitPast!(tail, writer, index, items ++ [item], pages, *out) }
       }
       ["Nil"] => {
         if (items == []) { out!([]) }
-        else { out!([index + 1, pages.set(index.toString(), [writer, index.toString(), items])]) }
+        else { out!([index + 1, pages.set(("${n}" % {"n": index}), [writer, ("${n}" % {"n": index}), items])]) }
       }
       _ => out!([])
     }

@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from . import batch_worker, deferred_batch, evidence, gslt_probe, helpers, index_cost, page_cost, paged_batch
+from . import batch_worker, deferred_batch, evidence, gslt, gslt_probe, helpers, index_cost, page_cost, paged_batch
 
 
 class DeferredTests(unittest.TestCase):
@@ -67,6 +67,26 @@ class DeferredTests(unittest.TestCase):
             self.assertEqual(receipt["state"], self.step([*before, []], command, "x", "Note")[0][:3])
             self.assertIn("splitPast!", terms["inline"])
             self.assertNotIn("splitPast!", terms["deferred"])
+
+    def test_smoke_cases_reach_decimal_keys_after_note_and_match_both_page_ends(self):
+        writer = "a" * 128
+        for turns, last in ((0, 1), (1, 1), (10, 2), (100, 19)):
+            terms, _, _ = index_cost.note_pair(self.directory, turns, self.run_id, evidence.KEYS, include_direct=True)
+            self.assertEqual(set(terms), {"inline", "deferred", "direct"})
+            self.assertIn("contract directPage(", terms["direct"])
+            checks = {k: list(index_cost.page_checks(self.directory, turns, self.run_id, k, writer)) for k in terms}
+            for cases in checks.values():
+                for signal, _ in cases:
+                    gslt.Call(signal).term(self.run_id, "rho:id:" + "a" * 54)
+            for i in range(last):
+                self.assertEqual(checks["deferred"][i], (["IndexBatch", writer, str(i)],
+                                                         ["Indexing", writer, str(i+1)]))
+            self.assertEqual(checks["deferred"][last], (["IndexBatch", writer, str(last)], ["Indexed", writer]))
+            self.assertEqual(checks["inline"], checks["deferred"][last+1:])
+            for i, flag in ((0, "More"), (1, "End")):
+                signal, page = checks["inline"][i]
+                self.assertEqual(page[:4], ["Page", writer, str(i * last), last+1])
+                self.assertEqual(checks["direct"][i], (signal, ["Slice", writer, page[2], flag, *page[4:]]))
 
     def test_cold_restart_after_page_zero_and_live_step_measures_all_archive_writes(self):
         self.assertEqual(index_cost.compare(self.directory), dict(

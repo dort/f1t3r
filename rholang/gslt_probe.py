@@ -19,6 +19,17 @@ TASK_PROTOCOLS = ("tasks", "task-send", "task-confirm", "task-buffer", "task-cor
                   "paged-batch", "deferred-batch", "direct-batch")
 
 
+def replay_page_source(source, recorded_hash):
+    """Recognize the original simulated installations. Never submit their integer toString calls."""
+    if digest(source) == recorded_hash:
+        return source
+    original = source
+    for field in ("index", "step", "page"):
+        original = original.replace('("${n}" % {"n": ' + field + '})', field + ".toString()")
+    require(digest(original) == recorded_hash, "wrong deploy term")
+    return original
+
+
 def exercise(submit, choice):
     """All inputs are ground terms. Outputs are recorded data, never dispatched."""
     def put(role, signal, kind):
@@ -159,6 +170,8 @@ def execute(directory, header, submit=None, saved=None, *, check_program=None):
         if saved is not None:
             row = next(saved, None)
             require(row is not None and row["signal"] == signal, "unexpected or missing signal")
+            if not call and header["protocol"] in ("paged-batch", "deferred-batch", "direct-batch"):
+                source = replay_page_source(source, row["term_sha256"])
             deploy = row["deploy"]
         elif submit:
             row = submit(actor, call, trace.queue, uri, digest(source))
