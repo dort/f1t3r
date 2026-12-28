@@ -1,0 +1,17 @@
+; Run first_witness.mm2 on positions a..h in descending elimination
+; order, ties by table order. In each verified view the checker maps
+; a position back to the actual row and its writer. The draft cannot
+; supply the order, status, writer or seal.
+(exec 11 (, (Policy $v MostEliminated $t) (Unsealed $v $t) (Resume $v $p) (Hole $v $p $k))
+         (, (Action $v Gap $k)))
+(exec 12 (, (Policy $v MostEliminated $t) (Unsealed $v $t) (Teach $v $p) (Checked $v $p $k $w))
+         (, (Action $v Ready)))
+(exec 13 (, (Policy $v MostEliminated $t) (Unsealed $v $t) (Covered $v Yes))
+         (, (Action $v Ready)))
+
+; A real failure on another row cannot justify this particular seal.
+(exec 14 (, (Policy $v MostEliminated $t) (Sealed $v $t Teach $k $s)
+            (Teach $v $p) (Checked $v $p $k $w))
+         (, (Action $v Teach $k $s $w)))
+(exec 15 (, (Policy $v MostEliminated $t) (Sealed $v $t Covered $s) (Covered $v Yes))
+         (, (Action $v Covered $s)))
