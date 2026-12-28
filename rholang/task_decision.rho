@@ -1,0 +1,48 @@
+            // One historical answer. Absence here cannot settle an outstanding deploy.
+            ["RUN_ID", ["Decision", ticket]] => {
+              for (@actor <- role) {
+                if (actor == "runner") {
+                  for (_, _, _, @decisions <<- cell) {
+                    new found in {
+                      if (decisions.contains(ticket)) { found!(decisions.get(ticket)) }
+                      else { found!([]) } |
+                      for (@record <- found) {
+                        reply!({"run": "RUN_ID", "kind": "Decision", "effect": ["Quiet"],
+                                "details": [*actual.toString(), ticket, record]})
+                      }
+                    }
+                  }
+                } else {
+                  reply!({"run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []})
+                }
+              }
+            }
+            ["RUN_ID", signal] => {
+              for (@actor <- role; @facts, @store, @job, @decisions <- cell) {
+                new result in {
+                  match [actor, signal] {
+                    ["owner", ["Decide", ticket, _, _]] => {
+                      if (decisions.contains(ticket)) {
+                        if (decisions.get(ticket).nth(0) == signal) {
+                          result!("Recalled", facts, store, job, ["Quiet"], decisions.get(ticket))
+                        } else { decline!(facts, store, job, *result) }
+                      } else { govern!(actor, signal, *actual.toString(), facts, store, job, *result) }
+                    }
+                    _ => govern!(actor, signal, *actual.toString(), facts, store, job, *result)
+                  } |
+                  for (@kind, @after, @chosen, @waiting, @effect, @details <- result) {
+                    // Only govern can produce Adopted or Kept. Keep also closes a comparison,
+                    // even though its revision and base do not change.
+                    if (kind == "Adopted" or kind == "Kept") {
+                      updated!(decisions.set(signal.nth(1), [signal, *actual.toString(), kind,
+                               [store.nth(0), store.nth(1)], [chosen.nth(0), chosen.nth(1)]]))
+                    } else { updated!(decisions) } |
+                    for (@records <- updated) {
+                      cell!(after, chosen, waiting, records) |
+                      reply!({"run": "RUN_ID", "kind": kind, "state": [after, chosen, waiting],
+                              "effect": effect, "details": details})
+                    }
+                  }
+                }
+              }
+            }

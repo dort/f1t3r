@@ -374,3 +374,49 @@ AddD between Refresh and Hear leaves both counter and writer valid.
 The controller evaluates the live rows. The same query now returns
 A, C and D instead of A and C. Only the serial schedule checks that
 the recovered store and following prompt agree exactly.
+
+## Recovering a decision after rollback
+
+A worker returning at revision 3 can see the original tool again.
+How can it tell who installed the version that was rolled back?
+In this [separate controller](task_decision.rho) the same private
+cell holds the task state and one entry per decided proposal. The
+key is the deploy ID that wrote the draft. The entry contains the
+full Decide command, the winning deploy ID, Kept or Adopted, and
+the revision and base writer before and after the choice. The
+comparison and program remain in Past.
+
+Only an owner choice accepted by the existing task controller adds
+an entry. A new submission of that exact command returns Recalled
+with the saved entry. A conflicting mode or check returns Ignored.
+Neither changes the turn, even if another lesson is waiting. The
+fixture runner can ask for one entry with `["Decision", ticket]`.
+A fresh [reader](task_worker.py) checks the run, read ID, proposal,
+comparison writer and revision transition. It never chooses a mode.
+
+```sh
+d=$(mktemp -d)
+python3 -B -m rholang.task_decision > "$d/decision.rho"
+python3 -B -m rholang.task_probe "$d/replace" --recover-decisions --choice Replace
+python3 -B -m rholang.task_probe "$d/replace" --recover-decisions --verify
+python3 -B -m unittest -v rholang.test_task_decision
+```
+
+Expect 189 offline observations for Replace or Augment, 167 for
+Keep. As in the restoration run, the coordinator retains the trace
+and two synthetic destination files. Dispatch is off.
+
+| Replace observation | Evidence |
+|---|---|
+| 95, 97–98 | Draft 84 passed check 88. Writer 97 adopted Replace. The retry returns 97. |
+| 134, 137–138 | Rollback restored the first tool. The retry still names 97. The current revision writer is 134. |
+| 173, 179–182 | The same clauses passed on new rows. Both earlier commands return their old decisions. The new comparison still awaits its owner. |
+| 183–184 | Independent reads recover writers 20 and 97. Neither reader receives the original decision receipt. |
+| 185–189 | A changed mode and both swaps of check IDs fail. The new proposal has no recorded decision. Inspect still shows draft 169 and check 173. |
+
+In the [competing commands test](test_task_decision.py), a new
+question just before Keep clears the comparison. A question just
+after Keep produces the same Inspect. Only the latter order has a
+record of Keep. An empty lookup means **unknown**. It supplies no
+evidence that a deploy failed, and no permission to repeat an effect.
+The map grows with decisions. Native cost and contention remain open.

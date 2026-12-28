@@ -3,6 +3,38 @@ import json
 import sys
 
 
+def decision(receipt, run, read, comparison):
+    """Recover a historical choice by proposal and check IDs. Never suggest a retry."""
+    ticket, check = comparison
+    details = receipt.get("details") if isinstance(receipt, dict) else None
+    if (receipt != dict(run=run, kind="Decision", effect=["Quiet"], details=details)
+            or not isinstance(details, list) or len(details) != 3 or details[:2] != [read, ticket]):
+        raise ValueError("need the matching settled decision read")
+    ids = [ticket, check, read]
+    record = details[2]
+    match record:
+        case []:
+            result = ["Unknown", ticket, check]
+        case [["Decide", ref, tested, mode], writer, kind, [revision, base], [version, active]]:
+            if ((ref, tested) != (ticket, check) or type(revision) is not int or revision < 0
+                    or type(version) is not int or (base == "genesis") != (revision == 0)):
+                raise ValueError("wrong comparison or revision")
+            ids.extend([writer, base])
+            if mode == "Keep":
+                valid = (kind, version, active) == ("Kept", revision, base)
+            else:
+                modes = ("Extend",) if revision == 0 else ("Augment", "Replace")
+                valid = mode in modes and (kind, version, active) == ("Adopted", revision + 1, writer)
+            if not valid:
+                raise ValueError("inconsistent owner decision")
+            result = ["Decided", record]
+        case _:
+            raise ValueError("malformed decision")
+    if not all(isinstance(i, str) and i for i in ids) or len(set(ids)) != len(ids):
+        raise ValueError("missing or repeated decision writer")
+    return result
+
+
 def refresh(receipt, run, read, cached):
     """Only the verified read supplies the cursor and base. The cache is diagnostic."""
     if (receipt["kind"] != "Refreshed" or receipt["run"] != run or receipt["effect"] != ["Quiet"]
@@ -157,5 +189,5 @@ def next_action(facts, store, job, run, read, records, *, buffered_by=None):
 
 if __name__ == "__main__":
     payload = json.load(sys.stdin)
-    operation = refresh if "cached" in payload else inspect
+    operation = decision if "comparison" in payload else refresh if "cached" in payload else inspect
     print(json.dumps(operation(**payload)))

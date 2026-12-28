@@ -22,12 +22,14 @@ def isolated(module, **payload):
 
 
 def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, buffering=False,
-             correction=False, restore=False):
+             correction=False, restore=False, recover_decisions=False):
     require(choice in ("Keep", "Augment", "Replace"), "choose the second decision")
     require(not restore or correction, "worker restoration needs the correction run")
+    require(not recover_decisions or restore, "decision recovery needs the restoration run")
     require(not (buffering or correction) or destination is not None, "buffering requires confirmation")
     hold_send = hold_send or destination is not None
     decisions, queries = [], []
+    winners = {}
     views = []
     saved = None
 
@@ -81,6 +83,19 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
     def answer(number, body, kind):
         return put("helper", ["Answer", number, body], kind)
 
+    def retry(decision):
+        receipt, _ = put("owner", decision, "Recalled" if recover_decisions else "Ignored")
+        if recover_decisions:
+            require(receipt["details"] == winners[decision[1]], "retry lost the winning decision")
+
+    def lookup(ticket, check):
+        receipt, read = put("runner", ["Decision", ticket], "Decision")
+        payload = dict(receipt=receipt, run=run, read=read, comparison=[ticket, check])
+        answer = task_worker.decision(**payload) if replay else isolated(task_worker, **payload)
+        expected = ["Decided", winners[ticket]] if ticket in winners else ["Unknown", ticket, check]
+        require(answer == expected, "decision read disagrees with the earlier comparison")
+        return answer
+
     def lesson(create, mode, *, resumed=None):
         if resumed is None:
             n, context = start("create" if create else "include-waiting")
@@ -120,7 +135,7 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
             # Leave the new comparison to the owner. Neither prior decision fits.
             answer(n, ["Rests"], "Pause")
             for stale in decisions:
-                put("owner", stale, "Ignored")
+                retry(stale)
             put("runner", ["Refresh"], "Ignored")
             waiting = inspect("AwaitOwner")
             require(waiting == ["AwaitOwner", ticket, tested], "lost the next comparison")
@@ -130,8 +145,13 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
         answer(n, ["Rests"], "Pause")
         require(inspect("AwaitOwner") == ["AwaitOwner", ticket, tested], "lost comparison")
         put("runner", decision, "Ignored")
-        _, writer = put("owner", decision, "Kept" if mode == "Keep" else "Adopted")
-        put("owner", decision, "Ignored")
+        kind = "Kept" if mode == "Keep" else "Adopted"
+        _, writer = put("owner", decision, kind)
+        if recover_decisions:
+            before = context[1][:2]
+            after = before if mode == "Keep" else [before[0] + 1, writer]
+            winners[ticket] = [decision, writer, kind, before, after]
+        retry(decision)
         decisions.append(decision)
         return writer
 
@@ -255,7 +275,7 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
         put("owner", ["Rollback", second], "Restored")
         put("owner", ["Rollback", second], "Ignored")
         for stale in decisions:
-            put("owner", stale, "Ignored")
+            retry(stale)
         query(["A", "D"])
     result = dict(choice=choice, decisions=decisions, queries=queries, final=inspect("Idle"))
     if destination is not None:
@@ -265,6 +285,17 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
     if restore:
         result["final"] = lesson(False, None)
         result["refreshes"] = [[v[k] for k in ("revision", "base", "origin", "same_manifest")] for v in views]
+    if recover_decisions:
+        # A fresh reader gets the comparison IDs, never the owner's choice or receipt.
+        result["outcomes"] = [lookup(*decision[1:3]) for decision in decisions]
+        _, ticket, check = result["final"]
+        old = decisions[-1]
+        other = "Keep" if choice != "Keep" else "Replace"
+        put("owner", [*old[:3], other], "Ignored")
+        put("owner", ["Decide", ticket, old[2], choice], "Ignored")
+        put("owner", ["Decide", old[1], check, choice], "Ignored")
+        result["outcomes"].append(lookup(ticket, check))
+        require(inspect("AwaitOwner") == result["final"], "old decision displaced new comparison")
     return result
 
 
@@ -285,6 +316,8 @@ def main():
                           help="save the waiting-task correction during the first of two held replies")
     delivery.add_argument("--restore-worker", dest="protocol", action="store_const", const="task-restore",
                           help="restore the first worker's cache and compare a new proposal after both replies")
+    delivery.add_argument("--recover-decisions", dest="protocol", action="store_const", const="task-decision",
+                          help="recover the owner choices while a new comparison awaits a decision")
     args = parser.parse_args()
     protocol = args.protocol or "tasks"
     if args.verify:
