@@ -807,6 +807,13 @@ decide which copy acts.**
    from a single flat read after Check. The active tool answered
    A and D. Question 211 carried both results. The old owner
    decisions survived rollback and left this comparison open.
+   [Four flat installations](../handoffs/claude_shard_runs_of_index_cost_review_by_codex.md#corrected-operator-and-the-four-flat-notes)
+   returned readable Notes through 320 entries on the test shard.
+   The first page reads errored on the interpolation operator.
+   In a [separate offline test](../handoffs/claude_and_iterfly_mm2_pending_call.md)
+   one runner peek returned the remaining command in 152 bytes at
+   question 210. Once another runner finished, the same read could
+   no longer identify the winner. LastBatch still could.
    Native completion of this longer sequence remains unverified.
    Dispatch stayed off. Actual delivery and outage checks with this
    proposed tool remain open.

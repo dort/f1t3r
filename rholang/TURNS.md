@@ -1087,3 +1087,58 @@ verified data. A plausible substitution for the Check writer passes
 the isolated process. The resulting command is Ignored and replay
 rejects the altered read. The coordinator keeps the trace throughout.
 No external action is dispatched. [Review and limits](../docs/handoffs/claude_and_iterfly_mm2_flat_repair.md).
+
+## Recovering only the remaining local call
+
+In a [separate installation](pending_call.py) the runner can ask
+`["PendingCall"]` after losing the Check reply. The [new route](pending_call.rho)
+peeks once at the same flat cell. It checks the outstanding job,
+the offered revision writer, the live question and the proposal
+result at the head of Past. Compared must still match the whole
+waiting comparison. Revise must still name the lesson. Either
+verdict can leave the original query outstanding.
+
+```sh
+d=$(mktemp -d)
+python3 -B -m rholang.pending_call > "$d/pending.rho"
+python3 -B -m rholang.task_probe "$d/base" --paged-batch --choice Replace
+python3 -B -m rholang.flat_probe "$d/base" --pending-call --save "$d/job.jsonl"
+python3 -B -m rholang.flat_probe "$d/base" --pending-call --verify "$d/job.jsonl"
+python3 -B -m unittest -v rholang.test_pending_call
+```
+
+The [probe](flat_probe.py) starts with the same seeded Continue as
+the full read above. The default branch reaches question 210. The
+19 observations include one extra read after completion. The
+[replacement process](pending_worker.py) receives only the expected
+run, read ID and one verified receipt. For this repair the details are
+
+```json
+["resume", [210, ["Continue", "local-150", "repair", "retest"]]]
+```
+
+| Question | Entries in prompt | LastBatch bytes | PendingCall bytes |
+|---:|---:|---:|---:|
+| 10 | 20 | 2,178 | 151 |
+| 12 | 23 | 2,245 | 151 |
+| 30 | 50 | 2,848 | 151 |
+| 210 | 320 | 8,879 | 152 |
+
+The sizes count compact JSON receipts with short synthetic IDs.
+The controller still receives the live cell. Check, Note and the
+next prompt still carry history. No phlo measurement follows.
+
+The runner can suggest only Continue. The controller checks all
+three writers again before computing the answer from the offered
+definition. If another runner wins first, the late command is
+Ignored. No caller supplies IDs for the answer. A and D reach
+question 211 once. The repair still awaits a decision.
+
+An empty record can precede Check or follow the winning Note.
+It cannot resolve a missing result. Use LastBatch for the full
+pending evidence or the winning writer and first page. A verified
+page prefix still needs the remaining pages to recover the entire
+prompt. Separate reads can straddle Note. The [tests](test_pending_call.py)
+also change an earlier confirmation without changing the compact
+reply. The full reader detects the changed question. No outside
+action can be resumed from this read. See the [review request](../docs/handoffs/claude_and_iterfly_mm2_pending_call.md).

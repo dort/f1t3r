@@ -419,6 +419,15 @@ a different Check writer passed the reader's local checks. The
 live job refused the resulting Continue and replay detected the
 altered receipt. A replacement still needs a verified observation.
 
+In a [separate F5 test](../../rholang/TURNS.md#recovering-only-the-remaining-local-call)
+the runner recovered the three writers for Continue without
+receiving the earlier prompt. This works for the shard's local
+query because the controller checks the job again and supplies the
+answer itself. A changed earlier confirmation gave the same compact
+reply. An empty reply before Check matched the one after Note.
+The full read remains available to inspect the history and identify
+the winning Note. Neither read establishes an outside outcome.
+
 ### Offline specification of the change protocol
 
 The [executable example](../../experiments/gslt/task_changes.py) and

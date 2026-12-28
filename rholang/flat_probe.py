@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from . import evidence, flat_adapter, flat_cost, flat_worker, helpers, index_cost, mm2
-from . import page_cost, task_model, task_probe
+from . import page_cost, pending_call, pending_worker, task_model, task_probe
 from .batch_cost import size
 from .batch_worker import PAGE_WIDTH
 from .deploy import digest
@@ -16,11 +16,13 @@ from .protocol import check_receipt
 URI = "rho:id:" + "a" * 54
 
 
-def compare(directory, turns=100, *, saved=None, run="0" * 32):
+def compare(directory, turns=100, *, saved=None, run="0" * 32, compact=False):
     # The fixture is a new installation. Earlier confirmations must retain
     # their source run even when the current envelope has another ID.
     seed, _, command, _ = index_cost.fixture(directory, turns)
     source, start, expected_note = flat_cost.note_fixture(directory, turns, run, evidence.KEYS)
+    if compact:
+        source = pending_call.add_reader(source, run)
     require(start == command, "wrong initial continuation")
     direct = seed[:5]
     flat = encode(direct)
@@ -35,7 +37,7 @@ def compare(directory, turns=100, *, saved=None, run="0" * 32):
         observed = next(saved, None) if saved is not None else None
         if not rows:
             installation = source
-            if isinstance(observed, dict):
+            if not compact and isinstance(observed, dict):
                 installation = replay_page_source(source, observed.get("installation_sha256"), had_to_string=False)
             row["installation_sha256"] = digest(installation)
         if saved is not None:
@@ -49,6 +51,14 @@ def compare(directory, turns=100, *, saved=None, run="0" * 32):
         require(receipt["kind"] == expected and (expected == "Ask" or receipt["effect"] == ["Quiet"]),
                 f"unexpected result at {deploy}")
         return observe(actor, command if command is not None else encode(signal), deploy, receipt)
+
+    def peek(deploy, expected):
+        signal = ["PendingCall"]
+        kind, same, effect, details = pending_call.transition(flat, "runner", signal, deploy, run=run)
+        require(same == flat, "peek changed the task")
+        receipt = dict(run=run, kind=kind, effect=effect, details=details)
+        check_receipt(receipt, dict(run=run, kind="PendingCall", effect=["Quiet"], details=[deploy, expected]))
+        return observe("runner", signal, deploy, receipt)
 
     check_receipt(put("runner", command, "note", "Note"), expected_note)
     # Compute the linked oracle separately. Neither process below gets this state.
@@ -74,17 +84,23 @@ def compare(directory, turns=100, *, saved=None, run="0" * 32):
     put("runner", ["Check", "repair"], "retest", "Compared")
     require(direct == reference[:5], "different comparison")
     # Drop the Check reply. Only this new runner observation crosses the process boundary.
-    read = put("runner", ["LastBatch"], "resume", "LastBatch")
-    call = task_probe.isolated(flat_worker, receipt=read, run=run, read="resume")
+    if compact:
+        read = peek("resume", [offer[1], resume])
+        call = task_probe.isolated(pending_worker, receipt=read, run=run, read="resume")
+    else:
+        read = put("runner", ["LastBatch"], "resume", "LastBatch")
+        call = task_probe.isolated(flat_worker, receipt=read, run=run, read="resume")
     require(call == resume, "different remaining call")
     put("runner", command, "old-call", "Ignored")
     put("owner", ["Decide", *call[2:], "Replace"], "early", "Ignored")
     note = put("runner", call, "next", "Note")
     require(note["details"] == ["local-150", ["Ids", ["A", "D"]], []], "used the proposed version")
     put("runner", call, "duplicate", "Ignored")
+    if compact:
+        peek("no-call", [])  # Only the independent historical read below can identify the winner.
     page = put("runner", ["LastBatch"], "complete", "LastBatch")["details"][1]
     require(page[:3] == ["Slice", "next", "0"] and
-            page[4] == [offer[1], offer[2][1], read["details"][1][4], ["next", note["details"][1]]],
+            page[4] == [offer[1], offer[2][1], encode(repair["first"]), ["next", note["details"][1]]],
             "wrong completing writer or question")
 
     follow = put("agent", ["Step"], "after", "Ask")["effect"]
@@ -111,12 +127,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, help="verified paged-batch Replace run")
     parser.add_argument("--turns", type=int, choices=(0, 1, 10, 100), default=100)
+    parser.add_argument("--pending-call", action="store_true", help="recover Continue without returning Past")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--save", type=Path, help="write a new synthetic trace")
     mode.add_argument("--verify", type=Path, help="replay a saved synthetic trace against both controllers")
     args = parser.parse_args()
     saved = helpers.read(args.verify) if args.verify else None
-    result, rows = compare(args.directory, args.turns, saved=saved)
+    result, rows = compare(args.directory, args.turns, saved=saved, compact=args.pending_call)
     if args.save:
         with args.save.open("x") as output:
             for row in rows:

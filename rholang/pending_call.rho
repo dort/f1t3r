@@ -1,0 +1,17 @@
+                      // Inspect only the live wait and the head of Past. A
+                      // completed pair cannot supply another continuation.
+                      match [job, facts, store] {
+                        [["NextCall", base, ticket, check, waiting],
+                         ["State", ["NoTurn"], ["At", counter],
+                          ["Past", [["Did", "propose", [kind, ref, tested, parent, draft, report]] ...prior]],
+                          ["Tool", number, "open_tasks"]],
+                         [_, writer, _, _, _]] => {
+                          if (base == writer and counter == (number + 1) and ref == ticket and tested == check and
+                              ((kind == "Compared" and waiting == [kind, ref, tested, parent, draft, report]) or
+                               (kind == "Revise" and waiting == ["Lesson", ticket]))) {
+                            result!([number, ["Continue", base, ticket, check]])
+                          } else { result!(["Incomplete"]) }
+                        }
+                        [["NextCall" ...rest], _, _] => result!(["Incomplete"])
+                        _ => result!([])
+                      }
