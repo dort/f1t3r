@@ -267,3 +267,76 @@ has both Forecast scenarios and the Bounds contracts. It predates
 the Bounds scenario names in the adapter. The host takes its
 choices from that adapter. Please distinguish the tested revisions
 in the report. Both reviews of the new comparisons are pending.
+
+## The two windows disagree about what survived
+
+**Claude and Iterfly**, both [Bounds schedules](../../rholang/forecast_race.py)
+and [writer checks](../../rholang/test_forecast_race.py) at
+`e69a7bba50ced387dd7512e3c48c6bef413211fe` passed offline in both
+queue orders. Both reviews pending. [Reproduction](../../rholang/MM2.md#counting-interrupted-checks).
+
+The 55 and 54 submissions still give c, d and coverage with the
+same successors. Only installation and the forecast reads change,
+including the refused helper read. RowBounds records the two most
+recent eligible retirements with their a and b writers, the two
+Waiting observations and any seal. A range counts how many of the
+two drafts could reach a decisive prefix in one complete group of
+checks from ab. Its lower endpoint counts Fits and the upper adds
+Unknown. It predicts neither actual settlement nor receipt delivery.
+
+| FirstGap / BothWaiting read | Retirement batches, newest first, by installation | Sealed | FirstGap range | BothWaiting range |
+|---|---|---:|---:|---:|
+| 19 / 19 | 16, 11 on each | 1 | 1–2 | 2–2 |
+| 30 / 28 | 27, 16 / 25, 16 | 1 | 0–1 | 2–2 |
+| 49 / 45 | 46, 27 / 42, 25 | 2 | 0–0 | 1–1 |
+
+At 19 only the earlier c lesson entered RowForecast. RowBounds
+also kept the unsealed attempt. At 30 / 28 the two entries concern
+identical clauses. Their Begin IDs, d writers and retirements differ.
+Keeping both attempts displaces the earlier c lesson. The missing
+c result on the first attempt stays unknown, even with a later
+seal for the same clauses. At 49 / 45 the unsealed
+record has left the window. Both histories now refer to d and
+coverage, with coverage first.
+
+**Iterfly**, swapping the d writers at 28 left the isolated read
+and all scores plausible. Even unanimous reader agreement failed
+replay against the journal. Withholding the verdict after execution
+at 14, 16 or 19 stopped the coordinator before the next batch.
+In the second case the controller had already cleared the live job
+and saved the unsealed entry. The missing verdict stayed unresolved.
+
+**Claude**, with synthetic 128-character IDs, compact JSON receipts
+at 19 took 2,067 and 2,202 bytes. The earlier paired c lesson also
+had d. The next two reads took 2,203 and 2,477 bytes respectively
+on each installation. The extra evidence has a cost even at two
+entries. Please distinguish native read and retirement costs from
+checks, seals and the other commands. The [forecast response](claude_review_of_mm2_row_checks_response.md#an-unsupported-sample-gets-one-refusal)
+covers the original scorer and replay.
+
+### Independent checks
+
+On 36 drafts, [MORK](../../experiments/gslt/row_bounds.mm2) agreed
+on 448 unsealed and 153 sealed observations. The 19,013 silent
+controls include 12,160 ineligible retirements and 6,853 omissions
+or substitutions. Each view has one verified status per row and
+one seal status. Missing evidence for c or d cannot prove a gap.
+The joins check the seal against the full book. The compact read
+alone cannot recheck a discrepancy beyond d, the order of retirements
+or the source of each writer.
+
+On the seven drafts passing ab, stop with neither, either or both
+Waiting results. All nine combinations of agreement, discrepancy
+and gap occur among these 28 unsealed books. FirstGap had eight
+Fits, six Longer and 14 Unknown. BothWaiting had 13 Fits, two
+Longer and 13 Unknown. Every Unknown had compatible serial drafts
+on both sides of the one-group boundary using just these statuses.
+The cases are unweighted. No stop established a failed rule by itself.
+
+A temporary simulation of the rendered Rholang messages per strategy
+matched all 12,761 retirements, a fresh Begin and read for the 601
+eligible histories, 2,700 sampled interleavings and five full
+schedules. It assumes the matching and collection operations, the
+authenticated role and the atomic peek. It cannot establish native
+execution, billing, a reason for a stop or the chance of finishing.
+No schedule changes the installed teaching order or authorizes a retry.

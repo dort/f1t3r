@@ -79,9 +79,13 @@ The [SlotAdmission experiment](../handoffs/claude_and_iterfly_mm2_slot_admission
 keeps c's admission in its own cell. In the offline comparison
 the same abd book showed a free c, then an admitted c. After
 completion the reader could name both c writers. It still could
-not rule out a pending submission or grant a retry. In two separate
-pairs d could finish alongside either c's admission or its completion.
-MORK matched 19,065 observations. Native settlement remains open.
+not rule out a pending submission or grant a retry. MORK matched
+19,065 observations. In [one shard run](../handoffs/claude_shard_runs_of_slot_admission_review_by_codex.md)
+d settled alongside c's admission and later alongside c's completion
+on another ticket. All seven pairs settled without a reported retry.
+The two commands for c cost 67,081 and 67,419 phlo more than direct
+c on the two comparable RowCells drafts. Two competing admissions
+for c have only been compared offline.
 
 The [forecast comparison](../handoffs/claude_and_iterfly_mm2_row_forecast.md)
 uses the two most recent retired selections that prove a and b
@@ -92,6 +96,15 @@ for c alone. In 40 of the 100 orders where both earlier drafts
 finished in one paired group, the third needed more. These are
 offline counts on copies. The forecast grants no authority to
 start checks, repeat a submission or change the teaching rule.
+
+The [interruption comparison](../handoffs/claude_and_iterfly_mm2_row_forecast.md#the-two-windows-disagree-about-what-survived)
+also counts unsealed retirements after ab. With d already disproving
+the draft and c missing, one complete cd group would suffice to
+reach a decisive prefix. Either c or d could still be the lesson.
+In the offline schedules a new worker recovered two attempts with
+one seal. Only the sealed example could teach the learner. The
+reason for an interruption and the cost of obtaining all verdicts
+remain open.
 
 **Continuing under a bound, 2026-12-28 UTC.** The
 [owner's correction](controller_variants_against_f1r3fly_direction.md#revised-on-the-owners-correction-2026-12-28-0129-utc)

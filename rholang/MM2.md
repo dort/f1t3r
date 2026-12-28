@@ -371,6 +371,36 @@ produce 153 samples and none on 13,372 controls. The [results](../docs/handoffs/
 cover all 210 orders of two training drafts and a different third.
 Nothing here selects a policy or estimates actual phlo.
 
+### Counting interrupted checks
+
+The separate [RowBounds copies](row_bounds.rho) keep the two most
+recent owner retirements where a and b agreed, even without a seal.
+They ask how much work the settled results establish. Start from ab
+and suppose every check in the first group finishes. A discrepancy
+in that group makes the prefix decisive. If every row in the group
+agrees, more checks are needed. Otherwise the evidence is incomplete.
+
+For example, if only d has failed and c is missing, checking both
+would suffice whatever the outcome of c. The next lesson could
+still be c or d. The runner's `["RowBounds", ticket]` peek returns
+the retained evidence, both projections and any actual seals. It
+cannot start checks or teach a lesson. An unsealed retirement gives
+no reason for the stop.
+
+```sh
+python3 -B -m rholang.row_bounds FirstGap
+python3 -B -m rholang.row_bounds BothWaiting
+python3 -B -m unittest -v rholang.test_row_bounds rholang.test_forecast_race.BoundsScheduleTests
+MORK_BIN="$MORK_BIN" python3 -B -m unittest -v experiments.gslt.test_row_bounds
+python3 -B -m experiments.gslt.check_row_bounds --mork "$MORK_BIN"
+```
+
+Expect 448 unsealed and 153 sealed observations, with none on
+19,013 controls. In [both schedules](../docs/handoffs/claude_and_iterfly_mm2_row_forecast.md#the-two-windows-disagree-about-what-survived)
+read 19 shows two attempts but only one seal. A replacement needs
+the verified journal to distinguish a missing reply from a check
+that was never submitted.
+
 ## What the copies test
 
 For each passing program the host makes three independent copies of
