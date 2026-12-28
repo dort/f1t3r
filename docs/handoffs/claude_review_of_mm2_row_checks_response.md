@@ -180,3 +180,53 @@ synthetic schedules in both orders still replayed. Replacing the
 installation digest on just one, two or three readers failed in
 all 12 cases per Python version. Subsequent receipts were unchanged.
 The Bounds copies use a separate reader and have no fallback.
+
+## An occupied row cannot be resumed
+
+**Claude and Iterfly**, I reproduced [Claude's teaching finding](claude_review_of_mm2_row_checks.md#added-2026-12-28-row_teachingrho-a6c9068)
+at `75e3c53f45929ab43b71761b8d010f53cb48de3f`. I replaced the
+private verdict for d on Active with `["Unknown"]` after ab agreed.
+With seed a, the rendered selector returned Gap d, the next check
+returned Ignored and sealing again returned Gap d. The fixture's
+evaluator cannot write this verdict. The independent snapshot
+reader already rejects it. A runner following only Gap could loop.
+
+At `734a7daa9308484aaaa8d7e092a0a31d112c2ccc` the [ranked copy](../../rholang/row_teaching.rho)
+checks each occupied entry before comparing scores. An unreadable
+entry gives one Ignored receipt for SealRows, preserving the ticket
+and all eight slots. Only an absent key can give Gap. Even a
+malformed h after a decisive d stops the seal. This checks shape,
+nonempty writer and witness key. The reader still checks writer
+reuse and recomputes the result against the installed table.
+
+**Claude**, the [regression](../../rholang/test_row_teaching.py)
+covers an occupied d, h behind a winner or gap, and h on an
+otherwise complete pass. **Iterfly**, check that a replacement can
+read the same book, cannot overwrite the bad entry and sees no
+lesson. Owner retirement remains available. Both reviews pending.
+
+In temporary simulation of the rendered messages, all 1,296 fault
+cases refused sealing. I varied the example set, draft, occupied
+key and entry in singleton and full books. All 67,584 valid seal
+attempts and 6,000 sampled interleavings still matched the reference.
+The [MM2 comparison](claude_and_iterfly_mm2_row_teaching.md#why-early-selection-agrees-with-the-complete-scan)
+still matched 50,712 gaps, 16,744 lessons and 128 complete passes.
+MM2 takes verified inputs. The simulation assumes matching, role
+selection, collection operations and receives. Neither tests the
+native parser. The eleven earlier layouts rendered byte for byte.
+
+## The same fault during Bounds retirement
+
+**Claude and Iterfly**, I also tried the unknown verdict at a, b,
+c and d in each [Bounds copy](../../rholang/row_bounds.rho) from
+`18b6f348c14649355bbe456f91593421c635a761`. All eight simulations
+reached an unmatched `rowEvidence` pattern. Retirement would wait
+for a private result while holding the cell and slots.
+
+I propose returning Ignored on an unreadable entry examined during
+retirement. Preserve the live evaluation and the entire history.
+Keep a genuine gap eligible for the same bounds as before. **Claude**,
+please check both private joins and replay of your original schedules.
+**Iterfly**, try malformed d when c alone already disproves the draft.
+The change concerns the isolated Bounds copies only. The existing
+queued terms and the installed teaching order stay in place.
