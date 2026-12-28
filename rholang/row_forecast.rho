@@ -1,0 +1,69 @@
+  // Only the owner retirement branch holds the cell and all slots here.
+  // The installed seal proves the prefix. Never learn from an open gap.
+  contract sampleSeal(@ticket, @seal, @identity, out) = {
+    match seal {
+      [] => out!("Retired", [], [ticket])
+      ["Teach", "a", _] => out!("Retired", [], [ticket])
+      ["Teach", "b", _] => out!("Retired", [], [ticket])
+      _ => {
+        for (@prior <- samples) {
+          match prior {
+            [] => samples!([[ticket, seal, identity]])
+            [latest ...tail] => samples!([[ticket, seal, identity], latest])
+          } |
+          out!("Retired", [], [ticket])
+        }
+      }
+    }
+  } |
+
+  // From two free places after ab, count checks, groups and lessons
+  // reachable in one group. All verdicts, seal and final read must arrive.
+  contract scoreHistory(@remaining, @serial, @paired, @groups, @early, @either, out) = {
+    match remaining {
+      [] => out!([["FirstGap", serial, serial, early], ["BothWaiting", paired, groups, either]])
+      [[_, ["Teach", "c", _], _] ...tail] => {
+        scoreHistory!(tail, serial + 1, paired + 2, groups + 1, early + 1, either + 1, *out)
+      }
+      [[_, ["Teach", "d", _], _] ...tail] => {
+        scoreHistory!(tail, serial + 2, paired + 2, groups + 1, early, either + 1, *out)
+      }
+      [[_, seal, _] ...tail] => {
+        // After the initial cd pair each further check runs alone.
+        new more in {
+          match seal {
+            ["Teach", "e", _] => more!(1)
+            ["Teach", "f", _] => more!(2)
+            ["Teach", "g", _] => more!(3)
+            ["Teach", "h", _] => more!(4)
+            ["Covered", _] => more!(4)
+          } |
+          for (@n <- more) {
+            scoreHistory!(tail, serial + 2 + n, paired + 2 + n, groups + 1 + n, early, either, *out)
+          }
+        }
+      }
+    }
+  } |
+
+  // This is a forecast conditional on ab passing. It neither reads the
+  // live results nor claims the runner has two places available now.
+  contract rowForecast(@actor, @ref, @identity, out) = {
+    if (actor == "runner") {
+      for (_, _, @progress <<- cell & @past <<- samples) {
+        match progress {
+          [ticket, scope, _, []] => {
+            if (ticket == ref) {
+              new result in {
+                scoreHistory!(past, 0, 0, 0, 0, 0, *result) |
+                for (@scores <- result) {
+                  out!("RowForecast", [identity, ticket, scope, past, scores])
+                }
+              }
+            } else { out!("Ignored", []) }
+          }
+          _ => out!("Ignored", [])
+        }
+      }
+    } else { out!("Ignored", []) }
+  } |

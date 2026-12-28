@@ -27,10 +27,12 @@ def _route(run, signal, call):
 '''
 
 
-def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False):
+def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False, forecast=False):
     require(scenario in SCENARIOS and ORDER == list("abcdefgh"), "unexpected row layout")
     if strategy is not None:
         require(strategy in STRATEGIES and scenario == "RowCells" and not retain, "unexpected strategy copy")
+    if forecast:
+        require(strategy is not None, "forecast requires a strategy copy")
     if split_c:
         require(scenario == "RowCells" and not retain and strategy is None, "unexpected admission copy")
     shared = scenario == "RowShared"
@@ -60,10 +62,15 @@ def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False):
   } |
 '''
     body += Path(__file__).with_suffix(".rho").read_text()
+    retire = 'out!("Retired", [], [ticket])'
     if retain:
         body += Path(__file__).with_name("retired_rows.rho").read_text()
+        retire = 'rememberRows!(identity, progress, parts, *out)'
     if strategy is not None:
         body += Path(__file__).with_name("row_strategy.rho").read_text().replace("ROW_STRATEGY", strategy)
+    if forecast:
+        body += Path(__file__).with_name("row_forecast.rho").read_text()
+        retire = 'sampleSeal!(ticket, progress.nth(3), identity, *out)'
     reader = "SlotSnapshot" if split_c else "RowSnapshot"
     core = "[ticket, scope, program, book, seal]"
     reply = f'out!("RowSnapshot", [identity, {core}])'
@@ -73,7 +80,7 @@ def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False):
         reply = f'slotView!(identity, {core}, {parts[ORDER.index("c")]}, *out)'
     for token, value in {
         "SNAPSHOT_KIND": reader, "SNAPSHOT_REPLY": reply,
-        "RETIRE_ROWS": 'rememberRows!(identity, progress, parts, *out)' if retain else 'out!("Retired", [], [ticket])',
+        "RETIRE_ROWS": retire,
         "ROW_SCOPE": json.dumps(scope(run)), "ROW_ORDER": json.dumps(ORDER),
         "ROW_ROUTES": "\n      ".join(routes), "BOOK_PARTS": "[" + ", ".join(parts) + "]",
         "PEEK_PARTS": " & ".join(f"_, @{p} <<- {s}" for s, p in pairs),
@@ -89,6 +96,8 @@ def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False):
         names += ", previous, rememberRows, readRetired"
     if strategy is not None:
         names += ", rowPlan"
+    if forecast:
+        names += ", samples, sampleSeal, scoreHistory, rowForecast"
     if split_c:
         names += ", admitOne, finishOne, slotView"
     source = gslt.kernel(run, keys, names, body, runner=True)
@@ -106,6 +115,9 @@ def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False):
         readers += _route(run, '["RetiredRows", ref]', "readRetired!(actor, ref, *actual.toString(), *updated)")
     if strategy is not None:
         readers += _route(run, '["RowPlan", ref]', "rowPlan!(actor, ref, *actual.toString(), *updated)")
+    if forecast:
+        init += "  samples!([]) |\n"
+        readers += _route(run, '["RowForecast", ref]', "rowForecast!(actor, ref, *actual.toString(), *updated)")
     return source.replace(start, init + start).replace(route, readers + route)
 
 
