@@ -48,7 +48,7 @@ def cases(drafts):
 
 def resume(live, strategy, reverse=False):
     """All submissions accounted for. Only RowPlan supplies work, never the estimate."""
-    checks = batches = 0
+    checks = batches = pairs = 0
     while batches < 15:
         read = f"plan-{batches}"
         _, plan = row_strategy.transition(live, "runner", ["RowPlan", "draft"], read, run=RUN, strategy=strategy)
@@ -60,8 +60,9 @@ def resume(live, strategy, reverse=False):
                 require(step == ["Teach", "draft", "seal", live[3][serial[1]][0], serial], "wrong lesson")
             else:
                 require(step == ["Covered", "draft", "seal"], "missing coverage")
-            return checks, batches
+            return checks, batches, pairs
         if step[0] == "Suggest":
+            pairs += int(len(step[2]) == 2)
             for key in reversed(step[2]) if reverse else step[2]:
                 live, receipt = row_cells.transition(live, "runner", ["CheckRow", "draft", key], "new-" + key, run=RUN)
                 require(receipt["kind"] == "Checked", "repeated check")
@@ -84,12 +85,15 @@ def interruptions():
             live, _ = snapshot(initial, (True, True, *mask))
             for name, totals in counts.items():
                 low, high, first, last = project(live, RUN, name)
-                checks, batches = resume(live, name)
+                checks, batches, pairs = resume(live, name)
                 if name == "BothWaiting" and not any(mask[:2]):
-                    require(resume(live, name, True) == (checks, batches), "order changed recovery")
+                    require(resume(live, name, True) == (checks, batches, pairs), "order changed recovery")
                 require(low <= checks <= high and first <= batches <= last, "recovery outside live bounds")
-                totals.update(books=1, checks=checks, batches=batches, within_five=int(batches <= 5),
-                              guaranteed_five=int(last <= 5), exact=int(first == last))
+                # One wait per batch, then a sensitivity case where each
+                # pair takes a second wait. Neither case prices retries.
+                totals.update(books=1, checks=checks, batches=batches, pairs=pairs,
+                              within_five=int(batches <= 5), guaranteed_five=int(last <= 5),
+                              split_within_five=int(batches + pairs <= 5))
     return counts
 
 

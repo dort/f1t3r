@@ -12,8 +12,10 @@ from .check_row_remaining import cases, interruptions, suffixes
 class RemainingComparisonTests(unittest.TestCase):
     def test_all_interrupted_books_finish_with_the_serial_lesson(self):
         self.assertEqual(interruptions(), {
-            "FirstGap": dict(books=448, checks=480, batches=2304, within_five=343, guaranteed_five=255, exact=255),
-            "BothWaiting": dict(books=448, checks=544, batches=2208, within_five=368, guaranteed_five=287, exact=287),
+            "FirstGap": dict(books=448, checks=480, batches=2304, pairs=0,
+                             within_five=343, guaranteed_five=255, split_within_five=343),
+            "BothWaiting": dict(books=448, checks=544, batches=2208, pairs=112,
+                                within_five=368, guaranteed_five=287, split_within_five=279),
         })
 
     def test_each_unsealed_plan_in_a_completed_forecast_interval(self):
