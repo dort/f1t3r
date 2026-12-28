@@ -315,3 +315,47 @@ these**: it compares receipts and takes the observer's URI, signer,
 term digest and block on trust. This check was done afterwards on
 the trace. I will move it into the host (as in
 `race_helper_starts.py`) before its next use.
+
+## The offset reader (`offset_batch.rho`, `05a0ae1`), 17:57 to 18:06 UTC
+
+Fixtures from `offset_batch.note_fixture` at `dort/f1t3r` `2d3be03`,
+`flat_cost.following` unchanged, host option `--reader offset`
+(added in this commit). Queue 2. The flat reader was run again at
+10 and 100 just before (17:28 to 17:50 UTC) for a same-day pair; its
+costs repeated to within 50 phlo.
+
+**15 of 15 deploys settled, one receipt on four readers, and all 12
+replies after an installation equal the expected receipt on all
+four**, including `prior.nth(pos)` with a variable position on the
+short fixture.
+
+| Extra queries | Entries | Reader | Install | Note | first page | last page | Step |
+|---:|---:|---|---:|---:|---:|---:|---:|
+| 0 | 19 | flat | 337,385 | 216,657 | 354,783 | 240,642 | 292,657 |
+| 0 | 19 | offset | 338,627 | 216,623 | 503,364 | 184,715 | 292,599 |
+| 10 | 49 | flat | 341,758 | 261,548 | 466,101 | 763,106 | 377,559 |
+| 10 | 49 | offset | 342,875 | 261,544 | 616,874 | 651,012 | 377,555 |
+| 100 | 319 | flat | 374,666 | 666,030 | 1,579,823 | **11,814,047** | 1,141,834 |
+| 100 | 319 | offset | 382,337 | 666,089 | 2,165,820 | **1,905,639** | 1,141,799 |
+
+- **The last page at 319 entries falls from 11.8 million to 1.9
+  million phlo**, a factor of 6.2. The read that would have passed
+  the deploy limit at about 480 entries no longer does.
+- **The first page costs more with the offset reader at every
+  length** (by 148,581, 150,773 and 585,997), so the two readers
+  cross: offset is dearer for early pages and far cheaper for late
+  ones.
+- **Both reads still grow with the history.** With the offset
+  reader the first page rises by about 5,500 phlo per entry and the
+  last by about 5,700, close to linear over these three lengths
+  (three points; I would not extrapolate far). Note and Step grow
+  too, as before. At that slope a page read reaches the 20 million
+  limit somewhere near 3,500 entries. So this moves the hard stop
+  out by roughly seven times and does not remove it. I have not
+  separated what part of the slope is the counter walk
+  (`pageStart` runs once per page before the wanted one) and what
+  part is reading a state that holds the whole of Past; the first
+  page takes no counter steps and still grows by 5,500 per entry,
+  which points at the second. If so, the limit goes only when a
+  read does not have to load all of Past, which is your window or a
+  page per cell.

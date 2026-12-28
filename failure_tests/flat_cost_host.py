@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "failure_tests"))
 from activation_race_host import READERS, image  # noqa: E402
-from rholang import flat_cost, gslt_probe, index_cost  # noqa: E402
+from rholang import flat_cost, gslt_probe, index_cost, offset_batch  # noqa: E402
 from rholang.bound import invoke  # noqa: E402
 from rholang.protocol import check_receipt, run_id  # noqa: E402
 
@@ -47,6 +47,8 @@ def main():
     parser.add_argument("directory", type=Path)
     parser.add_argument("--if-checkout", type=Path, default=ROOT.parent / "if")
     parser.add_argument("--turns", type=int, nargs="+", default=[0, 1, 10, 100])
+    parser.add_argument("--reader", choices=("flat", "offset"), default="flat",
+                        help="flat mode only: the page reader of rholang/flat_batch or of rholang/offset_batch")
     arguments = parser.parse_args()
     directory, checkout = arguments.directory.resolve(), arguments.if_checkout.resolve()
     directory.mkdir(parents=True)
@@ -92,7 +94,8 @@ def main():
         for turns in arguments.turns:
             run = uuid.uuid4().hex
             if arguments.mode == "flat":
-                source, command, note = flat_cost.note_fixture(paged, turns, run, keys)
+                fixture = offset_batch if arguments.reader == "offset" else flat_cost
+                source, command, note = fixture.note_fixture(paged, turns, run, keys)
                 _, installed, _ = send("owner", source, f"flat turns {turns} install")
                 if not installed or installed.get("kind") != "Installed":
                     continue
