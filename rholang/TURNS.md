@@ -570,3 +570,55 @@ A plausible substituted writer can pass the worker's structural
 checks. Full replay checks it against the actual Note. See the
 [offline evidence and limits](../docs/handoffs/claude_and_iterfly_mm2_last_batch.md).
 Dispatch stays disabled.
+
+## Saving the whole batch at Note
+
+The [saved batch](saved_batch.rho) runs the same commands as
+[LastBatch](#recovering-the-last-two-calls-from-one-read).
+The [pending check](read_batch.rho) is shared. Only the way the
+controller retains the last completion changes. On the second Note,
+the controller reads both results and the original question's history
+from the successor. It checks the proposal and comparison against
+NextCall and saves one record. A disagreement yields Incomplete
+and displaces the previous record. The read returns the saved
+completion directly once neither call remains.
+
+```sh
+d=$(mktemp -d)
+python3 -B -m rholang.last_batch --saved-batch > "$d/saved.rho"
+python3 -B -m rholang.task_probe "$d/run" --saved-batch --choice Replace
+python3 -B -m rholang.task_probe "$d/run" --saved-batch --verify
+python3 -B -m rholang.batch_cost "$d/run"
+python3 -B -m unittest -v rholang.test_saved_batch rholang.test_last_batch
+```
+
+The [comparison](batch_cost.py) verifies the 206 observations,
+then branches at rollback 150. Each query adds a User, a Did and a
+Rested entry in five writes. After each interval an isolated process
+recovers the same question 89 and answer A. A branch at that point
+adds a new lesson and finishes another pair. The new question uses
+revision 3 and the answer is A and D.
+
+| Extra queries | Live entries before new pair | findBatch calls before new pair | Extra bytes across query writes | Entries copied at new Note | Extra bytes per write from new Note |
+|---:|---:|---:|---:|---:|---:|
+| 0 | 17 | 6 | 0 | 18 | 1,819 |
+| 1 | 20 | 9 | 5,560 | 21 | 1,910 |
+| 10 | 47 | 36 | 55,600 | 48 | 2,729 |
+| 100 | 317 | 306 | 556,000 | 318 | 10,919 |
+
+Bytes count compact JSON of successor values against the original
+five-field cell, with fixed synthetic writers in each branch. Through
+the queries, the saved record carries ten earlier entries and both
+results on every write. It takes 1,370 bytes against 258 for the
+original field. At the new Note after 100 turns these sizes become
+13,016 and 2,097. The latter also grows because the question number
+uses nested Next terms. The original walk takes one call immediately
+after each completion. The saved version makes zero findBatch calls.
+Both still peek at the live facts and return the original prompt
+history. The worker walks that history to check the question number.
+
+These counts measure logical contents and lookup calls. They cannot
+predict physical storage, phlo, latency or success under a node's
+resource limit. The [controls](test_saved_batch.py) include an
+earlier, intact record substituted for the latest one. A worker with
+only that read accepts it. Full replay rejects it.

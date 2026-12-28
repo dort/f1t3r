@@ -1,0 +1,24 @@
+  // Take the two results and original history from the successor of Note.
+  // The old job identifies this as the second call. A gap here must not
+  // turn the previous batch into the apparent winner.
+  contract saveBatch(@kind, @after, @store, @job, @identity, @saved, out) = {
+    match [kind, job] {
+      ["Note", ["NextCall", base, ticket, check, waiting]] => {
+        match after {
+          ["State", ["Turn", ["Think"]], ["At", ["Next", number]],
+           ["Past", ["Add", ["Did", "open_tasks", value],
+             ["Add", ["Did", "propose", [verdict, ref, tested, parent, draft, report]], prior]]],
+           ["Ready"]] => {
+            if (base == store.nth(1) and ticket == ref and check == tested and
+                ((verdict == "Compared" and waiting == [verdict, ref, tested, parent, draft, report]) or
+                 (verdict == "Revise" and waiting == ["Lesson", ref]))) {
+              out!(["Complete", number, store, prior, [verdict, ref, tested, parent, draft, report],
+                    [identity, value]])
+            } else { out!(["Incomplete"]) }
+          }
+          _ => out!(["Incomplete"])
+        }
+      }
+      _ => out!(saved)
+    }
+  } |

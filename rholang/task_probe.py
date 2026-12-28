@@ -427,6 +427,8 @@ def main():
                           help="use the offered tool after proposing a change in the same model answer")
     delivery.add_argument("--last-batch", dest="protocol", action="store_const", const="last-batch",
                           help="recover the two-call question and results from one read through rollback")
+    delivery.add_argument("--saved-batch", dest="protocol", action="store_const", const="saved-batch",
+                          help="keep the completed pair with its original question instead of walking Past")
     args = parser.parse_args()
     protocol = args.protocol or "tasks"
     if args.verify:

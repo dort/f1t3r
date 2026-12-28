@@ -22,28 +22,3 @@
       _ => out!(["Incomplete"])
     }
   } |
-  // An outstanding pair always takes precedence over a previous completion.
-  contract readBatch(@facts, @store, @job, @saved, out) = {
-    match [job, facts.nth(4), facts.nth(3)] {
-      [["Batch", base, testing], ["Tool", number, "propose"], ["Past", prior]] => {
-        if (base == store.nth(1) and facts.nth(1) == ["NoTurn"] and facts.nth(2) == ["At", ["Next", number]]) {
-          out!(["Check", number, store, prior, testing, []])
-        } else { out!(["Incomplete"]) }
-      }
-      [["NextCall", base, ticket, check, waiting], ["Tool", number, "open_tasks"],
-       ["Past", ["Add", ["Did", "propose", [kind, ref, tested, parent, draft, report]], prior]]] => {
-        if (base == store.nth(1) and facts.nth(1) == ["NoTurn"] and facts.nth(2) == ["At", ["Next", number]] and
-            ref == ticket and tested == check and
-            ((kind == "Compared" and waiting == [kind, ref, tested, parent, draft, report]) or
-             (kind == "Revise" and waiting == ["Lesson", ticket]))) {
-          out!(["Continue", number, store, prior, [kind, ref, tested, parent, draft, report], []])
-        } else { out!(["Incomplete"]) }
-      }
-      [["Batch" ...rest], _, _] => out!(["Incomplete"])
-      [["NextCall" ...rest], _, _] => out!(["Incomplete"])
-      _ => {
-        if (saved == []) { out!([]) }
-        else { findBatch!(facts.nth(3).nth(1), saved, *out) }
-      }
-    }
-  } |

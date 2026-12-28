@@ -15,7 +15,7 @@ from .transport import ROOT, TestShard
 
 CHOICES = ("Keep", "Augment", "Replace", "Extend")
 TASK_PROTOCOLS = ("tasks", "task-send", "task-confirm", "task-buffer", "task-correction", "task-restore",
-                  "task-decision", "task-race", "task-batch", "last-batch")
+                  "task-decision", "task-race", "task-batch", "last-batch", "saved-batch")
 
 
 def exercise(submit, choice):
@@ -75,7 +75,7 @@ def execute(directory, header, submit=None, saved=None, *, check_program=None):
     kernel, scenario, reference_keys = gslt, exercise, LOCAL_KEYS
     state = [gslt.initial(), [], []]
     options = dict(check_program=check_program) if check_program else {}
-    transition_options = {}
+    install_options, transition_options = {}, {}
     if header["protocol"] == "learn":
         from . import learn as kernel
         from .learn_probe import exercise as scenario
@@ -117,8 +117,10 @@ def execute(directory, header, submit=None, saved=None, *, check_program=None):
             elif header["protocol"] == "task-batch":
                 from . import task_batch as kernel
                 options.update(correction=True, restore=True, recover_decisions=True, batch=True)
-            elif header["protocol"] == "last-batch":
+            elif header["protocol"] in ("last-batch", "saved-batch"):
                 from . import last_batch as kernel
+                if header["protocol"] == "saved-batch":
+                    install_options["retain"] = transition_options["retain"] = True
                 options.update(correction=True, restore=True, recover_decisions=True, batch=True, recover_batch=True)
         from .evidence import KEYS as reference_keys
         from .task_probe import exercise as scenario
@@ -142,7 +144,7 @@ def execute(directory, header, submit=None, saved=None, *, check_program=None):
     def issue(actor, signal):
         nonlocal state, uri
         call = gslt.Call(signal) if signal else None
-        source = call.term(run, uri) if call else kernel.install(run, keys)
+        source = call.term(run, uri) if call else kernel.install(run, keys, **install_options)
         if saved is not None:
             row = next(saved, None)
             require(row is not None and row["signal"] == signal, "unexpected or missing signal")
