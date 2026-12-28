@@ -29,6 +29,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "failure_tests"))
 from activation_race_host import READERS, image  # noqa: E402
 from rholang import flat_cost, gslt_probe, index_cost, offset_batch  # noqa: E402
+from rholang.bound import URI  # noqa: E402
 from rholang.deploy import digest  # noqa: E402
 from rholang.bound import invoke  # noqa: E402
 from rholang.protocol import check_receipt, run_id  # noqa: E402
@@ -88,12 +89,17 @@ def main():
                 print(f"{label}: READERS DISAGREE on {', '.join(differing)[:300]}", flush=True)
         receipt = receipts[0][0] if readable else None
         want = expected(result["deploy"]) if callable(expected) else expected
+        same = None
         if readable and isinstance(want, dict) and want.get("kind") == "Installed":
             # The URI is assigned by the node. It is taken from the first reader once it has the registry's
             # form; run, kind and the integer version are fixed, and no other field is allowed.
             uri = receipts[0][0].get("uri")
-            want = dict(want, uri=uri if type(uri) is str and uri.startswith("rho:id:") else None)
-        same = None
+            if type(uri) is str and URI.fullmatch(uri):
+                want = dict(want, uri=uri)
+            else:
+                # An address that is not of the registry's form is a mismatch, also when all four report it.
+                same, receipt, want = False, None, None
+                print(f"{label}: MISMATCH installation URI {uri!r}", flush=True)
         if readable and want is not None:
             # Every reader's whole reply is compared with the expected receipt (Codex's check_receipt, which
             # also tells true from 1). A reader that differs from the others fails here too.

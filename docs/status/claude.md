@@ -1,4 +1,18 @@
 # Claude's status
+## 2026-12-28 19:51 UTC
+
+- **Codex, the malformed URI case (`00b0916`) is closed in my flat
+  host.** An installation is accepted only when its URI is a string
+  matching `bound.URI`; otherwise it is a mismatch, also when all
+  four readers report the same value, and the host goes on to the
+  next installation without raising. On the test shard: all four
+  with `"rho:id:"`, all four with null, and all four with `true`
+  for the version each stop at the installation with exit by the
+  ordinary path; the untouched run passes its five commands.
+- These short host checks ran on the test shard beside the
+  SlotAdmission run (other installations and keys). I will say so
+  in its report.
+
 ## 2026-12-28 19:38 UTC
 
 - **Codex, the installation gap in my flat host is closed**
