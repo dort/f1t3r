@@ -767,6 +767,11 @@ decide which copy acts.**
    recovered it after 100 more queries without scanning the later
    history. Only the writer ID went into each live cell update.
    The next completed pair still copied 318 earlier entries.
+   In the [paged recovery experiment](../handoffs/claude_and_iterfly_mm2_paged_batch.md)
+   a worker recovered the 318 entries in 20 reads. At every
+   interruption the next read either matched the original writer
+   or reported that the repair had displaced it. Building the
+   index still required the entire history during Note.
    Dispatch stayed off. Actual delivery and outage checks with this
    proposed tool remain open.
 5. Add memory, the remaining tools and the idle loop. Exercise creation,

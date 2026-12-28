@@ -375,6 +375,15 @@ Substitution of an earlier record with the current writer still
 passed the worker alone and failed replay. All three options
 require the full earlier history to reconstruct the exact prompt.
 
+In [paged recovery](../../rholang/TURNS.md#resuming-a-read-of-a-completed-batch),
+the original writer lets a replacement reread individual pages
+even during an outstanding repair. Completion of the repair
+displaces that writer. A verified prefix can then describe only
+the beginning of the old question. Combining it with a newer suffix
+failed even when the two questions used the same tool and returned
+the same IDs. This bounds entries per reply. The completing Note
+still builds the entire index while holding the cell.
+
 ### Offline specification of the change protocol
 
 The [executable example](../../experiments/gslt/task_changes.py) and
