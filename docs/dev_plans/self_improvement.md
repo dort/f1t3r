@@ -412,7 +412,12 @@ ran without a reported execution error but returned no decodable
 receipt. An unreadable result must leave the action unresolved.
 The [flat fixture](../../rholang/TURNS.md#flat-history-and-integer-question-numbers)
 tests reducing nesting without discarding any entries or changing
-the version that answered the question.
+the version that answered the question. In the [offline repair](../../rholang/TURNS.md#finishing-question-210-after-losing-the-worker)
+the pending read still returned all 320 entries. It let a new
+worker finish the second call without the Check reply. Substituting
+a different Check writer passed the reader's local checks. The
+live job refused the resulting Continue and replay detected the
+altered receipt. A replacement still needs a verified observation.
 
 ### Offline specification of the change protocol
 

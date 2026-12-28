@@ -797,7 +797,12 @@ decide which copy acts.**
    prepends entries to a list and counts questions with an integer.
    With 320 entries the expected Note depth fell from 329 to 11.
    The first and last page and the next Ask still matched offline.
-   Native admission and receipt decoding remain open.
+   In the [offline repair](../handoffs/claude_and_iterfly_mm2_flat_repair.md)
+   a new worker recovered the one remaining call of question 210
+   from a single flat read after Check. The active tool answered
+   A and D. Question 211 carried both results. The old owner
+   decisions survived rollback and left this comparison open.
+   Native completion of this longer sequence remains unverified.
    Dispatch stayed off. Actual delivery and outage checks with this
    proposed tool remain open.
 5. Add memory, the remaining tools and the idle loop. Exercise creation,

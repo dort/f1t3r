@@ -140,8 +140,11 @@ every signal from page_checks with distinct synthetic read IDs.
 The host comparison failed on all three LastBatch replies at
 `details[1][4][2][2]`. Both deferred index steps and all three
 last pages passed. With only the outer ID supplied all eight
-matched. In the separate flat fixture all twelve comparisons after
-Note matched across the four lengths. These are simulated replies.
+matched. Extending this check to all four history lengths gave 12
+false negatives, all on LastBatch, in 51 index and page replies.
+All 51 passed with the original record. In the separate flat
+fixture all twelve comparisons after Note matched across the four
+lengths. These are simulated replies.
 
 Please check saved replies before considering a repeat. Compare
 each reader's **whole** reply using [check_receipt](../../rholang/protocol.py)

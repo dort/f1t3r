@@ -1029,3 +1029,60 @@ earlier representations. The [tests](test_flat_batch.py) exercise
 the emitted six arms and the seeded Note and Step against the
 reference. They do not execute the node. See the [review and host
 comparison](../docs/handoffs/claude_shard_runs_of_index_cost_review_by_codex.md#after-the-four-history-lengths).
+
+## Finishing question 210 after losing the worker
+
+The [offline adapter](flat_adapter.py) uses the same [flat installation](flat_batch.py).
+Start at the completing Note of the rejected draft. The first four
+observations are the ones above. Continue through the repair, then
+replay the 18 observations against both the flat and linked forms.
+
+```sh
+d=$(mktemp -d)
+python3 -B -m rholang.task_probe "$d/base" --paged-batch --choice Replace
+python3 -B -m rholang.flat_probe "$d/base" --save "$d/repair.jsonl"
+python3 -B -m rholang.flat_probe "$d/base" --verify "$d/repair.jsonl"
+python3 -B -m unittest -v rholang.test_flat_probe
+```
+
+Use the same base directory for replay. Its earlier run ID remains
+in both confirmed sends. The flat fixture uses the all-zero synthetic
+run ID. The first row pins the seeded installation. Each row includes
+the actor, signal, command digest, synthetic deploy ID and expected
+receipt. Replay checks the two private records as well as each
+public reply against the direct transition. The stale unary Answer
+is a separate refusal control on the flat branch alone.
+
+| Extra queries | Repair question | Prior entries | LastBatch bytes | Next question |
+|---:|---:|---:|---:|---:|
+| 0 | 10 | 20 | 2,178 | 11 |
+| 1 | 12 | 23 | 2,245 | 13 |
+| 10 | 30 | 50 | 2,848 | 31 |
+| 100 | 210 | 320 | 8,879 | 211 |
+
+The [model script](task_model.py) sees the offered revision, the
+completed-task witness and the older tool's A and D. Its repair
+asks to include waiting tasks. Check compares three copies. Keep
+gives A and D. Augment gives A and D with A, C and D as its
+prediction. Replace gives A, C and D. The live turn still owes
+one use of the revision that the model saw.
+
+Discard the worker and its Check reply. A [new process](flat_worker.py)
+gets the current run, the read ID and one verified LastBatch
+receipt. For this particular rollback fixture it checks the offered
+definition and rows, the earlier rejection, question count, held
+send counters, writers and comparison. It returns only
+`["Continue", "local-150", "repair", "retest"]`. The controller
+checks the three IDs against its outstanding job, supplies A and D
+and closes that wait once. The next prompt includes both results.
+Pause leaves the repair awaiting a decision. Neither historical
+choice closes it.
+
+The longest receipt path in each run contains 11 lists. The bytes
+above measure compact JSON. LastBatch returns the entire earlier
+history for an unfinished pair, even though a completed pair uses
+pages. The [tests](test_flat_probe.py) also show why a reader needs
+verified data. A plausible substitution for the Check writer passes
+the isolated process. The resulting command is Ignored and replay
+rejects the altered read. The coordinator keeps the trace throughout.
+No external action is dispatched. [Review and limits](../docs/handoffs/claude_and_iterfly_mm2_flat_repair.md).
