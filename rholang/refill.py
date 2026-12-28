@@ -1,0 +1,93 @@
+"""Interrupt two linked MM2 lessons at an explicit trial bound. No signing or dispatch."""
+from pathlib import Path
+
+from . import evidence, linked, trial_collection
+from .probe import require
+
+
+def extend(collector):
+    """Keep TrialCheck's slot verdicts, cancellation evidence and four-role Report gate."""
+    before, start, rest = collector.partition("    // The caller has taken the book.")
+    _, end, after = rest.partition("    // A separate peek could miss a competing writer.")
+    require(start and end, "unexpected TrialCheck collector")
+    copies = Path(linked.__file__).with_suffix(".rho").read_text()
+    bounded = Path(__file__).with_suffix(".rho").read_text()
+    collector = before + copies + "\n" + bounded + "\n" + end + after
+    for old, new in (
+        ("changeBook in {", "changeBook, walkCopy, branchCopy, linkedTrial, fund in {"),
+        ("[[_, _, [ref, _, _]], slots] =>", "[[_, _, [ref, _, _]], slots, _] =>"),
+        ('["runner", ["Trial", ticket, mode]] => collect!(ticket, mode, identity, *out)',
+         '["runner", ["Trial", ticket, mode, base]] => collect!(ticket, mode, base, identity, *out)\n'
+         '        ["owner", ["Fund", ticket, base, units]] => fund!(ticket, base, units, identity, *out)'),
+        ('signal.nth(0) == "Trials")', 'signal.nth(0) == "Trials" or signal.nth(0) == "Fund")'),
+        ("[snapshot, slots] =>", "[snapshot, slots, _] =>"),
+    ):
+        require(collector.count(old) == 1, "unexpected trial record or route")
+        collector = collector.replace(old, new)
+    # Reviewed and Stale both open an unfunded generation. Stale keeps the
+    # proposal ID, so use the resetting deploy ID to invalidate old work.
+    initial = "change!([[after, chosen, waiting], {}])"
+    require(collector.count(initial) == 2, "unexpected review reset")
+    return collector.replace(initial, "change!([[after, chosen, waiting], {}, [identity, identity, []]])")
+
+
+def bounded_trials(run, submit, snapshot, answer):
+    """Audit the full record independently. Each worker receives just its own settled read."""
+    facts, _, (ticket, goal, _) = snapshot
+    slots = {}
+    one = ["Unit"]
+    two = one * 2
+
+    def expect(role, signal, kind):
+        reply, deploy = submit(role, signal, kind)
+        require(reply == dict(run=run, kind=kind, effect=["Quiet"], details=reply["details"]),
+                "unexpected live state or effect in trial receipt")
+        return reply, deploy
+
+    def fund(base, units):
+        reply, writer = expect("owner", ["Fund", ticket, base, units], "Funded")
+        require(reply["details"] == [ticket, base, writer, units], "wrong trial grant")
+        return writer
+
+    def recover(writer, units):
+        reply, read = expect("runner", ["Trials"], "Trials")
+        require(reply["details"] == [read, [snapshot, slots, [ticket, writer, units]]],
+                "wrong trial balance or surviving slots")
+        return trial_collection.resume(reply, read, run, funded=True)
+
+    def finish(command, mode, writer, kind):
+        require(command == ["Trial", ticket, mode, writer], "worker chose the wrong trial")
+        pair = expect("runner", command, kind)
+        comparison = linked.expected(snapshot, mode) if goal == "Attention" else None
+        slots[mode] = trial_collection.trial_slot(pair, ticket, mode, facts[2][1], goal, answer,
+                                                  comparison=comparison, checked=True)
+        return pair[1]
+
+    first = fund(ticket, two)
+    keep = finish(recover(first, two), "Keep", first, "Stored")
+    augment = finish(recover(keep, one), "Augment", keep, "Stored")
+    # Force an over-budget request independently of the replacement's choice.
+    denied = ["Trial", ticket, "Replace", augment]
+    refusal, attempt = expect("runner", denied, "Unfunded")
+    require(refusal["details"] == [ticket, "Replace", attempt, ["Empty", augment], []],
+            "unrelated exhaustion receipt")
+    wait = recover(augment, [])
+    require(wait == ["Wait", ticket, "Replace", augment], "worker continued without resources")
+
+    refill = ["Fund", ticket, wait[3], one]
+    wrong, _ = expect("runner", refill, "Ignored")
+    require(wrong["details"] == [], "runner changed the allowance")
+    last = fund(wait[3], one)
+    late = expect("runner", denied, "Ignored")
+    trial_collection.ignored(late, ticket, "Replace", ["Moved", last],
+                             "late trial drew on the refill", checked=True)
+    final = finish(recover(last, one), "Replace", last, "Complete")
+    repeated, _ = expect("owner", refill, "Ignored")
+    require(repeated["details"] == [], "replayed refill")
+    require(recover(final, []) == ["Ready", ticket], "worker lost the completed review")
+    return [keep, augment]
+
+
+if __name__ == "__main__":
+    print(trial_collection.install("0" * 32, evidence.KEYS, search=True, linked=True, pruned=True, refill=True),
+          end="")

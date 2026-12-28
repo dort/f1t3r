@@ -325,3 +325,64 @@ writer whose result survived at 44. The [review](../docs/handoffs/claude_shard_r
 checks the two receipts at cancellation and the reported costs.
 The run leaves the opposite order, contention with the revised
 collector and recovery after loss of the host open.
+
+## Resuming after two funded trials
+
+[Refill](refill.rho) combines the Pruned search, the two linked
+Attention histories and TrialCheck's reasons for refusing a slot.
+It tests the [interruption proposed in the controller review](../docs/dev_plans/controller_variants_against_f1r3fly_direction_review_by_codex.md#proposed-refill-experiment).
+In this separate installation the private book holds the snapshot,
+slots and an allowance together. The allowance has three fields.
+
+| Field | Meaning |
+|---|---|
+| Epoch | The deploy that opened or reset the book. Stale resets this even when the proposal ID stays the same. |
+| Writer | Initially the epoch. Each accepted grant or spend sets this to its own deploy ID. |
+| Units | Initially empty. Each admitted copy consumes one. |
+
+The fixture owner sends `["Fund", ticket, writer, ["Unit", "Unit"]]`
+to an empty allowance on an incomplete review. A single unit is
+also allowed. The runner sends `["Trial", ticket, mode, writer]`.
+Both have to name the current writer. This serializes admissions.
+Two workers using the same read cannot both spend. The loser needs
+a new settled read. A later grant changes the writer, so a delayed
+command cannot spend that grant by accident.
+
+Admission takes the book, checks the slot and writer, then posts the
+debited book and starts the private computation in parallel. The
+result handler waits only on its private channel until a result
+arrives. It takes the book again, rechecks the ticket, slot, snapshot
+and epoch, and preserves the current allowance on every path. A
+divergence returns a witness. An empty result gives Unverified.
+Neither fills a slot or refunds an admission. A copy that never
+answers leaves a missing receipt. If the entire deploy fails, its
+debit cannot be assumed to have settled.
+
+A settled Unfunded means the matching job had no unit. No copy ran.
+The [worker](trial_worker.py) reads the whole record in one Trials
+receipt. For a missing mode it returns Wait at zero or Trial with the
+current writer. Ready means all three slots exist. The worker cannot
+fund, report, decide, activate or repeat an outside effect.
+
+Run the [offline checks](test_refill.py) from the repository root.
+
+```sh
+python3 -B -m rholang.refill > "$(mktemp -d)/refill.rho"
+python3 -B -m unittest -v rholang.test_refill
+```
+
+In the [92-deploy synthetic schedule](refill.py) both lessons stop
+after Keep and Augment. Each resumes with one new unit and only
+Replace missing. The adapter audits the original writers and full
+results against each later read. Each worker runs in an empty
+directory with one verified observation. A separate test discards
+the simulated host records at Attention, recovers the trial, checks
+the longer comparison against independent service rows, and reaches
+the local answer A after scripted authorization and activation.
+
+The bound counts admitted trial computations. Funding, refusals,
+reads, drafts, deployment retries and other operations can still cost
+phlo. This experiment neither meters those costs nor changes live
+release policy. A Hear still cancels a review. Native execution,
+restarting the signing host, and preserving work across a change of
+inputs remain open.

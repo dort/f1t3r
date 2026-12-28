@@ -107,7 +107,7 @@ def trials(expect, snapshot, answer, *, linked, checked=False):
     require(record["details"] == [read, [snapshot, slots]], "wrong trial record for learned rule")
 
 
-def exercise(run, issue, expect, inspect, ledger, state, *, linked=False):
+def exercise(run, issue, expect, inspect, ledger, state, *, linked=False, refill=False):
     """Run on the same four-role transport as Trials, one submission at a time."""
     refused(expect, state, "helper")
     lessons = []
@@ -116,7 +116,11 @@ def exercise(run, issue, expect, inspect, ledger, state, *, linked=False):
         facts, active, pending = snapshot
         refused(expect, snapshot)
         answer = ledger.answer(goal)
-        trials(expect, snapshot, answer, linked=linked)
+        if refill:
+            from .refill import bounded_trials
+            reused = bounded_trials(run, expect, snapshot, answer)
+        else:
+            trials(expect, snapshot, answer, linked=linked)
         report = race.comparison(run, ledger, inspect, snapshot)
         _, activate = race.authorize(expect, inspect, snapshot, report)
         adopted, _ = expect("runner", activate, "Adopted")
@@ -130,6 +134,8 @@ def exercise(run, issue, expect, inspect, ledger, state, *, linked=False):
         require(view["state"] == state and state[2] == [], "lost the learned rule or practice turn")
         lessons.append(dict(goal=goal, witnesses=witnesses, ticket=pending[0],
                             decision=activate[1], answer=answer))
+        if refill:
+            lessons[-1]["reused"] = reused
     refused(expect, state)
     require(recover_probe.disposable(view) == ["Complete", mm2.source(learn.program(state[1]))],
             "worker did not recover the installed program")

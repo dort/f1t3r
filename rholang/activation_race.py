@@ -11,7 +11,7 @@ from .deploy import digest
 from .probe import require
 
 READERS = ("validator1", "validator2", "validator3", "observer")
-DRAFT_SCENARIOS = ("Search", "Linked", "Pruned")
+DRAFT_SCENARIOS = ("Search", "Linked", "Pruned", "Refill")
 TRIAL_SCENARIOS = ("Trials", "TrialTurn", "TrialCheck")
 USE_SCENARIOS = ("AtUse", "Recheck", "LastOpen")
 SCENARIOS = ("Keep", "Activate", "Race", *TRIAL_SCENARIOS, *DRAFT_SCENARIOS, *USE_SCENARIOS)
@@ -131,7 +131,8 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
     collecting = scenario in TRIAL_SCENARIOS
     checked = scenario == "TrialCheck"
     drafting = scenario in DRAFT_SCENARIOS
-    linked = scenario in ("Linked", "Pruned")
+    refill = scenario == "Refill"
+    linked = scenario in ("Linked", "Pruned", "Refill")
     if scenario in USE_SCENARIOS:
         from . import at_use
         if scenario == "LastOpen":
@@ -142,8 +143,9 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
     elif collecting or drafting:
         from . import trial_collection
         installation = trial_collection.install(run, keys, search=drafting, linked=linked,
-                                                pruned=scenario == "Pruned", checked=checked)
-        if replay_installation_hash is not None:
+                                                pruned=scenario in ("Pruned", "Refill"), checked=checked,
+                                                refill=refill)
+        if replay_installation_hash is not None and not refill:
             installation = trial_collection.replay_installation(installation, replay_installation_hash)
     else:
         installation = evidence.install(run, keys)
@@ -216,7 +218,10 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
                     grants=grants, offers=dict(effects))
     if drafting:
         from . import search
-        lessons = search.exercise(run, issue, expect, inspect, ledger, seed, linked=linked)
+        lessons = search.exercise(run, issue, expect, inspect, ledger, seed, linked=linked, refill=refill)
+        if refill:
+            require(counts["Funded"] == 4 and counts["Unfunded"] == 2 and counts["Stored"] == 4,
+                    "wrong trial funding or reuse")
         grants = {k: counts[k] for k in ("Started", "Authorized", "Adopted", "Kept")}
         require(grants == dict(Started=0, Authorized=2, Adopted=2, Kept=0)
                 and counts["Complete"] == 2, "wrong search grants or completions")

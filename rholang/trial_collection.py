@@ -14,10 +14,11 @@ from .probe import require
 COUNT_EVENT = 'turn.during-review.count'
 
 
-def install(run, keys, *, search=False, linked=False, pruned=False, checked=False):
+def install(run, keys, *, search=False, linked=False, pruned=False, checked=False, refill=False):
     # Reuse the tested signer, registry and dispatch envelope. Split before
     # taking the live cell, so a runner never has to take it to record a trial.
     require(not pruned or (search and linked), 'Pruned requires the Linked search scenario')
+    require(not refill or pruned, 'Refill requires the Pruned search scenario')
     require(not checked or not (search or linked), 'TrialCheck requires the original trial copies')
     source = evidence.install(run, keys)
     boundary = '  contract entry(@envelope, reply) = {'
@@ -36,10 +37,13 @@ def install(run, keys, *, search=False, linked=False, pruned=False, checked=Fals
         from .search import contracts
         entry = contracts(run, pruned=pruned).replace('    AUTHENTICATED_ENTRY', indent(entry.rstrip(), '  '))
     native = Path(__file__).with_suffix('.rho').read_text().replace('RUN_ID', run)
-    if checked:
+    if checked or refill:
         from .trial_check import extend
         native = extend(native)
-    if linked:
+    if refill:
+        from .refill import extend
+        native = extend(native)
+    elif linked:
         from .linked import extend
         native = extend(native)
     return prefix + native.replace('    AUTHENTICATED_ENTRY', indent(entry.rstrip(), '  ')) + '}\n'
@@ -63,12 +67,12 @@ def replay_installation(term, recorded_hash):
     return previous
 
 
-def resume(receipt, read, run, expected_ticket=None):
+def resume(receipt, read, run, expected_ticket=None, *, funded=False):
     """Give a fresh process one settled observation and optionally the proposal to resume."""
     with TemporaryDirectory() as directory:
         worker = Path(__file__).with_name('trial_worker.py').resolve()
         result = subprocess.run([sys.executable, '-IBS', str(worker)], env={}, cwd=directory,
-                                input=json.dumps([receipt, read, run, expected_ticket]), capture_output=True,
+                                input=json.dumps([receipt, read, run, expected_ticket, funded]), capture_output=True,
                                 text=True, check=True, timeout=10)
         return json.loads(result.stdout)
 

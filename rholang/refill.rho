@@ -1,0 +1,97 @@
+    // One record holds [snapshot, slots, [epoch, last allowance writer, units]].
+    // A refill cannot cross another refill, a spend or a reset of the review.
+    contract fund(@ticket, @base, @units, @identity, out) = {
+      for (@record <- book) {
+        match record {
+          [snapshot, slots, [epoch, writer, []]] => {
+            if (snapshot.nth(2).nth(0) == ticket and writer == base and
+                (units == ["Unit"] or units == ["Unit", "Unit"]) and
+                not (slots.contains("Keep") and slots.contains("Augment") and slots.contains("Replace"))) {
+              book!([snapshot, slots, [epoch, identity, units]]) |
+              out!("Funded", [ticket, base, identity, units])
+            } else { book!(record) | out!("Ignored", []) }
+          }
+          _ => { book!(record) | out!("Ignored", []) }
+        }
+      }
+    } |
+
+    // Recheck after the copy returns. Preserve the CURRENT balance, even if
+    // another admission spent the last unit while this copy was running.
+    contract recordTrial(@snapshot, @epoch, @ticket, @mode, @identity, @result, out) = {
+      for (@current <- book) {
+        new finalCheck in {
+          slotCheck!(current, ticket, mode, *finalCheck) |
+          for (@verdict <- finalCheck) {
+            if (verdict == ["Matched", ticket]) {
+              if (current.nth(0) == snapshot and current.nth(2).nth(0) == epoch) {
+                match result {
+                  ["Witness", branch, discrepancy] => {
+                    book!(current) | out!("Diverged", [ticket, mode, identity, branch, discrepancy])
+                  }
+                  [answer, offer ...more] => {
+                    new updated in {
+                      updated!(current.nth(1).set(mode, [identity, result])) |
+                      for (@next <- updated) {
+                        book!([snapshot, next, current.nth(2)]) |
+                        if (next.contains("Keep") and next.contains("Augment") and next.contains("Replace")) {
+                          out!("Complete", [ticket, mode, identity, verdict, result])
+                        } else { out!("Stored", [ticket, mode, identity, verdict, result]) }
+                      }
+                    }
+                  }
+                  _ => {
+                    book!(current) |
+                    out!("Ignored", [ticket, mode, identity, ["Unverified", ticket], []])
+                  }
+                }
+              } else {
+                book!(current) |
+                out!("Ignored", [ticket, mode, identity, ["Reset", ticket], []])
+              }
+            } else {
+              book!(current) | out!("Ignored", [ticket, mode, identity, verdict, []])
+            }
+          }
+        }
+      }
+    } |
+
+    // Spend on admission. No join or outstanding computation holds the book.
+    // Only the owner can supply another unit. Even a failed copy earns no refund.
+    contract collect(@ticket, @mode, @base, @identity, out) = {
+      for (@start <- book) {
+        new first in {
+          slotCheck!(start, ticket, mode, *first) |
+          for (@check <- first) {
+            if (check == ["Matched", ticket]) {
+              match start {
+                [snapshot, slots, [epoch, writer, units]] => {
+                  if (base == writer) {
+                    match units {
+                      [] => {
+                        book!(start) |
+                        out!("Unfunded", [ticket, mode, identity, ["Empty", writer], []])
+                      }
+                      ["Unit" ...tail] => {
+                        book!([snapshot, slots, [epoch, identity, tail]]) |
+                        new computed in {
+                          linkedTrial!(snapshot, mode, *computed) |
+                          for (@result <- computed) {
+                            recordTrial!(snapshot, epoch, ticket, mode, identity, result, *out)
+                          }
+                        }
+                      }
+                    }
+                  } else {
+                    book!(start) | out!("Ignored", [ticket, mode, identity, ["Moved", writer], []])
+                  }
+                }
+              }
+            } else {
+              book!(start) | out!("Ignored", [ticket, mode, identity, check, []])
+            }
+          }
+        }
+      }
+    } |
