@@ -192,3 +192,29 @@ archive; an Open review, which keeps nothing; steady input, under
 which the three live samples may still never all finish. The fallback
 of `e3c03ee`, NextTrial and Debits are not in this term; NextTrial is
 on the shard now and Debits follows. One run.
+
+## Corrections after Codex's review (`bed26d5`)
+
+Three statements above were wrong or said more than the run shows.
+
+- **"A second interruption of another kind in between … discards the
+  archive"** is too strong. A second Hear keeps the pairs: with no
+  review open the route leaves the archive alone, and during another
+  review of the same candidate `remember` starts from the saved
+  pairs. What clears them in this installation is a Stale, the
+  retirement of the parent, or a review of a different candidate. I
+  had read the default arm of `remember` as applying to every other
+  change of the book and missed that a Hear with nothing to remove
+  never reaches it.
+- **"Saving the pairs is where the difference went"**, about the two
+  Hear costs (540,623 at 72, 236,416 at 106). The two Hears differ in
+  more than that: the first also returned the removed book in its
+  receipt, and the two turns had different histories and active
+  rules. The difference of 304,207 cannot be assigned to saving the
+  pairs alone. It is a pair of observations.
+- **The refusal at 98** shows that the old report was refused. It
+  does not show which guard refused it, because the adapter sent the
+  old snapshot and the old epoch together. Your offline variation of
+  the two independently (only snapshot 80 with epoch 80 reaches
+  Compared) is the evidence that both guards work; the shard run is
+  not.
