@@ -29,6 +29,11 @@ def branch(directory, turns, run):
 def note_fixture(directory, turns, run, keys):
     """Return the flat installation, runner signal and expected public Note receipt."""
     before, command, note = branch(directory, turns, run)
+    return installation(before, run, keys), command, flat_batch.encode(note)
+
+
+def installation(before, run, keys):
+    """Seed the rendered cell with the flat projection of the linked reference."""
     source = flat_batch.install(run, keys)
 
     def cell(state):
@@ -36,7 +41,7 @@ def note_fixture(directory, turns, run, keys):
 
     original = cell(direct_batch.initial())
     require(source.count(original) == 1, "unexpected flat initial cell")
-    return source.replace(original, cell(before)), command, flat_batch.encode(note)
+    return source.replace(original, cell(before))
 
 
 def following(directory, turns, run, writer, *, observations=("first", "last")):

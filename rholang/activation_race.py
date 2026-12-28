@@ -9,13 +9,14 @@ from . import evidence, gslt, learn, learn_probe, learn_worker, mm2, recover, re
 from .bound import URI
 from .deploy import digest
 from .probe import require
+from .protocol import check_receipt
 
 READERS = ("validator1", "validator2", "validator3", "observer")
 DRAFT_SCENARIOS = ("Search", "Linked", "Pruned", "Refill", "Carry", "NextTrial", "Debits", "Delivery",
                    "Revalidate", "Samples", "Adoptions", "Review", "Cursor")
 TRIAL_SCENARIOS = ("Trials", "TrialTurn", "TrialCheck")
 USE_SCENARIOS = ("AtUse", "Recheck", "LastOpen")
-SCENARIOS = ("Keep", "Activate", "Race", *TRIAL_SCENARIOS, *DRAFT_SCENARIOS, *USE_SCENARIOS)
+SCENARIOS = ("Keep", "Activate", "Race", "PendingCall", *TRIAL_SCENARIOS, *DRAFT_SCENARIOS, *USE_SCENARIOS)
 OPEN = [["Open", [["Status", "Active"]]], ["Open", [["Status", "Waiting"]]]]
 ROWS = [["A", "Active", "Now"], ["B", "Waiting", "Later"], ["C", "Delivered", "Now"]]
 OPEN_ANSWER = ["Ids", ["B", "A"]]
@@ -51,7 +52,11 @@ def agreed(result, signer, term, run, *, earlier_blocks=()):
                 f"{node} did not confirm the signed term")
         require(len(view["receipts"]) == 1, f"{node} needs exactly one receipt")
     for node, view in views.items():
-        require(view == views["observer"], f"{node} disagrees with observer on block or receipt")
+        # Python container equality alone also accepts true in place of 1.
+        try:
+            check_receipt(view, views["observer"])
+        except ValueError as error:
+            raise ValueError(f"{node} disagrees with observer on block or receipt") from error
     require(views["observer"]["block"] not in earlier_blocks, "verdict block reused from an earlier batch")
     receipt, = views["observer"]["receipts"]
     require(receipt["run"] == run, "receipt from another run")
@@ -133,7 +138,10 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
     checked = scenario == "TrialCheck"
     drafting = scenario in DRAFT_SCENARIOS
     original_adoptions = False
-    if scenario in USE_SCENARIOS:
+    if scenario == "PendingCall":
+        from . import flat_adapter, pending_race
+        installation, seed, continuation = pending_race.fixture(run, keys)
+    elif scenario in USE_SCENARIOS:
         from . import at_use
         if scenario == "LastOpen":
             from . import last_open
@@ -189,7 +197,12 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
     def batch(commands):
         requests = []
         for queue, (role, signal) in enumerate(commands, 1):
-            term = installation if signal is None else gslt.Call(signal).term(run, uri)
+            if signal is None:
+                term = installation
+            elif scenario == "PendingCall":
+                term = flat_adapter.term(signal, run, uri)
+            else:
+                term = gslt.Call(signal).term(run, uri)
             requests.append(dict(queue=queue, role=role, term=term))
         results = submit(requests)
         require(len(results) == len(requests), "missing or extra deploy result")
@@ -200,6 +213,11 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
             require(deploy and deploy not in seen, "duplicate or missing deploy ID")
             seen.add(deploy)
             receipt = agreed(result, keys[request["role"]], request["term"], run, earlier_blocks=settled_blocks)
+            replies.append((receipt, deploy))
+            if scenario == "PendingCall":
+                # The task comparison has a different receipt grammar. Its
+                # entire reply is checked against the linked task controller.
+                continue
             kind = receipt["kind"]
             counts[kind] += 1
             if kind != "Installed":
@@ -214,7 +232,6 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
                     require("state" in receipt and "details" in receipt, "incomplete adoption receipt")
                 elif kind in ("Kept", "Compared", "Authorized", "Adopted", "Ignored") and "state" in receipt:
                     require(receipt["details"] == [], f"{kind} returned unexpected evidence")
-            replies.append((receipt, deploy))
         # The host waits for finality before sending the next batch. Only
         # deployments submitted together can share the same verdict block.
         settled_blocks.update(result["views"]["observer"]["block"] for result in results)
@@ -240,6 +257,10 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
     installed, _ = expect("owner", None, "Installed")
     uri = installed["uri"]
     require(URI.fullmatch(uri), "invalid installation URI")
+    if scenario == "PendingCall":
+        check_receipt(installed, dict(run=run, kind="Installed", version=1, uri=uri))
+        result = pending_race.exercise(run, seed, continuation, batch)
+        return dict(run=run, scenario=scenario, observations=len(seen), **result)
     # Only the three synthetic results recorded in Past are authoritative here.
     ledger = learn_probe.Ledger()
     seed = [gslt.initial(), [], []]

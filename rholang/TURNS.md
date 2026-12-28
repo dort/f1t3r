@@ -1142,3 +1142,40 @@ prompt. Separate reads can straddle Note. The [tests](test_pending_call.py)
 also change an earlier confirmation without changing the compact
 reply. The full reader detects the changed question. No outside
 action can be resumed from this read. See the [review request](../docs/handoffs/claude_and_iterfly_mm2_pending_call.md).
+
+### Two runners recovering the same local call
+
+The [PendingCall scenario](pending_race.py) for the unsigned
+[batch adapter](activation_race.py) starts from the same flat
+installation with a deterministic seed. The earlier confirmations
+use the first 32 hex digits of the SHA-256 of `paged-batch:` followed
+by the installation run ID. They remain distinguishable from new
+work. Replay regenerates the seed, including the original rollback.
+
+| Batch | Expected settled evidence |
+|---|---|
+| 1–5 | Installation, Note for 209, first and last pages with keys 0 and 19, Ask for 210 with 320 entries |
+| 6–7 | The scripted helper proposes the repair and the runner checks all three copies |
+| 8–9 | One worker receives PendingCall alone. Another receives LastBatch alone. Both recover Continue naming the rollback, 6 and 7 |
+| 10 | A delayed copy from 209 is Ignored |
+| 11 | Two runner submissions with identical terms. One Note returning A and D and one Ignored |
+| 12–13 | Empty PendingCall, then a Slice naming the winning Note |
+| 14–18 | Both results in question 211, Pause, two original decision records and no decision for the repair |
+
+The coordinator checks every receipt against the linked history or
+the expected compact record, including the deploy IDs from this run.
+The replay checks both queue assignments against the saved journal.
+Either queue may win. A missing verdict on either side stops this
+comparison. The earlier Note and a later empty read cannot fill that gap.
+
+Run the [offline tests](test_pending_race.py) without a shard.
+
+```sh
+python3 -B -m unittest -v rholang.test_pending_race
+```
+
+With 128-character synthetic deploy IDs the two reads at batches
+8 and 9 took 518 and 9,245 compact JSON bytes. These figures include
+the longer proposal, test and read IDs. No effect was dispatched.
+See the [handoff](../docs/handoffs/claude_and_iterfly_mm2_pending_race.md)
+for the evidence still needed from the node.

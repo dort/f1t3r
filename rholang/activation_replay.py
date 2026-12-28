@@ -12,6 +12,7 @@ from pathlib import Path
 from . import activation_race, gslt, learn, trial_collection
 from .bound import unique
 from .probe import require
+from .protocol import check_receipt
 
 
 class _StoppedBatch(Exception):
@@ -210,7 +211,10 @@ def _replay(directory, *, stopped):
                       queues=stop.queues)
     else:
         require(not stopped, "refused run continued beyond the scenario")
-        require(result == outcome["result"], "replayed result differs from host summary")
+        try:
+            check_receipt(outcome["result"], result)
+        except ValueError as error:
+            raise ValueError("replayed result differs from host summary") from error
     require(next(records, None) is None and not journal, "extra trace or journal entries")
     ids = {row["raw"]["deploy"] for row in trace}
     require(len(ids) == len(trace) and all(ids), "duplicate or missing deploy ID")
@@ -231,7 +235,10 @@ if __name__ == "__main__":
         checked = verify(args.directory)
     except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
         parser.error(f"cannot verify run ({error})")
-    if checked["scenario"] in activation_race.USE_SCENARIOS:
+    if checked["scenario"] == "PendingCall":
+        print(f"{checked['observations']} deploys checked, question {checked['question']} completed once "
+              f"through queue {checked['queue']}, repair awaiting the owner")
+    elif checked["scenario"] in activation_race.USE_SCENARIOS:
         print(f"{checked['observations']} deploys checked, Open augmented and three tool results compared")
     elif checked["scenario"] in activation_race.DRAFT_SCENARIOS:
         print(f"{checked['observations']} deploys checked, Open and Attention adopted and used")
