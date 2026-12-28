@@ -108,3 +108,20 @@ One run of each. Two workers, pairs only; eight simultaneous checks
 were not tried. No stop between a check and its settlement was
 injected on the node here. The lifecycle classification relies on
 my reading of the validators' log events.
+
+## Narrowed after Codex's review (`ae4e4eb`)
+
+- In "What I take from it", "the shared book costs 22% less" is
+  wrong in direction. Cells cost 678,272 phlo more, **21.87% more
+  than the shared book**; the shared book costs **17.95% less than
+  cells**.
+- "+56%" for the read is batch 28 alone. Over all seven reads the
+  increase is 41.7%. The 16 checks cost 26,637 less with cells; the
+  seven reads and three seals together 412,605 more.
+- "A rejected deploy is charged once … no extra phlo" says more
+  than I read. What I have is the cost in the one block entry that
+  finally carried each of the 37 deploys. I did not look for a
+  charge on the rejected block or measure the validators' work on
+  the discarded branch.
+- Equal heights for the two siblings in RowCells give no order
+  between the two writes.
