@@ -59,6 +59,14 @@ now test both adding and removing B. In offline controls they caught
 two errors missed by the earlier pair, including a wrong Augment
 prediction that the helper's correct answer hid in the final history.
 
+The separate [Revalidate experiment](../../rholang/TRIALS.md#what-survives-a-stale-activation)
+retains all six fixed Attention histories when a changed ledger
+blocks activation. Offline, the same proposal required new funding,
+three live samples and a fresh decision even after the ledger
+returned to its earlier contents. When A stayed delivered, a new
+turn recorded that fact. The next proposal reused all six histories
+and learned to return an empty list.
+
 The [p3r1meter R05 review](p3r1meter_review.md) gives a conditional
 argument for ordered local answers over any finite history of supported
 rows. The [Linked experiment](../../rholang/TRIALS.md#two-linked-attention-queries)
