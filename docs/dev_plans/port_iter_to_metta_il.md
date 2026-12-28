@@ -97,8 +97,11 @@ The coordinator retained its installation details and journal.
 After [Claude's contention probe](../handoffs/claude_review_of_mm2_review_recovery.md),
 the [revised read](../handoffs/claude_review_of_mm2_review_recovery_response.md)
 peeks at both channels in one receive. Two independent peeks could
-pair an old approval with a new book. The revised Review controller
-still needs a native contention test.
+pair an old approval with a new book. In the [146-deploy serial
+Review run](../handoffs/claude_shard_runs_of_review_review_by_codex.md)
+both lessons kept the same book through Report and Decide. Each
+adoption named the recovered report and owner decision. A subsequent
+Review returned an empty book and proof. Native contention remains open.
 
 The [Debits experiment](../../rholang/TRIALS.md#attributing-a-debit-without-a-slot)
 keeps the latest admission ID for each of the three modes beside
