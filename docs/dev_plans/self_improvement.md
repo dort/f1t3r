@@ -330,8 +330,29 @@ An exact retry returned the saved decision and left the new review
 open. A new question just before Keep and one just after it produced
 identical ordinary inspections. Only the second order had a recorded
 Keep. An empty lookup leaves the outcome unknown. This covers
-competing modes of one proposal offline. [F3](failure_test_definition.md#f-self-improvement)
-also requires two distinct changes competing for the same base.
+competing modes of one proposal offline.
+
+For [F3](failure_test_definition.md#f-self-improvement) the separate
+[two-draft test](../../rholang/TURNS.md#two-task-drafts-against-one-base)
+compares two definitions with different clause order. The answers
+match but each proposal needs its own check. At Rest one owner
+adoption changes the base and closes both opportunities. A retry
+recovers the original decision after rollback. With the same rows
+and the original manifest, the losing definition still needs a new
+comparison and owner choice. In both orders two fresh readers
+agreed on the resulting revisions offline. The [evidence](../handoffs/claude_and_iterfly_mm2_task_race.md#results-and-limits)
+also covers a new input displacing both choices. Actual concurrent
+settlement and recovery during node loss remain open.
+
+For F4 the [two-call controller](../../rholang/TURNS.md#an-edit-and-a-use-in-the-same-model-answer)
+keeps a proposal and the following local use on the same question.
+The check and the remaining call survive together. A new runner
+finishes the call under the original definition. Both results enter
+the next prompt once. The [reference comparison](../handoffs/claude_and_iterfly_mm2_task_batch.md#when-the-path-is-still-writable)
+shows why storing a file revision when a call starts can be too
+late. An earlier call in the same answer may have changed the file
+since the model saw its description. The experiment covers one
+fixed batch of local operations. External effects remain open.
 
 ### Offline specification of the change protocol
 

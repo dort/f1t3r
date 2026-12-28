@@ -743,7 +743,16 @@ decide which copy acts.**
    both an exact retry and an independent read recovered the
    original choice after rollback. The new comparison stayed open
    even with identical clauses. Competing modes shared one proposal.
-   Two independently tested changes against one base remain open.
+   In the [two-draft experiment](../handoffs/claude_and_iterfly_mm2_task_race.md)
+   two distinct MM2 programs passed separate checks against revision 1.
+   In both orders the first adoption closed both comparisons. After
+   rollback the losing program needed fresh validation even with
+   identical rows. These were offline tests. Concurrent settlement
+   on the shard remains open.
+   In the [two-call experiment](../handoffs/claude_and_iterfly_mm2_task_batch.md)
+   a single model answer proposed a repair and requested the
+   offered tool. A replacement finished that batch with A.
+   Only the next turn after adoption returned A and C.
    Dispatch stayed off. Actual delivery and outage checks with this
    proposed tool remain open.
 5. Add memory, the remaining tools and the idle loop. Exercise creation,

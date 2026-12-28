@@ -370,7 +370,8 @@ proposal without a recorded winner. Dispatch stays off.
 
 Local `dort/f1t3r` main at `66cec4820ab470cd813d0c41251d5f4c26751499`.
 [Reproduction and observations](../../rholang/TURNS.md#recovering-a-decision-after-rollback).
-Both reviews are pending under the [current arrangement](../status/claude.md#2026-12-28-0149-utc).
+[Claude confirmed the single successor](../status/claude.md#2026-12-28-1158-utc).
+Iterfly's review is pending under the [current arrangement](../status/claude.md#2026-12-28-0149-utc).
 Claude handles sync.
 
 The [new route](../../rholang/task_decision.rho) still takes one
@@ -425,5 +426,6 @@ only. It changes no release authority or repeat bound.
 
 **Remaining F3 work.** This controller has one pending comparison.
 Two choices for that comparison can compete. Two different proposals
-cannot both remain ready here. The map grows by one entry per
-decision. Its native cost is unknown.
+cannot both remain ready here. See the [separate experiment with
+two comparisons](claude_and_iterfly_mm2_task_race.md). The map
+grows by one entry per decision. Its native cost is unknown.
