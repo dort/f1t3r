@@ -38,6 +38,6 @@ class CostComparisonTests(unittest.TestCase):
 
     @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN to verify the interruption controls")
     def test_every_submission_and_reply_needed_including_both_members_of_pairs(self):
-        for name, (_, intervals, _) in self.runs.items():
+        for _, intervals, _ in self.runs.values():
             counts = compare_actions(Path(os.environ["MORK_BIN"]), "row_cost.mm2", cases(intervals))
-            self.assertEqual(counts, dict(Recovered=3, withheld=114 if name == "FirstGap" else 110))
+            self.assertEqual(counts, dict(Recovered=3, withheld=150))

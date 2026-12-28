@@ -75,7 +75,7 @@ class QuoteComparisonTests(unittest.TestCase):
 
     @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN for the independent journal checks")
     def test_a_missing_pre_restart_reply_blocks_recovery_even_when_the_suffix_is_complete(self):
-        for name, expected in (("FirstGap", dict(Recovered=12, withheld=804)),
-                               ("BothWaiting", dict(Recovered=10, withheld=650))):
+        for name, expected in (("FirstGap", dict(Recovered=12, withheld=1100)),
+                               ("BothWaiting", dict(Recovered=10, withheld=906))):
             inputs = controls(starts(*self.runs[name]))
             self.assertEqual(compare_actions(Path(os.environ["MORK_BIN"]), "row_cost.mm2", inputs), expected)

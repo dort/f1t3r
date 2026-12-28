@@ -1,32 +1,48 @@
-; One view of a completed or interrupted Forecast or Bounds interval. The coordinator
+; One view of a Forecast, Bounds or OnePass interval. The coordinator
 ; supplies a complete, linear journal numbered from zero, in batch and
 ; queue order. A Verified fact requires the checked receipt for that ID.
 ; A journal position says nothing about which member of a pair ran first.
-(exec 11 (, (Posted $v $t $i $j $kind $id) (Verified $v $t $kind $id))
+; A bare receipt can never account for Checked. Match its row, writer
+; and verdict to the recovery read, even past the first discrepancy.
+(Plain Begun) (Plain Ignored) (Plain RowForecast) (Plain RowBounds) (Plain RowPlan) (Plain Sealed)
+(exec 11 (, (Posted $v $t $i $j $kind $id) (Plain $kind) (Verified $v $t $kind $id))
+         (, (Span $v $t $i $j)))
+(exec 12 (, (Posted $v $t $i $j Checked $id) (Verified $v $t Checked $k Agreed $id)
+            (Result $v $k $id) (Agreed $v $k))
+         (, (Span $v $t $i $j)))
+(exec 13 (, (Posted $v $t $i $j Checked $id) (Verified $v $t Checked $k Differs $id)
+            (Result $v $k $id) (Differs $v $k))
          (, (Span $v $t $i $j)))
 
 ; Each pass doubles the maximum length of a fully accounted interval.
 ; Each side of a cut can have at most 16 submissions.
-(exec 12 (, (Span $v $t $i $j) (Span $v $t $j $k)) (, (Span $v $t $i $k)))
-(exec 13 (, (Span $v $t $i $j) (Span $v $t $j $k)) (, (Span $v $t $i $k)))
 (exec 14 (, (Span $v $t $i $j) (Span $v $t $j $k)) (, (Span $v $t $i $k)))
 (exec 15 (, (Span $v $t $i $j) (Span $v $t $j $k)) (, (Span $v $t $i $k)))
+(exec 16 (, (Span $v $t $i $j) (Span $v $t $j $k)) (, (Span $v $t $i $k)))
+(exec 17 (, (Span $v $t $i $j) (Span $v $t $j $k)) (, (Span $v $t $i $k)))
 
 ; End describes a single interval. In a separate view, PriceFrom selects
 ; a cut in a journal starting at Begin. Replay supplies OpenPlan only
 ; for unsealed reads. Both sides of the cut need every verified reply.
-(exec 16 (, (End $v $t $n) (Span $v $t 0 $n)) (, (Accounted $v $t $n)))
-(exec 17 (, (PriceFrom $v $t $n $cut $p) (OpenPlan $v $t $p) (Posted $v $t 0 1 Begun $t)
+(exec 18 (, (End $v $t $n) (Span $v $t 0 $n)) (, (Accounted $v $t $n)))
+(exec 19 (, (PriceFrom $v $t $n $cut $p) (OpenPlan $v $t $p) (Posted $v $t 0 1 Begun $t)
             (Posted $v $t $cut $j RowPlan $p) (Span $v $t 0 $cut) (Span $v $t $cut $n))
          (, (Accounted $v $t $n)))
 
 ; Require both writers and check the selected lesson against first_witness.
 ; Action reports recovery. No forecast or price can establish it.
-(exec 18 (, (Accounted $v $t $n)
+(exec 20 (, (Accounted $v $t $n)
             (Posted $v $t $i $j Sealed $s) (Posted $v $t $j $n RowPlan $r))
          (, (Complete $v $t $s $r)))
-(exec 19 (, (Complete $v $t $s $r) (Read $v $t $r Teach $k $s)
+(exec 21 (, (Complete $v $t $s $r) (Read $v $t $r Teach $k $s)
             (Teach $v $k) (Result $v $k $by))
          (, (Action $v Recovered $t $k $by $s $r)))
-(exec 20 (, (Complete $v $t $s $r) (Read $v $t $r Covered $s) (Covered $v Yes))
+(exec 22 (, (Complete $v $t $s $r) (Read $v $t $r Covered $s) (Covered $v Yes))
          (, (Action $v Recovered $t Covered None $s $r)))
+
+; A separate audit ends at any plan, including an unsealed stop.
+; Two nonempty spans cover up to 32 entries starting at Begin.
+; This certifies only the replies through that read, never a lesson.
+(exec 23 (, (Through $v $t $n $r) (Posted $v $t 0 1 Begun $t)
+            (Posted $v $t $i $n RowPlan $r) (Span $v $t 0 $j) (Span $v $t $j $n))
+         (, (Action $v Matched $t $r)))

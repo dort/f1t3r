@@ -400,8 +400,10 @@ Expect predictions of six and five batches against 15 and 13
 for full coverage. The [price comparison](../docs/handoffs/claude_shard_runs_of_forecast_review_by_codex.md#predicting-the-third-interval)
 uses both synthetic queue orders. [MM2](../experiments/gslt/row_cost.mm2)
 checks receipt completeness for these intervals after replay.
-Expect three recoveries for each strategy and no recovery in 114
-and 110 controls. A price estimate cannot settle a missing reply.
+Each Checked reply in the interval must match the final book on
+row, verdict and writer. Here the interval starts after a and b.
+Expect three recoveries and 150 withheld controls per strategy.
+A price estimate cannot settle a missing reply.
 
 ### Counting interrupted checks
 
@@ -494,9 +496,11 @@ both estimates, two prices given the actual command counts and
 the reported charge through recovery. The estimate itself has no
 native measurement. [Actual charges](../docs/handoffs/claude_shard_runs_of_bounds_review_by_codex.md#what-the-occupied-slots-predict)
 exceeded the longest estimate at 15 of 22 starts. Expect MORK to
-confirm 12 and 10 complete histories and withhold 804 and 650
+confirm 12 and 10 complete histories and withhold 1,100 and 906
 controls. Every earlier submission on the same ticket still needs
-a verified reply even when it precedes the priced interval.
+a verified reply even when it precedes the priced interval. This
+also checks the writers of a and b and any results after the
+selected failure.
 
 ### Reading the whole book in one pass
 
@@ -517,6 +521,7 @@ reply before issuing more work.
 python3 -B -m rholang.one_pass FirstGap
 python3 -B -m rholang.one_pass BothWaiting
 python3 -B -m unittest -v rholang.test_one_pass
+MORK_BIN="$MORK_BIN" python3 -B -m unittest -v experiments.gslt.test_one_pass
 python3 -B -m experiments.gslt.check_row_strategy --mork "$MORK_BIN"
 ```
 
@@ -528,6 +533,17 @@ Expect 11,230 single checks, 112 pairs and 7,090 seal suggestions.
 The [three final plans](../docs/handoffs/claude_review_of_mm2_row_checks_response.md#one-pass-through-the-eight-slots)
 need 30 private contract calls in place of 59. The new installation
 is larger. Native charges remain unknown.
+
+The [journal audit](../experiments/gslt/test_one_pass.py) gives
+MM2 the submissions and verified replies from each Begin through
+one plan, plus the book in that plan. Expect 16 and 14 matches,
+including the interrupted ticket at batch 15, and 378 and 352
+withheld controls. A match establishes that the read accounts
+for the checks in that journal. At 15 it still leaves c open.
+Even after coverage, swapping the writers of two agreeing rows
+breaks the match. The audit assumes a complete journal with
+unique submissions and relies on replay for the full witness
+values. It grants no action and assigns no charge.
 
 ### Changing the lesson on a copy
 

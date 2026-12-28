@@ -4,7 +4,7 @@ from collections import Counter
 from pathlib import Path
 import re
 
-from rholang import row_cost
+from rholang import ordered_rows, row_cost
 from rholang.probe import require
 from rholang.test_forecast_race import ForecastFixture
 from .check_row_evidence import compare_actions
@@ -27,18 +27,27 @@ def charges(text, scenario):
         yield int(batch), int(queue), kind, int(phlo.replace(",", ""))
 
 
-def schedule(text, strategy, reverse=False, *, bounds=False):
-    """Use replay for the shape and writers. The host report alone supplies charges."""
-    scenario = ("Bounds" if bounds else "Forecast") + strategy
+def observations(scenario, reverse=False, *, text=None):
+    """Replay the unsigned schedule. Only a host report can supply charges."""
     host = ForecastFixture(scenario, reverse=reverse)
     result = host.run(scenario)
     host.replay(result, host.trace)
+    prices = charges(text, scenario) if text is not None else [None] * len(host.trace)
     payments = []
-    for row, (batch, queue, kind, phlo) in zip(host.trace, charges(text, scenario), strict=True):
+    for row, charge in zip(host.trace, prices, strict=True):
         raw = row["raw"]
         reply, = raw["views"]["observer"]["receipts"]
-        require((batch, queue, kind) == (row["batch"], row["queue"], reply["kind"]), "wrong charge order")
-        payments.append((batch, raw["deploy"], reply, phlo))
+        phlo = None
+        if charge is not None:
+            batch, queue, kind, phlo = charge
+            require((batch, queue, kind) == (row["batch"], row["queue"], reply["kind"]), "wrong charge order")
+        payments.append((row["batch"], raw["deploy"], reply, phlo))
+    return result, payments
+
+
+def schedule(text, strategy, reverse=False, *, bounds=False):
+    scenario = ("Bounds" if bounds else "Forecast") + strategy
+    result, payments = observations(scenario, reverse, text=text)
     intervals = []
     for (start, end), lesson in zip(INTERVALS[strategy], result["lessons"], strict=True):
         rows = [item for item in payments if start <= item[0] <= end]
@@ -90,6 +99,42 @@ def compare(strategy, intervals, forecast):
                 actual_phlo=sum(r[3] for r in coverage))
 
 
+def journal(rows, symbols, ref):
+    """Collect book facts from one plan and receipt facts from its journal."""
+    _, read, plan, _ = rows[-1]
+    require(plan["kind"] == "RowPlan" and plan["details"][0] == read, "wrong book read")
+    ticket, _, _, book, _ = plan["details"][2]
+    require(len(symbols) == len(rows), "reused submission ID")
+    if rows[0][2]["kind"] == "Begun":
+        # MM2 proves that each check has a matching entry. Starting at
+        # Begin also lets us exclude extra entries with no submission.
+        require(ticket == rows[0][1] and len(book) == sum(r[2]["kind"] == "Checked" for r in rows),
+                "wrong ticket or row count")
+    facts = [("At", "a")]
+    for key, (writer, verdict) in book.items():
+        require(ordered_rows.valid_entry(key, [writer, verdict]), "unreadable row result")
+        facts.append(("Agreed" if verdict == ["Agreed"] else "Differs", key))
+        if writer in symbols:
+            facts.append(("Result", key, symbols[writer]))
+    posted, receipts = [], []
+    for i, (_, writer, reply, _) in enumerate(rows):
+        item = reply["kind"], symbols[writer]
+        posted.append(("Posted", ref, str(i), str(i + 1), *item))
+        if reply["kind"] == "Checked":
+            # Take the row from its own receipt, independently of the
+            # final plan. Replay has checked the full witness payload.
+            target, row, entry = reply["details"]
+            require(target == ticket and ordered_rows.valid_entry(row, entry) and entry[0] == writer,
+                    "unbound checked receipt")
+            label = "Agreed" if entry[1] == ["Agreed"] else "Differs"
+            receipts.append(("Verified", ref, "Checked", row, label, symbols[writer]))
+        else:
+            receipts.append(("Verified", ref, *item))
+        if reply["kind"] == "RowPlan" and not reply["details"][2][-1]:
+            facts.append(("OpenPlan", ref, symbols[writer]))
+    return facts, posted, receipts
+
+
 def cases(intervals, *, cut=None):
     """Keep the final book even in controls that lose a receipt from the journal."""
     for number, rows in enumerate(intervals):
@@ -108,18 +153,8 @@ def cases(intervals, *, cut=None):
                     start["details"][2][0] == ticket and not start["details"][2][-1], "wrong cut")
             ref = symbols[ticket]
             boundary = ("PriceFrom", ref, str(len(rows)), str(cut), symbols[writer])
-        facts = [boundary, ("At", "a")]
-        for key, (writer, verdict) in book.items():
-            facts.append(("Agreed" if verdict == ["Agreed"] else "Differs", key))
-            if writer in symbols:
-                facts.append(("Result", key, symbols[writer]))
-        posted, receipts = [], []
-        for i, (_, writer, reply, _) in enumerate(rows):
-            item = reply["kind"], symbols[writer]
-            posted.append(("Posted", ref, str(i), str(i + 1), *item))
-            receipts.append(("Verified", ref, *item))
-            if cut is not None and reply["kind"] == "RowPlan" and not reply["details"][2][-1]:
-                facts.append(("OpenPlan", ref, symbols[writer]))
+        facts, posted, receipts = journal(rows, symbols, ref)
+        facts.insert(0, boundary)
         key = seal[1] if seal[0] == "Teach" else "Covered"
         witness = symbols[book[key][0]] if key != "Covered" else "None"
         evidence = ("Read", ref, recovery, *seal[:-1], closing)
@@ -140,6 +175,16 @@ def cases(intervals, *, cut=None):
             yield missing, None
             yield missing + [("Verified", "other", *receipt[2:])], None
             yield missing + [(*receipt[:-1], "different")], None
+            if receipt[2] == "Checked":
+                _, _, _, row, label, writer = receipt
+                yield missing + [("Verified", ref, "Checked", writer)], None
+                opposite = "Differs" if label == "Agreed" else "Agreed"
+                yield missing + [("Verified", ref, "Checked", row, opposite, writer)], None
+                # All submissions and replies still match. Change only
+                # the writer evidence in the book, leaving its verdict.
+                without = [f for f in complete if f != ("Result", row, writer)] + [evidence]
+                yield without, None
+                yield without + [("Result", row, "different")], None
 
 
 if __name__ == "__main__":
