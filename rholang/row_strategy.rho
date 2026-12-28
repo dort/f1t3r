@@ -1,0 +1,32 @@
+  // Read one immutable snapshot. A suggestion cannot reserve a slot,
+  // see a runner's outstanding submissions or seal an evaluation.
+  contract rowPlan(@actor, @ref, @identity, out) = {
+    new view in {
+      snapshot!(actor, identity, *view) |
+      for (@kind, @details <- view) {
+        match [kind, details] {
+          ["RowSnapshot", [read, [ticket, scope, program, book, seal]]] => {
+            if (ref == ticket) {
+              new prefix, suggested in {
+                lesson!(ROW_ORDER, book, read, *prefix) |
+                for (@action <- prefix) {
+                  match [seal, action] {
+                    [[], ["Resume", key]] => {
+                      if ("ROW_STRATEGY" == "BothWaiting" and key == "c" and not book.contains("d")) {
+                        suggested!(["c", "d"])
+                      } else { suggested!([key]) }
+                    }
+                    _ => suggested!([])
+                  }
+                } |
+                for (@keys <- suggested) {
+                  out!("RowPlan", [read, "ROW_STRATEGY", details.nth(1), keys])
+                }
+              }
+            } else { out!("Ignored", []) }
+          }
+          _ => out!("Ignored", [])
+        }
+      }
+    }
+  } |

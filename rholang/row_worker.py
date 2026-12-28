@@ -81,13 +81,17 @@ def sealed_action(ticket, read, order, book, seal):
     raise ValueError("missing coverage seal")
 
 
-def resume(receipt, read, scope, evaluation=None):
+def resume(receipt, read, scope, evaluation=None, strategy=None):
+    if strategy is not None and (strategy not in ("FirstGap", "BothWaiting") or receipt.get("kind") != "RowPlan"):
+        raise ValueError("expected strategy read")
     match receipt:
         case {"kind": "RowBook", "details": [writer, core]} if evaluation is None:
             claims = None
         case {"kind": "RowAdmissions", "details": [writer, [core, dict() as claims]]} if evaluation:
             pass
         case {"kind": "RowSnapshot", "details": [writer, core]} if evaluation:
+            claims = None
+        case {"kind": "RowPlan", "details": [writer, mode, core, keys]} if evaluation and strategy and mode == strategy:
             claims = None
         case _:
             raise ValueError("no evaluation")
@@ -100,10 +104,18 @@ def resume(receipt, read, scope, evaluation=None):
             or receipt != dict(run=scope[0], kind=receipt["kind"], effect=["Quiet"], details=receipt["details"])
             or not book.keys() <= set(scope[-1])):
         raise ValueError("wrong evaluation or observation")
-    if receipt["kind"] == "RowSnapshot":
+    if receipt["kind"] in ("RowSnapshot", "RowPlan"):
         if ticket != evaluation or scope[-2] != "FirstMismatch.v1":
             raise ValueError("wrong evaluation or teaching policy")
-        return sealed_action(ticket, read, scope[-1], book, action)
+        step = sealed_action(ticket, read, scope[-1], book, action)
+        if strategy is None:
+            return step
+        expected = step[2:] if step[0] == "CheckRow" else []
+        if strategy == "BothWaiting" and expected == ["c"] and "d" not in book:
+            expected.append("d")
+        if keys != expected:
+            raise ValueError("suggestions disagree with the prefix or strategy")
+        return ["Suggest", ticket, keys] if keys else step
     if claims is not None:
         if ticket != evaluation:
             raise ValueError("different evaluation")

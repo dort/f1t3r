@@ -7,6 +7,7 @@ from .deferred_batch import contract
 from .probe import require
 
 SCENARIOS = ("RowShared", "RowCells")
+STRATEGIES = ("FirstGap", "BothWaiting")
 ORDER = list(ordered_rows.TABLE)
 
 
@@ -26,8 +27,10 @@ def _route(run, signal, call):
 '''
 
 
-def install(run, keys, scenario, *, retain=False):
+def install(run, keys, scenario, *, retain=False, strategy=None):
     require(scenario in SCENARIOS and ORDER == list("abcdefgh"), "unexpected row layout")
+    if strategy is not None:
+        require(strategy in STRATEGIES and scenario == "RowCells" and not retain, "unexpected strategy copy")
     shared = scenario == "RowShared"
     slots = ["slotAll"] if shared else ["slot" + k.upper() for k in ORDER]
     parts = ["part" + str(i) for i in range(len(slots))]
@@ -55,6 +58,8 @@ def install(run, keys, scenario, *, retain=False):
     body += Path(__file__).with_suffix(".rho").read_text()
     if retain:
         body += Path(__file__).with_name("retired_rows.rho").read_text()
+    if strategy is not None:
+        body += Path(__file__).with_name("row_strategy.rho").read_text().replace("ROW_STRATEGY", strategy)
     for token, value in {
         "RETIRE_ROWS": 'rememberRows!(identity, progress, parts, *out)' if retain else 'out!("Retired", [], [ticket])',
         "ROW_SCOPE": json.dumps(scope(run)), "ROW_ORDER": json.dumps(ORDER),
@@ -70,6 +75,8 @@ def install(run, keys, scenario, *, retain=False):
              "gather, decideRows, " + ", ".join(slots))
     if retain:
         names += ", previous, rememberRows, readRetired"
+    if strategy is not None:
+        names += ", rowPlan"
     source = gslt.kernel(run, keys, names, body, runner=True)
     start, route = "  cell!([", f'            ["{run}", signal] =>'
     require(source.count(start) == source.count(route) == 1, "unexpected kernel entry")
@@ -79,7 +86,28 @@ def install(run, keys, scenario, *, retain=False):
     if retain:
         init += "  previous!([]) |\n"
         readers += _route(run, '["RetiredRows", ref]', "readRetired!(actor, ref, *actual.toString(), *updated)")
+    if strategy is not None:
+        readers += _route(run, '["RowPlan", ref]', "rowPlan!(actor, ref, *actual.toString(), *updated)")
     return source.replace(start, init + start).replace(route, readers + route)
+
+
+def prepare_check(state, role, signal, deploy, *, run):
+    """Model checkOne's private evaluation, then recheck the slot at the take."""
+    match role, signal, state:
+        case "runner", ["CheckRow", ref, str() as key], [ticket, _, program, book, []]:
+            if ref != ticket or key not in ORDER or key in book:
+                return None
+        case _:
+            return None
+    entry = [deploy, ordered_rows.verdict(program, key)]
+
+    def finish(current):
+        if current and current[:3] == state[:3] and not current[4] and key not in current[3]:
+            after = [*current[:3], {**current[3], key: entry}, []]
+            return after, dict(run=run, kind="Checked", effect=["Quiet"], details=[ticket, key, entry])
+        return current, dict(run=run, kind="Ignored", effect=["Quiet"], details=[])
+
+    return finish
 
 
 def transition(state, role, signal, deploy, *, run):
@@ -88,11 +116,10 @@ def transition(state, role, signal, deploy, *, run):
     match role, signal, state:
         case "agent", ["Begin", "genesis", "Open", program], [] if learn.legal(program, "Open"):
             kind, after = "Begun", [deploy, scope(run), program, {}, []]
-        case "runner", ["CheckRow", ref, str() as key], [ticket, binding, program, book, []]:
-            if ref == ticket and key in ORDER and key not in book:
-                entry = [deploy, ordered_rows.verdict(program, key)]
-                kind, details = "Checked", [ticket, key, entry]
-                after = [ticket, binding, program, {**book, key: entry}, []]
+        case "runner", ["CheckRow", _, _], _:
+            finish = prepare_check(state, role, signal, deploy, run=run)
+            if finish:
+                return finish(state)
         case "runner", ["RowSnapshot"], _:
             kind, details = "RowSnapshot", [deploy, state]
         case "runner", ["SealRows", ref], [ticket, binding, program, book, []] if ref == ticket:
