@@ -320,9 +320,18 @@ After rollback the original definition matched the stale cache.
 The revision writer had changed and the rows included C and D.
 The next comparison against revision 3 retained both confirmations.
 Adding D alone changes neither counter nor code revision. The query
-therefore uses the rows in the controller when it runs. A late
-decision fails, but looking up a previous decision after its
-manifest has disappeared remains open.
+therefore uses the rows in the controller when it runs. This
+installation refuses a repeated decision.
+
+In a separate [decision recovery test](../../rholang/TURNS.md#recovering-a-decision-after-rollback)
+the controller records successful choices in the same cell. After
+rollback a replacement recovered the writer of the earlier adoption.
+An exact retry returned the saved decision and left the new review
+open. A new question just before Keep and one just after it produced
+identical ordinary inspections. Only the second order had a recorded
+Keep. An empty lookup leaves the outcome unknown. This covers
+competing modes of one proposal offline. [F3](failure_test_definition.md#f-self-improvement)
+also requires two distinct changes competing for the same base.
 
 ### Offline specification of the change protocol
 

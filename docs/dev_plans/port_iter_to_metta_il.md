@@ -739,6 +739,11 @@ decide which copy acts.**
    only revision 3's writer could serve as the base of a new
    proposal. Keep returned A and D. Replace returned A, C and D
    in a private comparison that still required an owner decision.
+   In a separate [decision recovery test](../handoffs/claude_and_iterfly_mm2_task_send.md#recovering-an-owner-decision-after-rollback)
+   both an exact retry and an independent read recovered the
+   original choice after rollback. The new comparison stayed open
+   even with identical clauses. Competing modes shared one proposal.
+   Two independently tested changes against one base remain open.
    Dispatch stayed off. Actual delivery and outage checks with this
    proposed tool remain open.
 5. Add memory, the remaining tools and the idle loop. Exercise creation,
