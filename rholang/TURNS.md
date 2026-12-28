@@ -119,6 +119,74 @@ The fixture shares one host, one trusted coordinator and test signer
 per role. Replacement processes exercise the helper boundary.
 Recovery of the coordinator, independent discovery and authentication
 of the controller, multiple hosts, key rotation, owner-authorized
-retries and live service evidence remain open. The catalog is fixed
-at installation. The next self-improvement experiment needs a new
-proposal through the loop and a checked rule absent at installation.
+retries and live service evidence remain open. The catalog in Turns
+is fixed at installation.
+
+## Creating open_tasks through the loop
+
+The separate [Stage 4 experiment](../docs/dev_plans/self_improvement.md#stage-4-demonstration)
+starts with A open, B done and no task selector. The [Rholang controller](task_tool.rho)
+uses the [six rewrites](GSLT.md) and the [MM2 evaluator](learn.rho).
+The installation fixes the permitted tool name, signature and tests.
+Only a matching helper answer to a proposal question can supply the
+definition. The [scripted model](task_model.py) first returns
+`open_tasks` with no arguments, an ordered list of IDs as output and
+one instruction.
+
+```lisp
+(exec 0 (, (Status $task open)) (, (Include $task Yes)))
+```
+
+1. **Propose.** Act leaves a local tool wait. The private cell keeps
+   the compiled clauses, proposal ID and any rejected predecessor.
+   A fresh [reader](task_worker.py) gets one verified Inspect. During
+   this wait it can request Check by ID. During a model wait it can
+   reconstruct the offer. It has no authority to repeat a call.
+2. **Check.** Each clause can select one status. The interpreter
+   applies the program independently to each row, preserving input
+   order. The controller tests each possible status and returns the
+   first disagreement through Note. The next model question contains
+   the failed program and witness. A repair must name that rejection.
+3. **Compare.** For creation, Keep leaves the tool absent and Extend
+   tests the new definition. For revision, Keep, Augment and Replace
+   run privately against the same rows, counter and Past. Each copy
+   must produce the expected IDs, a quiet Note and another Ask with
+   precisely one new Did. Augment also has to predict the revised
+   answer. The copies have no dispatch channel. A new input at rest
+   clears the pending decision.
+4. **Decide.** Only the fixture owner at rest can choose a mode by
+   proposal and check IDs. This one command selects the manifest.
+   All rows are local to this cell. The controller makes no claim
+   about freshness of outside data. Rollback restores the earlier
+   manifest over current rows with a higher revision and a new writer.
+
+Run the [offline probe](task_probe.py) from the repository root. It
+renders the installation and commands, predicts the receipts in
+[Python](task_tool.py) and checks the saved trace. The scripted model
+starts in a fresh directory for each proposal. Each reader does too.
+The coordinator retains the run and journal.
+
+```sh
+d=$(mktemp -d)
+python3 -B -m rholang.task_tool > "$d/tasks.rho"
+python3 -B -m rholang.task_probe "$d/replace" --choice Replace
+python3 -B -m rholang.task_probe "$d/replace" --verify
+python3 -B -m unittest -v rholang.test_task_tool
+```
+
+The first choice is always Extend. Try the second choice in a new
+directory. Set `MORK_BIN` as in [MM2](MM2.md#compare-with-mork) for
+the optional comparison of all 15 permitted programs.
+
+| Second choice | After creation | After adding waiting C | After adding open D and rolling back | Observations |
+|---|---|---|---|---:|
+| Keep | A | A | No second activation | 71 |
+| Augment | A | A, with a separate prediction of A and C | A and D | 87 |
+| Replace | A | A and C | A and D | 87 |
+
+All answers here are local results in the next prompt. The fixture
+has no send operation. Checking the proposal and running its copies
+take one deploy together. A stop before that deploy leaves the draft
+available. Partial trials within it have no checkpoint. Native
+execution, costs, recovery of the coordinator and the Stage 4
+delivery and outage tests remain open.

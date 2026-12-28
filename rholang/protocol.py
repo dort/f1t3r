@@ -95,8 +95,17 @@ class State:
                 "prompt": self.prompt, "answer": self.answer}
 
 
+def _same_term(actual, expected):
+    # True == 1 in Python, including inside a nested task revision or model offer.
+    if type(actual) is not type(expected):
+        return False
+    if isinstance(expected, dict):
+        return actual.keys() == expected.keys() and all(_same_term(actual[k], v) for k, v in expected.items())
+    if isinstance(expected, list):
+        return len(actual) == len(expected) and all(map(_same_term, actual, expected))
+    return actual == expected
+
+
 def check_receipt(actual, expected):
-    # Python considers True == 1. The shard record must also have the right types.
-    if (type(actual) is not dict or actual != expected or
-            any(type(actual[k]) is not type(v) for k, v in expected.items())):
+    if type(actual) is not dict or not _same_term(actual, expected):
         raise ValueError(f"unexpected deploy receipt: expected {expected!r}, got {actual!r}")

@@ -68,9 +68,10 @@ def exercise(submit, choice):
 
 
 def execute(directory, header, submit=None, saved=None, *, check_program=None):
-    require(header["protocol"] in ("gslt", "learn", "recover", "parent", "compare", "evidence")
+    require(header["protocol"] in ("gslt", "learn", "recover", "parent", "compare", "evidence", "tasks")
             and header["choice"] in CHOICES, "wrong protocol")
     kernel, scenario, reference_keys = gslt, exercise, LOCAL_KEYS
+    state = [gslt.initial(), [], []]
     options = dict(check_program=check_program) if check_program else {}
     if header["protocol"] == "learn":
         from . import learn as kernel
@@ -84,6 +85,13 @@ def execute(directory, header, submit=None, saved=None, *, check_program=None):
         require(header["mode"] == "reference", "four-role experiment is local only")
         reference_keys = kernel.KEYS
         options.update(run=header["run"], replay=saved is not None)
+    elif header["protocol"] == "tasks":
+        from . import task_tool as kernel
+        from .evidence import KEYS as reference_keys
+        from .task_probe import exercise as scenario
+        require(header["mode"] == "reference", "task tool experiment is local only")
+        state = kernel.initial()
+        options.update(run=header["run"], replay=saved is not None)
     elif header["protocol"] in ("recover", "compare"):
         from . import recover as kernel
         from .recover_probe import exercise as scenario
@@ -96,7 +104,7 @@ def execute(directory, header, submit=None, saved=None, *, check_program=None):
     else:
         require(mode == "shard" and (submit or saved is not None), "missing shard transport")
     trace = Trace(run, "table" if mode == "reference" else "shard")
-    state, uri = [gslt.initial(), [], []], None
+    uri = None
 
     def issue(actor, signal):
         nonlocal state, uri
@@ -149,7 +157,7 @@ def verify(directory):
 
 def drive(directory, choice, checkout=None, shard=False, *, protocol="gslt", check_program=None):
     keys = LOCAL_KEYS
-    if protocol == "evidence":
+    if protocol in ("evidence", "tasks"):
         from . import evidence
         require(not shard, "four-role experiment is local only")
         keys = evidence.KEYS

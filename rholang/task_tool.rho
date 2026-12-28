@@ -1,0 +1,276 @@
+  // A closed, row-local MM2 language. No call target, case or authority
+  // is read from the model's term. Only these clauses may reach derive.
+  contract syntax(@program, @seen, out) = {
+    match program {
+      [] => out!(true)
+      [["Include", [["Status", status]]] ...tail] => {
+        if (status == "open" or status == "done" or status == "waiting") {
+          if (seen.contains(status)) { out!(false) }
+          else { syntax!(tail, seen.set(status, true), *out) }
+        } else { out!(false) }
+      }
+      _ => out!(false)
+    }
+  } |
+  contract selectIds(@program, @rows, @ids, out) = {
+    match rows {
+      [] => out!(["Ids", ids])
+      [[key, status] ...tail] => {
+        new result in {
+          derive!(program, {"Status": status, "Include": "No"}, *result) |
+          for (@db <- result) {
+            if (db.get("Include") == "Yes") {
+              selectIds!(program, tail, ids ++ [key], *out)
+            } else { selectIds!(program, tail, ids, *out) }
+          }
+        }
+      }
+    }
+  } |
+  // The checker supplies the protected cases. Every output is a
+  // concatenation of independent zero- or one-ID contributions.
+  contract examine(@program, @tests, out) = {
+    match tests {
+      [] => out!([])
+      [[status, want] ...tail] => {
+        new result in {
+          derive!(program, {"Status": status, "Include": "No"}, *result) |
+          for (@db <- result) {
+            if (db.get("Include") == want) { examine!(program, tail, *out) }
+            else { out!(["Witness", status, want, db.get("Include")]) }
+          }
+        }
+      }
+    }
+  } |
+  // Both live use and each trial pass through Act and a local Note.
+  // The would-be RunTool never leaves this process.
+  contract invokeTask(@facts, @n, @mode, @program, @fallback, @rows, out) = {
+    new act, answer, prediction, noted in {
+      rewrite!("helper", facts, ["Answer", n, ["Wants", "open_tasks"]], *act) |
+      if (mode == "Augment") {
+        selectIds!(fallback.nth(4).nth(3), rows, [], *answer) |
+        selectIds!(program, rows, [], *prediction)
+      } else {
+        selectIds!(program, rows, [], *answer) | prediction!([])
+      } |
+      for (@step <- act; @value <- answer; @shadow <- prediction) {
+        rewrite!("helper", step.nth(1), ["Result", n, "open_tasks", value], *noted) |
+        for (@result <- noted) { out!(result, value, shadow) }
+      }
+    }
+  } |
+  // The protected expectation does not use the candidate interpreter.
+  contract expectedIds(@rows, @waiting, @ids, out) = {
+    match rows {
+      [] => out!(["Ids", ids])
+      [[key, status] ...tail] => {
+        if (status == "open" or (waiting and status == "waiting")) {
+          expectedIds!(tail, waiting, ids ++ [key], *out)
+        } else { expectedIds!(tail, waiting, ids, *out) }
+      }
+    }
+  } |
+  // All branches start at the same model question. Require exactly
+  // the predicted Did entry, no external tool offer and another Ask.
+  contract trial(@ask, @mode, @program, @fallback, @rows, @want, @extra, out) = {
+    new answer, again in {
+      invokeTask!(ask.nth(1), ask.nth(2).nth(1), mode, program, fallback, rows, *answer) |
+      for (@step, @value, @shadow <- answer) {
+        rewrite!("agent", step.nth(1), ["Step"], *again) |
+        for (@next <- again) {
+          if (value == want and shadow == extra and step.nth(0) == "Note" and step.nth(2) == ["Quiet"] and
+              next.nth(0) == "Ask" and next.nth(2) == ["AskModel", ask.nth(1).nth(2).nth(1),
+                ["Add", ["Did", "open_tasks", want], ask.nth(2).nth(2)]]) {
+            out!([mode, value, shadow])
+          } else { out!([]) }
+        }
+      }
+    }
+  } |
+  contract compare(@facts, @program, @current, @rows, out) = {
+    new copy, before, after, original, augmented, alternate in {
+      // Use the real counter and Past without the pending proposal call.
+      rewrite!("agent", ["State", ["Turn", ["Think"]], facts.nth(2), facts.nth(3), ["Ready"]],
+               ["Step"], *copy) |
+      expectedIds!(rows, false, [], *before) |
+      expectedIds!(rows, true, [], *after) |
+      for (@ask <- copy; @old <- before; @updated <- after) {
+        if (current == []) {
+          // There is no original tool to invoke or augment.
+          trial!(ask, "Extend", program, [], rows, old, [], *alternate) |
+          for (@result <- alternate) {
+            if (result == []) { out!(["Diverged"]) }
+            else { out!([["Keep", ["Absent"], []], result]) }
+          }
+        } else {
+          trial!(ask, "Keep", current.nth(4).nth(3), [], rows, old, [], *original) |
+          trial!(ask, "Augment", program, current, rows, old, updated, *augmented) |
+          trial!(ask, "Replace", program, [], rows, updated, [], *alternate) |
+          for (@a <- original; @b <- augmented; @c <- alternate) {
+            if (a == [] or b == [] or c == []) { out!(["Diverged"]) }
+            else { out!([a, b, c]) }
+          }
+        }
+      }
+    }
+  } |
+  contract finishCheck(@facts, @store, @number, @ticket, @identity, @parent, @draft, @report, out) = {
+    new verdict, recorded, noted in {
+      match [store.nth(2), report] {
+        [[], [["Keep", ["Absent"], []], ["Extend", ["Ids", _], []]]] => verdict!("Compared")
+        [[_ ...rest], [["Keep", ["Ids", _], []], ["Augment", ["Ids", _], ["Ids", _]],
+                       ["Replace", ["Ids", _], []]]] => verdict!("Compared")
+        _ => verdict!("Revise")
+      } |
+      for (@kind <- verdict) { recorded!([kind, ticket, identity, parent, draft, report]) } |
+      for (@record <- recorded) {
+        rewrite!("helper", facts, ["Result", number, "propose", record], *noted) |
+        for (@step <- noted) {
+          if (record.nth(0) == "Compared") {
+            out!("Compared", step.nth(1), store, record, ["Quiet"], record)
+          } else {
+            out!("Revise", step.nth(1), store, ["Lesson", ticket], ["Quiet"], record)
+          }
+        }
+      }
+    }
+  } |
+  contract hear(@facts, @store, @job, @event, out) = {
+    new answer in {
+      rewrite!("agent", facts, ["Event", event], *answer) |
+      for (@step <- answer) { out!("Hear", step.nth(1), store, job, ["Quiet"], []) }
+    }
+  } |
+  contract decline(@facts, @store, @job, out) = {
+    out!("Ignored", facts, store, job, ["Quiet"], [])
+  } |
+  contract govern(@actor, @signal, @identity, @facts, @store, @job, out) = {
+    match store {
+      [revision, base, current, fallback, rows] => {
+        match [actor, signal, facts.nth(1), facts.nth(4), job] {
+          ["agent", ["Event", number, writer, event], ["Turn", ["Rest"]], _, _] => {
+            if (number == facts.nth(2).nth(1) and writer == base) {
+              match event {
+                "query" => hear!(facts, store, [], event, *out)
+                "create" => {
+                  if (current == []) { hear!(facts, store, ["Lesson", []], event, *out) }
+                  else { decline!(facts, store, job, *out) }
+                }
+                "include-waiting" => {
+                  if (current != [] and fallback == []) {
+                    if (rows.length() == 2) {
+                      hear!(facts, [revision, base, current, [], rows ++ [["C", "waiting"]]],
+                            ["Lesson", []], event, *out)
+                    } else { hear!(facts, store, ["Lesson", []], event, *out) }
+                  } else { decline!(facts, store, job, *out) }
+                }
+                _ => decline!(facts, store, job, *out)
+              }
+            } else { decline!(facts, store, job, *out) }
+          }
+          ["agent", ["Step"], ["Turn", ["Think"]], _, _] => {
+            new answer in {
+              rewrite!("agent", facts, signal, *answer) |
+              for (@step <- answer) {
+                out!("Ask", step.nth(1), store, job,
+                     ["AskModel", step.nth(2).nth(1), ["Context", store, job, step.nth(2).nth(2)]], [])
+              }
+            }
+          }
+          ["helper", ["Answer", ref, ["Rests"]], _, ["Model", n], _] => {
+            if (ref == n) {
+              new answer in {
+                rewrite!("helper", facts, signal, *answer) |
+                for (@step <- answer) {
+                  match job {
+                    ["Compared" ...rest] => out!("Pause", step.nth(1), store, job, ["Quiet"], [])
+                    _ => out!("Pause", step.nth(1), store, [], ["Quiet"], [])
+                  }
+                }
+              }
+            } else { decline!(facts, store, job, *out) }
+          }
+          // Act binds the draft to this model question. The runner
+          // supplies only the ID. It cannot supply a program or verdict.
+          ["helper", ["Answer", ref, ["Define", writer, prior,
+            ["open_tasks", "NoArgs", "Ids", [first ...tail]]]], _,
+            ["Model", n], ["Lesson", parent]] => {
+            if (n == ref and writer == base and parent == prior and tail.length() < 3) {
+              new valid in {
+                syntax!([first] ++ tail, {}, *valid) |
+                for (@ok <- valid) {
+                  if (ok) {
+                    new act in {
+                      rewrite!("helper", facts, ["Answer", n, ["Wants", "propose"]], *act) |
+                      for (@step <- act) {
+                        out!("Proposed", step.nth(1), store,
+                             ["Testing", identity, parent, signal.nth(2).nth(3)], ["Quiet"], [identity])
+                      }
+                    }
+                  } else { decline!(facts, store, job, *out) }
+                }
+              }
+            } else { decline!(facts, store, job, *out) }
+          }
+          ["runner", ["Check", ref], _, ["Tool", n, "propose"], ["Testing", ticket, parent, draft]] => {
+            if (ref == ticket) {
+              new test, witness, checked in {
+                if (current == []) { test!("No") } else { test!("Yes") } |
+                for (@want <- test) {
+                  examine!(draft.nth(3), [["open", "Yes"], ["done", "No"], ["waiting", want]], *witness)
+                } |
+                for (@fault <- witness) {
+                  if (fault == []) { compare!(facts, draft.nth(3), current, rows, *checked) }
+                  else { checked!(fault) }
+                } |
+                for (@report <- checked) {
+                  finishCheck!(facts, store, n, ticket, identity, parent, draft, report, *out)
+                }
+              }
+            } else { decline!(facts, store, job, *out) }
+          }
+          ["owner", ["Decide", ref, check, mode], ["Turn", ["Rest"]], _,
+           ["Compared", ticket, tested, parent, draft, report]] => {
+            if (ref == ticket and check == tested) {
+              if (mode == "Keep") { out!("Kept", facts, store, [], ["Quiet"], []) }
+              else {
+                if ((current == [] and mode == "Extend") or
+                    (current != [] and (mode == "Augment" or mode == "Replace"))) {
+                  new chosen in {
+                    chosen!([ticket, tested, identity, mode, draft]) |
+                    for (@manifest <- chosen) {
+                      out!("Adopted", facts, [revision + 1, identity, manifest, current, rows],
+                           [], ["Quiet"], manifest)
+                    }
+                  }
+                } else { decline!(facts, store, job, *out) }
+              }
+            } else { decline!(facts, store, job, *out) }
+          }
+          ["helper", ["Answer", ref, ["Wants", "open_tasks"]], _, ["Model", n], []] => {
+            if (ref == n and current != []) {
+              new used in {
+                invokeTask!(facts, n, current.nth(3), current.nth(4).nth(3), fallback, rows, *used) |
+                for (@step, @value, @shadow <- used) {
+                  out!(step.nth(0), step.nth(1), store, [], step.nth(2), [base, value, shadow])
+                }
+              }
+            } else { decline!(facts, store, job, *out) }
+          }
+          ["agent", ["AddD", writer], ["Turn", ["Rest"]], _, []] => {
+            if (writer == base and fallback != [] and rows.length() == 3) {
+              out!("Added", facts, [revision, base, current, fallback, rows ++ [["D", "open"]]],
+                   [], ["Quiet"], [])
+            } else { decline!(facts, store, job, *out) }
+          }
+          ["owner", ["Rollback", writer], ["Turn", ["Rest"]], _, _] => {
+            if (writer == base and fallback != []) {
+              out!("Restored", facts, [revision + 1, identity, fallback, [], rows], [], ["Quiet"], [base])
+            } else { decline!(facts, store, job, *out) }
+          }
+          _ => decline!(facts, store, job, *out)
+        }
+      }
+    }
+  } |
