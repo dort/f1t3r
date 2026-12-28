@@ -1,0 +1,40 @@
+    // The live route already holds the cell. Only a helper's matching
+    // ledger result can record a refusal against the current Step and Act.
+    // Forward supported rows through the ordinary Note and practice checks.
+    contract checkCall(@actor, @signal, @identity, @facts, @active, @progress, @writers, out) = {
+      new verdict in {
+        match [actor, signal, facts.nth(4)] {
+          ["helper", ["Result", n, "ledger", value], ["Tool", current, "ledger"]] => {
+            if (n == current) {
+              match value {
+                ["Row", String, status, due] => {
+                  if ((status == "Waiting" or status == "Active" or
+                       status == "Delivered" or status == "Superseded") and
+                      (due == "Now" or due == "Later")) {
+                    verdict!("Pass")
+                  } else { verdict!("InvalidRow") }
+                }
+                _ => verdict!("InvalidRow")
+              }
+            } else { verdict!("Ignored") }
+          }
+          ["helper", ["Answer", _, ["Wants", tool]], _] => {
+            match tool {
+              String => verdict!("Pass")
+              _ => verdict!("Ignored")
+            }
+          }
+          _ => verdict!("Pass")
+        } |
+        for (@result <- verdict) {
+          match result {
+            "Pass" => publish!(actor, signal, identity, facts, active, progress, *out)
+            "InvalidRow" => {
+              out!("InvalidRow", facts, active, progress, ["Quiet"],
+                   [writers.nth(0), writers.nth(1), identity])
+            }
+            _ => out!("Ignored", facts, active, progress, ["Quiet"], [])
+          }
+        }
+      }
+    } |

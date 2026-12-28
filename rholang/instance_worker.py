@@ -30,11 +30,28 @@ def recover(reply, observation, run, installation):
 
 def recover_prompt(reply, observation, run, installation):
     """Reconstruct a waiting question for reconciliation. Never emit a dispatch or an Answer."""
+    return _recover_wait(reply, observation, run, installation, tools=False)
+
+
+def recover_pending(reply, observation, run, installation):
+    """Identify one model or tool wait. A model-only Prompt cannot exclude a tool wait."""
+    return _recover_wait(reply, observation, run, installation, tools=True)
+
+
+def supported_row(value):
+    match value:
+        case ["Row", str(), "Waiting" | "Active" | "Delivered" | "Superseded", "Now" | "Later"]:
+            return True
+    return False
+
+
+def _recover_wait(reply, observation, run, installation, *, tools):
+    expected = "Pending" if tools else "Prompt"
     match reply:
-        case {"run": current, "kind": "Prompt", "effect": ["Quiet"],
+        case {"run": current, "kind": kind, "effect": ["Quiet"],
               "details": [read, ["Profile", origin, text] as profile,
                           ["Prompt", version, writer, body] as prompt, pending], **extra} if (
-                not extra and (current, read, origin) == (run, observation, installation)
+                not extra and kind == expected and (current, read, origin) == (run, observation, installation)
                 and version in ("1", "2", "3") and (version == "1") == (writer == installation)):
             check_text(text)
             check_text(body)
@@ -46,26 +63,37 @@ def recover_prompt(reply, observation, run, installation):
     distinct(*ids)
     match pending:
         case []:
-            return ["NoQuestion", profile, prompt]
+            return ["NoCall" if tools else "NoQuestion", profile, prompt]
         case ["Waiting", step, number, history]:
             distinct(*ids, step)
-            counter = number
-            while isinstance(counter, list) and len(counter) == 2 and counter[0] == "Next":
-                counter = counter[1]
-            if counter != ["Zero"] or history == ["Nil"]:
-                raise ValueError("wrong question")
-            cursor = history
-            while cursor != ["Nil"]:
-                match cursor:
-                    case ["Add", ["User", _] | ["Did", _, _] | ["Nagged", _] | ["Rested"], tail]:
-                        cursor = tail
-                    case _:
-                        raise ValueError("wrong history")
-            return ["Waiting", step, number, ["Context", profile, ["WithPrompt", prompt, history]]]
+            waiting = ["Waiting", step, number]
+        case ["Tool", [step, act, refused] as writers, number, str() as tool, history] if tools:
+            distinct(*ids, step, act)
+            if refused != []:
+                if tool != "ledger":
+                    raise ValueError("unexpected row refusal")
+                distinct(*ids, step, act, refused)
+            waiting = ["WaitingTool", writers, number, tool]
         case _:
             raise ValueError("wrong pending record")
+    counter = number
+    while isinstance(counter, list) and len(counter) == 2 and counter[0] == "Next":
+        counter = counter[1]
+    if counter != ["Zero"] or history == ["Nil"]:
+        raise ValueError("wrong question")
+    cursor = history
+    while cursor != ["Nil"]:
+        match cursor:
+            case ["Add", ["Did", "ledger", value], _] if tools and not supported_row(value):
+                raise ValueError("unsupported ledger history")
+            case ["Add", ["User", _] | ["Did", _, _] | ["Nagged", _] | ["Rested"], tail]:
+                cursor = tail
+            case _:
+                raise ValueError("wrong history")
+    return [*waiting, ["Context", profile, ["WithPrompt", prompt, history]]]
 
 
 if __name__ == "__main__":
-    read = recover_prompt if sys.argv[1:] == ["--prompts"] else recover
+    readers = {"--prompts": recover_prompt, "--pending": recover_pending}
+    read = readers[sys.argv[1]] if len(sys.argv) > 1 else recover
     print(json.dumps(read(*json.load(sys.stdin))))

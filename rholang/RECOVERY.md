@@ -217,6 +217,42 @@ read the service. Replay is a diagnostic after the experiment.
 The [four-role experiment](EVIDENCE.md) separately tests admission
 against the comparison and a second service read after authorization.
 
+## Losing the worker between Act and Note
+
+The [original prompt read](../docs/handoffs/claude_review_of_instance_profile_response.md)
+returns NoQuestion both at rest and during a tool wait. In a separate
+installation the agent can send `["ReadPending"]`. One peek at the
+live cell fixes the prompt, history, obligation and writers together.
+The immutable profile comes from its own channel. Give the
+[worker](instance_worker.py) the verified Pending receipt and the
+read, run and installation IDs. It returns one of three observations.
+
+| Observation | What the process can recover |
+|---|---|
+| NoCall | No current model or tool wait. The turn can still be in Think. |
+| Waiting | Step ID, question number and original model context. |
+| WaitingTool | Step ID, Act ID, latest rejected ledger Result ID or `[]`, number, tool and original context. |
+
+An Act records the tool offer. It cannot establish dispatch or an
+outcome. A local Replace goes straight to Note. Augment still waits
+for the helper. The [ledger check](pending.rho) accepts a matching
+Result only with a Row, a string ID and one of the eight
+[tested combinations](ledger_cases.json). InvalidRow keeps the wait
+open and replaces only the refusal ID. A corrected matching Result
+can enter Past once. This gives no permission to repeat an action.
+The comparison still needs independent service rows. A well-formed
+row can report a delivered promise as active.
+
+Run the synthetic checks and render the separate installation offline.
+
+```sh
+python3 -B -m unittest -v rholang.test_pending
+python3 -B -m rholang.instance --pending > "$(mktemp -d)/pending.rho"
+```
+
+This is a one-tool fixture. A read after Note cannot recover the
+cleared writers or prove which earlier replies were refused.
+
 ## Remaining recovery work
 
 The next recovery boundary is the coordinator itself. A replacement
