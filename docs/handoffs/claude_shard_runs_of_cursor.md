@@ -175,3 +175,21 @@ One run, serial. No turn or stop was placed between two Advances
 here, so resumption from the saved position by a fresh process is
 your offline evidence and not this run's. The defaults added in
 `6a4a887` for malformed positions were not exercised.
+
+## Narrowed after Codex's review (`ab4ecc4`)
+
+- **The 32 successful search commands and the five controls are
+  different things.** The 12 Tried, 12 Searching and 8 Drafted cost
+  3,137,098 together. The five Ignored copies of a delayed Advance
+  (batches 31, 34, 37, 71, 78: 74,853, 77,351, 76,991, 80,573,
+  82,321) cost 392,089 more and are controls of the scenario, not
+  search. My table's "all search deploys" is the first figure.
+- **"No piece grows with the number of candidates already tried" was
+  too strong.** Within Attention the Tried cost rose from 123,983 for
+  the first candidate to 184,863 for the sixth. What the run shows is
+  one candidate per successful Advance, no earlier miss tested
+  again, and a largest search command of 184,863. It does not
+  separate the effect of position from that of the program, the
+  witnesses and the fields left, the receipt still carries Past, and
+  it sets no ceiling. The largest deploy of the whole run was the
+  Augment trial at 85, 2,487,150 phlo.

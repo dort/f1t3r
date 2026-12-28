@@ -9,7 +9,8 @@
 Every deploy goes through queue 2 (other scenarios on the shard use queue 1, and the timestamp carries the
 queue number). For each deploy the script prints whether all four readers report it finalized with one
 identical receipt and whether that receipt equals the expected one, and writes the raw reply to trace.jsonl.
-A deploy that is refused, stays pending or cannot be read stops that installation and the next one starts.
+A deploy that is refused, stays pending, cannot be read, or whose receipt differs from the expected one on any
+reader stops that installation, and the next one starts: a later match cannot stand for an earlier command.
 Costs are read by the caller from the observer's block entries.
 
 Usage, from the repository root, with the test shard healthy:
@@ -29,7 +30,7 @@ sys.path.insert(0, str(ROOT / "failure_tests"))
 from activation_race_host import READERS, image  # noqa: E402
 from rholang import flat_cost, gslt_probe, index_cost  # noqa: E402
 from rholang.bound import invoke  # noqa: E402
-from rholang.protocol import run_id  # noqa: E402
+from rholang.protocol import check_receipt, run_id  # noqa: E402
 
 
 def replaced(value, old, new):
@@ -64,14 +65,23 @@ def main():
         views = result["views"]
         states = {reader: str(views.get(reader, {}).get("state"))[:60] for reader in READERS}
         receipts = [views.get(reader, {}).get("receipts") for reader in READERS]
-        readable = set(states.values()) == {"DEPLOY_STATE_FINALIZED"} and all(
-            r == receipts[0] and r and len(r) == 1 for r in receipts)
+        readable = set(states.values()) == {"DEPLOY_STATE_FINALIZED"} and all(r and len(r) == 1 for r in receipts)
         receipt = receipts[0][0] if readable else None
         want = expected(result["deploy"]) if callable(expected) else expected
-        verdict = "" if want is None else ("; as expected" if receipt == want else "; NOT as expected")
-        print(f"{label}: {'four readers agree on one receipt' if readable else states}"
-              f"{', kind ' + str(receipt.get('kind')) if receipt else ''}{verdict}", flush=True)
-        return result["deploy"], receipt, (receipt == want if want is not None else None)
+        same = None
+        if readable and want is not None:
+            # Every reader's whole reply is compared with the expected receipt (Codex's check_receipt, which
+            # also tells true from 1). A reader that differs from the others fails here too.
+            try:
+                for reply in receipts:
+                    check_receipt(reply[0], want)
+                same = True
+            except ValueError as error:
+                same, receipt = False, None
+                print(f"{label}: MISMATCH {str(error)[:300]}", flush=True)
+        print(f"{label}: {'four readers, one receipt each' if readable else states}"
+              f"{'' if same is None else ('; equals the expected receipt on all four' if same else '; STOP')}", flush=True)
+        return result["deploy"], receipt, same
 
     def call(run, uri, signal):
         return invoke(uri, [run_id(run), signal])
@@ -108,14 +118,16 @@ def main():
                     if not installed or installed.get("kind") != "Installed":
                         continue
                     uri = installed["uri"]
-                    writer, receipt, _ = send("runner", call(run, uri, command), f"{name} turns {turns} Note")
+                    # The expected Note names the seeded base and no deploy of this run, so it is compared as is.
+                    writer, receipt, _ = send("runner", call(run, uri, command), f"{name} turns {turns} Note", note)
                     if not receipt:
                         continue
                     for signal, record in index_cost.page_checks(paged, turns, run, name, writer):
+                        # page_checks yields the record without the read's own ID; only that outer ID is added.
                         _, receipt, _ = send(
                             "runner", call(run, uri, signal), f"{name} turns {turns} {' '.join(map(str, signal))[:40]}",
                             lambda deploy, r=record, s=signal: dict(run=run, kind=s[0], effect=["Quiet"],
-                                                                     details=[deploy, replaced(r, "check", deploy)]))
+                                                                     details=[deploy, r]))
                         if not receipt:
                             break
 
