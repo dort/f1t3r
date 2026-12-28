@@ -15,7 +15,7 @@ from .transport import ROOT, TestShard
 
 CHOICES = ("Keep", "Augment", "Replace", "Extend")
 TASK_PROTOCOLS = ("tasks", "task-send", "task-confirm", "task-buffer", "task-correction", "task-restore",
-                  "task-decision")
+                  "task-decision", "task-race")
 
 
 def exercise(submit, choice):
@@ -111,6 +111,9 @@ def execute(directory, header, submit=None, saved=None, *, check_program=None):
             elif header["protocol"] == "task-decision":
                 from . import task_decision as kernel
                 options.update(correction=True, restore=True, recover_decisions=True)
+            elif header["protocol"] == "task-race":
+                from . import task_race as kernel
+                options.update(correction=True, restore=True, recover_decisions=True, race=True)
         from .evidence import KEYS as reference_keys
         from .task_probe import exercise as scenario
         require(header["mode"] == "reference", "task tool experiment is local only")
@@ -146,9 +149,9 @@ def execute(directory, header, submit=None, saved=None, *, check_program=None):
         if call:
             kind, state, effect, details = kernel.transition(state, actor, signal, deploy, **transition_options)
             fields = dict(state=state, effect=effect, details=details)
-            if header["protocol"] in ("task-restore", "task-decision") and signal == ["Refresh"]:
+            if options.get("restore") and signal == ["Refresh"]:
                 del fields["state"]  # The runner peek omits Past, including on refusal.
-            elif header["protocol"] == "task-decision":
+            elif options.get("recover_decisions"):
                 if kernel.lookup(signal):
                     del fields["state"]
                 else:

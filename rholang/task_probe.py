@@ -22,14 +22,16 @@ def isolated(module, **payload):
 
 
 def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, buffering=False,
-             correction=False, restore=False, recover_decisions=False):
+             correction=False, restore=False, recover_decisions=False, race=False):
     require(choice in ("Keep", "Augment", "Replace"), "choose the second decision")
     require(not restore or correction, "worker restoration needs the correction run")
     require(not recover_decisions or restore, "decision recovery needs the restoration run")
+    require(not race or recover_decisions, "competing drafts need decision recovery")
     require(not (buffering or correction) or destination is not None, "buffering requires confirmation")
     hold_send = hold_send or destination is not None
     decisions, queries = [], []
     winners = {}
+    rival = original = None
     views = []
     saved = None
 
@@ -84,9 +86,10 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
         return put("helper", ["Answer", number, body], kind)
 
     def retry(decision):
-        receipt, _ = put("owner", decision, "Recalled" if recover_decisions else "Ignored")
-        if recover_decisions:
-            require(receipt["details"] == winners[decision[1]], "retry lost the winning decision")
+        record = winners.get(decision[1])
+        receipt, _ = put("owner", decision, "Recalled" if record else "Ignored")
+        if record:
+            require(receipt["details"] == record, "retry lost the winning decision")
 
     def lookup(ticket, check):
         receipt, read = put("runner", ["Decision", ticket], "Decision")
@@ -97,6 +100,7 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
         return answer
 
     def lesson(create, mode, *, resumed=None):
+        nonlocal rival, original
         if resumed is None:
             n, context = start("create" if create else "include-waiting")
         else:
@@ -107,7 +111,15 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
         require(bool(current) != create and job == ["Lesson", []], "wrong model context")
         if create:
             answer(n, ["Wants", "open_tasks"], "Ignored")
-        for attempt in range(1 if create else 2):
+        competing = race and not create and mode is not None
+        drafts = ["initial"] if create else ["regression", "repair"]
+        if competing:
+            drafts.append("alternative")
+        for attempt in drafts:
+            if attempt == "alternative":
+                original = context[2]
+                rival = ["Decide", *original[1:3], mode]
+                put("owner", rival, "Ignored")
             offer = ["AskModel", n, context]
             proposal = task_model.propose(offer) if replay else isolated(task_model, offer=offer)
             draft = proposal[2][3]
@@ -115,14 +127,14 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
             if mode is None:
                 for old in stale_bases(base):
                     answer(n, ["Define", old, context[2][1], draft], "Ignored")
-            if attempt:
+            if attempt in ("repair", "alternative"):
                 answer(n, ["Define", base, [], draft], "Ignored")
             _, ticket = put("helper", proposal, "Proposed")
             put("helper", proposal, "Ignored")
             check = inspect("Check")
             require(check == ["Check", ticket], "worker lost the pending draft")
             put("agent", check, "Ignored")
-            bad = not create and attempt == 0
+            bad = attempt == "regression"
             result, tested = put("runner", check, "Revise" if bad else "Compared")
             put("runner", check, "Ignored")
             require(inspect("Step") == ["Step"], "missing continuation")
@@ -131,11 +143,21 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
                     context[3][1] == ["Did", "propose", result["details"]], "check changed live state")
             if bad:
                 require(result["details"][-1] == ["Witness", "done", "No", "Yes"], "lost counterexample")
+            if attempt == "alternative":
+                alternative = result["details"]
+                require(alternative[3] == original[1] and alternative[4][3] == original[4][3][::-1]
+                        and alternative[5] == original[5] and context[2] == ["Pair", base, original, alternative],
+                        "lost an independent comparison")
         if mode is None:
             # Leave the new comparison to the owner. Neither prior decision fits.
             answer(n, ["Rests"], "Pause")
             for stale in decisions:
                 retry(stale)
+            if rival:
+                retry(rival)
+                put("owner", ["Decide", ticket, rival[2], choice], "Ignored")
+                put("owner", ["Decide", rival[1], tested, choice], "Ignored")
+                require(result["details"][4] == original[4], "wrong draft on the next comparison")
             put("runner", ["Refresh"], "Ignored")
             waiting = inspect("AwaitOwner")
             require(waiting == ["AwaitOwner", ticket, tested], "lost the next comparison")
@@ -143,7 +165,12 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
         decision = ["Decide", ticket, tested, mode]
         put("owner", decision, "Ignored")
         answer(n, ["Rests"], "Pause")
-        require(inspect("AwaitOwner") == ["AwaitOwner", ticket, tested], "lost comparison")
+        if competing:
+            require(inspect("Alternatives") == ["Alternatives", rival[1:3], [ticket, tested]], "lost comparison")
+            put("owner", ["Decide", ticket, rival[2], mode], "Ignored")
+            put("owner", ["Decide", rival[1], tested, mode], "Ignored")
+        else:
+            require(inspect("AwaitOwner") == ["AwaitOwner", ticket, tested], "lost comparison")
         put("runner", decision, "Ignored")
         kind = "Kept" if mode == "Keep" else "Adopted"
         _, writer = put("owner", decision, kind)
@@ -152,6 +179,12 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
             after = before if mode == "Keep" else [before[0] + 1, writer]
             winners[ticket] = [decision, writer, kind, before, after]
         retry(decision)
+        if competing:
+            if mode == "Keep":
+                require(inspect("AwaitOwner") == ["AwaitOwner", *rival[1:3]], "Keep displaced the other draft")
+                _, kept = put("owner", rival, "Kept")
+                winners[rival[1]] = [rival, kept, "Kept", before, before]
+            retry(rival)
         decisions.append(decision)
         return writer
 
@@ -276,6 +309,8 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
         put("owner", ["Rollback", second], "Ignored")
         for stale in decisions:
             retry(stale)
+        if rival:
+            retry(rival)
         query(["A", "D"])
     result = dict(choice=choice, decisions=decisions, queries=queries, final=inspect("Idle"))
     if destination is not None:
@@ -295,6 +330,8 @@ def exercise(submit, choice, *, run, replay, hold_send=False, destination=None, 
         put("owner", ["Decide", ticket, old[2], choice], "Ignored")
         put("owner", ["Decide", old[1], check, choice], "Ignored")
         result["outcomes"].append(lookup(ticket, check))
+        if rival:
+            result["rival"] = lookup(*rival[1:3])
         require(inspect("AwaitOwner") == result["final"], "old decision displaced new comparison")
     return result
 
@@ -318,6 +355,8 @@ def main():
                           help="restore the first worker's cache and compare a new proposal after both replies")
     delivery.add_argument("--recover-decisions", dest="protocol", action="store_const", const="task-decision",
                           help="recover the owner choices while a new comparison awaits a decision")
+    delivery.add_argument("--race-drafts", dest="protocol", action="store_const", const="task-race",
+                          help="compare two task drafts against the same base and submit the second choice first")
     args = parser.parse_args()
     protocol = args.protocol or "tasks"
     if args.verify:

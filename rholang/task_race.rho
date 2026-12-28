@@ -1,0 +1,55 @@
+  // A second definition comes from the next question in the SAME lesson.
+  // Until Pause the revision and rows cannot move. Keep the two complete
+  // comparison records apart even when the protected answers are identical.
+  contract govern(@actor, @signal, @identity, @facts, @store, @job, out) = {
+    match [actor, signal, job] {
+      ["helper", ["Answer", _, ["Define", _, _, other]],
+       ["Compared", ticket, _, _, draft, _]] => {
+        if (store.nth(2) != [] and store.nth(3) == [] and other != draft and
+            facts.nth(3).nth(1).nth(1) == ["Did", "propose", job]) {
+          new result in {
+            // The usual Define arm checks the question, writer, predecessor
+            // and syntax. The first comparison survives a refusal.
+            taskStep!(actor, signal, identity, facts, store, ["Lesson", ticket], *result) |
+            for (@kind, @after, _, @testing, @effect, @details <- result) {
+              if (kind == "Proposed") {
+                out!(kind, after, store, ["Pair", store.nth(1), job, testing], effect, details)
+              } else { decline!(facts, store, job, *out) }
+            }
+          }
+        } else { decline!(facts, store, job, *out) }
+      }
+      [_, _, ["Pair", base, first, second]] => {
+        // Project only the job needed by the existing guard. Step sees
+        // both drafts. An accepted Event displaces both as usual.
+        new project, result in {
+          match [actor, signal] {
+            ["runner", ["Check", _]] => project!(second, first)
+            ["helper", ["Answer", _, ["Rests"]]] => project!(second, first)
+            ["owner", ["Decide", ref, _, _]] => {
+              if (ref == first.nth(1)) { project!(first, second) }
+              else { project!(second, first) }
+            }
+            _ => project!(job, [])
+          } |
+          for (@selected, @other <- project) {
+            if (other == [] or base == store.nth(1)) {
+              correctionStep!(actor, signal, identity, facts, store, selected, *result)
+            } else { decline!(facts, store, job, *result) } |
+            for (@kind, @after, @chosen, @waiting, @effect, @details <- result) {
+              match kind {
+                "Ignored" => decline!(facts, store, job, *out)
+                "Revise" => out!(kind, after, store, first, effect, details)
+                "Compared" => out!(kind, after, store, ["Pair", base, first, waiting], effect, details)
+                "Pause" => out!(kind, after, store, job, effect, details)
+                "Kept" => out!(kind, after, store, other, effect, details)
+                // Adopted returns the winning manifest and an empty job.
+                _ => out!(kind, after, chosen, waiting, effect, details)
+              }
+            }
+          }
+        }
+      }
+      _ => correctionStep!(actor, signal, identity, facts, store, job, *out)
+    }
+  } |

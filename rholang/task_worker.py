@@ -155,9 +155,50 @@ def check_buffered_confirmation(facts, store, run, read, hold, writer):
         raise ValueError("wrong confirmation for saved question")
 
 
+def paired_action(job, store, history, turn, pending, read):
+    """Check both identities in Past. Report the next step without choosing a draft."""
+    match job:
+        case ["Pair", base, ["Compared", ticket, tested, _, draft, _] as first, other]:
+            if base != store[1] or not store[2] or store[3]:
+                raise ValueError("wrong comparison base")
+        case _:
+            raise ValueError("missing first comparison")
+    ids = [base, ticket, tested, read]
+    match other:
+        case ["Testing", ref, parent, alternative]:
+            if turn != ["NoTurn"] or len(pending) != 3 or pending[0] != "Tool" or pending[2] != "propose":
+                raise ValueError("no pending alternative")
+            action = ["Check", ref]
+        case ["Compared", ref, check, parent, alternative, _]:
+            ids.append(check)
+            action = None  # The ordinary Step or pending model question still applies.
+            if turn == ["Turn", ["Rest"]]:
+                if pending != ["Ready"] or history[:2] != ["Add", ["Rested"]]:
+                    raise ValueError("missing Pause")
+                action = ["Alternatives", [ticket, tested], [ref, check]]
+                history = history[2]
+            elif not ((turn == ["Turn", ["Think"]] and pending == ["Ready"])
+                      or (turn == ["NoTurn"] and pending[:1] == ["Model"])):
+                raise ValueError("unexpected comparison phase")
+            if history[:2] != ["Add", ["Did", "propose", other]]:
+                raise ValueError("wrong second comparison")
+            history = history[2]
+        case _:
+            raise ValueError("missing alternative")
+    ids.append(ref)
+    if (parent != ticket or draft == alternative or history[:2] != ["Add", ["Did", "propose", first]]
+            or not all(isinstance(i, str) and i for i in ids) or len(set(ids)) != len(ids)):
+        raise ValueError("inconsistent comparisons")
+    return action
+
+
 def next_action(facts, store, job, run, read, records, *, buffered_by=None):
     _, turn, (_, counter), (_, history), pending = facts
     revision, base, current, fallback, rows = store
+    if job[:1] == ["Pair"]:
+        action = paired_action(job, store, history, turn, pending, read)
+        if action is not None:
+            return action
     if job and job[0] in ("Offered", "Started", "Held"):
         waiting = delivery(job, facts, store, read, buffered_by=buffered_by)
         if job[0] == "Offered" and records:

@@ -11,7 +11,7 @@ def initial():
     return [gslt.initial(), [0, "genesis", [], [], [["A", "open"], ["B", "done"]]], []]
 
 
-def install(run, keys, *, delivery=False, confirmation=False, buffering=False, correction=False):
+def install(run, keys, *, delivery=False, confirmation=False, buffering=False, correction=False, race=False):
     """Use the existing six rules and the same private MM2 evaluator as Learn."""
     derive, marker, _ = learn.contracts().partition("  contract valid(")
     require(marker and derive.count("contract ") == 1, "unexpected MM2 evaluator")
@@ -20,12 +20,14 @@ def install(run, keys, *, delivery=False, confirmation=False, buffering=False, c
              "trial, compare, finishCheck, hear, decline")
     # Each separate installation wraps the preceding controller. Preserve
     # the original renderings for replay.
+    correction = correction or race
     buffering = buffering or correction
     confirmation = confirmation or buffering
     for enabled, inner, layer in ((delivery or confirmation, "taskStep", "task_send.rho"),
                                   (confirmation, "sendStep", "task_confirm.rho"),
                                   (buffering, "confirmStep", "task_buffer.rho"),
-                                  (correction, "bufferStep", "task_correction.rho")):
+                                  (correction, "bufferStep", "task_correction.rho"),
+                                  (race, "correctionStep", "task_race.rho")):
         if not enabled:
             continue
         require(contracts.count("contract govern(") == 1, "unexpected task entry")

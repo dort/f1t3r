@@ -11,7 +11,10 @@ def initial():
 
 
 def install(run, keys):
-    source = task_restore.install(run, keys)
+    return add_decisions(task_restore.install(run, keys), run)
+
+
+def add_decisions(source, run):
     # Keep both existing peeks and the authenticated envelope. Replace only
     # the final command arm, including the sole write of the successor.
     prefix, arm, rest = source.partition(f'            ["{run}", signal] =>')
@@ -29,7 +32,7 @@ def lookup(signal):
     return len(signal) == 2 and signal[0] == "Decision"
 
 
-def transition(state, actor, signal, deploy, *, run):
+def transition(state, actor, signal, deploy, *, run, govern=task_restore.transition):
     facts, store, job, decisions = state
     ignored = "Ignored", state, ["Quiet"], []
     if lookup(signal):
@@ -45,7 +48,7 @@ def transition(state, actor, signal, deploy, *, run):
             return ignored
         return "Recalled", state, ["Quiet"], record
 
-    kind, after, effect, details = task_restore.transition([facts, store, job], actor, signal, deploy, run=run)
+    kind, after, effect, details = govern([facts, store, job], actor, signal, deploy, run=run)
     if kind in ("Adopted", "Kept"):
         record = [signal, deploy, kind, store[:2], after[1][:2]]
         decisions = {**decisions, signal[1]: record}

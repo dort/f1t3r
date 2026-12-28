@@ -7,7 +7,10 @@ from .task_correction import initial
 
 
 def install(run, keys):
-    source = task_correction.install(run, keys)
+    return add_refresh(task_correction.install(run, keys), run)
+
+
+def add_refresh(source, run):
     route = f'            ["{run}", ["Inspect"]] =>'
     require(source.count(route) == 1, "unexpected task inspection route")
     read = Path(__file__).with_suffix(".rho").read_text().replace("RUN_ID", run)

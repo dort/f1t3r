@@ -420,3 +420,52 @@ after Keep produces the same Inspect. Only the latter order has a
 record of Keep. An empty lookup means **unknown**. It supplies no
 evidence that a deploy failed, and no permission to repeat an effect.
 The map grows with decisions. Native cost and contention remain open.
+
+## Two task drafts against one base
+
+The [race controller](task_race.rho) lets the model answer the
+question immediately following a successful correction check with
+one more definition. This happens before Pause. A new user input
+at Rest still displaces the pending review. The alternative must
+name the first proposal, use the current base writer and differ
+from the first program. Creation still has just one candidate.
+
+The [scripted model](task_model.py) writes the open clause before
+the waiting clause in one draft and reverses them in the other.
+Both select IDs in row order. The runner supplies only a proposal
+ID. Each Check uses the [ordinary tests](task_tool.rho) and runs
+Keep, Augment and Replace privately. Both run against revision 1
+and the same rows. The second question has a later counter and
+includes the first result in Past. A failed second Check puts its
+witness in Past and leaves the first comparison available.
+
+After Pause, a [reader](task_worker.py) checks the two results in
+Past and returns both proposal and check pairs. The owner names
+one pair and a mode. In this fixture Keep closes just that pair.
+Adoption changes the writer and removes both choices. The same
+cell retains the [decision record](task_decision.rho) for retries.
+
+```sh
+d=$(mktemp -d)
+python3 -B -m rholang.task_race > "$d/race.rho"
+python3 -B -m rholang.task_probe "$d/replace" --race-drafts --choice Replace
+python3 -B -m rholang.task_probe "$d/replace" --race-drafts --verify
+python3 -B -m unittest -v rholang.test_task_race
+```
+
+Expect 208 offline observations for Replace or Augment. Keep takes
+187 with two separate Keep decisions. The probe tries the second
+draft first. The [tests](test_task_race.py) exercise both orders.
+
+| Replace observations | Result |
+|---|---|
+| 84, 88, 95, 99 | Two drafts and two checks. Both predict A under Keep and A, C under Replace. |
+| 106–112 | A reader recovers both pairs. Swapped checks and the runner's choice fail. Writer 110 adopts 95. Retry 111 recovers 110 and the choice for 84 fails. |
+| 118, 137, 146–153 | The local answer A, C reaches a second synthetic confirmation. D enters memory. Rollback 148 restores the tool from 20. Only the winning choice returns a record. |
+| 184–208 | The clauses of 84 pass again under 184 at 188, now returning A, C, D with Replace. The old commands leave this review open. Read 202 recovers 110. Both the new ticket and 84 return Unknown. |
+
+The coordinator retains its journal and the two synthetic destination
+files. A missing decision alone cannot distinguish a displaced draft
+from a pending one. The ordered observations establish which lost.
+The schedules do not measure contention or demonstrate native shard
+execution. Dispatch stays off.
