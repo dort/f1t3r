@@ -38,11 +38,12 @@ class InstanceFixture(CheckedFixture):
         return reply, deploy
 
 
-def replacement(reply, read, installation):
+def replacement(reply, read, installation, *, prompts=False):
     # Supply just a verified read and its identities, with no earlier worker files.
     program = Path(instance_worker.__file__).resolve()
     with TemporaryDirectory() as directory:
-        result = subprocess.run([sys.executable, "-IBS", str(program)],
+        args = ["--prompts"] if prompts else []
+        result = subprocess.run([sys.executable, "-IBS", str(program), *args],
                                 cwd=directory, env={}, input=json.dumps([reply, read, RUN, installation]),
                                 capture_output=True, text=True, timeout=10, check=True)
         return json.loads(result.stdout)

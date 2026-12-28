@@ -1,0 +1,75 @@
+    // Add the selected prompt to the Ask before the immutable profile
+    // wrapper sees the effect. Keep only the Step ID beside the prompt.
+    contract finishTurn(@after, @chosen, @waiting, @prompt, @question,
+                        @identity, @kind, @effect, @reported, reply) = {
+      new bound in {
+        match [kind, effect, after.nth(4)] {
+          ["Ask", ["AskModel", number, history], _] => {
+            bound!(identity, ["AskModel", number, ["WithPrompt", prompt, history]])
+          }
+          // In particular a refused Answer cannot lose the original ID.
+          [_, _, ["Model", _]] => bound!(question, effect)
+          _ => bound!("", effect)
+        } |
+        for (@step, @offer <- bound) {
+          cell!(after, chosen, waiting, prompt, step) |
+          reply!({"run": "RUN_ID", "kind": kind, "state": [after, chosen, waiting],
+                  "effect": offer, "details": reported})
+        }
+      }
+    } |
+
+    // Only these two fixture texts can be selected. The expected writer
+    // distinguishes the original text from its later restoration.
+    contract changePrompt(@base, @action, @identity, reply) = {
+      for (@facts, @active, @progress, @prompt, @question <- cell) {
+        new decision in {
+          if (prompt.nth(2) == base and facts.nth(1) == ["Turn", ["Rest"]] and
+              facts.nth(4) == ["Ready"] and progress == [] and question == "") {
+            match [prompt.nth(1), action] {
+              ["1", "Try"] => decision!("Selected", ["Prompt", "2", identity, TRIAL_TEXT])
+              ["2", "Rollback"] => decision!("Restored", ["Prompt", "3", identity, BASE_TEXT])
+              _ => decision!("Ignored", prompt)
+            }
+          } else { decision!("Ignored", prompt) } |
+          for (@kind, @selected <- decision) {
+            cell!(facts, active, progress, selected, question) |
+            reply!({"run": "RUN_ID", "kind": kind, "effect": ["Quiet"],
+                    "details": [identity, prompt, selected]})
+          }
+        }
+      }
+    } |
+
+    contract promptRequest(@actor, @signal, @identity, reply) = {
+      match [actor, signal] {
+        ["owner", ["ChangePrompt", base, action]] => changePrompt!(base, action, identity, *reply)
+        ["agent", ["ReadPrompt"]] => {
+          // One cell peek fixes the prompt, question and history together.
+          // The permanently installed profile can be read independently.
+          for (@facts, _, _, @prompt, @question <<- cell) {
+            new pending in {
+              match facts {
+                ["State", ["NoTurn"], _, ["Past", history], ["Model", number]] => {
+                  pending!(["Waiting", question, number, history])
+                }
+                _ => pending!([])
+              } |
+              for (@record <- pending) {
+                for (@saved <<- profile) {
+                  reply!({"run": "RUN_ID", "kind": "Prompt", "effect": ["Quiet"],
+                          "details": [identity, saved, prompt, record]})
+                }
+              }
+            }
+          }
+        }
+        [_, ["ReadPrompt"]] => {
+          reply!({"run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []})
+        }
+        [_, ["ChangePrompt" ...rest]] => {
+          reply!({"run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []})
+        }
+        _ => request!(actor, signal, identity, *reply)
+      }
+    } |
