@@ -264,3 +264,39 @@ The controller sees only the records the owner supplies. It cannot
 detect an omitted row or prove that a destination accepted a message.
 Missing evidence cannot authorize a retry. This experiment exercises
 neither a non-execution decision nor an actual send.
+
+## A new question while the send is held
+
+In the separate [buffering experiment](task_buffer.rho) the agent
+can save one question during a hold. The fixture has two possible
+inputs, `query.1` and `query.2`. Both ask for the current open tasks.
+The hold ID scopes the labels. A new hold can use either label again.
+
+| Agent command | When it can succeed | What changes |
+|---|---|---|
+| `["Buffer", hold, label]` | The named send is held and the slot is empty | The job now also carries `[hold, intake writer, label]`. The previous offer, facts and manifest stay fixed. |
+| `["Resume", [hold, intake writer, label]]` | The original turn has paused and all three fields match | The same cell write clears the slot and adds one User entry with Hear. The turn becomes Think. |
+
+During the old turn the controller passes only the original job
+to the [confirmation controller](task_confirm.rho). After confirmation,
+even a further local tool call keeps the input out of the old prompt.
+At Pause the [reader](task_worker.py) checks the hold against the
+recorded statement and proposes Resume. A lost reply after Hear
+leaves Step available. The writer is then in the trace. Past retains
+the question label.
+
+```sh
+d=$(mktemp -d)
+python3 -B -m rholang.task_buffer > "$d/buffer.rho"
+python3 -B -m rholang.task_probe "$d/replace" --buffer-input --choice Replace
+python3 -B -m rholang.task_probe "$d/replace" --buffer-input --verify
+python3 -B -m unittest -v rholang.test_task_buffer
+```
+
+Expect [135 synthetic observations](../docs/handoffs/claude_and_iterfly_mm2_task_send.md#one-new-question-during-the-hold).
+Read 83 recovers the saved input without the intake receipt or
+destination record. The new question enters Past at 107 and returns
+A and C at 114. Augment returns A with a separate prediction of A and
+C. Keep returns A and finishes at 119. No messages or notices go out.
+If confirmation wins before intake, or the slot is full, the caller
+must retain any input it cannot establish was saved.

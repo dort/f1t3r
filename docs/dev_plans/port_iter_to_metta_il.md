@@ -717,8 +717,11 @@ decide which copy acts.**
    a replacement recovered one synthetic offer before Start and
    waited for evidence afterward. In a [separate confirmation test](../handoffs/claude_and_iterfly_mm2_task_send.md#recovering-one-owner-statement)
    two readers recovered the same owner statement after losing the
-   reply. Rollback preserved it. Dispatch stayed off. Actual delivery
-   and outage checks with this proposed tool remain open.
+   reply. Rollback preserved it. In the [buffering test](../handoffs/claude_and_iterfly_mm2_task_send.md#one-new-question-during-the-hold)
+   a new question saved during the hold reached history once after
+   Pause. The old prompt stayed unchanged. The fixture has one slot.
+   Dispatch stayed off. Actual delivery and outage checks with this
+   proposed tool remain open.
 5. Add memory, the remaining tools and the idle loop. Exercise creation,
    repair, disabling and rollback across every kind of change, including
    new executable behaviour, state migration and the shell workspace.

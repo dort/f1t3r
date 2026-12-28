@@ -296,6 +296,14 @@ recorded A before revision and A and C after repair. Both statements
 survived rollback. The controller cannot establish that the supplied
 destination record is complete. Silence leaves the hold in place.
 
+In the [one-slot experiment](../../rholang/TURNS.md#a-new-question-while-the-send-is-held)
+a replacement recovered one question saved during the hold. Only
+after Pause could the agent move it into history and clear the slot
+in one cell write. Repeating that command after a lost reply left
+one entry. This tests the [C4 restart cut](failure_test_definition.md#c4c5--duplicate-input-and-stale-mode-restart-cuts-added-per-codex)
+offline. A second distinct input while full still needs retention
+by the caller.
+
 ### Offline specification of the change protocol
 
 The [executable example](../../experiments/gslt/task_changes.py) and
