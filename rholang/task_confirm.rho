@@ -1,0 +1,26 @@
+  // Record an owner statement about this held claim. The destination
+  // record is supplied evidence. The controller cannot read the inbox.
+  contract govern(@actor, @signal, @identity, @facts, @store, @job, out) = {
+    match job {
+      ["Held", offer, winner, hold] => {
+        if (actor == "owner" and signal == ["Confirm", hold, [["Accepted", "RUN_ID", offer, winner]]]) {
+          // Project the held send into Note's private tool wait. No Act,
+          // new counter or dispatch. Keep the prior open_tasks Did intact.
+          new noted in {
+            rewrite!("helper", ["State", ["NoTurn"], facts.nth(2), facts.nth(3),
+                                ["Tool", offer.nth(4), "send.0"]],
+                     ["Result", offer.nth(4), "send.0",
+                      ["OwnerConfirmed", signal.nth(2).nth(0), hold, identity]], *noted) |
+            for (@step <- noted) {
+              match step {
+                ["Note", after, ["Quiet"], []] =>
+                  out!("Recorded", after, store, [], ["Quiet"], [winner, hold, identity])
+                _ => decline!(facts, store, job, *out)
+              }
+            }
+          }
+        } else { decline!(facts, store, job, *out) }
+      }
+      _ => sendStep!(actor, signal, identity, facts, store, job, *out)
+    }
+  } |

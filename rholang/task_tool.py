@@ -11,19 +11,23 @@ def initial():
     return [gslt.initial(), [0, "genesis", [], [], [["A", "open"], ["B", "done"]]], []]
 
 
-def install(run, keys, *, delivery=False):
+def install(run, keys, *, delivery=False, confirmation=False):
     """Use the existing six rules and the same private MM2 evaluator as Learn."""
     derive, marker, _ = learn.contracts().partition("  contract valid(")
     require(marker and derive.count("contract ") == 1, "unexpected MM2 evaluator")
     contracts = derive + Path(__file__).with_suffix(".rho").read_text()
     names = ("derive, syntax, selectIds, examine, invokeTask, expectedIds, "
              "trial, compare, finishCheck, hear, decline")
-    if delivery:
-        # Keep the original installation byte-for-byte reproducible on replay.
+    # Each separate installation wraps the preceding controller. Preserve
+    # the original renderings for replay.
+    for enabled, inner, layer in ((delivery or confirmation, "taskStep", "task_send.rho"),
+                                  (confirmation, "sendStep", "task_confirm.rho")):
+        if not enabled:
+            continue
         require(contracts.count("contract govern(") == 1, "unexpected task entry")
-        names += ", taskStep"
-        contracts = contracts.replace("contract govern(", "contract taskStep(")
-        contracts += Path(__file__).with_name("task_send.rho").read_text()
+        names += ", " + inner
+        contracts = contracts.replace("contract govern(", f"contract {inner}(")
+        contracts += Path(__file__).with_name(layer).read_text()
     source = gslt.kernel(run, keys, names, contracts, runner=True)
     before = f"cell!({json.dumps(gslt.initial())}, [], [])"
     after = "cell!(" + ", ".join(map(json.dumps, initial())) + ")"

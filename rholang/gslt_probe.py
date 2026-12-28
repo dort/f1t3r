@@ -14,6 +14,7 @@ from .revisions import Expected
 from .transport import ROOT, TestShard
 
 CHOICES = ("Keep", "Augment", "Replace", "Extend")
+TASK_PROTOCOLS = ("tasks", "task-send", "task-confirm")
 
 
 def exercise(submit, choice):
@@ -68,11 +69,12 @@ def exercise(submit, choice):
 
 
 def execute(directory, header, submit=None, saved=None, *, check_program=None):
-    require(header["protocol"] in ("gslt", "learn", "recover", "parent", "compare", "evidence", "tasks", "task-send")
+    require(header["protocol"] in ("gslt", "learn", "recover", "parent", "compare", "evidence", *TASK_PROTOCOLS)
             and header["choice"] in CHOICES, "wrong protocol")
     kernel, scenario, reference_keys = gslt, exercise, LOCAL_KEYS
     state = [gslt.initial(), [], []]
     options = dict(check_program=check_program) if check_program else {}
+    transition_options = {}
     if header["protocol"] == "learn":
         from . import learn as kernel
         from .learn_probe import exercise as scenario
@@ -85,8 +87,12 @@ def execute(directory, header, submit=None, saved=None, *, check_program=None):
         require(header["mode"] == "reference", "four-role experiment is local only")
         reference_keys = kernel.KEYS
         options.update(run=header["run"], replay=saved is not None)
-    elif header["protocol"] in ("tasks", "task-send"):
-        if header["protocol"] == "task-send":
+    elif header["protocol"] in TASK_PROTOCOLS:
+        if header["protocol"] == "task-confirm":
+            from . import task_confirm as kernel
+            transition_options["run"] = header["run"]
+            options["destination"] = directory / "destination.jsonl"
+        elif header["protocol"] == "task-send":
             from . import task_send as kernel
             options["hold_send"] = True
         else:
@@ -124,7 +130,7 @@ def execute(directory, header, submit=None, saved=None, *, check_program=None):
         else:
             deploy = f"local-{len(trace.seen)+1}"
         if call:
-            kind, state, effect, details = kernel.transition(state, actor, signal, deploy)
+            kind, state, effect, details = kernel.transition(state, actor, signal, deploy, **transition_options)
             fields = dict(state=state, effect=effect, details=details)
         else:
             kind, fields = "Installed", dict(version=1)
@@ -161,7 +167,7 @@ def verify(directory):
 
 def drive(directory, choice, checkout=None, shard=False, *, protocol="gslt", check_program=None):
     keys = LOCAL_KEYS
-    if protocol in ("evidence", "tasks", "task-send"):
+    if protocol in ("evidence", *TASK_PROTOCOLS):
         from . import evidence
         require(not shard, "four-role experiment is local only")
         keys = evidence.KEYS

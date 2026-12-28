@@ -21,8 +21,9 @@ def isolated(module, **payload):
         return json.loads(result.stdout)
 
 
-def exercise(submit, choice, *, run, replay, hold_send=False):
+def exercise(submit, choice, *, run, replay, hold_send=False, destination=None):
     require(choice in ("Keep", "Augment", "Replace"), "choose the second decision")
+    hold_send = hold_send or destination is not None
     decisions, queries = [], []
 
     def put(role, signal, expected):
@@ -32,10 +33,10 @@ def exercise(submit, choice, *, run, replay, hold_send=False):
             require(receipt["effect"] == ["Quiet"], "unexpected live effect")
         return receipt, deploy
 
-    def inspect(kind):
+    def inspect(kind, records=None):
         receipt, read = put("runner", ["Inspect"], "Observed")
-        action = (task_worker.inspect(receipt, run, read) if replay else
-                  isolated(task_worker, receipt=receipt, run=run, read=read))
+        payload = dict(receipt=receipt, run=run, read=read, records=records)
+        action = task_worker.inspect(**payload) if replay else isolated(task_worker, **payload)
         require(action[0] == kind, f"expected {kind} on restart")
         return action
 
@@ -116,7 +117,11 @@ def exercise(submit, choice, *, run, replay, hold_send=False):
         put("runner", start, "Ignored")
         put("owner", ["Rollback", offer[5]], "Ignored")
         _, winner = put("helper", start, "Started")
-        # Withhold the winning receipt. Nobody has evidence of an outcome.
+        if destination is not None and not replay:
+            # Synthetic input from the expected offer and winning submission.
+            # Never reconstruct this separate file from Inspect or on replay.
+            helpers.append(destination, ["Accepted", run, offer, winner])
+        # Withhold both the winning receipt and any destination evidence.
         put("helper", stale, "Ignored")
         require(inspect("AwaitOutcome") == ["AwaitOutcome", offer, winner], "Start lost")
         put("owner", ["Unknown", offer, offer[6]], "Ignored")
@@ -125,10 +130,33 @@ def exercise(submit, choice, *, run, replay, hold_send=False):
         put("helper", start, "Ignored")
         put("helper", ["Finish", offer, winner, "SUCCESS"], "Ignored")
         put("agent", ["Step"], "Ignored")
+        waiting = ["AwaitOutcome", offer, winner, hold]
+        require(inspect("AwaitOutcome") == waiting, "hold lost")
+        if destination is None:
+            require(inspect("AwaitOutcome") == waiting, "hold lost")
+            return waiting
+        try:
+            records = helpers.read(destination)
+        except (OSError, ValueError) as exc:
+            raise ValueError("missing or invalid synthetic destination record") from exc
+        _, proposal = inspect("ForOwner", records)
+        accepted = ["Accepted", run, offer, winner]
+        require(proposal == ["Confirm", hold, [accepted]], "wrong owner proposal")
+        put("helper", proposal, "Ignored")
+        put("owner", ["Confirm", winner, records], "Ignored")
+        _, writer = put("owner", proposal, "Recorded")
+        # Lose the receipt. A delayed duplicate cannot add a second Did.
+        put("owner", proposal, "Ignored")
+        put("helper", start, "Ignored")
+        put("owner", ["Rollback", offer[5]], "Ignored")
+        statement = ["OwnerConfirmed", accepted, hold, writer]
         for _ in range(2):
-            final = inspect("AwaitOutcome")
-            require(final == ["AwaitOutcome", offer, winner, hold], "hold lost")
-        return final
+            require(inspect("Recorded") == ["Recorded", statement], "missing owner statement")
+        n, context = ask()
+        require(context[3][1] == ["Did", "send.0", statement]
+                and context[3][2][1] == ["Did", "open_tasks", offer[-1]], "wrong continuation")
+        answer(n, ["Rests"], "Pause")
+        return statement
 
     put("owner", None, "Installed")
     first = lesson(True, "Extend")
@@ -137,7 +165,9 @@ def exercise(submit, choice, *, run, replay, hold_send=False):
     offer = query(["A", "C"] if choice == "Replace" else ["A"],
                   ["A", "C"] if choice == "Augment" else None, send=hold_send)
     if hold_send:
-        return dict(choice=choice, decisions=decisions, queries=queries, final=interrupt(offer))
+        outcome = interrupt(offer)
+        if destination is None:
+            return dict(choice=choice, decisions=decisions, queries=queries, final=outcome)
     if choice != "Keep":
         put("agent", ["AddD", second], "Added")
         put("owner", ["Rollback", first], "Ignored")
@@ -146,7 +176,10 @@ def exercise(submit, choice, *, run, replay, hold_send=False):
         for stale in decisions:
             put("owner", stale, "Ignored")
         query(["A", "D"])
-    return dict(choice=choice, decisions=decisions, queries=queries, final=inspect("Idle"))
+    result = dict(choice=choice, decisions=decisions, queries=queries, final=inspect("Idle"))
+    if destination is not None:
+        result["statement"] = outcome
+    return result
 
 
 def main():
@@ -155,10 +188,13 @@ def main():
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--choice", choices=("Keep", "Augment", "Replace"))
     action.add_argument("--verify", action="store_true")
-    parser.add_argument("--hold-send", action="store_true",
-                        help="stop the second query with a synthetic Start and no outcome")
+    delivery = parser.add_mutually_exclusive_group()
+    delivery.add_argument("--hold-send", action="store_true",
+                          help="stop the second query with a synthetic Start and no outcome")
+    delivery.add_argument("--confirm-send", action="store_true",
+                          help="supply one synthetic destination record and simulate owner confirmation")
     args = parser.parse_args()
-    protocol = "task-send" if args.hold_send else "tasks"
+    protocol = "task-confirm" if args.confirm_send else "task-send" if args.hold_send else "tasks"
     if args.verify:
         require(helpers.read(args.directory / "trace.jsonl")[0]["protocol"] == protocol, "wrong protocol")
         result = gslt_probe.verify(args.directory)
