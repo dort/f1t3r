@@ -3,7 +3,7 @@ from pathlib import Path
 from textwrap import indent
 
 from . import activation_race as race, compare_worker, evidence, gslt, last_open, learn_probe
-from . import recover_probe, search, trial_collection
+from . import search, trial_collection
 from .probe import require
 
 
@@ -134,8 +134,7 @@ def exercise(run, expect, inspect, ledger, seed, *, scenario):
         require(len(comparisons) == 3, "missing retained comparison")
 
     # A new worker can propose a lesson. Its draft grants no authority.
-    require(recover_probe.disposable(view)[:3] == ["Propose", ticket, "Attention"],
-            "lost the Open parent after a different answer")
+    race.next_draft(view, ticket, "Attention")
     return comparisons
 
 

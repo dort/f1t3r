@@ -112,6 +112,19 @@ def authorize(expect, inspect, snapshot, report, *, mode="Replace"):
     return decide, ["Activate", decision, evidence.BUILD, rows]
 
 
+def next_draft(view, parent, goal):
+    """Check the fresh learner's MM2 against the active clauses in the settled Inspect."""
+    action = recover_probe.disposable(view)
+    require(isinstance(action, list) and len(action) == 4 and action[:3] == ["Propose", parent, goal]
+            and isinstance(action[3], str), "worker lost the next lesson")
+    program = mm2.compile_program(action[3])
+    base = learn.program(view["state"][1])
+    require(program[:len(base)] == base, "worker changed the selected program")
+    delta = program[len(base):]
+    require(learn.legal(delta, goal), "invalid next lesson draft")
+    return delta
+
+
 def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
     """Send each batch together. submit returns results in request order, regardless of who won."""
     require(scenario in SCENARIOS, "unknown control or race")
@@ -252,18 +265,12 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
     require(outcome["result"] == OPEN_ANSWER and outcome["invoked"] == (not adopted), "wrong Open behaviour")
     view, _ = inspect()
     require(view["state"] == after and after[1:] == [active, []], "wrong state after use")
-    action = recover_probe.disposable(view)
     parent, goal = (ticket, "Attention") if adopted else ("genesis", "Open")
-    require(action[:3] == ["Propose", parent, goal], "worker lost the next lesson")
-    program = mm2.compile_program(action[3])
-    base = OPEN if adopted else []
-    require(program[:len(base)] == base, "worker changed the selected program")
-    delta = program[len(base):]
-    require(learn.legal(delta, goal), "invalid next lesson draft")
+    delta = next_draft(view, parent, goal)
     next_review, proposal = issue("agent", ["Propose", parent, goal, delta])
     # Check the installed examples independently of the verdict label. A
     # replacement must inherit the separating row or the exact new ticket.
-    report = learn.example(program, goal)
+    report = learn.example(learn.program(active) + delta, goal)
     if report[0] == "Witness":
         _, key, status, due, want, _ = report
         kind, progress = "Revise", ["Learning", {key: [status, due, want]}]

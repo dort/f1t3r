@@ -1,13 +1,14 @@
 """An independent Augment prediction and synthetic four-reader evidence for AtUse."""
 from copy import deepcopy
+from itertools import count
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from . import activation_race as race, activation_replay, at_use, evidence, learn_probe, learn_worker
-from . import trial_collection
+from . import activation_race as race, activation_replay, at_use, compare_worker, evidence, learn_probe, learn_worker
+from . import mm2, recover_probe, trial_collection
 from .test_activation_race import RUN, URI
 from .test_trial_check import CheckedFixture, receipt, row
 
@@ -134,6 +135,61 @@ class AtUseTests(unittest.TestCase):
         history = receipt(trace, 54)["state"][0][3][1]
         self.assertEqual(list(learn_worker.latest_rows(history)), ["C", "B", "A"])
         self.assertEqual(learn_worker.predict(history, race.OPEN, "Open"), race.OPEN_ANSWER)
+
+    def test_naming_the_open_ticket_is_not_enough_to_recover_the_program(self):
+        action = recover_probe.disposable(receipt(self.trace, 54))
+        header = ["Propose", row(self.trace, 20)["deploy"], "Attention"]
+        self.assertEqual(action[:3], header)
+        child = mm2.compile_program(action[3])[len(race.OPEN):]
+        for program in (None, child, race.OPEN[::-1] + child, race.OPEN, race.OPEN + race.OPEN[:1]):
+            draft = header if program is None else [*header, mm2.source(program)]
+            with self.subTest(program=program), patch.object(recover_probe, "disposable", return_value=draft):
+                with self.assertRaises(ValueError):
+                    self.fixture.replay(self.result, self.trace)
+
+    def test_identical_open_receipts_can_hide_different_attention_answers(self):
+        class OtherLedger(learn_probe.Ledger):
+            def update(self, key, status, due):
+                # Substitute two outside events for delivery after Act at 47.
+                if (key, status) == ("A", "Delivered"):
+                    super().update("B", "Waiting", "Now")
+                    status = "Superseded"
+                return super().update(key, status, due)
+
+        original, other = learn_probe.Ledger(), OtherLedger()
+        for ledger in (original, other):
+            fixture = UseFixture()
+            with patch.object(learn_probe, "Ledger", return_value=ledger):
+                self.assertEqual(fixture.run("AtUse"), self.result)
+            self.assertEqual(fixture.trace, self.trace)
+            self.assertEqual(fixture.journal, self.fixture.journal)
+        self.assertEqual(original.answer("Attention"), ["Ids", []])
+        self.assertEqual(other.answer("Attention"), ["Ids", ["B"]])
+
+        # Continue from Inspect alone. The same child can pass the installed
+        # examples, but neither service now matches the historical ledger.
+        state = receipt(self.trace, 54)["state"]
+        ids = count()
+
+        def issue(actor, signal):
+            nonlocal state
+            deploy = f"draft.{next(ids)}"
+            kind, state, effect, details = evidence.transition(state, actor, signal, deploy)
+            return dict(run=RUN, kind=kind, state=state, effect=effect, details=details), deploy
+
+        review, drafts = learn_probe.propose(issue, state[1], "Attention")
+        self.assertEqual(drafts[0]["report"], ["Witness", "b", "Active", "Later", "No", "Yes"])
+        view, read = issue("agent", ["Inspect"])
+        self.assertEqual(view["state"][:2], receipt(self.trace, 54)["state"][:2])
+        job = dict(run=RUN, deploy=read, ticket=review[2][0], receipt=view, attest=True)
+        unchanged = learn_probe.Ledger()
+        for entry in race.ROWS:
+            unchanged.update(*entry)
+        report = compare_worker.compare(**job, pages=unchanged.pages(1))["signal"]
+        self.assertEqual(report[2][4], ["Ids", ["A"]])
+        for ledger in (original, other):
+            with self.assertRaisesRegex(ValueError, "history disagree"):
+                compare_worker.compare(**job, pages=ledger.pages(1))
 
     def test_same_comparison_different_decisions_after_an_unseen_delivery(self):
         # Replace has no external request window. For this control let
