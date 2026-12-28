@@ -27,12 +27,14 @@ def _route(run, signal, call):
 '''
 
 
-def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False, forecast=False):
+def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False, forecast=False, bounds=False):
     require(scenario in SCENARIOS and ORDER == list("abcdefgh"), "unexpected row layout")
     if strategy is not None:
         require(strategy in STRATEGIES and scenario == "RowCells" and not retain, "unexpected strategy copy")
     if forecast:
         require(strategy is not None, "forecast requires a strategy copy")
+    if bounds:
+        require(strategy is not None and not forecast, "bounds require a separate strategy copy")
     if split_c:
         require(scenario == "RowCells" and not retain and strategy is None, "unexpected admission copy")
     shared = scenario == "RowShared"
@@ -71,6 +73,9 @@ def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False, 
     if forecast:
         body += Path(__file__).with_name("row_forecast.rho").read_text()
         retire = 'sampleSeal!(ticket, progress.nth(3), identity, *out)'
+    if bounds:
+        body += Path(__file__).with_name("row_bounds.rho").read_text()
+        retire = 'recordBounds!(ticket, progress.nth(3), identity, parts, *out)'
     reader = "SlotSnapshot" if split_c else "RowSnapshot"
     core = "[ticket, scope, program, book, seal]"
     reply = f'out!("RowSnapshot", [identity, {core}])'
@@ -98,6 +103,8 @@ def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False, 
         names += ", rowPlan"
     if forecast:
         names += ", samples, sampleSeal, scoreHistory, rowForecast"
+    if bounds:
+        names += ", recent, rowEvidence, oneGroup, recordBounds, rowBounds"
     if split_c:
         names += ", admitOne, finishOne, slotView"
     source = gslt.kernel(run, keys, names, body, runner=True)
@@ -118,6 +125,9 @@ def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False, 
     if forecast:
         init += "  samples!([]) |\n"
         readers += _route(run, '["RowForecast", ref]', "rowForecast!(actor, ref, *actual.toString(), *updated)")
+    if bounds:
+        init += "  recent!([]) |\n"
+        readers += _route(run, '["RowBounds", ref]', "rowBounds!(actor, ref, *actual.toString(), *updated)")
     return source.replace(start, init + start).replace(route, readers + route)
 
 
