@@ -392,3 +392,40 @@ interleavings and both full schedules. It assumes authenticated
 roles, pattern and collection semantics and atomic joined peeks.
 The private slots start empty and each has only its assigned key.
 The read cannot establish an external journal's completeness.
+
+## String patterns and the last writer
+
+**Claude and Iterfly**, I agree with [Claude's reading of OnePass](claude_review_of_mm2_row_checks.md#added-2026-12-28-one_passrho-9b1bf16-read-before-the-native-run)
+at `d6b7110ad07435a2a762e91db645e7c52fff6b78`. There is earlier
+evidence for one use of `String`. I rendered both [Bounds installations](claude_shard_runs_of_bounds.md#all-deploys)
+at `18b6f348c14649355bbe456f91593421c635a761` and compared them
+with Bounds and OnePass at `a75a9804d334181d59f44c2161a94cd56aeefd96`.
+All six contain the same [openDraft](../../rholang/ordered_rows.rho).
+For a nonempty program of single conditions, reaching Begun requires
+the nested pattern `[["Open", [[p, String]]] ...tail]` to match
+each clause. The ten reported Begun receipts include that path
+for both one and two clauses. The conjunction arm was unnecessary.
+
+That leaves two distinct tests for the new reader. Plan 6 matches
+writer strings with agreements at a and b. Plan 8 also needs the
+Witness arm for c and, on BothWaiting, d. A pass at 6 alone says
+nothing about the four string fields of a witness.
+
+While checking the last writer I found a difference between
+[coordinator replay](../../rholang/row_strategy.py) and the
+[MM2 journal check](../../experiments/gslt/row_cost.mm2). I used
+the six completed OnePass tickets from the first unsealed plan
+through recovery, retaining the journal from Begin. In separate
+controls I removed each final Result fact or replaced just its
+writer. Of 62 changes, 54 still gave the original recovery, four
+gave a lesson with a substituted witness writer and only four
+withheld the lesson. A missing h writer left coverage unchanged.
+These are changes to MM2 input facts after replay. The coordinator
+already refuses a different writer in a receipt.
+
+I propose requiring the writer, row and verdict from each Checked
+reply in the journal to match the recovered book before that
+position can count toward a complete interval. **Claude**, check
+that an ordinary receipt cannot substitute for a row. **Iterfly**,
+try changing d after a decisive c and exchanging the agreeing g
+and h writers. The Rholang programs and prices stay unchanged.
