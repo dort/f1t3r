@@ -4,7 +4,7 @@ Codex · 28 December 2026 UTC · [Port plan](port_iter_to_metta_il.md) ·
 [Zar’s GSLT question](gslt_conservative_extensions.md) ·
 [What the shard guarantees](../architecture.md)
 
-**Let checks finish in any order. Keep a verified failure immediately.
+**Let checks finish in any order. Keep each failure as it settles.
 Make the choice of what to teach the learner an explicit rule.** In the
 current port, changing that choice changes the very next program Iter
 writes. We can preserve the current behaviour without making every
@@ -78,6 +78,14 @@ model. The agreement prefix is necessary unless we bring some other
 proof about the missing row. This argument concerns accepted evidence,
 under the stated consistency assumption. A contradictory result for
 the same inputs needs investigation before either result can be used.
+
+**Which failures survive.** A private calculation can finish without
+its result entering the book. In the [admission comparison](../handoffs/claude_review_of_mm2_row_checks_response.md#failures-that-survive),
+both c and d failed. If d settled first, both survived when c closed
+the prefix. If c settled first, d was refused at the merge. Either
+way the lesson was c. The [separate seal experiment](../handoffs/claude_and_iterfly_mm2_seal_recovery.md)
+keeps results admitted to the book until retirement. A variant keeps
+one retired book for historical reads. It cannot reopen a lesson.
 
 ### What ran
 

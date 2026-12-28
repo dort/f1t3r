@@ -230,6 +230,39 @@ give the 37 submissions for each layout. A separate [admission test](row_recover
 keeps missing completion verdicts unresolved when the later read
 arrives first. Neither test changes the running serial checker.
 
+### Recovering a lost seal reply
+
+The [interruption test](test_seal_recovery.py) withholds SealRows
+after d fails and c agrees. A read can identify both the writer of d
+and the writer of the seal. Only a submission's own settled reply
+completes its audit. If the book is still unsealed, hold the attempt.
+A new read does not authorize a retry.
+
+The two original installations discard the book on retirement.
+In a [separate experiment](retired_rows.rho) the owner retires the
+same evaluation with the same command. A runner can then read
+`["RetiredRows", ticket]` until the next successful retirement.
+The historical read carries the book, its policy and draft, any
+seal and the retirement ID. It never supplies a live lesson.
+
+Render both variants and compare the offline outcomes from the root.
+
+```sh
+python3 -B -m rholang.retired_rows RowShared
+python3 -B -m rholang.retired_rows RowCells
+python3 -B -m unittest -v rholang.test_seal_recovery rholang.test_retired_rows
+python3 -B -m experiments.gslt.check_row_seal --mork "$MORK_BIN"
+```
+
+Expect the [audit](seal_recovery.py) to accept 76 of the 576 mixtures
+of replies for each of the three drafts. It assumes a verified
+starting book and separately retained settlement checkpoints.
+MORK should match 12,761 live actions. Each of 12,761 retired
+copies and 19,849 controls must yield no action. On a live view
+[no action is an error](../docs/handoffs/claude_review_of_mm2_row_checks_response.md#a-missing-mm2-action-fails-the-comparison).
+See the [results and limits](../docs/handoffs/claude_and_iterfly_mm2_seal_recovery.md)
+for what a replacement can establish after losing earlier reads.
+
 ## What the copies test
 
 For each passing program the host makes three independent copies of

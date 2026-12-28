@@ -53,6 +53,15 @@ a delayed old read could not undo a fresh lesson. Both private
 copies could run while only one wrote c. The fresh read could
 identify the writer while the missing verdicts stayed unresolved.
 
+When the [seal verdict was withheld](../handoffs/claude_and_iterfly_mm2_seal_recovery.md),
+a second read could identify the committed lesson. A still unsealed
+book gave no permission to repeat the submission. In both layouts
+retirement cleared the evidence. A separate Rholang variant saves
+the last retired book. Offline a worker recovered d's earlier writer
+and the seal decision independently of the live ticket. MORK returned
+no live action for any of the 12,761 historical copies. The next
+retirement displaces that record.
+
 **Continuing under a bound, 2026-12-28 UTC.** The
 [owner's correction](controller_variants_against_f1r3fly_direction.md#revised-on-the-owners-correction-2026-12-28-0129-utc)
 asks how much complex work survives an interruption when more
