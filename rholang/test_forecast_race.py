@@ -1,5 +1,6 @@
 """Two unsigned schedules use the same protected examples and replace the reader after each group."""
 from copy import deepcopy
+from itertools import product
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -7,6 +8,8 @@ from unittest import TestCase
 
 from . import activation_race, activation_replay, evidence, gslt, row_bounds, row_cells, row_forecast
 from .test_activation_race import RUN, URI
+from .test_row_bounds import ORIGINAL_BOUNDS
+from .test_row_forecast import ORIGINAL_FORECAST
 from .test_trial_check import receipt, row
 from .test_trial_collection import TrialFixture
 
@@ -33,6 +36,27 @@ class ForecastFixture(TrialFixture):
 
 
 class ForecastScheduleTests(TestCase):
+    def test_replay_requires_all_four_readers_to_identify_the_same_installation(self):
+        # Both revisions give identical receipts on the valid schedules.
+        # Even one reader identifying a different term must stop replay.
+        for family, hashes in (("Forecast", ORIGINAL_FORECAST), ("Bounds", ORIGINAL_BOUNDS)):
+            for strategy, earlier in hashes.items():
+                scenario = family + strategy
+                host = ForecastFixture(scenario)
+                result = host.run(scenario)
+                views = row(host.trace, 1)["views"]
+                current = views["observer"]["term_sha256"]
+                self.assertNotEqual(earlier, current)
+                for terms in product((current, earlier), repeat=4):
+                    with self.subTest(scenario=scenario, terms=terms):
+                        for view, term in zip(views.values(), terms, strict=True):
+                            view["term_sha256"] = term
+                        if len(set(terms)) == 1:
+                            self.assertEqual(host.replay(result, host.trace), result)
+                        else:
+                            with self.assertRaisesRegex(ValueError, "signed term"):
+                                host.replay(result, host.trace)
+
     def test_both_orders_learn_the_same_lessons_and_displace_the_oldest_sample(self):
         comparisons = []
         for scenario, counts, batches, retirements, groups in (

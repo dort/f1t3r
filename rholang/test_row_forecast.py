@@ -7,6 +7,12 @@ from .deploy import digest
 from .row_race import ACTIVE, CORRECT, NOW
 from .test_activation_race import RUN
 
+# Rendered at f08f782 with RUN and evidence.KEYS.
+ORIGINAL_FORECAST = {
+    "FirstGap": "fb5d7d51a9c6b1a1dd65f695bcbc80a2123d01634b83e9b8eb64fb38f632b309",
+    "BothWaiting": "9901bbf0de12b3bed0c2dbcba65db4f84273531ff26392d953964f3793f2fd59",
+}
+
 
 def step(state, signal, writer, role="runner"):
     return row_forecast.transition(state, role, signal, writer, run=RUN, strategy="BothWaiting")
@@ -51,9 +57,7 @@ class ForecastTests(TestCase):
                     row_forecast.observe(reply, "read", run=RUN, ticket="new")
 
     def test_only_the_exact_earlier_forecast_term_can_replay(self):
-        # Rendered at f08f782 with RUN and evidence.KEYS.
-        for name, earlier in (("FirstGap", "fb5d7d51a9c6b1a1dd65f695bcbc80a2123d01634b83e9b8eb64fb38f632b309"),
-                              ("BothWaiting", "9901bbf0de12b3bed0c2dbcba65db4f84273531ff26392d953964f3793f2fd59")):
+        for name, earlier in ORIGINAL_FORECAST.items():
             term = row_cells.install(RUN, evidence.KEYS, "RowCells", strategy=name, forecast=True)
             self.assertEqual(row_forecast.replay_installation(term, digest(term)), term)
             self.assertIn("_ => more!(0)", term)

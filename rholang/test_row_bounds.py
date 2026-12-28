@@ -8,6 +8,12 @@ from .deploy import digest
 from .row_race import ACTIVE, CORRECT, NOW
 from .test_activation_race import RUN
 
+# Rendered at 18b6f34 with RUN and evidence.KEYS.
+ORIGINAL_BOUNDS = {
+    "FirstGap": "70a64a451ebe749c47d25a407bddd399b541c9a7977c3a8e89c753b3517164a6",
+    "BothWaiting": "d6a5457feceb7dae0504257488b25a8a4d514fe52a9ac47426c1148dc93c3397",
+}
+
 
 def step(state, command, writer, role="runner", strategy="BothWaiting"):
     return row_bounds.transition(state, role, command, writer, run=RUN, strategy=strategy)
@@ -90,9 +96,7 @@ class BoundsTests(TestCase):
         self.assertEqual(retire(ineligible), past)
 
     def test_replay_of_the_original_bounds_copy_requires_its_exact_term(self):
-        # At 18b6f34, with RUN and evidence.KEYS.
-        for name, earlier in (("FirstGap", "70a64a451ebe749c47d25a407bddd399b541c9a7977c3a8e89c753b3517164a6"),
-                              ("BothWaiting", "d6a5457feceb7dae0504257488b25a8a4d514fe52a9ac47426c1148dc93c3397")):
+        for name, earlier in ORIGINAL_BOUNDS.items():
             term = row_cells.install(RUN, evidence.KEYS, "RowCells", strategy=name, bounds=True)
             self.assertEqual(row_bounds.replay_installation(term, digest(term)), term)
             previous = row_bounds.replay_installation(term, earlier)
