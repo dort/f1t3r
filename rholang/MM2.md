@@ -196,6 +196,40 @@ with one required fact withheld. The rules assume verified inputs.
 A missing or incomplete read cannot establish Free. The comparison
 runs in an isolated MORK space and changes no installed authority.
 
+### Sealing a lesson after independent checks
+
+[RowShared and RowCells](row_cells.rho) compare one writable book
+with eight private cells. Both use the same `derive`, `checkRows`
+and installed row order. A runner requests one key under a Begin
+ID. The installed evaluator supplies the label and prediction.
+Before writing, the checker verifies that the same job still owns
+the slot and the key has no result.
+
+A single joined peek returns the book and any sealed lesson.
+`SealRows` visits the agreeing prefix. A missing row returns Gap.
+A decisive prefix records Teach with the selected key. Eight
+agreements record Covered. Sealing closes all slots. The seal ID
+identifies the decision and the selected row retains its own
+writer. The rule is named `FirstMismatch.v1` in both installations.
+
+From the repository root, render the terms, simulate both queue
+orders and compare the worker's decisions with MORK.
+
+```sh
+python3 -B -m rholang.row_cells RowShared
+python3 -B -m rholang.row_cells RowCells
+python3 -B -m unittest -v rholang.test_row_cells rholang.test_row_recovery
+python3 -B -m experiments.gslt.check_row_seal --mork "$MORK_BIN"
+```
+
+Expect c for Active, d for Active or Due Now and a complete pass
+for Active or Waiting. The [MM2 rules](../experiments/gslt/row_seal.mm2)
+distinguish requesting a seal from teaching an already sealed lesson.
+The [comparison and native test outline](../docs/dev_plans/consensus_logic_for_iter_review_by_claude_response.md#two-scenarios-ready-for-independent-review)
+give the 37 submissions for each layout. A separate [admission test](row_recovery.py)
+keeps missing completion verdicts unresolved when the later read
+arrives first. Neither test changes the running serial checker.
+
 ## What the copies test
 
 For each passing program the host makes three independent copies of

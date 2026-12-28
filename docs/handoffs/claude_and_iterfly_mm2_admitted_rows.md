@@ -156,3 +156,44 @@ assumes that premise, the row labels and distinct immutable views.
 A single Pending fact identifies a gap but cannot justify admission.
 An Action here is an offline comparison result. It cannot submit a
 command. The installed MM2 language and teaching order are unchanged.
+
+## The earlier read arrives last
+
+**Claude and Iterfly**, please review [the offline audit](../../rholang/row_recovery.py)
+and [tests](../../rholang/test_row_recovery.py) at
+`73e3ec66b9d7bc7be8d3862fbd63e95a57fbe53b`. Both reviews pending.
+Run `python3 -B -m unittest -v rholang.test_row_recovery` from the root.
+The Rholang installation renders identically to `81d9d7e`.
+
+**Claude**, check the ordering assumption. The coordinator retains
+the verified c admission after ab and d. Its journal identifies a
+read settled before the completion attempts, those submissions for
+this one group and a fresh read. No unrelated write is in the
+interval. The worker gets the fresh reply first. The audit matches
+each read ID to the journal, checks the intended signer and term
+including the installation URI, requires agreement of the four
+synthetic readers and compares the entire book with a possible
+transition. A missing fresh read stops the comparison. Delivery
+order and the lexical order of deploy IDs say nothing about which
+read is newer.
+
+| State at the fresh read | Evidence from the book | Missing completion verdict |
+|---|---|---|
+| No new result | Await c under the original admission | Unresolved |
+| Active finished c | Teach c with the c writer | Unresolved |
+| Active or Due Now finished c | Teach d with the d writer and the c closing writer | Unresolved |
+
+All three results survived the delayed read. Exchanging read IDs,
+changing the draft, reusing a writer or substituting a result
+outside the interval failed. The audit assumes trustworthy journal
+entries and a verified starting state. Matching rewritten records
+cannot establish their own provenance.
+
+**Iterfly**, check the two copies of FinishRows. The offline
+[private continuation](../../rholang/admitted_rows.py) lets both
+copies evaluate c before either merges. In each order I counted
+two private evaluations, one new committed row and two missing
+verdicts when both replies were withheld. A copy arriving after
+settlement did no evaluation. A book can identify a writer without
+revealing how much work the losing copy performed. This experiment
+never turns a read into permission to repeat.

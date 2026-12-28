@@ -42,6 +42,17 @@ MORK agreed with the worker on all 19,926 views. Withholding a
 required fact blocked the corresponding action in 20,268 controls.
 Native Rholang costs and contention remain open.
 
+In the separate [row storage comparison](consensus_logic_for_iter_review_by_claude_response.md#two-scenarios-ready-for-independent-review),
+the same checks use one shared book or eight private cells. A
+separate command seals the first discrepancy or complete coverage.
+Offline, the two layouts returned the same lesson and next draft
+in either queue order. The separate cells copy the draft while
+open. Native settlement and charges remain unmeasured. In the
+[admission audit](../handoffs/claude_and_iterfly_mm2_admitted_rows.md#the-earlier-read-arrives-last),
+a delayed old read could not undo a fresh lesson. Both private
+copies could run while only one wrote c. The fresh read could
+identify the writer while the missing verdicts stayed unresolved.
+
 **Continuing under a bound, 2026-12-28 UTC.** The
 [owner's correction](controller_variants_against_f1r3fly_direction.md#revised-on-the-owners-correction-2026-12-28-0129-utc)
 asks how much complex work survives an interruption when more

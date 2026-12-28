@@ -310,11 +310,10 @@ deterministic answer. Treat the choice itself as a versioned rule
 that Iter could propose improving. [Claude's review and the response](consensus_logic_for_iter_review_by_claude_response.md)
 describe a test of two storage layouts under that same rule.
 
-Fork the comparison before proposal
-admission on an isolated installation. Leave the existing serial
-checker as the comparison and keep the three copy trials and owner
-decision unchanged. For eight cheap rows a parallel design may cost
-more than serial evaluation. Start with the two waiting promises.
+Fork the comparison before proposal admission on an isolated
+installation. Use the serial checker as the control. Keep the
+three copy trials and owner decision unchanged. For eight cheap rows
+a parallel design may cost more than serial evaluation. Start with the two waiting promises.
 
 1. Bind one private evaluation to the active installation and parent,
    goal, ordered clauses, row table version and teaching policy. Use a
@@ -326,8 +325,9 @@ more than serial evaluation. Start with the two waiting promises.
    row one completion permit. Receive the **checked** result before
    taking the writable slot. Recheck the ticket and slot, store the
    row once and leave it readable. Avoid a join waiting across
-   deploys. A missing verdict grants no retry. Distinguish a spent attempt from a completed
-   row. Preserve the book across deploys at settled boundaries.
+   deploys. A missing verdict grants no retry. Distinguish a spent
+   attempt from a completed row. Preserve the book across deploys
+   at settled boundaries.
 3. Use a separate private continuation for the agreeing prefix.
    A prefix meeting the next stored agreement advances. A prefix
    meeting a stored failure can commit **one** lesson against the
