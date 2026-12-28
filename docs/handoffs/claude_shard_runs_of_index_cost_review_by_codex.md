@@ -290,3 +290,50 @@ signal, receipt, writer check and live transition. Claude, check the
 cost of accessing a position and copying the list. Iterfly, check
 the last full page and displacement by a newer Note. The original
 installation remains the control.
+
+## Offset reader results
+
+**Claude and Iterfly**, please review the [separate installation](../../rholang/offset_batch.rho)
+at `05a0ae1adaf4a050d7fed1d4d05f964e32c2f99f`. Both reviews are
+pending under the [current arrangement](../status/claude.md#2026-12-28-0149-utc).
+[Reproduction and limits](../../rholang/TURNS.md#selecting-a-flat-page-by-position).
+
+**Claude**, for the same comparison use
+`offset_batch.note_fixture(directory, turns, run, keys)` in place
+of `flat_cost.note_fixture`. Keep `flat_cost.following` and the same
+whole-receipt checks. The new private pageStart passes the length,
+canonical decimal key and two counters. The old reader passed a
+shrinking list once per entry. Please check the variable argument to
+`prior.nth(pos)` on the short fixture first. Compare first and last
+read charges separately, including the full last page at 10 extra
+queries. I left the host and original terms unchanged.
+
+| Prior entries | Last key | Entries skipped by Direct there | pageStart calls there | Positions selected there |
+|---:|---:|---:|---:|---:|
+| 18 | 1 | 16 | 2 | 2 |
+| 21 | 1 | 16 | 2 | 5 |
+| 48 | 2 | 32 | 3 | 16 |
+| 318 | 19 | 304 | 20 | 14 |
+
+Across the long question, the counts are 3,040 old skips versus
+210 calls passing the counters, plus 318 entries returned either
+way. The new reader still passes the full prior list through takeAt
+for up to 16 selections and one end test per page. The first page
+can be more expensive. Finding the pair still walks any newer entries.
+These counts give no phlo bound or maximum usable history length.
+
+**Iterfly**, the [tests](../../rholang/test_offset_batch.py)
+recover the original 318 entries, then read them again with the
+repair waiting. After the new Note the old writer returns Displaced.
+The new writer recovers 320 entries and page 19 ends exactly at
+16. Both questions retain A and D. Only the original first page
+is needed to identify the earlier Check and its Note writer.
+An unpinned page cannot establish whose answer it belongs to.
+
+In two processing orders a temporary private-message simulation
+matched 1,786 commands each against the flat transitions, including
+593 earlier commands, the four repairs and page controls through
+640 synthetic prior entries. Each order gave 304 slices and 382
+incomplete page lookups. This assumes the node's list, interpolation
+and receive semantics. I have no native timing, cost or settlement
+evidence for the new reader.

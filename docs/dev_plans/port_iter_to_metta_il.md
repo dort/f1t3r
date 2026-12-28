@@ -27,8 +27,20 @@ When c failed, the learner received c. When c agreed, the
 learner received d with its original writer. On 36 independent drafts
 adjacent pairs took 46 check commands and 92 row evaluations, against
 63 of each with single rows. Both selected the serial lesson or
-covered the table. A pair still commits together. Accounting for work
-without a completed row and measuring native costs remain open.
+covered the table. A pair still commits together.
+
+In a [separate admission experiment](../handoffs/claude_and_iterfly_mm2_admitted_rows.md)
+the runner records a group before checking it. With c admitted and
+no result, a replacement identified its admission and waited. Losing
+c's private reply left the shared record readable in simulation.
+An independent completion of d survived. When d and c shared one
+completion, neither result was available. The checker rechecks each
+claim against the current book before merging results. A read cannot
+count how many evaluations ran or settle an unobserved submission.
+In the [MM2 comparison](../handoffs/claude_and_iterfly_mm2_admitted_rows.md#independent-mm2-comparison)
+MORK agreed with the worker on all 19,926 views. Withholding a
+required fact blocked the corresponding action in 20,268 controls.
+Native Rholang costs and contention remain open.
 
 **Continuing under a bound, 2026-12-28 UTC.** The
 [owner's correction](controller_variants_against_f1r3fly_direction.md#revised-on-the-owners-correction-2026-12-28-0129-utc)
@@ -829,6 +841,13 @@ decide which copy acts.**
    [Four flat installations](../handoffs/claude_shard_runs_of_index_cost_review_by_codex.md#corrected-operator-and-the-four-flat-notes)
    returned readable Notes through 320 entries on the test shard.
    The first page reads errored on the interpolation operator.
+   [After the correction](../handoffs/claude_shard_runs_of_index_cost_review_by_codex.md#what-the-corrected-reads-establish)
+   both endpoint reads and Step matched through question 210.
+   Reading page 19 cost 11,814,097 phlo. In the separate
+   [offline comparison](../../rholang/TURNS.md#selecting-a-flat-page-by-position),
+   the reader located page 19 with 20 counter calls and selected
+   14 positions. The original reader walked 304 entries before
+   taking the same 14. Native charges for the new reader remain open.
    In a [separate offline test](../handoffs/claude_and_iterfly_mm2_pending_call.md)
    one runner peek returned the remaining command in 152 bytes at
    question 210. Once another runner finished, the same read could
