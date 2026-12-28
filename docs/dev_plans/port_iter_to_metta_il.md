@@ -50,7 +50,11 @@ histories produced identical receipts but different Attention answers.
 The [Recheck experiment](../../rholang/EVIDENCE.md#comparing-after-note-settles)
 compares after Note settles. A failed comparison cannot undo that
 earlier deploy. A new input or Step can close the opportunity to
-compare. The separate [LastOpen experiment](../../rholang/EVIDENCE.md#recovering-the-last-open-comparison)
+compare. In the [63-deploy Recheck run](../handoffs/claude_shard_runs_of_recheck_review_by_codex.md)
+two reads recovered the same reordered answer. A read after Step
+returned Ignored. The three Notes with one read each cost 152,084
+phlo more than the inline comparisons in AtUse.
+The separate [LastOpen experiment](../../rholang/EVIDENCE.md#recovering-the-last-open-comparison)
 keeps one prediction and accepted answer with both writer IDs.
 Offline, a worker could read the pair after Step, a later input
 and a change to the ledger. The next augmented Open request replaces

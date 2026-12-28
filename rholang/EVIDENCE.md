@@ -265,9 +265,11 @@ python3 -B -m unittest -v rholang.test_at_use rholang.test_recheck
 
 The [offline schedules and review checkpoints](../docs/handoffs/claude_review_of_mm2_at_use_response.md#recheck-ready-for-review)
 compare all three uses. Nine read requests include five refusals
-and one repeated observation. The normal three successful checks
-alone would add three deploys. Cost, elapsed time and contention
-on the shard are unknown.
+and one repeated observation. In the [63-deploy shard run](../docs/handoffs/claude_shard_runs_of_recheck_review_by_codex.md)
+two reads of the reordered answer agreed under distinct read IDs.
+The three Notes plus one successful read each cost 152,084 phlo more
+than the three inline Notes. The repeat and five refused reads added
+480,184. The run was serial. Contention remains untested.
 
 ## Recovering the last Open comparison
 
