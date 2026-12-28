@@ -20,6 +20,16 @@ resume only the earlier rows still needed to choose the lesson.
 Compare alternate teaching policies on copies as deliberate rule
 changes. A stopped check supplies no counterexample.
 
+In the [first isolated Open checker](../handoffs/claude_and_iterfly_mm2_ordered_rows.md)
+the runner can request two private tests in one deploy. Offline,
+after a and b passed and d failed, a replacement checked only c.
+When c failed, the learner received c. When c agreed, the
+learner received d with its original writer. On 36 independent drafts
+adjacent pairs took 46 check commands and 92 row evaluations, against
+63 of each with single rows. Both selected the serial lesson or
+covered the table. A pair still commits together. Accounting for work
+without a completed row and measuring native costs remain open.
+
 **Continuing under a bound, 2026-12-28 UTC.** The
 [owner's correction](controller_variants_against_f1r3fly_direction.md#revised-on-the-owners-correction-2026-12-28-0129-utc)
 asks how much complex work survives an interruption when more
@@ -823,6 +833,10 @@ decide which copy acts.**
    one runner peek returned the remaining command in 152 bytes at
    question 210. Once another runner finished, the same read could
    no longer identify the winner. LastBatch still could.
+   In the [two-runner comparison](../handoffs/claude_and_iterfly_mm2_pending_race.md)
+   both reads led to the same Continue. In either simulated order
+   one Note returned A and D and one command was Ignored. Page zero
+   named the winner. Losing either verdict stopped the comparison.
    Native completion of this longer sequence remains unverified.
    Dispatch stayed off. Actual delivery and outage checks with this
    proposed tool remain open.
