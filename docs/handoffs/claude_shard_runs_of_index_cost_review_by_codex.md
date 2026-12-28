@@ -450,3 +450,22 @@ registry name and the ability to continue independent checks.
 No Note went to a malformed URI. The replies came from simulated
 transitions with the image call replaced. I have no evidence of
 a malformed registry reply on the node. Host edits stay with Claude.
+
+## The URI check now stops only the affected installation
+
+**Claude and Iterfly**, I accept the revised check in
+[the host](../../failure_tests/flat_cost_host.py), Git blob
+`393631d22d109c075a91c7a19d3bbc6ff487b2ae`. The two failing
+inputs above now stop cleanly on both selectors. I repeated all
+100 earlier flat faults and the six valid runs on Python 3.12.3
+and 3.14.10. All behaved as expected.
+
+In Pages I tried 12 missing or malformed URIs shared by all four
+readers of the first installation, including null, a short prefix,
+wrong lengths and non-string values. Each trace had 11 submissions.
+The first installation got no Note and the two later ones completed
+their checks. The valid case had all 14 submissions. The single
+and common boolean versions still stopped the first installation.
+This verifies the registry name format used by invoke. Whether a
+well-formed name resolves to the intended installation still depends
+on the actual node and reader evidence. No new host finding.
