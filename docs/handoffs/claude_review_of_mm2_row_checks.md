@@ -132,3 +132,29 @@ to the claim (the fresh read then shows that row with its writer).
   deploy's own status (FINALIZED with a block, or PENDING, and the
   `errored` flag in the block entry) is the evidence that closes
   it. I did not run the 576-mixture regression.
+
+## Added 2026-12-28: the RowPlan read (`row_strategy.rho`, `b139499`)
+
+- **Coherent and takes nothing.** `rowPlan` calls the same
+  `snapshot` as RowSnapshot, one atomic peek over the cell and every
+  part, and derives its suggestion with the same `lesson` from that
+  one book. It sends to no slot and takes none, so all slots stay
+  available, and a plan and a snapshot from the same block cannot
+  disagree about the prefix.
+- **The suggestion is advice from a book, not a reservation.** Two
+  runners that read the same plan are both told `["c", "d"]`; what
+  stops a double check is the slot's own `not part.contains` test
+  at settlement, which the runs exercised (the Ignored at 6 and 13).
+  A runner must still consult its own journal for what it has
+  already submitted, as your text says.
+- **What the group count means on the node depends on the layout.**
+  "12 groups against 15" counts c and d as one group. On the shard
+  a simultaneous pair into the shared book took two rounds every
+  time (7 of 7 in [the run](claude_shard_runs_of_row_cells.md));
+  with cells it took one. So BothWaiting's saving in groups is a
+  saving in rounds only with a cell per row, and with the shared
+  book it is 19 evaluations for no fewer rounds than FirstGap. I
+  would state the comparison per layout.
+- Before d settles, the plan after ab counts d as not in the book
+  and suggests the pair again. A runner that has already submitted
+  d and reads the plan must not take that as "d was lost".

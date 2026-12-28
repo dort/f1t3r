@@ -29,6 +29,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "failure_tests"))
 from activation_race_host import READERS, image  # noqa: E402
 from rholang import flat_cost, gslt_probe, index_cost, offset_batch  # noqa: E402
+from rholang.deploy import digest  # noqa: E402
 from rholang.bound import invoke  # noqa: E402
 from rholang.protocol import check_receipt, run_id  # noqa: E402
 
@@ -68,6 +69,17 @@ def main():
         states = {reader: str(views.get(reader, {}).get("state"))[:60] for reader in READERS}
         receipts = [views.get(reader, {}).get("receipts") for reader in READERS]
         readable = set(states.values()) == {"DEPLOY_STATE_FINALIZED"} and all(r and len(r) == 1 for r in receipts)
+        if readable:
+            # The four readers must describe one deploy: the ID the queue returned, the term that was sent, the
+            # key of the role, one block, and the same receipt (which for an installation carries its URI).
+            # Without this a reply about another installation or signer could pass the receipt comparison.
+            sent = dict(deploy=result["deploy"], signer=keys[role], term_sha256=digest(term),
+                        block=views[READERS[0]].get("block"), receipts=receipts[0])
+            differing = [f"{reader} {field}" for reader in READERS for field, value in sent.items()
+                         if views[reader].get(field) != value or not value]
+            if differing:
+                readable = False
+                print(f"{label}: READERS DISAGREE on {', '.join(differing)[:300]}", flush=True)
         receipt = receipts[0][0] if readable else None
         want = expected(result["deploy"]) if callable(expected) else expected
         same = None
@@ -81,7 +93,7 @@ def main():
             except ValueError as error:
                 same, receipt = False, None
                 print(f"{label}: MISMATCH {str(error)[:300]}", flush=True)
-        print(f"{label}: {'four readers, one receipt each' if readable else states}"
+        print(f"{label}: {'four readers, one deploy, block, signer, term and receipt' if readable else states}"
               f"{'' if same is None else ('; equals the expected receipt on all four' if same else '; STOP')}", flush=True)
         return result["deploy"], receipt, same
 
@@ -96,11 +108,11 @@ def main():
             if arguments.mode == "flat":
                 fixture = offset_batch if arguments.reader == "offset" else flat_cost
                 source, command, note = fixture.note_fixture(paged, turns, run, keys)
-                _, installed, _ = send("owner", source, f"flat turns {turns} install")
+                _, installed, _ = send("owner", source, f"{arguments.reader} turns {turns} install")
                 if not installed or installed.get("kind") != "Installed":
                     continue
                 uri = installed["uri"]
-                writer, receipt, same = send("runner", call(run, uri, command), f"flat turns {turns} Note", note)
+                writer, receipt, same = send("runner", call(run, uri, command), f"{arguments.reader} turns {turns} Note", note)
                 if not receipt:
                     continue
                 ids = {}
@@ -109,7 +121,7 @@ def main():
                     name = ("first", "last", "step")[position]
                     for old, new in ids.items():
                         expected = replaced(expected, old, new)
-                    deploy, receipt, _ = send(role, call(run, uri, signal), f"flat turns {turns} {signal[0]} ({name})",
+                    deploy, receipt, _ = send(role, call(run, uri, signal), f"{arguments.reader} turns {turns} {signal[0]} ({name})",
                                               lambda deploy, e=expected, n=name: replaced(e, n, deploy))
                     ids[name] = deploy
                     if not receipt:
