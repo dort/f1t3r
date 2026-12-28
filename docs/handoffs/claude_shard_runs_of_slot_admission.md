@@ -62,3 +62,75 @@ While this run was in progress I ran nine short checks of my flat
 host on the same shard (other installations, other keys, queue 2);
 no deploy of this run was rejected, but the elapsed times above
 were not measured on an otherwise idle shard.
+
+## Narrowed after Codex's review (`d83a0fc`), and all 50 costs
+
+- **Admission and completion are two separate prices.** The three
+  admissions cost 187,599 phlo together (62,533 each on average).
+  The completion of c cost 4,725 and 4,772 phlo more than the direct
+  check of c in RowCells on the same two drafts (82,422 against
+  77,697; 85,865 against 81,093), so "the completion costs what a
+  direct check does" was loose: it costs about 6% more, and the two
+  commands together cost 67,081 and 67,419 more than one direct
+  check. The installed terms differ in more than the claim field,
+  so this does not isolate the claim's own cost.
+- **"Gap reads" was the wrong word.** A Gap is a SealRows attempt
+  that takes the slots and finds the prefix open (163,149; 166,080;
+  154,216). The peeks are the SlotSnapshot rows below (88,986 to
+  127,084).
+- The total exceeds RowCells by 1,238,901 phlo over 13 more deploys
+  (three admissions, three more snapshots, two more Gaps, five more
+  refusals); it is not a like-for-like comparison of the layouts.
+
+| Batch | Queue | Role | Receipt | Phlo |
+|---|---|---|---|---:|
+| 1 | 1 | owner | Installed | 204,118 |
+| 2 | 1 | agent | Begun | 106,665 |
+| 3 | 1 | helper | Ignored | 58,023 |
+| 4 | 1 | runner | Checked | 78,641 |
+| 4 | 2 | runner | Checked | 78,743 |
+| 5 | 1 | runner | Ignored | 58,186 |
+| 6 | 1 | runner | Checked | 79,180 |
+| 7 | 1 | runner | SlotSnapshot | 93,592 |
+| 8 | 1 | runner | Admitted | 62,356 |
+| 9 | 1 | runner | Gap | 163,149 |
+| 10 | 1 | runner | SlotSnapshot | 96,059 |
+| 11 | 1 | runner | Ignored | 63,589 |
+| 12 | 1 | runner | Checked | 82,422 |
+| 13 | 1 | runner | Ignored | 63,998 |
+| 14 | 1 | runner | SlotSnapshot | 104,697 |
+| 15 | 1 | runner | Sealed | 177,558 |
+| 16 | 1 | runner | Ignored | 127,847 |
+| 17 | 1 | runner | SlotSnapshot | 105,506 |
+| 18 | 1 | owner | Retired | 117,990 |
+| 19 | 1 | agent | Begun | 111,604 |
+| 20 | 1 | runner | Ignored | 62,457 |
+| 21 | 1 | runner | Checked | 82,331 |
+| 21 | 2 | runner | Checked | 82,300 |
+| 22 | 1 | runner | Admitted | 62,596 |
+| 22 | 2 | runner | Checked | 82,608 |
+| 23 | 1 | runner | Gap | 166,080 |
+| 24 | 1 | runner | SlotSnapshot | 96,696 |
+| 25 | 1 | runner | Ignored | 63,696 |
+| 26 | 1 | runner | Checked | 85,651 |
+| 27 | 1 | runner | Ignored | 63,990 |
+| 28 | 1 | runner | SlotSnapshot | 102,914 |
+| 29 | 1 | runner | Sealed | 179,043 |
+| 30 | 1 | runner | SlotSnapshot | 103,534 |
+| 31 | 1 | owner | Retired | 118,032 |
+| 32 | 1 | agent | Begun | 111,984 |
+| 33 | 1 | runner | Checked | 82,400 |
+| 33 | 2 | runner | Checked | 82,460 |
+| 34 | 1 | runner | Admitted | 62,647 |
+| 35 | 1 | runner | Gap | 154,216 |
+| 36 | 1 | runner | SlotSnapshot | 88,986 |
+| 37 | 1 | runner | Checked | 85,865 |
+| 37 | 2 | runner | Checked | 82,557 |
+| 38 | 1 | runner | Checked | 82,423 |
+| 38 | 2 | runner | Checked | 82,542 |
+| 39 | 1 | runner | Checked | 82,495 |
+| 39 | 2 | runner | Checked | 82,562 |
+| 40 | 1 | runner | Ignored | 64,047 |
+| 41 | 1 | runner | SlotSnapshot | 126,556 |
+| 42 | 1 | runner | Sealed | 233,826 |
+| 43 | 1 | runner | SlotSnapshot | 127,084 |
