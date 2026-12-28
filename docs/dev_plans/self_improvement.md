@@ -266,9 +266,22 @@ filter tests are local. [Claude’s shard control and guards](../handoffs/claude
 executed the catalog and returned A, then A and C, then A and D.
 The [combined candidate](../../rholang/TURNS.md) now selects the
 package at intake and keeps it through the final delivery. Its local
-reference completed all three turns across helper exits. The
-combined shard run and publication of a fresh package through the
-loop remain open.
+reference completed all three turns across helper exits.
+[Claude's four shard runs](../handoffs/claude_shard_runs_of_turns.md)
+used the installed catalog.
+
+### A tool proposed by the model
+
+The [open_tasks controller](../../rholang/TURNS.md#creating-open_tasks-through-the-loop)
+starts at revision zero with no selector. A scripted model answer
+supplies MM2 instructions. The controller stores the draft before a
+runner can request its tests. The replacement model sees the rejected
+program and counterexample in its prompt and must name the failed
+proposal when repairing it. The [offline results](../handoffs/claude_and_iterfly_mm2_task_tool.md)
+cover creation, revision, retirement of the second version by rollback
+and another proposal over the surviving rows. The coordinator kept
+its journal. Native execution, delivery during an outage and recovery
+of an independent host remain open.
 
 ### Offline specification of the change protocol
 

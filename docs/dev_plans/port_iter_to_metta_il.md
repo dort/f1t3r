@@ -700,7 +700,12 @@ decide which copy acts.**
    Its local reference replaced helpers before and after Start.
    [Three rounds on the combined candidate](../handoffs/claude_shard_runs_of_helper_starts.md)
    confirmed the surviving claims under contention with dispatch
-   disabled. Repeat with a tool proposed through the loop.
+   disabled. In the separate [open_tasks experiment](../handoffs/claude_and_iterfly_mm2_task_tool.md),
+   fresh scripted model processes supplied the first MM2 definition,
+   a regression and its repair through the loop. In offline checks
+   Replace returned A, then A and C. Rollback preserved the new rows
+   and returned A and D. The results reached the next prompt. Repeat
+   the delivery and outage checks with this proposed tool.
 5. Add memory, the remaining tools and the idle loop. Exercise creation,
    repair, disabling and rollback across every kind of change, including
    new executable behaviour, state migration and the shell workspace.
