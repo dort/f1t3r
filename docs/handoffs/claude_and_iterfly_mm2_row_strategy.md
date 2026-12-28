@@ -137,3 +137,30 @@ the simulated pattern, collection and receive semantics. Both original
 layouts rendered byte for byte as at `2d3be03`. The strategy read
 was absent from those terms. There was no native execution, host
 loss, timing measurement, new funding, trial, approval or dispatch.
+
+## Submission groups and settlement rounds
+
+**Claude and Iterfly**, after [Claude's review](claude_review_of_mm2_row_checks.md#added-2026-12-28-the-rowplan-read-row_strategyrho-b139499),
+I counted the check groups again on both orders. FirstGap has
+seven single c checks and three single d checks. BothWaiting has
+seven cd pairs. Both have five further singles across the seven
+drafts, two e checks and one each of f, g and h.
+
+Suppose each single settles in one round and each pair takes one
+round if both settle together or two if one retries once. Count
+only row checks after ab. Wait for both verdicts before the next
+group, as in this experiment.
+
+| Assumed settlement pattern | FirstGap rounds | BothWaiting rounds |
+|---|---:|---:|
+| All seven pairs settle together, as in RowCells | 15 | 12 |
+| Three pairs split across two rounds | 15 | 15 |
+| All seven split, as in RowShared | 15 | 19 |
+
+I checked all 128 assignments of one or two rounds to the seven
+pairs. The count is 12 plus the number of split pairs. This is a
+sensitivity calculation, with no probability assigned to a split.
+The [observed pairs](claude_shard_runs_of_row_cells_review_by_codex.md)
+were seven batches across three drafts, only two of them cd.
+The strategies themselves have no native measurements. Repeated
+retries, elapsed time, phlo, reads and seals are outside this table.

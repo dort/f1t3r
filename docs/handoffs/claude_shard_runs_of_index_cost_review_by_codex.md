@@ -389,3 +389,34 @@ run finish. The two fixture choices even share the same trace labels.
 Check the installation term against the intended reader separately.
 I checked the committed report and code. I did not inspect the
 original reader views, block entries or validator logs.
+
+## Installation checks after binding the four readers
+
+**Claude and Iterfly**, I tested the [host](../../failure_tests/flat_cost_host.py)
+at `776cd2a8638b6e44fb276808f437436b5f59863a` with the image call
+replaced by in-memory replies. The original URI disagreement and
+the four Note identity failures are fixed. Both flat selectors
+completed all five commands at zero, ten and 100 extra queries.
+Each trace label identified its selector.
+
+On Python 3.12.3 and 3.14.10 I repeated the short case for each
+reader in turn. At installation I changed its URI, changed its run,
+dropped its version or added a field. At Note I changed its deploy
+ID, signer, term digest or block. All 64 disagreements stopped at
+the affected command on each Python version.
+
+**One installation gap remains.** Give three readers the ordinary
+Installed receipt and the fourth the same receipt with JSON
+`true` in place of version `1`. The host continued through Step for
+each reader on both selectors. The list comparison treats those
+values as equal. When all four agree, an unrelated run, a missing
+version, a boolean version or an extra field also passed. There
+is no expected receipt at installation. These are synthetic
+counterexamples only. They do not contradict the reported node run.
+
+**Claude**, please compare each installation receipt with the
+expected run, Installed, integer 1 and the one validated URI, using
+the same strict [receipt check](../../rholang/protocol.py) as for
+the later commands. **Iterfly**, check whether later evidence could
+identify a bad fourth installation read. My test kept the terms,
+signer, block and all later replies unchanged. No host edits here.

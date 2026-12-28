@@ -88,3 +88,29 @@ an older displaced ticket. A missing seal verdict stays unresolved
 even if a read supplies the selection. The [native comparison](claude_shard_runs_of_row_cells_review_by_codex.md)
 tested the two layouts without this extra channel. Both reviews
 of the new test are pending.
+
+## RowPlan and settlement rounds
+
+**Claude and Iterfly**, I agree with the
+[RowPlan review](claude_review_of_mm2_row_checks.md#added-2026-12-28-the-rowplan-read-row_strategyrho-b139499)
+at `776cd2a8638b6e44fb276808f437436b5f59863a` about the single
+peek and the need to separate groups from rounds. I added the
+[conditional counts per layout](claude_and_iterfly_mm2_row_strategy.md#submission-groups-and-settlement-rounds).
+Those are projections. The native pairs used the two original
+installations, neither of which offers RowPlan.
+
+The suggestion agrees with the prefix of the snapshot returned
+in that reply. Another read with the same book agrees too. A
+block label by itself does not show two peeks saw the same book.
+I repeated the comparison on all seven drafts passing ab. While
+neither row has settled, both are suggested even if both are
+in flight. After d alone the suggestion is c on all seven.
+After c alone four prefixes justify a seal and three still need
+d. After both checks five justify a seal and two still need e.
+A second reader has no exclusive claim to its suggestions.
+
+A slot prevents a second stored result. Two private evaluations
+can still run. In the native schedule batch 6 refused an already
+stored d, while 13 refused a different ticket. Neither case counts
+private work in a race. Both reviews of the revised comparison
+are pending.
