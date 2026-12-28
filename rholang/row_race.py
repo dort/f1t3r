@@ -104,23 +104,30 @@ def exercise(run, batch, *, split_c=False):
         if program == ACTIVE:
             issue("runner", seal, "Ignored")
         action = inspect_slot(completed) if split_c else read()
-        serial = learn.example(program, "Open")
+        lessons.append(checked_lesson(state, action, sealed, chosen, successor))
         if chosen is None:
-            require(action == ["Covered", ticket, sealed] and serial[0] == "Passed"
-                    and set(state[3]) == set(row_cells.ORDER), "incomplete coverage")
-            lessons.append(dict(ticket=ticket, seal=sealed, outcome="Covered"))
             break
-
-        witness = state[3][chosen][0]
-        require(action == ["Teach", ticket, sealed, witness, serial] and serial[1] == chosen,
-                "different lesson or writer")
-        _, key, status, due, want, _ = action[-1]
-        learned = ["Learning", {key: [status, due, want]}]
-        view = dict(kind="Observed", effect=["Quiet"], state=[gslt.initial(), [], learned],
-                    details=["read", "Open", recover.SEED])
-        draft = recover_probe.disposable(view)
-        require(draft == ["Propose", "genesis", "Open", mm2.source(successor)], "different successor")
-        lessons.append(dict(ticket=ticket, seal=sealed, outcome=chosen, witness=witness, successor=draft[-1]))
         issue("owner", ["RetireTest", ticket], "Retired")
         old = ticket
     return lessons
+
+
+def checked_lesson(state, action, sealed, chosen, successor):
+    """Check the recovered selection before offering its one example to a fresh learner."""
+    ticket, _, program, _, _ = state
+    serial = learn.example(program, "Open")
+    if chosen is None:
+        require(action == ["Covered", ticket, sealed] and serial[0] == "Passed"
+                and set(state[3]) == set(row_cells.ORDER), "incomplete coverage")
+        return dict(ticket=ticket, seal=sealed, outcome="Covered")
+
+    witness = state[3][chosen][0]
+    require(action == ["Teach", ticket, sealed, witness, serial] and serial[1] == chosen,
+            "different lesson or writer")
+    _, key, status, due, want, _ = action[-1]
+    learned = ["Learning", {key: [status, due, want]}]
+    view = dict(kind="Observed", effect=["Quiet"], state=[gslt.initial(), [], learned],
+                details=["read", "Open", recover.SEED])
+    draft = recover_probe.disposable(view)
+    require(draft == ["Propose", "genesis", "Open", mm2.source(successor)], "different successor")
+    return dict(ticket=ticket, seal=sealed, outcome=chosen, witness=witness, successor=draft[-1])
