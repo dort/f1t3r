@@ -1,0 +1,110 @@
+  // Keep the Open fragment string-valued, including inside conjunctions.
+  contract openDraft(@clauses, out) = {
+    match clauses {
+      [] => out!(true)
+      [["Open", [[p, String]]] ...tail] => {
+        if (p == "Status" or p == "Due") { openDraft!(tail, *out) }
+        else { out!(false) }
+      }
+      [["Open", [[p, String], [q, String]]] ...tail] => {
+        if ((p == "Status" or p == "Due") and (q == "Status" or q == "Due")) {
+          openDraft!(tail, *out)
+        } else { out!(false) }
+      }
+      _ => out!(false)
+    }
+  } |
+  // A row has a private result channel and one completion permit. The
+  // runner chooses a key. The installed checker supplies the whole row.
+  contract evaluateRow(@program, @row, @writer, out) = {
+    new tested, permit in {
+      permit!(row.nth(0)) |
+      checkRows!(program, "Open", [row], *tested) |
+      for (@key <- permit; @verdict <- tested) {
+        match verdict {
+          ["Passed", "Act", "Augment", "Replace"] => out!(key, [writer, ["Agreed"]])
+          ["Witness", _, _, _, _, _] => out!(key, [writer, verdict])
+        }
+      }
+    }
+  } |
+  // The join receives one result per key, regardless of arrival order.
+  // No row can consume the last copy of another row's evidence.
+  contract collectRows(@program, @table, @book, @keys, @writer, out) = {
+    match keys {
+      [a] => {
+        if (table.contains(a) and not book.contains(a)) {
+          new result in {
+            evaluateRow!(program, table.get(a), writer, *result) |
+            for (@key, @entry <- result) { out!(book.set(key, entry)) }
+          }
+        } else { out!([]) }
+      }
+      [a, b] => {
+        if (a != b and table.contains(a) and table.contains(b) and
+            not book.contains(a) and not book.contains(b)) {
+          new left, right in {
+            evaluateRow!(program, table.get(a), writer, *left) |
+            evaluateRow!(program, table.get(b), writer, *right) |
+            for (@one, @first <- left; @two, @second <- right) {
+              out!(book.set(one, first).set(two, second))
+            }
+          }
+        } else { out!([]) }
+      }
+      _ => out!([])
+    }
+  } |
+  // Inspect only the verified prefix. A later witness remains in book.
+  contract lesson(@remaining, @book, @writer, out) = {
+    match remaining {
+      [] => out!(["Covered", writer])
+      [key ...tail] => {
+        if (book.contains(key)) {
+          if (book.get(key).nth(1) == ["Agreed"]) { lesson!(tail, book, writer, *out) }
+          else { out!(["Teach", key, writer]) }
+        } else { out!(["Resume", key]) }
+      }
+    }
+  } |
+  // A separate pre-admission experiment. It cannot call admit or adopt.
+  contract govern(@actor, @signal, @identity, @facts, @active, @progress, out) = {
+    match [actor, signal, active, progress] {
+      ["agent", ["Begin", "genesis", "Open", [clause ...tail]], [], []] => {
+        new syntax in {
+          if (tail.length() < 2) { openDraft!(signal.nth(3), *syntax) }
+          else { syntax!(false) } |
+          for (@ok <- syntax) {
+            if (ok) {
+              out!("Begun", facts, active, [identity, ROW_SCOPE, signal.nth(3), {}, ["Resume", "a"]],
+                   ["Quiet"], [])
+            } else { out!("Ignored", facts, active, progress, ["Quiet"], []) }
+          }
+        }
+      }
+      ["runner", ["CheckRows", ref, keys], [], [ticket, ROW_SCOPE, program, book, ["Resume", _]]] => {
+        if (ref == ticket) {
+          new collected in {
+            collectRows!(program, ROW_TABLE, book, keys, identity, *collected) |
+            for (@updated <- collected) {
+              if (updated == []) { out!("Ignored", facts, active, progress, ["Quiet"], []) }
+              else {
+                new next in {
+                  lesson!(ROW_ORDER, updated, identity, *next) |
+                  for (@action <- next) {
+                    out!("Checked", facts, active, [ticket, ROW_SCOPE, program, updated, action],
+                         ["Quiet"], action)
+                  }
+                }
+              }
+            }
+          }
+        } else { out!("Ignored", facts, active, progress, ["Quiet"], []) }
+      }
+      ["owner", ["RetireTest", ref], [], [ticket, _, _, _, _]] => {
+        if (ref == ticket) { out!("Retired", facts, active, [], ["Quiet"], [ticket]) }
+        else { out!("Ignored", facts, active, progress, ["Quiet"], []) }
+      }
+      _ => out!("Ignored", facts, active, progress, ["Quiet"], [])
+    }
+  } |
