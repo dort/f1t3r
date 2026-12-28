@@ -535,3 +535,46 @@ history. A worker with just one observation can check vacancy but
 cannot reconstruct priority. This schedule assumes no other writes
 between reads. Native costs, settlement and progress under continuous
 intake remain open.
+
+## Attributing a debit without a slot
+
+In the separate [Debits installation](debits.py) each private book
+holds `[snapshot, slots, [epoch, writer, units, debits]]`. The last
+field maps each mode to its latest admitted trial ID. The Rholang
+admission sends `debits.set(mode, identity)` in the same update that
+consumes the unit. Only the three supported modes pass the first
+slot check. A grant preserves the map. A late result preserves the
+entire allowance it finds. Opening or resetting a review starts
+with an empty map. Hear returns the removed book and no debit passes
+into the saved scripts.
+
+Give a fresh [trial worker](trial_worker.py) one verified Trials or
+NextTrial read with `funded=True, tracked=True`. For NextTrial also
+set `suggested=True`. In this experiment the worker compares each
+latest debit with the slot writer before suggesting work.
+
+| Evidence for a mode | What the worker can conclude |
+|---|---|
+| No debit and no slot | No admission for that mode survives in this book. |
+| Same ID in the map and slot | That trial stored the result. An earlier attempt may have spent too. |
+| Debit with no slot | The admission survived. Its result could still be in flight, refused or absent. |
+| Different IDs | The first successful writer and the latest admission differ. |
+
+In the last two cases the worker returns
+`["Check", ticket, epoch, [[mode, debit, slotWriter], ...]]` with
+`[]` for a missing writer. This is a diagnostic. It issues no retry
+or grant. Only a result can fill a slot. The original Report and
+activation checks still apply. A deploy that rolls back leaves no
+debit in the map. A later spend for the same mode displaces the earlier
+ID, so this record cannot total all admissions or phlo.
+
+The adapter uses NextTrial's 138-step schedule with a different installation. In this
+serial schedule every debit must agree with its slot. The additional
+[offline controls](test_debits.py) interrupt the copy, change the
+allowance writer, refill, and vary which result reaches a slot first.
+Only the controls exercise debits without results.
+
+```sh
+python3 -B -m rholang.debits > "$(mktemp -d)/debits.rho"
+python3 -B -m unittest -v rholang.test_debits
+```

@@ -47,6 +47,13 @@ def fund(expect, ticket, base, units):
     return writer
 
 
+def serial_book(snapshot, slots, allowance, *, tracked):
+    """In these serial schedules every admitted trial has already stored its slot."""
+    if tracked:
+        allowance = [*allowance, {mode: slot[0] for mode, slot in slots.items()}]
+    return [snapshot, slots, allowance]
+
+
 def read_book(run, expect, book, *, saved_modes=None):
     """Check a serial read against independently tracked slots, writers and priority."""
     suggested = saved_modes is not None
@@ -58,10 +65,12 @@ def read_book(run, expect, book, *, saved_modes=None):
         missing = [m for m in vacant if m not in saved_modes]
         details.append((missing or vacant)[0] if vacant else [])
     require(reply["details"] == details, "wrong trial balance, surviving slots or suggestion")
-    return trial_collection.resume(reply, read, run, funded=True, suggested=suggested)
+    return trial_collection.resume(reply, read, run, funded=True, suggested=suggested,
+                                   tracked=bool(book) and len(book[2]) == 4)
 
 
-def bounded_trials(run, submit, snapshot, answer, *, stop=False, sources=None, epoch=None, suggested=False):
+def bounded_trials(run, submit, snapshot, answer, *, stop=False, sources=None, epoch=None,
+                   suggested=False, tracked=False):
     """Audit the full record independently. Each worker receives just its own settled read."""
     facts, _, (ticket, goal, _) = snapshot
     if epoch is None:
@@ -73,7 +82,8 @@ def bounded_trials(run, submit, snapshot, answer, *, stop=False, sources=None, e
 
     def recover(writer, units):
         saved = (sources or {}) if suggested else None
-        return read_book(run, expect, [snapshot, slots, [epoch, writer, units]], saved_modes=saved)
+        book = serial_book(snapshot, slots, [epoch, writer, units], tracked=tracked)
+        return read_book(run, expect, book, saved_modes=saved)
 
     def finish(command, mode, writer, kind):
         require(command == ["Trial", ticket, mode, writer], "worker chose the wrong trial")
@@ -95,7 +105,7 @@ def bounded_trials(run, submit, snapshot, answer, *, stop=False, sources=None, e
     wait = recover(augment, [])
     require(wait == ["Wait", ticket, "Replace", augment], "worker continued without resources")
     if stop:
-        return [snapshot, slots, [epoch, augment, []]]
+        return serial_book(snapshot, slots, [epoch, augment, []], tracked=tracked)
 
     refill = ["Fund", ticket, wait[3], one]
     wrong, _ = expect("runner", refill, "Ignored")

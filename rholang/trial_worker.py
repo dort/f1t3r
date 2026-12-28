@@ -31,10 +31,39 @@ def check_slots(slots, snapshot, epoch, read):
     return True
 
 
-def next_trial(receipt, read, run, expected_ticket=None, funded=False, suggested=False):
+def unmatched_debits(debits, slots, modes, read, ticket, epoch, writer, units):
+    """Compare the latest admission with the first successful writer of each mode."""
+    if not isinstance(debits, dict) or set(debits) - set(modes) or set(slots) - set(debits):
+        raise ValueError('unknown or missing trial debit')
+    owners = {slot[0]: mode for mode, slot in slots.items()}
+    unmatched = []
+    for mode in modes:
+        if mode not in debits:
+            continue
+        trial = debits[mode]
+        if (not isinstance(trial, str) or not trial or trial in (read, ticket, epoch)
+                or owners.get(trial, mode) != mode):
+            raise ValueError('unrelated trial debit')
+        owners[trial] = mode
+        recorded = slots[mode][0] if mode in slots else []
+        if recorded != trial:
+            unmatched.append([mode, trial, recorded])
+    if writer == epoch:
+        valid = not units and not debits
+    elif writer in debits.values():
+        valid = len(units) < 2
+    else:
+        # A grant supplies at least one unit and cannot be a trial.
+        valid = bool(units) and writer != ticket and writer not in owners
+    if not valid:
+        raise ValueError('inconsistent debit and allowance')
+    return unmatched
+
+
+def next_trial(receipt, read, run, expected_ticket=None, funded=False, suggested=False, tracked=False):
     kind = 'NextTrial' if suggested else 'Trials'
     if (receipt['run'] != run or receipt['kind'] != kind or receipt['effect'] != ['Quiet']
-            or receipt['details'][0] != read or (suggested and not funded)):
+            or receipt['details'][0] != read or ((suggested or tracked) and not funded)):
         raise ValueError('unrelated trial observation')
     if suggested:
         _, record, choice = receipt['details']
@@ -45,7 +74,11 @@ def next_trial(receipt, read, run, expected_ticket=None, funded=False, suggested
             raise ValueError('trial suggested on a closed review')
         return ['Idle']
     if funded:
-        snapshot, slots, (epoch, writer, units) = record
+        snapshot, slots, allowance = record
+        if tracked:
+            epoch, writer, units, debits = allowance
+        else:
+            epoch, writer, units = allowance
         if (not all(isinstance(i, str) and i and i != read for i in (epoch, writer))
                 or units not in ([], ['Unit'], ['Unit', 'Unit'])):
             raise ValueError('unknown trial allowance')
@@ -61,38 +94,47 @@ def next_trial(receipt, read, run, expected_ticket=None, funded=False, suggested
     if not check_slots(slots, snapshot, epoch, read):
         return ['Unverified', ticket]
     missing = [mode for mode in modes if mode not in slots]
+    if suggested and ((missing and choice not in missing) or (not missing and choice != [])):
+        raise ValueError('suggestion disagrees with trial slots')
+    if tracked:
+        unmatched = unmatched_debits(debits, slots, modes, read, ticket, epoch, writer, units)
+        if unmatched:
+            # A missing result could still arrive. Return evidence only.
+            return ['Check', ticket, epoch, unmatched]
     if not missing:
-        if suggested and choice != []:
-            raise ValueError('trial suggested on a complete review')
         return ['Ready', ticket]
     mode = choice if suggested else missing[0]
-    if mode not in missing:
-        raise ValueError('suggestion disagrees with trial slots')
     if funded:
         return ['Trial' if units else 'Wait', ticket, mode, writer]
     return ['Trial', ticket, mode]
 
 
-def spend_trace(receipt, read, run, command, deploy):
-    """Locate a known Refill submission in a later verified Trials read, even without its verdict."""
+def spend_trace(receipt, read, run, command, deploy, *, tracked=False):
+    """Locate a known submission in a later verified Trials read, even without its verdict."""
     tag, ticket, mode, base = command
     if (tag != 'Trial' or mode not in ('Keep', 'Augment', 'Replace') or
             not deploy or deploy in (read, base, ticket)):
         raise ValueError('unrelated trial submission')
-    action = next_trial(receipt, read, run, ticket, funded=True)
+    action = next_trial(receipt, read, run, ticket, funded=True, tracked=tracked)
     if action[0] == 'Unverified':
         raise ValueError('unverified trial slots')
     if action[0] not in ('Changed', 'Idle'):
-        _, slots, (_, writer, _) = receipt['details'][1]
+        _, slots, allowance = receipt['details'][1]
         for name, slot in slots.items():
             if slot[0] == deploy:
                 if name != mode:
                     raise ValueError('trial wrote another mode')
                 return 'Recorded'
-        if writer == deploy:
+        if tracked:
+            for name, debit in allowance[3].items():
+                if debit == deploy:
+                    if name != mode:
+                        raise ValueError('trial spent for another mode')
+                    return 'Admitted'
+        elif allowance[1] == deploy:
             return 'Admitted'
-    # A later spend, refill, cancellation or reset can erase the only
-    # surviving trace of an admission. Absence never permits a retry.
+    # A later admission for this mode, cancellation or reset can erase
+    # even a tracked debit. Absence never permits a retry.
     return 'Unknown'
 
 

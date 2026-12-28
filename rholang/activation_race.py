@@ -11,7 +11,7 @@ from .deploy import digest
 from .probe import require
 
 READERS = ("validator1", "validator2", "validator3", "observer")
-DRAFT_SCENARIOS = ("Search", "Linked", "Pruned", "Refill", "Carry", "NextTrial")
+DRAFT_SCENARIOS = ("Search", "Linked", "Pruned", "Refill", "Carry", "NextTrial", "Debits")
 TRIAL_SCENARIOS = ("Trials", "TrialTurn", "TrialCheck")
 USE_SCENARIOS = ("AtUse", "Recheck", "LastOpen")
 SCENARIOS = ("Keep", "Activate", "Race", *TRIAL_SCENARIOS, *DRAFT_SCENARIOS, *USE_SCENARIOS)
@@ -138,6 +138,9 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
             installation = last_open.install(run, keys)
         else:
             installation = at_use.install(run, keys, recheck=scenario == "Recheck")
+    elif scenario == "Debits":
+        from . import debits
+        installation = debits.installation(run, keys)
     elif scenario == "NextTrial":
         from . import next_trial
         installation = next_trial.installation(run, keys)
@@ -228,15 +231,16 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
         from . import search
         lessons = search.exercise(run, issue, expect, inspect, ledger, seed, scenario=scenario)
         # (grants, refused for lack of units, non-final slot writes)
+        schedule = "NextTrial" if scenario == "Debits" else scenario
         funding = {"Refill": (4, 2, 4), "Carry": (5, 3, 6), "NextTrial": (7, 2, 7)}
-        if scenario in funding:
-            required = funding[scenario]
+        if schedule in funding:
+            required = funding[schedule]
             require((counts["Funded"], counts["Unfunded"], counts["Stored"]) == required,
                     "wrong trial funding or reuse")
         grants = {k: counts[k] for k in ("Started", "Authorized", "Adopted", "Kept")}
         require(grants == dict(Started=0, Authorized=2, Adopted=2, Kept=0)
                 and counts["Complete"] == 2, "wrong search grants or completions")
-        turns = {"Carry": 1, "NextTrial": 3}.get(scenario, 0)
+        turns = {"Carry": 1, "NextTrial": 3}.get(schedule, 0)
         offers = dict(AskModel=10 + 2 * turns, RunTool=3 + turns)
         require(effects == offers, "unexpected search effects")
         return dict(run=run, scenario=scenario, observations=len(seen), lessons=lessons,
