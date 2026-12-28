@@ -310,3 +310,29 @@ class RefillTests(unittest.TestCase):
                 stopped = activation_replay.diagnose(Path(tmp))
             self.assertEqual(stopped["last_complete_batch"], batch - 1)
             self.assertNotIn("receipt_kind", stopped["queues"][0])
+
+    def test_missing_verdict_is_not_a_proof_of_silence_or_exhaustion(self):
+        f = self.branch(68)
+        command = ["Trial", f.epoch, "Augment", f.writer]
+        attempt = row(self.trace, 69)["deploy"]
+
+        def trace(deploy, submitted=command):
+            read = f.command("runner", ["Trials"], "later")
+            return trial_worker.spend_trace(read, "later", RUN, submitted, deploy)
+
+        # A dropped deploy and a rolled-back one leave the same book.
+        self.assertEqual(trace(attempt), "Unknown")
+        self.assertEqual(f.command("runner", command, attempt)["kind"], "Stored")
+        self.assertEqual(trace(attempt), "Recorded")
+        # Two alternative executions with a settled debit but no slot:
+        # the copy stayed silent, or an Unverified answer was lost.
+        del f.slots["Augment"]
+        self.assertEqual(trace(attempt), "Admitted")
+        self.assertEqual(f.command("owner", ["Fund", f.epoch, attempt, ["Unit"]], "grant")["kind"], "Funded")
+        self.assertEqual(trace(attempt), "Unknown")
+        second = ["Trial", f.epoch, "Augment", "grant"]
+        self.assertEqual(f.command("runner", second, "other")["kind"], "Stored")
+        self.assertEqual(trace(attempt), "Unknown")
+        self.assertEqual(trace("other", second), "Recorded")
+        self.assertEqual(f.command("agent", ["Event", "new"], "heard")["kind"], "Hear")
+        self.assertEqual(trace("other", second), "Unknown")

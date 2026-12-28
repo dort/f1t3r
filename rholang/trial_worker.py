@@ -7,13 +7,28 @@ def check_slots(slots, snapshot, epoch, read):
     """Check writer identities and offers before scheduling. Only the controller can certify a copy."""
     facts, _, (ticket, goal, _) = snapshot
     seen = {ticket, epoch, read}
-    for mode, (writer, result) in slots.items():
+    for mode, slot in slots.items():
+        if not isinstance(slot, list) or len(slot) != 2:
+            return False
+        writer, result = slot
+        # Early Attention collectors lack the third (linked) field.
+        sizes = (2,) if goal == 'Open' else (3,) if epoch else (2, 3)
+        if (not isinstance(result, list) or len(result) not in sizes or
+                not isinstance(result[0], list) or len(result[0]) != 2 or
+                result[0][0] != 'Ids' or not isinstance(result[0][1], list)):
+            return False
+        if len(result) == 3:
+            active, delta = snapshot[1], snapshot[2][2]
+            pair = result[2]
+            if (len(active) != 1 or not isinstance(pair, list) or len(pair) != 5 or
+                    pair[:3] != ['Linked', active[0][0], active[0][2] + delta] or
+                    any(not isinstance(p, list) or len(p) != 3 or p[0] != 'Passed' for p in pair[3:])):
+                return False
         offer = ['Quiet'] if mode == 'Replace' else ['RunTool', facts[2][1], goal]
-        if (not isinstance(writer, str) or not writer or writer in seen or
-                not isinstance(result, list) or len(result) != (3 if goal == 'Attention' else 2)
-                or result[1] != offer):
+        if not isinstance(writer, str) or not writer or writer in seen or result[1] != offer:
             raise ValueError('unrelated trial slot')
         seen.add(writer)
+    return True
 
 
 def next_trial(receipt, read, run, expected_ticket=None, funded=False):
@@ -30,20 +45,44 @@ def next_trial(receipt, read, run, expected_ticket=None, funded=False):
             raise ValueError('unknown trial allowance')
     else:
         snapshot, slots = record
+        epoch = None
     ticket, goal, _ = snapshot[2]
     modes = ('Keep', 'Augment', 'Replace')
     if not ticket or goal not in ('Open', 'Attention') or not isinstance(slots, dict) or set(slots) - set(modes):
         raise ValueError('unknown review or slot')
     if expected_ticket is not None and ticket != expected_ticket:
         return ['Changed', ticket]
-    if funded:
-        check_slots(slots, snapshot, epoch, read)
+    if not check_slots(slots, snapshot, epoch, read):
+        return ['Unverified', ticket]
     for mode in modes:
         if mode not in slots:
             if funded:
                 return ['Trial' if units else 'Wait', ticket, mode, writer]
             return ['Trial', ticket, mode]
     return ['Ready', ticket]
+
+
+def spend_trace(receipt, read, run, command, deploy):
+    """Locate a known Refill submission in a later verified Trials read, even without its verdict."""
+    tag, ticket, mode, base = command
+    if (tag != 'Trial' or mode not in ('Keep', 'Augment', 'Replace') or
+            not deploy or deploy in (read, base, ticket)):
+        raise ValueError('unrelated trial submission')
+    action = next_trial(receipt, read, run, ticket, funded=True)
+    if action[0] == 'Unverified':
+        raise ValueError('unverified trial slots')
+    if action[0] not in ('Changed', 'Idle'):
+        _, slots, (_, writer, _) = receipt['details'][1]
+        for name, slot in slots.items():
+            if slot[0] == deploy:
+                if name != mode:
+                    raise ValueError('trial wrote another mode')
+                return 'Recorded'
+        if writer == deploy:
+            return 'Admitted'
+    # A later spend, refill, cancellation or reset can erase the only
+    # surviving trace of an admission. Absence never permits a retry.
+    return 'Unknown'
 
 
 if __name__ == '__main__':

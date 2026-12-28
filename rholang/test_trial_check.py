@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from . import activation_race as race, activation_replay, evidence, trial_collection
+from . import activation_race as race, activation_replay, evidence, gslt, trial_collection, trial_worker
 from .test_activation_race import RUN, URI
 from .test_trial_collection import ORIGINAL_COLLECTORS, TrialFixture
 
@@ -16,10 +16,10 @@ class CheckedFixture(TrialFixture):
             assert request['term'] == trial_collection.install(RUN, evidence.KEYS, checked=True)
             return dict(run=RUN, kind='Installed', uri=URI, version=1)
         (_, signal), _ = json.JSONDecoder().raw_decode(request['term'].split('entry!(', 1)[1])
-        before, slots = self.state, self.slots
-        review = before[2]
+        before, slots = self.review_snapshot(), self.slots
+        review = before[2] if before else []
         reply = super().reply(request, deploy)
-        if reply['kind'] == 'Hear' and len(review) == 3:
+        if reply['kind'] == 'Hear' and before:
             reply['details'] = ['Cleared', [before, slots]]
         if signal[0] == 'Trial' and request['role'] == 'runner':
             _, ticket, mode = signal
@@ -31,8 +31,10 @@ class CheckedFixture(TrialFixture):
                 check = ['Closed']
             elif review[0] != ticket:
                 check = ['Other', review[0]]
-            else:
+            elif mode in slots:
                 check = ['Duplicate', review[0], slots[mode][0]]
+            else:
+                check = ['Unsupported', review[0]]
             reply['details'] = [ticket, mode, deploy, check, result]
         return reply
 
@@ -53,6 +55,48 @@ def replace_details(trace, batch, queue, details):
 
 
 class TrialCheckTests(unittest.TestCase):
+    def test_three_mode_names_cannot_make_a_corrupt_book_ready(self):
+        f = CheckedFixture()
+        f.run('TrialCheck')
+        observed = receipt(f.trace, 44)
+        read, (snapshot, _) = observed['details']
+        for slot in (None, ['writer', ['garbage']], ['writer', [['Witness'], ['Quiet']]]):
+            broken = deepcopy(observed)
+            broken['details'][1][1]['Replace'] = slot
+            self.assertEqual(trial_collection.resume(broken, read, RUN), ['Unverified', snapshot[2][0]])
+
+    def test_book_survives_comparison_and_authorization_then_resets_on_stale(self):
+        f = CheckedFixture()
+        f.run('TrialCheck')
+        snapshot, slots = receipt(f.trace, 44)['details'][1]
+        ticket = snapshot[2][0]
+
+        def send(role, signal, deploy):
+            return f.reply(dict(role=role, term=gslt.Call(signal).term(RUN, URI)), deploy)
+
+        for batch in (45, 46):
+            f.state, f.slots = receipt(f.trace, batch)['state'], deepcopy(slots)
+            read = send('runner', ['Trials'], 'read')
+            self.assertEqual(read['details'][1], [snapshot, slots])
+            self.assertEqual(trial_worker.next_trial(read, 'read', RUN), ['Ready', ticket])
+            self.assertEqual(send('helper', ['Trials'], 'wrong')['kind'], 'Ignored')
+            late = send('runner', ['Trial', ticket, 'Keep'], 'late')
+            self.assertEqual(late['details'][3], ['Duplicate', ticket, slots['Keep'][0]])
+            self.assertEqual(send('agent', ['Event', 'count'], 'turn')['details'],
+                             ['Cleared', [snapshot, slots]])
+            self.assertEqual(send('runner', ['Trials'], 'closed')['details'][1], [])
+
+        f.state, f.slots = receipt(f.trace, 46)['state'], deepcopy(slots)
+        approval = f.state[2][4][0]
+        self.assertEqual(send('runner', ['Activate', approval, evidence.BUILD, []], 'reset')['kind'], 'Stale')
+        read = send('runner', ['Trials'], 'after')
+        self.assertEqual(read['details'][1], [snapshot, {}])
+        self.assertEqual(trial_worker.next_trial(read, 'after', RUN), ['Trial', ticket, 'Keep'])
+        report = ['Report', snapshot, receipt(f.trace, 45)['state'][2][3]]
+        self.assertEqual(send('runner', report, 'early')['kind'], 'Ignored')
+        self.assertEqual(send('runner', ['Trial', ticket, 'Keep'], 'first')['kind'], 'Stored')
+        self.assertEqual(read['details'][1][1], {})
+
     def test_distinct_installation_preserves_roles_and_report_gate(self):
         old = trial_collection.install(RUN, evidence.KEYS)
         new = trial_collection.install(RUN, evidence.KEYS, checked=True)

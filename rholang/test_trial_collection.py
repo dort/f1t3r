@@ -25,6 +25,13 @@ class TrialFixture:
         self.journal = []
         self.batch = 0
 
+    def review_snapshot(self):
+        # Compared and Authorized change the cell but leave the original
+        # Reviewed snapshot in the book until cancellation or reset.
+        facts, active, progress = self.state
+        review = progress[1] if progress[:1] == ['Compared'] else progress
+        return [facts, active, review] if len(review) == 3 else []
+
     def reply(self, request, deploy):
         if self.batch == 1:
             assert request['term'] == trial_collection.install(RUN, evidence.KEYS)
@@ -32,18 +39,20 @@ class TrialFixture:
 
         (run, signal), _ = json.JSONDecoder().raw_decode(request['term'].split('entry!(', 1)[1])
         assert run == RUN and request['term'] == gslt.Call(signal).term(RUN, URI)
-        facts, _, review = self.state
+        snapshot = self.review_snapshot()
         receipt = dict(run=RUN, kind='Ignored', effect=['Quiet'], details=[])
+        if signal[0] in ('Trial', 'Trials') and request['role'] != 'runner':
+            return receipt
         if signal == ['Trials']:
-            record = [self.state, self.slots] if len(review) == 3 else []
+            record = deepcopy([snapshot, self.slots]) if snapshot else []
             return dict(receipt, kind='Trials', details=[deploy, record])
         if signal[0] == 'Trial':
             _, ticket, mode = signal
-            if request['role'] != 'runner' or not review or ticket != review[0] or mode in self.slots:
+            if not snapshot or ticket != snapshot[2][0] or mode in self.slots or mode not in learn.MODES:
                 return receipt
-            goal = review[1]
+            facts, active, (_, goal, delta) = snapshot
             effect = ['Quiet'] if mode == 'Replace' else ['RunTool', facts[2][1], goal]
-            result = [['Ids', ['B', 'A'] if goal == 'Open' else ['A']], effect]
+            result = [learn.query(facts, learn.program(active) + delta, goal), effect]
             self.slots[mode] = [deploy, result]
             return dict(receipt, kind='Complete' if len(self.slots) == 3 else 'Stored',
                         details=[ticket, mode, deploy, result])
@@ -52,7 +61,7 @@ class TrialFixture:
 
         response = Fixture.execute(self.state, request, deploy)
         self.state = response['state']
-        if response['kind'] in ('Hear', 'Kept', 'Adopted'):
+        if response['kind'] in ('Reviewed', 'Stale', 'Hear', 'Kept', 'Adopted', 'Retired'):
             self.slots = {}
         return response
 
