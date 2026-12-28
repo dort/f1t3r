@@ -27,16 +27,20 @@ def _route(run, signal, call):
 '''
 
 
-def install(run, keys, scenario, *, retain=False, strategy=None):
+def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False):
     require(scenario in SCENARIOS and ORDER == list("abcdefgh"), "unexpected row layout")
     if strategy is not None:
         require(strategy in STRATEGIES and scenario == "RowCells" and not retain, "unexpected strategy copy")
+    if split_c:
+        require(scenario == "RowCells" and not retain and strategy is None, "unexpected admission copy")
     shared = scenario == "RowShared"
     slots = ["slotAll"] if shared else ["slot" + k.upper() for k in ORDER]
     parts = ["part" + str(i) for i in range(len(slots))]
     pairs = list(zip(slots, parts, strict=True))
     routes = []
     for index, (key, row) in enumerate(ordered_rows.TABLE.items()):
+        if split_c and key == "c":
+            continue  # Only FinishRow may evaluate c on this copy.
         slot = slots[0 if shared else index]
         routes.append(f'["runner", "{key}"] => checkOne!(ref, {json.dumps(row)}, identity, *{slot}, *out)')
 
@@ -60,7 +64,15 @@ def install(run, keys, scenario, *, retain=False, strategy=None):
         body += Path(__file__).with_name("retired_rows.rho").read_text()
     if strategy is not None:
         body += Path(__file__).with_name("row_strategy.rho").read_text().replace("ROW_STRATEGY", strategy)
+    reader = "SlotSnapshot" if split_c else "RowSnapshot"
+    core = "[ticket, scope, program, book, seal]"
+    reply = f'out!("RowSnapshot", [identity, {core}])'
+    if split_c:
+        body += Path(__file__).with_name("slot_admission.rho").read_text().replace(
+            "WAITING_ROW", json.dumps(ordered_rows.TABLE["c"]))
+        reply = f'slotView!(identity, {core}, {parts[ORDER.index("c")]}, *out)'
     for token, value in {
+        "SNAPSHOT_KIND": reader, "SNAPSHOT_REPLY": reply,
         "RETIRE_ROWS": 'rememberRows!(identity, progress, parts, *out)' if retain else 'out!("Retired", [], [ticket])',
         "ROW_SCOPE": json.dumps(scope(run)), "ROW_ORDER": json.dumps(ORDER),
         "ROW_ROUTES": "\n      ".join(routes), "BOOK_PARTS": "[" + ", ".join(parts) + "]",
@@ -77,11 +89,17 @@ def install(run, keys, scenario, *, retain=False, strategy=None):
         names += ", previous, rememberRows, readRetired"
     if strategy is not None:
         names += ", rowPlan"
+    if split_c:
+        names += ", admitOne, finishOne, slotView"
     source = gslt.kernel(run, keys, names, body, runner=True)
     start, route = "  cell!([", f'            ["{run}", signal] =>'
     require(source.count(start) == source.count(route) == 1, "unexpected kernel entry")
     readers = _route(run, '["CheckRow", ref, key]', "requestRow!(actor, ref, key, *actual.toString(), *updated)")
-    readers += _route(run, '["RowSnapshot"]', "snapshot!(actor, *actual.toString(), *updated)")
+    readers += _route(run, f'["{reader}"]', "snapshot!(actor, *actual.toString(), *updated)")
+    if split_c:
+        readers += _route(run, '["AdmitRow", ref, key]', "admitOne!(actor, ref, key, *actual.toString(), *updated)")
+        readers += _route(run, '["FinishRow", ref, key, claim]',
+                          "finishOne!(actor, ref, key, claim, *actual.toString(), *updated)")
     init = "".join(f"  {s}!([], {{}}) |\n" for s in slots)
     if retain:
         init += "  previous!([]) |\n"

@@ -36,11 +36,11 @@
             new result in {
               gather!(ROW_ORDER, BOOK_PARTS, {}, *result) |
               for (@book <- result) {
-                out!("RowSnapshot", [identity, [ticket, scope, program, book, seal]])
+                SNAPSHOT_REPLY
               }
             }
           }
-          _ => out!("RowSnapshot", [identity, []])
+          _ => out!("SNAPSHOT_KIND", [identity, []])
         }
       }
     } else { out!("Ignored", []) }

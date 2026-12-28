@@ -81,7 +81,31 @@ def sealed_action(ticket, read, order, book, seal):
     raise ValueError("missing coverage seal")
 
 
-def resume(receipt, read, scope, evaluation=None, strategy=None):
+def slot_evidence(ticket, read, order, book, seal, claim):
+    """Report the state of c and the prefix without assuming a submission journal."""
+    step = sealed_action(ticket, read, order, book, seal)
+    match claim:
+        case ["Free"] if "c" not in book:
+            slot = ["Free"]
+        case ["Claim", str() as admission] if admission:
+            used = {ticket, read, *(entry[0] for entry in book.values())}
+            if admission in used or (seal and admission == seal[-1]):
+                raise ValueError("reused admission")
+            slot = ["Completed", admission, book["c"][0]] if "c" in book else ["Admitted", admission]
+        case _:
+            raise ValueError("missing or contradictory admission")
+    # A gap or a decisive prefix describes this read only. Either command
+    # from the ordinary reader might already have been submitted.
+    if step[0] == "CheckRow":
+        step = ["Gap", step[2]]
+    elif step[0] == "SealRows":
+        step = ["Ready"]
+    return dict(slot=slot, prefix=step, commands=[])
+
+
+def resume(receipt, read, scope, evaluation=None, strategy=None, slot=False):
+    if slot and (strategy is not None or receipt.get("kind") != "SlotSnapshot"):
+        raise ValueError("expected slot read")
     if strategy is not None and (strategy not in ("FirstGap", "BothWaiting") or receipt.get("kind") != "RowPlan"):
         raise ValueError("expected strategy read")
     match receipt:
@@ -92,6 +116,8 @@ def resume(receipt, read, scope, evaluation=None, strategy=None):
         case {"kind": "RowSnapshot", "details": [writer, core]} if evaluation:
             claims = None
         case {"kind": "RowPlan", "details": [writer, mode, core, keys]} if evaluation and strategy and mode == strategy:
+            claims = None
+        case {"kind": "SlotSnapshot", "details": [writer, core, claim]} if evaluation and slot:
             claims = None
         case _:
             raise ValueError("no evaluation")
@@ -104,9 +130,11 @@ def resume(receipt, read, scope, evaluation=None, strategy=None):
             or receipt != dict(run=scope[0], kind=receipt["kind"], effect=["Quiet"], details=receipt["details"])
             or not book.keys() <= set(scope[-1])):
         raise ValueError("wrong evaluation or observation")
-    if receipt["kind"] in ("RowSnapshot", "RowPlan"):
+    if receipt["kind"] in ("RowSnapshot", "RowPlan", "SlotSnapshot"):
         if ticket != evaluation or scope[-2] != "FirstMismatch.v1":
             raise ValueError("wrong evaluation or teaching policy")
+        if slot:
+            return slot_evidence(ticket, read, scope[-1], book, action, claim)
         step = sealed_action(ticket, read, scope[-1], book, action)
         if strategy is None:
             return step

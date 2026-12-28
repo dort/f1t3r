@@ -1,0 +1,48 @@
+  // Only c has two submissions. Its private map holds the admission
+  // even after the "c" entry is filled. Gather reads only row keys.
+  contract admitOne(@actor, @ref, @key, @identity, out) = {
+    if (actor == "runner" and key == "c") {
+      for (@job, @part <- slotC) {
+        match job {
+          [ticket, _] => {
+            if (ref == ticket and part == {}) {
+              slotC!(job, {"claim": identity}) |
+              out!("Admitted", [ticket, "c", identity])
+            } else { slotC!(job, part) | out!("Ignored", []) }
+          }
+          _ => { slotC!(job, part) | out!("Ignored", []) }
+        }
+      }
+    } else { out!("Ignored", []) }
+  } |
+  // A stalled private evaluation leaves the admission readable.
+  // Recheck the whole slot after taking it, including the absence
+  // of an earlier result. A seal or retirement removes the job.
+  contract finishOne(@actor, @ref, @key, @claim, @identity, out) = {
+    if (actor == "runner" and key == "c") {
+      for (@job, @part <<- slotC) {
+        match job {
+          [ticket, program] => {
+            if (ref == ticket and part == {"claim": claim}) {
+              new result in {
+                evaluateRow!(program, WAITING_ROW, identity, *result) |
+                for (@checked, @entry <- result; @current, @book <- slotC) {
+                  if (current == job and book == part and checked == "c") {
+                    slotC!(current, book.set(checked, entry)) |
+                    out!("Checked", [ticket, checked, claim, entry])
+                  } else { slotC!(current, book) | out!("Ignored", []) }
+                }
+              }
+            } else { out!("Ignored", []) }
+          }
+          _ => out!("Ignored", [])
+        }
+      }
+    } else { out!("Ignored", []) }
+  } |
+  // Use the c part of the same joined peek as the book and seal.
+  contract slotView(@identity, @core, @part, out) = {
+    if (part.contains("claim")) {
+      out!("SlotSnapshot", [identity, core, ["Claim", part.get("claim")]])
+    } else { out!("SlotSnapshot", [identity, core, ["Free"]]) }
+  } |
