@@ -1,0 +1,144 @@
+"""What a runner can recover when a seal reply arrives after the next read or retirement."""
+from copy import deepcopy
+from itertools import permutations
+from unittest import TestCase
+
+from . import activation_race, evidence, gslt, row_cells, seal_recovery
+from .deploy import digest
+from .test_activation_race import FINAL, RUN, URI
+from .test_row_cells import RowFixture, command
+from .test_trial_check import receipt, row
+
+
+def observed(state, deploy, signal=None):
+    signal = signal or ["RowSnapshot"]
+    _, reply = command(state, signal, deploy)
+    record = dict(deploy=deploy, state=FINAL, block="block-" + deploy, signer=evidence.KEYS["runner"],
+                  term_sha256=digest(gslt.Call(signal).term(RUN, URI)), receipts=[reply])
+    return dict(deploy=deploy, views={node: deepcopy(record) for node in activation_race.READERS})
+
+
+class SealRecoveryTests(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.traces = []
+        for layout in row_cells.SCENARIOS:
+            host = RowFixture(layout)
+            host.run(layout)
+            cls.traces.append(host.trace)
+
+    def setUp(self):
+        self.before, self.sealed, self.fresh, self.retire = [row(self.traces[0], n) for n in range(19, 23)]
+        self.prior = receipt(self.traces[0], 19)["details"][1]
+        self.done = receipt(self.traces[0], 21)["details"][1]
+        self.writer = self.sealed["deploy"]
+        self.seal = ["SealRows", self.prior[0]]
+        self.attempts = {self.writer: self.seal}
+        self.reads = [self.before["deploy"], self.fresh["deploy"]]
+        self.empty = observed([], "empty")
+
+    def audit(self, *observations, retired=False):
+        retirement = (self.retire["deploy"], "empty") if retired else None
+        return seal_recovery.recover(RUN, URI, evidence.KEYS, self.prior, self.attempts,
+                                     self.reads, observations, retirement=retirement)
+
+    def test_two_layouts_keep_the_witness_without_inferring_a_verdict_or_retry(self):
+        for trace in self.traces:
+            before, sealed, fresh, retire = [row(trace, n) for n in range(19, 23)]
+            witness = [row(trace, 15)["deploy"], ["Witness", "d", "Waiting", "Later", "Yes", "No"]]
+            teach = ["Teach", self.prior[0], self.writer, *witness]
+            for current, state, winner, action in (
+                (fresh, self.done, self.writer, teach),
+                (observed(self.prior, fresh["deploy"]), self.prior, None, None),
+            ):
+                # The journal knows which read is the later one.
+                self.reads = [before["deploy"], current["deploy"]]
+                expected = dict(witness=witness, seal=winner, live=action, verdicts={self.writer: None})
+                self.assertEqual(self.audit(current, before), expected)
+                second = observed(state, "second")
+                self.reads.append("second")
+                for replies in permutations([before, current, second]):
+                    self.assertEqual(self.audit(*replies), expected)
+                _, retired = command(state, ["RetireTest", self.prior[0]], retire["deploy"], "owner")
+                self.assertEqual(retired, receipt(trace, 22))
+                history = [self.empty, retire, current, before, second]
+                closed = dict(expected, live=None)
+                self.assertEqual(self.audit(*history, retired=True), closed)
+                # Even after an unsealed read, the seal could have settled
+                # before retirement. The late verdict cannot revive the job.
+                delayed = dict(closed, seal=self.writer, verdicts={self.writer: "Sealed"})
+                self.assertEqual(self.audit(*history, sealed, retired=True), delayed)
+                late = observed([], self.writer, self.seal)
+                if winner:
+                    with self.assertRaises(ValueError):
+                        self.audit(*history, late, retired=True)
+                else:
+                    self.assertEqual(self.audit(*history, late, retired=True),
+                                     dict(closed, verdicts={self.writer: "Ignored"}))
+
+    def test_seal_between_reads_and_each_copy_has_its_own_verdict(self):
+        self.reads.append("second")
+        first = observed(self.prior, self.reads[1])
+        self.attempts["copy"] = self.seal
+        for winner, other in permutations(self.attempts):
+            after, _ = command(self.prior, self.seal, winner)
+            history = [observed(after, "second"), first, self.before]
+            accepted = observed(self.prior, winner, self.seal)
+            ignored = observed(after, other, self.seal)
+            for include, verdicts in (([], (None, None)), ([accepted], ("Sealed", None)),
+                                      ([ignored], (None, "Ignored")), ([ignored, accepted], ("Sealed", "Ignored"))):
+                report = self.audit(*history, *include)
+                self.assertEqual(report["live"][2], winner)
+                self.assertEqual(report["verdicts"], {winner: verdicts[0], other: verdicts[1]})
+            with self.assertRaises(ValueError):
+                self.audit(*history, observed(self.prior, other, self.seal))
+            with self.assertRaises(ValueError):
+                self.audit(*history, observed(after, winner, self.seal))
+            with self.assertRaises(ValueError):
+                self.audit(self.before, self.fresh, observed(self.prior, "second"))
+
+    def test_different_or_missing_evidence_fails_even_with_unanimous_readers(self):
+        for batch in ((self.fresh,), (self.before,), (self.fresh, self.before, self.fresh),
+                      (self.before, self.fresh, self.retire), (self.before, self.fresh, self.empty),
+                      (self.before, self.fresh, observed([], self.writer, self.seal))):
+            with self.assertRaises(ValueError):
+                self.audit(*batch)
+        with self.assertRaises(ValueError):
+            self.audit(self.before, self.fresh, self.retire, retired=True)
+        with self.assertRaises(ValueError):
+            self.audit(self.before, self.fresh, self.retire, observed(self.done, "empty"), retired=True)
+        for index, field, value in (
+            (1, "signer", evidence.KEYS["helper"]), (2, "signer", evidence.KEYS["runner"]),
+            (1, "block", self.before["views"]["observer"]["block"]), (0, "term_sha256", "other"),
+            (3, "state", "DEPLOY_STATE_PENDING"), (4, "term_sha256", "other"),
+        ):
+            history = deepcopy([self.before, self.fresh, self.retire, self.empty, self.sealed])
+            for record in history[index]["views"].values():
+                record[field] = value
+            with self.assertRaises(ValueError):
+                self.audit(*history, retired=True)
+        for path, value in (((0,), "other"), ((1, 4), "FirstMismatch"), ((2,), self.prior[2][:1]),
+                            ((3, "d", 0), "other"), ((3, "d", 1, 5), "Yes"), ((4, 2), "other")):
+            altered = deepcopy(self.done)
+            part = altered
+            for key in path[:-1]:
+                part = part[key]
+            part[path[-1]] = value
+            with self.assertRaises(ValueError):
+                self.audit(self.before, observed(altered, self.fresh["deploy"]))
+        for attempts in ({}, {self.writer: ["SealRows", "other"]}, {self.reads[1]: self.seal},
+                         {self.prior[3]["d"][0]: self.seal}):
+            self.attempts = attempts
+            with self.assertRaises(ValueError):
+                self.audit(self.before, self.fresh)
+
+    def test_a_sealed_pass_has_no_witness(self):
+        trace = self.traces[0]
+        self.prior = receipt(trace, 28)["details"][1]
+        before, sealed, fresh = [row(trace, n) for n in (28, 29, 30)]
+        self.attempts = {sealed["deploy"]: ["SealRows", self.prior[0]]}
+        self.reads = [before["deploy"], fresh["deploy"]]
+        report = self.audit(fresh, before)
+        self.assertIsNone(report["witness"])
+        self.assertEqual(report["live"], ["Covered", self.prior[0], sealed["deploy"]])
+        self.assertEqual(report["verdicts"], {sealed["deploy"]: None})
