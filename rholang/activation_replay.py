@@ -106,6 +106,28 @@ def _check_trial_batch(prefix, requests, results, queues, run, uri, *, checked):
     require(sum(item.get("receipt_kind") == "Complete" for item in queues) <= 1, "duplicate completion")
 
 
+def _check_row_batch(prefix, requests, results, queues, run, uri):
+    """Only distinct, previously untested keys are paired in the two row scenarios."""
+    from . import ordered_rows
+
+    for record in reversed(prefix):
+        reply, = record["raw"]["views"]["observer"]["receipts"]
+        if reply["kind"] == "Begun":
+            ticket, _, program, _ = reply["state"][2]
+            break
+    else:
+        raise ValueError("no preceding Open evaluation")
+    terms = {gslt.Call(["CheckRow", ticket, k]).term(run, uri): k for k in ordered_rows.TABLE}
+    for request, raw, item in zip(requests, results, queues, strict=True):
+        key = terms.pop(request["term"], None)
+        require(key and request["role"] == "runner", "unexpected row request")
+        if "receipt_kind" in item:
+            receipt, = raw["views"]["observer"]["receipts"]
+            entry = [raw["deploy"], ordered_rows.verdict(program, key)]
+            check_receipt(receipt, dict(run=run, kind="Checked", effect=["Quiet"], details=[ticket, key, entry]))
+            item.update(ticket=ticket, key=key, writer=raw["deploy"])
+
+
 def _last_batch(requests, results, keys, run, prefix):
     """Check individual observations only. No joint outcome or successor is inferred."""
     earlier_blocks = {row["raw"]["views"]["observer"]["block"] for row in prefix}
@@ -192,6 +214,8 @@ def _replay(directory, *, stopped):
             if outcome["scenario"] in activation_race.TRIAL_SCENARIOS and len(batch) > 1:
                 _check_trial_batch(prefix, batch, results, queues, run, installation["uri"],
                                    checked=outcome["scenario"] == "TrialCheck")
+            elif outcome["scenario"] in activation_race.ROW_SCENARIOS and len(batch) > 1:
+                _check_row_batch(prefix, batch, results, queues, run, installation["uri"])
             else:
                 require(all(q.get("receipt_kind") not in ("Stored", "Complete") for q in queues),
                         "unexpected trial receipt")
@@ -235,7 +259,9 @@ if __name__ == "__main__":
         checked = verify(args.directory)
     except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
         parser.error(f"cannot verify run ({error})")
-    if checked["scenario"] == "PendingCall":
+    if checked["scenario"] in activation_race.ROW_SCENARIOS:
+        print(f"{checked['observations']} deploys checked, lessons c and d and a complete Open pass")
+    elif checked["scenario"] == "PendingCall":
         print(f"{checked['observations']} deploys checked, question {checked['question']} completed once "
               f"through queue {checked['queue']}, repair awaiting the owner")
     elif checked["scenario"] in activation_race.USE_SCENARIOS:

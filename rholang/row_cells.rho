@@ -1,0 +1,105 @@
+  // Both layouts use the same private evaluator. A runner names one
+  // installed key. Only its assigned slot is read or written here.
+  contract checkOne(@ref, @row, @identity, slot, out) = {
+    for (@job, @part <<- slot) {
+      match job {
+        [ticket, program] => {
+          if (ref == ticket and not part.contains(row.nth(0))) {
+            new result in {
+              evaluateRow!(program, row, identity, *result) |
+              for (@key, @entry <- result; @current, @book <- slot) {
+                if (current == job and not book.contains(key)) {
+                  slot!(current, book.set(key, entry)) |
+                  out!("Checked", [ticket, key, entry])
+                } else { slot!(current, book) | out!("Ignored", []) }
+              }
+            }
+          } else { out!("Ignored", []) }
+        }
+        _ => out!("Ignored", [])
+      }
+    }
+  } |
+  contract requestRow(@actor, @ref, @key, @identity, out) = {
+    match [actor, key] {
+      ROW_ROUTES
+      _ => out!("Ignored", [])
+    }
+  } |
+  // One atomic peek keeps a read from straddling retirement. Empty
+  // slots are present too, so a gap never makes the read wait for work.
+  contract snapshot(@actor, @identity, out) = {
+    if (actor == "runner") {
+      for (_, _, @progress <<- cell & PEEK_PARTS) {
+        match progress {
+          [ticket, scope, program, seal] => {
+            new result in {
+              gather!(ROW_ORDER, BOOK_PARTS, {}, *result) |
+              for (@book <- result) {
+                out!("RowSnapshot", [identity, [ticket, scope, program, book, seal]])
+              }
+            }
+          }
+          _ => out!("RowSnapshot", [identity, []])
+        }
+      }
+    } else { out!("Ignored", []) }
+  } |
+  // Only Begin, retirement and a separate prefix decision need the
+  // whole evaluation. Take slots in fixed order after taking the cell.
+  contract govern(@actor, @signal, @identity, @facts, @active, @progress, out) = {
+    for (TAKE_PARTS) {
+      new changed, access in {
+        decideRows!(actor, signal, identity, progress, BOOK_PARTS, *changed) |
+        for (@kind, @next, @details <- changed) {
+          match next {
+            [ticket, _, program, []] => access!([ticket, program])
+            _ => access!([])
+          } |
+          for (@job <- access) {
+            if (next == []) { CLEAR_PARTS }
+            else { SAVE_PARTS } |
+            out!(kind, facts, active, next, ["Quiet"], details)
+          }
+        }
+      }
+    }
+  } |
+  contract decideRows(@actor, @signal, @identity, @progress, @parts, out) = {
+    match [actor, signal, progress] {
+      ["agent", ["Begin", "genesis", "Open", [clause ...tail]], []] => {
+        new syntax in {
+          if (tail.length() < 2) { openDraft!(signal.nth(3), *syntax) }
+          else { syntax!(false) } |
+          for (@ok <- syntax) {
+            if (ok) { out!("Begun", [identity, ROW_SCOPE, signal.nth(3), []], []) }
+            else { out!("Ignored", progress, []) }
+          }
+        }
+      }
+      ["runner", ["SealRows", ref], [ticket, scope, program, []]] => {
+        if (ref == ticket) {
+          new merged, verdict in {
+            gather!(ROW_ORDER, parts, {}, *merged) |
+            for (@book <- merged) {
+              lesson!(ROW_ORDER, book, identity, *verdict) |
+              for (@action <- verdict) {
+                match action {
+                  ["Resume", key] => out!("Gap", progress, [ticket, key])
+                  ["Teach", key, writer] => {
+                    out!("Sealed", [ticket, scope, program, action], [ticket, action, book.get(key)])
+                  }
+                  ["Covered", writer] => out!("Sealed", [ticket, scope, program, action], [ticket, action, []])
+                }
+              }
+            }
+          }
+        } else { out!("Ignored", progress, []) }
+      }
+      ["owner", ["RetireTest", ref], [ticket, _, _, _]] => {
+        if (ref == ticket) { out!("Retired", [], [ticket]) }
+        else { out!("Ignored", progress, []) }
+      }
+      _ => out!("Ignored", progress, [])
+    }
+  } |

@@ -1,0 +1,110 @@
+"""Compare settlements of independent Open rows with one writable book and eight."""
+import json
+from pathlib import Path
+
+from . import gslt, learn, ordered_rows
+from .deferred_batch import contract
+from .probe import require
+
+SCENARIOS = ("RowShared", "RowCells")
+ORDER = list(ordered_rows.TABLE)
+
+
+def scope(run):
+    return [*ordered_rows.scope(run)[:4], "FirstMismatch.v1", list(ORDER)]
+
+
+def _route(run, signal, call):
+    return f'''            ["{run}", {signal}] => {{
+              for (@actor <- role) {{
+                {call} |
+                for (@kind, @details <- updated) {{
+                  reply!({{"run": "{run}", "kind": kind, "effect": ["Quiet"], "details": details}})
+                }}
+              }}
+            }}
+'''
+
+
+def install(run, keys, scenario):
+    require(scenario in SCENARIOS and ORDER == list("abcdefgh"), "unexpected row layout")
+    shared = scenario == "RowShared"
+    slots = ["slotAll"] if shared else ["slot" + k.upper() for k in ORDER]
+    parts = ["part" + str(i) for i in range(len(slots))]
+    pairs = list(zip(slots, parts, strict=True))
+    routes = []
+    for index, (key, row) in enumerate(ordered_rows.TABLE.items()):
+        slot = slots[0 if shared else index]
+        routes.append(f'["runner", "{key}"] => checkOne!(ref, {json.dumps(row)}, identity, *{slot}, *out)')
+
+    body = contract("learn.rho", "derive") + contract("learn.rho", "checkRows")
+    body += "".join(contract("ordered_rows.rho", name) for name in ("openDraft", "evaluateRow", "lesson"))
+    if shared:
+        body += '  contract gather(@keys, @parts, @book, out) = { out!(parts.nth(0)) } |\n'
+    else:
+        body += '''  contract gather(@keys, @parts, @book, out) = {
+    match [keys, parts] {
+      [[], []] => out!(book)
+      [[key ...tail], [part ...rest]] => {
+        if (part.contains(key)) { gather!(tail, rest, book.set(key, part.get(key)), *out) }
+        else { gather!(tail, rest, book, *out) }
+      }
+    }
+  } |
+'''
+    body += Path(__file__).with_suffix(".rho").read_text()
+    for token, value in {
+        "ROW_SCOPE": json.dumps(scope(run)), "ROW_ORDER": json.dumps(ORDER),
+        "ROW_ROUTES": "\n      ".join(routes), "BOOK_PARTS": "[" + ", ".join(parts) + "]",
+        "PEEK_PARTS": " & ".join(f"_, @{p} <<- {s}" for s, p in pairs),
+        "TAKE_PARTS": "; ".join(f"_, @{p} <- {s}" for s, p in pairs),
+        "CLEAR_PARTS": " | ".join(f"{s}!([], {{}})" for s in slots),
+        "SAVE_PARTS": " | ".join(f"{s}!(job, {p})" for s, p in pairs),
+    }.items():
+        require(token in body, "missing row template field")
+        body = body.replace(token, value)
+    names = ("derive, checkRows, openDraft, evaluateRow, lesson, checkOne, requestRow, snapshot, "
+             "gather, decideRows, " + ", ".join(slots))
+    source = gslt.kernel(run, keys, names, body, runner=True)
+    start, route = "  cell!([", f'            ["{run}", signal] =>'
+    require(source.count(start) == source.count(route) == 1, "unexpected kernel entry")
+    readers = _route(run, '["CheckRow", ref, key]', "requestRow!(actor, ref, key, *actual.toString(), *updated)")
+    readers += _route(run, '["RowSnapshot"]', "snapshot!(actor, *actual.toString(), *updated)")
+    init = "".join(f"  {s}!([], {{}}) |\n" for s in slots)
+    return source.replace(start, init + start).replace(route, readers + route)
+
+
+def transition(state, role, signal, deploy, *, run):
+    """Logical view for both layouts. A row writer and a seal writer are distinct."""
+    kind, after, details = "Ignored", state, []
+    match role, signal, state:
+        case "agent", ["Begin", "genesis", "Open", program], [] if learn.legal(program, "Open"):
+            kind, after = "Begun", [deploy, scope(run), program, {}, []]
+        case "runner", ["CheckRow", ref, str() as key], [ticket, binding, program, book, []]:
+            if ref == ticket and key in ORDER and key not in book:
+                entry = [deploy, ordered_rows.verdict(program, key)]
+                kind, details = "Checked", [ticket, key, entry]
+                after = [ticket, binding, program, {**book, key: entry}, []]
+        case "runner", ["RowSnapshot"], _:
+            kind, details = "RowSnapshot", [deploy, state]
+        case "runner", ["SealRows", ref], [ticket, binding, program, book, []] if ref == ticket:
+            action = ordered_rows.lesson(book, deploy)
+            if action[0] == "Resume":
+                kind, details = "Gap", [ticket, action[1]]
+            else:
+                after = [ticket, binding, program, book, action]
+                kind, details = "Sealed", [ticket, action, book[action[1]] if action[0] == "Teach" else []]
+        case "owner", ["RetireTest", ref], [ticket, _, _, _, _] if ref == ticket:
+            kind, after, details = "Retired", [], [ticket]
+    reply = dict(run=run, kind=kind, effect=["Quiet"], details=details)
+    if signal != ["RowSnapshot"] and not (len(signal) == 3 and signal[0] == "CheckRow"):
+        reply["state"] = [gslt.initial(), [], [*after[:3], after[4]] if after else []]
+    return after, reply
+
+
+if __name__ == "__main__":
+    from argparse import ArgumentParser
+    from .evidence import KEYS
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("scenario", choices=SCENARIOS)
+    print(install("0" * 32, KEYS, parser.parse_args().scenario), end="")

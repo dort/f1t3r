@@ -43,12 +43,52 @@ def validate_groups(claims, book, order, ticket, read):
         used.update(writers)
 
 
+def sealed_action(ticket, read, order, book, seal):
+    """One writer per key. A separate seal commits the lesson after the prefix is ready."""
+    writers = {ticket, read}
+    for key, entry in book.items():
+        match entry:
+            case [str() as writer, result] if writer and writer not in writers:
+                writers.add(writer)
+            case _:
+                raise ValueError("missing or reused row writer")
+        match result:
+            case ["Agreed"]:
+                pass
+            case ["Witness", row, _, _, _, _] if row == key:
+                pass
+            case _:
+                raise ValueError("wrong row result")
+
+    for key in order:
+        if key not in book:
+            if seal != []:
+                raise ValueError("seal before prefix")
+            return ["CheckRow", ticket, key]
+        source, result = book[key]
+        if result != ["Agreed"]:
+            if seal == []:
+                return ["SealRows", ticket]
+            match seal:
+                case ["Teach", selected, str() as writer] if selected == key and writer and writer not in writers:
+                    return ["Teach", ticket, writer, source, result]
+            raise ValueError("wrong seal or witness")
+    if seal == []:
+        return ["SealRows", ticket]
+    match seal:
+        case ["Covered", str() as writer] if writer and writer not in writers:
+            return ["Covered", ticket, writer]
+    raise ValueError("missing coverage seal")
+
+
 def resume(receipt, read, scope, evaluation=None):
     match receipt:
         case {"kind": "RowBook", "details": [writer, core]} if evaluation is None:
             claims = None
         case {"kind": "RowAdmissions", "details": [writer, [core, dict() as claims]]} if evaluation:
             pass
+        case {"kind": "RowSnapshot", "details": [writer, core]} if evaluation:
+            claims = None
         case _:
             raise ValueError("no evaluation")
     match core:
@@ -60,6 +100,10 @@ def resume(receipt, read, scope, evaluation=None):
             or receipt != dict(run=scope[0], kind=receipt["kind"], effect=["Quiet"], details=receipt["details"])
             or not book.keys() <= set(scope[-1])):
         raise ValueError("wrong evaluation or observation")
+    if receipt["kind"] == "RowSnapshot":
+        if ticket != evaluation or scope[-2] != "FirstMismatch.v1":
+            raise ValueError("wrong evaluation or teaching policy")
+        return sealed_action(ticket, read, scope[-1], book, action)
     if claims is not None:
         if ticket != evaluation:
             raise ValueError("different evaluation")
