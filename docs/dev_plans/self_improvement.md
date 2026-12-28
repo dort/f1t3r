@@ -393,6 +393,15 @@ a stale runner erased the repair’s first page. Limiting each command
 to 16 history entries per page still left 207,962 bytes of archive
 writes for 318 entries in the offline fixture.
 
+In [direct recovery](../../rholang/TURNS.md#reading-a-page-directly-from-past)
+one peek binds each page to the completing Note. A replacement
+that loses the prefix can start again with just that writer and
+the run. No index has to survive. Before the repair's Note, a
+pinned read can still finish the original question even when the
+next call awaits Continue. After that Note the same request gives
+Displaced. There is no saved position in the history walk. If the
+reader cannot afford the last page, retrying repeats that walk.
+
 ### Offline specification of the change protocol
 
 The [executable example](../../experiments/gslt/task_changes.py) and

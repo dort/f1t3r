@@ -778,6 +778,11 @@ decide which copy acts.**
    one and recovered the exact question. A late write could not
    erase progress on the repair. Each command built at most one
    page but still rewrote the remaining history and earlier pages.
+   In the [direct read experiment](../handoffs/claude_and_iterfly_mm2_direct_batch.md)
+   a replacement recovered the same questions from Past without
+   an index. After Step it could still read the draft until the
+   repair's Note displaced it. Reading all 318 entries in 20 pages
+   skipped 3,040 entries in repeated walks from the same pair.
    Dispatch stayed off. Actual delivery and outage checks with this
    proposed tool remain open.
 5. Add memory, the remaining tools and the idle loop. Exercise creation,
