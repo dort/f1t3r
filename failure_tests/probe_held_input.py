@@ -3,7 +3,8 @@
 Run with python3 -B -m failure_tests.probe_held_input from f1t3r. Only the
 selected loop fragments run. The channel, owner statement, tool, time and
 progress marks are synthetic. History and pacing files live in a temporary
-directory. A missing or duplicated message gives a nonzero exit.
+directory. A missing or duplicated message, or a slow wait despite
+pending input, gives a nonzero exit.
 """
 import argparse
 import ast
@@ -59,10 +60,12 @@ def trial(code, case, boundary, limit, delay):
         calls.append(target)
         return {"ok": case != "failed-nop", "result": "ok", "error": "failed"}
 
+    waited = False
+
     def wait(_):
+        nonlocal waited
+        waited = True
         assert read_state()["pending_event_append"] == [[event], True]
-        if boundary == "stop":
-            raise probe_task_mode.Stopped
 
     def ignore(*args):
         pass
@@ -87,10 +90,26 @@ def trial(code, case, boundary, limit, delay):
         user_task=False, post_task_mode=case == "autonomous", autonomous_steps=19 if case == "step20" else 0,
         new_burst=False, automatic_supersedes=0)
     exec(functions, scope)
+    # A repaired loop skips the slow wait entirely with pending input.
+    # Stop on the completion save itself so both revisions take this cut.
+    save = scope["save_loop_state"]
+
+    def stop_after_save():
+        save()
+        raise probe_task_mode.Stopped
+
+    def release():
+        scope["save_loop_state"] = stop_after_save
+
+    if boundary == "stop":
+        utils.release_attempt = release
     try:
         exec(batch, scope)
     except probe_task_mode.Stopped:
         assert boundary == "stop"
+        scope["save_loop_state"] = save
+    else:
+        assert boundary != "stop", "missed the completion save"
     assert len(notices) == 2 and notices[-1] == notices[0] + scope["SAVED_MESSAGE"]
     assert calls == names[1:] and "OUTCOME NOT OBSERVED" in scope["tool_progress"][0]["content"]
 
@@ -105,7 +124,7 @@ def trial(code, case, boundary, limit, delay):
     exec(intake, scope)
     history = json.loads(Path("experience.json").read_text())
     seen = [row["content"].removeprefix("Step now: ") for row in history if row["role"] == "user"]
-    return [e["content"] for e in pending[0]], user_task, seen
+    return [e["content"] for e in pending[0]], user_task, seen, waited
 
 
 def main():
@@ -130,10 +149,10 @@ def main():
             boundaries.append("stop")
         for boundary in boundaries:
             with TemporaryDirectory() as directory, chdir(directory):
-                pending, task, seen = trial(code, case, boundary, limit, delay)
+                pending, task, seen, waited = trial(code, case, boundary, limit, delay)
             expected = ["include-waiting"] + (["later"] if boundary == "later" else [])
-            ok = task and seen == expected
-            print("PASS" if ok else "FAIL", case, boundary, f"{pending=} {task=} {seen=}")
+            ok = task and seen == expected and not waited
+            print("PASS" if ok else "FAIL", case, boundary, f"{pending=} {task=} {seen=} {waited=}")
             failed += not ok
     return int(bool(failed))
 
