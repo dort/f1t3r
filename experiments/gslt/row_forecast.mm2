@@ -1,0 +1,15 @@
+; Run after first_witness.mm2. One verified pre-retirement book per
+; view, with the selection and retirement bound to that same ticket.
+; Each sample reports checks, groups and one-group completions for
+; FirstGap, then BothWaiting. No row before c is eligible.
+(Work c 1 1 1 2 1 1)
+(Work d 2 2 0 2 1 1)
+(Work e 3 3 0 3 2 0)
+(Work f 4 4 0 4 3 0)
+(Work g 5 5 0 5 4 0)
+(Work h 6 6 0 6 5 0)
+(Work Covered 6 6 0 6 5 0)
+
+(exec 11 (, (Sealed $v $t Teach $k $s) (Teach $v $k) (Result $v $k $w)) (, (Selected $v $t $k $s)))
+(exec 12 (, (Sealed $v $t Covered $s) (Covered $v Yes)) (, (Selected $v $t Covered $s)))
+(exec 13 (, (Retired $v $t $r) (Selected $v $t $k $s) (Work $k $a $b $c $d $e $f)) (, (Action $v Sample $t $k $s $r $a $b $c $d $e $f)))
