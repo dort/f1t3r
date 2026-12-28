@@ -138,8 +138,9 @@ def exercise(program, strategy, *, reverse=False, capacity=2, run="0" * 32):
         require(final["step"] == ["Covered", ticket, closer], "wrong coverage")
         outcome = "Covered"
     else:
-        _, outcome, status, due, want, _ = serial
-        require(final["step"] == ["Teach", ticket, closer, state[3][outcome][0], serial], "wrong lesson")
+        require(final["step"] == ["Teach", ticket, closer, state[3][serial[1]][0], serial], "wrong lesson")
+        # Only the example recovered from the sealed read enters the learner.
+        _, outcome, status, due, want, _ = final["step"][-1]
         learned = ["Learning", {outcome: [status, due, want]}]
         view = dict(kind="Observed", effect=["Quiet"], state=[gslt.initial(), [], learned],
                     details=["read", "Open", recover.SEED])
