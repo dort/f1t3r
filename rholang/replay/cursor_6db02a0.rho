@@ -1,0 +1,75 @@
+    new samples, option, testOne, lesson, saveCursor, request in {
+      contract samples(@keys, @seen, @rows, out) = {
+        match keys {
+          [] => out!(rows)
+          [key ...tail] => {
+            if (seen.contains(key)) {
+              match seen.get(key) {
+                [status, due, want] => {
+                  samples!(tail, seen, rows ++ [[key, status, due, want, want]], *out)
+                }
+              }
+            } else { samples!(tail, seen, rows, *out) }
+          }
+        }
+      } |
+
+      // The single tests precede conjunctions, then disjunctions.
+      // A pair keeps the unvisited left fields and the remaining rights
+      // for this left. Empty suffixes never run checkRows.
+      contract option(@goal, @fields, @position, out) = {
+        match position {
+          [] => option!(goal, fields, ["One", fields.get("required")], *out)
+          ["One", [test ...tail]] => out!([[goal, [test]]], ["One", tail])
+          ["One", []] => option!(goal, fields, ["Both", fields.get("required")], *out)
+          ["Both", []] => option!(goal, fields, ["Either", fields.get("either")], *out)
+          ["Either", []] => out!([], [])
+          [shape, [left ...more]] => option!(goal, fields, [shape, more, left, more], *out)
+          [shape, more, _, []] => option!(goal, fields, [shape, more], *out)
+          ["Both", more, left, [right ...tail]] => {
+            out!([[goal, [left, right]]], ["Both", more, left, tail])
+          }
+          ["Either", more, left, [right ...tail]] => {
+            out!([[goal, [left]], [goal, [right]]], ["Either", more, left, tail])
+          }
+        }
+      } |
+
+      contract lesson(@actor, @facts, @active, @progress, out) = {
+        if (actor == "agent" and facts.nth(1) == ["Turn", ["Rest"]] and
+            facts.nth(4) == ["Ready"] and active.length() < 2) {
+          match progress {
+            [] => out!([{}])
+            ["Learning", seen] => out!([seen])
+            _ => out!([])
+          }
+        } else { out!([]) }
+      } |
+
+      contract testOne(@active, @seen, @position, @identity, out) = {
+        new config, candidate in {
+          match active {
+            [] => config!("genesis", "Open", [], OPEN_FIELDS)
+            [[parent, "Open", program, _]] => config!(parent, "Attention", program, ATTENTION_FIELDS)
+          } |
+          for (@ref, @goal, @base, @fields <- config) {
+            option!(goal, fields, position, *candidate) |
+            for (@delta, @following <- candidate) {
+              if (delta == []) {
+                out!([identity, [], ["End"]], "Inconclusive", [identity])
+              } else {
+                new training, checked in {
+                  samples!(WITNESS_KEYS, seen, [SEED_CASE], *training) |
+                  for (@rows <- training) { checkRows!(base ++ delta, goal, rows, *checked) } |
+                  for (@report <- checked) {
+                    if (report.nth(0) == "Passed") {
+                      out!([identity, following, ["Propose", ref, goal, delta]],
+                           "Tried", [identity, delta, "Fits"])
+                    } else { out!([identity, following, []], "Tried", [identity, delta, "Miss"]) }
+                  }
+                }
+              }
+            }
+          }
+        }
+      } |

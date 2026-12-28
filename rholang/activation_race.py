@@ -142,7 +142,7 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
             installation = at_use.install(run, keys, recheck=scenario == "Recheck")
     elif scenario == "Cursor":
         from . import cursor
-        installation = cursor.installation(run, keys)
+        installation = cursor.installation(run, keys, recorded_hash=replay_installation_hash)
     elif scenario == "Review":
         from . import review
         installation = review.installation(run, keys, recorded_hash=replay_installation_hash)

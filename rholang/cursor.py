@@ -4,11 +4,27 @@ import json
 from pathlib import Path
 
 from . import evidence, gslt, learn, mm2, recover, search, trial_collection
+from .deploy import digest
 from .probe import require
 
 
-def installation(run, keys):
+def installation(run, keys, *, recorded_hash=None):
     """Keep the installed checker, trial collector and authenticated entry of Pruned."""
+    source = Path(__file__).with_suffix(".rho").read_text()
+    current = _render(run, keys, source)
+    if recorded_hash is None or digest(current) == recorded_hash:
+        return current
+    # Replay only. The first Cursor lacked defaults while Advance held the cell.
+    before, start, tail = source.partition("    new samples,")
+    _, end, after = tail.partition("      // A new witness")
+    require(start and end, "unexpected Cursor template")
+    old = Path(__file__).with_name("replay") / "cursor_6db02a0.rho"
+    original = _render(run, keys, before + old.read_text() + "\n" + end + after)
+    require(digest(original) == recorded_hash, "unknown signed term for Cursor installation")
+    return original
+
+
+def _render(run, keys, source):
     term = trial_collection.install(run, keys, search=True, linked=True, pruned=True)
     initial = json.dumps(gslt.initial())
     for old, new in (
@@ -20,14 +36,11 @@ def installation(run, keys):
         term = term.replace(old, new)
     route = "    contract route("
     entry = "      contract entry("
-    samples = "      contract samples("
     prefix, tail = term.split(route)
     commands, draft = tail.split("    // Draft only reads")
-    training = draft.split(samples)[1].split("      // A positive program")[0]
     auth, suffix = draft.split(entry)[1].rsplit("\n    }", 1)
-    template = search.render(Path(__file__).with_suffix(".rho").read_text(), run, pruned=True)
+    template = search.render(source, run, pruned=True)
     return prefix + (template.rstrip().replace("      ROUTE", route + commands.rstrip())
-                     .replace("      SAMPLES", samples + training.rstrip())
                      .replace("      AUTHENTICATED_ENTRY", entry + auth)) + suffix
 
 

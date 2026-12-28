@@ -304,7 +304,17 @@ unchanged. The agent alone can read or advance this search at rest.
    command. A replacement can recover it without running another
    search. Propose still needs the ordinary eight-row check. The
    runner and owner retain their separate roles in comparison,
-   decision and activation. Inconclusive ends an exhausted search.
+   decision and activation.
+
+Inconclusive stops the search on exhaustion, an unrecognized
+position or parent, a failed clause check or a witness with the
+wrong number of fields or an unknown label. A broken row cannot
+turn a partial lesson into a pass. Advance saves its ID with End
+and returns the cell with the same facts, rules and progress.
+Draft can recover that stop after a lost reply. The worker still
+checks the parent and witnesses before returning Stop. The receipt
+alone cannot establish that every candidate was tried. The serial
+audit checks the order and requires both lessons to find a draft.
 
 A Miss has a separating example. It remains a miss as long as that
 example and the parent remain unchanged. When the controller rejects
@@ -334,6 +344,9 @@ gets one verified read per process. [Replay](cursor.py) checks
 the entire order against the journal and receipts. A missing verdict
 stops replay. A new observation can recover the present position
 without explaining the fate of a particular submission.
+For replay of the [first Cursor](replay/cursor_6db02a0.rho), the
+recorded installation must match the original term for that run
+and those signers. New installations use the revised checks.
 
 This bounds a step to one candidate and at most eight training rows.
 Advance changes the cell and can contend with a turn. It still

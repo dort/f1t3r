@@ -8,6 +8,7 @@ import unittest
 
 from . import activation_race as race, activation_replay, cursor, cursor_worker, evidence, gslt
 from . import learn, learn_probe, mm2, recover, trial_collection
+from .deploy import digest
 from .test_activation_race import RUN, URI
 from .test_linked import LinkedFixture
 from .test_search import candidates, draft_work
@@ -56,12 +57,21 @@ class CursorFixture(LinkedFixture):
         goal = learn.TARGETS[len(active)]
         self.writer = deploy
         options = list(candidates(goal, pruned=True))
-        if self.offset == len(options):
+        match active:
+            case []:
+                supported = True
+            case [[_, "Open", base, "Augment" | "Replace"]]:
+                supported = learn.legal(base, "Open")
+            case _:
+                supported = False
+        rows = progress[1] if progress else {}
+        complete = all(isinstance(row, list) and len(row) == 3 and row[2] in ("Yes", "No")
+                       for row in rows.values())
+        if not supported or not complete or not 0 <= self.offset < len(options):
             self.proposal = ["End"]
             return dict(quiet, kind="Inconclusive", details=[deploy])
         delta = options[self.offset]
         self.offset += 1
-        rows = progress[1] if progress else {}
         tests = [recover.SEED[1:]] + [rows[k] for k in sorted(rows)]
         for index, (status, due, want) in enumerate(tests, 1):
             facts = mm2.derive(learn.program(active) + delta, status, due)
@@ -221,6 +231,61 @@ class CursorTests(unittest.TestCase):
         view["state"][2] = []
         self.assertEqual(cursor_worker.resume(view, "last", RUN), ["Stop"])
 
+    def test_unrecognized_private_state_ends_search_but_returns_the_live_cell(self):
+        # Inject an impossible parent or position. No public command supplies either.
+        for active, offset in (([["p", "Attention", race.OPEN, "Replace"]], 0),
+                               ([["p", "Open", race.OPEN, "Keep"]], 0),
+                               ([["p", "Open", [["Open", []]], "Replace"]], 0),
+                               ([], -1), ([], 19)):
+            with self.subTest(active=active, offset=offset):
+                f = CursorFixture()
+                f.state[1], f.offset = active, offset
+                before = deepcopy(f.state)
+                result = f.command(["Advance", "genesis"], "stop")
+                self.assertEqual(result, dict(run=RUN, state=before, kind="Inconclusive",
+                                              effect=["Quiet"], details=["stop"]))
+                for writer in ("genesis", "stop"):
+                    self.assertEqual(f.command(["Advance", writer], "late")["kind"], "Ignored")
+                view = f.command(["Draft"], "read")
+                self.assertEqual((view["kind"], view["details"]), ("Inconclusive", ["read", "stop"]))
+                if active:
+                    with self.assertRaises(ValueError):
+                        cursor_worker.resume(view, "read", RUN)
+                else:
+                    self.assertEqual(cursor_worker.resume(view, "read", RUN), ["Stop"])
+                self.assertEqual((f.state, f.checks, f.slots), (before, [], {}))
+                self.assertEqual(f.command(["Event", "new"], "turn")["kind"], "Hear")
+
+    def test_broken_witness_cannot_pass_a_candidate_that_fits_the_prefix(self):
+        # Active fits the seed and b. A full c would rule it out.
+        for bad in ([], ["Waiting", "Now"], ["Waiting", "Now", "Unknown"]):
+            with self.subTest(row=bad):
+                f = CursorFixture()
+                f.writer = "lesson"
+                f.state[2] = ["Learning", {"b": ["Active", "Later", "Yes"], "c": bad}]
+                before = deepcopy(f.state)
+                self.assertEqual(f.command(["Advance", "lesson"], "stop")["kind"], "Inconclusive")
+                self.assertEqual((f.state, f.checks, f.proposal), (before, [], ["End"]))
+                view = f.command(["Draft"], "again")
+                self.assertEqual(view["details"], ["again", "stop"])
+                with self.assertRaisesRegex(ValueError, "invalid witness"):
+                    cursor_worker.resume(view, "again", RUN)
+                self.assertEqual(f.command(["Event", "new"], "turn")["kind"], "Hear")
+
+    def test_original_cursor_replays_only_with_its_exact_term(self):
+        original = "ac513c90727fa076c45924dd58580bb37af7952e51b868235ffdd36cf9a83c2b"
+        old = cursor.installation(RUN, evidence.KEYS, recorded_hash=original)
+        self.assertEqual(digest(old), original)
+        self.assertNotEqual(digest(cursor.installation(RUN, evidence.KEYS)), original)
+        trace = deepcopy(self.trace)
+        for view in row(trace, 1)["views"].values():
+            view["term_sha256"] = original
+        self.assertEqual(self.fixture.replay(self.result, trace), self.result)
+        for view in row(trace, 1)["views"].values():
+            view["term_sha256"] = digest(old.replace('["Either", []] =>', '_ =>'))
+        with self.assertRaisesRegex(ValueError, "unknown signed term"):
+            self.fixture.replay(self.result, trace)
+
     def test_wrong_search_or_changed_candidate_stops_replay(self):
         for n, index, value in ((21, 1, "other"), (22, 2, "Miss"), (23, 1, "old"),
                                 (26, 1, race.OPEN), (32, 1, "earlier"), (40, 2, ["Decide", "no"])):
@@ -265,7 +330,19 @@ class CursorTests(unittest.TestCase):
         self.assertNotRegex(term, r"RUN_ID|OPTIONS|WITNESS_KEYS|FIELDS|SAMPLES|ROUTE|AUTHENTICATED_ENTRY")
         self.assertNotIn("contract choose(", term)
         self.assertEqual(term.count("testOne!("), 1)
+        option = term.split("contract option(")[1].split("contract lesson(")[0]
+        self.assertIn('_ => out!([], [])', option)
+        self.assertNotIn('[shape,', option)
         step = term.split("contract testOne(")[1].split("contract saveCursor(")[0]
+        parent, candidate = step.split("contract tryFields(")
+        stop = 'out!([identity, [], ["End"]], "Inconclusive", [identity])'
+        self.assertIn('_ => ' + stop, parent)
+        self.assertIn('valid!("Open", [first] ++ rest, *checked)', parent)
+        self.assertIn('if (delta == []) { allowed!(false) } else { valid!(goal, delta, *allowed) }', candidate)
+        samples = term.split("contract samples(")[1].split("contract option(")[0]
+        self.assertIn('_ => out!([])', samples)
+        self.assertIn('else { training!([]) }', candidate)
+        self.assertIn('if (rows == []) { ' + stop + ' } else {', ' '.join(candidate.split()))
         self.assertEqual(step.count("checkRows!("), 1)
         self.assertNotRegex(step, r"\b(cell|book|publish|govern|admit|route)!")
         read, advance = term.split("contract request(")[1].split('["Advance", ref] =>')

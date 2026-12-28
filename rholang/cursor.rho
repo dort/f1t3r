@@ -1,11 +1,30 @@
     // A cursor holds the last writer, the remaining search and any
     // suggestion. Only the controller supplies the search position.
-    new samples, option, testOne, lesson, saveCursor, request in {
-      SAMPLES
+    new samples, option, testOne, tryFields, lesson, saveCursor, request in {
+      // A real lesson always includes the seed. Return [] on a broken
+      // witness so that neither the prefix nor an empty lesson can pass.
+      contract samples(@keys, @seen, @rows, out) = {
+        match keys {
+          [] => out!(rows)
+          [key ...tail] => {
+            if (seen.contains(key)) {
+              match seen.get(key) {
+                [status, due, want] => {
+                  if (want == "Yes" or want == "No") {
+                    samples!(tail, seen, rows ++ [[key, status, due, want, want]], *out)
+                  } else { out!([]) }
+                }
+                _ => out!([])
+              }
+            } else { samples!(tail, seen, rows, *out) }
+          }
+        }
+      } |
 
       // The single tests precede conjunctions, then disjunctions.
       // A pair keeps the unvisited left fields and the remaining rights
-      // for this left. Empty suffixes never run checkRows.
+      // for this left. An unknown position stops this search just like
+      // exhaustion. tryFields checks the tests before they reach derive.
       contract option(@goal, @fields, @position, out) = {
         match position {
           [] => option!(goal, fields, ["One", fields.get("required")], *out)
@@ -13,14 +32,17 @@
           ["One", []] => option!(goal, fields, ["Both", fields.get("required")], *out)
           ["Both", []] => option!(goal, fields, ["Either", fields.get("either")], *out)
           ["Either", []] => out!([], [])
-          [shape, [left ...more]] => option!(goal, fields, [shape, more, left, more], *out)
-          [shape, more, _, []] => option!(goal, fields, [shape, more], *out)
+          ["Both", [left ...more]] => option!(goal, fields, ["Both", more, left, more], *out)
+          ["Either", [left ...more]] => option!(goal, fields, ["Either", more, left, more], *out)
+          ["Both", more, [_, _], []] => option!(goal, fields, ["Both", more], *out)
+          ["Either", more, [_, _], []] => option!(goal, fields, ["Either", more], *out)
           ["Both", more, left, [right ...tail]] => {
             out!([[goal, [left, right]]], ["Both", more, left, tail])
           }
           ["Either", more, left, [right ...tail]] => {
             out!([[goal, [left]], [goal, [right]]], ["Either", more, left, tail])
           }
+          _ => out!([], [])
         }
       } |
 
@@ -36,20 +58,39 @@
       } |
 
       contract testOne(@active, @seen, @position, @identity, out) = {
-        new config, candidate in {
-          match active {
-            [] => config!("genesis", "Open", [], OPEN_FIELDS)
-            [[parent, "Open", program, _]] => config!(parent, "Attention", program, ATTENTION_FIELDS)
-          } |
-          for (@ref, @goal, @base, @fields <- config) {
-            option!(goal, fields, position, *candidate) |
-            for (@delta, @following <- candidate) {
-              if (delta == []) {
+        match active {
+          [] => tryFields!("genesis", "Open", [], OPEN_FIELDS, seen, position, identity, *out)
+          [[parent, "Open", [first ...rest], mode]] => {
+            new checked in {
+              if (rest.length() < 2 and (mode == "Augment" or mode == "Replace")) {
+                valid!("Open", [first] ++ rest, *checked)
+              } else { checked!(false) } |
+              for (@ok <- checked) {
+                if (ok) {
+                  tryFields!(parent, "Attention", [first] ++ rest, ATTENTION_FIELDS, seen, position, identity, *out)
+                } else { out!([identity, [], ["End"]], "Inconclusive", [identity]) }
+              }
+            }
+          }
+          _ => out!([identity, [], ["End"]], "Inconclusive", [identity])
+        }
+      } |
+
+      contract tryFields(@ref, @goal, @base, @fields, @seen, @position, @identity, out) = {
+        new candidate, allowed, training in {
+          option!(goal, fields, position, *candidate) |
+          for (@delta, @following <- candidate) {
+            if (delta == []) { allowed!(false) } else { valid!(goal, delta, *allowed) } |
+            for (@ok <- allowed) {
+              if (ok) { samples!(WITNESS_KEYS, seen, [SEED_CASE], *training) }
+              else { training!([]) }
+            } |
+            for (@rows <- training) {
+              if (rows == []) {
                 out!([identity, [], ["End"]], "Inconclusive", [identity])
               } else {
-                new training, checked in {
-                  samples!(WITNESS_KEYS, seen, [SEED_CASE], *training) |
-                  for (@rows <- training) { checkRows!(base ++ delta, goal, rows, *checked) } |
+                new checked in {
+                  checkRows!(base ++ delta, goal, rows, *checked) |
                   for (@report <- checked) {
                     if (report.nth(0) == "Passed") {
                       out!([identity, following, ["Propose", ref, goal, delta]],
