@@ -12,7 +12,7 @@ from .probe import require
 
 READERS = ("validator1", "validator2", "validator3", "observer")
 DRAFT_SCENARIOS = ("Search", "Linked", "Pruned", "Refill", "Carry", "NextTrial", "Debits", "Delivery",
-                   "Revalidate", "Samples", "Adoptions")
+                   "Revalidate", "Samples", "Adoptions", "Review")
 TRIAL_SCENARIOS = ("Trials", "TrialTurn", "TrialCheck")
 USE_SCENARIOS = ("AtUse", "Recheck", "LastOpen")
 SCENARIOS = ("Keep", "Activate", "Race", *TRIAL_SCENARIOS, *DRAFT_SCENARIOS, *USE_SCENARIOS)
@@ -140,6 +140,9 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
             installation = last_open.install(run, keys)
         else:
             installation = at_use.install(run, keys, recheck=scenario == "Recheck")
+    elif scenario == "Review":
+        from . import review
+        installation = review.installation(run, keys)
     elif scenario == "Adoptions":
         from . import adoptions
         installation = adoptions.installation(run, keys)
@@ -203,7 +206,7 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
                     effects[effect[0]] += 1
                 else:
                     require(effect == ["Quiet"], "unexpected effect")
-                if kind == "Adopted" and scenario == "Adoptions" and not original_adoptions:
+                if kind == "Adopted" and scenario in ("Adoptions", "Review") and not original_adoptions:
                     # search.exercise checks the record against the observed writers before practice.
                     require("state" in receipt and "details" in receipt, "incomplete adoption receipt")
                 elif kind in ("Kept", "Compared", "Authorized", "Adopted", "Ignored") and "state" in receipt:
@@ -252,7 +255,8 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
         lessons = search.exercise(run, issue, expect, inspect, ledger, seed, scenario=scenario,
                                   original_adoptions=original_adoptions)
         # (grants, refused for lack of units, non-final slot writes)
-        schedule = {"Debits": "NextTrial", "Delivery": "NextTrial", "Adoptions": "Samples"}.get(scenario, scenario)
+        schedule = {"Debits": "NextTrial", "Delivery": "NextTrial",
+                    "Adoptions": "Samples", "Review": "Samples"}.get(scenario, scenario)
         funding = {"Refill": (4, 2, 4), "Carry": (5, 3, 6), "NextTrial": (7, 2, 7),
                    "Revalidate": (6, 3, 6), "Samples": (7, 1, 5)}
         if schedule in funding:

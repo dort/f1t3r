@@ -110,7 +110,8 @@ def trials(expect, snapshot, answer, *, linked, checked=False):
 def exercise(run, issue, expect, inspect, ledger, state, *, scenario, original_adoptions=False):
     """Run on the same four-role transport as Trials, one submission at a time."""
     from . import carry, linked
-    audit = scenario == "Adoptions"
+    resume_review = scenario == "Review"
+    audit = scenario == "Adoptions" or resume_review
     if audit:
         scenario = "Samples"
     expected_pair = linked.expected
@@ -161,8 +162,12 @@ def exercise(run, issue, expect, inspect, ledger, state, *, scenario, original_a
             require(evidence.matches(previous, report[2]), "invalid old comparison control")
             stale, _ = expect("runner", ["Report", previous, report[2], previous[2][0]], "Ignored")
             require(stale["state"] == snapshot, "accepted an earlier report")
-        decide, activate = race.authorize(expect, inspect, snapshot, report)
-        if grouped:
+        if resume_review:
+            from . import review as recovery
+            decide, activate = recovery.authorize(run, expect, book, report, ledger)
+        else:
+            decide, activate = race.authorize(expect, inspect, snapshot, report)
+        if grouped and not resume_review:
             from . import compare_worker
             current = compare_worker.complete_rows(ledger.pages(1))
             require(current == activate[3], "changed ledger after sample approval")
@@ -180,6 +185,8 @@ def exercise(run, issue, expect, inspect, ledger, state, *, scenario, original_a
             record = [pending[0], book[2][0], writers, decide[3], activate[1], writer]
             expected = [] if original_adoptions else ["Recorded", record]
             require(adopted["details"] == expected, "missing or wrong adoption record")
+        if resume_review:
+            require(recovery.observe(run, expect, [], []) == ["Idle"], "review survived adoption")
         trial_collection.require_empty(expect, "learned trial record survived adoption")
         if sources:
             carry.scripts(expect, [])

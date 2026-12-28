@@ -98,6 +98,13 @@ def next_trial(receipt, read, run, expected_ticket=None, funded=False, suggested
         _, record, choice = receipt['details']
     else:
         _, record = receipt['details']
+        choice = None
+    return book_action(record, read, expected_ticket, funded=funded, suggested=suggested,
+                       choice=choice, tracked=tracked, grouped=grouped)
+
+
+def book_action(record, read, expected_ticket=None, *, funded, tracked, grouped, suggested=False, choice=None):
+    """Check the private book shared by Trials, NextTrial and Review."""
     if record == []:
         if suggested and choice != []:
             raise ValueError('trial suggested on a closed review')

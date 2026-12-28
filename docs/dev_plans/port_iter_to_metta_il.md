@@ -73,6 +73,15 @@ competing activations gave identical Inspect results whichever
 won. The new read identified the winner. Retiring Attention kept
 Open's record. Earlier grants still need separate evidence.
 
+During review, the same complete trial book can mean that the runner
+still owes a report, the owner has a decision to make or a decision
+already awaits a fresh ledger check. In the separate [Review experiment](../../rholang/RECOVERY.md#losing-the-worker-after-report-or-decide),
+one Rholang read pairs the book and epoch with the comparison and
+any approval. Offline, new workers continued both lessons without
+repeating completed comparisons or choosing a mode. A stale activation
+still required new funding, live samples, a report and a decision.
+The coordinator retained its installation details and journal.
+
 The [Debits experiment](../../rholang/TRIALS.md#attributing-a-debit-without-a-slot)
 keeps the latest admission ID for each of the three modes beside
 the allowance. Offline a replacement could identify a missing

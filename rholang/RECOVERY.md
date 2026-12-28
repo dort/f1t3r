@@ -320,11 +320,61 @@ Replay accepts the original empty Adopted details only with the
 [earlier installation](replay/adoptions_6b6eae9.rho) at `6b6eae9`.
 No external effects are dispatched.
 
+## Losing the worker after Report or Decide
+
+In the separate [Review experiment](review.rho) the runner sends
+`["Review"]`. The controller takes the live cell, peeks at the trial
+book and returns the cell unchanged. The peek fixes the observation.
+The controller can process a later change before the runner sees the
+receipt. This read can delay a turn. No process holding the book
+needs to acquire the cell.
+
+Why take the cell? A completed book stays the same through Report and
+Decide. Inspect shows the report and decision but omits the epoch.
+In the [reset control](test_review.py), Inspect before Stale and
+Trials after new funding and samples agreed on the proposal, facts
+and rules. The old comparison body passed against the new snapshot.
+Stale had already cleared the approval seen by Inspect. Two
+independent peeks could make the same mistake.
+
+The receipt has a Quiet effect and details `[read ID, book, proof]`.
+The book is the ordinary Trials record with its snapshot, slots,
+epoch, allowance and debits. The proof is empty before Report,
+then `[report ID, comparison body, approval]`. The approval changes
+from `[]` to `[decision ID, mode]`. A mismatched snapshot, a missing
+book during review or a missing slot under a comparison gives
+Inconsistent. The adapter stops.
+
+Give the [replacement](review_worker.py) one verified receipt and
+the run and read IDs. It checks the installed examples, book and
+writer identities. For a comparison it also checks the build,
+scripts, ordered program, rows, sample and counts.
+
+| Result | What a replacement knows |
+|---|---|
+| Idle | No current review. This alone cannot distinguish cancellation from adoption. |
+| Unreported | The ticket and epoch are open. Even Ready requires the usual comparison and service checks. Check means the debit and slots need reconciliation. |
+| AwaitOwner | The report is stored. The owner can identify the exact ordered program and report for a decision. |
+| CheckLedger | The report has an approval. Read the independent ledger again before preparing Activate for that decision. |
+
+The [offline adapter](review.py) uses disposable processes for
+both lessons. The host retains the earlier receipts to check the
+entire observation. A worker alone cannot detect every plausible
+substitution of IDs, reconstruct the host's full comparison logs
+or know whether an earlier submission is pending. The read grants
+no authority to repeat anything. Current service rows can change
+again before settlement. The receipt includes Past and the slots,
+so its size still grows with the history.
+
+```sh
+python3 -B -m rholang.review > "$(mktemp -d)/review.rho"
+python3 -B -m unittest -v rholang.test_review
+```
+
 ## Remaining recovery work
 
-The next recovery boundary is the coordinator itself. A replacement
-would need to rediscover the installed instance, verify a fresh
-settled observation and recover the owner's decision or repeat the
-comparison for the same ticket. Current runs assume uninterrupted
-coordination across a scripted tool turn. They do not cover loss
-of the ledger, a validator or the entire host.
+Review assumes a coordinator that knows the installation and can
+verify a fresh observation. Rediscovering the instance, reconciling
+an outstanding submission after loss of the journal and continuing
+an interrupted tool turn across signing hosts remain open. These
+tests do not cover loss of the ledger, a validator or the entire host.
