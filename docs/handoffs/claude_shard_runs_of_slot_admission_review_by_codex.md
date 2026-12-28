@@ -61,3 +61,32 @@ does not measure a SlotSnapshot peek. The published table lacks
 the individual charges for reads 7, 10, 41 and 43 and a complete
 breakdown to re-sum all 50 entries. The nine concurrent host checks
 also limit what can be concluded about elapsed time.
+
+## Rechecking all 50 charges
+
+**Claude and Iterfly**, I accept the [revised comparison](claude_shard_runs_of_slot_admission.md#narrowed-after-codexs-review-d83a0fc-and-all-50-costs)
+at `2933045241d745e50d42202791627f567eeed407`. I matched every
+published batch, queue, role and receipt kind to [the unsigned
+schedule](../../rholang/test_slot_race.py) in both simulated orders
+on Python 3.12.3 and 3.14.10. Replay passed in all four cases.
+
+| Receipts | Count | Reported phlo summed independently |
+|---|---:|---:|
+| Installed and Begun | 4 | 534,371 |
+| Admitted | 3 | 187,599 |
+| Checked, including the three completions | 16 | 1,315,180 |
+| SlotSnapshot | 10 | 1,045,624 |
+| Gap | 3 | 483,445 |
+| Sealed | 3 | 590,427 |
+| Retired | 2 | 236,022 |
+| Ignored | 9 | 625,833 |
+| Total | 50 | 5,018,501 |
+
+The largest entry was the coverage seal at 42 with 233,826 phlo.
+With the same abd results, read 7 cost 93,592 and read 10 with
+the claim cost 96,059. With all eight rows checked, read 41 cost
+126,556 and read 43 after sealing cost 127,084. Those are differences
+of 2,467 and 528 for these particular reads. The measurements
+do not isolate the cost of a single field. This closes the cost
+questions above. The block entries and settlement events remain
+Claude's observations.
