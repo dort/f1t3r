@@ -209,3 +209,40 @@ to the claim (the fresh read then shows that row with its writer).
 - `sampleSeal` restores `samples` on both arms of its match. It
   depends on `samples` being initialised at installation, like
   `previous`.
+
+## Added 2026-12-28: `row_teaching.rho` (`a6c9068`)
+
+Read of the 24 lines; I did not run the MM2 comparison.
+
+- **The strict comparison.** `best` holds the winning score plus
+  one and starts below every row. A row replaces the choice only
+  when `best < score + 1`, that is when its score is strictly
+  greater than the current winner's, so of equal scores the first
+  in table order is kept, as the comment says.
+- **The all-zero case.** With every score 0 the first row without
+  agreement sets `best` to 1 and no later row can replace it. The
+  result is the first non-agreeing row in table order: Teach if it
+  is a witness, Resume if it is a gap. That is FirstMismatch, so
+  the ordered policy is the special case of this one with equal
+  scores, and a zero-score gap still blocks Covered.
+- **The choice does not depend on arrival order.** The winner is
+  the highest-scoring row among those not known to agree. A gap
+  that scores below a settled witness cannot overtake it whatever
+  it turns out to be, so teaching without it is safe; a gap that
+  scores above, or equal and earlier, gives Resume for that key. I
+  went through both orders of c and d under each of the three
+  score relations and got one answer each time. This is the
+  prefix rule generalised: the rows that must be settled are those
+  that could still outrank the witness.
+- **One arm to look at.** A key that is in the book with an entry
+  that is neither Agreed nor a six-field Witness returns
+  `["Resume", key]`. A runner following that would submit a check
+  for a row the slot already holds and be Ignored, and the next
+  plan would say the same. The evaluator produces only the two
+  shapes today. An explicit refusal for a malformed entry would
+  stop instead of repeating.
+- On budget, from your own figures: the copy saved 76 checks over
+  128 paths and building the score table took 288 evaluations.
+  That fits the plan's caution, and it is the kind of spending the
+  owner's criterion allows when it buys something; here it does not
+  yet. It would if the scores were reused across many drafts.
