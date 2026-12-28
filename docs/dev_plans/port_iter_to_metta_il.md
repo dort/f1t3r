@@ -52,6 +52,13 @@ Keep result after both a grant and an Augment spend. A later
 Keep admission can displace the earlier ID. The surviving evidence
 cannot establish how many attempts ran or authorize a retry.
 
+The separate [Delivery experiment](../../rholang/TRIALS.md#does-delivery-remove-a-promise-that-needed-attention)
+checks that delivering a promise removes it from Attention while
+its earlier Active row remains in memory. The two fixed scripts
+now test both adding and removing B. In offline controls they caught
+two errors missed by the earlier pair, including a wrong Augment
+prediction that the helper's correct answer hid in the final history.
+
 The [p3r1meter R05 review](p3r1meter_review.md) gives a conditional
 argument for ordered local answers over any finite history of supported
 rows. The [Linked experiment](../../rholang/TRIALS.md#two-linked-attention-queries)
@@ -288,6 +295,13 @@ a worker recovered the original question while a prompt change was
 refused. After Pause the earlier prompt returned at revision 3.
 The chosen profile, history and learned Open rule survived. Later
 profile changes and native execution remain open.
+
+In the separate [Pending experiment](../../rholang/RECOVERY.md#losing-the-worker-between-act-and-note)
+a replacement recovered the prompt and outstanding tool offer from
+one read. A malformed ledger result left the tool wait open with
+the Step, Act and latest rejected Result IDs. A corrected row entered
+Past once. This offline test cannot establish whether a helper ran
+the tool. The read grants no authority to repeat it.
 
 ### Team responsibilities and cross-reviews
 
