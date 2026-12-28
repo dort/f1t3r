@@ -43,21 +43,27 @@ def archived_case(state, facts):
     return [*facts, ("Archived", history["retirement"], *(history["seal"] or ["Unsealed"]))], None
 
 
+def snapshot(initial, mask):
+    """Supply a complete set of row facts for one subset of the settled checks."""
+    state = initial
+    facts = [("At", "a")]
+    for key, done in zip(row_cells.ORDER, mask, strict=True):
+        if not done:
+            facts.append(("Pending", key))
+            continue
+        cmd = ["CheckRow", "draft", key]
+        state, _ = row_cells.transition(state, "runner", cmd, "by-" + key, run=RUN)
+        writer, result = state[3][key]
+        facts.extend([("Agreed" if result == ["Agreed"] else "Differs", key), ("Result", key, writer)])
+    return state, facts
+
+
 def cases(drafts):
     for draft in drafts:
         start = ["Begin", "genesis", "Open", draft]
         initial, _ = row_cells.transition([], "agent", start, "draft", run=RUN)
         for mask in product((False, True), repeat=len(row_cells.ORDER)):
-            state = initial
-            facts = [("At", "a")]
-            for key, done in zip(row_cells.ORDER, mask, strict=True):
-                if not done:
-                    facts.append(("Pending", key))
-                    continue
-                cmd = ["CheckRow", "draft", key]
-                state, _ = row_cells.transition(state, "runner", cmd, "by-" + key, run=RUN)
-                writer, result = state[3][key]
-                facts.extend([("Agreed" if result == ["Agreed"] else "Differs", key), ("Result", key, writer)])
+            state, facts = snapshot(initial, mask)
 
             # Facts about the rows alone never establish the state of the seal.
             live, before = live_case(state, [*facts, ("Unsealed", "Yes")])

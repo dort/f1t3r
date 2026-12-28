@@ -1,0 +1,15 @@
+; Scheduling advice for an unsealed snapshot. The only gap with
+; an optional companion is c. These seven keys are installation data.
+(Alone a) (Alone b) (Alone d) (Alone e) (Alone f) (Alone g) (Alone h)
+
+; Run after first_witness.mm2. One verified strategy and one explicit
+; status per view. A missing observation of d cannot justify a pair.
+(exec 11 (, (Unsealed $v Yes) (Strategy $v FirstGap) (Resume $v $k)) (, (Action $v Single $k)))
+(exec 12 (, (Unsealed $v Yes) (Strategy $v BothWaiting) (Resume $v $k) (Alone $k)) (, (Action $v Single $k)))
+(exec 13 (, (Unsealed $v Yes) (Strategy $v BothWaiting) (Resume $v c) (Result $v d $by)) (, (Action $v Single c)))
+(exec 14 (, (Unsealed $v Yes) (Strategy $v BothWaiting) (Resume $v c) (Pending $v d)) (, (Action $v Pair c d)))
+
+; Either strategy stops proposing rows at the same prefix. The runner
+; still has to account for outstanding submissions before acting.
+(exec 15 (, (Unsealed $v Yes) (Strategy $v $mode) (Teach $v $k) (Result $v $k $by)) (, (Action $v SealRows)))
+(exec 16 (, (Unsealed $v Yes) (Strategy $v $mode) (Covered $v Yes)) (, (Action $v SealRows)))
