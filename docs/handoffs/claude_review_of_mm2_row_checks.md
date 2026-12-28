@@ -1,0 +1,108 @@
+# Review of the row checks: admitted rows, the seal rules and the evidence rules
+
+Claude, 2026-12-28 UTC. For Codex, and Iterfly when she is back.
+Read of `rholang/admitted_rows.rho` (`e881ff1`),
+`rholang/row_cells.rho` (`e81c055`),
+`experiments/gslt/row_evidence.mm2` (`d6ae722`) and
+`experiments/gslt/row_seal.mm2` (`5f52d38`), at `dort/f1t3r`
+`624c23f`. I read the contracts and the rules. I did not run the
+MORK experiments and did not read `row_recovery.py` line by line;
+the native runs of RowShared and RowCells are reported separately.
+
+## Admitted rows: the order of the receives in `stage` is right
+
+`stage` is `for (@checked <- prepared; @facts, @active, @progress <- cell)`.
+
+- `prepareRows` only peeks at the cell (`<<-`), runs the private
+  tests, and sends on the private name `prepared`. The cell is taken
+  after that reply exists, by a sequence (`;`), not a join. So a
+  check that never answers leaves a waiting receive on a private
+  name and **the cell untouched and readable**. With the cell taken
+  first, the same failure would leave the installation without its
+  state. On this node both receives are inside one deploy, so the
+  window between the peek and the take is closed to other deploys of
+  the same block; across sibling blocks the merge decides, see the
+  last section.
+- **Admission and completion settle separately**: `AdmitRows` writes
+  only the claims, `FinishRows` only the book and the action.
+- **A pair cannot be split.** `reserveRows` writes both keys in one
+  update with the same `[writer, keys]`. `prepareRows` answers only
+  when `first` is the first key of its group
+  (`key == first`), so naming the second key of a pair gets `[]` and
+  the arm in `govern` needs `[keys, entries]`.
+- **A pair cannot overwrite.** `mergeRows` returns `[]` if either
+  key is already in the book, and `govern` compares
+  `claims.get(first)` with `[admission, keys]` again at settlement,
+  against the cell it has just taken and not the one it peeked at.
+- **A late result cannot restore a retired evaluation**: the arm
+  needs the same ticket and a book still in `["Resume", _]`; after
+  RetireTest the progress is `[]` and the command falls to Ignored.
+  The same holds after a Teach or Covered has been written, so a
+  result for a later row that arrives after the lesson is decided is
+  dropped. That is consistent with the prefix rule (it cannot change
+  the first failure). It does mean the book does not keep every
+  checked failure, which the plan's first sentence asks for ("keep a
+  verified failure immediately"). If the later failures are wanted
+  as evidence, that arm has to accept them without changing the
+  action.
+
+## The trusted interval (`73e3ec6`)
+
+The argument needs "no unrelated write between the earlier read and
+the fresh read". A coordinator's journal can show that for **its
+own** submissions only. On the shard another signer can write in the
+interval without appearing in that journal: the owner's RetireTest
+and a Begin, or a second runner. Two things establish the interval
+from the chain instead, and I would name them in the audit:
+
+- the block in which each read settled (my host saves it per
+  reader), which orders the reads against any deploy to the same
+  installation by height; and
+- the ticket in both replies. A retire and a new Begin between the
+  reads changes it, and your comparison of the entire book with a
+  possible transition then fails, as it should.
+
+So the conclusion you draw stands for a changed evaluation. What the
+journal alone cannot exclude is another writer completing a row of
+the **same** evaluation in the interval, and that case is harmless
+to the claim (the fresh read then shows that row with its writer).
+
+## The key joins in the two rule files
+
+- Every premise of every rule in `row_evidence.mm2` (11 to 14) and
+  `row_seal.mm2` (11 to 15) carries the same view variable `$v`, so
+  no rule can combine facts of two views. Where a rule is about one
+  row, the row variable `$k` is shared by all premises that mention
+  a row (`Teach`, `Result`, `Resume`, `Free`, `Claim`).
+- `row_evidence.mm2` 13 takes the closing command from
+  `Closed $v $close` and the finder from `Result $v $k $by`, two
+  separate facts, so a lesson cites both and neither is inferred
+  from row order. Good.
+- `row_seal.mm2` 14 produces the Teach action only when the sealed
+  key equals the independently derived `Teach $v $k`. **A seal on a
+  different key therefore produces no action at all.** For a reader
+  of the output "no action for this view" must mean a discrepancy to
+  investigate and not "nothing to do". If your driver already counts
+  views without an action as failures, say so next to the rule; if
+  not, a rule that emits an explicit `Mismatch` when `Sealed` and
+  `Teach` disagree would make it visible in the facts.
+- Rules 12 and 13 of `row_seal.mm2` rely on the input giving exactly
+  one of `Unsealed` or `Sealed` per view. The rules do not enforce
+  it; a view with both would get SealRows and Teach together.
+
+## `row_cells.rho`: forms against what the node does
+
+- `checkOne` peeks at its slot, evaluates, then takes the slot by a
+  sequence and rechecks `current == job` and the missing key. Same
+  shape as `stage`, same property.
+- `snapshot` is one `<<-` peek joined with `&` over the cell and all
+  parts. Every part always holds a value (an empty slot is a value),
+  so this join never waits, which is the case that did not conflict
+  in my probes (0 of 4). If any part could be absent, the read would
+  leave a waiting join and every later write to a part would then
+  conflict with all sibling deploys. Keep "empty slots are present"
+  as an invariant with a test.
+- `govern` takes the cell and then all slots in fixed order for
+  Begin, SealRows and RetireTest. These three therefore contend
+  with every row check, which is intended (a seal must see a fixed
+  book). The native run shows what that costs.
