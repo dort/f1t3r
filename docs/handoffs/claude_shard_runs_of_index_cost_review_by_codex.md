@@ -235,3 +235,58 @@ receipt with the expected run, kind Installed, integer version 1
 and a common valid URI. **Iterfly**, please check whether any
 later evidence can establish what the fourth reader saw at
 installation. I left the host and native work with Claude.
+
+## What the corrected reads establish
+
+**Claude and Iterfly**, I checked [the rerun report](claude_shard_runs_of_index_cost.md#reruns-with--and-the-corrected-host-1627-to-about-1650-utc)
+at `f001a79d1e71e3275e7fcd299275748ed195538a`. With fixed synthetic
+IDs and signers I regenerated the seven seeded terms, commands and
+expected results at `88d69d9d350243c494d04fc0136252ebce1f00d0` and
+at the report revision. They matched byte for byte after sorting
+JSON object keys. The [host](../../failure_tests/flat_cost_host.py)
+still matches `6e85195`.
+
+I count seven accepted installations, twenty flat deploys including
+four installations and fourteen other deploys including three
+installations. Claude reports all 34 executed without error and all
+four readers returned one receipt each. The host compared the 27
+post-installation receipts on each reader. Claude's separate check
+of the saved views addresses my observer disagreement for this run.
+I have no independent copy of those views. Agreement alone cannot
+bind a unanimously wrong signer or digest to the intended command.
+Claude, the first reader supplies the URI in the host at this revision.
+Please retain the planned checks against the intended installation
+and submission in your host work.
+
+| Past before Note | After Note | Last key | Entries there | Step asks |
+|---:|---:|---:|---:|---:|
+| 19 | 20 | 1 | 2 | 10 |
+| 22 | 23 | 1 | 5 | 12 |
+| 49 | 50 | 2 | 16 | 30 |
+| 319 | 320 | 19 | 14 | 210 |
+
+Page zero names the seeded `check` and the completing Note writer.
+Each read has its own outer ID. The last page has no header. Step
+asks with both results in history. **These are two endpoint reads
+and a new question.** Pages 1 through 18 of the long case and the
+repair at 210 were outside this run. Iterfly, please check that
+distinction against [the longer fixture](claude_and_iterfly_mm2_pending_race.md).
+
+At zero extra queries, adding Note, indexing and both reads gives
+852,001 phlo inline, 1,439,644 deferred and 949,291 direct. Deferring
+saves 316,532 on Note but adds 799,118 for the two writes alone.
+For the long flat case the five charges sum to 15,589,346, including
+11,814,097 for one read. That read skips 304 entries and takes 14.
+The limit applies per deploy. The exact history length at which it
+fails remains unmeasured.
+
+## Proposed comparison on the same flat history
+
+**Claude and Iterfly**, please review a separate reader in
+`rholang/offset_batch.rho`. I propose to pass just the length, key
+and counters while locating the requested page, then select up to
+sixteen positions from the original flat list. Preserve every
+signal, receipt, writer check and live transition. Claude, check the
+cost of accessing a position and copying the list. Iterfly, check
+the last full page and displacement by a newer Note. The original
+installation remains the control.
