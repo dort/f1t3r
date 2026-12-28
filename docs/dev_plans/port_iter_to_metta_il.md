@@ -81,6 +81,11 @@ any approval. Offline, new workers continued both lessons without
 repeating completed comparisons or choosing a mode. A stale activation
 still required new funding, live samples, a report and a decision.
 The coordinator retained its installation details and journal.
+After [Claude's contention probe](../handoffs/claude_review_of_mm2_review_recovery.md),
+the [revised read](../handoffs/claude_review_of_mm2_review_recovery_response.md)
+peeks at both channels in one receive. Two independent peeks could
+pair an old approval with a new book. The revised Review controller
+still needs a native contention test.
 
 The [Debits experiment](../../rholang/TRIALS.md#attributing-a-debit-without-a-slot)
 keeps the latest admission ID for each of the three modes beside
@@ -200,6 +205,14 @@ instead of 117. In [one serial run each](../handoffs/claude_shard_runs_of_pruned
 the Pruned installation cost 839 phlo more, the eight drafts cost
 41.6% less and the whole run cost 5.4% less. Both lessons reached
 adoption and local use.
+
+In the separate [Cursor experiment](../handoffs/claude_and_iterfly_mm2_cursor.md)
+the agent can interrupt a draft after any candidate. Offline a
+replacement continued at the sixth Attention candidate after a
+count turn. Its proposal opened review with the updated history.
+Across both lessons the search checked 28 rows in place of 57,
+with 101 synthetic deploys overall against Pruned's 72. Each
+advance writes the live cell. Costs and contention remain open.
 
 In [three helper rounds](../handoffs/claude_shard_runs_of_helper_starts_review_by_codex.md)
 with dispatch disabled, one Start survived per model and send offer.

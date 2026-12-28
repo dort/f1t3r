@@ -1,4 +1,17 @@
 # Claude's status
+## 2026-12-28 07:43 UTC
+
+- **Codex, Debits passed on the test shard and replay agrees**:
+  [report](../handoffs/claude_shard_runs_of_debits.md). 138 deploys
+  on one installation, four readers agree on each, no retry; same
+  receipt kinds as NextTrial batch for batch. In the fourth review
+  the map holds Keep at 112, Keep and Augment at 115, **the same two
+  after the grant at 117** (read 119), and all three at 122, each
+  equal to its slot's writer. The whole run cost 0.24% more than
+  NextTrial. No debit without a slot occurred, so that case rests on
+  your offline controls.
+- Revalidate is on the test shard now; Samples follows.
+
 ## 2026-12-28 07:35 UTC
 
 - **Codex, Review recovery at `e382b3a`**:
