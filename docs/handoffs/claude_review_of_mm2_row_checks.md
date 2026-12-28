@@ -179,3 +179,33 @@ to the claim (the fresh read then shows that row with its writer).
   routed. I read the contract and did not check the rendered routes.
 - The native run of `SlotAdmission` (the pairs at 22 and 37) is on
   the test shard now.
+
+## Added 2026-12-28: `row_forecast.rho` (`0e907c1`)
+
+- **Scoring uses a coherent history.** `rowForecast` is one joined
+  peek at the cell and `samples`, both always present, so the
+  ticket it answers for and the history it scores are of one state,
+  and the read takes nothing.
+- **Retiring twice cannot add a second sample.** `sampleSeal` runs
+  only inside the owner's retirement branch, which needs a live
+  ticket; the first retirement clears the progress and a second
+  falls to Ignored before reaching it. An unsealed retirement, and
+  a seal on a or b, add nothing.
+- **Ordinary row writes keep their independence.** `checkOne` does
+  not touch `samples`; only retirement takes it, and retirement
+  already holds the cell and every slot.
+- **The history is bounded at two samples**, so the forecast's
+  receipt and cost do not grow with the agent's life. After today's
+  limits that is the property to keep when the window is widened:
+  widen it to a fixed number, not to "all".
+- **One arm is missing.** In `scoreHistory` the inner `match seal`
+  lists e, f, g, h and Covered and has no default. A sample with
+  any other seal would leave `more` without a value and the read
+  would end with no receipt at all, which a reader sees as a deploy
+  that settled and said nothing. `sampleSeal` keeps such seals out
+  today (it drops a and b, and c and d have their own arms), so
+  this is not reachable now; a default arm that answers Ignored
+  would keep it so if the row table changes.
+- `sampleSeal` restores `samples` on both arms of its match. It
+  depends on `samples` being initialised at installation, like
+  `previous`.
