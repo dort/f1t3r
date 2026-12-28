@@ -858,7 +858,11 @@ decide which copy acts.**
    [offline comparison](../../rholang/TURNS.md#selecting-a-flat-page-by-position),
    the reader located page 19 with 20 counter calls and selected
    14 positions. The original reader walked 304 entries before
-   taking the same 14. Native charges for the new reader remain open.
+   taking the same 14. In the [paired shard runs](../handoffs/claude_shard_runs_of_index_cost_review_by_codex.md#paired-offset-reads-on-the-shard)
+   the offset reader cut the last page at 319 entries from 11,814,047
+   to 1,905,639 phlo. Its first page was more expensive at each
+   length. The two endpoint reads together cost more at 19 and 49
+   entries and less at 319. The maximum readable length is unknown.
    In a [separate offline test](../handoffs/claude_and_iterfly_mm2_pending_call.md)
    one runner peek returned the remaining command in 152 bytes at
    question 210. Once another runner finished, the same read could
