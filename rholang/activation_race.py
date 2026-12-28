@@ -18,7 +18,8 @@ DRAFT_SCENARIOS = ("Search", "Linked", "Pruned", "Refill", "Carry", "NextTrial",
 TRIAL_SCENARIOS = ("Trials", "TrialTurn", "TrialCheck")
 USE_SCENARIOS = ("AtUse", "Recheck", "LastOpen")
 FORECAST_SCENARIOS = {"Forecast" + strategy: strategy for strategy in STRATEGIES}
-ROW_SCENARIOS = (*ROW_LAYOUTS, "SlotAdmission", *FORECAST_SCENARIOS)
+BOUNDS_SCENARIOS = {"Bounds" + strategy: strategy for strategy in STRATEGIES}
+ROW_SCENARIOS = (*ROW_LAYOUTS, "SlotAdmission", *FORECAST_SCENARIOS, *BOUNDS_SCENARIOS)
 SCENARIOS = ("Keep", "Activate", "Race", "PendingCall", *TRIAL_SCENARIOS, *DRAFT_SCENARIOS,
              *USE_SCENARIOS, *ROW_SCENARIOS)
 OPEN = [["Open", [["Status", "Active"]]], ["Open", [["Status", "Waiting"]]]]
@@ -145,10 +146,11 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
     if scenario in ROW_SCENARIOS:
         from . import row_cells, row_race
         split_c = scenario == "SlotAdmission"
-        strategy = FORECAST_SCENARIOS.get(scenario)
+        bounds = scenario in BOUNDS_SCENARIOS
+        strategy = BOUNDS_SCENARIOS.get(scenario) or FORECAST_SCENARIOS.get(scenario)
         layout = scenario if scenario in ROW_LAYOUTS else "RowCells"
         installation = row_cells.install(run, keys, layout, split_c=split_c, strategy=strategy,
-                                         forecast=strategy is not None)
+                                         forecast=scenario in FORECAST_SCENARIOS, bounds=bounds)
     elif scenario == "PendingCall":
         from . import flat_adapter, pending_race
         installation, seed, continuation = pending_race.fixture(run, keys)
@@ -272,7 +274,7 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
         check_receipt(installed, dict(run=run, kind="Installed", version=1, uri=uri))
         if strategy is not None:
             from . import forecast_race
-            result = forecast_race.exercise(run, batch, strategy)
+            result = forecast_race.exercise(run, batch, strategy, bounds=bounds)
             return dict(run=run, scenario=scenario, observations=len(seen), **result)
         lessons = row_race.exercise(run, batch, split_c=split_c)
         return dict(run=run, scenario=scenario, observations=len(seen), lessons=lessons)

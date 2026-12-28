@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from . import activation_race, activation_replay, evidence, gslt, row_cells, row_forecast
+from . import activation_race, activation_replay, evidence, gslt, row_bounds, row_cells, row_forecast
 from .test_activation_race import RUN, URI
 from .test_trial_check import receipt, row
 from .test_trial_collection import TrialFixture
@@ -14,18 +14,21 @@ from .test_trial_collection import TrialFixture
 class ForecastFixture(TrialFixture):
     def __init__(self, scenario, reverse=False):
         super().__init__(reverse=reverse)
-        self.strategy = activation_race.FORECAST_SCENARIOS[scenario]
+        self.bounds = scenario in activation_race.BOUNDS_SCENARIOS
+        self.strategy = (activation_race.BOUNDS_SCENARIOS if self.bounds else activation_race.FORECAST_SCENARIOS)[scenario]
         self.state = [], []
 
     def reply(self, request, deploy):
         if self.batch == 1:
             assert request["term"] == row_cells.install(RUN, evidence.KEYS, "RowCells",
-                                                        strategy=self.strategy, forecast=True)
+                                                        strategy=self.strategy, forecast=not self.bounds,
+                                                        bounds=self.bounds)
             return dict(run=RUN, kind="Installed", uri=URI, version=1)
         (run, signal), _ = json.JSONDecoder().raw_decode(request["term"].split("entry!(", 1)[1])
         assert run == RUN and request["term"] == gslt.Call(signal).term(run, URI)
-        self.state, result = row_forecast.transition(self.state, request["role"], signal, deploy,
-                                                     run=run, strategy=self.strategy)
+        model = row_bounds if self.bounds else row_forecast
+        self.state, result = model.transition(self.state, request["role"], signal, deploy,
+                                              run=run, strategy=self.strategy)
         return result
 
 
@@ -129,3 +132,83 @@ class ForecastScheduleTests(TestCase):
                         survivor = result["queues"][2 - missing]
                         self.assertEqual(survivor["key"], "d" if missing == 1 else "c")
                         self.assertEqual(survivor["writer"], row(host.trace, stop, 3 - missing)["deploy"])
+
+
+class BoundsScheduleTests(TestCase):
+    def test_same_commands_and_lessons_but_the_window_includes_retirement_16(self):
+        for strategy, third, last, d_batch, queue in (("FirstGap", 30, 49, 23, 1), ("BothWaiting", 28, 45, 21, 2)):
+            control = ForecastFixture("Forecast" + strategy)
+            original = control.run("Forecast" + strategy)
+            for reverse in (False, True):
+                scenario = "Bounds" + strategy
+                host = ForecastFixture(scenario, reverse=reverse)
+                result = host.run(scenario)
+                self.assertEqual(host.replay(result, host.trace), result)
+                self.assertEqual(result["observations"], original["observations"])
+                for lesson, before in zip(result["lessons"], original["lessons"], strict=True):
+                    self.assertEqual(lesson, dict(before, forecast=lesson["forecast"]))
+                # Only installation and the four reads plus the refused
+                # helper read differ. Even the ticket numbers are identical.
+                for current, earlier in zip(host.trace, control.trace, strict=True):
+                    if current["batch"] not in (1, 3, 5, 19, third, last):
+                        self.assertEqual(current, earlier)
+
+                at_stop, first = receipt(host.trace, 19)["details"][3]
+                self.assertEqual(first[2], row(host.trace, 11)["deploy"])
+                self.assertEqual(at_stop[:3], [row(host.trace, 12)["deploy"], [], row(host.trace, 16)["deploy"]])
+                self.assertEqual(at_stop[5:7], [["Gap"], ["Differs", row(host.trace, 14)["deploy"]]])
+                again, prior = receipt(host.trace, third)["details"][3]
+                self.assertEqual(prior, at_stop)
+                self.assertEqual(again[0], row(host.trace, 17)["deploy"])
+                self.assertEqual(again[6], ["Differs", row(host.trace, d_batch, queue)["deploy"]])
+                covered, prior = receipt(host.trace, last)["details"][3]
+                self.assertEqual(prior, again)
+                self.assertEqual(covered[1], ["Covered", result["lessons"][2]["seal"]])
+                readings = [lesson["forecast"] for lesson in result["lessons"]] + [result["after"]]
+                self.assertEqual([r["attempts"] for r in readings], [0, 2, 2, 2])
+                self.assertEqual([r["sealed"] for r in readings], [0, 1, 1, 2])
+                self.assertEqual([r["ranges"]["FirstGap"] for r in readings], [[0, 0], [1, 2], [0, 1], [0, 0]])
+                self.assertEqual([r["ranges"]["BothWaiting"] for r in readings], [[0, 0], [2, 2], [2, 2], [1, 1]])
+
+    def test_d_writer_swap_between_identical_drafts_escapes_the_reader_but_fails_replay(self):
+        host = ForecastFixture("BoundsBothWaiting")
+        result = host.run("BoundsBothWaiting")
+        trace = deepcopy(host.trace)
+        for view in row(trace, 28)["views"].values():
+            reply, = view["receipts"]
+            current, stopped = reply["details"][3]
+            current[6], stopped[6] = stopped[6], current[6]
+        read, ticket = reply["details"][:2]
+        self.assertEqual(row_bounds.observe(reply, read, run=RUN, ticket=ticket),
+                         result["lessons"][2]["forecast"])
+        with self.assertRaisesRegex(ValueError, "unexpected deploy receipt"):
+            host.replay(result, trace)
+
+    def test_missing_verdict_stops_even_if_the_control_already_retired(self):
+        scenario = "BoundsBothWaiting"
+        for stop in (14, 16, 19):
+            host = ForecastFixture(scenario)
+
+            def submit(requests):
+                results = host.submit(requests)
+                if host.batch == stop:
+                    # The simulated controller ran the command. The host
+                    # obtained no finalized view of it on any reader.
+                    raw, = results
+                    for view in raw["views"].values():
+                        view.clear()
+                        view.update(state="DEPLOY_STATE_PENDING", deploy=raw["deploy"])
+                return results
+
+            with self.assertRaisesRegex(ValueError, "PENDING"):
+                activation_race.exercise(RUN, evidence.KEYS, scenario, submit)
+            self.assertEqual(host.batch, stop)
+            if stop == 16:
+                self.assertEqual(host.state[0], [])
+                self.assertEqual(host.state[1][0][2], row(host.trace, 16)["deploy"])
+            with TemporaryDirectory() as tmp:
+                path = Path(tmp)
+                host.save(path, host.trace, scenario=scenario, refused="pending")
+                diagnosis = activation_replay.diagnose(path)
+                self.assertEqual(diagnosis["last_complete_batch"], stop - 1)
+                self.assertNotIn("lessons", diagnosis)

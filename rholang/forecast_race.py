@@ -1,18 +1,20 @@
 """Unsigned RowPlan schedules. Only a verified plan and the journal supply the next group."""
-from . import row_forecast, row_race, row_strategy
+from . import row_bounds, row_forecast, row_race, row_strategy
 from .probe import require
 from .protocol import check_receipt
 
 
-def exercise(run, batch, strategy):
+def exercise(run, batch, strategy, *, bounds=False):
+    reader, model = ("RowBounds", row_bounds) if bounds else ("RowForecast", row_forecast)
     state = [], []
     journal, replies = {}, {}
+    retirements = []
 
     def submit(role, commands, kind):
         nonlocal state
         results = batch([(role, command) for command in commands])
         for command, (receipt, writer) in zip(commands, results, strict=True):
-            state, expected = row_forecast.transition(state, role, command, writer, run=run, strategy=strategy)
+            state, expected = model.transition(state, role, command, writer, run=run, strategy=strategy)
             require(expected["kind"] == kind, "unexpected forecast schedule")
             check_receipt(receipt, expected)
             if kind in ("Checked", "Sealed"):
@@ -29,13 +31,23 @@ def exercise(run, batch, strategy):
         _, ticket = issue("agent", ["Begin", "genesis", "Open", program], "Begun")
         if check_roles:
             # Replay needs a settled observation from each installed role.
-            issue("helper", ["RowForecast", ticket], "Ignored")
+            issue("helper", [reader, ticket], "Ignored")
         submit("runner", [["CheckRow", ticket, key] for key in "ab"], "Checked")
         return ticket
 
+    def retire(ticket, seal=None):
+        _, owner = issue("owner", ["RetireTest", ticket], "Retired")
+        # Every ticket in these schedules passed ab. Only the bounds
+        # copy should keep the interrupted attempt in its window.
+        if bounds or seal:
+            retirements.append((ticket, seal, owner))
+
     def forecast(ticket):
-        receipt, read = issue("runner", ["RowForecast", ticket], "RowForecast")
-        return row_forecast.observe(receipt, read, run=run, ticket=ticket)
+        receipt, read = issue("runner", [reader, ticket], reader)
+        result = model.observe(receipt, read, run=run, ticket=ticket)
+        actual = [(ref, seal[-1] if seal else None, owner) for ref, seal, owner, *_ in receipt["details"][3]]
+        require(actual == retirements[-2:][::-1] and not result["commands"], "wrong history or authority")
+        return result
 
     def plan(ticket, program):
         receipt, read = issue("runner", ["RowPlan", ticket], "RowPlan")
@@ -47,7 +59,6 @@ def exercise(run, batch, strategy):
     for program, chosen, successor in ((active, "c", now), (active + now, "d", correct), (correct, None, None)):
         ticket = begin(program, check_roles=not lessons)
         before = forecast(ticket)
-        require(before["samples"] == len(lessons) and not before["commands"], "wrong history or authority")
         current = plan(ticket, program)
         groups = []
         while current["step"][0] == "Suggest":
@@ -62,7 +73,7 @@ def exercise(run, batch, strategy):
         require(not final["commands"] and not final["missing"], "unresolved seal")
         lesson = row_race.checked_lesson(state[0], final["step"], seal, chosen, successor)
         lessons.append(dict(lesson, forecast=before, groups=groups))
-        issue("owner", ["RetireTest", ticket], "Retired")
+        retire(ticket, seal)
 
         if chosen == "c":
             # Independent control. The owner retires a refuted draft before
@@ -71,12 +82,10 @@ def exercise(run, batch, strategy):
             issue("runner", ["CheckRow", stopped, "d"], "Checked")
             gap = plan(stopped, active + now)
             require(gap["commands"] == [["CheckRow", stopped, "c"]], "lost gap")
-            issue("owner", ["RetireTest", stopped], "Retired")
+            retire(stopped)
 
     # The next open ticket must see d and coverage. Do no checks beyond ab.
     ticket = begin(active)
     after = forecast(ticket)
-    require([sample[0] for sample in state[1]] == [lesson["ticket"] for lesson in reversed(lessons[1:])],
-            "wrong retained tickets")
-    issue("owner", ["RetireTest", ticket], "Retired")
+    retire(ticket)
     return dict(lessons=lessons, after=after)
