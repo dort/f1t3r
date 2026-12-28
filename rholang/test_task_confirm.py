@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from . import evidence, gslt, gslt_probe, helpers, task_confirm, task_send, task_worker
+from . import evidence, gslt, gslt_probe, helpers, mm2, task_confirm, task_model, task_probe, task_send, task_worker
 
 
 class ConfirmationTests(unittest.TestCase):
@@ -143,6 +143,46 @@ class ConfirmationTests(unittest.TestCase):
         self.assertEqual(saved, history)
         for kind in ("Started", "Held", "Recorded"):
             self.assertEqual(sum(r["receipt"]["kind"] == kind for r in self.rows), 1)
+
+    def test_a_first_reply_survives_the_bad_draft_repair_second_hold_and_rollback(self):
+        # Branch after Extend. Replace the ordinary query with query-send.
+        # Keep the original command IDs for the rest of the comparison.
+        state = self.state(22)
+        original_reply = self.state(27)[0][3][1]
+        roles = {key: role for role, key in self.header["keys"].items()}
+        for n, row in enumerate(self.rows[22:], 23):
+            signal = row["signal"] if n != 23 else [*row["signal"][:3], "query-send"]
+            kind, state, effect, details = self.apply(state, signal, roles[row["signer"]], row["deploy"])
+            self.assertEqual((kind, details), (row["receipt"]["kind"], row["receipt"]["details"]), n)
+            if n == 27:
+                offer = state[2][1]
+                self.assertEqual(offer[5:], ["local-20", "local-27", ["Ids", ["A"]]])
+                first = ["Accepted", self.run_id, offer, "first-start"]
+                decision = ["Confirm", "first-hold", [first]]
+                for role, command, writer, expected in (
+                        ("helper", ["Start", offer], "first-start", "Started"),
+                        ("owner", ["Unknown", offer, "first-start"], "first-hold", "Held"),
+                        ("owner", decision, "first-confirm", "Recorded")):
+                    kind, state, effect, _ = self.apply(state, command, role, writer)
+                    self.assertEqual((kind, effect), (expected, ["Quiet"]))
+                saved = state[0][3][1]
+            if n in (34, 43):
+                proposal = task_probe.isolated(task_model, offer=effect)
+                draft = proposal[2][3]
+                draft[3] = mm2.compile_program(draft[3])
+                self.assertEqual(proposal, self.rows[35 if n == 34 else 45]["signal"])
+            if n == 82:
+                self.refused(state, decision)
+                self.refused(state, ["Confirm", "local-76", [first]])
+            if n >= 29:
+                self.assertEqual(state[1:], row["receipt"]["state"][1:])
+                original = row["receipt"]["state"][0][3][1]
+                current = state[0][3][1]
+                # Only the first reply and its input may differ in Past.
+                while original != original_reply:
+                    self.assertEqual(current[:2], original[:2])
+                    current, original = current[2], original[2]
+                self.assertEqual(current, saved)
 
     def test_recovery_rejects_wrong_note_or_reused_writer(self):
         for i, value in ((0, "Success"), (2, "local-72"), (3, "local-89"), (3, "local-66"), (3, None)):

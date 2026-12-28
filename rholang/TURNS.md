@@ -221,3 +221,46 @@ Expect [82 synthetic observations](../docs/handoffs/claude_and_iterfly_mm2_task_
 Replace offers A and C. Keep and Augment offer A. In each case the
 last two reads identify Start 72 and hold 76. A missing result gives
 no evidence about destination acceptance.
+
+## Recovering an owner confirmation
+
+The separate [confirmation controller](task_confirm.rho) runs the
+same schedule through the hold. It tests one possible recovery with
+dispatch disabled. The coordinator writes one synthetic row to
+`destination.jsonl` from the expected offer and winning Start.
+The first reader after the hold lacks that file and waits. The
+second gets its contents alongside one verified Inspect.
+
+```text
+["Accepted", run, offer, winning Start]
+```
+
+The [reader](task_worker.py) can present the complete row to the
+fixture owner. Only an owner Confirm naming the hold and supplying
+exactly that singleton list matches the held job. The installation
+checks the run, all eight offer fields and the winning claim. It
+uses the private Note rule to add an OwnerConfirmed statement to
+Past. This preserves the hold and confirmation IDs alongside the
+row. The question counter stays fixed. No Act or Start occurs here.
+
+```sh
+d=$(mktemp -d)
+python3 -B -m rholang.task_confirm > "$d/confirm.rho"
+python3 -B -m rholang.task_probe "$d/replace" --confirm-send --choice Replace
+python3 -B -m rholang.task_probe "$d/replace" --confirm-send --verify
+python3 -B -m unittest -v rholang.test_task_confirm
+```
+
+At 85 the fixture owner records the statement. Readers at 89 and
+90 recover it from Past without the reply or destination log. After
+Pause the agent can accept more work. Replace and Augment each take
+110 observations including rollback and a local answer of A and D.
+Keep takes 94 and finishes at revision 1. A separate test also
+confirms A before the repair and checks both statements through
+rollback.
+
+Replay requires the saved destination file and the complete trace.
+The controller sees only the records the owner supplies. It cannot
+detect an omitted row or prove that a destination accepted a message.
+Missing evidence cannot authorize a retry. This experiment exercises
+neither a non-execution decision nor an actual send.
