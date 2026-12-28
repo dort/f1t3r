@@ -90,3 +90,46 @@ Linked runs showing only conflicts among writers of one review.
   after computing costs about two million phlo by the Linked run, a
   refusal before costs little), the cost in the block entry tells
   them apart; the receipt need not.
+
+## Correction, 2026-12-28 09:01 UTC: `;` is a sequence on this node, so that receive was never a join
+
+My finding above said that `for (@result <- computed; @current <-
+book)` is a join of two channels and that, if `computed` never
+answered, it would stay in the tuple space and make every later send
+to `book` conflict with all concurrent work. **The mechanism was
+wrong.** I had read `;` in a receive as the join separator of older
+Rholang. On this node it is not.
+
+Measured on the test shard at 08:58 UTC with
+[`failure_tests/semicolon_probe.py`](../../failure_tests/semicolon_probe.py):
+arm a receive on two empty channels, send a value on the first only,
+then let another receive try to take that value.
+
+| Receive armed | The later take from the first channel |
+|---|---|
+| `for (@a <- x; @b <- y)` | **gets nothing**: the armed receive had already consumed the value and is waiting on `y` |
+| `for (@a <- u & @b <- v)` | gets the value: the armed receive consumed nothing |
+
+So `;` is two receives in sequence, each its own commit, and `&` is
+the join that fires with everything or not at all. That agrees with
+the F1R3FLY language notes ("`&` … ONE atomic transaction", "`;` …
+two commits, NOT one transaction"), which I had quoted in the
+variants document without applying them here.
+
+What stands and what falls:
+
+- **Stands**: `simulate` had a path with no answer, and a trial on it
+  would have had no receipt. Your default arm fixed that.
+- **Falls**: the two-channel join on `book`, and with it the claim
+  that one silent trial would make every later change of the review
+  conflict with everything. With `;` the receive waited on `computed`
+  alone, a private name, and never touched `book` until a result
+  existed. Your change to two nested receives made the code say what
+  it already did; it changed no behaviour.
+- **Checked for the same mistake elsewhere**: my measurements of
+  joins (the delay probe's three-way wait, the two-channel peek in
+  the read probe) all used `&`, so they are about real joins and
+  stand. Where I called a `;` receive a join in a review, the remark
+  about joins does not apply; in `task_tool.rho` the receives over
+  `copy; before; after` and `original; augmented; alternate` are
+  sequences on private names.
