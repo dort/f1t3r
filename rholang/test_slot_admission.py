@@ -96,6 +96,27 @@ class SlotAdmissionTests(TestCase):
                 self.assertEqual(final[0][3]["d"][0], "by-d")
                 self.assertEqual(observe(final)["slot"], ["Completed", "claim", "by-c"])
 
+    def test_a_discarded_sibling_with_no_retry_leaves_the_same_read_as_a_refusal(self):
+        base = filled(ACTIVE, "abd")
+        # Two private proposals can each see a free slot. Pick one history
+        # to keep. No assumption that the node carries the other deploy again.
+        proposals = {writer: step(base, ADMIT, writer) for writer in ("left", "right")}
+        for winner, rival in permutations(proposals):
+            kept, accepted = proposals[winner]
+            self.assertEqual(accepted["details"], ["draft", "c", winner])
+            self.assertEqual(proposals[rival][1]["kind"], "Admitted")
+            retried, refused = step(kept, ADMIT, rival)
+            self.assertEqual(refused["kind"], "Ignored")
+            self.assertEqual(read(retried), read(kept))
+            self.assertEqual(observe(kept), dict(slot=["Admitted", winner], prefix=["Gap", "c"], commands=[]))
+            for state in (kept, retried):
+                wrong = ["FinishRow", "draft", "c", rival]
+                same, reply = step(state, wrong, "wrong")
+                self.assertEqual((same, reply["kind"]), (state, "Ignored"))
+                complete, _ = step(state, ["FinishRow", "draft", "c", winner], "done")
+                self.assertEqual(observe(complete), dict(slot=["Completed", winner, "done"],
+                                                         prefix=["Ready"], commands=[]))
+
     def test_no_bypass_or_relabelling_and_one_writer_after_two_private_evaluations(self):
         before = filled(ACTIVE, "abd")
         for first, rival in permutations(("claim", "rival")):
