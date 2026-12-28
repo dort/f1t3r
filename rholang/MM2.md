@@ -263,6 +263,39 @@ copies and 19,849 controls must yield no action. On a live view
 See the [results and limits](../docs/handoffs/claude_and_iterfly_mm2_seal_recovery.md)
 for what a replacement can establish after losing earlier reads.
 
+### When to start the second Waiting check
+
+On separate RowCells copies, a runner can read `["RowPlan", ticket]`.
+The [read](row_strategy.rho) uses one snapshot and returns the book
+with its suggestions. FirstGap suggests the first missing row still
+needed. BothWaiting also suggests d when c is that gap and d has
+no result. Neither strategy writes a slot or changes FirstMismatch.v1.
+
+Render each installation and run the [comparison](row_strategy.py).
+
+```sh
+python3 -B -m rholang.row_strategy --render FirstGap
+python3 -B -m rholang.row_strategy --render BothWaiting
+python3 -B -m rholang.row_strategy
+python3 -B -m unittest -v rholang.test_row_strategy experiments.gslt.test_row_strategy
+python3 -B -m experiments.gslt.check_row_strategy --mork "$MORK_BIN"
+```
+
+Expect eight histories starting after ab. With room for one check,
+both strategies start c alone. With room for two, BothWaiting
+starts c and d together. Both simulated settlement orders give
+the same lesson, c for Active and d for Active or Due Now.
+Each stop counts private row evaluations since ab, rows committed
+since ab, outstanding verdicts and compact JSON bytes in that read.
+A SealRows step means the prefix suffices. The coordinator waits
+for all verdicts in the group before submitting the seal. The same
+abd book can suggest c when c is already in flight.
+
+The [MM2 check](../experiments/gslt/row_strategy.mm2) compares
+advice before the coordinator consults its journal. Expect 112
+pair suggestions in 18,432 live views. See the [results and limits](../docs/handoffs/claude_and_iterfly_mm2_row_strategy.md)
+for the additional work and the case where a seal overtakes d.
+
 ## What the copies test
 
 For each passing program the host makes three independent copies of

@@ -62,6 +62,14 @@ and the seal decision independently of the live ticket. MORK returned
 no live action for any of the 12,761 historical copies. The next
 retirement displaces that record.
 
+In the [strategy comparison](../handoffs/claude_and_iterfly_mm2_row_strategy.md),
+seven Open drafts passed the first two rows. Starting both Waiting
+checks together saved one submission group on three drafts and
+spent one extra check on the other four. Both orders preserved the
+serial lessons. A replacement needed the submission journal to tell
+whether the missing c was already in flight. These are offline counts.
+The time and cost of the strategies on the shard remain open.
+
 **Continuing under a bound, 2026-12-28 UTC.** The
 [owner's correction](controller_variants_against_f1r3fly_direction.md#revised-on-the-owners-correction-2026-12-28-0129-utc)
 asks how much complex work survives an interruption when more
