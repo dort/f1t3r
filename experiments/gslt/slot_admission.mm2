@@ -1,0 +1,16 @@
+; Run after first_witness.mm2 on verified SlotSnapshot facts.
+; Each view has one Free or Claim for c and one seal status.
+; Slot fields are status, admission writer and completion writer.
+; Nil occupies an unused field. There is no fact for "never sent".
+(exec 11 (, (Free $v c) (Pending $v c)) (, (Slot $v Free Nil Nil)))
+(exec 12 (, (Claim $v c $id) (Pending $v c)) (, (Slot $v Admitted $id Nil)))
+(exec 13 (, (Claim $v c $id) (Agreed $v c) (Result $v c $by)) (, (Slot $v Completed $id $by)))
+(exec 14 (, (Claim $v c $id) (Differs $v c) (Result $v c $by)) (, (Slot $v Completed $id $by)))
+
+; The Action compared by the harness is an observation only. Gap and
+; Ready give no permission to admit, finish or seal without the journal.
+(exec 15 (, (Slot $v $s $id $by) (Unsealed $v Yes) (Resume $v $k)) (, (Action $v $s $id $by Gap $k)))
+(exec 16 (, (Slot $v $s $id $by) (Unsealed $v Yes) (Teach $v $k) (Result $v $k $w)) (, (Action $v $s $id $by Ready)))
+(exec 17 (, (Slot $v $s $id $by) (Unsealed $v Yes) (Covered $v Yes)) (, (Action $v $s $id $by Ready)))
+(exec 18 (, (Slot $v $s $id $by) (Sealed $v Teach $k $seal) (Teach $v $k) (Result $v $k $w)) (, (Action $v $s $id $by Teach $k $seal $w)))
+(exec 19 (, (Slot $v $s $id $by) (Sealed $v Covered $seal) (Covered $v Yes)) (, (Action $v $s $id $by Covered $seal)))
