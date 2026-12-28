@@ -107,7 +107,7 @@ def trials(expect, snapshot, answer, *, linked, checked=False):
     require(record["details"] == [read, [snapshot, slots]], "wrong trial record for learned rule")
 
 
-def exercise(run, issue, expect, inspect, ledger, state, *, scenario):
+def exercise(run, issue, expect, inspect, ledger, state, *, scenario, original_adoptions=False):
     """Run on the same four-role transport as Trials, one submission at a time."""
     from . import carry, linked
     audit = scenario == "Adoptions"
@@ -174,6 +174,12 @@ def exercise(run, issue, expect, inspect, ledger, state, *, scenario):
         adopted, writer = expect("runner", activate, "Adopted")
         practice = [facts, active + [[*pending, "Replace"]], ["Practice", goal]]
         require(adopted["state"] == practice, "adopted a different draft")
+        if audit:
+            writers = (["Samples", *book[2][3]["Samples"]] if grouped else
+                       ["Trials", *(book[1][mode][0] for mode in learn.MODES)])
+            record = [pending[0], book[2][0], writers, decide[3], activate[1], writer]
+            expected = [] if original_adoptions else ["Recorded", record]
+            require(adopted["details"] == expected, "missing or wrong adoption record")
         trial_collection.require_empty(expect, "learned trial record survived adoption")
         if sources:
             carry.scripts(expect, [])
@@ -185,9 +191,7 @@ def exercise(run, issue, expect, inspect, ledger, state, *, scenario):
         lessons.append(dict(goal=goal, witnesses=witnesses, ticket=pending[0],
                             decision=activate[1], answer=answer))
         if audit:
-            writers = (["Samples", *book[2][3]["Samples"]] if grouped else
-                       ["Trials", *(book[1][mode][0] for mode in learn.MODES)])
-            lessons[-1]["adoption"] = [pending[0], book[2][0], writers, decide[3], activate[1], writer]
+            lessons[-1]["adoption"] = record
         if grouped:
             lessons[-1]["samples"] = book[2][3]["Samples"]
         elif refill:

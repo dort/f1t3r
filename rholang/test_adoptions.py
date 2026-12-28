@@ -10,7 +10,7 @@ from . import activation_race as race, activation_replay, adoptions, delivery, e
 from . import learn_probe, refill, samples
 from .test_activation_race import RUN, URI
 from .test_samples import SamplesFixture
-from .test_trial_check import receipt, row
+from .test_trial_check import receipt, replace_details, row
 
 
 class AdoptionsFixture(SamplesFixture):
@@ -35,17 +35,30 @@ class AdoptionsFixture(SamplesFixture):
         before = self.record()
         result = super().reply(request, deploy)
         if result["kind"] == "Adopted":
-            snapshot, slots, (epoch, _, _, debits) = before
-            ticket = snapshot[2][0]
+            # The gate has already accepted the activation. Missing evidence
+            # cannot turn that into a refusal or permit another attempt.
+            result["details"] = ["MissingRecord", deploy]
+            self.records[progress[1][0]] = []
+            if not before or before[0][2] != progress[1]:
+                return result
+            snapshot, slots, (epoch, last, _, debits) = before
+            ticket, goal, _ = snapshot[2]
+            if any(m not in slots or len(slots[m]) != 2 for m in learn.MODES):
+                return result
             writers = [slots[m][0] for m in learn.MODES]
-            if len(set(writers)) == 1:
+            if "Samples" in debits:
+                if len(debits["Samples"]) != 2:
+                    return result
                 grant, spent = debits["Samples"]
-                assert spent == writers[0]
+                if goal != "Attention" or grant == spent or writers != [spent] * 3 or last != spent:
+                    return result
                 trials = ["Samples", grant, spent]
             else:
-                assert len(set(writers)) == 3
+                if len(set(writers)) != 3:
+                    return result
                 trials = ["Trials", *writers]
             self.records[ticket] = [ticket, epoch, trials, progress[2], progress[4][0], deploy]
+            result["details"] = ["Recorded", self.records[ticket]]
         if result["kind"] == "Retired":
             del self.records[active[-1][0]]
         return result
@@ -85,7 +98,12 @@ class AdoptionTests(unittest.TestCase):
         self.assertEqual(self.result["observations"], 140)
         control = SamplesFixture()
         earlier = control.run("Samples")
-        self.assertEqual(self.trace[1:132], control.trace[1:])
+        comparable = deepcopy(self.trace[1:132])
+        for n, record in zip((46, 122), self.read(133)[1], strict=True):
+            for view in row(comparable, n)["views"].values():
+                self.assertEqual(view["receipts"][0]["details"], ["Recorded", record])
+                view["receipts"][0]["details"] = []
+        self.assertEqual(comparable, control.trace[1:])
         for key in ("grants", "offers"):
             self.assertEqual(self.result[key], earlier[key])
 
@@ -101,6 +119,98 @@ class AdoptionTests(unittest.TestCase):
         self.assertEqual(receipt(self.trace, 128)["details"], ["Ids", ["A"]])
         self.assertEqual(receipt(self.trace, 123)["details"][1], [])
         self.assertEqual(receipt(self.trace, 124)["details"][1], [])
+
+    def test_mismatch_stops_before_another_command_even_if_all_readers_agree(self):
+        for n in (46, 122):
+            marker, record = receipt(self.trace, n)["details"]
+            for details in ([], ["MissingRecord", record[-1]], [marker, [*record[:-1], "other"]],
+                            [marker, [*record[:2], ["Trials", "k", "a", "r"], *record[3:]]]):
+                with self.subTest(batch=n, details=details), self.assertRaisesRegex(
+                        ValueError, "missing or wrong adoption record"):
+                    self.fixture.replay(self.result, replace_details(self.trace, n, 1, details))
+
+        f = AdoptionsFixture()
+
+        def submit(batch):
+            results = f.submit(batch)
+            if f.batch == 122:
+                for view in results[0]["views"].values():
+                    view["receipts"][0]["details"] = ["MissingRecord", results[0]["deploy"]]
+            return results
+
+        with self.assertRaisesRegex(ValueError, "missing or wrong adoption record"):
+            race.exercise(RUN, evidence.KEYS, "Adoptions", submit)
+        self.assertEqual(f.batch, 122)
+        self.assertEqual(len(f.state[1]), 2)
+
+    def test_inconsistent_private_book_reports_a_gap_without_undoing_adoption(self):
+        for fault in ("book", "proposal", "slot", "slot shape", "debit", "debit shape",
+                      "writer", "grant", "no debit"):
+            f, activation = self.authorized()
+            if fault == "book":
+                f.snapshot = None
+            elif fault == "proposal":
+                f.snapshot[2][0] = "other"
+            elif fault == "slot":
+                del f.slots["Keep"]
+            elif fault == "slot shape":
+                f.slots["Augment"].pop()
+            elif fault == "debit":
+                f.debits["Samples"][1] = "other"
+            elif fault == "debit shape":
+                f.debits["Samples"].pop()
+            elif fault == "writer":
+                f.writer = "other"
+            elif fault == "grant":
+                f.debits["Samples"][0] = f.writer
+            else:
+                f.debits.clear()
+            with self.subTest(fault=fault):
+                result = f.command("runner", activation, "winner")
+                self.assertEqual((result["kind"], result["details"]), ("Adopted", ["MissingRecord", "winner"]))
+                self.assertEqual(f.command("runner", activation, "late")["kind"], "Ignored")
+                read = f.command("agent", ["Adoptions"], "read")
+                self.assertEqual(read["details"][1:], [f.state[1], [self.open_record(), []]])
+                with self.assertRaisesRegex(ValueError, "incomplete adoption history"):
+                    adoptions.recover(read, "read", RUN)
+                self.assertEqual(f.command("owner", ["Retire", f.state[1][-1][0]], "retire")["kind"], "Retired")
+                after = f.command("agent", ["Adoptions"], "after")
+                self.assertEqual(adoptions.recover(after, "after", RUN), self.read(140))
+
+    def test_a_missing_parent_record_cannot_be_filled_by_its_child(self):
+        parent, activate = self.authorized(attention=False)
+        parent.slots["Keep"][0] = parent.slots["Replace"][0]
+        result = parent.command("runner", activate, "first")
+        self.assertEqual(result["details"], ["MissingRecord", "first"])
+        # Bypass the adapter stop. Even if the next lesson were independently
+        # authorized, the new record belongs only to Attention.
+        f, activate = self.authorized()
+        f.records = parent.records
+        child = f.command("runner", activate, "second")
+        self.assertEqual(child["details"][0], "Recorded")
+        read = f.command("agent", ["Adoptions"], "read")
+        self.assertEqual(read["details"][2], [[], child["details"][1]])
+        f.command("owner", ["Retire", f.state[1][-1][0]], "retire")
+        after = f.command("agent", ["Adoptions"], "after")
+        self.assertEqual(after["details"][2], [[]])
+        with self.assertRaisesRegex(ValueError, "incomplete adoption history"):
+            adoptions.recover(after, "after", RUN)
+
+    def test_original_empty_details_only_replay_with_the_original_installation(self):
+        # Rendered at 6b6eae9 with RUN and evidence.KEYS.
+        old = "4b47df9645bbc605c73cfa65f261f3b3199fe5056cf2808f935b9c8f7668f3e8"
+        trace = deepcopy(self.trace)
+        for view in row(trace, 1)["views"].values():
+            view["term_sha256"] = old
+        with self.assertRaisesRegex(ValueError, "unexpected evidence"):
+            self.fixture.replay(self.result, trace)
+        for n in (46, 122):
+            trace = replace_details(trace, n, 1, [])
+        self.assertEqual(self.fixture.replay(self.result, trace), self.result)
+        for view in row(trace, 1)["views"].values():
+            view["term_sha256"] = "0" * 64
+        with self.assertRaisesRegex(ValueError, "unknown signed term"):
+            self.fixture.replay(self.result, trace)
 
     def test_same_clauses_after_retirement_require_new_trials_and_new_writers(self):
         # Begin after the adapter retired Attention. Keep the simulated controller only.
@@ -286,8 +396,12 @@ class AdoptionTests(unittest.TestCase):
         self.assertIn('["agent", ["Adoptions"]] => for (_, @rules, _, @records <<- cell)', term)
         self.assertIn("for (@facts, @active, @progress, _ <<- cell)", term)
         self.assertEqual(term.count("restore!("), 1)
-        self.assertIn("restore!(after, chosen, waiting, prior, kind, progress, identity, removed)", term)
-        self.assertIn("prior ++ [[ticket, epoch, writers, report, approval, identity]]", term)
+        self.assertIn("restore!(kind, chosen, prior, progress, identity, removed, original, *restored)", term)
+        self.assertIn('out!(prior ++ [record], ["Recorded", record])', term)
+        self.assertIn('["Adopted", _, _, _, _] => out!(prior ++ [[]], ["MissingRecord", identity])', term)
+        self.assertEqual(term.count("cell!("), 2)  # initialization and one successor
+        self.assertIn("for (@records, @reported <- restored) {\n"
+                      "                cell!(after, chosen, waiting, records)", term)
         self.assertIn("else { ready!(details, removed) }", term)
         self.assertNotRegex(term.split("contract restore(")[1].split("contract inspectBook(")[0],
                             r"\b(?:book|archive|govern|admit|publish|collect)!")

@@ -1,26 +1,49 @@
-    // The route still holds the live cell. The book taken by changeBook
-    // names the successful slots, even if a later debit lost a race.
-    // Keep only IDs, alongside the active prefix, outside review state.
-    contract restore(@after, @chosen, @waiting, @prior, @kind, @progress,
-                     @identity, @removed) = {
+    // The route still holds the live cell. Return its next records and
+    // receipt details together. Keep a gap in its own position so that
+    // retiring a child can never displace its parent's evidence.
+    contract restore(@kind, @chosen, @prior, @progress, @identity, @removed, @details, out) = {
       match [kind, progress, removed, chosen, prior] {
-        ["Adopted", ["Compared", [ticket, _, _], report, _, [approval, _]],
-         [_, slots, [epoch, _, _, debits]], _, _] => {
+        ["Adopted", ["Compared", [ticket, goal, delta], report, _, [approval, _]],
+         [[_, _, proposal], slots, [epoch, last, _, debits]], _, _] => {
           new source in {
-            if (debits.contains("Samples")) {
-              source!(["Samples"] ++ debits.get("Samples"))
-            } else {
-              source!(["Trials", slots.get("Keep").nth(0), slots.get("Augment").nth(0),
-                       slots.get("Replace").nth(0)])
-            } |
+            if (proposal == [ticket, goal, delta] and slots.contains("Keep") and
+                slots.contains("Augment") and slots.contains("Replace")) {
+              match [slots.get("Keep"), slots.get("Augment"), slots.get("Replace")] {
+                [[keep, _], [augment, _], [replace, _]] => {
+                  if (debits.contains("Samples")) {
+                    match debits.get("Samples") {
+                      [grant, writer] => {
+                        if (goal == "Attention" and grant != writer and writer == last and
+                            writer == keep and writer == augment and writer == replace) {
+                          source!(["Samples", grant, writer])
+                        } else { source!([]) }
+                      }
+                      _ => source!([])
+                    }
+                  } else {
+                    // A later individual debit can lose to an earlier slot writer.
+                    if (keep != augment and keep != replace and augment != replace) {
+                      source!(["Trials", keep, augment, replace])
+                    } else { source!([]) }
+                  }
+                }
+                _ => source!([])
+              }
+            } else { source!([]) } |
             for (@writers <- source) {
-              cell!(after, chosen, waiting,
-                    prior ++ [[ticket, epoch, writers, report, approval, identity]])
+              if (writers == []) { out!(prior ++ [[]], ["MissingRecord", identity]) }
+              else {
+                new written in {
+                  written!([ticket, epoch, writers, report, approval, identity]) |
+                  for (@record <- written) { out!(prior ++ [record], ["Recorded", record]) }
+                }
+              }
             }
           }
         }
-        ["Retired", _, _, [_], [parent, _]] => cell!(after, chosen, waiting, [parent])
-        ["Retired", _, _, [], _] => cell!(after, chosen, waiting, [])
-        _ => cell!(after, chosen, waiting, prior)
+        ["Adopted", _, _, _, _] => out!(prior ++ [[]], ["MissingRecord", identity])
+        ["Retired", _, _, [_], [parent, _]] => out!([parent], details)
+        ["Retired", _, _, [], _] => out!([], details)
+        _ => out!(prior, details)
       }
     } |

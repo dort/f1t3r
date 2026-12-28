@@ -1,0 +1,26 @@
+    // The route still holds the live cell. The book taken by changeBook
+    // names the successful slots, even if a later debit lost a race.
+    // Keep only IDs, alongside the active prefix, outside review state.
+    contract restore(@after, @chosen, @waiting, @prior, @kind, @progress,
+                     @identity, @removed) = {
+      match [kind, progress, removed, chosen, prior] {
+        ["Adopted", ["Compared", [ticket, _, _], report, _, [approval, _]],
+         [_, slots, [epoch, _, _, debits]], _, _] => {
+          new source in {
+            if (debits.contains("Samples")) {
+              source!(["Samples"] ++ debits.get("Samples"))
+            } else {
+              source!(["Trials", slots.get("Keep").nth(0), slots.get("Augment").nth(0),
+                       slots.get("Replace").nth(0)])
+            } |
+            for (@writers <- source) {
+              cell!(after, chosen, waiting,
+                    prior ++ [[ticket, epoch, writers, report, approval, identity]])
+            }
+          }
+        }
+        ["Retired", _, _, [_], [parent, _]] => cell!(after, chosen, waiting, [parent])
+        ["Retired", _, _, [], _] => cell!(after, chosen, waiting, [])
+        _ => cell!(after, chosen, waiting, prior)
+      }
+    } |

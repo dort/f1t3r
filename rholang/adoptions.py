@@ -3,17 +3,40 @@ import json
 from pathlib import Path
 
 from . import gslt, learn, samples
+from .deploy import digest
 from .probe import require
 
 
 def installation(run, keys):
-    term = samples.installation(run, keys)
-    restore = Path(__file__).with_suffix(".rho").read_text()
+    return _render(samples.installation(run, keys), original=False)
+
+
+def original_installation(run, keys, recorded_hash):
+    """Replay only. The first renderer left Adopted details empty."""
+    term = _render(samples.installation(run, keys), original=True)
+    require(digest(term) == recorded_hash, "unknown signed term for Adoptions installation")
+    return term
+
+
+def _render(term, *, original):
+    if original:
+        restore = Path(__file__).with_name("replay") / "adoptions_6b6eae9.rho"
+        channels = "ready"
+        successor = """for (@reported, @removed <- ready) {
+                restore!(after, chosen, waiting, prior, kind, progress, identity, removed)"""
+    else:
+        restore = Path(__file__).with_suffix(".rho")
+        channels = "ready, restored"
+        successor = """for (@original, @removed <- ready) {
+                restore!(kind, chosen, prior, progress, identity, removed, original, *restored)
+              } |
+              for (@records, @reported <- restored) {
+                cell!(after, chosen, waiting, records)"""
     initial = json.dumps(gslt.initial())
     for old, new in (
         (f"cell!({initial}, [], [])", f"cell!({initial}, [], [], [])"),
         ("checkPairs, runSamples in {", "checkPairs, runSamples, restore in {"),
-        ("    contract inspectBook(", restore + "\n    contract inspectBook("),
+        ("    contract inspectBook(", restore.read_text() + "\n    contract inspectBook("),
         ('["agent", ["Scripts"]] =>',
          '["agent", ["Adoptions"]] => for (_, @rules, _, @records <<- cell) {\n'
          '          out!("Adoptions", [identity, rules, records])\n'
@@ -26,9 +49,8 @@ def installation(run, keys):
          'if (replacement == "unchanged") { ready!(details, []) }'),
         ('ready!(["Cleared", removed])', 'ready!(["Cleared", removed], [])'),
         ("else { ready!(details) }", "else { ready!(details, removed) }"),
-        ("for (@reported <- ready)", "for (@reported, @removed <- ready)"),
-        ("cell!(after, chosen, waiting)",
-         "restore!(after, chosen, waiting, prior, kind, progress, identity, removed)"),
+        ("new decision, change, ready in {", f"new decision, change, {channels} in {{"),
+        ("for (@reported <- ready) {\n                cell!(after, chosen, waiting)", successor),
     ):
         require(term.count(old) == 1, "unexpected Samples route")
         term = term.replace(old, new)
@@ -44,7 +66,8 @@ def recover(receipt, read, run):
             "wrong adoption observation")
     _, active, records = details
     require(isinstance(active, list) and isinstance(records, list)
-            and len(active) == len(records) <= len(learn.TARGETS), "incomplete adoption history")
+            and len(active) == len(records) <= len(learn.TARGETS) and [] not in records,
+            "incomplete adoption history")
     ids = [read]
     program = []
     for i, (rule, record) in enumerate(zip(active, records)):

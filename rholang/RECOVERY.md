@@ -285,6 +285,21 @@ a different attempt. For a grouped Attention trial it is
 the one writer of all three slots. Neither format retains the fixed
 script histories or their original writers.
 
+An Adopted receipt in this installation carries `["Recorded", record]`.
+The same private reply supplies both the record appended to the cell
+and the receipt. The adapter checks every ID against the completed
+book and the comparison, approval and activation deploys **before
+the next command**. The later read still checks what survived.
+
+If `restore` cannot match the comparison or book pattern, or the
+slot writers disagree with a Samples debit, the rule is already
+adopted. The receipt says `["MissingRecord", activation]` and the
+cell keeps an empty list in that rule's position. The adapter stops.
+An independent read with a gap fails recovery. The gap cannot be
+filled by the next rule or treated as permission to activate again.
+These fault tests inject private state after authorization. No public
+command is known to produce such a gap.
+
 Retiring Attention removes its record and preserves Open. Relearning
 the same clauses gets new IDs. The read names the active writers at
 one observation. It cannot count earlier grants, identify a queue,
@@ -298,10 +313,12 @@ python3 -B -m unittest -v rholang.test_adoptions
 ```
 
 The offline adapter checks 140 synthetic deploys on one installation.
-Through 132 the commands after installation and the decoded replies
-match Samples. Reads 133 and 137 identify both adoptions. After
-retirement at 138, the old activation fails and read 140 names
-only Open. No external effects are dispatched.
+Deploys 2–132 match Samples except for the Recorded details at 46
+and 122. Reads 133 and 137 identify both adoptions. After retirement
+at 138, the old activation fails and read 140 names only Open.
+Replay accepts the original empty Adopted details only with the
+[earlier installation](replay/adoptions_6b6eae9.rho) at `6b6eae9`.
+No external effects are dispatched.
 
 ## Remaining recovery work
 

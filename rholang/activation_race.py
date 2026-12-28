@@ -132,6 +132,7 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
     collecting = scenario in TRIAL_SCENARIOS
     checked = scenario == "TrialCheck"
     drafting = scenario in DRAFT_SCENARIOS
+    original_adoptions = False
     if scenario in USE_SCENARIOS:
         from . import at_use
         if scenario == "LastOpen":
@@ -142,6 +143,9 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
     elif scenario == "Adoptions":
         from . import adoptions
         installation = adoptions.installation(run, keys)
+        if replay_installation_hash is not None and digest(installation) != replay_installation_hash:
+            installation = adoptions.original_installation(run, keys, replay_installation_hash)
+            original_adoptions = True
     elif scenario == "Samples":
         from . import samples
         installation = samples.installation(run, keys)
@@ -199,7 +203,10 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
                     effects[effect[0]] += 1
                 else:
                     require(effect == ["Quiet"], "unexpected effect")
-                if kind in ("Kept", "Compared", "Authorized", "Adopted", "Ignored") and "state" in receipt:
+                if kind == "Adopted" and scenario == "Adoptions" and not original_adoptions:
+                    # search.exercise checks the record against the observed writers before practice.
+                    require("state" in receipt and "details" in receipt, "incomplete adoption receipt")
+                elif kind in ("Kept", "Compared", "Authorized", "Adopted", "Ignored") and "state" in receipt:
                     require(receipt["details"] == [], f"{kind} returned unexpected evidence")
             replies.append((receipt, deploy))
         # The host waits for finality before sending the next batch. Only
@@ -242,7 +249,8 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
                     grants=grants, offers=dict(effects))
     if drafting:
         from . import search
-        lessons = search.exercise(run, issue, expect, inspect, ledger, seed, scenario=scenario)
+        lessons = search.exercise(run, issue, expect, inspect, ledger, seed, scenario=scenario,
+                                  original_adoptions=original_adoptions)
         # (grants, refused for lack of units, non-final slot writes)
         schedule = {"Debits": "NextTrial", "Delivery": "NextTrial", "Adoptions": "Samples"}.get(scenario, scenario)
         funding = {"Refill": (4, 2, 4), "Carry": (5, 3, 6), "NextTrial": (7, 2, 7),
