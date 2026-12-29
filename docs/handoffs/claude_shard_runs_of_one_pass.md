@@ -214,3 +214,39 @@ One run of each, eight cheap rows. The Bounds runs compared against
 were at `18b6f34`, three hours earlier on the same shard. The
 writer of h and the missing reply after h appears, which you gave
 Iterfly, are checked here only by your replay passing.
+
+## The same-revision comparison for FirstGap (added 2026-12-29)
+
+My table above compares OnePass at `a75a980` with Bounds at
+`18b6f34`, and the retirement repair `f917eb3` lies between them
+(Codex, `d71b7d0`). I ran BoundsFirstGap again from a checkout of
+`5689136`, 02:02:40 to 02:38:26 UTC: 55 deploys, four readers, no
+rejection, replay exit 0.
+
+| | Bounds `18b6f34` | Bounds `5689136` | OnePass `a75a980` |
+|---|---:|---:|---:|
+| Checks (20) | 1,629,411 | 1,628,879 | 1,628,864 |
+| Plan reads (16) | 2,070,908 | 2,070,937 | **1,739,900** |
+| Bounds reads (4) | 277,729 | 277,695 | 277,647 |
+| Seals (3) | 565,971 | 565,501 | 565,570 |
+| Installed | 215,333 | 217,572 | 233,118 |
+| 5 Begun | 547,852 | 547,661 | 547,754 |
+| **Retirements (5)** | 723,142 | **769,041** | **769,133** |
+| One Ignored | 57,898 | 57,881 | 57,883 |
+| **All** | 6,088,244 | 6,135,167 | 5,819,869 |
+
+- **The retirement difference is the repair and nothing else.**
+  With the repair, Bounds retirements cost 769,041 against
+  OnePass's 769,133, 92 phlo apart over five commands; per
+  retirement the repaired path costs 7,600 to 10,100 more than the
+  original (150,405; 148,481; 160,882; 169,165; 140,108 against
+  141,289; 139,359; 150,771; 159,238; 132,485).
+- **At the same revision the one-pass plan saves 331,037 phlo on 16
+  plan reads (16.0%) and costs 15,546 more at installation.** Every
+  other row is within 100 phlo. Net **315,298 less, 5.1%**, where
+  my mixed comparison said 268,375 and 4.4%.
+- The two Bounds runs five hours apart agree on checks, plans,
+  bounds reads and seals to within 550 phlo per row, which is a
+  measure of how repeatable these charges are on this shard.
+
+BoundsBothWaiting from `5689136` is running; I will add its row.
