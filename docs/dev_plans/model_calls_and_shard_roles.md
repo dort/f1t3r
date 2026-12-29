@@ -336,6 +336,14 @@ a lost 402 and a lost 200. Before the report settled even a received
 the original claim and granted no new call. These runs stopped
 without completing the turn.
 
+In the [delayed answer comparison](model_calls_and_shard_roles_review_by_claude_response.md#which-writer-resolved-the-reported-attempt)
+either the original signer completed the reported question or
+the fixture owner closed it first. After closure, the same answer
+supplied evidence only. In all 12 offline schedules a fresh worker
+identified the writer and recovered the original NoReply. The next
+repaired Note displaced the last saved answer. The closed path
+stopped before any successor attempt.
+
 **Next experiments.** Give each worker an empty local directory
 and its own route. Complete the remaining schedules offline, then
 repeat on an isolated shard with a counting fake. Keep live accounts out.
@@ -367,6 +375,8 @@ Report successful continuation separately from safe holds.
 | f1t3r return verdicts and MM2 comparison | `0575b7ed6ed8675d2f838b0434d15ee1f7086799` |
 | f1t3r live model client, MM2 dispatch and both queue routes | `58c816e616832990583c0c51e17d7c4be3f642cd` |
 | f1t3r model report, independent provider evidence and MM2 checks | `5d75b81af1026c0c3b375bc895244a506ae646cd` |
+| f1t3r delayed answer and fixture owner decision | `a04d5725651900a1be9cb60a688c9c1d262779fa` |
+| Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |
 | Outage tests' fake provider and [release review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#lookup-repaired-and-a-separate-release-check) | `dort/if` `5768ddb1c24ada5989c14827cd6cc53595e9663b` |
 | Route tests' fake provider and [two-request review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#checking-the-two-request-repair) | `dort/if` `2395aae8d7c9df34f00549905852dce9f9769842` |
 | Return verdicts' fake provider and [reader recheck](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#one-map-and-a-second-value) | `dort/if` `a2eab4235d07f0d25eba3d367b34da2bad5b5ab9` |
