@@ -102,6 +102,22 @@ It does not tell the contract the finalization verdict of another
 deploy. The inclusion height, the finalized floor and the deadline
 chosen by the owner answer different questions.
 
+Claude's example settles question 8 for the pinned node. In
+[PoS withdrawal][withdraw], the contract takes the first field and
+sets the payout threshold to
+`quarantineLength + epochLength * (1 + blockNumber / epochLength)`.
+The [system call to close a block][close] reads the height again.
+At an epoch boundary it processes withdrawals before choosing the
+active validators. [Removing a bond][remove] and [reaching the
+payout height][payout] are different events. I checked the source
+against blob `ac8e9963f081fcf30eaa8885b6c25caaa64982c4` in both
+pinned trees.
+
+For a worker transfer, a command can check a stored boundary when
+it runs. PoS has a system caller for block closure. An application
+would still need a trigger or a check on its next command. A height
+check alone cannot resolve an earlier external dispatch.
+
 ### What to ask and test next
 
 The [test host journal](../../failure_tests/activation_race_in_image.py#L89-L118)
@@ -136,6 +152,10 @@ does not settle the fate of an independent external action.
 [phlo]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/docs/rholang/13-cost-model.md#L168-L180
 [block]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/docs/rholang/10-system-channels.md#L147-L180
 [blocktest]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/test/resources/BlockDataContractTest.rho#L15-L26
+[withdraw]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/main/resources/PoS.rhox#L374-L395
+[close]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/main/resources/PoS.rhox#L565-L608
+[remove]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/main/resources/PoS.rhox#L633-L642
+[payout]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/main/resources/PoS.rhox#L710-L713
 [limits]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/finality/deploy_lifecycle.rs#L52-L93
 [verdict]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/finality/deploy_lifecycle.rs#L522-L585
 [register]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/api/deploy_finalization_status.rs#L185-L208
