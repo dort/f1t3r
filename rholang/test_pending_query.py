@@ -15,10 +15,10 @@ from . import (gslt, learn, learn_probe, package_worker, pending_query, pending_
 from .test_task_package import control, ready
 
 
-def publish(run, state):
+def publish(run, state, controller=task_package):
     for name in task_package.WORKERS[:2]:
-        kind, state, *_ = task_package.transition(state, name, ready(state, name),
-                                                  name + state[1][1], run=run)
+        kind, state, *_ = controller.transition(state, name, ready(state, name),
+                                               name + state[1][1], run=run)
         if kind != "Reported":
             raise AssertionError("failed to publish the fixture")
     return state

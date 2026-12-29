@@ -19,12 +19,12 @@ from .transport import ROOT
 CHECKOUT = Path(os.environ.get("F1T3R_IF_CHECKOUT", ROOT.parent / "if"))
 
 
-def fresh(payload):
+def fresh(payload, module="rholang.query_start_worker"):
     """Run without the prior worker's files, journal or environment."""
     code = ('import runpy, sys; sys.path.insert(0, sys.argv[1]); '
-            'runpy.run_module("rholang.query_start_worker", run_name="__main__")')
+            'runpy.run_module(sys.argv[2], run_name="__main__")')
     with TemporaryDirectory() as root:
-        result = subprocess.run([sys.executable, "-IBS", "-c", code, str(ROOT)], cwd=root, env={},
+        result = subprocess.run([sys.executable, "-IBS", "-c", code, str(ROOT), module], cwd=root, env={},
                                 input=json.dumps(payload), capture_output=True, text=True,
                                 timeout=15, check=True)
         if list(Path(root).iterdir()):
@@ -32,12 +32,20 @@ def fresh(payload):
         return json.loads(result.stdout)
 
 
-class QueryStartTests(unittest.TestCase):
+class QueryScenario:
+    controller = query_start
+
     @classmethod
     def setUpClass(cls):
-        run, state, _, actors, rows = control()
+        run, original, _, actors, rows = control()
         cls.run_id = run
-        cls.first = state = publish(run, state)
+        state = cls.controller.initial()
+        for row in rows[1:95]:
+            _, state, *_ = cls.controller.transition(state, actors[row["signer"]], row["signal"],
+                                                     row["deploy"], run=run)
+        if state[:4] != original:
+            raise AssertionError("changed the first publication")
+        cls.first = state = publish(run, state, cls.controller)
         # Replay through rollback and the second comparison, inserting a Start
         # immediately before the first repaired Note. Preserve the original IDs.
         for i, row in enumerate(rows[95:178], 96):
@@ -45,20 +53,20 @@ class QueryStartTests(unittest.TestCase):
             if i == 104:
                 n, event, step, writer = cmd[1], *state[2][1:], state[1][1]
                 start = ["StartModel", n, event, step, writer]
-                kind, state, *_ = query_start.transition(state, "helper", start, "old", run=run)
+                kind, state, *_ = cls.controller.transition(state, "helper", start, "old", run=run)
                 if kind != "ModelStarted":
                     raise AssertionError(kind)
                 cls.old = cmd = ["AnswerModel", *start[1:], "old", cmd[2]]
-            kind, state, effect, details = query_start.transition(state, actor, cmd, row["deploy"], run=run)
+            kind, state, effect, details = cls.controller.transition(state, actor, cmd, row["deploy"], run=run)
             expected = (ref["kind"], ["Quiet"] if i == 101 else ref["effect"],
                         [*ref["details"], "old"] if i == 104 else ref["details"])
             # A Pause opens publication instead of retaining a bare comparison.
             if (kind, effect, details) != expected or (97 <= i < 178 and "state" in ref and state[:3] != ref["state"]):
                 raise AssertionError(i)
-        cls.second = publish(run, state)
+        cls.second = publish(run, state, cls.controller)
 
     def issue(self, state, actor, cmd, deploy):
-        return query_start.transition(state, actor, cmd, deploy, run=self.run_id)
+        return self.controller.transition(state, actor, cmd, deploy, run=self.run_id)
 
     def ask(self, initial, mode, tag="new"):
         cmd = ["Decide", *initial[2][2][1:3], mode]
@@ -68,8 +76,8 @@ class QueryStartTests(unittest.TestCase):
         kind, heard, *_ = self.issue(active, "agent", event, tag + "-event")
         self.assertEqual(kind, "Hear")
         kind, asked, effect, details = self.issue(heard, "agent", ["Step"], tag + "-ask")
-        original = pending_query.transition(heard, "agent", ["Step"], tag + "-ask", run=self.run_id)
-        self.assertEqual((kind, asked, details), ("Ask", original[1], []))
+        original = pending_query.transition(heard[:4], "agent", ["Step"], tag + "-ask", run=self.run_id)
+        self.assertEqual((kind, asked[:4], details), ("Ask", original[1], []))
         self.assertEqual(effect, original[2] if mode == "Keep" else ["Quiet"])
         return asked, original[2]
 
@@ -117,7 +125,10 @@ class QueryStartTests(unittest.TestCase):
         self.refuse(done, "owner", proposal[1])
         self.assertEqual(inspect(done, "final"), ["Recorded", ["OwnerConfirmed", row, "hold", "confirmed"]])
         self.assertEqual(done[0][3][1][2], state[0][3][1])
+        return done
 
+
+class QueryStartTests(QueryScenario, unittest.TestCase):
     def test_loss_before_start_and_after_provider_acceptance(self):
         for index, initial in enumerate((self.first, self.second)):
             for mode in ("Augment", "Replace"):

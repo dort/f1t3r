@@ -1,0 +1,25 @@
+  // Called while the command owns cell. Only a repaired model Note
+  // replaces the record. Ordinary commands never copy this history.
+  contract saveQuery(@facts, @store, @job, @decisions, @waiting, @details, @identity, out) = {
+    new prior, checked in {
+      queryAttempt!(facts, store, job, decisions, *prior) |
+      for (@attempt <- prior) {
+        match [attempt, waiting, details] {
+          [[start, base, ["AwaitAnswer", n, context]],
+           ["Offered", offer], [writer, value, prediction, winner]] => {
+            if (start == winner and writer == store.nth(1) and
+                offer == ["send.0", "fixture", job.nth(1).nth(1), job.nth(1).nth(2),
+                          n, writer, identity, value]) {
+              checked!(["Complete", start, base, context, offer, prediction])
+            } else { checked!(["Incomplete"]) }
+          }
+          _ => checked!(["Incomplete"])
+        }
+      } |
+      // Consume the previous result before releasing the command.
+      // Nothing here changes the decision book or authorizes a send.
+      for (@result <- checked; _ <- archive) {
+        archive!([job.nth(1).nth(2), result]) | out!(decisions)
+      }
+    }
+  } |

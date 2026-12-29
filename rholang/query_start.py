@@ -4,6 +4,7 @@ from textwrap import dedent, indent
 
 from . import last_batch, pending_query, task_decision, task_package
 from .probe import require
+from .task_package import initial
 
 
 def install(run, keys):
