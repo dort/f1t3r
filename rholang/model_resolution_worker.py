@@ -6,6 +6,19 @@ from . import model_outage_worker, pending_query_worker, task_tool
 from .probe import require
 
 
+def check_offer(wait, writer, offer, prediction):
+    _, number, (_, store, (_, event, step), _) = wait
+    # Re-evaluate the bound programs even when the independent log
+    # is gone. The read alone cannot attest a provider acceptance.
+    revised = task_tool.select(store[2][4][3], store[4])
+    if store[2][3] == "Augment":
+        value, expected = task_tool.select(store[3][4][3], store[4]), revised
+    else:
+        value, expected = revised, []
+    require(offer == ["send.0", "fixture", event, step, number, store[1], writer, value]
+            and prediction == expected, "wrong Note")
+
+
 def recover(receipt, run, read, step, start, records):
     match receipt:
         case {"details": [ref, [height, [_, base, wait] as attempt, outcome]]}:
@@ -54,15 +67,7 @@ def recover(receipt, run, read, step, start, records):
                     record(helper, claimed)
                 case _:
                     raise ValueError("invalid delivery")
-            # Re-evaluate the bound programs even when the independent log
-            # is gone. The read alone cannot attest a provider acceptance.
-            revised = task_tool.select(store[2][4][3], store[4])
-            if store[2][3] == "Augment":
-                value, expected = task_tool.select(store[3][4][3], store[4]), revised
-            else:
-                value, expected = revised, []
-            require(offer == ["send.0", "fixture", event, step, number, store[1], writer, value]
-                    and prediction == expected, "wrong Note")
+            check_offer(wait, writer, offer, prediction)
         case _:
             raise ValueError("invalid resolution")
     pending_query_worker.package(base, wait, run, read, *writers)

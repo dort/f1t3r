@@ -1,0 +1,78 @@
+  // Entry holds the live cell. Keep one pair independently of the most
+  // recent delivery. The closed attempt never becomes an open ModelJob.
+  contract linkStep(@actor, @signal, @identity, @facts, @store, @job, @decisions, @height, out) = {
+    for (@pair <- links) {
+      match [pair, job, facts.nth(4), signal] {
+        [[], ["ModelClosed", ["ModelReport", ["ModelJob", ["Question", input, ask], priority, through,
+                               [_, start, _]], [report, _, ["NoReply"]]], [owner, closed, _], late],
+         ["Model", n], ["StartSuccessor", _, _, _, _, _, _, _]] => {
+          new prior in {
+            queryAttempt!(facts, store, job.nth(1), decisions, *prior) |
+            for (@attempt <- prior) {
+              match attempt {
+                [_, _, ["AwaitAnswer", _, _]] => {
+                  if ((actor == "clientA" or actor == "clientB") and
+                      (priority == "Either" or actor == priority or height > through) and
+                      not (height < closed) and identity != start and
+                      signal == ["StartSuccessor", n, input, ask, store.nth(1), start, report, owner]) {
+                    links!([attempt, job.nth(2), late, [actor, identity, height, signal], []]) |
+                    out!("SuccessorStarted", facts, store,
+                         ["ModelSuccessor", ["ModelJob", ["Question", input, ask], priority, through,
+                          [actor, identity, height]], signal],
+                         ["Quiet"], [actor, identity, height, signal])
+                  } else { links!(pair) | decline!(facts, store, job, *out) }
+                }
+                _ => { links!(pair) | decline!(facts, store, job, *out) }
+              }
+            }
+          }
+        }
+
+        [[attempt, decision, late, [client, winner, at, command], []],
+         ["ModelSuccessor", ["ModelJob", ["Question", input, ask], _, _, claim], bound],
+         ["Model", n], ["AnswerSuccessor", _, _, _]] => {
+          if (actor == client and claim == [client, winner, at] and bound == command and
+              not (height < at) and signal == ["AnswerSuccessor", command, winner, ["Wants", "open_tasks"]]) {
+            // Apply the installed MM2 repair through the ordinary Note path.
+            new result in {
+              modelStep!(actor, ["AnswerModel", n, input, ask, store.nth(1), winner, ["Wants", "open_tasks"]],
+                         identity, facts, store, job.nth(1), height, *result) |
+              for (@kind, @after, @chosen, @waiting, @effect, @details <- result) {
+                match [kind, waiting, details] {
+                  ["Note", ["Offered", offer], [_, _, prediction, _, _]] => {
+                    links!([attempt, decision, late, pair.nth(3), [identity, height, actor, signal, offer, prediction]]) |
+                    out!(kind, after, chosen, waiting, effect, details)
+                  }
+                  _ => { links!(pair) | decline!(facts, store, job, *out) }
+                }
+              }
+            }
+          } else { links!(pair) | decline!(facts, store, job, *out) }
+        }
+
+        // Use the frozen question, even after delivery, rollback or a
+        // different Ask. A return for another Step follows the usual path.
+        [[[[_, _, [original, start, _], _], _, ["AwaitAnswer", n,
+            ["Context", previous, ["Question", input, ask], _]]], decision, [], [_, _, at, _], applied],
+         _, _, ["AnswerModel", _, _, _, _, _, _]] => {
+          if (actor == original and not (height < at) and
+              signal == ["AnswerModel", n, input, ask, previous.nth(1), start, ["Wants", "open_tasks"]]) {
+            links!([pair.nth(0), decision, [identity, height, actor, signal], pair.nth(3), applied]) |
+            out!("LateAnswer", facts, store, job, ["Quiet"], [identity, height, actor, signal])
+          } else { links!(pair) | govern!(actor, signal, identity, facts, store, job, height, *out) }
+        }
+        _ => { links!(pair) | govern!(actor, signal, identity, facts, store, job, height, *out) }
+      }
+    }
+  } |
+
+  // Join with cell so that neither half of a Note is visible on its own.
+  contract modelPair(@pair, @step, @start, @height, out) = {
+    match pair {
+      [[[_, _, [_, writer, _], _], _, ["AwaitAnswer", _, ["Context", _, ["Question", _, ask], _]]],
+       _, _, _, _] => {
+        if (step == ask and start == writer) { out!([height, pair]) } else { out!([]) }
+      }
+      _ => out!([])
+    }
+  } |

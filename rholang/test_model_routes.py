@@ -94,7 +94,7 @@ class RouteScenario(TranscriptScenario):
     def setUpClass(cls):
         cls.run_id, state, _, actors, rows = control()
         cls.actors, cls.rows = actors, rows
-        state = [*publish(cls.run_id, state), []]
+        state = [*publish(cls.run_id, state), *cls.controller.initial()[4:]]
         for i, row in enumerate(rows[95:99], 96):
             kind, state, effect, _ = cls.controller.transition(
                 state, actors[row["signer"]], row["signal"], row["deploy"],

@@ -14,7 +14,7 @@ from .test_model_routes import A, B
 from .test_query_start import fresh
 
 
-class Resolutions(OutageScenario, unittest.TestCase):
+class ResolutionScenario(OutageScenario):
     controller = model_resolution
 
     def delayed(self, client):
@@ -38,6 +38,8 @@ class Resolutions(OutageScenario, unittest.TestCase):
         receipt = dict(run=self.run_id, kind=kind, effect=effect, details=deepcopy(details))
         return dict(receipt=receipt, run=self.run_id, step=step, start=start, read=read, records=rows)
 
+
+class Resolutions(ResolutionScenario, unittest.TestCase):
     def test_all_orders_after_losing_both_write_receipts(self):
         for client in (A, B):
             held, answer, decision, rows = self.delayed(client)
