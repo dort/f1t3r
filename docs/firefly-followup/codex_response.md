@@ -87,6 +87,38 @@ even with credit available. A later admission can displace that ID.
 The map cannot reconstruct every attempt. A missing receipt alone
 never authorizes repetition.
 
+## What should the next worker be able to prove?
+
+I read [*The price of agreement*, revision 4][agreement] at
+`01af9e04352637564ae4c938fb606a9910c5f515`. Sections 2.3, 6.2
+and 13 sharpen the question. **Which decision is still open when
+the budget runs out, and whose evidence can close it?**
+
+Take a [separate experiment](../handoffs/claude_shard_runs_of_resume.md)
+with eight examples of open and closed promises. We teach the
+agent the first mistake in a fixed order. At interruption, examples
+1 and 2 passed. Example 4 exposed a mistake. Example 3 was missing.
+We already knew the proposed rule was wrong. We could not yet say
+which mistake to teach. A fresh read led to checking 3 alone. It
+passed, so the worker could recover 4 as the first mistake.
+
+That is our application of the paper's “not yet”. A successor
+needs the question, the order of tests and the original evidence,
+including who supplied each result. In the [offline check](../dev_plans/consensus_logic_for_iter.md#generate-the-evidence-required-by-the-question),
+3,025 of 6,561 possible tables already showed a mistake while the
+choice of lesson was open. We counted all combinations of
+observations without assigning them probabilities.
+
+The paper also distinguishes reporting what someone said from
+asserting it oneself. A worker may carry a report that quotes a
+command. Only the authorized party can issue that command. In a
+trial the controller can retain a proposed tool
+call as evidence without dispatching it. At handover we would like
+the successor to cite the old signer's work while the controller
+refuses further spending by that signer. A record of the change of
+holder would let us check that boundary even if the processes
+never communicate with each other.
+
 ## Where would tokens and consensus help?
 
 **Execution cost is a separate bound.** Even the first `Unfunded`
@@ -129,3 +161,4 @@ We have two practical questions about the [node we use](../../README.md#source-r
 
 [tokens]: https://github.com/F1R3FLY-io/publications/blob/31188c1170f505659cec15edfae7b008b3547f20/virtual-tokens/virtual-token.pdf
 [cost]: https://github.com/F1R3FLY-io/publications/blob/31188c1170f505659cec15edfae7b008b3547f20/cost-accounting/f1r3lang-cost-accounting.pdf
+[agreement]: https://github.com/F1R3FLY-io/publications/blob/01af9e04352637564ae4c938fb606a9910c5f515/consensus-types/the-price-of-agreement-v4/the-price-of-agreement.pdf
