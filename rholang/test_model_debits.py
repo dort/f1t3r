@@ -37,7 +37,9 @@ class DebitScenario(FlatScenario):
         cmd = next(session)
         claimed, won = self.apply(state, holder, cmd, writer, at)
         self.assertEqual(won["kind"], "ModelStarted")
-        self.assertEqual(claimed[4][3][:4], [cmd[2], state[4][0] + 1, 2, [cmd[3], writer]])
+        previous = state[4][3]
+        spent = previous[1] if previous and previous[0] == cmd[2] else 0
+        self.assertEqual(claimed[4][3][:4], [cmd[2], spent + 1, 2, [cmd[3], writer]])
         self.refused(claimed, holder, cmd, at + 1)
         return session, cmd, claimed, won
 

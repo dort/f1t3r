@@ -6,6 +6,11 @@ from . import check_replies, flat_batch, model_clients, model_counted, model_deb
 from .model_preference import Preference
 from .probe import require
 
+# Tested reader capacity, independent of the shard. Leave room for a
+# nested 256-step question number in an old delivery and the outer
+# receipt. A different reader can accept a longer history.
+MAX_START_ROWS = 512
+
 
 def specialize(source):
     """Compile the same history operations as FlatBatch with the tagged counter."""
@@ -66,6 +71,9 @@ def original(payload):
 
 
 def live_start(before):
+    match before["receipt"]:
+        case {"details": [_, _, [_, _, ["AwaitAnswer", _, ["Context", _, _, list() as rows]]]]}:
+            require(len(rows) <= MAX_START_ROWS, "cannot audit this much history after Start")
     session = model_counted.live_start(original(before))
     # Restoring the old wire grammar can exhaust the local Python reader
     # even though the flat Rholang receipt was small enough to read.
@@ -87,12 +95,15 @@ def report(**payload):
 
 def recover(**payload):
     """Reconstruct before verifying the assignments, program and exact request bytes."""
-    if "latest" in payload:
-        return model_debits_worker.audit(**dict(payload, latest=original(payload["latest"]),
-                                                earlier=original(payload["earlier"])), lapse=True)
-    if "target" in payload:
-        return model_debits_worker.history(**original(payload))
-    return model_counted.recover(**original(payload))
+    try:
+        if "latest" in payload:
+            return model_debits_worker.audit(**dict(payload, latest=original(payload["latest"]),
+                                                    earlier=original(payload["earlier"])), lapse=True)
+        if "target" in payload:
+            return model_debits_worker.history(**original(payload))
+        return model_counted.recover(**original(payload))
+    except RecursionError as exc:
+        raise ValueError("cannot expand the archived history") from exc
 
 
 if __name__ == "__main__":

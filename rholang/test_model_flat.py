@@ -11,6 +11,7 @@ from .model_flat import Flat, pack, restore
 from .test_gslt import emitted
 from .test_model_debits import DebitScenario
 from .test_model_handover import CUTOFF
+from .test_model_refusal import ERROR
 from .test_model_return import START
 from .test_model_routes import A, B
 from .test_query_start import fresh
@@ -121,6 +122,70 @@ class FlatHistory(DebitScenario, unittest.TestCase):
         rows = before["receipt"]["details"][2][2][2][3]
         rows.extend([["Rested"]] * sys.getrecursionlimit())
         self.assertLessEqual(depth(before["receipt"]), 16)
-        with self.assertRaisesRegex(ValueError, "cannot expand"):
+        with self.assertRaisesRegex(ValueError, "cannot audit"):
             next(model_flat.live_start(before))
         self.assertEqual((asked[2][4], asked[4][3], self.handler.served), ([], [], 0))
+
+    def test_last_supported_start_can_still_reconstruct_the_archived_bytes(self):
+        # Extend the same four observations with identical older entries.
+        # The closed fixture's original delivery includes a question number.
+        asked = self.ask_flat(A)
+        before = self.client_read(asked, A, "initial", 1015)
+        claim, _, report = self.exchange(asked, A, START, 1016, 402)
+        confirmed = self.client_read(claim, A, "confirmed", 1017)
+        stopped = self.lose_receipt(claim, A, report, "refusal", CUTOFF)
+        slot = self.history(stopped, [], "slot", 1020)
+        start = next(model_flat.live_start(before))
+        _, win = self.apply(asked, A, start, START, 1016)
+        initial_rows = before["receipt"]["details"][2][2][2][3]
+        for rows in (initial_rows, confirmed["receipt"]["details"][2][2][2][3],
+                     win["state"][0][3][1], slot["receipt"]["details"][1][4][1][1][2][2][3]):
+            delivery = deepcopy(next(row for row in rows if row[:2] == ["Did", "send.0"]))
+            delivery[2][1][2][4] = ["Number", model_counted.MAX_EXPANSION]
+            rows.extend([["Rested"]] * (model_flat.MAX_START_ROWS - len(rows) - 1))
+            rows.append(delivery)
+
+        session = model_flat.live_start(before)
+        self.assertEqual(next(session), start)
+        request = session.send((START, win, confirmed))
+        self.assertEqual(model_flat.report(**{k: v for k, v in confirmed.items() if k != "records"},
+                                           request=request, status=402, data=ERROR), report)
+        proof = fresh(slot, model_flat.__name__)
+        self.assertEqual(bytes.fromhex(proof["request_body"]), request["payload"])
+        initial_rows.append(["Rested"])
+        with self.assertRaisesRegex(ValueError, "cannot audit"):
+            next(model_flat.live_start(before))
+
+    def test_new_input_spends_its_own_unit_without_changing_either_debit(self):
+        asked = self.ask_flat(A)
+        claimed, _, refusal = self.exchange(asked, A, START, 1016, 402)
+        stop = self.lose_receipt(claimed, A, refusal, "refusal", CUTOFF)
+        wake = model_flat.recover(**self.read_flat(stop, B, "wake", 1027), limit=2)["command"]
+        again, _ = self.apply(stop, "agent", wake, "next-step", 1027)
+        grant, _, answer = self.exchange(again, B, "last", 1028, 200)
+        state = self.lose_receipt(grant, B, answer, "return", 1030)
+        offer, number = pack(state[2][1]), pack(state[0][2][1])
+        for at, (actor, command, writer, kind) in enumerate((
+            ("helper", ["Start", offer], "delivery", "Started"),
+            ("owner", ["Unknown", offer, "delivery"], "hold", "Held"),
+            ("owner", ["Confirm", "hold", [["Accepted", self.run_id, offer, "delivery"]]], "ok", "Recorded"),
+            ("agent", ["Step"], "pause", "Ask"),
+            ("helper", ["Answer", number, ["Rests"]], "rest", "Pause"),
+        ), 1031):
+            state, receipt = self.apply(state, actor, command, writer, at)
+            self.assertEqual(receipt["kind"], kind)
+        event = ["Event", pack(state[0][2][1]), state[1][1], "query-send"]
+        heard, _ = self.apply(state, "agent", event, "new-input", 1036)
+        other, _ = self.apply(heard, "agent", ["Step"], "new-step", 1037)
+        claim, _, cmd = self.exchange(other, B, "new-start", 1038, 402)
+        latest = self.lose_receipt(claim, B, cmd, "new-report", 1040)
+        head = model_flat.recover(**self.history(latest, [], "current", 1041))
+        self.assertEqual((head["spent"], head["event"], head["position"]), (1, "new-input", 3))
+        second = self.history(latest, head["earlier"], "second", 1042)
+        first = self.history(latest, model_flat.recover(**second)["earlier"], "first", 1043)
+        pair = fresh(dict(retiring=A, cutoff=CUTOFF, earlier=first, latest=second), model_flat.__name__)
+        self.assertEqual([(p["event"], p["spent"]) for p in pair], [("local-100", 1), ("local-100", 2)])
+        self.assertEqual(pair[1]["delivery"], ["helper", "delivery", 1031])
+        with self.assertRaises(ValueError):
+            model_flat.recover(retiring=A, cutoff=CUTOFF, earlier=second,
+                               latest=self.history(latest, [], "other", 1044))
