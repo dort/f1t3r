@@ -170,6 +170,14 @@ the fake handler. All 16 offline schedules held the unreported
 claim. Only an independent log could confirm the second exchange.
 Neither a missing report nor a logged success authorized a repeat.
 
+In the [saved answer comparison](../handoffs/claude_and_iterfly_mm2_saved_answer.md#which-copy-can-reach-memory),
+the replacement needed the winner's prepared return, the matching
+exchange and evidence that first publication was still due. In
+16 offline orders the original and the forwarded copy produced
+one A and C result despite loss of the Note receipt. The runner
+returned Past once after comparing the two histories in Rholang.
+Recovery with a lost copy still stalled.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

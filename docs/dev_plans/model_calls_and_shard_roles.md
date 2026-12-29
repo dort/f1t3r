@@ -496,6 +496,17 @@ the peer stopped before dispatch or after the handler logged a
 report. All 16 cases held. Including both contexts kept the read
 at 16 nested lists and copied each older history entry twice.
 
+After the [peer saved its return](../handoffs/claude_and_iterfly_mm2_saved_answer.md#which-copy-can-reach-memory),
+a replacement could forward the original versioned AnswerModel
+when the independent log matched both exchanges and a separate
+observation established readiness for first publication. Missing,
+pending and expired verdicts supplied no such evidence. Two
+history reads recovered the actual writer after a lost Note
+receipt. A delayed copy after rollback was Ignored. Checking
+both contexts in Rholang and returning their common fields once
+cut the offline runner receipt from 3,393 to 1,964 bytes.
+The job and archive still keep their own copies.
+
 **Next experiments.** Give each worker an empty local directory
 and its own route. Complete the remaining schedules offline, then
 repeat on an isolated shard with a counting fake. Keep live accounts out.
@@ -554,6 +565,7 @@ Report successful continuation separately from safe holds.
 | f1t3r bare list measurement by Claude and [depth review](../../failure_tests/receipt_depth_probe_review_by_codex.md) | `b300f3c2e93ab0412e077efe368f5156e7d796e4` and `d90f26176b6d8e3554b89ed582d7e82307b44899` |
 | f1t3r exact bare list comparison and offline review | `c96f0f22ad528c6fd9c229f87cb76fb4cb2a1cae` and `c3a5aa54d9ae1d467d4a0e490c79048f969d9cbf` |
 | f1t3r joined runner read before the second return | `07ce158277c4e1ce61c43e244affc35fc3a28f2e` |
+| f1t3r shared context and recovery of a saved versioned answer | `faa0e1d5ad10fd14ab3c95a77d0ac92afea62650` |
 | Successor and refusal controls' fake provider | `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` |
 | Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |
 | Outage tests' fake provider and [release review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#lookup-repaired-and-a-separate-release-check) | `dort/if` `5768ddb1c24ada5989c14827cd6cc53595e9663b` |
