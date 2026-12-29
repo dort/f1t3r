@@ -328,6 +328,14 @@ lost the winning verdict or the following read and stopped with zero
 calls. A pending carrier gave no authority. The fixture still needs
 all four readers.
 
+**Provider outage.** In the [separate report experiment](model_calls_and_shard_roles_review_by_claude_response.md#what-survived-the-provider-outage),
+one read recovered the winner's recorded HTTP 402 and all 32 bytes
+of the synthetic error. The same NoReply report fit an empty log,
+a lost 402 and a lost 200. Before the report settled even a received
+402 could disappear with the client. The evidence check preserved
+the original claim and granted no new call. These runs stopped
+without completing the turn.
+
 **Next experiments.** Give each worker an empty local directory
 and its own route. Complete the remaining schedules offline, then
 repeat on an isolated shard with a counting fake. Keep live accounts out.
@@ -358,6 +366,8 @@ Report successful continuation separately from safe holds.
 | f1t3r prepared model return experiment | `d013484aea16381810ec6c7fe651931911364ba8` |
 | f1t3r return verdicts and MM2 comparison | `0575b7ed6ed8675d2f838b0434d15ee1f7086799` |
 | f1t3r live model client, MM2 dispatch and both queue routes | `58c816e616832990583c0c51e17d7c4be3f642cd` |
+| f1t3r model report, independent provider evidence and MM2 checks | `5d75b81af1026c0c3b375bc895244a506ae646cd` |
+| Outage tests' fake provider and [release review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#lookup-repaired-and-a-separate-release-check) | `dort/if` `5768ddb1c24ada5989c14827cd6cc53595e9663b` |
 | Route tests' fake provider and [two-request review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#checking-the-two-request-repair) | `dort/if` `2395aae8d7c9df34f00549905852dce9f9769842` |
 | Return verdicts' fake provider and [reader recheck](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#one-map-and-a-second-value) | `dort/if` `a2eab4235d07f0d25eba3d367b34da2bad5b5ab9` |
 | Prepared return's fake provider and [record filter review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#an-installation-and-an-owner-supersede) | `dort/if` `1068c97dc9f510c69b0fb111ee638f9209113982` |

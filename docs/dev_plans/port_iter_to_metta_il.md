@@ -54,6 +54,16 @@ at one ID. With one request beside an unrelated map the bridge
 could send a request that owner preparation could not identify.
 These were synthetic inputs.
 
+In the [provider outage comparison](model_calls_and_shard_roles_review_by_claude_response.md#what-survived-the-provider-outage),
+the winner could record a known refusal or a missing reply beside
+its original Start. A missing reply left the same read with zero or
+one fake acceptance. Neither report authorized another call. The
+[bridge lookup repair](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#lookup-repaired-and-a-separate-release-check)
+passed in both map orders. A separate synthetic case with two
+automatic supersedes at one ID applied a decision to the wrong
+request. Bind any release to the original attempt as well as
+the decision that names it.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
