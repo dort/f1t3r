@@ -210,6 +210,40 @@ class OnePassJournalTests(TestCase):
         with self.assertRaisesRegex(ValueError, "exactly one"):
             list(charges(report + report, "BoundsFirstGap"))
 
+    def test_repaired_bounds_need_both_labels_even_when_the_receipts_are_identical(self):
+        report = ONE_PASS.read_text()
+        label = "BoundsBothWaiting at `5689136`, all 54:"
+        unlabelled = report.replace(" at `5689136`, all 55:", ":").replace(" at `5689136`, all 54:", ":")
+        for altered in (report + BOUNDS.read_text(), report + report, unlabelled, report.replace(label, ""),
+                        report.replace(label, "BoundsBothWaiting:"),
+                        report.replace(label, label.replace("5689136", "18b6f34")),
+                        report.replace(label, label.replace("54", "55"))):
+            for name in row_cells.STRATEGIES:
+                with self.assertRaisesRegex(ValueError, "repaired Bounds pair"):
+                    list(charges(altered, "Bounds" + name))
+
+    def test_repaired_bounds_and_one_pass_share_a_schedule_but_pay_for_different_plans(self):
+        report = ONE_PASS.read_text()
+        for name, total, saved, plans_saved, extra_retired, last in (
+                ("FirstGap", 6135167, 315298, 331037, {11: 140, 16: -33, 27: 76, 46: -108, 50: 17},
+                 (39487, -5, 48097, 150, 48563)),
+                ("BothWaiting", 6030905, 291048, 308472, {11: 170, 16: 218, 25: -27, 42: 68, 46: 197},
+                 (39286, -1, 48092, 47, 48452))):
+            _, control = observations("Bounds" + name, text=report)
+            _, single = observations("OnePass" + name, text=report)
+            self.assertEqual([r[:3] for r in control], [r[:3] for r in single])
+            self.assertEqual(sum(r[3] for r in control), total)
+            delta = [(a[0], a[2]["kind"], a[3] - b[3]) for a, b in zip(control, single, strict=True)]
+            self.assertEqual(sum(cost for _, _, cost in delta), saved)
+            reads = [cost for _, kind, cost in delta if kind == "RowPlan"]
+            self.assertEqual(len(reads), 16 if name == "FirstGap" else 14)
+            self.assertGreater(min(reads), 0)
+            self.assertEqual(sum(reads), plans_saved)
+            self.assertEqual({b: -cost for b, kind, cost in delta if kind == "Retired"}, extra_retired)
+            # Keep the h check and seal separate from the three reads.
+            gap = 41 if name == "FirstGap" else 37
+            self.assertEqual(tuple(cost for b, _, cost in delta if gap <= b <= gap + 4), last)
+
     def test_a_complete_journal_excludes_unsubmitted_rows_and_relabelled_replies(self):
         for _, rows in self.runs.values():
             prefix = next(plans(rows))

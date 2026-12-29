@@ -15,11 +15,25 @@ INTERVALS = {
     "FirstGap": ((6, 10), (20, 26), (31, 45)),
     "BothWaiting": ((6, 10), (20, 24), (29, 41)),
 }
+BOUNDS_RERUN = {
+    "BoundsFirstGap": "BoundsFirstGap at `5689136`, all 55:",
+    "BoundsBothWaiting": "BoundsBothWaiting at `5689136`, all 54:",
+}
 
 
 def charges(text, scenario):
     """Only the four columns of the published deploy table are data."""
-    heading = f"\n{scenario}:\n"
+    label = f"{scenario}:"
+    # The OnePass report also contains both repaired Bounds controls.
+    # The original schedules have identical receipt kinds and positions,
+    # so replay alone would accept a mixture of the two revisions.
+    if scenario in BOUNDS_RERUN:
+        labels = re.findall(r"^Bounds(?:FirstGap|BothWaiting)(?: at .*)?:$", text, re.MULTILINE)
+        if any(" at " in item for item in labels) or "\nOnePassFirstGap:\n" in text:
+            require(sorted(labels) == sorted(BOUNDS_RERUN.values()),
+                    "need exactly one repaired Bounds pair at 5689136")
+            label = BOUNDS_RERUN[scenario]
+    heading = f"\n{label}\n"
     require(text.count(heading) == 1, f"need exactly one {scenario} charge table")
     table = text.split(heading, 1)[1].strip().split("\n\n", 1)[0]
     for line in table.splitlines()[2:]:

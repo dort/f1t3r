@@ -585,8 +585,18 @@ charges for each family.
 
 ```sh
 python3 -B -m experiments.gslt.check_one_pass OnePass --mork "$MORK_BIN" --report docs/handoffs/claude_shard_runs_of_one_pass.md
+python3 -B -m experiments.gslt.check_one_pass Bounds --mork "$MORK_BIN" --report docs/handoffs/claude_shard_runs_of_one_pass.md
 python3 -B -m experiments.gslt.check_one_pass Bounds --mork "$MORK_BIN" --report docs/handoffs/claude_shard_runs_of_bounds.md
 ```
+
+The first two commands compare the readers with the same retirement
+guard. The [OnePass report](../docs/handoffs/claude_shard_runs_of_one_pass.md)
+contains OnePass at `a75a980` and the two Bounds reruns at `5689136`.
+The second command requires both revision labels and the declared
+55 and 54 submissions. The last command reads the original Bounds
+tables at `18b6f34` for comparison with the repair. The schedule
+alone cannot distinguish these prices. The [regression tests](../experiments/gslt/test_one_pass.py)
+check all 30 plan savings and the five retirement differences per strategy.
 
 Expect three recoveries and 226 withheld controls per strategy
 on each copy. Two adjacent spans of at most 16 submissions each
