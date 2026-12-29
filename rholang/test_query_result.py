@@ -1,6 +1,6 @@
 """F5 after Note. Lose the live worker, its files and the answer receipt."""
 from copy import deepcopy
-from itertools import permutations
+from itertools import permutations, product
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -10,6 +10,14 @@ from unittest.mock import patch
 from . import (gslt, helpers, learn, learn_probe, query_result, query_result_worker as worker,
                query_start, query_start_worker as live, task_package)
 from .test_query_start import CHECKOUT, QueryScenario, fresh
+
+
+def without_adoption(claimed):
+    """Remove only the active adoption after Start. The old Note is intact."""
+    broken = deepcopy(claimed)
+    ticket = broken[1][2][0]
+    del broken[3][ticket]
+    return broken
 
 
 class QueryResultTests(QueryScenario, unittest.TestCase):
@@ -56,6 +64,30 @@ class QueryResultTests(QueryScenario, unittest.TestCase):
         kind, idle, *_ = self.issue(thinking, "helper", ["Answer", question[1], ["Rests"]], "pause")
         self.assertEqual(kind, "Pause")
         return idle
+
+    def test_step_101_after_note_rollback_and_an_ordinary_note(self):
+        step = "local-101"
+        asked = self.checkpoints[101]
+        self.assertEqual(self.result(asked, step, "before")["details"][1], [])
+        # Construct the independent row from the original wait, before looking
+        # at the archive. All three replacements must use that same row.
+        wait = live.recover(**self.peek(asked, "ask-read"))["wait"]
+        request = live.request(self.run_id, wait, "old")
+        with TemporaryDirectory() as root:
+            log = Path(root) / "provider.jsonl"
+            helpers.exchange(helpers.provider_handler(CHECKOUT), log, **request, response_body=live.ANSWER)
+            records = helpers.read(log)
+        offer = self.checkpoints[104][2][1]
+        self.assertEqual(offer[3:], [step, wait[1], "local-97", "local-104", ["Ids", ["A", "C"]]])
+        expected = ["Complete", "old", "local-20", wait[2], offer, []]
+        for point in (104, 134, 143):
+            read = f"after-{point}"
+            receipt = self.result(self.checkpoints[point], step, read)
+            self.assertEqual(receipt["details"][1], expected)
+            proof = fresh(dict(run=self.run_id, read=read, step=step, receipt=receipt, records=records),
+                          worker.__name__)
+            self.assertEqual((proof["start"], proof["offer"], proof["prediction"]), ("old", offer, []))
+        self.assertEqual(self.result(self.checkpoints[143], "local-140")["details"][1], [])
 
     def test_empty_worker_after_note_confirmation_and_rollback(self):
         for initial, base, old, new in ((self.first, "local-20", ["A"], ["A", "C"]),
@@ -136,10 +168,12 @@ class QueryResultTests(QueryScenario, unittest.TestCase):
         # at revision 3 and a new publication of the same candidate.
         previous = self.result(self.second, "local-101")["details"][1]
         self.assertEqual((previous[1], previous[4][6]), ("old", "local-104"))
-        for mode in ("Augment", "Replace"):
+        for mode, incomplete in product(("Augment", "Replace"), (False, True)):
             asked, _ = self.ask(self.second, mode)
             start = live.recover(**self.peek(asked, "before"))["command"]
             claimed, _ = self.claim(asked, start, "winner")
+            if incomplete:
+                claimed = without_adoption(claimed)
             reply = ["AnswerModel", *start[1:], "winner", ["Wants", "open_tasks"]]
             winners = []
             for order in permutations(("a", "b", "late", "past", "current")):
@@ -150,7 +184,9 @@ class QueryResultTests(QueryScenario, unittest.TestCase):
                         self.assertEqual(observed, [] if winner else previous)
                     elif action == "current":
                         observed = self.result(state, "new-ask", action)["details"][1]
-                        if winner:
+                        if winner and incomplete:
+                            self.assertEqual(observed, ["Incomplete"])
+                        elif winner:
                             self.assertEqual((observed[1], observed[4][6]), ("winner", winner))
                         else:
                             self.assertEqual(observed, [])
@@ -162,27 +198,33 @@ class QueryResultTests(QueryScenario, unittest.TestCase):
                         self.assertEqual(kind, "Note")
                         winner = action
                 self.assertEqual(state[2][1][6], winner)
-                self.assertEqual(state[4][1][4], state[2][1])
+                if incomplete:
+                    self.assertEqual(state[4], ["new-ask", ["Incomplete"]])
+                else:
+                    self.assertEqual(state[4][1][4], state[2][1])
                 winners.append(winner)
             self.assertEqual([winners.count(name) for name in "ab"], [60, 60])
 
-    def test_only_a_completed_repair_can_replace_the_record(self):
+    def test_ordinary_note_preserves_the_record(self):
         asked, request = self.ask(self.second, "Keep")
         answer = ["Answer", request[1], ["Wants", "open_tasks"]]
         kind, kept, *_ = self.issue(asked, "helper", answer, "plain")
         self.assertEqual((kind, kept[4]), ("Note", self.second[4]))
         self.assertEqual(self.result(kept)["details"][1], [])
-        # Simulate loss of the recorded decision before the model answer.
-        # A Note still cannot supply a verified package in that case.
+
+    def test_provider_row_cannot_complete_an_incomplete_record(self):
         asked, _ = self.ask(self.second, "Replace")
+        intact, payload = self.answer(asked, "winner")
         start = live.recover(**self.peek(asked, "before"))["command"]
         claimed, _ = self.claim(asked, start, "winner")
-        broken = deepcopy(claimed)
-        broken[3].clear()
+        broken = without_adoption(claimed)
         reply = ["AnswerModel", *start[1:], "winner", ["Wants", "open_tasks"]]
         kind, noted, *_ = self.issue(broken, "helper", reply, "note")
-        self.assertEqual(kind, "Note")
-        self.assertEqual(self.result(noted)["details"][1], ["Incomplete"])
+        self.assertEqual((kind, noted[:3]), ("Note", intact[:3]))
+        receipt = self.result(noted)
+        self.assertEqual(receipt["details"][1], ["Incomplete"])
+        with self.assertRaisesRegex(ValueError, "no completed query"):
+            worker.verify(**dict(payload, receipt=receipt))
         self.assertEqual(self.result(noted, "local-101")["details"][1], [])
 
     @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN for the independent MM2 comparison")

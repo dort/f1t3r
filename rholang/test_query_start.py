@@ -48,6 +48,7 @@ class QueryScenario:
         cls.first = state = publish(run, state, cls.controller)
         # Replay through rollback and the second comparison, inserting a Start
         # immediately before the first repaired Note. Preserve the original IDs.
+        cls.checkpoints = {}
         for i, row in enumerate(rows[95:178], 96):
             actor, cmd, ref = actors[row["signer"]], row["signal"], row["receipt"]
             if i == 104:
@@ -63,6 +64,8 @@ class QueryScenario:
             # A Pause opens publication instead of retaining a bare comparison.
             if (kind, effect, details) != expected or (97 <= i < 178 and "state" in ref and state[:3] != ref["state"]):
                 raise AssertionError(i)
+            if i in (101, 104, 134, 143):  # Ask, repaired Note, rollback, ordinary Note
+                cls.checkpoints[i] = deepcopy(state)
         cls.second = publish(run, state, cls.controller)
 
     def issue(self, state, actor, cmd, deploy):
