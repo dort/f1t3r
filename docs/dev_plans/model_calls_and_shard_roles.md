@@ -468,6 +468,25 @@ answer. Full audit still took 216 reads. The count leaves the
 cost of reads and unsuccessful submissions open. These copies
 have no refill and have only run offline.
 
+In the [combined experiment](../handoffs/claude_and_iterfly_mm2_model_debits.md#what-survives-both-lost-receipts)
+the second client spent the last unit on the original input.
+Each archived outcome included its debit. Two linked reads
+recovered both after the clients lost their return receipts.
+A second 402 exhausted the allowance. NoReply left the claim
+unresolved even when the fake handler logged a successful call.
+Loss of the winning Start verdict before dispatch left a debit
+with no corresponding outcome in history.
+
+On the [revised copy](../handoffs/claude_and_iterfly_mm2_model_debits.md#when-the-preference-ends),
+an unclaimed reservation ended when the preferred client retired.
+The peer became eligible at the new Ask at 1027 instead of 1032.
+An earlier grant stayed with the original signer. Flattening Past
+then reduced the deepest measured peer read from 26 to 16 lists.
+The [offline reader](../handoffs/claude_and_iterfly_mm2_model_debits.md#depth-of-the-peer-read)
+still restores the old request format and stops before proposing
+a Start with more than 512 history entries. The shard limits on
+these particular receipts are unknown.
+
 **Next experiments.** Give each worker an empty local directory
 and its own route. Complete the remaining schedules offline, then
 repeat on an isolated shard with a counting fake. Keep live accounts out.
@@ -521,6 +540,9 @@ Report successful continuation separately from safe holds.
 | f1t3r planned handover after a refusal | `5a1ee000c2afae82378d33cef0647ea5b4a1fa01` |
 | f1t3r model Start allowance and positional history | `f5ed8e4c312ca718291bce7eb24771ea025375ee` |
 | f1t3r flat GSLT number, 215 refusals and reader boundary | `aaf1712c5f71c16b35b04a12b6eb37973e299cae` and `0e0f158ed372e94a20f2835af1a093b833226a28` |
+| f1t3r two debits across retirement and revised preference window | `ed033d536ec9a259aa5215691bb477f18afba792` and `cda8c51170c0a459c07eeb39feaa73367bb4f1e3` |
+| f1t3r flat Past and worker capacity before Start | `efea71cb6b553a9a79a3b17d15f4f3feba9d729b` and `1a1e1e43e71a1c44939823c99b160bc57d0d4394` |
+| f1t3r bare list measurement by Claude and [depth review](../../failure_tests/receipt_depth_probe_review_by_codex.md) | `b300f3c2e93ab0412e077efe368f5156e7d796e4` and `d90f26176b6d8e3554b89ed582d7e82307b44899` |
 | Successor and refusal controls' fake provider | `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` |
 | Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |
 | Outage tests' fake provider and [release review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#lookup-repaired-and-a-separate-release-check) | `dort/if` `5768ddb1c24ada5989c14827cd6cc53595e9663b` |

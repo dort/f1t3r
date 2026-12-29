@@ -151,6 +151,17 @@ visible. With 216 units, the final Start succeeded after 215
 refusals. A flat GSLT number kept the peer read at 26 nested
 lists. The wire request still grew. These are offline comparisons.
 
+With [two units across retirement](../handoffs/claude_and_iterfly_mm2_model_debits.md#what-survives-both-lost-receipts),
+two history reads recovered both debits after both return receipts
+were lost. The peer's last unit could produce A and C, exhaust the
+allowance on a second 402 or leave an unresolved claim on NoReply.
+In the [revised window](../handoffs/claude_and_iterfly_mm2_model_debits.md#when-the-preference-ends)
+retirement ended an unclaimed reservation at the cutoff. Existing
+grants stayed with their holders. A [flat Past](../handoffs/claude_and_iterfly_mm2_model_debits.md#depth-of-the-peer-read)
+reduced the peer read from 26 to 16 nested lists. The offline
+worker checks its own reconstruction limit before proposing Start.
+Native readability and loss before the second return remain open.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
