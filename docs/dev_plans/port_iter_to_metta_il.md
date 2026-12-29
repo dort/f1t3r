@@ -29,6 +29,14 @@ the preferred signer remained eligible on an open job after H.
 The [store checks](../handoffs/claude_what_a_stranded_cell_is_review_by_codex.md#checking-the-five-fields-and-the-rows)
 also caught 13 changes that preserved reply counts.
 
+In the [pre-publication interruption](model_calls_and_shard_roles_review_by_claude_response.md#forwarding-the-original-return),
+the peer needed the winner's prepared return as well as the fake
+provider row. Forwarding the unchanged submission applied the answer
+once. A delayed copy was Ignored even after rollback. This offline
+copy assumes verified inputs. The [bridge reader comparison](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#an-installation-and-an-owner-supersede)
+also showed how a source filter could miss an owner supersede.
+Check settled authority before an effect.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

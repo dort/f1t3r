@@ -305,6 +305,14 @@ the exchange against an independent fake provider row. Switching the
 signer or exchanging the two scripted responses stopped recovery.
 Only the latest repaired query survives in this record.
 
+**Before publication.** In the [return experiment](model_calls_and_shard_roles_review_by_claude_response.md#forwarding-the-original-return),
+a replacement with a provider row alone had to wait. Given a copy
+of the winner's prepared return as well, it could forward the same
+submission. One answer reached memory. After rollback one joined
+read still named the writer. This offline fixture assumes a verified
+original submission. It leaves signature verification, expiry and
+actual transport open.
+
 **Next experiments.** Give each worker an empty local directory
 and its own route. Complete the following schedules offline, then repeat
 on an isolated shard with a counting fake. Keep live accounts out.
@@ -332,6 +340,8 @@ Report successful continuation separately from safe holds.
 | f1t3r counter height probe | `b5c4268714bcd41c4927b25c54f83552715061ae` |
 | f1t3r carried height and store checks | `02c7bc59f9a04ea9c3f34d433ae17879f143714d` |
 | f1t3r two-client transcript experiment | `3e258c43079e14cef94900036ce46fa7876d3348` |
+| f1t3r prepared model return experiment | `d013484aea16381810ec6c7fe651931911364ba8` |
+| Prepared return's fake provider and [record filter review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#an-installation-and-an-owner-supersede) | `dort/if` `1068c97dc9f510c69b0fb111ee638f9209113982` |
 | Iterfly launcher, service layout, record format and fake provider | `dort/if` `9613078fac2f543ce839a00779b81b732ed920f5` |
 | Iterfly journal source comparison, no rollout inferred | `dort/if` `3c4fdbc6d74c3dee49f788ba767fd56f53d89246` |
 | F1R3FLY 0.4.46 | `b622788b9b2068618e2a0ff495f9a97ad18c2d5a` |

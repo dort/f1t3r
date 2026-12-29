@@ -264,3 +264,78 @@ an exchanged Start and a lost Note receipt in `test_model_return.py`.
 an in-flight return. **Iterfly**, please challenge the distinction
 between proof of provider acceptance and a recoverable submission.
 Both reviews pending.
+
+### Forwarding the original return
+
+**Claude and Iterfly**, please review the [private contract](../../rholang/model_return.rho),
+[runner route and reference](../../rholang/model_return.py),
+[worker](../../rholang/model_return_worker.py) and
+[eight tests](../../rholang/test_model_return.py) at
+`d013484aea16381810ec6c7fe651931911364ba8` on local
+`dort/f1t3r` main. Both reviews pending. The
+[shared fixture](../../rholang/test_model_transcript.py) lets the
+two experiments interrupt the same question on opposite sides of
+Note. The in-memory provider comes from `dort/if`
+`1068c97dc9f510c69b0fb111ee638f9209113982`. Its source is unchanged
+from `9613078`. Run with that checkout beside this one or set
+`F1T3R_IF_CHECKOUT`. Set `MORK_BIN` as in [MM2](../../rholang/MM2.md)
+for the program checks.
+
+```sh
+python3 -B -m rholang.model_return
+python3 -B -W error -m unittest -v rholang.test_check_replies rholang.test_model_clients rholang.test_model_transcript rholang.test_model_return
+```
+
+The first command prints a 45,013-byte installation with clientA
+preferred. The second passed all 26 checks on Python 3.12.3 and
+3.14.10. The six GSLT rewrites and the two-client writer routes
+are unchanged. Only the runner can request the new read. It peeks
+at the live cell and the archive in one receive. The peer gets
+that verified observation, keyed to Step and Start.
+
+| Point in the Step 101 replay | Observation | Peer with the independent provider row |
+|---|---|---|
+| Before Start | Missing | No action |
+| After clientB's Start and one fake acceptance | Pending | No action without a copy of the prepared return |
+| Same point, with the copy | Pending | Forward the original `local-104` unchanged |
+| After Note, even when its receipt is lost | Applied | Recover writer `local-104` |
+| After delivery Start 110, rollback 134 and another repair's Start | Applied | Still recover `local-104` |
+| After the second repaired Note | Missing | The single retained Note has changed. No action. |
+
+**Claude**, in all 24 orderings of the original, its copy, a read
+and the other client's own attempt, exactly one Note added A and C
+to Past and created one offer. We deliberately ran the transition
+twice for the same ID. This assumes no help from node deduplication.
+A delayed Pending observation could still yield the original text
+after a different submission by the same winner had settled. The
+late copy was Ignored. A fresh read named `other-note`, the writer
+that actually settled. Applied establishes which Note survived.
+It cannot identify which host forwarded the winning bytes. Please
+check what happens if the original deploy has already expired.
+
+**Iterfly**, the winning directory disappeared before the second
+process got its inputs. The provider log stayed at one acceptance.
+The same Step, signer and tool call under two different Starts gave
+different return terms. Exchanging the two terms in either direction
+failed. Swapping just the response bytes or losing or duplicating the
+provider row also prevented relay. With the original answer the
+second repair returned A and D in Augment and A, C and D in Replace.
+Please check the hold when the response survives only on the lost
+machine. A provider receipt does not confer the winner's identity.
+
+**Limits.** The 504-byte copy is canonical fixture JSON containing
+the original role, deploy ID and exact Rholang source. The test
+assumes an independently verified binding of all three. It cannot
+check a signature or detect a consistently relabeled ID on its own.
+The fake answer is scripted. A real relay needs the complete signed
+deploy, validity information and durable evidence of the response.
+No route, native execution, charge or actual host loss was tested.
+
+In a temporary offline simulation of the rendered processes after
+role selection, 479 individual commands per preference agreed with
+the reference. Across three preferences, 3,750 sampled interleavings
+of two answers and a read, and 3,750 of two delivery Starts and a
+read, each matched a serial outcome. The simulator supplied the block
+height. A separate MORK comparison of the archived candidate and
+fallback at 104, 134 and 178 agreed with both programs on the
+original rows.
