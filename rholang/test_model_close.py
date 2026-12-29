@@ -3,8 +3,8 @@ from copy import deepcopy
 from itertools import permutations
 import unittest
 
-from . import (check_replies, gslt, model_clients, model_outage, model_retired_worker as worker,
-               model_transcript_worker as live)
+from . import (check_replies, gslt, helpers, model_clients, model_outage, model_outage_worker,
+               model_retired_worker as worker, model_transcript_worker as live)
 from .model_close import CloseRetired
 from .test_model_resolution import ResolutionScenario
 from .test_model_return import NOTE, START
@@ -13,6 +13,46 @@ from .test_query_start import fresh
 
 
 class Closures(ResolutionScenario, unittest.TestCase):
+    def test_a_known_refusal_is_recoverable_but_does_not_unblock_the_peer(self):
+        for holder, peer in permutations((A, B)):
+            # Confirm at 1017. Lose the verdict for the report at 1018,
+            # either at the cutoff or a height before it.
+            for controller in (model_outage, CloseRetired(holder, 1018), CloseRetired(holder, 1019)):
+                self.controller = controller
+                session, claimed, start, report = self.exchange(holder, 402, False)
+                state = self.record(session, claimed, report)
+                rows = helpers.read(self.log)
+                view = self.evidence(state, peer, [])
+                proof = fresh(view, model_outage_worker.__name__)
+                self.assertEqual((proof["status"], proof["report"], proof["provider"], proof["command"]),
+                                 ("Refused", ["report", 1018, model_outage.REFUSED], None, []))
+                self.assertEqual(model_outage_worker.recover(**dict(view, records=rows)), dict(proof, provider=402))
+                self.assertEqual(state[:2], claimed[:2])
+                self.assertEqual(state[0][4], ["Model", start[1]])
+                refs = [*start[1:], START]
+                for actor, command in (
+                    (peer, start), ("agent", ["Step"]), ("agent", ["Event", state[0][2][1], state[1][1], "query-send"]),
+                    (holder, ["AnswerModel", *refs, ["Wants", "open_tasks"]]),
+                    ("owner", ["SupersedeModel", *refs, "report", "owner"]),
+                    ("owner", ["SupersedeModel", *refs, ["Retired", holder], "owner"]),
+                    ("owner", ["CloseRetired", *refs, holder]),
+                ):
+                    self.refused(state, actor, command, 1021)
+                with self.assertRaises(ValueError):
+                    next(live.live_start(self.attempt(state, peer, "later", 1022)))
+                self.assertEqual((self.handler.served, helpers.read(self.log)), (1, rows))
+
+    def test_closure_before_a_report_keeps_no_late_report_slot(self):
+        for holder, peer in permutations((A, B)):
+            granted, actions = self.claim(holder)
+            kind, closed, *_ = self.issue(granted, *actions["close"], "close", 1017)
+            self.assertEqual(kind, "Superseded")
+            for observation in (["NoReply"], model_outage.REFUSED):
+                self.refused(closed, holder, [*actions["report"][1][:-1], observation], 1018)
+            payload = dict(self.evidence(closed, peer, []), client=holder, cutoff=1017, by_start=True)
+            proof = worker.recover(**payload)
+            self.assertEqual((proof["report"], proof["decision"][3], proof["late"]), ([], [], []))
+
     def claim(self, holder, *, retiring=None):
         self.controller = CloseRetired(retiring or holder, 1017)
         refs = [self.asked[0][4][1], *self.asked[2][1][1:], self.asked[1][1]]

@@ -1,4 +1,5 @@
 """One index snapshot plus an immutable Note, including a concurrent append."""
+from copy import deepcopy
 from itertools import permutations, product
 import json
 import os
@@ -9,13 +10,43 @@ from experiments.gslt.check_row_evidence import compare_actions
 from . import (check_replies, gslt, helpers, model_body, model_clients, model_history_worker as worker,
                model_index)
 from .test_model_history import HistoryScenario, size
-from .test_model_return import NOTE, START, STEP, broken_relay_evidence
-from .test_model_routes import A, B
+from .test_model_return import NOTE, PENDING, START, STEP, URI, broken_relay_evidence
+from .test_model_routes import A, B, Queue
 from .test_query_start import fresh
 
 
 class Indexed(HistoryScenario, unittest.TestCase):
     controller = model_index
+
+    def test_missing_receipt_is_distinct_from_an_explicit_empty_lookup(self):
+        states, _ = self.two()
+        for target in ([], [STEP, START], [STEP, "unknown"]):
+            signal = ["ModelHistory", target]
+            term = gslt.Call(signal).term(self.run_id, URI)
+            _, reply = Queue(self).submit(states[1834], "runner", signal, "read", term, 1835, None)
+
+            def check(result):
+                return worker.indexed_receipt(result, self.run_id, URI, "read", target)
+
+            receipt = check(reply)
+            if target == [STEP, "unknown"]:
+                self.assertEqual(receipt["details"], ["read", []])
+            else:
+                self.assertTrue(worker.recover(receipt, self.run_id, "read", target)["key"])
+            empty = deepcopy(reply)
+            for view in empty["views"].values():
+                view["receipts"] = []
+            with self.assertRaisesRegex(ValueError, "read at finalized block .*missing private Note"):
+                check(empty)
+            for change, error in ((dict(state=PENDING), PENDING), (dict(signer="other"), "signed term"),
+                                  (dict(block="other"), "disagrees"), (dict(receipts=[receipt]), "disagrees|exactly one")):
+                broken = deepcopy(empty)
+                broken["views"]["validator1"].update(change)
+                with self.assertRaisesRegex(ValueError, error):
+                    check(broken)
+            del empty["views"]["observer"]["receipts"]
+            with self.assertRaisesRegex(ValueError, "missing receipt observations"):
+                check(empty)
 
     def test_three_workers_without_files_or_initial_ids(self):
         states, _ = self.two()

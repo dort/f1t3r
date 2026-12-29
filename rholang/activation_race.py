@@ -77,7 +77,8 @@ def check_inclusion(result, signer, term):
         require(view["block"] == views["observer"]["block"], f"{node} disagrees with observer on block")
 
 
-def agreed(result, signer, term, run, *, earlier_blocks=()):
+def agreed(result, signer, term, run, *, earlier_blocks=(),
+           missing_hint="Possible stranded cell or incomplete read."):
     """Accept exactly one receipt per deploy, even though four nodes serve it."""
     check_inclusion(result, signer, term)
     deploy, views = result["deploy"], result["views"]
@@ -87,7 +88,7 @@ def agreed(result, signer, term, run, *, earlier_blocks=()):
     if all(v["receipts"] == [] for v in views.values()):
         block = views["observer"]["block"]
         raise ValueError(f"expected exactly one receipt for {deploy} at finalized block {block}, "
-                         "all four reads empty. Possible stranded cell or incomplete read. Stop.")
+                         f"all four reads empty. {missing_hint} Stop.")
     for node, view in views.items():
         require(len(view["receipts"]) == 1, f"{node} needs exactly one receipt")
         # Python container equality alone also accepts true in place of 1.

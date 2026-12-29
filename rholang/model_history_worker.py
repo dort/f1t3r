@@ -6,6 +6,25 @@ from . import model_body_worker
 from .probe import require
 
 
+def indexed_receipt(result, run, uri, read, target):
+    """Check the indexed lookup at the host's read deadline.
+
+    The two peeks hold no cell. Absence alone cannot tell a missing
+    private record from a missing index or incomplete receipt reads.
+    """
+    from . import activation_race, gslt, model_clients
+
+    require(isinstance(result, dict) and result.get("deploy") == read
+            and isinstance(result.get("views"), dict), "missing or unrelated history observation")
+    term = gslt.Call(["ModelHistory", target]).term(run, uri)
+    receipt = activation_race.agreed(
+        result, model_clients.KEYS["runner"], term, run,
+        missing_hint="The index may name a missing private Note. Check the index and receipt reads.")
+    require(receipt.get("kind") == "ModelHistory" and receipt.get("effect") == ["Quiet"]
+            and receipt.get("details", [])[:1] == [read], "wrong history read")
+    return receipt
+
+
 def recover(receipt, run, read, target):
     match receipt:
         case {"details": [ref, [height, lookup, previous, [step, note, delivery, report]]]}:
