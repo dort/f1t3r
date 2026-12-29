@@ -176,7 +176,9 @@ depends on what settled before A stopped.**
    No Rholang receive waits for HTTP while
    holding the agent’s state.
 3. **Send.** Only the original live submitter with its own settled
-   winning receipt and a matching fresh read may send. A successful
+   winning receipt and a matching fresh read may send. Check that
+   the holder is still eligible at the read's execution height.
+   A retired holder's claim can still be outstanding. A successful
    deploy can carry a refusal. Check the actual result at the block
    named by its finalized verdict. Journal the possible send durably
    before making one HTTP attempt. Disable invisible client retries.
@@ -382,6 +384,18 @@ finished one fake call. A grant settled before the cutoff still
 belonged to its original winner. When the gateway failed before
 logging, the survivor recorded NoReply and stopped.
 
+On a [copy checking retirement at confirmation](../handoffs/claude_and_iterfly_mm2_retirement.md#confirmation-after-retirement)
+the client stopped even with its original winning verdict. The
+owner could close that exact unreported grant without inventing a
+report. An earlier confirmation still let a paused worker send
+after the cutoff when the fake provider accepted its request.
+
+In a [separate transcript comparison](../handoffs/claude_and_iterfly_mm2_retirement.md#what-note-104-retained)
+the same command and tool result came from two different encodings
+of the same response. A fresh worker recovered all 189 or 174 bytes
+from the new archive. Only the independent provider record could
+corroborate the client's copy. The next repaired Note replaced it.
+
 **Next experiments.** Give each worker an empty local directory
 and its own route. Complete the remaining schedules offline, then
 repeat on an isolated shard with a counting fake. Keep live accounts out.
@@ -422,6 +436,8 @@ Report successful continuation separately from safe holds.
 | f1t3r probe correction and joined read checks | `b7cf923d6412c698d4f60f49ce739376e3036c3d` and `80916969d41ed4b35fb0d897a20ada5f637400c0` |
 | f1t3r comparison of both attempts and their finalized terms | `2f0c63f7db68de7f57a6826c27e31133b16cfc8f` |
 | f1t3r retirement test for new Starts | `cb44c053259a938479d402180d434eb6066b64b4` |
+| f1t3r confirmation after retirement and owner closure | `c06d8e63aa41ada86f1222f753c78365ea134e8d` |
+| f1t3r client response at Note | `6fc34b8cff4c3024f32853dfbad72fb305f07b45` |
 | Successor and refusal controls' fake provider | `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` |
 | Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |
 | Outage tests' fake provider and [release review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#lookup-repaired-and-a-separate-release-check) | `dort/if` `5768ddb1c24ada5989c14827cd6cc53595e9663b` |

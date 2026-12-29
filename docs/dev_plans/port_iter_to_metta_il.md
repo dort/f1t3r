@@ -99,6 +99,15 @@ remained unknown. On a [copy with one retiring role](model_calls_and_shard_roles
 the other client could win new work. A prior grant survived the
 cutoff. These tests used only offline fixtures.
 
+In the [retirement recheck](../handoffs/claude_and_iterfly_mm2_retirement.md#confirmation-after-retirement)
+a confirmation executed at the cutoff stopped the original holder.
+The owner could close the unreported claim. A worker paused after
+an earlier confirmation could still send. In a separate
+[transcript test](../handoffs/claude_and_iterfly_mm2_retirement.md#what-note-104-retained)
+one read recovered the exact client response through rollback.
+The next repaired Note displaced it. An independent provider log
+was still needed to check what reached the handler.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
