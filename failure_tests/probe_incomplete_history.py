@@ -90,8 +90,8 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
             raise error
 
     def show(name):
-        if stop is not None and node.show_block.call_count == 1:
-            # Observe the first lookup, which can precede the one that exits.
+        if (stop is not None or height_timeout) and node.show_block.call_count == 1:
+            # After a write timeout the first lookup is in the retrying poll.
             seen = root / "highest_block_seen"
             before = int(seen.read_text())
             (root / "probe_before_walk").write_text(str(before))
@@ -216,12 +216,15 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
                 failed = step(run_once=True)
             if failed[4:] != (2, "") or node.show_block.called:
                 raise AssertionError("expected timeout before the first parent")
+            if int(seen.read_text()) != (1 if height_timeout == "before" else 4):
+                raise AssertionError("timeout did not straddle the height replacement")
             # Storage works again. Retry at 4 with a missing parent, or
             # go straight to a complete scan of the older prefix at 2.
             if gap is None:
                 node.last_finalized_block.return_value = blocks[request]
         first = step(run_once=poll_error)
         if height_timeout:
+            before = int((root / "probe_before_walk").read_text())
             persisted = int(seen.read_text())
         if mode == "restart" or long_walk:
             instance.lock.close()
@@ -245,7 +248,7 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
                     or instance.unresolved or node.send_deploy.call_count != 2):
                 raise AssertionError("expected one release and one response after recovery")
         if height_timeout:
-            return persisted, first, repeated, restored
+            return before, persisted, first, repeated, restored
         return first, repeated, restored
     finally:
         instance.lock.close()
@@ -269,15 +272,21 @@ def check_older_tip(checkout, *, poll_error=False):
 
 def check_height_timeout(checkout):
     failures = 0
+    retreat = ("R", True, 0, 3, 2, "")
+    partial = ("RS", False, 1, 2, 2, "")
+    full = ("RCS", True, 0, 5, 5, "S")
     for gap in (None, "parent"):
         for when in ("before", "after"):
             for mode in ("reference", "restart"):
                 with TemporaryDirectory() as tmp, redirect_stdout(StringIO()), redirect_stderr(StringIO()):
-                    saved, first, older, restored = trial(checkout, Path(tmp), gap, mode, older_tip=True,
-                                                          height_timeout=when)
-                ok = (first[4:] == older[4:] == (2, "") and restored[1] and restored[4:] == (5, "S"))
+                    before, saved, first, older, restored = trial(
+                        checkout, Path(tmp), gap, mode, older_tip=True, height_timeout=when)
+                # The running bridge can hold R in memory even with a stale
+                # file. Require the saved maximum independently of the calls.
+                ok = (before == saved == 4 and first == (partial if gap else retreat)
+                      and older == retreat and restored == full)
                 print("PASS" if ok else "FAIL", when, "replace", "retry-tip=4" if gap else "retry-tip=2",
-                      mode, f"highest={saved}", first, older, restored)
+                      mode, f"before={before} highest={saved}", first, older, restored)
                 failures += int(not ok)
     return int(bool(failures))
 
