@@ -213,6 +213,31 @@ class RefillTests(unittest.TestCase):
         self.assertEqual((outcome["invoked"], outcome["result"]), (False, ["Ids", ["A"]]))
         self.assertEqual((f.trace, f.journal), ([], []))
 
+    def test_two_fresh_workers_choose_the_same_last_trial(self):
+        # One runner role. The two workers receive separate reads before either
+        # submission. Exercise both settled orders, without simulating a merge.
+        for first, late in (("original", "successor"), ("successor", "original")):
+            with self.subTest(first=first):
+                f = self.branch(71)
+                ticket = f.snapshot[2][0]
+                earlier = deepcopy(f.slots)
+                grant = f.command("owner", ["Fund", ticket, f.writer, ["Unit"]], "grant")
+                self.assertEqual(grant["kind"], "Funded")
+                commands = {}
+                for worker in ("original", "successor"):
+                    read = "read-" + worker
+                    observation = f.command("runner", ["Trials"], read)
+                    commands[worker] = trial_collection.resume(observation, read, RUN, funded=True)
+                    self.assertEqual(commands[worker], ["Trial", ticket, "Replace", "grant"])
+                self.assertEqual(f.command("runner", commands[first], first)["kind"], "Complete")
+                settled = f.record()
+                rejected = f.command("runner", commands[late], late)
+                self.assertEqual(rejected["kind"], "Ignored")
+                self.assertEqual(rejected["details"][3], ["Duplicate", ticket, first])
+                self.assertEqual(f.record(), settled)
+                self.assertEqual((f.balance, f.writer, f.slots["Replace"][0]), (0, first, first))
+                self.assertEqual({mode: f.slots[mode] for mode in earlier}, earlier)
+
     def test_two_workers_racing_for_one_unit_and_a_delayed_grant(self):
         for first, rival in (("Augment", "Replace"), ("Replace", "Augment")):
             f = self.branch(68)
