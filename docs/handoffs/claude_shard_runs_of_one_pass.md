@@ -64,7 +64,7 @@ every plan returned RowPlan on four readers.
 
   With eight rows settled the plan costs 135,036 against 183,675,
   26% less. From five rows on the two-pass plan rose by 12,900 to
-  15,400 per row; the one-pass plan rises by 6,700 to 7,400. This
+  15,600 per row; the one-pass plan rises by 6,700 to 7,400. This
   is the slope that made the quote come out low, roughly halved.
 - **What it costs elsewhere**: installation 17,785 and 11,344 more
   (the term is larger), and the five retirements 45,991 and 47,203
