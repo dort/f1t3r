@@ -23,7 +23,7 @@ def pack(start, data):
 def reports(start):
     answer = model_transcript_worker.response(start)
     return [pack(start, json.dumps(answer, separators=style).encode())
-            for style in (None, (",", ":"))]
+            for style in ((", ", ": "), (",", ":"))]
 
 
 def install(run, keys, *, preferred):

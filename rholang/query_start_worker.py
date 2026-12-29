@@ -16,7 +16,10 @@ def request(run, wait, start):
     while number != ["Zero"]:
         number = number[1]
         attempt += 1
-    body = dict(model="fake", messages=[{"role": "user", "content": json.dumps(context)}],
+    # The embedded prompt retains this spelling even when the surrounding
+    # request switches to compact separators.
+    prompt = json.dumps(context, ensure_ascii=True, separators=(", ", ": "), sort_keys=False)
+    body = dict(model="fake", messages=[{"role": "user", "content": prompt}],
                 metadata=dict(run=run, start=start, number=wait[1]))
     return dict(run=run, attempt=attempt, request_id=context[2][2], payload=body)
 
@@ -35,11 +38,13 @@ def matches_bytes(records, expected, body, *, status):
     if not isinstance(records, list) or len(records) != 1 or not isinstance(records[0], dict):
         return False
     row = records[0]
+    payload = expected["payload"]
+    request_body = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
     return (row.get("path") == "/chat/completions" and type(row.get("status")) is int and row["status"] == status
             and row.get("has_authorization") is False and row.get("session") == expected["run"]
             and row.get("request_deploy_id") == expected["request_id"]
             and row.get("attempt") == str(expected["attempt"])
-            and row.get("body") == base64.b64encode(json.dumps(expected["payload"]).encode()).decode()
+            and row.get("body") == base64.b64encode(request_body).decode()
             and row.get("response_body") == base64.b64encode(body).decode())
 
 

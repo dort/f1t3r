@@ -91,7 +91,8 @@ def exchange_bytes(handler, log, run, attempt, request_id, payload, response_bod
     with log.open("a", encoding="utf-8") as handler.log_file:
         conn = http.client.HTTPConnection("local.invalid")
         conn.sock = Exchange()
-        conn.request("POST", "/chat/completions", json.dumps(payload),
+        # The versioned worker has already serialized the exact request.
+        conn.request("POST", "/chat/completions", payload if isinstance(payload, bytes) else json.dumps(payload),
                      {"Content-Type": "application/json", "X-Session": run,
                       "X-Attempt": str(attempt), "X-Request-Deploy-Id": request_id})
         handler(conn.sock, ("127.0.0.1", 0), None)

@@ -1,0 +1,9 @@
+  // One fixture upgrade, for future questions only. A carried Start
+  // must use the recipe already saved beside the question.
+  contract freezeRequest(@question, @height, out) = {
+    if (height < SWITCH) {
+      out!(["ModelJob", question, "PREFERRED", height + WINDOW, [], "Spaced1"])
+    } else {
+      out!(["ModelJob", question, "PREFERRED", height + WINDOW, [], "Compact1"])
+    }
+  } |

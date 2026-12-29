@@ -17,29 +17,34 @@ def answer(receipt, run, read, client, status, data):
     return ["AnswerModel", n, event, step, store[1], start, ["Wants", "open_tasks"], report]
 
 
+def read_report(receipt, run, read, step):
+    """Check the saved Note and response independently of the request serializer."""
+    match receipt:
+        case {"details": [ref, [observed, note, delivery, report]]}:
+            receipt = dict(receipt, details=[ref, [observed, note, delivery]])
+        case _:
+            raise ValueError("missing client report")
+    proof, wait = model_transcript_worker.read_note(receipt, run, read, step)
+    require(report in model_body.reports(proof["start"]), "wrong client report")
+    _, status, prefix, writer, first, second = report
+    data = bytes.fromhex(prefix) + writer.encode("ascii") + bytes.fromhex(first + second)
+    return proof, wait, dict(status=int(status), body=data.hex())
+
+
 def recover(receipt, run, read, step, records, *, command_only=False):
     """Supply command_only only for the original ModelTranscript installation."""
-    if not command_only:
-        match receipt:
-            case {"details": [ref, [observed, note, delivery, report]]}:
-                receipt = dict(receipt, details=[ref, [observed, note, delivery]])
-            case _:
-                raise ValueError("missing client report")
-    proof, wait = model_transcript_worker.read_note(receipt, run, read, step)
+    if command_only:
+        proof, wait = model_transcript_worker.read_note(receipt, run, read, step)
+        # Only the independent log is expected to have response bytes.
+        data = json.dumps(model_transcript_worker.response(proof["start"])).encode()
+        response = None
+    else:
+        proof, wait, response = read_report(receipt, run, read, step)
+        data = bytes.fromhex(response["body"])
     start = proof["start"]
     expected = query_start_worker.request(run, wait, start)
     expected["payload"]["metadata"]["assignment"] = proof["assignment"]
     request = json.dumps(expected["payload"]).encode()
-    if command_only:
-        # This spelling is an expectation for checking the independent
-        # log. No bytes from that expectation go into client_response.
-        data = json.dumps(model_transcript_worker.response(start)).encode()
-        response = None
-    else:
-        require(report in model_body.reports(start), "wrong client report")
-        _, status, prefix, writer, first, second = report
-        data = bytes.fromhex(prefix) + writer.encode("ascii") + bytes.fromhex(first + second)
-        response = dict(status=int(status), body=data.hex())
     provider = None
     if records != []:
         require(query_start_worker.matches_bytes(records, expected, data, status=200), "unmatched provider evidence")

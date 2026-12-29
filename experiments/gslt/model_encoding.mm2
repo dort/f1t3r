@@ -1,0 +1,13 @@
+; A request atom denotes one byte string, including both levels of JSON.
+; Join an Ask, winning Start, archived Note and independent handler log.
+; Neither a known spelling nor a byte match is an instruction to send.
+(exec 11 (, (Ask $v $step $repair Spaced1)
+            (Start $v $step $repair $client $start Spaced1)
+            (Note $v $step $repair $client $start Spaced1 $request $reply)
+            (Logged $v $step $client $start $request 200 $reply))
+         (, (Action $v Matched $step $start Spaced1)))
+(exec 12 (, (Ask $v $step $repair Compact1)
+            (Start $v $step $repair $client $start Compact1)
+            (Note $v $step $repair $client $start Compact1 $request $reply)
+            (Logged $v $step $client $start $request 200 $reply))
+         (, (Action $v Matched $step $start Compact1)))

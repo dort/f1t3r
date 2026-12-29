@@ -25,7 +25,7 @@ def indexed_receipt(result, run, uri, read, target):
     return receipt
 
 
-def recover(receipt, run, read, target):
+def unpack(receipt, run, read, target):
     match receipt:
         case {"details": [ref, [height, lookup, previous, [step, note, delivery, report]]]}:
             require(ref == read and lookup == target and receipt == dict(
@@ -34,10 +34,12 @@ def recover(receipt, run, read, target):
         case _:
             raise ValueError("missing history entry")
 
-    # Validate the original assignment, context, both programs and the body
-    # before returning any bytes. Do not expose a live offer to a caller.
     transcript = dict(receipt, kind="ModelTranscript", details=[read, [height, note, delivery, report]])
-    proof = model_body_worker.recover(transcript, run, read, step, [])
+    return transcript, step, previous
+
+
+def link(proof, read, target, step, previous):
+    """Return only historical evidence, omitting the live offer."""
     start = proof["start"]
     require(target in ([], [step, start]), "different Step or Start")
     _, _, _, _, _, repair, writer, value = proof["offer"]
@@ -49,9 +51,15 @@ def recover(receipt, run, read, target):
             case _:
                 raise ValueError("invalid history link")
     return dict(key=[step, start], previous=previous, note=writer, repair=repair,
-                client=proof["assignment"][2][0], delivery=delivery, value=value,
+                client=proof["assignment"][2][0], delivery=proof["delivery"], value=value,
                 prediction=proof["prediction"], request_body=proof["request_body"],
                 client_response=proof["client_response"], provider=proof["provider"])
+
+
+def recover(receipt, run, read, target):
+    transcript, step, previous = unpack(receipt, run, read, target)
+    proof = model_body_worker.recover(transcript, run, read, step, [])
+    return link(proof, read, target, step, previous)
 
 
 if __name__ == "__main__":
