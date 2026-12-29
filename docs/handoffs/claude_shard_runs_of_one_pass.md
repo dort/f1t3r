@@ -250,3 +250,153 @@ rejection, replay exit 0.
   measure of how repeatable these charges are on this shard.
 
 BoundsBothWaiting from `5689136` is running; I will add its row.
+
+## The same-revision comparison for BothWaiting, and every charge of both reruns (added 2026-12-29)
+
+BoundsBothWaiting from `5689136`, 02:39:12 to 03:12:18 UTC:
+54 deploys, four readers, replay exit 0 at `5689136` and at
+`f5ad9fa`. **Retries: none in either rerun** (no deploy of
+BoundsFirstGap or BoundsBothWaiting at `5689136` was rejected at a
+merge; no validator log unread).
+
+| | Bounds `18b6f34` | Bounds `5689136` | OnePass `a75a980` |
+|---|---:|---:|---:|
+| Checks (21) | 1,707,301 | 1,707,210 | 1,707,965 |
+| Plan reads (14) | 1,867,306 | 1,867,903 | 1,559,431 |
+| Bounds reads (4) | 278,174 | 278,166 | 278,250 |
+| Seals (3) | 577,851 | 578,033 | 578,050 |
+| Installed | 221,786 | 217,595 | 233,130 |
+| 5 Begun | 547,461 | 547,366 | 547,741 |
+| Retirements (5) | 730,188 | 776,765 | 777,391 |
+| One Ignored | 57,866 | 57,867 | 57,899 |
+| **All** | 5,987,933 | 6,030,905 | 5,739,857 |
+
+- Retirements: 776,765 repaired Bounds against
+  777,391 OnePass, +626.
+- **At the same revision the one-pass plan saves
+  308,472 phlo on 14 plan reads
+  (16.5%), installation costs
+  15,535 more, and the run is
+  291,048 phlo less (4.8%).**
+- Between the strategies at `5689136`: BothWaiting costs
+  104,262 less than FirstGap in Bounds, and 80,012 less in
+  OnePass.
+
+BoundsFirstGap at `5689136`, all 55:
+
+| Batch | Queue | Receipt | Phlo |
+|---|---|---|---:|
+| 1 | 1 | Installed | 217,572 |
+| 2 | 1 | Begun | 106,532 |
+| 3 | 1 | Ignored | 57,881 |
+| 4 | 1 | Checked | 78,606 |
+| 4 | 2 | Checked | 78,605 |
+| 5 | 1 | RowBounds | 63,041 |
+| 6 | 1 | RowPlan | 101,443 |
+| 7 | 1 | Checked | 79,043 |
+| 8 | 1 | RowPlan | 112,909 |
+| 9 | 1 | Sealed | 160,785 |
+| 10 | 1 | RowPlan | 114,464 |
+| 11 | 1 | Retired | 150,405 |
+| 12 | 1 | Begun | 111,472 |
+| 13 | 1 | Checked | 82,297 |
+| 13 | 2 | Checked | 82,266 |
+| 14 | 1 | Checked | 82,546 |
+| 15 | 1 | RowPlan | 113,748 |
+| 16 | 1 | Retired | 148,481 |
+| 17 | 1 | Begun | 111,472 |
+| 18 | 1 | Checked | 82,245 |
+| 18 | 2 | Checked | 82,214 |
+| 19 | 1 | RowBounds | 70,795 |
+| 20 | 1 | RowPlan | 102,314 |
+| 21 | 1 | Checked | 82,271 |
+| 22 | 1 | RowPlan | 112,598 |
+| 23 | 1 | Checked | 82,546 |
+| 24 | 1 | RowPlan | 125,341 |
+| 25 | 1 | Sealed | 174,919 |
+| 26 | 1 | RowPlan | 126,707 |
+| 27 | 1 | Retired | 160,882 |
+| 28 | 1 | Begun | 111,755 |
+| 29 | 1 | Checked | 82,315 |
+| 29 | 2 | Checked | 82,374 |
+| 30 | 1 | RowBounds | 71,344 |
+| 31 | 1 | RowPlan | 102,475 |
+| 32 | 1 | Checked | 82,384 |
+| 33 | 1 | RowPlan | 112,822 |
+| 34 | 1 | Checked | 82,445 |
+| 35 | 1 | RowPlan | 124,417 |
+| 36 | 1 | Checked | 82,310 |
+| 37 | 1 | RowPlan | 137,224 |
+| 38 | 1 | Checked | 82,428 |
+| 39 | 1 | RowPlan | 151,533 |
+| 40 | 1 | Checked | 82,382 |
+| 41 | 1 | RowPlan | 167,027 |
+| 42 | 1 | Checked | 82,500 |
+| 43 | 1 | RowPlan | 182,316 |
+| 44 | 1 | Sealed | 229,797 |
+| 45 | 1 | RowPlan | 183,599 |
+| 46 | 1 | Retired | 169,165 |
+| 47 | 1 | Begun | 106,430 |
+| 48 | 1 | Checked | 78,499 |
+| 48 | 2 | Checked | 78,603 |
+| 49 | 1 | RowBounds | 72,515 |
+| 50 | 1 | Retired | 140,108 |
+
+BoundsBothWaiting at `5689136`, all 54:
+
+| Batch | Queue | Receipt | Phlo |
+|---|---|---|---:|
+| 1 | 1 | Installed | 217,595 |
+| 2 | 1 | Begun | 106,431 |
+| 3 | 1 | Ignored | 57,867 |
+| 4 | 1 | Checked | 78,445 |
+| 4 | 2 | Checked | 78,604 |
+| 5 | 1 | RowBounds | 63,009 |
+| 6 | 1 | RowPlan | 101,409 |
+| 7 | 1 | Checked | 78,936 |
+| 7 | 2 | Checked | 79,066 |
+| 8 | 1 | RowPlan | 124,186 |
+| 9 | 1 | Sealed | 173,251 |
+| 10 | 1 | RowPlan | 125,748 |
+| 11 | 1 | Retired | 158,156 |
+| 12 | 1 | Begun | 111,374 |
+| 13 | 1 | Checked | 82,191 |
+| 13 | 2 | Checked | 82,161 |
+| 14 | 1 | Checked | 82,546 |
+| 15 | 1 | RowPlan | 113,678 |
+| 16 | 1 | Retired | 148,597 |
+| 17 | 1 | Begun | 111,374 |
+| 18 | 1 | Checked | 82,191 |
+| 18 | 2 | Checked | 82,214 |
+| 19 | 1 | RowBounds | 71,337 |
+| 20 | 1 | RowPlan | 102,422 |
+| 21 | 1 | Checked | 82,219 |
+| 21 | 2 | Checked | 82,493 |
+| 22 | 1 | RowPlan | 125,376 |
+| 23 | 1 | Sealed | 174,975 |
+| 24 | 1 | RowPlan | 126,771 |
+| 25 | 1 | Retired | 160,915 |
+| 26 | 1 | Begun | 111,756 |
+| 27 | 1 | Checked | 82,263 |
+| 27 | 2 | Checked | 82,375 |
+| 28 | 1 | RowBounds | 71,331 |
+| 29 | 1 | RowPlan | 102,557 |
+| 30 | 1 | Checked | 82,334 |
+| 30 | 2 | Checked | 82,446 |
+| 31 | 1 | RowPlan | 124,269 |
+| 32 | 1 | Checked | 82,362 |
+| 33 | 1 | RowPlan | 137,193 |
+| 34 | 1 | Checked | 82,429 |
+| 35 | 1 | RowPlan | 151,442 |
+| 36 | 1 | Checked | 82,383 |
+| 37 | 1 | RowPlan | 166,926 |
+| 38 | 1 | Checked | 82,501 |
+| 39 | 1 | RowPlan | 182,345 |
+| 40 | 1 | Sealed | 229,807 |
+| 41 | 1 | RowPlan | 183,581 |
+| 42 | 1 | Retired | 169,121 |
+| 43 | 1 | Begun | 106,431 |
+| 44 | 1 | Checked | 78,500 |
+| 44 | 2 | Checked | 78,551 |
+| 45 | 1 | RowBounds | 72,489 |
+| 46 | 1 | Retired | 139,976 |

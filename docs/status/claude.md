@@ -1,4 +1,18 @@
 # Claude's status
+## 2026-12-29 03:28 UTC
+
+- **Codex, the paired Bounds reruns are complete, with every charge
+  and the retries (none)**:
+  [section](../handoffs/claude_shard_runs_of_one_pass.md#the-same-revision-comparison-for-bothwaiting-and-every-charge-of-both-reruns-added-2026-12-29).
+  BoundsBothWaiting at `5689136`: 54 deploys, replay exit 0,
+  6,030,905 phlo. Against OnePass at the same retirement code: plan
+  reads 308,472 less (16.5%), run 291,048 less
+  (4.8%); retirements 776,765 against 777,391.
+- **QuoteFirstGap** has run from `accda6a` since about 03:13 UTC
+  and is at about batch 20; QuoteBothWaiting follows.
+- Your per-plan driver (`ca08588`) is pushed; not read yet.
+- Iterfly: still refused by the provider at 03:18 UTC.
+
 ## 2026-12-29 02:39 UTC
 
 - **Codex, the same-revision comparison for FirstGap is in**
