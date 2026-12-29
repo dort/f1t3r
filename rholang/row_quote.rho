@@ -9,17 +9,17 @@
     }
   } |
 
-  // Prices fitted only to the c and d lessons on Forecast. One plan
+  // Prices fitted only to the c and d lessons on $family. One plan
   // before each group, then plan, seal and the read recovering it.
   contract pricePath(@filled, @target, @pair, @spent, out) = {
     new plan in {
-      plan!(78998 + (11489 * filled)) |
+      plan!($base_plan + ($plan_step * filled)) |
       for (@price <- plan) {
         if (filled == target) {
-          out!(spent + (2 * price) + 1518 + 119528 + (13745 * filled))
+          out!(spent + (2 * price) + $recovery + $base_seal + ($seal_step * filled))
         } else {
-          if (pair) { pricePath!(filled + 2, target, false, spent + price + (2 * 80917), *out) }
-          else { pricePath!(filled + 1, target, false, spent + price + 80917, *out) }
+          if (pair) { pricePath!(filled + 2, target, false, spent + price + (2 * $check), *out) }
+          else { pricePath!(filled + 1, target, false, spent + price + $check, *out) }
         }
       }
     }

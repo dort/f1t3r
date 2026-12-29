@@ -41,7 +41,7 @@ def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False, 
     if bounds:
         require(strategy is not None and not forecast, "bounds require a separate strategy copy")
     if one_pass:
-        require(bounds, "one-pass plans require a Bounds copy")
+        require(bounds or (remaining and cost), "one-pass plans require a Bounds or RowQuote copy")
     if remaining:
         require(strategy is not None and not forecast and not bounds, "remaining work requires a separate strategy copy")
     if split_c:
@@ -101,7 +101,8 @@ def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False, 
         body += contract("row_bounds.rho", "rowEvidence")
         body += Path(__file__).with_name("row_remaining.rho").read_text().replace("ROW_STRATEGY", strategy)
         if cost:
-            body += Path(__file__).with_name("row_quote.rho").read_text()
+            from . import row_quote
+            body += row_quote.render(one_pass=one_pass)
     reader = "SlotSnapshot" if split_c else "RowSnapshot"
     core = "[ticket, scope, program, book, seal]"
     reply = f'out!("RowSnapshot", [identity, {core}])'

@@ -4,18 +4,58 @@ from itertools import product
 from unittest import TestCase
 
 from . import evidence, row_cells, row_quote
+from .row_race import ACTIVE, NOW
+from .test_row_bounds import begin
 from .test_row_cells import RUN, command
 from .test_row_remaining import abstract_book, count_work
 from .test_row_strategy import after, audit
 
 
-def quote(live, name="BothWaiting", role="runner", ticket="draft"):
-    same, reply = row_quote.transition(live, role, ["RowQuote", ticket], "read", run=RUN, strategy=name)
+def quote(live, name="BothWaiting", role="runner", ticket="draft", *, one_pass=False):
+    same, reply = row_quote.transition(live, role, ["RowQuote", ticket], "read", run=RUN,
+                                       strategy=name, one_pass=one_pass)
     assert same == live
     return reply
 
 
 class QuoteTests(TestCase):
+    def test_one_pass_copy_uses_the_same_planner_and_a_separate_read_for_prices(self):
+        for name in row_cells.STRATEGIES:
+            original = row_cells.install(RUN, evidence.KEYS, "RowCells", strategy=name, bounds=True, one_pass=True)
+            term = row_cells.install(RUN, evidence.KEYS, "RowCells", strategy=name,
+                                     remaining=True, cost=True, one_pass=True)
+            self.assertNotRegex(term, r"\$|ROW_|_PARTS|RowBounds|RowForecast")
+            for contract in ("planParts", "rowPlan"):
+                start = f"contract {contract}("
+                self.assertEqual(term.split(start)[1].split("\n  } |")[0],
+                                 original.split(start)[1].split("\n  } |")[0])
+            reader = term.split("contract countGaps(")[1].split("contract entry(")[0]
+            self.assertEqual(reader.count("snapshot!(actor, identity, *view)"), 1)
+            self.assertNotRegex(reader, r"rowPlan!|requestRow!|govern!|slot|cell!")
+            self.assertIn("77621 + (7836 * filled)", reader)
+            self.assertIn("(2 * price) + 1020 + 120634 + (13445 * filled)", reader)
+            self.assertIn("spent + price + (2 * 80949)", reader)
+            self.assertIn("spent + price + 80949", reader)
+
+    def test_the_same_estimate_leaves_the_lesson_open_until_c_arrives(self):
+        for name in row_cells.STRATEGIES:
+            for draft, key in ((ACTIVE, "c"), (ACTIVE + NOW, "d")):
+                live, _ = begin([], "draft", draft, "abd")
+                options = dict(run=RUN, strategy=name, one_pass=True)
+                reply = quote(live, name, one_pass=True)
+                result = row_quote.observe(reply, "read", live=live, **options)
+                self.assertEqual(result, dict(checks=[1, 1], batches=[5, 5], phlo=[575442, 575442], commands=[]))
+                with self.assertRaises(ValueError):
+                    row_quote.observe(reply, "read", live=live, run=RUN, strategy=name)
+                _, plan = row_quote.transition(live, "runner", ["RowPlan", "draft"], "fresh", **options)
+                self.assertEqual(plan["details"][-1], ["c"])
+                filled, _ = command(live, ["CheckRow", "draft", "c"], "writer")
+                with self.assertRaises(ValueError):
+                    row_quote.observe(reply, "read", live=filled, **options)
+                sealed, _ = command(filled, ["SealRows", "draft"], "seal")
+                self.assertEqual(sealed[-1], ["Teach", key, "seal"])
+                self.assertEqual(quote(sealed, name, one_pass=True)["kind"], "Ignored")
+
     def test_one_view_no_work_or_history(self):
         for name in row_cells.STRATEGIES:
             term = row_cells.install(RUN, evidence.KEYS, "RowCells", strategy=name, remaining=True, cost=True)
@@ -39,17 +79,21 @@ class QuoteTests(TestCase):
             book = abstract_book(known)
             state = [*draft, book, []]
             for name in row_cells.STRATEGIES:
-                costs = []
+                costs, one_pass_costs = [], []
                 for checks, batches in count_work(known, name):
                     groups = (batches - 3) // 2
                     occupied = len(book)
-                    paid = 0
+                    paid = single = 0
                     for group in range(groups):
                         width = 2 if group == 0 and checks > groups else 1
                         paid += 78998 + 11489 * occupied + width * 80917
+                        single += 77621 + 7836 * occupied + width * 80949
                         occupied += width
                     costs.append(paid + 2 * (78998 + 11489 * occupied) + 1518 + 119528 + 13745 * occupied)
+                    one_pass_costs.append(single + 2 * (77621 + 7836 * occupied) + 1020 + 120634 + 13445 * occupied)
                 self.assertEqual(quote(state, name)["details"][-1], [min(costs), max(costs)], (name, rest))
+                self.assertEqual(quote(state, name, one_pass=True)["details"][-1],
+                                 [min(one_pass_costs), max(one_pass_costs)], (name, rest))
 
     def test_later_results_raise_prices_without_changing_which_lesson_can_win(self):
         for name in row_cells.STRATEGIES:
