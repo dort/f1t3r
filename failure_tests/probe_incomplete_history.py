@@ -48,6 +48,10 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
             "S": records.request_record("session", 2, b"{}")}
     blocks = {}
     locations = {}
+    pair = None
+    if source in ("left-first", "right-first"):
+        pair = [records.request_record(session, 2, json.dumps({"session": session}).encode())
+                for session in ("left", "right")]
 
     def add(height, parents, *deploys):
         name = f"{len(blocks) + 1:064x}"
@@ -67,6 +71,10 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
                 term = ""  # hypothetical observer omits the source, not an empty on-chain program
             if deploy == "C" and source in ("map-first", "list-first"):
                 term = term.removesuffix(" }") + " | deployId!([0, 3]) }"
+            if deploy == "S" and pair:
+                # One fixed term. Only the order served by the observer changes.
+                term = (records.record_term(pair[0]).removesuffix(" }") + " | deployId!("
+                        + records.record_term(pair[1]).split("deployId!(", 1)[1])
             blocks[name].deploys.append(Row(sig=deploy, deployer=signer, errored=False, term=term))
         return name
 
@@ -134,6 +142,8 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
         if deploy == "C" and source in ("map-first", "list-first"):
             values = [rows[deploy], [0, 3]]
             return Row(par=values if source == "map-first" else values[::-1])
+        if deploy == "S" and pair:
+            return Row(par=pair if source == "left-first" else pair[::-1])
         return Row(par=[rows[deploy]])
 
     node.show_block.side_effect = show
@@ -147,7 +157,7 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
     calls = []
 
     def provider(call_file, digest, deploy, session, attempt, body):
-        calls.append(deploy)
+        calls.append((deploy, session, json.loads(body)) if pair else deploy)
         call = json.loads(call_file.read_text())
         call.update(state="answered", status=200, response="e30=")
         call_file.write_text(json.dumps(call))
@@ -195,6 +205,9 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
                 instance.serve_new_records()
         if not complete and (node.send_deploy.called or instance.allowance["decisions"]):
             raise AssertionError("published a reply or decided a release during the gap")
+        if pair:
+            named = records.read_record(node, "S", locations["S"])
+            return "".join(delivered), complete, saved(), named and named["session"], list(calls)
         return ("".join(delivered), complete, chain.unserved_blocks,
                 chain.next_height, saved(), "".join(calls))
 
@@ -309,6 +322,19 @@ def check_multiple_values(checkout):
         poll not in ((False, 2, ""), (True, 5, "S")) for poll in outcomes[0]))
 
 
+def check_request_pair(checkout):
+    """Does the provider receive the request that a separate lookup identifies?"""
+    failed = False
+    for order in ("left-first", "right-first"):
+        with TemporaryDirectory() as tmp, redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+            polls = trial(checkout, Path(tmp), None, "reference", source=order)
+        for _, _, _, named, calls in polls:
+            if calls and (not named or calls != [("S", named, {"session": named})]):
+                failed = True
+        print(order, "(rows, complete, saved height, lookup session, cumulative calls)", polls)
+    return int(failed)
+
+
 def check_older_tip(checkout, *, poll_error=False):
     failures = 0
     for gap in ("parent", "status", "data"):
@@ -396,6 +422,8 @@ def main():
                           help="compare generated, reformatted and unavailable source with an unrelated install")
     scenario.add_argument("--multiple-values", action="store_true",
                           help="compare both orders of a supersede and a list at one deploy ID")
+    scenario.add_argument("--request-pair", action="store_true",
+                          help="compare a single lookup with the provider log for two requests at one deploy ID")
     scenario.add_argument("--older-tip", action="store_true",
                           help="fall behind after a partial poll")
     scenario.add_argument("--poll-error", action="store_true",
@@ -405,6 +433,8 @@ def main():
     scenario.add_argument("--height-timeout", action="store_true",
                           help="time out once while replacing the highest block file, then restore storage")
     args = parser.parse_args()
+    if args.request_pair:
+        return check_request_pair(args.if_checkout)
     full = ("RCS", True, 0, 5, 5, "S")
     quiet = ("", True, 0, 5, 5, "S")
     print("Each poll shows (rows, complete, unserved, reader next height, saved height, cumulative calls)")
