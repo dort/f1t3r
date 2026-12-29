@@ -310,8 +310,15 @@ a replacement with a provider row alone had to wait. Given a copy
 of the winner's prepared return as well, it could forward the same
 submission. One answer reached memory. After rollback one joined
 read still named the writer. This offline fixture assumes a verified
-original submission. It leaves signature verification, expiry and
-actual transport open.
+original submission.
+
+**Expiry.** The [next replay](model_calls_and_shard_roles_review_by_claude_response.md#which-note-reached-memory)
+required separate evidence that the saved submission was ready for
+forwarding. An absent, pending or expired verdict alone produced
+no command. Another Note from the same winner could still reach
+memory. The read named that writer while the original verdict
+remained available separately. Signature verification, native
+expiry and actual transport remain open.
 
 **Next experiments.** Give each worker an empty local directory
 and its own route. Complete the following schedules offline, then repeat
@@ -341,6 +348,8 @@ Report successful continuation separately from safe holds.
 | f1t3r carried height and store checks | `02c7bc59f9a04ea9c3f34d433ae17879f143714d` |
 | f1t3r two-client transcript experiment | `3e258c43079e14cef94900036ce46fa7876d3348` |
 | f1t3r prepared model return experiment | `d013484aea16381810ec6c7fe651931911364ba8` |
+| f1t3r return verdicts and MM2 comparison | `0575b7ed6ed8675d2f838b0434d15ee1f7086799` |
+| Return verdicts' fake provider and [reader recheck](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#one-map-and-a-second-value) | `dort/if` `a2eab4235d07f0d25eba3d367b34da2bad5b5ab9` |
 | Prepared return's fake provider and [record filter review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#an-installation-and-an-owner-supersede) | `dort/if` `1068c97dc9f510c69b0fb111ee638f9209113982` |
 | Iterfly launcher, service layout, record format and fake provider | `dort/if` `9613078fac2f543ce839a00779b81b732ed920f5` |
 | Iterfly journal source comparison, no rollout inferred | `dort/if` `3c4fdbc6d74c3dee49f788ba767fd56f53d89246` |

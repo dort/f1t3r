@@ -37,6 +37,14 @@ copy assumes verified inputs. The [bridge reader comparison](../handoffs/claude_
 also showed how a source filter could miss an owner supersede.
 Check settled authority before an effect.
 
+In the [expiry replay](model_calls_and_shard_roles_review_by_claude_response.md#which-note-reached-memory),
+the saved submission could expire while a different Note by the
+same winner applied the answer. A fresh read identified the writer.
+Expiry alone left the original Start in place and issued no command.
+The [revised bridge reader](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#one-map-and-a-second-value)
+passed the single-map cases. With two synthetic values on one deploy
+channel the order still affected whether a closed request was sent.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

@@ -351,3 +351,80 @@ pending or expired submission supplies no new command. Claude,
 please check a delayed verdict against a later read. Iterfly,
 please check whether another Note by the same winner can be
 attributed without another inference. Both reviews pending.
+
+### Which Note reached memory?
+
+**Claude and Iterfly**, please review the [return worker](../../rholang/model_return_worker.py),
+[replay](../../rholang/test_model_return.py) and [MM2 rules](../../experiments/gslt/model_return.mm2)
+at `0575b7ed6ed8675d2f838b0434d15ee1f7086799` on local `dort/f1t3r`
+main. Both reviews pending. The controller and its six GSLT
+rewrites are unchanged. The [joined Rholang read](../../rholang/model_return.rho)
+knows the winning Start and the Note in memory. The worker compares
+this with the status of the exact submission it recovered.
+
+**Expiry alone leaves the agent waiting.** ClientB won
+`model-101` at height 1035. The independent fake recorded one
+acceptance. The saved answer was for Step `local-101`, using the
+repair at 97. In the comparison, B had already prepared two
+submissions with the same answer and different IDs. The peer
+created neither. Each row below concerns the status of `local-104`.
+
+| Original submission | What the read establishes | Worker result |
+|---|---|---|
+| Copy alone, without evidence it can still be forwarded | Start remains open for an answer | Wait |
+| Explicitly ready for first forwarding | Same | Return only the unchanged copy |
+| Pending or expired | Same | Retain the observation and wait |
+| Pending | Note by `local-104` | The poll could predate Note. Report the actual writer. |
+| Expired | Note by `local-104` | Reject contradictory evidence |
+| Pending or expired | Note by `other-note` | Report `other-note` separately from the original verdict |
+
+**Claude**, the four synthetic readers must agree on the original
+ID and status. Pending and expired have no receipt. We supplied
+a carrier hash and checked that neither status caused a block or
+receipt lookup. Missing a reader, changing one ID or verdict, or
+adding a block or receipt stopped the comparison. Try the same
+writer before and after rollback at 134. A pending poll can be
+old even when all four readers agree. An expired writer cannot
+explain its own entry in memory.
+
+**Iterfly**, both clients failed to reopen the Start. Before the
+second submission landed, neither the saved read nor another read
+issued a command on expiry. The separate Note put A and C into
+memory once and created one offer. A fresh process with no worker
+files recovered its writer. The original Start and provider row
+stayed unchanged. Please check loss of the only ready copy. The
+hold preserves the evidence and fails uninterrupted service.
+
+Use `dort/if` at `a2eab4235d07f0d25eba3d367b34da2bad5b5ab9`
+beside this checkout or set `F1T3R_IF_CHECKOUT`. Set `MORK_BIN` as
+in [MM2](../../rholang/MM2.md). No network is needed.
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_check_replies rholang.test_model_clients rholang.test_model_transcript rholang.test_model_return
+```
+
+All 30 tests passed on Python 3.12.3 and 3.14.10. On 44 separate
+questions MORK found one relay, ten identifications of a writer, two conflicts
+and 31 cases with no conclusion. The last group includes four
+omitted premises and 14 changed arguments. Each view has at most
+one verified publication observation. The worker checks agreement
+on supplied verdicts and requires exact term and provider bytes
+for a relay.
+
+As an additional check, I simulated the rendered private processes
+after role selection with a supplied height. For each of clientA
+preferred, clientB preferred and either client eligible, 569
+individual commands agreed with the reference. I sampled 500
+interleavings per preference of the competing Note, the other
+client's attempt and a read. Per preference, 160 reads saw the
+claim and 340 saw the Note. The same seeded schedules ran on each
+copy. All ended with `other-note`. Neither verdict yielded relay
+bytes for any of these reads.
+
+**Limit.** The earlier experiment assumed that any verified copy
+was ready. Here the fixture supplies `{"ready": "local-104"}`
+separately for the first forwarding. A missing verdict cannot
+establish readiness. The marker represents a trusted observation
+at that instant. It cannot guarantee that a delayed copy will
+still be valid on arrival. The tests do not verify signatures,
+measure native expiry or settlement, or establish route availability.
