@@ -4,7 +4,8 @@ from .probe import require
 from .protocol import check_receipt
 
 
-def exercise(run, batch, strategy, *, bounds=False, resume=False, quote=False):
+def exercise(run, batch, strategy, *, bounds=False, resume=False, quote=False, coverage=False):
+    require(not coverage or quote, "coverage interruption requires the Quote installation")
     require(not quote or (bounds and resume), "quotes require the interrupted OnePass schedule")
     reader, model = ("RowBounds", row_bounds) if bounds else ("RowForecast", row_forecast)
     state = [], []
@@ -55,9 +56,16 @@ def exercise(run, batch, strategy, *, bounds=False, resume=False, quote=False):
         return row_strategy.checkpoint(receipt, read, run=run, ticket=ticket, program=program,
                                        strategy=strategy, journal=journal, replies=replies)
 
+    def price(ticket):
+        (receipt, read), = batch([("runner", ["RowQuote", ticket])])
+        estimate = row_quote.observe(receipt, read, run=run, strategy=strategy,
+                                     live=state[0], one_pass=True)
+        require(not estimate["commands"], "quote issued work")
+        return estimate
+
     active, now, correct = row_race.ACTIVE, row_race.NOW, row_race.CORRECT
     lessons = []
-    estimate = None
+    estimates = {}
     for program, chosen, successor in ((active, "c", now), (active + now, "d", correct), (correct, None, None)):
         ticket = begin(program, check_roles=not lessons)
         groups = []
@@ -71,10 +79,7 @@ def exercise(run, batch, strategy, *, bounds=False, resume=False, quote=False):
                 if quote:
                     # Price the next five submissions. This read neither
                     # supplies the new plan nor settles any missing reply.
-                    (receipt, read), = batch([("runner", ["RowQuote", ticket])])
-                    estimate = row_quote.observe(receipt, read, run=run, strategy=strategy,
-                                                 live=state[0], one_pass=True)
-                    require(not estimate["commands"], "quote issued work")
+                    estimates["quote"] = price(ticket)
             else:
                 retire(ticket)
                 ticket = begin(program)
@@ -82,6 +87,11 @@ def exercise(run, batch, strategy, *, bounds=False, resume=False, quote=False):
         # Only a new draft with just ab gets a forecast. On resumption
         # give a fresh worker one new RowPlan on the original ticket.
         before = None if groups else forecast(ticket)
+        if coverage and program == correct:
+            # Leave six gaps. Discard the plan just as on the abd ticket.
+            # The same installed read now prices paths of different lengths.
+            require(plan(ticket, program)["commands"], "missing work after ab")
+            estimates["coverage_quote"] = price(ticket)
         current = plan(ticket, program)
         while current["step"][0] == "Suggest":
             commands = current["commands"]
@@ -101,7 +111,4 @@ def exercise(run, batch, strategy, *, bounds=False, resume=False, quote=False):
     ticket = begin(active)
     after = forecast(ticket)
     retire(ticket)
-    result = dict(lessons=lessons, after=after)
-    if estimate is not None:
-        result["quote"] = estimate
-    return result
+    return dict(lessons=lessons, after=after, **estimates)

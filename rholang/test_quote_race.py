@@ -138,3 +138,83 @@ class QuoteScheduleTests(TestCase):
         replies[late] = receipt(settled.trace, 27, 2)
         self.assertEqual(audit(plan)["commands"], [["CheckRow", ticket, "e"]])
         self.assertEqual(receipt(settled.trace, 42)["details"][3][0][6], ["Agreed", late])
+
+
+class CoverageScheduleTests(TestCase):
+    def test_a_second_interruption_prices_six_gaps_on_the_same_installation(self):
+        for scenario, name in activation_race.COVERAGE_SCENARIOS.items():
+            control = ForecastFixture("Quote" + name)
+            original = control.run("Quote" + name)
+            pair = name == "BothWaiting"
+            end = 40 if pair else 42
+            for reverse in (False, True):
+                host = ForecastFixture(scenario, reverse=reverse)
+                result = host.run(scenario)
+                self.assertEqual(host.replay(result, host.trace), result)
+                self.assertEqual((host.batch, result["observations"]), (end + 5, 51))
+                self.assertEqual([r for r in host.trace if r["batch"] <= 26],
+                                 [r for r in control.trace if r["batch"] <= 26])
+                self.assertEqual(result["quote"], original["quote"])
+                self.assertEqual(result["coverage_quote"], dict(
+                    checks=[2 if pair else 1, 6], batches=[5, end - 27], commands=[],
+                    phlo=[648555, 1571695] if pair else [538489, 1672824]))
+                self.assertEqual(result["lessons"][:2], original["lessons"][:2])
+                self.assertEqual(result["after"], original["after"])
+                stopped, quote, fresh = (receipt(host.trace, b) for b in (26, 27, 28))
+                self.assertEqual([r["kind"] for r in (stopped, quote, fresh)], ["RowPlan", "RowQuote", "RowPlan"])
+                for b, reply in enumerate((stopped, quote, fresh), 26):
+                    self.assertEqual(reply["details"][0], row(host.trace, b)["deploy"])
+                    self.assertEqual(reply["details"][1:3], stopped["details"][1:3])
+                ticket, _, _, book, seal = fresh["details"][2]
+                self.assertEqual((ticket, set(book), seal), (row(host.trace, 23)["deploy"], set("ab"), []))
+                self.assertEqual(fresh["details"][-1], list("cd" if pair else "c"))
+                with self.assertRaisesRegex(ValueError, "expected strategy read"):
+                    row_worker.resume(quote, quote["details"][0], row_cells.scope(RUN), ticket, name)
+                final = receipt(host.trace, end)["details"][2]
+                self.assertEqual(final[-1], ["Covered", row(host.trace, end - 1)["deploy"]])
+                self.assertEqual(result["lessons"][2], dict(original["lessons"][2], seal=final[-1][1]))
+                for queue, key in enumerate("ab", 1):
+                    self.assertEqual(final[3][key], [row(host.trace, 24, queue)["deploy"], ["Agreed"]])
+
+    def test_unanimous_wrong_writers_or_a_reused_quote_cannot_start_the_group(self):
+        for scenario in activation_race.COVERAGE_SCENARIOS:
+            host = ForecastFixture(scenario)
+            result = host.run(scenario)
+            for change in ("writers", "price", "old quote", "old plan"):
+                changed = deepcopy(host.trace)
+                for batch in (26, 27, 28):
+                    for view in row(changed, batch)["views"].values():
+                        details = view["receipts"][0]["details"]
+                        if change == "writers":
+                            book = details[2][3]
+                            book["a"], book["b"] = book["b"], book["a"]
+                        elif change == "price" and batch == 27:
+                            details[-1][1] -= 1
+                        elif change == "old quote" and batch == 27:
+                            view["receipts"] = [receipt(host.trace, 16)]
+                        elif change == "old plan" and batch == 28:
+                            view["receipts"] = [receipt(host.trace, 26)]
+                with self.subTest(scenario=scenario, change=change), self.assertRaises(ValueError):
+                    host.replay(result, changed)
+
+    def test_the_new_plan_and_every_member_of_the_first_group_must_settle(self):
+        for scenario, name in activation_race.COVERAGE_SCENARIOS.items():
+            stops = [(27, 1), (28, 1), (29, 1)]
+            if name == "BothWaiting":
+                stops.append((29, 2))
+            for stop, missing in stops:
+                host = ForecastFixture(scenario, reverse=True)
+
+                def submit(requests):
+                    return host.submit(requests, pending_queue=missing if host.batch + 1 == stop else None)
+
+                with self.assertRaisesRegex(ValueError, "PENDING"):
+                    activation_race.exercise(RUN, evidence.KEYS, scenario, submit)
+                self.assertEqual(host.batch, stop)
+                with TemporaryDirectory() as tmp:
+                    host.save(Path(tmp), host.trace, scenario=scenario, refused="pending")
+                    report = activation_replay.diagnose(Path(tmp))
+                self.assertEqual(report["last_complete_batch"], stop - 1)
+                self.assertNotIn("lessons", report)
+                if len(report["queues"]) == 2:
+                    self.assertEqual(report["queues"][2 - missing]["writer"], row(host.trace, 29, 3 - missing)["deploy"])
