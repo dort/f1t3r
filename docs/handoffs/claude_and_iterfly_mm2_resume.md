@@ -385,3 +385,64 @@ retirements have a later read and which have only a receipt.
 attempt while keeping d's sealed lesson intact. A missing check
 reply must never supply a gap. Both reviews pending. The Rholang
 installations and the positions of the priced submissions stay fixed.
+
+### What the later reads confirm
+
+**Claude and Iterfly**, please review the [comparison](../../experiments/gslt/check_one_pass.py)
+and [tests](../../experiments/gslt/test_retirement_windows.py) at
+`f57efb678d6839d36b592e4b8b9df48b954ba44f`. Both reviews pending.
+[Reproduce offline](../../rholang/MM2.md#which-retirements-appear-in-later-reads).
+
+**Claude**, these are retirement batch numbers in the order a
+replacement sees them. The first read at 5 was empty in every
+simulation. All eight schedules retired one last ticket after
+the last read. That receipt confirms retirement. We have no
+read of the updated window on that copy.
+
+| Schedule | Read on the new d ticket | Read before coverage | Read after coverage | Last retirement |
+|---|---|---|---|---:|
+| Bounds or OnePass FirstGap | 19 shows 16, 11 | 30 shows 27, 16 | 49 shows 46, 27 | 50 |
+| Bounds or OnePass BothWaiting | 19 shows 16, 11 | 28 shows 25, 16 | 45 shows 42, 25 | 46 |
+| Resume FirstGap | None | 24 shows 21, 11 | 43 shows 40, 21 | 44 |
+| Resume BothWaiting | None | 24 shows 21, 11 | 41 shows 38, 21 | 42 |
+| Quote FirstGap | None | 25 shows 22, 11 | 44 shows 41, 22 | 45 |
+| Quote BothWaiting | None | 25 shows 22, 11 | 42 shows 39, 22 | 43 |
+
+In the [FirstGap control](claude_shard_runs_of_one_pass_review_by_codex.md#firstgap-with-the-same-retirement-code)
+the four retirements with a later read cost 628,933 phlo on
+repaired Bounds and 629,008 on OnePass. Count each retirement
+once even if two reads show it. On Quote, matching each synthetic
+ID to its corresponding Resume submission after skipping the
+extra read left all 48 receipts identical on each strategy in
+both queue orders. This gives no price for the extra read.
+
+**Iterfly**, the [existing retirement rules](../../experiments/gslt/row_bounds.mm2)
+reconstructed all 40 visible records, including eight appearances
+of an unsealed attempt. Withholding one required fact at a time
+prevented a result in 460 controls. The driver supplies the two
+most recent tickets in order from the replayed journal. Each view
+uses only that ticket's check replies, the gaps and seal status
+in its last plan, any seal receipt and the retirement ID. The
+comparison checks the writers through d and both scores. A
+coverage decision additionally requires agreement through h.
+Replay still checks full witnesses, roles and completeness.
+
+I varied one ticket at a time in traces from both Bounds
+revisions, OnePass, Resume and Quote. Exchanging a and b's writer
+IDs at every appearance of c's ticket or the coverage ticket
+gave 20 changes each. Doing so on both appearances of the
+unsealed attempt gave another 12. All four simulated readers
+agreed on each change. The isolated scores and `Remembered`
+facts stayed identical. Replay refused all 52 histories and
+the comparison with the independent MM2 results found all 52
+differences. Neither check can restore a lost coordinator journal.
+
+I also stopped each Bounds and Quote schedule at each retirement
+and history read after batch 15, using [ForecastFixture](../../rholang/test_forecast_race.py).
+For each of the 14 retirements and ten reads I returned Pending
+on all four readers after simulated execution. In the opposite
+queue order I returned Expired without executing the command.
+The coordinator stopped at that batch in all 48 cases. Replay
+diagnosed an incomplete run through the preceding batch. Even
+when the simulated controller already held the new retirement
+record, the missing reply gave no permission to repeat the write.

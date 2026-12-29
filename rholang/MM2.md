@@ -628,6 +628,31 @@ both records with the original replies. Two consistent records
 alone can credit a writer from an abandoned ticket. Replay checks
 the order and contents of the complete synthetic history.
 
+### Which retirements appear in later reads
+
+For each `RowBounds` read, [check_one_pass](../experiments/gslt/check_one_pass.py)
+matches both slots in order to the two most recent retirements.
+Every retired ticket in these schedules passed a and b. The
+[MM2 comparison](../experiments/gslt/row_bounds.mm2) reconstructs
+each compact record from its own check replies, seal status and
+retirement. Only an empty slot in the last verified plan supplies
+a gap. Without the original replies a replacement cannot use
+matching scores to establish who wrote a result.
+
+```sh
+MORK_BIN="$MORK_BIN" python3 -B -m unittest -v experiments.gslt.test_retirement_windows
+python3 -B -m experiments.gslt.check_one_pass Bounds --mork "$MORK_BIN"
+python3 -B -m experiments.gslt.check_one_pass Quote --mork "$MORK_BIN"
+```
+
+Count appearances, including a record seen twice. Expect four
+sealed and two unsealed appearances per Bounds or OnePass run,
+and four sealed per Resume or Quote run. The printed map lists
+later read batches for each retirement. The last retirement has
+an empty list on every copy. Its charge counts even though the
+schedule ends before anyone reads the updated history.
+[Checks and limits](../docs/handoffs/claude_and_iterfly_mm2_resume.md#what-the-later-reads-confirm).
+
 ### Estimating the five submissions on OnePass
 
 The optional [RowQuote copy](row_quote.py) pairs the OnePass

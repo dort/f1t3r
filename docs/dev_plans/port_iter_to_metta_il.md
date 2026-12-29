@@ -150,7 +150,10 @@ the same. In [one shard run per strategy](../handoffs/claude_shard_runs_of_one_p
 all 30 plans cost less than their earlier Bounds counterparts.
 The totals for plan reads fell 16.0% and 16.5%. Installation
 became the peak. Whole runs cost 4.4% and 4.1% less, including
-a separate change to retirement checks.
+a separate change to retirement checks. With [the same retirement
+code on both FirstGap copies](../handoffs/claude_shard_runs_of_one_pass_review_by_codex.md#firstgap-with-the-same-retirement-code),
+OnePass saved 315,298 phlo overall (5.1%). The five retirements
+then differed by 92 phlo in total.
 
 In the [OnePass journal audit](../handoffs/claude_review_of_mm2_row_checks_response.md#accounting-for-the-rows-in-each-plan),
 MM2 matched all 30 simulated plans to the checks on their own
