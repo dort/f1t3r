@@ -30,7 +30,7 @@ class EndPass(Exception):
 
 
 def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, poll_error=False,
-          stop=None, early_save=False, height_timeout=None):
+          stop=None, early_save=False, height_timeout=None, source="canonical"):
     records, bridge = modules(checkout)
     records.F1r3flyClientException = bridge.F1r3flyClientException = Unavailable
     bridge.grpc.RpcError = RpcError
@@ -56,7 +56,12 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
         for deploy in deploys:
             locations[deploy] = name
             signer = "owner" if deploy == "C" else "iter"
-            blocks[name].deploys.append(Row(sig=deploy, deployer=signer, errored=False))
+            term = records.record_term(rows[deploy]) if deploy != "X" else "new cell in { cell!(0) }"
+            if deploy == "C" and source == "space":
+                term = " " + term
+            if deploy == "C" and source == "empty":
+                term = ""  # hypothetical observer omits the source, not an empty on-chain program
+            blocks[name].deploys.append(Row(sig=deploy, deployer=signer, errored=False, term=term))
         return name
 
     start = add(1, [])
@@ -69,7 +74,7 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
     for h in range(3, height):
         parent = add(h, [parent])
     closure = add(height, [parent], "C")
-    sibling = add(height, [parent])
+    sibling = add(height, [parent], "X") if source == "install" else add(height, [parent])
     if mode == "held":
         # The bridge already has R in memory behind an unresolved U.
         # A releases U but C closes R. Only S should reach the provider.
@@ -116,7 +121,7 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
         if gap == "data" and deploy == "C":
             interrupt(TimeoutError())
             return None
-        return rows[deploy]
+        return None if deploy == "X" else rows[deploy]
 
     node.show_block.side_effect = show
     node.deploy_finalization_status.side_effect = status
@@ -240,6 +245,10 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
         if mode == "held" and (instance.unresolved != {"U"} or "R" not in instance.requests):
             raise AssertionError("lost the hold during a partial read")
         gap = None
+        if source == "empty":
+            # The observer now serves C in full. A prematurely settled block
+            # will never be queried for C, even after its source is visible.
+            blocks[closure].deploys[0].term = records.record_term(rows["C"])
         node.last_finalized_block.return_value = blocks[tip]
         restored = step()
         if mode == "held":
@@ -252,6 +261,23 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
         return first, repeated, restored
     finally:
         instance.lock.close()
+
+
+def check_record_source(checkout):
+    """Can the reader pass an unrelated install while still seeing the owner's closure?"""
+    failures = 0
+    full = ("RCS", True, 0, 5, 5, "S")
+    quiet = ("", True, 0, 5, 5, "S")
+    partial = ("RS", False, 0, 3, 2, "")
+    for source, gap in (("canonical", None), ("install", None), ("install", "data"),
+                        ("space", None), ("empty", None)):
+        with TemporaryDirectory() as tmp, redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+            result = trial(checkout, Path(tmp), gap, "reference", source=source)
+        expected = (partial, partial, full) if gap else (full, quiet, quiet)
+        ok = result == expected or (source == "empty" and result == (partial, partial, full))
+        print("PASS" if ok else "FAIL", source, gap, result)
+        failures += int(not ok)
+    return int(bool(failures))
 
 
 def check_older_tip(checkout, *, poll_error=False):
@@ -337,6 +363,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--if-checkout", type=Path, default=Path(__file__).resolve().parents[2] / "if")
     scenario = parser.add_mutually_exclusive_group()
+    scenario.add_argument("--record-source", action="store_true",
+                          help="compare generated, reformatted and unavailable source with an unrelated install")
     scenario.add_argument("--older-tip", action="store_true",
                           help="fall behind after a partial poll")
     scenario.add_argument("--poll-error", action="store_true",
@@ -349,6 +377,8 @@ def main():
     full = ("RCS", True, 0, 5, 5, "S")
     quiet = ("", True, 0, 5, 5, "S")
     print("Each poll shows (rows, complete, unserved, reader next height, saved height, cumulative calls)")
+    if args.record_source:
+        return check_record_source(args.if_checkout)
     if args.poll_exit:
         return check_poll_exit(args.if_checkout)
     if args.height_timeout:

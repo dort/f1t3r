@@ -58,7 +58,7 @@ def trial(records, bridge, root, gap, restart=True, pin=False):
             blockInfo=SimpleNamespace(blockNumber=h, blockHash=block_hash(h),
                                       parentsHashList=[block_hash(h - 1)] if h > 1 else []),
             deploys=[SimpleNamespace(sig=blocks[h][0], deployer="owner" if blocks[h][0] == "S" else "iter",
-                                     errored=False)] if h in blocks else [])
+                                     errored=False, term=records.record_term(blocks[h][1]))] if h in blocks else [])
 
     node.show_blocks.side_effect = lambda _: [SimpleNamespace(blockNumber=tip)]
     node.last_finalized_block.side_effect = lambda: block(tip)

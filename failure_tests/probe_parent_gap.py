@@ -27,6 +27,7 @@ def trial(checkout, root, missing, restart, pin, second_gap=None):
                node_grpc_address=None, start_height=1)
     node = Mock()
     records.connect = lambda _: node
+    row = records.request_record("session", 1, b"{}")
 
     def block_id(height, index):
         return f"{height * 3 + index:064x}"
@@ -35,7 +36,9 @@ def trial(checkout, root, missing, restart, pin, second_gap=None):
         if height == gap and index < missing:
             raise Unavailable()
         parents = [block_id(height - 1, i) for i in range(3)] if height > 1 else []
-        deploys = [Row(sig="B", deployer="iter", errored=False)] if (height, index) == (request, 2) else []
+        deploys = []
+        if (height, index) == (request, 2):
+            deploys.append(Row(sig="B", deployer="iter", errored=False, term=records.record_term(row)))
         return Row(blockInfo=Row(blockNumber=height, blockHash=block_id(height, index),
                                  parentsHashList=parents), deploys=deploys)
 
@@ -43,7 +46,7 @@ def trial(checkout, root, missing, restart, pin, second_gap=None):
     node.show_block.side_effect = lambda name: block(*divmod(int(name, 16), 3))
     node.deploy_finalization_status.return_value = Row(state=records.DEPLOY_STATE_FINALIZED,
                                                       latestBlockHash=bytes.fromhex(block_id(request, 2)))
-    records.read_record = lambda *args: records.request_record("session", 1, b"{}")
+    records.read_record = lambda *args: row
     observed = []
 
     def start():

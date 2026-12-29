@@ -31,8 +31,8 @@ def trial(checkout, root, height, restart, lag, first):
         info = Row(blockNumber=h, blockHash=f"{h:064x}", parentsHashList=[f"{h-1:064x}"] if h > 1 else [])
         deploys = []
         if h in history:
-            sig, signer, _ = history[h]
-            deploys.append(Row(sig=sig, deployer=signer, errored=False))
+            sig, signer, record = history[h]
+            deploys.append(Row(sig=sig, deployer=signer, errored=False, term=records.record_term(record)))
         return Row(blockInfo=info, deploys=deploys)
 
     node.last_finalized_block.side_effect = lambda: block(tip)
