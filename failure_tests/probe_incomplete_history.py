@@ -19,7 +19,7 @@ class Unavailable(Exception):
     pass
 
 
-def trial(checkout, root, gap, mode):
+def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False):
     records, bridge = modules(checkout)
     records.F1r3flyClientException = Unavailable
     node = Mock()
@@ -99,10 +99,21 @@ def trial(checkout, root, gap, mode):
         def observe():
             found = poll()
             delivered.extend(d for d, _, _ in found)
+            if remember_tip:
+                # Probe-only control. Carry the required height separately
+                # across bridge restarts without advancing the scan floor.
+                seen = root / "probe_tip"
+                required = int(seen.read_text()) if seen.exists() else 0
+                if chain.newest_height is None or chain.newest_height < required:
+                    chain.complete = False
+                else:
+                    seen.write_text(str(chain.newest_height))
             return found
 
         with patch.object(chain, "poll", observe):
             instance.serve_new_records()
+        if not chain.complete and (node.send_deploy.called or instance.allowance["decisions"]):
+            raise AssertionError("published a reply or decided a release during the gap")
         return ("".join(delivered), chain.complete, chain.unserved_blocks,
                 chain.next_height, saved(), "".join(calls))
 
@@ -122,12 +133,15 @@ def trial(checkout, root, gap, mode):
         if mode == "restart":
             instance.lock.close()
             instance = start_bridge()
+        if older_tip:
+            # The same node now reports only the ancestor containing R.
+            # A complete scan through 2 cannot account for the gap at 3.
+            node.last_finalized_block.return_value = blocks[request]
         repeated = step()
-        if gap != "none" and (node.send_deploy.called or instance.allowance["decisions"]):
-            raise AssertionError("published a reply or decided a release during the gap")
         if mode == "held" and (instance.unresolved != {"U"} or "R" not in instance.requests):
             raise AssertionError("lost the hold during a partial read")
         gap = None
+        node.last_finalized_block.return_value = blocks[tip]
         restored = step()
         if mode == "held":
             decision = instance.allowance["decisions"]["A"]
@@ -139,19 +153,39 @@ def trial(checkout, root, gap, mode):
         instance.lock.close()
 
 
+def check_older_tip(checkout):
+    failures = 0
+    for gap in ("parent", "status", "data"):
+        for mode in ("reference", "restart"):
+            for control in (False, True):
+                with TemporaryDirectory() as tmp, redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+                    result = trial(checkout, Path(tmp), gap, mode, older_tip=True, remember_tip=control)
+                first, older, restored = result
+                ok = (not first[1] and first[4:] == older[4:] == (2, "")
+                      and restored[1] and restored[4:] == (5, "S"))
+                print("PASS" if ok else "FAIL", gap, mode, "control" if control else "bridge", result)
+                failures += int(not ok)
+    return int(bool(failures))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--if-checkout", type=Path, default=Path(__file__).resolve().parents[2] / "if")
-    checkout = parser.parse_args().if_checkout
+    parser.add_argument("--older-tip", action="store_true",
+                        help="check for premature dispatch when the node falls behind during recovery")
+    args = parser.parse_args()
     full = ("RCS", True, 0, 5, 5, "S")
     quiet = ("", True, 0, 5, 5, "S")
     print("Each poll shows (rows, complete, unserved, reader next height, saved height, cumulative calls)")
+    if args.older_tip:
+        return check_older_tip(args.if_checkout)
+
     cases = [("none", "reference"), ("parent", "claimed")]
     cases.extend((gap, mode) for gap in ("parent", "status", "data")
                  for mode in ("reference", "restart", "held"))
     for gap, mode in cases:
         with TemporaryDirectory() as tmp, redirect_stdout(StringIO()), redirect_stderr(StringIO()):
-            result = trial(checkout, Path(tmp), gap, mode)
+            result = trial(args.if_checkout, Path(tmp), gap, mode)
         missing, floor = (1, 2) if gap == "parent" else (0, 3)
         partial = ("RS", False, missing, floor, 2, "")
         if gap == "none":
@@ -168,4 +202,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
