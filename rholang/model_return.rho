@@ -1,0 +1,40 @@
+  // Entry peeks at both channels together. A different Step can already
+  // be live while the previous repaired Note is still recoverable.
+  contract modelReturn(@facts, @store, @job, @decisions, @saved, @step, @start, @height, out) = {
+    new history in {
+      match saved {
+        [ref, record, delivery] => {
+          if (step == ref) { history!([record, delivery]) } else { history!([]) }
+        }
+        [] => history!([])
+        _ => history!(["Incomplete"])
+      } |
+      for (@prior <- history) {
+        match prior {
+          [["ModelNote", [_, _, [_, writer, _]], _, _, _, _, _], delivery] => {
+            if (writer == start) { out!(["Applied", height, prior.nth(0), delivery]) }
+            else { out!([]) }
+          }
+          [] => {
+            match job {
+              ["ModelJob", ["Question", _, ask], _, _, [_, winner, _]] => {
+                if (ask == step and winner == start) {
+                  new result in {
+                    queryAttempt!(facts, store, job, decisions, *result) |
+                    for (@attempt <- result) {
+                      match attempt {
+                        [_, _, ["AwaitAnswer", _, _]] => out!(["Pending", height, attempt])
+                        _ => out!([])
+                      }
+                    }
+                  }
+                } else { out!([]) }
+              }
+              _ => out!([])
+            }
+          }
+          _ => out!([])
+        }
+      }
+    }
+  } |

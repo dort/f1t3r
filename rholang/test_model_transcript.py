@@ -8,21 +8,23 @@ import unittest
 from unittest.mock import patch
 
 from . import (check_replies, gslt, helpers, learn, learn_probe, model_clients as clients,
-               model_transcript as controller, model_transcript_worker as worker, task_package)
+               model_transcript, model_transcript_worker as worker, task_package)
 from .test_query_start import CHECKOUT, fresh
 from .test_task_package import control, ready
 
 A, B = clients.CLIENTS
 
 
-class Transcripts(unittest.TestCase):
+class TranscriptScenario:
+    controller = model_transcript
+
     @classmethod
     def setUpClass(cls):
         cls.run_id, _, _, cls.actors, cls.rows = control()
 
     def issue(self, state, actor, command, writer, height):
         gslt.Call(command).term(self.run_id, "rho:id:" + "a" * 54)
-        return controller.transition(state, actor, command, writer, run=self.run_id, height=height, preferred=A)
+        return self.controller.transition(state, actor, command, writer, run=self.run_id, height=height, preferred=A)
 
     def read(self, state, step, height, records, read="recover"):
         kind, same, effect, details = self.issue(state, "runner", ["ModelTranscript", step], read, height)
@@ -46,41 +48,45 @@ class Transcripts(unittest.TestCase):
             self.assertEqual(kind, "Reported")
         return state
 
+    def dispatch(self, asked, client, start, at, log, *directories):
+        other = B if client == A else A
+        live = worker.live_start(self.attempt(asked, client, start + "-before", at - 1))
+        command = next(live)
+        kind, claimed, effect, details = self.issue(asked, client, command, start, at)
+        self.assertEqual(kind, "ModelStarted")
+        reply = dict(run=self.run_id, kind=kind, effect=effect, state=claimed[:3], details=details)
+        after = self.attempt(claimed, client, start + "-after", at + 1)
+        request = live.send((start, reply, after))
+        with self.assertRaises(StopIteration):
+            next(live)
+        for directory in directories:
+            helpers.append(Path(directory) / "claim", reply)
+        handler = helpers.provider_handler(CHECKOUT)
+        helpers.exchange(handler, log, **request, response_body=worker.response(start))
+        rows = helpers.read(log)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(worker.answer(**after), [])
+        self.assertEqual(worker.answer(**dict(after, client=other, records=rows)), [])
+        with self.assertRaises(ValueError):
+            next(worker.live_start(after))
+        answer = worker.answer(**dict(after, records=rows))
+        self.assertEqual(answer, ["AnswerModel", *command[1:], start, ["Wants", "open_tasks"]])
+        return claimed, answer, rows, handler
+
     def call(self, asked, client, start, at, note, height):
         # One external log and two disposable directories. No worker receives
         # any old local file when reconstructing the saved exchange.
-        other = B if client == A else A
         with TemporaryDirectory() as external:
             log = Path(external) / "provider.jsonl"
             with TemporaryDirectory() as first, TemporaryDirectory() as second:
-                live = worker.live_start(self.attempt(asked, client, start + "-before", at - 1))
-                command = next(live)
-                kind, claimed, effect, details = self.issue(asked, client, command, start, at)
-                self.assertEqual(kind, "ModelStarted")
-                reply = dict(run=self.run_id, kind=kind, effect=effect, state=claimed[:3], details=details)
-                after = self.attempt(claimed, client, start + "-after", at + 1)
-                request = live.send((start, reply, after))
-                with self.assertRaises(StopIteration):
-                    next(live)
-                for directory in (first, second):
-                    helpers.append(Path(directory) / "claim", reply)
-                handler = helpers.provider_handler(CHECKOUT)
-                helpers.exchange(handler, log, **request, response_body=worker.response(start))
-                rows = helpers.read(log)
-                self.assertEqual(len(rows), 1)
-                self.assertEqual(worker.answer(**after), [])
-                self.assertEqual(worker.answer(**dict(after, client=other, records=rows)), [])
-                with self.assertRaises(ValueError):
-                    next(worker.live_start(after))
-                answer = worker.answer(**dict(after, records=rows))
-                self.assertEqual(answer, ["AnswerModel", *command[1:], start, ["Wants", "open_tasks"]])
-                self.refused(claimed, other, answer, height)
+                claimed, answer, rows, handler = self.dispatch(asked, client, start, at, log, first, second)
+                self.refused(claimed, B if client == A else A, answer, height)
                 kind, noted, effect, details = self.issue(claimed, client, answer, note, height)
                 self.assertEqual((kind, effect, details[-2:]), ("Note", ["Quiet"], [start, client]))
                 helpers.append(Path(first) / "note", details)
             self.assertFalse(Path(first).exists() or Path(second).exists())
             # Only the Step and the independent log go to the new process with its read.
-            payload = self.read(noted, request["request_id"], height + 1, helpers.read(log))
+            payload = self.read(noted, answer[3], height + 1, helpers.read(log))
             proof = fresh(payload, worker.__name__)
             self.assertEqual(proof["assignment"][2], [client, start, at])
             self.assertEqual(proof["delivery"], [])
@@ -90,7 +96,7 @@ class Transcripts(unittest.TestCase):
 
     def replay(self):
         """Insert a backup's Start between Ask 101 and Note 104. Keep every original deploy ID."""
-        state = controller.initial()
+        state = self.controller.initial()
         checkpoints = {}
         for i, row in enumerate(self.rows[1:178], 2):
             actor, cmd, writer = self.actors[row["signer"]], row["signal"], row["deploy"]
@@ -110,6 +116,18 @@ class Transcripts(unittest.TestCase):
                 checkpoints[i] = state
         return checkpoints, answer, rows
 
+    def new_question(self, publication, mode):
+        decision = ["Decide", *publication[2][2][1:3], mode]
+        kind, state, *_ = self.issue(publication, "owner", decision, "adoption", 1800)
+        self.assertEqual(kind, "Adopted")
+        event = ["Event", state[0][2][1], state[1][1], "query-send"]
+        _, state, *_ = self.issue(state, "agent", event, "event", 1810)
+        kind, asked, *_ = self.issue(state, "agent", ["Step"], "step", 1820)
+        self.assertEqual(kind, "Ask")
+        return asked
+
+
+class Transcripts(TranscriptScenario, unittest.TestCase):
     def test_one_peek_after_loss_before_and_after_the_delivery_start(self):
         states, answer, rows = self.replay()
         step = "local-101"
@@ -134,16 +152,6 @@ class Transcripts(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     next(worker.live_start(closed))
         self.assertEqual(self.read(states[143], "local-140", 1431, rows)["receipt"]["details"][1], [])
-
-    def new_question(self, publication, mode):
-        decision = ["Decide", *publication[2][2][1:3], mode]
-        kind, state, *_ = self.issue(publication, "owner", decision, "adoption", 1800)
-        self.assertEqual(kind, "Adopted")
-        event = ["Event", state[0][2][1], state[1][1], "query-send"]
-        _, state, *_ = self.issue(state, "agent", event, "event", 1810)
-        kind, asked, *_ = self.issue(state, "agent", ["Step"], "step", 1820)
-        self.assertEqual(kind, "Ask")
-        return asked
 
     def test_both_programs_in_both_modes_and_both_signers(self):
         states, _, _ = self.replay()
@@ -249,7 +257,7 @@ class Transcripts(unittest.TestCase):
 
     def test_rendered_mutations_and_one_private_peek(self):
         for priority in ("Either", A, B):
-            source = controller.install(self.run_id, clients.KEYS, preferred=priority)
+            source = self.controller.install(self.run_id, clients.KEYS, preferred=priority)
             self.assertEqual(check_replies.check(source), set(check_replies.SHAPES))
             arm = source.split('["ModelTranscript", step]] =>')[1].split('["QueryAttempt"]] =>')[0]
             self.assertEqual(arm.count("<<- archive"), 1)
