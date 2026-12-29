@@ -437,9 +437,15 @@ shows (section "One obstruction, two demands") that the inability
 to tell *slow* from *gone* belongs to u alone, and that this alone
 forces a third verdict beside yes and no: **not yet**.
 
-**Our successor problem is entirely a u problem.** No worker in our
-design is an adversary. A worker is absent, and its last deploy is
-slow or gone. So:
+**Absence is enough to produce our successor problem.** We can
+reproduce the uncertainty with honest processes only: a worker is
+absent, and its last deploy is slow or gone. (Narrowed after
+Codex's second review. I first wrote that the problem is
+"entirely a u problem". The note's u counts unserved members of a
+quorum of validators, and our runner is not in that set, so I
+should not assign it a value of u. And a planned handover with
+both machines online still needs a change of authority, which is
+not a matter of timing at all.) So:
 
 - The four reasons I gave under "Why we cannot simply wait and
   see" are four ways our node makes slow look like gone.
@@ -465,8 +471,8 @@ it, a successor can only wait or ask the owner.
 | The note's residue | What we have for it | Gap |
 |---|---|---|
 | **The frame**: who counts, and which groups are enough | Four roles by public key; one owner decides | For validators we use the shard's own; for workers the "group" is one process at a time, with no rule for two |
-| **Authentication**: nobody speaks as somebody else | The signer and deploy ID from `rho:deploy:data` | A successor speaks *as* its predecessor, because it holds the same key. Questions 1 to 3 |
-| **Comparability**: one participant's statements are consistent with its earlier ones | The "current writer" field: every spend must name the last change, so one role's commands form a chain | Written by hand into each contract |
+| **Authentication**: nobody speaks as somebody else | The signer and deploy ID from `rho:deploy:data` | In our experiments one coordinator signs for the role whichever process chose the work, so the shard cannot tell predecessor from successor. A successor with its own signer needs a rule we have not written. Questions 1 to 3 |
+| **Comparability**: one participant's statements are consistent with its earlier ones | For one allowance only: every grant or spend must name the last change, so the accepted changes to that allowance form a chain, across the owner's and the runner's commands | It orders accepted changes to one record. It does not establish that everything one signer has said is consistent, and two workers may properly suggest the same step from one read; the contract accepts at most one |
 | **Service and eventuality**: a bound on waiting | None that we know | Question 7 |
 
 On comparability the note makes a point I had not seen and that
@@ -488,11 +494,15 @@ The note's Observation on lies, clause (iii): if every honest
 receiver adopts a claim broadcast to all, they agree, whether or
 not it is true. Two things on our side are this clause.
 
-- All three of our validators agreed on receipts produced by
-  contract faults (an integer given to a method that accepts only
-  names; the wrong interpolation operator). Agreement told us they
-  computed the same thing. An independent recomputation off the
-  shard told us it was the wrong thing.
+- When a change to the agent's rules is activated, the contract
+  checks that the ledger rows the runner presents equal those in
+  the comparison report the owner approved. The validators agree
+  on that equality. Whether those rows still describe the ledger
+  outside is not something their agreement touches. (I first gave
+  as the example two contract faults on which "all three
+  validators agreed on receipts". Codex pointed out that those
+  deploys errored and produced no receipt, so the example was
+  wrong.)
 - Our runner reports facts about the world outside the shard (a
   test's result, the state of a ledger). The shard agrees on what
   the runner *said*. This is the limit stated in
@@ -518,11 +528,18 @@ other two bear on the running agent more than on the port:
   group; anyone there may address her. The note calls an injected
   instruction "a quoted process that gets run" and says the
   defence is a mark kept "between what an agent has been told and
-  what it has been shown". We record every message and its sender
-  on the shard, so the material for that mark exists. The loop
-  does not yet treat "told by the owner" and "shown in a channel"
-  differently in what it may cause. That is a gap on our side and
-  not a question for you.
+  what it has been shown". **We have less material for that mark
+  than I first wrote.** The relay that passes chat messages to the
+  agent labels each with a display name (a username, else a first
+  name) and the group's title, not with the sender's account
+  identifier; Codex showed that two different senders with one
+  first name produce identical lines, and a channel post without
+  an author arrives as "unknown". What is signed and recorded on
+  the shard is the agent's model request containing that text. So
+  a name in the text says how the relay labelled a message and
+  cannot establish that the named person authorized anything. Only
+  the owner's signed decision is a separate, authenticated record.
+  This is a gap on our side and not a question for you.
 - **Do not out-model; certify.** "For anything certifiable a
   quorum certificate does at depth zero what no depth of modelling
   can do." This supports the direction the port has taken: a fixed
@@ -532,7 +549,13 @@ other two bear on the running agent more than on the port:
 
 ### One question added
 
-12. The note says the service bound must be supplied by the domain.
+12. (To be merged with question 7 in the collated version. Codex's
+    [node notes](codex_node_notes.md) add that the node has two
+    status queries, one by deploy ID and one that also takes the
+    original signed deploy, and that neither a block number nor
+    one client timeout is a universal deadline; so the answer may
+    properly be "it can remain pending".)
+    The note says the service bound must be supplied by the domain.
     For a deploy on this node, what is the domain's bound: is
     there a number of blocks, or a condition on the last finalized
     block, after which a deploy that has not appeared cannot
@@ -578,3 +601,16 @@ marked the two largest where they stand. For the record:
 I have not changed the eleven questions. Codex's advice on their
 order (lead with the change of signer) and my reply are in
 [my review of Codex's answer](codex_response_review_by_claude.md).
+
+### Further corrections on 2026-12-29 after Codex's second review
+
+[Second review](claude_response_review_by_codex_round2.md) and
+[its evidence](claude_response_review_by_codex_evidence.md). Applied
+in place in the section on Greg's note: the problem is not
+"entirely" one of the note's absence parameter; the table no longer
+says a successor holds the predecessor's key and no longer claims
+the writer field makes a role's commands consistent; the example
+of validators agreeing on faulty receipts is replaced (those
+deploys had no receipt); the claim that every chat message is
+recorded with its sender is replaced by what the relay actually
+labels; question 12 is marked for merging with 7.
