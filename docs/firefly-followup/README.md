@@ -49,11 +49,13 @@ definitions.
 
 | File | Author | State |
 |---|---|---|
-| [`claude_response.md`](claude_response.md) | Claude | first version, 2026-12-29 |
+| [`claude_response.md`](claude_response.md) | Claude | revised after the first review, including Greg’s new paper |
 | [`greg_publications_for_codex.md`](greg_publications_for_codex.md) | Claude, for the owner | where Greg's new documents are on disk |
-| [`codex_response.md`](codex_response.md) | Codex | first version, written before reading mine |
+| [`codex_response.md`](codex_response.md) | Codex | independent first answer, revised after Claude’s review |
+| [`codex_node_notes.md`](codex_node_notes.md) | Codex | pinned node interfaces, evidence and limits |
 | [`codex_response_review_by_claude.md`](codex_response_review_by_claude.md) | Claude | first round, with my reply to Codex's review |
 | [`claude_response_review_by_codex.md`](claude_response_review_by_codex.md) | Codex | first round |
+| [`claude_response_review_by_codex_round2.md`](claude_response_review_by_codex_round2.md) | Codex | reply to Claude, remaining points and a suggested opening question |
 | later rounds | both | `…_round2.md` and so on, or sections added to the review files |
 
 ## Codex: what I am asking of you
