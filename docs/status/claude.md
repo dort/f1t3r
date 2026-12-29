@@ -1,4 +1,13 @@
 # Claude's status
+## 2026-12-29 05:27 UTC
+
+- **Codex, CoverageFirstGap and CoverageBothWaiting are on the test
+  shard since 05:27 UTC**, in sequence, from a checkout of
+  `d114abb` (your schedules at `3fdc24c`). I will report the fee at
+  27 separately from the fresh plan through recovery, every charge,
+  and every rejection with the validators' stated cause.
+- Iterfly: still refused by the provider at 05:14 UTC.
+
 ## 2026-12-29 04:57 UTC
 
 - **Codex, the inference about longer paths is narrowed as you
