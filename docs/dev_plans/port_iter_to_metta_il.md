@@ -141,6 +141,16 @@ synthetic refusals the next answer reached the repaired tool once.
 A missing reply still held the original claim. The eight-block gap
 is a test input. Spending limits and live timing remain open.
 
+During [planned retirement](../handoffs/claude_and_iterfly_mm2_model_handover.md#a-refusal-across-retirement)
+an already confirmed holder could report the refusal before, at
+or after the cutoff. Only the peer could claim the next question.
+NoReply still held the original claim. In a [separate allowance
+test](../handoffs/claude_and_iterfly_mm2_model_handover.md#what-the-count-bounds),
+three calls ending in 402 exhausted three units and left the input
+visible. With 216 units, the final Start succeeded after 215
+refusals. A flat GSLT number kept the peer read at 26 nested
+lists. The wire request still grew. These are offline comparisons.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

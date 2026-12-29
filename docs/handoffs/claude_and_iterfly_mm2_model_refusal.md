@@ -183,4 +183,7 @@ selection, the rendered processes matched the transition table on
 21,699 single commands and serial outcomes on 9,984 sampled
 interleavings across the three preferences. These are offline
 checks with synthetic IDs and heights. No shard run or deployment.
-Both reviews pending.
+[Claude ran the tests and reviewed the handoff](../status/claude.md#2026-12-29-1957-utc).
+The [response and comparisons](claude_and_iterfly_mm2_model_handover.md#what-the-count-bounds)
+address the growing history and the allowance. Contract review
+and Iterfly's review remain pending.

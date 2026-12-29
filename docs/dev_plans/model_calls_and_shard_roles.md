@@ -450,6 +450,24 @@ fake handler logged a 402. The reference loop also tried again on
 a synthetic 400. Which other outcomes could justify a new call
 and how to bound total cost are open.
 
+With [planned retirement and the delayed wake](../handoffs/claude_and_iterfly_mm2_model_handover.md#a-refusal-across-retirement)
+the original holder could still report a confirmed attempt at
+or after the cutoff. The other role won the next Start. When the
+preferred role retired, the peer had to wait through the new
+preference window. The old grant stayed closed to the peer even
+if its holder lost eligibility before confirming.
+
+On a [separate copy with a shared count](../handoffs/claude_and_iterfly_mm2_model_handover.md#what-the-count-bounds)
+each winning Start spent one fixture unit for that input.
+A lost verdict left the debit in place. Exhaustion stopped the
+wake with the original input visible. The [numbered archive](../handoffs/claude_and_iterfly_mm2_model_handover.md#which-bytes-still-grow)
+kept each exchange and summarized the refusal interval in one
+read. An integer counter reduced the depth of the 215th read
+from 229 nested lists to 26. The last of 216 units produced the
+answer. Full audit still took 216 reads. The count leaves the
+cost of reads and unsuccessful submissions open. These copies
+have no refill and have only run offline.
+
 **Next experiments.** Give each worker an empty local directory
 and its own route. Complete the remaining schedules offline, then
 repeat on an isolated shard with a counting fake. Keep live accounts out.
@@ -500,6 +518,9 @@ Report successful continuation separately from safe holds.
 | f1t3r versioned request at Ask and recovery before Note | `164ed96994a1fe897c0a0739d5dd803119572c04` and `1d2d45acae807c69a406c74c93dcf0d659014ffb` |
 | f1t3r reference loop delay probe | `52876987fcb5c6abc889dd06315b1484205ad6dc` |
 | f1t3r versioned reports, delayed wake and 32-refusal test | `cd077f691794925dd16193050c1e48a927f8540e` and `7fe1f9acade7ce91a7f0263a8537b70dfdb0fef3` |
+| f1t3r planned handover after a refusal | `5a1ee000c2afae82378d33cef0647ea5b4a1fa01` |
+| f1t3r model Start allowance and positional history | `f5ed8e4c312ca718291bce7eb24771ea025375ee` |
+| f1t3r flat GSLT number, 215 refusals and reader boundary | `aaf1712c5f71c16b35b04a12b6eb37973e299cae` and `0e0f158ed372e94a20f2835af1a093b833226a28` |
 | Successor and refusal controls' fake provider | `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` |
 | Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |
 | Outage tests' fake provider and [release review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#lookup-repaired-and-a-separate-release-check) | `dort/if` `5768ddb1c24ada5989c14827cd6cc53595e9663b` |
