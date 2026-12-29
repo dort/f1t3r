@@ -1,6 +1,6 @@
 """Compare a known model error with an unresolved outcome in the reference loop.
 
-Run the input, checkpoint, caller and error paths only. Supply response
+Run the input, checkpoint, caller, error and owner release paths only. Supply response
 records directly. No node, provider, signer, tools, real delay or instance state.
 """
 import argparse
@@ -78,6 +78,53 @@ def trial(turn, utils, records, status):
     waits = [delay for delay in delays if delay]
     assert waits == ([] if status is None else [2, 4, 5, 5])
     print("PASS", status or "unknown", "attempts", count, "waits", waits, "holds", hold.call_count)
+    return scope, requests
+
+
+def resume(checkout, turn, scope, requests):
+    """Resume at the hold after the unknown outcome. The automatic allowance is already used."""
+    tree = ast.parse((checkout / "iter/iter.py").read_text())
+    tree.body = [node for node in tree.body if isinstance(node, ast.FunctionDef)
+                 and node.name in ("wait_for_supersede", "_wait_for_supersede")]
+    exec(compile(tree, "iter/iter.py", "exec"), scope)
+    utils, client = scope["utils"], scope["client"]
+    records = client["records"]
+    scope.update(automatic_supersedes=1, announce_hold=Mock(), end_hold=Mock())
+    targets = []
+
+    def reader(node, signers, height):
+        assert node is client["node"] and signers == ["owner"] and height == 1
+
+        def poll():
+            assert list(requests) == ["01"] and utils.stored_request(client)[0] == "01"
+            # The owner closed another request first.
+            target = "03" if not targets else "01"
+            targets.append(target)
+            return [("decision", "owner", records.supersede_record(target, "owner"))]
+
+        return SimpleNamespace(poll=poll)
+
+    with patch.object(records, "FinalizedRecords", reader), patch.object(utils, "CHAIN_OWNER_PUBLIC_KEY", "owner"), \
+            patch.object(records, "deploy_from_bytes", lambda data: SimpleNamespace(sig=data)):
+        with patch.object(scope["time"], "sleep", side_effect=AssertionError("still held after release")):
+            scope["wait_for_supersede"]()
+        assert targets == ["03", "01"] and not Path(utils.CHAIN_PENDING_FILE).exists()
+        assert client["node"].send_deploy.call_count == 1
+        # The pending file stays after a usable answer until tool progress
+        # is saved. The response decoder is a stand-in. No tool runs here.
+        records.wait_for_response = Mock(return_value=records.response_record(
+            "02", "fixture", 2, "answered", 200, b"fixture"))
+        decoder = sys.modules["openai.types.chat"].ChatCompletion.model_validate_json
+        decoder.return_value = SimpleNamespace(choices=[SimpleNamespace(finish_reason="tool_calls")])
+        exec(turn, scope)
+        decoder.assert_called_once_with(b"fixture")
+        scope["tui"].failure.assert_called_once()  # the original unknown
+        assert utils.stored_request(client)[0] == "02" and list(requests) == ["01", "02"]
+        assert client["node"].send_deploy.call_count == 2
+        (event,) = scope["experience"]
+        for request in requests.values():
+            assert json.loads(base64.b64decode(request["body"]))["messages"].count(event) == 1
+    print("PASS owner skipped another request, closed 01, same input answered on 02")
 
 
 def main():
@@ -93,7 +140,9 @@ def main():
     with patch.dict(sys.modules, imports):
         for status in (402, 429, 503, 400, None):
             with TemporaryDirectory() as tmp, chdir(tmp):
-                trial(turn, utils, records, status)
+                scope, requests = trial(turn, utils, records, status)
+                if status is None:
+                    resume(checkout, turn, scope, requests)
 
 
 if __name__ == "__main__":
