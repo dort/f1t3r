@@ -30,17 +30,28 @@ def recover(receipt, run, read, step, start, owner, records, *, uri=None, inclus
             "wrong successor")
     writers = [start, report, owner, winner, *late[:1]]
     expected = [(winner, command)]
-    note, offer, application, second_report = None, [], [], []
+    note, offer, application, second_report, delayed = None, [], [], [], []
     match result:
         case []:
             status = "Pending"
-        case [writer, reported, actor, signal]:
+        case [writer, reported, actor, ["ReportSuccessor", _, _, _] as signal, *returns]:
             require(type(reported) is int and at <= reported <= height and actor == client
                     and signal == ["ReportSuccessor", command, winner, ["NoReply"]],
                     "wrong successor report")
             writers.append(writer)
             expected.append((writer, signal))
-            status, second_report = "NoReply", result
+            status, second_report = "NoReply", result[:4]
+            match returns:
+                case []:
+                    pass
+                case [[answer, arrived, who, reply] as delayed]:
+                    require(type(arrived) is int and reported <= arrived <= height and who == client
+                            and reply == ["AnswerSuccessor", command, winner, ["Wants", "open_tasks"]],
+                            "wrong late successor answer")
+                    writers.append(answer)
+                    expected.append((answer, reply))
+                case _:
+                    raise ValueError("invalid late successor evidence")
         case [note, noted, actor, signal, offer, prediction]:
             require(type(noted) is int and at <= noted <= height and actor == client
                     and signal == ["AnswerSuccessor", command, winner, ["Wants", "open_tasks"]],
@@ -66,7 +77,7 @@ def recover(receipt, run, read, step, start, owner, records, *, uri=None, inclus
             activation_race.check_inclusion(observed, model_clients.KEYS[client], term)
             checked.append(writer)
     return dict(original=proof, decision=decision, successor=successor, status=status,
-                application=application, report=second_report, note=note, offer=offer,
+                application=application, report=second_report, late=delayed, note=note, offer=offer,
                 checked_inclusions=checked, command=[])
 
 

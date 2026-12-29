@@ -27,3 +27,10 @@
             (ReportSuccessor $v $client $step $owner $winner $second)
             (NoReply $v $client $step $winner $second))
          (, (Action $v NoReply $second)))
+; An Answer archived under the successor report supplies evidence only.
+(exec 15 (, (Closed $v $step $start $report $owner)
+            (Successor $v $step $start $report $owner $client $winner)
+            (ReportSuccessor $v $client $step $owner $winner $second)
+            (ArchivedSuccessor $v $step $second $late)
+            (Answer $v $client $step $owner $winner $late))
+         (, (Action $v LateSuccessor $late)))

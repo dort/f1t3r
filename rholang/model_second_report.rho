@@ -11,3 +11,17 @@
             out!("SuccessorReported", facts, store, job, ["Quiet"], [identity, height, actor, signal])
           } else { links!(pair) | decline!(facts, store, job, *out) }
         }
+
+        // The original return could have been prepared before the report.
+        // Attach it once to that report without running Act or Note.
+        [[attempt, decision, late, [client, winner, at, command], [writer, reported, signer, prior]],
+         ["ModelSuccessor", ["ModelJob", _, _, _, claim], bound],
+         ["Model", _], ["AnswerSuccessor", _, _, _]] => {
+          if (actor == client and signer == client and claim == [client, winner, at] and bound == command and
+              not (height < reported) and identity != writer and
+              prior == ["ReportSuccessor", command, winner, ["NoReply"]] and
+              signal == ["AnswerSuccessor", command, winner, ["Wants", "open_tasks"]]) {
+            links!([attempt, decision, late, pair.nth(3), pair.nth(4) ++ [[identity, height, actor, signal]]]) |
+            out!("LateSuccessor", facts, store, job, ["Quiet"], [writer, identity, height, actor, signal])
+          } else { links!(pair) | decline!(facts, store, job, *out) }
+        }

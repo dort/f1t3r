@@ -20,20 +20,23 @@ def install(run, keys, *, preferred):
 
 
 def transition(state, actor, signal, deploy, *, run, height, preferred):
-    if signal[:1] != ["ReportSuccessor"]:
-        return model_successor.transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
     require(type(height) is int and height >= 0 and preferred in ("Either", *model_clients.CLIENTS),
             "invalid fixture")
     facts, _, job, _, _, pair = state
     match job, facts[4], pair:
         case (["ModelSuccessor", ["ModelJob", _, _, _, claim], bound], ["Model", _],
-              [_, _, _, [client, winner, at, command], []]):
-            if (actor == client and claim == [client, winner, at] and bound == command
-                    and height >= at and deploy not in (winner, *command[5:])
-                    and signal == ["ReportSuccessor", command, winner, ["NoReply"]]):
-                report = [deploy, height, actor, signal]
-                return "SuccessorReported", [*state[:5], [*pair[:4], report]], ["Quiet"], report
-    return "Ignored", state, ["Quiet"], []
+              [_, _, _, [client, winner, at, command], result]) if (
+                  actor == client and claim == [client, winner, at] and bound == command):
+            missing = ["ReportSuccessor", command, winner, ["NoReply"]]
+            record = [deploy, height, actor, signal]
+            if not result and height >= at and deploy not in (winner, *command[5:]) and signal == missing:
+                return "SuccessorReported", [*state[:5], [*pair[:4], record]], ["Quiet"], record
+            if (len(result) == 4 and result[2:] == [client, missing]
+                    and height >= result[1] and deploy != result[0]
+                    and signal == ["AnswerSuccessor", command, winner, ["Wants", "open_tasks"]]):
+                after = [*state[:5], [*pair[:4], [*result, record]]]
+                return "LateSuccessor", after, ["Quiet"], [result[0], *record]
+    return model_successor.transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
 
 
 if __name__ == "__main__":
