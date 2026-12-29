@@ -740,7 +740,16 @@ MORK_BIN="$MORK_BIN" python3 -B -m unittest -v experiments.gslt.test_quote_race
 python3 -B -m experiments.gslt.check_one_pass Quote --mork "$MORK_BIN"
 ```
 
-Expect three recovered tickets and one continuation per strategy.
+After replay the driver separately checks [the journal through batch 16](../docs/handoffs/claude_and_iterfly_mm2_resume.md#stopping-again-at-the-quote).
+Expect one `Quoted` and one `Remaining` per strategy. The first
+matches the three writers to the stopped plan and quote. The
+second checks the work range using the original replies and
+explicit gaps. Exchanging a and b in both reads preserves the
+work range and price but breaks the writer match. Neither check
+needs the reply from 17 or predicts which row will teach.
+
+With the later evidence expect three recovered tickets and one
+continuation per strategy.
 Each schedule has 49 submissions. Without a report the quote fee
 and the five settled charges stay unknown. Use `--report` only
 with the two Quote tables and account for retries separately.

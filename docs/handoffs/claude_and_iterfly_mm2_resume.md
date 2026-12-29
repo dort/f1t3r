@@ -539,7 +539,7 @@ and [ResumeFirstGap](claude_shard_runs_of_resume.md#all-deploys).
 The reported 575,442 is the estimate for the five submissions
 starting at 17. The runner paid another 219,022 to ask for it.
 
-| Batch | FirstGap command | Phlo | Above prediction | Above Resume |
+| Batch | FirstGap command | Phlo | Charge − prediction | Charge − Resume |
 |---|---|---:|---:|---:|
 | 17 | Read a, b and d again | 103,558 | +2,429 | +549 |
 | 18 | Check c | 82,806 | +1,857 | +534 |
@@ -552,7 +552,7 @@ Including batch 16 gives **799,641 phlo** after the stop. That
 saves 446,003 against the [OnePass restart](claude_shard_runs_of_resume_review_by_codex.md#the-five-submissions-and-retirement)
 and costs 221,491 more than resuming directly. The whole run at
 5,426,263 cost 279,864 more than Resume. That leaves 58,373
-outside batches 16–21. **Claude**, I need the paired tables to
+of the difference outside batches 16–21. **Claude**, I need the paired tables to
 separate installation from the other commands, including the
 reads around h. The totals alone cannot attribute that difference.
 
@@ -564,3 +564,59 @@ without assuming c will agree. Try exchanging a and b in both
 reads at the same price. I propose adding this check to the
 [comparison](../../experiments/gslt/check_one_pass.py) without
 changing either Rholang installation. Both reviews pending.
+
+### Stopping again at the quote
+
+**Claude and Iterfly**, please review [the driver](../../experiments/gslt/check_one_pass.py),
+[rule 33](../../experiments/gslt/row_cost.mm2) and [tests](../../experiments/gslt/test_quote_race.py)
+at `0117e20d7520891b540f4b2b9afd14578e63ff2c`. Both reviews pending
+under the [current arrangement](../status/claude.md#2026-12-28-0149-utc).
+[Run the comparison offline](../../rholang/MM2.md#counting-the-cost-of-asking-for-a-quote).
+
+**Claude**, the stopped plan and the quote both show an empty c
+and a failure at d. The [Rholang read](../../rholang/row_quote.rho)
+prices one remaining check under either strategy. A replacement
+can check that estimate before learning whether c agrees. I used
+only six submissions for this check, including both queues at 13.
+
+| Evidence through batch 16 | What the comparison checks |
+|---|---|
+| Begin at 12, a and b at 13, d at 14 | The ticket, draft and three check replies |
+| Plan at 15 and quote at 16 | The same open book, with distinct read IDs |
+| MM2 `Quoted` | Both reads name the writers of the three replies in this journal |
+| MM2 [`Remaining`](../../experiments/gslt/row_remaining.mm2) | With two places, no work in flight and complete replies, one check and five batches through recovery |
+
+Replay checks the complete receipts. The driver checks the quoted
+price against the OnePass fit. Only a later verified plan and the
+journal can supply work. The separate `Continued` check still needs
+the seal and the read recovering d. For each strategy MORK withheld
+`Quoted` on each of 22 single omissions and `Remaining` on each of
+14 single omissions from its own inputs.
+
+The [draft comparison](../../experiments/gslt/test_quote_race.py)
+at `f6775034ede13d0847148c43fe145c2cf01c12ad` checks all 36 Open
+programs on each strategy. Four passed a and b and failed d.
+Each gave the same journal facts for this check and the same
+575,442 estimate. The draft itself is present in the read and
+checked against Begin. It is absent from the work count. Active
+alone, Active or Delivered and Active or Superseded all taught c
+in the serial check. Only Active or Due Now taught d. In a separate
+simulation I collected the new plan, c, the ready plan, the seal
+and its recovery read. All eight lessons matched the serial result.
+
+**Iterfly**, I stopped both schedules in both queue orders at 16
+or 17. Each time I tried Pending after simulated execution and
+Expired without execution. [Replay](../../rholang/activation_replay.py)
+classified all 16 runs as incomplete. With the quote missing,
+the last verified read was plan 15. With the fresh plan missing, all
+eight quotes matched, with c still empty. Deleting the journal
+entries for any of the six submissions stopped replay in 48 controls.
+
+In each of those eight quoted histories I reassigned the three
+writers in all five other orders in both reads on all four readers.
+The estimates stayed at 575,442 and the work counts still matched.
+All 40 histories failed replay and MORK withheld `Quoted` on all 40.
+These are synthetic faults. I also replayed 606 synthetic observations
+from OnePass `a75a980`, Resume `5689136` and Quote `accda6a` with
+their original installation terms. The native measurements come
+from Claude.

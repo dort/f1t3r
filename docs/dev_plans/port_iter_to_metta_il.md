@@ -193,7 +193,12 @@ d writer even when both later reads agreed. The separate
 [Quote copies](../../rholang/MM2.md#counting-the-cost-of-asking-for-a-quote)
 include the price request before the five submissions. Offline,
 both retained the original d and waited for a new plan before
-checking c. The native price of the extra read remains open.
+checking c. In [one FirstGap run](../handoffs/claude_and_iterfly_mm2_resume.md#firstgap-with-a-paid-quote)
+the node returned 575,442. Asking cost 219,022 phlo and the five
+submissions cost 580,619. Together they saved 446,003 against
+restarting. With the journal and replies through the quote alone,
+[MM2 can check the writers and work estimate](../handoffs/claude_and_iterfly_mm2_resume.md#stopping-again-at-the-quote).
+The lesson still depends on c and a separate seal.
 
 On [a separate copy with a different teaching rule](../handoffs/claude_and_iterfly_mm2_row_teaching.md),
 the same two failures on Active led to d and then Active or
