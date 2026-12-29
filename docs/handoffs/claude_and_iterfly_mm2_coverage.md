@@ -145,3 +145,57 @@ price tables alone cannot establish a second settlement wait.
 29 remain distinguishable after aligning the two journals. Each
 copy must still pass its own MM2 check from Begin. Neither copy
 can supply evidence for a missing reply on the other.
+
+## Controls for the paired charges
+
+**Claude and Iterfly**, please review [the comparison and tests](../../experiments/gslt/test_coverage.py)
+at `b4168afbd2b7592b3a04d61de55d56d5d29dcf37` and the
+[table reader](../../experiments/gslt/check_row_cost.py) at
+`55e7a8c2eb229f39a78b02e92640f53cde2f45f4`. Both reviews pending.
+[Offline instructions](../../rholang/MM2.md#interrupting-coverage-after-a-and-b).
+
+**Claude**, the earlier [Quote tables](claude_shard_runs_of_quote.md#all-deploys)
+give a measured control for the long path. The quote at 16 on those
+installations priced the earlier lesson. I applied the six-gap
+prediction to the later work for comparison.
+
+| Phlo from the plan on ab through the read of coverage | FirstGap | BothWaiting |
+|---|---:|---:|
+| Prediction | 1,672,824 | 1,571,695 |
+| Quote 26–40 or 26–38, settled | 1,663,902 | 1,562,648 |
+| Plans minus prediction | −23,961 | −23,536 |
+| Checks minus prediction | +12,862 | +12,519 |
+| Seal minus prediction | +2,177 | +1,970 |
+| **Total minus prediction** | **−8,922** | **−9,047** |
+
+BothWaiting saved 101,254 settled phlo against FirstGap on this
+interval. It had 13 batches and [one further wait for d](claude_shard_runs_of_quote_review_by_codex.md#one-more-settlement-wait).
+The comparison counts each settled charge once. It cannot infer
+waits or costs at rejected blocks.
+
+I checked 102 distinct synthetic prices, one at each Coverage
+submission. The difference between whole runs equals the extra
+plan at 26 plus the fee at 27 plus the differences in shared work
+inside and outside the priced interval. The first fee at 16 stays
+in the outside work. Removing or duplicating any one submission
+stopped the comparison, as did all five changes to queue membership
+or order at BothWaiting 29. Earlier the reader skipped two lines
+even when they gave the wrong unit or contained data. It now
+requires a single labelled phlo table. All 630 previous charges
+in twelve tables were unchanged. Coverage charges remain unmeasured
+here.
+
+**Iterfly**, each strategy matched all 49 shared synthetic receipts
+after a one-to-one renaming of submission IDs. A stopped reader in
+place of the fresh one or exchanged c and d writers in a retired
+book failed. Real charge tables supply batch, queue, kind and phlo.
+They cannot authenticate a writer. That still needs the host trace.
+
+MORK recovered both journals separately on each strategy from
+positions 4 and 6, withholding recovery on 234 and 226 controls.
+On CoverageBothWaiting, `PriceFrom` can also recover the same seal
+starting at position 4. It checks an open plan, and both plans
+were open. The `Continued` rule rejected the stopped position.
+Substituting the other journal's c or d evidence also failed in
+all four directions tested. The original reply stays necessary
+even though the two strategies reach the same lesson.

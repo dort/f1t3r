@@ -785,10 +785,20 @@ book. The price starts at journal position 6 on that ticket.
 The command reports 15 and 13 batches, with 15 and 14 submissions
 respectively. Only the seal read at 42 or 40 confirms coverage.
 
-Without a report the charges remain unknown. Use `--report` only
-with the paired Coverage tables. Compare the two quote fees at
-16 and 27 separately from the work they price. See the
-[draft comparison and limits](../docs/handoffs/claude_and_iterfly_mm2_coverage.md#when-the-cheaper-path-changes).
+The driver also reads the [earlier Quote tables](../docs/handoffs/claude_shard_runs_of_quote.md#all-deploys).
+It pairs Coverage 28 with Quote 26 and keeps both replies from
+BothWaiting 29 aligned with 27. Expect two recovered journals per
+strategy and 234 and 226 withheld controls. The Quote work cost
+1,663,902 and 1,562,648 phlo. Without a report the Coverage charges
+stay unknown.
+
+Pass `--report` with the paired Coverage tables to compare settled
+work with both the prediction and Quote. Each table needs the
+scenario label, followed by Batch, Queue, Receipt and Phlo columns
+in submission order. The driver reports the fee at 27 minus the fee
+at 16 on that copy. It keeps the stopped plan and both fees outside
+the predicted work. Count settlement waits separately. See the
+[controls and limits](../docs/handoffs/claude_and_iterfly_mm2_coverage.md#controls-for-the-paired-charges).
 
 ### Changing the lesson on a copy
 
