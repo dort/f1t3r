@@ -1,10 +1,11 @@
 """Unsigned RowPlan schedules. Only a verified plan and the journal supply the next group."""
-from . import row_bounds, row_forecast, row_race, row_strategy
+from . import row_bounds, row_forecast, row_quote, row_race, row_strategy
 from .probe import require
 from .protocol import check_receipt
 
 
-def exercise(run, batch, strategy, *, bounds=False, resume=False):
+def exercise(run, batch, strategy, *, bounds=False, resume=False, quote=False):
+    require(not quote or (bounds and resume), "quotes require the interrupted OnePass schedule")
     reader, model = ("RowBounds", row_bounds) if bounds else ("RowForecast", row_forecast)
     state = [], []
     journal, replies = {}, {}
@@ -56,6 +57,7 @@ def exercise(run, batch, strategy, *, bounds=False, resume=False):
 
     active, now, correct = row_race.ACTIVE, row_race.NOW, row_race.CORRECT
     lessons = []
+    estimate = None
     for program, chosen, successor in ((active, "c", now), (active + now, "d", correct), (correct, None, None)):
         ticket = begin(program, check_roles=not lessons)
         groups = []
@@ -66,6 +68,13 @@ def exercise(run, batch, strategy, *, bounds=False, resume=False):
             require(plan(ticket, program)["commands"] == [["CheckRow", ticket, "c"]], "lost gap")
             if resume:
                 groups.append("d")
+                if quote:
+                    # Price the next five submissions. This read neither
+                    # supplies the new plan nor settles any missing reply.
+                    (receipt, read), = batch([("runner", ["RowQuote", ticket])])
+                    estimate = row_quote.observe(receipt, read, run=run, strategy=strategy,
+                                                 live=state[0], one_pass=True)
+                    require(not estimate["commands"], "quote issued work")
             else:
                 retire(ticket)
                 ticket = begin(program)
@@ -92,4 +101,7 @@ def exercise(run, batch, strategy, *, bounds=False, resume=False):
     ticket = begin(active)
     after = forecast(ticket)
     retire(ticket)
-    return dict(lessons=lessons, after=after)
+    result = dict(lessons=lessons, after=after)
+    if estimate is not None:
+        result["quote"] = estimate
+    return result

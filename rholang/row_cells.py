@@ -36,8 +36,9 @@ def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False, 
         require(strategy in STRATEGIES and scenario == "RowCells" and not retain, "unexpected strategy copy")
     if forecast:
         require(strategy is not None, "forecast requires a strategy copy")
+    quote = cost and (remaining or (bounds and one_pass))
     if cost:
-        require(forecast or remaining, "cost requires a forecast or live estimate")
+        require(forecast or quote, "cost requires a forecast or live estimate")
     if bounds:
         require(strategy is not None and not forecast, "bounds require a separate strategy copy")
     if one_pass:
@@ -99,8 +100,11 @@ def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False, 
         retire = 'recordBounds!(ticket, progress, identity, parts, *out)'
     if remaining:
         body += contract("row_bounds.rho", "rowEvidence")
+    # The OnePass installation already has rowEvidence for retirement.
+    # Share it with the quote and keep the intermediate reader private.
+    if remaining or quote:
         body += Path(__file__).with_name("row_remaining.rho").read_text().replace("ROW_STRATEGY", strategy)
-        if cost:
+        if quote:
             from . import row_quote
             body += row_quote.render(one_pass=one_pass)
     reader = "SlotSnapshot" if split_c else "RowSnapshot"
@@ -139,9 +143,11 @@ def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False, 
     if bounds:
         names += ", recent, rowEvidence, oneGroup, recordBounds, rowBounds"
     if remaining:
-        names += ", rowEvidence, countGaps, rowRemaining"
-        if cost:
-            names += ", countFilled, pricePath, rowQuote"
+        names += ", rowEvidence"
+    if remaining or quote:
+        names += ", countGaps, rowRemaining"
+    if quote:
+        names += ", countFilled, pricePath, rowQuote"
     if split_c:
         names += ", admitOne, finishOne, slotView"
     source = gslt.kernel(run, keys, names, body, runner=True)
@@ -169,8 +175,8 @@ def install(run, keys, scenario, *, retain=False, strategy=None, split_c=False, 
         readers += _route(run, '["RowBounds", ref]', "rowBounds!(actor, ref, *actual.toString(), *updated)")
     if remaining:
         readers += _route(run, '["RowRemaining", ref]', "rowRemaining!(actor, ref, *actual.toString(), *updated)")
-        if cost:
-            readers += _route(run, '["RowQuote", ref]', "rowQuote!(actor, ref, *actual.toString(), *updated)")
+    if quote:
+        readers += _route(run, '["RowQuote", ref]', "rowQuote!(actor, ref, *actual.toString(), *updated)")
     return source.replace(start, init + start).replace(route, readers + route)
 
 

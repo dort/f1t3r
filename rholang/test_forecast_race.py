@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from . import activation_race, activation_replay, evidence, gslt, one_pass, row_bounds, row_cells, row_forecast
+from . import activation_race, activation_replay, evidence, gslt, one_pass, row_bounds, row_cells, row_forecast, row_quote
 from .test_activation_race import RUN, URI
 from .test_row_bounds import ORIGINAL_BOUNDS
 from .test_row_forecast import ORIGINAL_FORECAST
@@ -17,7 +17,9 @@ from .test_trial_collection import TrialFixture
 class ForecastFixture(TrialFixture):
     def __init__(self, scenario, reverse=False):
         super().__init__(reverse=reverse)
-        self.one_pass = scenario in activation_race.ONE_PASS_SCENARIOS or scenario in activation_race.RESUME_SCENARIOS
+        self.quote = scenario in activation_race.QUOTE_SCENARIOS
+        self.one_pass = (self.quote or scenario in activation_race.ONE_PASS_SCENARIOS
+                         or scenario in activation_race.RESUME_SCENARIOS)
         self.bounds = scenario in activation_race.BOUNDS_SCENARIOS or self.one_pass
         self.strategy = activation_race.PLAN_SCENARIOS[scenario]
         self.state = [], []
@@ -26,10 +28,16 @@ class ForecastFixture(TrialFixture):
         if self.batch == 1:
             assert request["term"] == row_cells.install(RUN, evidence.KEYS, "RowCells",
                                                         strategy=self.strategy, forecast=not self.bounds,
-                                                        bounds=self.bounds, one_pass=self.one_pass)
+                                                        bounds=self.bounds, one_pass=self.one_pass, cost=self.quote)
             return dict(run=RUN, kind="Installed", uri=URI, version=1)
         (run, signal), _ = json.JSONDecoder().raw_decode(request["term"].split("entry!(", 1)[1])
         assert run == RUN and request["term"] == gslt.Call(signal).term(run, URI)
+        if self.quote and signal[0] == "RowQuote":
+            live, past = self.state
+            after, result = row_quote.transition(live, request["role"], signal, deploy,
+                                                 run=run, strategy=self.strategy, one_pass=True)
+            self.state = after, past
+            return result
         model = row_bounds if self.bounds else row_forecast
         if self.one_pass:
             model = one_pass
