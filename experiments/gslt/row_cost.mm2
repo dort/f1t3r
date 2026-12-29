@@ -48,3 +48,23 @@
          (, (Audited $v $t $n $r)))
 (exec 25 (, (Audited $v $t $n $r) (OpenPlan $v $t $r)) (, (Action $v Matched $t $r)))
 (exec 26 (, (Audited $v $t $n $r) (Closed $v $t $n $r $s $k $by)) (, (Action $v Matched $t $r)))
+
+; Separate proof for the interrupted draft. Both gap reads must cite
+; the same three writers as the book after c. Match all four against
+; their own replies. The ordinary End audit sees only the last book.
+(exec 27 (, (Interruption $v $t $n $stop $fresh)
+            (WaitingForC $v $t $stop $a $b $d) (WaitingForC $v $t $fresh $a $b $d)
+            (ReadyForD $v $t $ready $a $b $c $d)
+            (Verified $v $t Checked a Agreed $a) (Verified $v $t Checked b Agreed $b)
+            (Verified $v $t Checked d Differs $d) (Verified $v $t Checked c Agreed $c))
+         (, (Retained $v $t $n $stop $fresh $ready $d $c)))
+
+; d, stopped read, replacement read, c, ready read, seal and recovery
+; are consecutive. Require replies back to Begin, including both of ab.
+(exec 28 (, (Retained $v $t $n $stop $fresh $ready $d $c)
+            (Posted $v $t 0 1 Begun $t) (Span $v $t 0 $n)
+            (Posted $v $t $i $j Checked $d) (Posted $v $t $j $k RowPlan $stop)
+            (Posted $v $t $k $l RowPlan $fresh) (Posted $v $t $l $m Checked $c)
+            (Posted $v $t $m $o RowPlan $ready) (Posted $v $t $o $p Sealed $s)
+            (Closed $v $t $n $r $s d $d))
+         (, (Action $v Continued $t $d $stop $fresh $c $s $r)))
