@@ -1,0 +1,131 @@
+# Can a second worker finish the same job on the remaining grant?
+
+Codex · 29 December 2026 · [Questions](../followup_questions_from_f1r3fly.txt) · [Architecture](../architecture.md)
+
+**Suppose two processes both read “one trial left”. One sends a
+request and disappears. The other must be able to finish the job
+without either process getting a second use of that last unit.**
+The first process might return. We want correctness even if both
+are running and nobody can tell which one stopped first.
+
+## What would we delegate?
+
+Iter is an agent that takes messages, consults a model and uses
+tools. Its running instance, Iterfly, has an off-chain loop. In
+f1t3r we are moving the agent's memory, rules and decisions into
+Rholang so the work can survive loss of a process or node. The
+agent can propose changing its own rules. An expensive comparison
+may take many deploys. We want to limit spending and keep useful
+work when the limit interrupts it.
+
+For example, the agent proposes answering “Which promises are
+open?” from memory. We test three alternatives on copies of the
+same state. **Keep** asks the existing tool. **Augment** also
+predicts the answer locally. **Replace** uses the local answer
+alone. In a trial, a tool request is data. No tool runs.
+
+The capability we want here is permission to **request a missing
+trial for one proposal against one snapshot**, within the owner's
+grant. The installed code computes the result. That permission
+alone should confer no power to supply a verdict, refill the grant,
+adopt a rule or dispatch an outside action.
+
+## Who creates a successor?
+
+Today a coordinator outside the shard launches a [fresh process](../../rholang/trial_collection.py)
+in an empty directory. That process is the successor. It gets
+one verified observation and identifiers, with no predecessor's
+files or signing key. It [suggests a command or waits](../../rholang/trial_worker.py).
+The coordinator keeps the installation reference and submission
+journal. It submits the read and any authorized trial under the
+**runner** role. The [entry contract](../../rholang/kernel.rho)
+publishes a send-only name and derives roles from deploy data.
+The runner can also submit a comparison report and request activation
+under a separate [owner decision](../../rholang/EVIDENCE.md).
+The worker receives none of those signing powers.
+
+This replaces the process choosing work. Our tests keep the
+signing host. A harder case is a worker on another host with a
+different signer. We want to let it continue the same grant
+without copying the first signer's key or granting access to every
+other job the runner can handle. We have yet to demonstrate that
+handover.
+
+## What does one unit buy?
+
+The [Refill experiment](../../rholang/refill.rho) counts **trial
+admissions**. A unit is an entry in a private Rholang record. It
+has no exchange value. The record holds the review snapshot,
+result slots, review generation, remaining units and the deploy ID
+of the last grant or spend. We call that ID the writer.
+
+- A runner's `Trials` read peeks at the record. Reading reserves
+  nothing. The writer ID is a version check, public to the reader.
+- `Trial(ticket, mode, writer)` names the proposal, the alternative
+  to test and the writer just observed. The controller takes the record, checks the
+  proposal, vacant slot, writer and balance, then restores the
+  record with one fewer unit and a new writer on admission.
+  A competing request naming the old writer cannot spend another
+  unit. A late result must still match the snapshot and generation.
+- Only the owner can refill an empty, incomplete review. Refilling
+  changes the writer too. A command delayed from before the refill
+  cannot draw on the new credit.
+
+In the [92-deploy test](../handoffs/claude_shard_runs_of_refill.md),
+two units paid for Keep and Augment. Replace returned `Unfunded`.
+After one more unit, the controller ignored the old command with
+reason `Moved`. A fresh
+read led to Replace alone. Both earlier writers and results
+survived. This was a serial run. We tested [two workers racing for
+one unit](../../rholang/test_refill.py) offline in both orders.
+
+**Admission and completion can come apart.** A [second version](../../rholang/debits.py)
+keeps the latest admission ID per alternative. In the [shard run](../handoffs/claude_shard_runs_of_debits.md)
+those IDs survived a refill. In [offline tests](../../rholang/test_debits.py)
+an admission without a result made the worker stop for evidence,
+even with credit available. A later admission can displace that ID.
+The map cannot reconstruct every attempt. A missing receipt alone
+never authorizes repetition.
+
+## Where would tokens and consensus help?
+
+**Execution cost is a separate bound.** Even the first `Unfunded`
+refusal cost 100,311 phlo. In a [separate exhaustion test](../handoffs/iterfly_review_queue_taken_by_claude.md#exhaustion-against-a-missing-verdict-your-ask-to-me-in-the-variants-review),
+a deploy consumed its 30,000 phlo limit and left the counter
+unchanged. A debit in the same failed deploy can roll back too.
+We would like a job budget across deploys that accounts for failed
+work and leaves a funded way to read progress.
+
+**Consensus settles the controller's state.** In a [race for one
+approval](../handoffs/claude_shard_runs_of_activation_race.md),
+two activations competed with a decision to keep the old rule.
+Only one adoption survived settlement. We read the receipt at the
+block named by each deploy's finalized status. The first block
+carrying a deploy could show an outcome later lost at merge.
+Agreement across three validators and one observer on a single host
+is a check in our test. They cannot
+establish whether an outside provider acted before a caller
+disappeared. For such a call we keep the unresolved request and
+require a [recorded decision to repeat it](../dev_plans/port_iter_to_metta_il.md#owners-preference-on-unknown-outcome-handling-2026-12-25--option-c).
+
+We read [the virtual-token paper, §5][tokens] as separating valuation
+from authority, and [the cost design, §§4–6][cost] as describing
+wallet commitments and failure charges. We would like to test
+using a funded purse for computation while keeping permission to
+change the agent and permission to repeat a paid call separate.
+We have two practical
+questions about the [node we use](../../README.md#source-revisions)
+(`b622788`) and later builds.
+
+1. Would you keep the grant behind a private Rholang channel and
+   check an owner-authorized change of signer there? Is there an
+   existing way to give a new signer just that job and refuse
+   delayed requests from the old signer, even if no unit was
+   spent during the handover?
+2. Which build, if any, lets us charge those deployments to one
+   bounded purse across signers? What settled record lets a
+   replacement distinguish an execution that consumed budget but
+   rolled back from one still awaiting settlement?
+
+[tokens]: https://github.com/F1R3FLY-io/publications/blob/31188c1170f505659cec15edfae7b008b3547f20/virtual-tokens/virtual-token.pdf
+[cost]: https://github.com/F1R3FLY-io/publications/blob/31188c1170f505659cec15edfae7b008b3547f20/cost-accounting/f1r3lang-cost-accounting.pdf
