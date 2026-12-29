@@ -116,6 +116,14 @@ left the older record alone. Each repaired Note still copied all
 earlier records. On the [retirement copy](../handoffs/claude_and_iterfly_mm2_model_history.md#can-a-late-report-change-the-closure)
 a late NoReply left the original owner decision intact.
 
+With [one owner command](../handoffs/claude_and_iterfly_mm2_note_index.md#which-owner-command-can-win)
+the report could no longer change the target of closure. An answer
+that arrived first could still reach memory. On a separate
+[indexed history copy](../handoffs/claude_and_iterfly_mm2_note_index.md#three-responses-without-a-worker-journal)
+three fresh workers recovered three repaired Notes. No older entry
+was rewritten. Only the first two Notes had independent evidence
+of a provider exchange. These were offline fixtures.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

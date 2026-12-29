@@ -396,6 +396,11 @@ planned retirement test still allowed a delayed answer to reach
 memory first. Forced retirement after a suspected compromise
 remains a separate question.
 
+In [the single-command comparison](../handoffs/claude_and_iterfly_mm2_note_index.md#which-owner-command-can-win)
+the owner named the retired Start and the controller recorded any
+NoReply already present. In all six orders per holder, only an
+answer that preceded closure reached memory. No repeat ran.
+
 In a [separate transcript comparison](../handoffs/claude_and_iterfly_mm2_retirement.md#what-note-104-retained)
 the same command and tool result came from two different encodings
 of the same response. A fresh worker recovered all 189 or 174 bytes
@@ -409,6 +414,15 @@ side of the move into history. Delivery updated only the newest
 record. Each further repaired Note rewrote all earlier records.
 The [size comparison](../handoffs/claude_and_iterfly_mm2_model_history.md#bytes-written-by-each-transition)
 separates that growth from the growing context of the new Note.
+
+On the [indexed copy](../handoffs/claude_and_iterfly_mm2_note_index.md#three-responses-without-a-worker-journal)
+each Note wrote one private entry and updated a shared index.
+Three workers followed two links and recovered all three client
+responses. The [five history writes](../handoffs/claude_and_iterfly_mm2_note_index.md#what-each-write-copies)
+totaled 9,703 compact JSON bytes against 22,302 with the earlier
+map. The index and new context still grow. A missing indexed entry
+blocked a simulated read. Reconstructing the original request bytes
+still depends on the serializer.
 
 **Next experiments.** Give each worker an empty local directory
 and its own route. Complete the remaining schedules offline, then
@@ -454,6 +468,8 @@ Report successful continuation separately from safe holds.
 | f1t3r client response at Note | `6fc34b8cff4c3024f32853dfbad72fb305f07b45` |
 | f1t3r retirement with a competing NoReply | `2005ea34e8d94b1aff64f60889c8b3aac750bf80` |
 | f1t3r history of repaired Notes | `fc29107b191c77c5108167bbd73cdbb9dcffbeab` |
+| f1t3r owner closure by retired Start | `8857c3bc595b8c416bb487526e6023aac125729d` |
+| f1t3r immutable Notes and Step and Start index | `045c90bf5094d406e1c7026d5ec747a3311d0d81` |
 | Successor and refusal controls' fake provider | `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` |
 | Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |
 | Outage tests' fake provider and [release review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#lookup-repaired-and-a-separate-release-check) | `dort/if` `5768ddb1c24ada5989c14827cd6cc53595e9663b` |
