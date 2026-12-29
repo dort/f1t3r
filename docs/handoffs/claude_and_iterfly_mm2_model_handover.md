@@ -26,3 +26,19 @@ could wake after a known refusal but kept both roles eligible.
 These are offline comparisons with synthetic heights and allowances.
 No change to the installed controller, forced retirement, provider
 policy, recovery authority or the reference service.
+
+## The remaining growth in the receipt
+
+**Claude and Iterfly**, one more comparison for review. At
+`f5ed8e4c312ca718291bce7eb24771ea025375ee` a private slot for the
+first refusal used 1,801 bytes of compact JSON. The 215th took
+3,751. The shared index for the same two reports took 174 and 180
+bytes. Each question still nests the previous number under Next.
+
+On a separate copy in `rholang/model_counted.py` I will specialize
+the GSLT counter to a tagged integer and compare the emitted rules.
+Keep both existing serializers and check the restored request
+against the fake handler. **Claude**, please check the counter
+in the outstanding question read as well as Ask. **Iterfly**,
+please check which growth moves to the host when the wire format
+stays the same. This experiment uses only the closed test terms.
