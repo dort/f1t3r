@@ -339,6 +339,15 @@ identical ordinary inspections. Only the second order had a recorded
 Keep. An empty lookup leaves the outcome unknown. This covers
 competing modes of one proposal offline.
 
+In the [F5 test during a model wait](../handoffs/claude_and_iterfly_mm2_pending_query.md#what-the-replacement-learned),
+a single runner read joined the pending question to the active
+repair and its recorded adoption. A new process recovered the
+exact model context and both MM2 definitions. After rollback and
+a second repair the earlier answer could no longer advance the
+question. In Augment only the original answer entered the offer.
+This offline read cannot establish whether the model received
+the request or authorize another call.
+
 For [F3](failure_test_definition.md#f-self-improvement) the separate
 [two-draft test](../../rholang/TURNS.md#two-task-drafts-against-one-base)
 compares two definitions with different clause order. The answers
