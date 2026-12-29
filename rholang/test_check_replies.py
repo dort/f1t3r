@@ -55,3 +55,20 @@ class ReplyTests(unittest.TestCase):
         self.fault("_ => out!(record)",
                    "_ => { new same in { same!(record) } | new same in { for (@v <- same) { out!(v) } } }",
                    "queryAttempt: unmatched")
+
+    def test_store_and_row_producers_despite_unchanged_send_counts(self):
+        self.fault('[["A", "open"], ["B", "done"]]', '[["A"], ["B", "done"]]', "initial store")
+        self.fault('[["C", "waiting"]]', '[["C"]]', "store for hear")
+        self.fault('[["D", "open"]]', '[["D"]]', "result store")
+        for manifest in ("manifest, current", "fallback, []"):
+            store = f"[revision + 1, identity, {manifest}, rows]"
+            self.fault(store, store.replace(", rows]", "]"), "result store")
+        self.fault("cell!(after, chosen, waiting, records)", "cell!(after, [], waiting, records)", "successor store")
+        self.fault('out!("Ignored", facts, store, job', 'out!("Ignored", facts, job, job', "result store")
+        self.fault('out!(kind, after, chosen, ["Buffered"', 'out!(kind, after, waiting, ["Buffered"', "result store")
+        self.fault("@facts, @store, @job, @decisions <- cell", "@store, @facts, @job, @decisions <- cell",
+                   "store binding")
+        self.fault("@nextFacts, @chosen, @waiting", "@chosen, @nextFacts, @waiting", "result binding")
+        self.fault("expectedIds!(rows, false", "expectedIds!(current, false", "rows for expectedIds")
+        self.fault("selectIds!(program, tail, ids ++", "selectIds!(tail, program, ids ++", "rows for selectIds")
+        self.fault('["waiting", want]', '["waiting"]', "test pairs")

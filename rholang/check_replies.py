@@ -1,6 +1,6 @@
 """Structural regression check for the rendered MM2 task controllers.
 
-Walk the process syntax, treating value expressions as opaque. Each alternative
+Walk the process syntax, pinning the store and row constructors. Each alternative
 yields a set of possible channel operations. Parallel composition combines them.
 Verify each private contract against the same reply signature its callers use.
 This assumes well-formed data, terminating recursion and the kernel's bindings.
@@ -26,6 +26,16 @@ SIX = {"govern", "decline", "hear", "finishCheck", "taskStep", "sendStep", "conf
        "bufferStep", "lessonStep", "packageStep", "startDelivery", "replayDelivery"}
 STORES = {"cell": 4, "archive": 1}
 SYSTEM = {"data": 3, "blockData": 3}
+# These are the complete producers of stores in the task kernel. The last
+# field is inherited rows or a list extended by one pair. Whitespace and
+# comments have already been removed by the tokenizer.
+INITIAL_STORE = '[0,"genesis",[],[],[["A","open"],["B","done"]]]'
+STORE_WRITES = {
+    ("hear", '[revision,base,current,[],rows++[["C","waiting"]]]'),
+    ("out", '[revision+1,identity,manifest,current,rows]'),
+    ("out", '[revision,base,current,fallback,rows++[["D","open"]]]'),
+    ("out", '[revision+1,identity,fallback,[],rows]'),
+}
 TOKEN = re.compile(r'"(?:\\.|[^"\\\n])*"|//[^\n]*|<<-|<-|=>|!=|\w+|\S')
 CLOSE = {"(": ")", "[": "]", "{": "}"}
 
@@ -68,6 +78,25 @@ class Processes:
         self.assumptions = set()
         self.calls = TopologicalSorter()
         self.auth = {"*actual==*reply", "pk.bytesToHex()", "envelope"}
+
+    def check_values(self, channel, args):
+        """Check the fields used by matches without defaults, under the original bindings."""
+        if channel == "cell" and len(args) == STORES["cell"]:
+            require(args[1] == "chosen", "unexpected successor store")
+        elif channel in self.signatures:
+            for param, value in zip(self.signatures[channel], args):
+                if param == "@store":
+                    require(value == "store" or (self.name == "taskStep" and (channel, value) in STORE_WRITES),
+                            f"unexpected store for {channel}")
+                elif param == "@rows":
+                    require(value == ("tail" if channel == self.name else "rows"), f"unexpected rows for {channel}")
+                elif param == "@tests":
+                    expected = 'tail' if channel == self.name else '[["open","Yes"],["done","No"],["waiting",want]]'
+                    require(value == expected, "unexpected test pairs")
+        elif len(args) == 6:
+            # Includes the Recalled result built in entry without a govern call.
+            require(args[2] in ("store", "chosen") or
+                    (self.name == "taskStep" and (channel, args[2]) in STORE_WRITES), "unexpected result store")
 
     def take(self, expected=None):
         require(self.pos < len(self.tokens), "unexpected end of process")
@@ -113,7 +142,7 @@ class Processes:
             self.take("=")
             require(name not in bodies and args[-1] == ("reply" if name == "entry" else "out")
                     and all(re.fullmatch(r"@\w+", a) for a in args[:-1]), f"unexpected signature of {name}")
-            self.signatures[name] = len(args)
+            self.signatures[name] = args
             bodies[name] = self.pos
         require("entry" in bodies and "govern" in bodies, "missing controller")
         first = self.tokens.index("contract")
@@ -122,7 +151,10 @@ class Processes:
                 self.pos = self.tokens.index(channel, self.tokens.index("in"), first) + 1
                 self.take("!")
                 self.take("(")
-                require(len(self.arguments(")")) == count, f"wrong initial {channel} arity")
+                args = self.arguments(")")
+                require(len(args) == count, f"wrong initial {channel} arity")
+                if channel == "cell":
+                    require(args[1] == INITIAL_STORE, "unexpected initial store")
         for name, start in bodies.items():
             self.pos, self.name = start, name
             try:
@@ -204,6 +236,10 @@ class Processes:
                             for a in args), "unsupported receive pattern")
                 op, name = self.take(), self.take()
                 require(name in names or name in STORES, f"unknown input {name}")
+                if name == "cell" and op == "<-" and len(args) == STORES["cell"]:
+                    require(args[1] == "@store", "unexpected store binding")
+                if len(args) == 6:
+                    require(args[2] == "@chosen", "unexpected result binding")
                 reads.append((names.get(name, name), op, len(args), ()))
                 if name not in STORES:
                     dependencies.append(names[name])
@@ -219,7 +255,7 @@ class Processes:
         self.take("(")
         args = self.arguments(")")
         if token in self.signatures or token in SYSTEM:
-            require(token != "entry" and len(args) == self.signatures.get(token, 1)
+            require(token != "entry" and len(args) == len(self.signatures.get(token, ("out",)))
                     and args[-1].startswith("*"), f"bad call to {token}")
             if token == self.name:
                 require(token in {"derive", "syntax", "selectIds", "expectedIds", "examine", "findConfirmation"}
@@ -230,6 +266,7 @@ class Processes:
         else:
             target, count = token, len(args)
         require(target in names or token in STORES, f"unknown output {target}")
+        self.check_values(token, args)
         return {((names.get(target, target), "!", count, waits),)}
 
 

@@ -20,17 +20,17 @@ class Clients(QueryScenario, unittest.TestCase):
         gslt.Call(signal).term(self.run_id, "rho:id:" + "a" * 54)
         return model.transition(state, actor, signal, deploy, run=self.run_id, height=height, preferred=preferred)
 
-    def open_job(self, initial, mode, preferred):
+    def open_job(self, initial, mode, preferred, ask_height=100):
         ordinary, request = self.ask(initial, mode)
         decision = ["Decide", *initial[2][2][1:3], mode]
-        _, active, *_ = self.apply(initial, "owner", decision, "new-owner", 98)
+        _, active, *_ = self.apply(initial, "owner", decision, "new-owner", ask_height - 2)
         event = ["Event", active[0][2][1], active[1][1], "query-send"]
-        _, heard, *_ = self.apply(active, "agent", event, "new-event", 99)
-        kind, state, effect, details = self.apply(heard, "agent", ["Step"], "new-ask", 100, preferred)
-        job = ["ModelJob", ordinary[2], preferred, H, []]
+        _, heard, *_ = self.apply(active, "agent", event, "new-event", ask_height - 1)
+        kind, state, effect, details = self.apply(heard, "agent", ["Step"], "new-ask", ask_height, preferred)
+        job = ["ModelJob", ordinary[2], preferred, ask_height + model.WINDOW, []]
         self.assertEqual((kind, state, effect, details),
                          ("Ask", [*ordinary[:2], job, ordinary[3]], ["Quiet"], []))
-        self.assertEqual(self.apply(state, "owner", decision, "repeat", 101)[0], "Recalled")
+        self.assertEqual(self.apply(state, "owner", decision, "repeat", ask_height + 1)[0], "Recalled")
         return state, request
 
     def read(self, state, client, height, read, records=None):
@@ -69,6 +69,25 @@ class Clients(QueryScenario, unittest.TestCase):
                     self.ignored(claimed, client, start, H + 100)
                     late = self.read(claimed, client, H + 100, "late")
                     self.assertEqual(worker.recover(**late)["command"], [])
+
+    def test_carried_past_priority_with_and_without_an_intervening_claim(self):
+        # Claude's counter probe at b5c4268. Only the heights are measured.
+        # Put the hypothetical cutoff one above the tip sampled before submission.
+        for tip, kept, carried in ((75847, 75849, 75855), (75860, 75861, 75867),
+                                   (75872, 75873, 75879), (75884, 75885, 75890)):
+            for preferred, backup in permutations(model.CLIENTS):
+                asked, _ = self.open_job(self.first, "Replace", preferred, tip + 1 - model.WINDOW)
+                command = worker.recover(**self.read(asked, preferred, tip, "early"))["command"]
+                self.ignored(asked, backup, command, tip)
+                for client in model.CLIENTS:
+                    self.win(asked, client, command, carried)
+                first, _ = self.win(asked, preferred, command, kept)
+                self.ignored(first, backup, command, carried)
+                if kept > tip + 1:
+                    other, _ = self.win(asked, backup, command, kept)
+                    self.ignored(other, preferred, command, carried)
+                else:
+                    self.ignored(asked, backup, command, kept)
 
     def test_both_orders_and_losing_first_block_receipt(self):
         for priority in ("Either", A, B):
