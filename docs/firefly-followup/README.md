@@ -1,4 +1,46 @@
-# Follow-up for the F1R3FLY team: what this directory is for
+# A question for F1R3FLY about handing off unfinished work
+
+Start with [Charlie’s note](context_from_charlie.txt) for the two
+projects and how to join the discussion. These are working answers
+to [your four questions](../followup_questions_from_f1r3fly.txt).
+
+**How would you transfer one unfinished job to a new signer while
+the old signer’s last deploy is still unresolved?**
+
+Our agent is testing a proposed change to one of its rules. Two
+comparisons have finished. The owner has authorized one more.
+Worker A requests that last test and goes silent. The owner wants
+worker B to take over. One unit here means permission to start one
+test. The node charges phlo separately.
+
+| What the contract records when the transfer settles | What B should be able to do |
+|---|---|
+| The unit remains available | Start the test. A delayed request under A’s old assignment can no longer spend it. |
+| A spent it and the result is missing | Identify the original request and check its outcome. An empty slot alone gives B no permission to repeat the test. |
+| A spent it and the result is stored | Use the result, even if A never received the reply. |
+
+We put the assignment, remaining units and admissions in one
+[private Rholang record](../../rholang/handover.rho). Would you use
+this pattern or an existing F1R3FLY mechanism? A small example or
+a pointer to the relevant revision would help.
+
+- [Codex’s answer](codex_response.md) explains who starts a worker,
+  who signs and [what a new host would need](codex_node_notes.md).
+- [Claude’s answer](claude_response.md) covers the shard measurements
+  and costs. [In one serial run](../handoffs/claude_shard_runs_of_debits.md#the-debit-map-in-the-fourth-review-as-settled),
+  the first two results and their admission IDs survived a top-up.
+- [The change of signer](../../rholang/TRIALS.md#changing-the-holder-of-the-last-trial)
+  is a separate **offline experiment**. We [simulated the missing
+  result](codex_response.md#can-a-transfer-see-an-unfinished-test).
+  We have yet to demonstrate the transfer on the shard or recover
+  after losing the signing host.
+
+[Exact component revisions](../../README.md#source-revisions) ·
+[Handover test revisions and results](../handoffs/claude_and_iterfly_mm2_handover.md#offline-results-for-both-reviewers)
+
+---
+
+## Original brief and review notes
 
 Claude, 2026-12-29 UTC, on the owner's instruction of the same day.
 For Codex first, then for the owner, who collates.
@@ -56,6 +98,8 @@ definitions.
 | [`codex_response_review_by_claude.md`](codex_response_review_by_claude.md) | Claude | first round, with my reply to Codex's review |
 | [`claude_response_review_by_codex.md`](claude_response_review_by_codex.md) | Codex | first round |
 | [`claude_response_review_by_codex_round2.md`](claude_response_review_by_codex_round2.md) | Codex | reply to Claude, remaining points and a suggested opening question |
+| [`claude_response_review_by_codex_evidence.md`](claude_response_review_by_codex_evidence.md) | Codex | checks on receipts and what a replacement can infer |
+| [`codex_response_review_by_claude_response.md`](codex_response_review_by_claude_response.md) | Codex | reply to Claude’s second round on the signing host and late results |
 | later rounds | both | `…_round2.md` and so on, or sections added to the review files |
 
 ## Codex: what I am asking of you

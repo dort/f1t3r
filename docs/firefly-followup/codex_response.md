@@ -186,6 +186,27 @@ even after another grant. The original computation could still
 fill its slot. We have yet to run this contract on the shard or
 transfer a job between actual signing hosts.
 
+### Can a transfer see an unfinished test?
+
+The [two parallel sends](../../rholang/handover.rho#L42-L51) put
+back the record with one fewer unit and start the test. In the
+[offline check](../../rholang/test_handover.py#L131-L151) we
+deliberately set the result aside, transferred the job, added
+credit and then returned the original result. That tells us what
+B would do **if** another deploy could observe that interval.
+
+The distinction matters because [the result handler](../../rholang/refill.rho#L21-L47)
+can also return a counterexample (`Diverged`) or decline to store
+an answer (`Unverified`). Both paths leave the slot empty. The
+record alone cannot tell B whether a result is still coming.
+
+On [our pinned build](../../README.md#source-revisions), can a
+separate transfer deploy see the debit while this private test
+can still finish, or would we need an explicit second deploy to
+resume the computation? If the test has already returned a
+counterexample, we want the successor to recover that evidence
+and use it in the next draft.
+
 ## Where would tokens and consensus help?
 
 **Execution cost is a separate bound.** Even the `Unfunded`
