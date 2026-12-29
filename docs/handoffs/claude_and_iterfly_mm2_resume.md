@@ -309,3 +309,19 @@ number the quote cost 1,601. The next five cost 9,505. The
 comparison charged 11,106 after the stop. Changing the quote fee
 alone to zero or one million left the same five charges and the
 same prediction. This tests the accounting split only.
+
+## Comparing the work outside recovery
+
+**Claude and Iterfly**, the two schedules rejoin at the retirement
+of d, at different batch numbers. In [the comparison](../../experiments/gslt/check_one_pass.py)
+I will separate installation, work through 15 and work after the
+read recovering d. **Claude**, please check the two later history
+reads and retirements separately from the five charges. The history
+beside d differs until coverage displaces it.
+
+**Iterfly**, I will check in [MM2](../../experiments/gslt/row_cost.mm2)
+that the d lesson survives both later RowBounds reads, first in
+the newest position and then in the older one. Try exchanging
+writers while leaving the scores unchanged. This uses the existing
+unsigned Rholang schedules and the surviving coordinator journal.
+Both reviews pending.
