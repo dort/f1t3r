@@ -1,0 +1,54 @@
+  // Separate copy. Only the two model roles can claim a repaired query.
+  // The block channel supplied height before entry took the cell.
+  contract govern(@actor, @signal, @identity, @facts, @store, @job, @height, out) = {
+    match [job, store.nth(3)] {
+      [["Request", _], [_, _, _, "Extend", _]] => {
+        new step in {
+          packageStep!(actor, signal, identity, facts, store, job, *step) |
+          for (@kind, @after, @chosen, @waiting, @effect, @details <- step) {
+            match [kind, effect, waiting] {
+              ["Ask", ["AskModel", _, _], ["Question", _, _]] =>
+                out!("Ask", after, chosen, ["ModelJob", waiting, "PREFERRED", height + WINDOW, []],
+                     ["Quiet"], details)
+              _ => decline!(facts, store, job, *out)
+            }
+          }
+        }
+      }
+      [["ModelJob", ["Question", input, ask], preferred, through, claim], _] => {
+        match [claim, facts.nth(4)] {
+          [[], ["Model", n]] => {
+            if ((actor == "clientA" or actor == "clientB") and
+                (preferred == "Either" or actor == preferred or height > through) and
+                signal == ["StartModel", n, input, ask, store.nth(1)]) {
+              out!("ModelStarted", facts, store,
+                   ["ModelJob", job.nth(1), preferred, through, [actor, identity, height]],
+                   ["Quiet"], [identity, n, input, ask, store.nth(1), actor, height])
+            } else { decline!(facts, store, job, *out) }
+          }
+          // Expiry of the preference never reopens a claimed attempt.
+          [[client, winner, _], ["Model", n]] => {
+            if (actor == client and signal == ["AnswerModel", n, input, ask, store.nth(1),
+                                                winner, ["Wants", "open_tasks"]]) {
+              new result in {
+                packageStep!("helper", ["Answer", n, ["Wants", "open_tasks"]], identity,
+                             facts, store, job.nth(1), *result) |
+                for (@kind, @after, @chosen, @waiting, @effect, @details <- result) {
+                  match [kind, effect, waiting] {
+                    ["Note", ["Quiet"], ["Offered", _]] =>
+                      out!("Note", after, chosen, waiting, effect, details ++ [winner, client])
+                    _ => decline!(facts, store, job, *out)
+                  }
+                }
+              }
+            } else { decline!(facts, store, job, *out) }
+          }
+          _ => decline!(facts, store, job, *out)
+        }
+      }
+      _ => {
+        if (actor == "clientA" or actor == "clientB") { decline!(facts, store, job, *out) }
+        else { packageStep!(actor, signal, identity, facts, store, job, *out) }
+      }
+    }
+  } |

@@ -52,3 +52,6 @@ class ReplyTests(unittest.TestCase):
         self.fault("decline(@facts, @store, @job, out) = {",
                    "decline(@facts, @store, @job, out) = { new dead in { for (@x <- dead) { dead!(1) } } |",
                    "decline: .*cycle")
+        self.fault("_ => out!(record)",
+                   "_ => { new same in { same!(record) } | new same in { for (@v <- same) { out!(v) } } }",
+                   "queryAttempt: unmatched")

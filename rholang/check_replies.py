@@ -25,7 +25,7 @@ SHAPES = {
 SIX = {"govern", "decline", "hear", "finishCheck", "taskStep", "sendStep", "confirmStep",
        "bufferStep", "lessonStep", "packageStep", "startDelivery", "replayDelivery"}
 STORES = {"cell": 4, "archive": 1}
-SYSTEM = {"data": 3}
+SYSTEM = {"data": 3, "blockData": 3}
 TOKEN = re.compile(r'"(?:\\.|[^"\\\n])*"|//[^\n]*|<<-|<-|=>|!=|\w+|\S')
 CLOSE = {"(": ")", "[": "]", "{": "}"}
 
@@ -55,7 +55,7 @@ def check_path(path, contract):
     reply = "reply" if contract == "entry" else "out"
     require(reply not in taken and sent.pop(reply, None) == width(contract), f"expected one reply on {reply}")
     if contract == "entry":
-        require(taken.get("role") == 1, "missing role check")
+        require([n for channel, n in taken.items() if channel.startswith("role@")] == [1], "missing role check")
     require(sent == taken, f"unmatched sends {sent} and receives {taken}")
     # A private reply name cannot be its own prerequisite, even indirectly.
     graph.prepare()
@@ -67,6 +67,7 @@ class Processes:
         self.signatures = {}
         self.assumptions = set()
         self.calls = TopologicalSorter()
+        self.auth = {"*actual==*reply", "pk.bytesToHex()", "envelope"}
 
     def take(self, expected=None):
         require(self.pos < len(self.tokens), "unexpected end of process")
@@ -125,12 +126,14 @@ class Processes:
         for name, start in bodies.items():
             self.pos, self.name = start, name
             try:
-                paths = self.block((), {"reply" if name == "entry" else "out"})
+                reply = "reply" if name == "entry" else "out"
+                paths = self.block((), {reply: reply})
                 self.take("}" if name == "entry" else "|")
                 for path in paths:
                     check_path(path, name)
             except (ValueError, IndexError) as error:
                 raise ValueError(f"{name}: {error}") from error
+        require(not self.auth, "missing entry guard")
         self.calls.prepare()
         return self.assumptions
 
@@ -151,17 +154,20 @@ class Processes:
         self.take()
         if token == "new":
             local = self.arguments("in")
-            reserved = names.union(STORES, self.signatures, SYSTEM)
+            reserved = set(names).union(STORES, self.signatures, SYSTEM)
             require(len(set(local)) == len(local) and not reserved.intersection(local),
                     "shadowed channel")
-            return self.block(waits, names.union(local))
+            # Sibling new scopes can use the same spelling for different channels.
+            fresh = {name: f"{name}@{self.pos}" for name in local}
+            return self.block(waits, names | fresh)
         if token == "if":
             self.take("(")
             test = self.until((")",))
             self.take(")")
             yes = self.block(waits, names)
             self.take("else")
-            if self.name == "entry" and test == "*actual==*reply":
+            if self.name == "entry" and test == "*actual==*reply" and test in self.auth:
+                self.auth.remove(test)
                 self.take("{")
                 self.take("Nil")
                 self.take("}")
@@ -175,7 +181,9 @@ class Processes:
                 pattern = self.until(("=>",))
                 patterns.append(pattern)
                 self.take("=>")
-                if self.name == "entry" and subject in ("pk.bytesToHex()", "envelope") and pattern == "_":
+                if (self.name == "entry" and subject in ("pk.bytesToHex()", "envelope")
+                        and subject in self.auth and pattern == "_"):
+                    self.auth.remove(subject)
                     self.take("Nil")  # invalid signer or envelope, before any take
                     require(self.tokens[self.pos] == "}", "authorization default must be last")
                 else:
@@ -196,9 +204,9 @@ class Processes:
                             for a in args), "unsupported receive pattern")
                 op, name = self.take(), self.take()
                 require(name in names or name in STORES, f"unknown input {name}")
-                reads.append((name, op, len(args), ()))
+                reads.append((names.get(name, name), op, len(args), ()))
                 if name not in STORES:
-                    dependencies.append(name)
+                    dependencies.append(names[name])
                 sep = self.take()
                 if sep == ")":
                     break
@@ -222,7 +230,7 @@ class Processes:
         else:
             target, count = token, len(args)
         require(target in names or token in STORES, f"unknown output {target}")
-        return {((target, "!", count, waits),)}
+        return {((names.get(target, target), "!", count, waits),)}
 
 
 def check(source):
