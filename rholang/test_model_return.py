@@ -1,19 +1,34 @@
 """Lose a model client after fake acceptance and before its AnswerModel settles."""
+import base64
 from copy import deepcopy
 from itertools import permutations
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
+from unittest.mock import Mock, patch
 
+from experiments.gslt.check_row_evidence import compare_actions
 from experiments.gslt.task_changes import encode
-from . import (check_replies, gslt, helpers, model_clients, model_return,
+from . import (activation_race, check_replies, gslt, helpers, model_clients, model_return,
                model_return_worker as worker, model_transcript_worker as winner)
 from .test_model_transcript import A, B, TranscriptScenario
 from .test_query_start import fresh
 
 URI = "rho:id:" + "a" * 54
 STEP, START, NOTE = "local-101", "model-101", "local-104"
+PENDING, EXPIRED = "DEPLOY_STATE_PENDING", "DEPLOY_STATE_EXPIRED"
+
+
+def broken_relay_evidence(facts):
+    """Drop each premise in turn, then change each argument in isolation."""
+    for i, fact in enumerate(facts):
+        yield facts[:i] + facts[i + 1:], None
+        for j in range(1, len(fact)):
+            changed = (*fact[:j], "other", *fact[j + 1:])
+            yield [*facts[:i], changed, *facts[i + 1:]], None
 
 
 class Returns(TranscriptScenario, unittest.TestCase):
@@ -50,7 +65,7 @@ class Returns(TranscriptScenario, unittest.TestCase):
             # Same settled job and log. Only the second process has the original return.
             pending = self.observe(claimed, helpers.read(log), at + 2, step=answer[3], start=start)
             self.assertEqual(fresh(pending, worker.__name__), {"status": "Pending"})
-            decision = fresh(dict(pending, prepared=copy.read_text()), worker.__name__)
+            decision = fresh(dict(pending, prepared=copy.read_text(), submission={"ready": note}), worker.__name__)
             self.assertEqual(decision, {"status": "Pending", "relay": prepared})
             self.refused(claimed, other, answer, height)
             kind, noted, effect, details = self.apply_copy(claimed, decision["relay"], answer, height)
@@ -86,7 +101,7 @@ class Returns(TranscriptScenario, unittest.TestCase):
                     seen = self.observe(state, rows, 1040, prepared=prepared)
                     expected = ({"status": "Applied", "writer": NOTE} if applied
                                 else {"status": "Pending", "relay": prepared})
-                    self.assertEqual(worker.recover(**seen), expected)
+                    self.assertEqual(worker.recover(**seen, submission={"ready": NOTE}), expected)
                 elif item == "peer":
                     self.refused(state, A, answer, 1040)
                 else:
@@ -105,10 +120,129 @@ class Returns(TranscriptScenario, unittest.TestCase):
         alternate = self.prepare(B, "other-note", answer)
         kind, noted, *_ = self.apply_copy(states["claim"], alternate, answer, 1040)
         self.assertEqual(kind, "Note")
-        delayed = worker.recover(**earlier)["relay"]
+        delayed = worker.recover(**earlier, submission={"ready": NOTE})["relay"]
         self.assertEqual(self.apply_copy(noted, delayed, answer, 1041), ("Ignored", noted, ["Quiet"], []))
         now = self.observe(noted, rows, 1042, prepared=original, read="later")
         self.assertEqual(worker.recover(**now), {"status": "Applied", "writer": "other-note"})
+
+    def verdict(self, status, deploy=NOTE):
+        # A carrier hash can survive in a status response. It supplies no receipt.
+        node = Mock()
+        node.deploy_finalization_status.return_value = SimpleNamespace(state=1, latestBlockHash=b"old")
+        views = {name: activation_race.observe(node, deploy, {1: status}, None)
+                 for name in activation_race.READERS}
+        node.show_block.assert_not_called()
+        node.get_data_at_deploy_id.assert_not_called()
+        return dict(deploy=deploy, views=views)
+
+    def test_expiry_cannot_reopen_start_or_create_a_return(self):
+        # Fork the one recorded exchange immediately before Note. B made
+        # both submissions before the interruption. Neither is a retry by A.
+        with patch.object(helpers, "exchange", wraps=helpers.exchange) as requests:
+            states, answer, rows = self.replay()
+            state, original = deepcopy(states["claim"]), deepcopy(rows)
+            saved = self.prepare(B, NOTE, answer)
+            competing = self.prepare(B, "other-note", answer)
+            before = self.observe(state, rows, 1039, prepared=saved)
+            self.assertEqual(fresh(before, worker.__name__), {"status": "Pending"})
+            for status in (PENDING, EXPIRED):
+                verdict = self.verdict(status)
+                later = self.observe(state, rows, 1040, prepared=saved, read="later-" + status)
+                for view in (before, later):
+                    result = fresh(dict(view, submission=verdict), worker.__name__)
+                    self.assertEqual(result, dict(status="Pending", submission=dict(deploy=NOTE, state=status)))
+                for actor in (A, B):
+                    held = self.attempt(state, actor, "after", 1040)
+                    with self.assertRaises(ValueError):
+                        next(winner.live_start(held))
+                    self.refused(state, actor, ["StartModel", *answer[1:5]], 1040)
+            self.assertEqual(state, states["claim"])
+            self.assertEqual(state[2][4], [B, START, 1035])
+            kind, noted, effect, _ = self.apply_copy(state, competing, answer, 1041)
+            self.assertEqual((kind, effect), ("Note", ["Quiet"]))
+            self.assertEqual(noted[0], states[104][0])
+            self.assertEqual(noted[2][1][6:], ["other-note", ["Ids", ["A", "C"]]])
+            after = self.observe(noted, rows, 1042, prepared=saved, read="later")
+            for status in (PENDING, EXPIRED):
+                result = fresh(dict(after, submission=self.verdict(status)), worker.__name__)
+                self.assertEqual(result, dict(status="Applied", writer="other-note",
+                                              submission=dict(deploy=NOTE, state=status)))
+            self.assertEqual((requests.call_count, rows), (1, original))
+
+    def test_pending_view_can_predate_its_own_note_but_expired_cannot_have_written_it(self):
+        states, answer, rows = self.replay()
+        for index in (104, 110, 134, 178):
+            view = self.observe(states[index], rows, index * 10 + 1, prepared=self.prepare(B, NOTE, answer))
+            seen = worker.recover(**view, submission=self.verdict(PENDING))
+            self.assertEqual(seen, dict(status="Applied", writer=NOTE, submission=dict(deploy=NOTE, state=PENDING)))
+            with self.assertRaisesRegex(ValueError, "expired"):
+                worker.recover(**view, submission=self.verdict(EXPIRED))
+
+    def test_verdict_must_be_for_the_saved_copy_without_a_receipt(self):
+        states, answer, rows = self.replay()
+        for index in ("claim", 104):
+            view = self.observe(states[index], rows, 1042, prepared=self.prepare(B, "other-note", answer))
+            for bad in ({"ready": NOTE}, self.verdict(EXPIRED), self.verdict("unknown", "other-note"),
+                        dict(self.verdict(EXPIRED, "other-note"), ready="other-note")):
+                with self.assertRaises(ValueError):
+                    worker.recover(**view, submission=bad)
+            with self.assertRaisesRegex(ValueError, "without a prepared return"):
+                worker.recover(**dict(view, prepared=None, submission=self.verdict(EXPIRED)))
+            for node in activation_race.READERS:
+                for change in (None, dict(deploy=NOTE), dict(state=PENDING), dict(receipts=[]), dict(block="old")):
+                    bad = self.verdict(EXPIRED, "other-note")
+                    if change is None:
+                        del bad["views"][node]
+                    else:
+                        bad["views"][node].update(change)
+                    with self.assertRaises(ValueError):
+                        worker.recover(**view, submission=bad)
+
+    @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN to compare the return evidence")
+    def test_mork_distinguishes_the_applied_writer_from_the_saved_submission(self):
+        states, answer, rows = self.replay()
+        saved = self.prepare(B, NOTE, answer)
+        _, competing, *_ = self.apply_copy(states["claim"], self.prepare(B, "other-note", answer), answer, 1040)
+        row, = rows
+        request = json.loads(base64.b64decode(row["body"]))
+        response = json.loads(base64.b64decode(row["response_body"]))
+        client, start, _ = request["metadata"]["assignment"][2]
+        exchange = ("Exchange", row["request_deploy_id"], start, client, response["id"])
+        copy = ("Copy", answer[3], answer[5], B, "fixture." + answer[5], NOTE)
+        cases = []
+        for state in (states["claim"], states[104], states[134], competing):
+            view = self.observe(state, rows, 1400, prepared=saved)
+            record = view["receipt"]["details"][1]
+            match record:
+                case ["Pending", _, [[_, _, [who, ref, _]], _, ["AwaitAnswer", _, context]]]:
+                    _, _, (_, _, ask), _ = context
+                    memory = ("Awaiting", ask, ref, who)
+                case ["Applied", _, [_, [_, _, [who, ref, _]], _, _, offer, _, _], _]:
+                    memory = ("Noted", offer[3], ref, who, offer[6])
+                case _:
+                    self.fail("missing model claim")
+            for status, submission in ((None, None), ("Ready", {"ready": NOTE}),
+                                       (PENDING, self.verdict(PENDING)), (EXPIRED, self.verdict(EXPIRED))):
+                facts = [memory, exchange, copy]
+                if status:
+                    facts.append(("Publication", NOTE, status))
+                conflict = memory[0] == "Noted" and memory[-1] == NOTE and status == EXPIRED
+                if conflict:
+                    with self.assertRaisesRegex(ValueError, "expired"):
+                        worker.recover(**view, submission=submission)
+                else:
+                    result = worker.recover(**view, submission=submission)
+                    expected = None
+                    if "relay" in result:
+                        expected = ("Relay", json.loads(result["relay"])["deploy"])
+                        cases.extend(broken_relay_evidence(facts))
+                    elif result["status"] == "Applied":
+                        expected = ("Applied", result["writer"])
+                    cases.append(([("Check", "Memory"), *facts], expected))
+                if memory[0] == "Noted":
+                    cases.append(([("Check", "Verdict"), *facts], ("Conflict", NOTE) if conflict else None))
+        counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_return.mm2", cases)
+        self.assertEqual(counts, dict(Relay=1, Applied=10, Conflict=2, withheld=31))
 
     def test_exchange_returns_between_two_starts_of_the_same_step(self):
         states, answer, rows = self.replay()
@@ -126,7 +260,8 @@ class Returns(TranscriptScenario, unittest.TestCase):
             alternate, = foreign["records"]
             for bad in ([], [row, row], [alternate], [dict(row, body=alternate["body"])],
                         [dict(row, response_body=alternate["response_body"])], [dict(row, status=402)]):
-                self.assertEqual(worker.recover(**dict(live, records=bad)), {"status": "Pending"})
+                ready = {"ready": json.loads(live["prepared"])["deploy"]}
+                self.assertEqual(worker.recover(**dict(live, records=bad), submission=ready), {"status": "Pending"})
         self.refused(states["claim"], B, other, 1040)
         self.refused(rival, B, answer, 1040)
 

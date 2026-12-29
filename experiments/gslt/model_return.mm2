@@ -1,0 +1,18 @@
+; Each view contains one verified read and at most one publication
+; observation for the saved copy. Missing evidence never implies Ready.
+(exec 11 (, (Awaiting $v $step $start $client)
+            (Exchange $v $step $start $client $answer)
+            (Copy $v $step $start $client $answer $id)
+            (Publication $v $id Ready))
+         (, (Action $v Relay $id)))
+
+; Ask separately who wrote memory and whether that ID could have expired.
+; A pending observation might have preceded a successful Note.
+(exec 12 (, (Check $v Memory)
+            (Noted $v $step $start $client $writer)
+            (Exchange $v $step $start $client $answer))
+         (, (Action $v Applied $writer)))
+(exec 13 (, (Check $v Verdict)
+            (Noted $v $step $start $client $writer)
+            (Publication $v $writer DEPLOY_STATE_EXPIRED))
+         (, (Action $v Conflict $writer)))
