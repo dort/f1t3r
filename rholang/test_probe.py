@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from .deploy import observed
+from .deploy import observed, wait_receipt
 from .helpers import read
 from .probe import drive, verify
 from .transport import ROOT, Table, validator_loss
@@ -129,8 +129,8 @@ class ProbeTests(unittest.TestCase):
 class ObservationTests(unittest.TestCase):
     def test_observer_read(self):
         observer = Mock()
-        deploy = SimpleNamespace(sig="request", deployer="signer", errored=False)
-        block = SimpleNamespace(deploys=[deploy], blockInfo=SimpleNamespace(sender="validator"))
+        deploy = SimpleNamespace(sig="request", deployer="signer", errored=False, systemDeployError="")
+        block = SimpleNamespace(deploys=[deploy], blockInfo=SimpleNamespace(sender="validator", blockHash="block"))
         observer.show_block.return_value = block
         data = SimpleNamespace(par=["receipt"])
         observer.get_data_at_deploy_id.return_value = data
@@ -146,14 +146,31 @@ class ObservationTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "exactly one"):
             sample()
         data.par = ["receipt"]
-        for field, new in (("sig", "another"), ("deployer", "another"), ("errored", True)):
+        for field, new in (("sig", "another"), ("deployer", "another"), ("errored", True),
+                           ("systemDeployError", "failed")):
             with patch.object(deploy, field, new), self.assertRaises(RuntimeError):
                 sample()
         with patch.object(block.blockInfo, "sender", "wrong"), self.assertRaises(RuntimeError):
             sample()
+        with patch.object(block.blockInfo, "blockHash", "carrier"), self.assertRaises(RuntimeError):
+            sample()
         block.deploys *= 2
         with self.assertRaises(RuntimeError):
             sample()
+
+    @patch("rholang.deploy.time.sleep")
+    def test_finalized_but_empty_stops_only_after_the_read_deadline(self, sleep):
+        observer = Mock()
+        args = observer, "request", "block", "signer", "validator", str
+        with (patch("rholang.deploy.time.monotonic", side_effect=[10, 12, 40]),
+              patch("rholang.deploy.observed", return_value=None) as read):
+            with self.assertRaisesRegex(TimeoutError, "request at finalized block block.*Possible stranded cell"):
+                wait_receipt(*args)
+            self.assertEqual(read.call_count, 2)
+            sleep.assert_called_once_with(2)
+        with patch("rholang.deploy.observed", side_effect=[None, "Ignored"]):
+            self.assertEqual(wait_receipt(*args), "Ignored")
+        observer.send_deploy.assert_not_called()
 
     @patch("rholang.transport.subprocess.run")
     @patch("rholang.transport.inspect_validator", side_effect=[UP, DOWN, RECOVERED])

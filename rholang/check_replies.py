@@ -1,0 +1,229 @@
+"""Structural regression check for the rendered MM2 task controllers.
+
+Walk the process syntax, treating value expressions as opaque. Each alternative
+yields a set of possible channel operations. Parallel composition combines them.
+Verify each private contract against the same reply signature its callers use.
+This assumes well-formed data, terminating recursion and the kernel's bindings.
+It is neither a Rholang compiler nor a proof of progress.
+"""
+from graphlib import TopologicalSorter
+import re
+
+from .probe import require
+
+
+# These matches destructure inputs produced internally. Pin the full pattern
+# lists so dropping even one case, or introducing another assumption, fails.
+SHAPES = {
+    ("derive", "program"): ("[]", "[[head,body]...tail]"),
+    ("derive", "body"): ("[[p,x]]", "[[p,x],[q,y]]"),
+    ("selectIds", "rows"): ("[]", "[[key,status]...tail]"),
+    ("expectedIds", "rows"): ("[]", "[[key,status]...tail]"),
+    ("examine", "tests"): ("[]", "[[status,want]...tail]"),
+    ("taskStep", "store"): ("[revision,base,current,fallback,rows]",),
+}
+SIX = {"govern", "decline", "hear", "finishCheck", "taskStep", "sendStep", "confirmStep",
+       "bufferStep", "lessonStep", "packageStep", "startDelivery", "replayDelivery"}
+STORES = {"cell": 4, "archive": 1}
+SYSTEM = {"data": 3}
+TOKEN = re.compile(r'"(?:\\.|[^"\\\n])*"|//[^\n]*|<<-|<-|=>|!=|\w+|\S')
+CLOSE = {"(": ")", "[": "]", "{": "}"}
+
+
+def width(contract):
+    return 6 if contract in SIX else 3 if contract == "invokeTask" else 1
+
+
+def check_path(path, contract):
+    """A receive must have one producer of its arity, independent of that receive."""
+    sent, taken, reads, graph = {}, {}, set(), TopologicalSorter()
+    for channel, operation, count, waits in path:
+        if channel in STORES:
+            require(count == STORES[channel], f"wrong arity on {channel}")
+            require(channel != "cell" or contract == "entry", "only entry may touch cell")
+            if operation != "!":
+                require(channel not in reads, f"second read of {channel}")
+                reads.add(channel)
+            if operation == "<<-":
+                continue
+        require(operation != "<<-", f"unexpected peek on {channel}")
+        uses = sent if operation == "!" else taken
+        require(channel not in uses, f"duplicate {operation} on {channel}")
+        uses[channel] = count
+        if operation == "!":
+            graph.add(channel, *waits)
+    reply = "reply" if contract == "entry" else "out"
+    require(reply not in taken and sent.pop(reply, None) == width(contract), f"expected one reply on {reply}")
+    if contract == "entry":
+        require(taken.get("role") == 1, "missing role check")
+    require(sent == taken, f"unmatched sends {sent} and receives {taken}")
+    # A private reply name cannot be its own prerequisite, even indirectly.
+    graph.prepare()
+
+
+class Processes:
+    def __init__(self, source):
+        self.tokens = [s for s in TOKEN.findall(source) if not s.startswith("//")]
+        self.signatures = {}
+        self.assumptions = set()
+        self.calls = TopologicalSorter()
+
+    def take(self, expected=None):
+        require(self.pos < len(self.tokens), "unexpected end of process")
+        token = self.tokens[self.pos]
+        self.pos += 1
+        require(expected is None or token == expected, f"expected {expected}, found {token}")
+        return token
+
+    def until(self, stop):
+        """Read one expression or pattern, ignoring nested delimiters and quoted text."""
+        start = self.pos
+        stack = []
+        while stack or self.tokens[self.pos] not in stop:
+            token = self.take()
+            require(token not in ("!", "Nil", "contract", "for", "new", "match", "if"),
+                    f"unexpected process in value near {token}")
+            if token in CLOSE:
+                stack.append(CLOSE[token])
+            elif token in CLOSE.values():
+                require(stack and stack.pop() == token, "unbalanced delimiters")
+        return "".join(self.tokens[start:self.pos])
+
+    def arguments(self, end):
+        values = []
+        while True:
+            arg = self.until((",", end))
+            require(arg, "empty argument")
+            values.append(arg)
+            if self.take() == end:
+                return values
+
+    def check(self):
+        # All contracts in this kernel are top-level siblings. Collect their
+        # signatures first, so a call can also target a later definition.
+        bodies = {}
+        for index, token in enumerate(self.tokens):
+            if token != "contract":
+                continue
+            self.pos = index + 1
+            name = self.take()
+            self.take("(")
+            args = self.arguments(")")
+            self.take("=")
+            require(name not in bodies and args[-1] == ("reply" if name == "entry" else "out")
+                    and all(re.fullmatch(r"@\w+", a) for a in args[:-1]), f"unexpected signature of {name}")
+            self.signatures[name] = len(args)
+            bodies[name] = self.pos
+        require("entry" in bodies and "govern" in bodies, "missing controller")
+        first = self.tokens.index("contract")
+        for channel, count in STORES.items():
+            if channel in self.tokens:
+                self.pos = self.tokens.index(channel, self.tokens.index("in"), first) + 1
+                self.take("!")
+                self.take("(")
+                require(len(self.arguments(")")) == count, f"wrong initial {channel} arity")
+        for name, start in bodies.items():
+            self.pos, self.name = start, name
+            try:
+                paths = self.block((), {"reply" if name == "entry" else "out"})
+                self.take("}" if name == "entry" else "|")
+                for path in paths:
+                    check_path(path, name)
+            except (ValueError, IndexError) as error:
+                raise ValueError(f"{name}: {error}") from error
+        self.calls.prepare()
+        return self.assumptions
+
+    def block(self, waits, names):
+        self.take("{")
+        paths = self.process(waits, names)
+        while self.tokens[self.pos] == "|":
+            self.take()
+            other = self.process(waits, names)
+            paths = {left + right for left in paths for right in other}
+        self.take("}")
+        return paths
+
+    def process(self, waits, names):
+        token = self.tokens[self.pos]
+        if token == "{":
+            return self.block(waits, names)
+        self.take()
+        if token == "new":
+            local = self.arguments("in")
+            reserved = names.union(STORES, self.signatures, SYSTEM)
+            require(len(set(local)) == len(local) and not reserved.intersection(local),
+                    "shadowed channel")
+            return self.block(waits, names.union(local))
+        if token == "if":
+            self.take("(")
+            test = self.until((")",))
+            self.take(")")
+            yes = self.block(waits, names)
+            self.take("else")
+            if self.name == "entry" and test == "*actual==*reply":
+                self.take("{")
+                self.take("Nil")
+                self.take("}")
+                return yes
+            return yes | self.block(waits, names)
+        if token == "match":
+            subject = self.until(("{",))
+            self.take("{")
+            patterns, paths = [], set()
+            while self.tokens[self.pos] != "}":
+                pattern = self.until(("=>",))
+                patterns.append(pattern)
+                self.take("=>")
+                if self.name == "entry" and subject in ("pk.bytesToHex()", "envelope") and pattern == "_":
+                    self.take("Nil")  # invalid signer or envelope, before any take
+                    require(self.tokens[self.pos] == "}", "authorization default must be last")
+                else:
+                    paths.update(self.process(waits, names))
+            self.take("}")
+            require(paths, "no answering arms")
+            if patterns[-1] != "_":
+                key = self.name, subject
+                require(SHAPES.get(key) == tuple(patterns), f"missing catch-all for {subject}")
+                self.assumptions.add(key)
+            return paths
+        if token == "for":
+            self.take("(")
+            reads, dependencies = [], []
+            while True:
+                args = self.until(("<-", "<<-")).split(",")
+                require(all(re.fullmatch(r"_|actual|@[a-zA-Z]\w*", a) and a not in ("@true", "@false")
+                            for a in args), "unsupported receive pattern")
+                op, name = self.take(), self.take()
+                require(name in names or name in STORES, f"unknown input {name}")
+                reads.append((name, op, len(args), ()))
+                if name not in STORES:
+                    dependencies.append(name)
+                sep = self.take()
+                if sep == ")":
+                    break
+                require(sep in (";", "&"), "unsupported join")
+            body = self.block(waits + tuple(dependencies), names)
+            return {tuple(reads) + path for path in body}
+
+        require(token != "Nil", "silent arm")
+        self.take("!")
+        self.take("(")
+        args = self.arguments(")")
+        if token in self.signatures or token in SYSTEM:
+            require(token != "entry" and len(args) == self.signatures.get(token, 1)
+                    and args[-1].startswith("*"), f"bad call to {token}")
+            if token == self.name:
+                require(token in {"derive", "syntax", "selectIds", "expectedIds", "examine", "findConfirmation"}
+                        and any(a in ("tail", "prior") for a in args[:-1]), "unexpected recursion")
+            else:
+                self.calls.add(self.name, token)
+            target, count = args[-1][1:], SYSTEM.get(token, width(token))
+        else:
+            target, count = token, len(args)
+        require(target in names or token in STORES, f"unknown output {target}")
+        return {((target, "!", count, waits),)}
+
+
+def check(source):
+    return Processes(source).check()

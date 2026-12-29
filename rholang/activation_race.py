@@ -61,8 +61,14 @@ def agreed(result, signer, term, run, *, earlier_blocks=()):
         require(view["state"] == "DEPLOY_STATE_FINALIZED", f"{node} {deploy}: {view['state']}")
         require(view["block"] and view["signer"] == signer and view["term_sha256"] == digest(term),
                 f"{node} did not confirm the signed term")
-        require(len(view["receipts"]) == 1, f"{node} needs exactly one receipt")
+    # The host polls until all readers have a receipt or its deadline passes.
+    # Only classify a common absence after checking every signed inclusion.
+    if all(v["receipts"] == [] for v in views.values()) and len({v["block"] for v in views.values()}) == 1:
+        block = views["observer"]["block"]
+        raise ValueError(f"expected exactly one receipt for {deploy} at finalized block {block}, "
+                         "all four reads empty. Possible stranded cell or incomplete read. Stop.")
     for node, view in views.items():
+        require(len(view["receipts"]) == 1, f"{node} needs exactly one receipt")
         # Python container equality alone also accepts true in place of 1.
         try:
             check_receipt(view, views["observer"])

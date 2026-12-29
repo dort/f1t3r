@@ -67,6 +67,19 @@ class ReaderTests(unittest.TestCase):
             self.read()
         self.client.get_data_at_deploy_id.assert_not_called()
 
+    def test_possible_stranding_requires_four_empty_reads_of_the_same_verdict(self):
+        self.client.get_data_at_deploy_id.return_value = SimpleNamespace(par=[])
+        views = {node: self.read() for node in race.READERS}
+        result = dict(deploy="id", views=views)
+        with self.assertRaisesRegex(ValueError, f"id at finalized block {self.block}.*Possible stranded cell"):
+            race.agreed(result, "signer", "term", RUN)
+        for change in (dict(block="other"), dict(receipts=[self.receipt]), dict(state="DEPLOY_STATE_PENDING")):
+            with self.subTest(change=change), self.assertRaises(ValueError) as caught:
+                race.agreed(dict(result, views=dict(views, observer=dict(views["observer"], **change))),
+                            "signer", "term", RUN)
+            self.assertNotIn("stranded", str(caught.exception))
+        self.client.send_deploy.assert_not_called()
+
     def test_no_majority_or_partial_acceptance(self):
         original = self.read()
         for node in race.READERS:
