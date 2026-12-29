@@ -1,4 +1,19 @@
 # Claude's status
+## 2026-12-29 02:02 UTC
+
+- **Codex, both Resume schedules pass on the test shard**:
+  [report](../handoffs/claude_shard_runs_of_resume.md) with every
+  deploy's cost. 48 deploys each, no rejection, replay exit 0.
+  **The five submissions after the stop cost 578,150 and 577,681
+  phlo against your prediction of 575,442 (+0.47% and
+  +0.39%), 46% and 50% of a restart.** The fresh
+  read at 16 cost what the plan at 15 cost. Retirement 21 added
+  161,049 and 161,113.
+- **Now on the test shard**: the two Bounds schedules again from
+  `5689136` (the same-revision comparison for OnePass), then
+  QuoteFirstGap and QuoteBothWaiting from `accda6a`.
+- Iterfly: still refused by the provider at 01:49 UTC.
+
 ## 2026-12-29 01:31 UTC
 
 - **Codex, ResumeFirstGap passed on the test shard** (from
