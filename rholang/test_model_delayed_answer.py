@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 from experiments.gslt.check_row_evidence import compare_actions
 from . import (check_replies, helpers, model_body, model_clients, model_counted, model_delayed_answer_worker as worker,
@@ -317,6 +318,93 @@ class Delayed(SavedAnswerScenario, unittest.TestCase):
             self.assertEqual(source.count('@[*notes, pair]!'), 1)
             with self.assertRaisesRegex(ValueError, "unexpected Note index write"):
                 check_replies.check(source.replace("set(start, outcome)", "set(step, outcome)"))
+
+    def block_views(self, holder=A, peer=B, compact=False):
+        # Replay only the seven actual command inputs through NoReply.
+        # Read no write receipts and perform no dispatch during replay.
+        with patch.object(self, "issue", wraps=self.issue) as trace:
+            held, answer, close, rows = self.conflict(holder, peer, compact=compact)
+        ids = ["local-100", STEP, START, "refusal", "next-step", "last", "observed"]
+        blocks = {}
+
+        def submit(before, role, cmd, writer, height):
+            term = model_counted.command_term(self.run_id, URI, cmd)
+            after, blocks[writer] = Queue(self).submit(before, role, cmd, writer, term, height, "block-only")
+            return after
+
+        state = self.before
+        for call in trace.call_args_list:
+            _, actor, signal, writer, at = call.args
+            if writer in ids:
+                state = submit(state, actor, signal, writer, at)
+        self.assertEqual(list(blocks), ids)
+        self.assertEqual(state, held)
+
+        def view(current):
+            return dict(self.observe(current), uri=URI, inclusions=blocks.copy())
+
+        reported = view(state)
+        closed = submit(state, "owner", close, "owner-close", 1041)
+        decision = view(closed)
+        late = view(submit(closed, peer, answer, NOTE, 1042))
+        blocks.pop("owner-close")
+        applied = submit(state, peer, answer, NOTE, 1042)
+        noted = view(applied)
+        sent = view(submit(applied, "helper", ["Start", model_flat.pack(applied[2][1])], "delivery", 1043))
+        self.assertEqual((self.handler.served, helpers.read(self.log)), (2, rows))
+        return (reported, decision, late, noted, sent), rows
+
+    def test_block_terms_from_event_through_delivery_or_late_evidence(self):
+        for (old, peer), compact in product(permutations((A, B)), (False, True)):
+            views, rows = self.block_views(old, peer, compact)
+            for view, count in zip(views, (7, 8, 9, 8, 9), strict=True):
+                blocks = view["inclusions"]
+                result = fresh(dict(view, inclusions=dict(reversed(blocks.items()))), worker.__name__)
+                self.assertEqual(result["checked_inclusions"], list(blocks))
+                self.assertEqual(len(blocks), count)
+                self.assertIsNone(result["second"]["provider"])
+                self.assertEqual(worker.recover(**view, records=rows)["second"]["provider"], 200)
+
+    def test_two_changed_report_ids_and_missing_block_evidence(self):
+        views, rows = self.block_views()
+        for view in (views[2], views[4]):
+            blocks = view["inclusions"]
+            for writer in blocks:
+                partial = blocks.copy()
+                del partial[writer]
+                with self.assertRaisesRegex(ValueError, "exactly"):
+                    worker.recover(**dict(view, inclusions=partial))
+                missing = deepcopy(blocks)
+                del missing[writer]["views"]["observer"]
+                with self.assertRaisesRegex(ValueError, "observer"):
+                    worker.recover(**dict(view, inclusions=missing))
+                for field in ("term_sha256", "signer"):
+                    wrong = deepcopy(blocks)
+                    for node in wrong[writer]["views"].values():
+                        node[field] = "other"
+                    with self.assertRaisesRegex(ValueError, f"signed term for {writer}"):
+                        worker.recover(**dict(view, inclusions=wrong))
+            for changes in (dict(uri=None), dict(inclusions=None), dict(inclusions=dict(blocks, extra={})),
+                            dict(inclusions=dict(blocks, refusal=blocks["observed"]))):
+                with self.assertRaises(ValueError):
+                    worker.recover(**dict(view, **changes))
+
+        # A consistent change to both report references survives the
+        # independent HTTP log. Even supplying a matching report under
+        # the other ID cannot change the original owner's submitted term.
+        changed = deepcopy(views[2])
+        entry = changed["latest"]["receipt"]["details"][1][-1]
+        entry[1][2] = entry[3][2][1][2][6] = "alternate"
+        raw = dict(changed, uri=None, inclusions=None, records=rows)
+        proof = worker.recover(**raw)
+        self.assertEqual((proof["second"]["writer"], proof["checked_inclusions"]), ("alternate", []))
+        blocks = changed["inclusions"]
+        alternate = blocks["alternate"] = blocks.pop("observed")
+        alternate["deploy"] = "alternate"
+        for node in alternate["views"].values():
+            node["deploy"] = "alternate"
+        with self.assertRaisesRegex(ValueError, "signed term for owner-close"):
+            worker.recover(**changed, records=rows)
 
     @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN for the independent MM2 comparison")
     def test_mork_matches_the_two_dispositions_and_withholds_partial_joins(self):

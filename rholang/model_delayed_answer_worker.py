@@ -3,7 +3,7 @@ import json
 import sys
 
 from experiments.gslt.task_changes import encode
-from . import (model_body, model_clients, model_counted, model_flat, model_outage,
+from . import (activation_race, model_body, model_clients, model_counted, model_flat, model_outage,
                pending_query_worker, query_start_worker)
 from .probe import require
 
@@ -45,7 +45,50 @@ def follow(latest):
     return second["earlier"]
 
 
-def recover(latest, earlier, retiring, cutoff, preferred, records=None):
+def check_writers(run, uri, inclusions, result):
+    """Check the attributed submissions, independently of the effects in the two reads."""
+    if uri is None and inclusions is None:
+        return []
+    first, second = result["first"], result["second"]
+    event = first["event"]
+
+    def target(claim):
+        return [["Number", claim["number"]], event, claim["key"][0], [claim["repair"], claim["recipe"]]]
+
+    commands = [(event, "agent", ["Event", ["Number", first["number"]], first["repair"], "query-send"])]
+    wake = ["ResumeModel", event, *first["key"], first["writer"]]
+    for claim, ask in ((first, ["Step"]), (second, wake)):
+        step, start = claim["key"]
+        role = claim["client"]
+        commands.extend(((step, "agent", ask), (start, role, ["StartModel", *target(claim)]),
+                         (claim["writer"], role, ["ReportModel", *target(claim), start, claim["report"][2]])))
+    if result["decision"]:
+        owner, _, decision = result["decision"]
+        commands.append((owner, "owner", decision))
+    if result["late"]:
+        writer, _, actor, signal = result["late"]
+        commands.append((writer, actor, signal))
+    if result["offer"]:
+        offer = result["offer"]
+        start = second["key"][1]
+        body = model_body.pack(start, bytes.fromhex(result["client_response"]["body"]))
+        answer = ["AnswerModel", *target(second), start, ["Wants", "open_tasks"], body]
+        commands.append((offer[6], second["client"], answer))
+        if result["delivery"]:
+            commands.append((result["delivery"][1], "helper", ["Start", offer]))
+    writers = [writer for writer, _, _ in commands]
+    require(isinstance(uri, str) and isinstance(inclusions, dict) and set(inclusions) == set(writers),
+            "expected exactly the attributed submissions")
+    for writer, actor, signal in commands:
+        observed = inclusions[writer]
+        require(isinstance(observed, dict) and observed.get("deploy") == writer
+                and isinstance(observed.get("views"), dict), f"wrong inclusion for {writer}")
+        term = model_counted.command_term(run, uri, signal)
+        activation_race.check_inclusion(observed, model_clients.KEYS[actor], term)
+    return writers
+
+
+def recover(latest, earlier, retiring, cutoff, preferred, records=None, *, uri=None, inclusions=None):
     require(preferred in ("Either", *model_clients.CLIENTS), "unknown installation preference")
     require(records is None or isinstance(records, list) and len(records) in (1, 2), "wrong exchange count")
     require("records" not in latest and "records" not in earlier, "supply evidence separately")
@@ -104,6 +147,7 @@ def recover(latest, earlier, retiring, cutoff, preferred, records=None):
                    if query_start_worker.matches_bytes(records[1:], expected, data, status=code)]
         require(len(matches) == 1, "different peer exchange")
         second["provider"] = matches[0]
+    result["checked_inclusions"] = check_writers(latest["run"], uri, inclusions, result)
     return result
 
 
