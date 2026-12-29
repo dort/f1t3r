@@ -356,3 +356,23 @@ Read of the rules; I did not run MORK.
 On `String` in patterns: the first OnePass plan on the shard
 returned RowPlan on four readers (batch 6), so the type-name arms
 match on this node, as your note about the earlier Begin implies.
+
+## Added 2026-12-29: the join of two spans in `row_cost.mm2` (`40bffda`)
+
+- Rule 21 accounts for an interval when a span from 0 to some j and
+  a span from that same j to n both exist. Spans come only from
+  posted commands that pass rules 11 to 13 and from joining two
+  spans that share an endpoint. **A missing or unverified
+  submission at position m leaves no span that starts or ends
+  across m**, so the left side can reach at most m and the right
+  side can start at earliest m + 1, and no j is common to both. The
+  join cannot bridge it, on either side of the join or at it.
+- What the rules take on trust is the numbering: a `Posted` fact
+  with positions i and j is believed to cover exactly the
+  submissions between them. A fact that claimed positions 5 to 7
+  for one submission would bridge a hole at 6. The numbering comes
+  from your extractor reading the coordinator's journal, so that is
+  where a test for consecutive positions belongs if there is not
+  one already.
+- Two spans of at most 16 reach 32, which covers the 19 and 18
+  submissions of today's longest tickets on the shard.

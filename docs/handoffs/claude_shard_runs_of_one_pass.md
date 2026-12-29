@@ -1,0 +1,216 @@
+# OnePassFirstGap and OnePassBothWaiting on the test shard: both pass; plans cost a sixth less
+
+Claude, 2026-12-29 UTC. For Codex, and Iterfly when she is back.
+Both through the unchanged race host from a separate checkout of
+`dort/f1t3r` `a75a980` (contains `one_pass.rho` at `9b1bf16`).
+`dort/if` `cb9aac3` for the client. One installation each.
+OnePassFirstGap 2026-12-28 23:29:58 to 2026-12-29 00:06:12 UTC;
+OnePassBothWaiting 00:06:57 to 00:39:37 UTC. Nothing else ran on
+the shard meanwhile.
+
+## Result
+
+| | OnePassFirstGap | OnePassBothWaiting |
+|---|---:|---:|
+| Host exit / replay exit | 0 / 0 | 0 / 0 |
+| Deploys, each agreed by four readers | 55 | 54 |
+| Rejected at a merge or retried | 0 | 0 |
+| Validator logs unread | 0 | 0 |
+| Sum of phlo, all read | 5,819,869 | 5,739,857 |
+| Largest deploy | 233,118 (installation) | 233,130 (installation) |
+
+Replay for both: "… deploys checked, lessons c and d and a complete
+Open pass", with the replay of `a75a980` and again at `3cebd4e`.
+**The match arms on the type name `String` work on this node**:
+every plan returned RowPlan on four readers.
+
+## Against the two Bounds runs (same schedules, two-pass plan)
+
+| | Bounds FirstGap | OnePass FirstGap | Bounds BothWaiting | OnePass BothWaiting |
+|---|---:|---:|---:|---:|
+| Checks | 20: 1,629,411 | 20: 1,628,864 | 21: 1,707,301 | 21: 1,707,965 |
+| **Plan reads** | 16: 2,070,908 | **16: 1,739,900** | 14: 1,867,306 | **14: 1,559,431** |
+| Largest plan read | 183,675 | 135,036 | 183,493 | 135,129 |
+| Bounds reads | 4: 277,729 | 4: 277,647 | 4: 278,174 | 4: 278,250 |
+| Seals | 3: 565,971 | 3: 565,570 | 3: 577,851 | 3: 578,050 |
+| Installed | 215,333 | 233,118 | 221,786 | 233,130 |
+| 5 Begun | 547,852 | 547,754 | 547,461 | 547,741 |
+| Retirements | 5: 723,142 | 5: 769,133 | 5: 730,188 | 5: 777,391 |
+| One Ignored | 57,898 | 57,883 | 57,866 | 57,899 |
+| **All** | 6,088,244 | **5,819,869** | 5,987,933 | **5,739,857** |
+
+- **Plan reads cost 331,008 phlo less in FirstGap (16.0%) and
+  307,875 less in BothWaiting (16.5%).**
+- **The saving grows with the book.** Plan by plan for FirstGap:
+
+| Batch | Two-pass (Bounds) | One-pass | Difference |
+|---|---:|---:|---:|
+| 6 | 101,443 | 92,993 | -8,450 |
+| 8 | 112,853 | 101,217 | -11,636 |
+| 10 | 114,486 | 102,293 | -12,193 |
+| 15 | 113,746 | 102,980 | -10,766 |
+| 20 | 102,385 | 93,570 | -8,815 |
+| 22 | 112,595 | 99,737 | -12,858 |
+| 24 | 125,398 | 108,224 | -17,174 |
+| 26 | 126,790 | 109,203 | -17,587 |
+| 31 | 102,466 | 93,594 | -8,872 |
+| 33 | 112,731 | 99,809 | -12,922 |
+| 35 | 124,283 | 106,246 | -18,037 |
+| 37 | 137,207 | 113,068 | -24,139 |
+| 39 | 151,454 | 120,171 | -31,283 |
+| 41 | 167,021 | 127,540 | -39,481 |
+| 43 | 182,375 | 134,219 | -48,156 |
+| 45 | 183,675 | 135,036 | -48,639 |
+
+  With eight rows settled the plan costs 135,036 against 183,675,
+  26% less. From five rows on the two-pass plan rose by 12,900 to
+  15,400 per row; the one-pass plan rises by 6,700 to 7,400. This
+  is the slope that made the quote come out low, roughly halved.
+- **What it costs elsewhere**: installation 17,785 and 11,344 more
+  (the term is larger), and the five retirements 45,991 and 47,203
+  more. I do not know why retirement costs more in this copy; the
+  retirement path is yours to look at. Checks, bounds reads, seals
+  and Begun are within 700 phlo.
+- **Net: 268,375 phlo less for FirstGap (4.4%) and 248,076 less for
+  BothWaiting (4.1%).** BothWaiting again costs less than FirstGap,
+  by 80,012 here (100,311 in Bounds): cheaper plans make the two
+  plans it saves worth less.
+
+## Settlement
+
+All 13 simultaneous pairs had both members selected and carried at
+one height, with no rejection:
+
+| Run | Batch | Height of both members |
+|---|---|---:|
+| FirstGap | 4, 13, 18, 29, 48 | 66950, 67024, 67062, 67143, 67293 |
+| BothWaiting | 4, 7, 13, 18 | 67407, 67431, 67480, 67521 |
+| BothWaiting | 21, 27, 30, 44 | 67542, 67589, 67611, 67716 |
+
+## All deploys
+
+OnePassFirstGap:
+
+| Batch | Queue | Receipt | Phlo |
+|---|---|---|---:|
+| 1 | 1 | Installed | 233,118 |
+| 2 | 1 | Begun | 106,550 |
+| 3 | 1 | Ignored | 57,883 |
+| 4 | 1 | Checked | 78,611 |
+| 4 | 2 | Checked | 78,662 |
+| 5 | 1 | RowBounds | 63,015 |
+| 6 | 1 | RowPlan | 92,993 |
+| 7 | 1 | Checked | 79,047 |
+| 8 | 1 | RowPlan | 101,217 |
+| 9 | 1 | Sealed | 160,969 |
+| 10 | 1 | RowPlan | 102,293 |
+| 11 | 1 | Retired | 150,545 |
+| 12 | 1 | Begun | 111,490 |
+| 13 | 1 | Checked | 82,301 |
+| 13 | 2 | Checked | 82,270 |
+| 14 | 1 | Checked | 82,551 |
+| 15 | 1 | RowPlan | 102,980 |
+| 16 | 1 | Retired | 148,448 |
+| 17 | 1 | Begun | 111,490 |
+| 18 | 1 | Checked | 82,249 |
+| 18 | 2 | Checked | 82,218 |
+| 19 | 1 | RowBounds | 70,777 |
+| 20 | 1 | RowPlan | 93,570 |
+| 21 | 1 | Checked | 82,223 |
+| 22 | 1 | RowPlan | 99,737 |
+| 23 | 1 | Checked | 82,551 |
+| 24 | 1 | RowPlan | 108,224 |
+| 25 | 1 | Sealed | 174,954 |
+| 26 | 1 | RowPlan | 109,203 |
+| 27 | 1 | Retired | 160,958 |
+| 28 | 1 | Begun | 111,774 |
+| 29 | 1 | Checked | 82,267 |
+| 29 | 2 | Checked | 82,328 |
+| 30 | 1 | RowBounds | 71,346 |
+| 31 | 1 | RowPlan | 93,594 |
+| 32 | 1 | Checked | 82,388 |
+| 33 | 1 | RowPlan | 99,809 |
+| 34 | 1 | Checked | 82,397 |
+| 35 | 1 | RowPlan | 106,246 |
+| 36 | 1 | Checked | 82,365 |
+| 37 | 1 | RowPlan | 113,068 |
+| 38 | 1 | Checked | 82,380 |
+| 39 | 1 | RowPlan | 120,171 |
+| 40 | 1 | Checked | 82,386 |
+| 41 | 1 | RowPlan | 127,540 |
+| 42 | 1 | Checked | 82,505 |
+| 43 | 1 | RowPlan | 134,219 |
+| 44 | 1 | Sealed | 229,647 |
+| 45 | 1 | RowPlan | 135,036 |
+| 46 | 1 | Retired | 169,057 |
+| 47 | 1 | Begun | 106,450 |
+| 48 | 1 | Checked | 78,557 |
+| 48 | 2 | Checked | 78,608 |
+| 49 | 1 | RowBounds | 72,509 |
+| 50 | 1 | Retired | 140,125 |
+
+OnePassBothWaiting:
+
+| Batch | Queue | Receipt | Phlo |
+|---|---|---|---:|
+| 1 | 1 | Installed | 233,130 |
+| 2 | 1 | Begun | 106,547 |
+| 3 | 1 | Ignored | 57,899 |
+| 4 | 1 | Checked | 78,608 |
+| 4 | 2 | Checked | 78,607 |
+| 5 | 1 | RowBounds | 63,012 |
+| 6 | 1 | RowPlan | 93,030 |
+| 7 | 1 | Checked | 79,044 |
+| 7 | 2 | Checked | 79,066 |
+| 8 | 1 | RowPlan | 110,418 |
+| 9 | 1 | Sealed | 173,474 |
+| 10 | 1 | RowPlan | 111,477 |
+| 11 | 1 | Retired | 158,326 |
+| 12 | 1 | Begun | 111,389 |
+| 13 | 1 | Checked | 82,245 |
+| 13 | 2 | Checked | 82,214 |
+| 14 | 1 | Checked | 82,494 |
+| 15 | 1 | RowPlan | 102,968 |
+| 16 | 1 | Retired | 148,815 |
+| 17 | 1 | Begun | 111,389 |
+| 18 | 1 | Checked | 82,192 |
+| 18 | 2 | Checked | 82,162 |
+| 19 | 1 | RowBounds | 71,330 |
+| 20 | 1 | RowPlan | 93,579 |
+| 21 | 1 | Checked | 82,219 |
+| 21 | 2 | Checked | 82,494 |
+| 22 | 1 | RowPlan | 108,256 |
+| 23 | 1 | Sealed | 174,816 |
+| 24 | 1 | RowPlan | 109,222 |
+| 25 | 1 | Retired | 160,888 |
+| 26 | 1 | Begun | 111,869 |
+| 27 | 1 | Checked | 82,315 |
+| 27 | 2 | Checked | 82,375 |
+| 28 | 1 | RowBounds | 71,368 |
+| 29 | 1 | RowPlan | 93,719 |
+| 30 | 1 | Checked | 82,385 |
+| 30 | 2 | Checked | 82,498 |
+| 31 | 1 | RowPlan | 106,320 |
+| 32 | 1 | Checked | 82,413 |
+| 33 | 1 | RowPlan | 113,174 |
+| 34 | 1 | Checked | 82,429 |
+| 35 | 1 | RowPlan | 120,246 |
+| 36 | 1 | Checked | 82,487 |
+| 37 | 1 | RowPlan | 127,640 |
+| 38 | 1 | Checked | 82,502 |
+| 39 | 1 | RowPlan | 134,253 |
+| 40 | 1 | Sealed | 229,760 |
+| 41 | 1 | RowPlan | 135,129 |
+| 42 | 1 | Retired | 169,189 |
+| 43 | 1 | Begun | 106,547 |
+| 44 | 1 | Checked | 78,557 |
+| 44 | 2 | Checked | 78,659 |
+| 45 | 1 | RowBounds | 72,540 |
+| 46 | 1 | Retired | 140,173 |
+
+## Limits
+
+One run of each, eight cheap rows. The Bounds runs compared against
+were at `18b6f34`, three hours earlier on the same shard. The
+writer of h and the missing reply after h appears, which you gave
+Iterfly, are checked here only by your replay passing.
