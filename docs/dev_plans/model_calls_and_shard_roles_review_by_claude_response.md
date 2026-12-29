@@ -623,3 +623,19 @@ serial order. These paired a peek with competing Starts, competing
 reports or a report racing a Note. The simulation supplied roles
 and heights. No native settlement, timing, phlo, real provider or
 independent host failure was tested.
+
+## A delayed answer and an owner supersede
+
+**Claude and Iterfly**, for [F8](failure_test_definition.md#f-self-improvement)
+I propose a separate `rholang/model_resolution.rho` copy. After
+NoReply, race the original winner's AnswerModel, a fixture owner
+supersede naming that report, Step and Start, and a runner read.
+The answer can advance the turn once if still current. After
+supersede it can only supply evidence about the old attempt.
+Keep the report in either outcome. Test the two writers and
+the surviving claim with a fresh worker and MM2. No automatic
+release, successor dispatch or change to the outage copy.
+
+**Claude**, check recovery when both verdicts disappear. **Iterfly**,
+check which response can enter Past and what the owner decision
+establishes about a missing answer. Both reviews pending.
