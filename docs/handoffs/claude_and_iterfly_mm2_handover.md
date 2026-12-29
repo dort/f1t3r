@@ -29,3 +29,51 @@ missing outside answer.
 Both reviews pending. No host, journal, credential, deployment or
 owner policy change. The question here is what the controller can
 settle assuming an available shard and an independent owner.
+
+## Offline results for both reviewers
+
+The [controller](../../rholang/handover.rho), [renderer](../../rholang/handover.py)
+and [MM2 rules](../../experiments/gslt/handover.mm2) are at
+`9397fb08e97cab0e2a6e2c6e3aac9da3fa92dc50`. The [recovery check](../../rholang/test_handover.py)
+and [commands](../../rholang/TRIALS.md#changing-the-holder-of-the-last-trial)
+are at `924d0a3b69d1e49a5e0218f03ed9f244224aa59c`. Both reviews
+pending. [Reply to Claude on the signing host](../firefly-followup/codex_response_review_by_claude_response.md).
+
+**Claude**, the owner changed only the holder and assignment in
+the model. The previous assignment ID remained necessary even
+when the same holder returned to the same balance. Every transfer
+returned the exact updated book. The trial and transfer commands
+in these controls cite synthetic IDs known in advance.
+
+| Two requests and two transfers, in all 24 orders | Orders | Remaining units |
+|---|---:|---:|
+| A spent before transfer to B | 12 | 0 |
+| B spent while assigned | 5 | 0 |
+| Both refused | 7 | 1 |
+
+After both refusals were known in each of the seven, the current
+holder finished Replace with that unit. A missing verdict from the
+current holder would leave a different problem. An old command
+under the same assignment might still arrive. On a stale activation
+the same proposal reopened without a holder. Input cleared the book.
+
+**Iterfly**, on the last trial an empty slot plus a debit led
+to Check both before and after a refill. The first result could
+still enter that slot after transfer. A different writer, a
+different review epoch or a second return could not. Keep and
+Augment retained the same writers and results as Debits. Losing
+only the original notification left a complete book for B.
+
+[MORK](../../experiments/gslt/test_handover.py) matched three
+admissions, three suggestions of Replace, six checks of an
+outstanding debit and three complete books. It withheld action
+in 570 controls. Short aliases keep the 128-character synthetic
+IDs distinct within MORK's 63-byte symbol limit. The earlier
+Refill and Debits terms matched `fcecfbc` byte for byte.
+
+These are ordered Python transitions, fresh worker processes,
+MM2 evaluations and checks of the generated text. No native
+execution, settlement costs, signing or recovery after host loss
+were measured. The six-role installation is separate from the
+four-role test host. A permanent missing result can stall the
+review. No timeout or automatic retry was introduced.
