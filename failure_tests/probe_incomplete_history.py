@@ -4,7 +4,7 @@ Use the reference reader, bridge and call journal. Replace the node, keys,
 provider and publication. All state lives in a temporary directory.
 """
 import argparse
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout, suppress
 from io import StringIO
 import json
 from pathlib import Path
@@ -19,9 +19,18 @@ class Unavailable(Exception):
     pass
 
 
-def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False):
+class RpcError(Exception):
+    pass
+
+
+class EndPass(Exception):
+    pass
+
+
+def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, poll_error=False):
     records, bridge = modules(checkout)
-    records.F1r3flyClientException = Unavailable
+    records.F1r3flyClientException = bridge.F1r3flyClientException = Unavailable
+    bridge.grpc.RpcError = RpcError
     node = Mock()
     records.connect = lambda _: node
     key = root / "placeholder"
@@ -66,19 +75,35 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False):
     else:
         tip = add(height + 1, [closure, sibling], "S")
 
+    faults = []
+
+    def interrupt(error):
+        if poll_error:
+            faults.append(type(error).__name__)
+            raise error
+
     def show(name):
         if gap == "parent" and name == closure:
+            interrupt(RpcError())
             raise Unavailable()
         return blocks[name]
 
     def status(deploy):
         pending = gap == "status" and deploy == "C"
+        if pending:
+            interrupt(Unavailable())
         return Row(state=records.DEPLOY_STATE_PENDING if pending else records.DEPLOY_STATE_FINALIZED,
                    latestBlockHash=bytes.fromhex(locations[deploy]))
 
+    def data(client, deploy, name):
+        if gap == "data" and deploy == "C":
+            interrupt(TimeoutError())
+            return None
+        return rows[deploy]
+
     node.show_block.side_effect = show
     node.deploy_finalization_status.side_effect = status
-    records.read_record = lambda client, deploy, name: None if gap == "data" and deploy == "C" else rows[deploy]
+    records.read_record = data
     records.sign_record = lambda client, key, record: Row(
         sig=record["request"].encode(), SerializeToString=lambda: b"synthetic")
     records.wait_finalized = Mock()
@@ -99,30 +124,41 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False):
     def saved():
         return int((root / "next_height").read_text())
 
-    def step():
+    def step(*, run_once=False):
         chain = instance.chain
         poll = chain.poll
         delivered = []
+        complete = None  # No return from poll means even the previous complete flag is stale.
 
         def observe():
-            found = poll()
+            nonlocal complete
+            try:
+                found = poll()
+            finally:
+                if remember_tip:
+                    # Control only. Retain the tip even if a later read raises.
+                    seen = root / "probe_tip"
+                    required = int(seen.read_text()) if seen.exists() else 0
+                    if chain.newest_height is None or chain.newest_height < required:
+                        chain.complete = False
+                    else:
+                        seen.write_text(str(chain.newest_height))
             delivered.extend(d for d, _, _ in found)
-            if remember_tip:
-                # Probe-only control. Carry the required height separately
-                # across bridge restarts without advancing the scan floor.
-                seen = root / "probe_tip"
-                required = int(seen.read_text()) if seen.exists() else 0
-                if chain.newest_height is None or chain.newest_height < required:
-                    chain.complete = False
-                else:
-                    seen.write_text(str(chain.newest_height))
+            complete = chain.complete
             return found
 
         with patch.object(chain, "poll", observe):
-            instance.serve_new_records()
-        if not chain.complete and (node.send_deploy.called or instance.allowance["decisions"]):
+            if run_once:
+                # Exercise the real exception handler. End its loop at the first sleep.
+                with patch.object(bridge.time, "sleep", side_effect=EndPass), suppress(EndPass):
+                    instance.run()
+                if len(faults) != 1 or chain.newest_height != height + 1:
+                    raise AssertionError("expected one read failure after seeing the tip")
+            else:
+                instance.serve_new_records()
+        if not complete and (node.send_deploy.called or instance.allowance["decisions"]):
             raise AssertionError("published a reply or decided a release during the gap")
-        return ("".join(delivered), chain.complete, chain.unserved_blocks,
+        return ("".join(delivered), complete, chain.unserved_blocks,
                 chain.next_height, saved(), "".join(calls))
 
     instance = start_bridge()
@@ -137,7 +173,7 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False):
             instance.response_for("R", rows["R"])
             calls.clear()
         node.last_finalized_block.return_value = blocks[tip]
-        first = step()
+        first = step(run_once=poll_error)
         if mode == "restart" or long_walk:
             instance.lock.close()
             if mode == "advance":
@@ -164,13 +200,14 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False):
         instance.lock.close()
 
 
-def check_older_tip(checkout):
+def check_older_tip(checkout, *, poll_error=False):
     failures = 0
     for gap in ("parent", "status", "data"):
         for mode in ("reference", "restart"):
             for control in (False, True):
                 with TemporaryDirectory() as tmp, redirect_stdout(StringIO()), redirect_stderr(StringIO()):
-                    result = trial(checkout, Path(tmp), gap, mode, older_tip=True, remember_tip=control)
+                    result = trial(checkout, Path(tmp), gap, mode, older_tip=True, remember_tip=control,
+                                   poll_error=poll_error)
                 first, older, restored = result
                 ok = (not first[1] and first[4:] == older[4:] == (2, "")
                       and restored[1] and restored[4:] == (5, "S"))
@@ -182,14 +219,17 @@ def check_older_tip(checkout):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--if-checkout", type=Path, default=Path(__file__).resolve().parents[2] / "if")
-    parser.add_argument("--older-tip", action="store_true",
-                        help="check for premature dispatch when the node falls behind during recovery")
+    scenario = parser.add_mutually_exclusive_group()
+    scenario.add_argument("--older-tip", action="store_true",
+                          help="fall behind after a partial poll")
+    scenario.add_argument("--poll-error", action="store_true",
+                          help="fall behind after a poll raises during the walk (complete=None)")
     args = parser.parse_args()
     full = ("RCS", True, 0, 5, 5, "S")
     quiet = ("", True, 0, 5, 5, "S")
     print("Each poll shows (rows, complete, unserved, reader next height, saved height, cumulative calls)")
-    if args.older_tip:
-        return check_older_tip(args.if_checkout)
+    if args.older_tip or args.poll_error:
+        return check_older_tip(args.if_checkout, poll_error=args.poll_error)
 
     cases = [("none", "reference"), ("parent", "claimed")]
     cases.extend((gap, mode) for gap in ("parent", "status", "data")

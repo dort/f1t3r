@@ -21,6 +21,11 @@ def fake_deploy(record):
     return SimpleNamespace(sig=b"test", SerializeToString=lambda: json.dumps(record).encode())
 
 
+def complete_scan(*rows):
+    return SimpleNamespace(complete=True, lowest_read=1, newest_height=1, next_height=2,
+                           poll=lambda: list(rows))
+
+
 def check(checkout, root):
     records, bridge = modules(checkout)
     with patch.dict(sys.modules, {"f1r3fly.client": Mock(), "f1r3fly.crypto": Mock(),
@@ -73,21 +78,20 @@ def check(checkout, root):
         b.call_provider = Mock(side_effect=provider)
         b.answer("earlier", request)
         b.unresolved.add("A")
-        b.chain = SimpleNamespace(complete=True, lowest_read=1, next_height=2, poll=lambda: [
-            ("s1", "iter", records.supersede_record("A", "blocked-user-task"))])
+        b.chain = complete_scan(("s1", "iter", records.supersede_record("A", "blocked-user-task")))
         b.serve_new_records()
         yield "first release spent", b.allowance["step_ended"] <= b.allowance["released"]
         b.answer("replay", request)
         yield "provider called once", b.call_provider.call_count == 1
         b.unresolved.add("C")
-        b.chain.poll = lambda: [("s2", "iter", records.supersede_record("C", "blocked-user-task"))]
+        b.chain = complete_scan(("s2", "iter", records.supersede_record("C", "blocked-user-task")))
         b.serve_new_records()
         yield "old cached answer cannot reopen allowance", "C" in b.unresolved
         # Owner release first in the same scan. A loop that is already
         # waiting for an automatic decision still needs a terminal response.
         b.unresolved.add("D")
-        b.chain.poll = lambda: [("o", "owner", records.supersede_record("D", "owner")),
-                                ("s3", "iter", records.supersede_record("D", "blocked-user-task"))]
+        b.chain = complete_scan(("o", "owner", records.supersede_record("D", "owner")),
+                                ("s3", "iter", records.supersede_record("D", "blocked-user-task")))
         b.serve_new_records()
         yield "owner release clears its hold", "D" not in b.unresolved
         yield "concurrent automatic proposal receives a decision", "s3" in b.allowance["decisions"]
