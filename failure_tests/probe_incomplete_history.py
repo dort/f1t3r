@@ -90,10 +90,16 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
             raise error
 
     def show(name):
-        if early_save and node.show_block.call_count == 1:
-            # Control only. Persist the very tip this poll is walking,
-            # just before the first parent lookup. No second tip request.
-            instance.remember_highest_block()
+        if stop is not None and node.show_block.call_count == 1:
+            # Observe the first lookup, which can precede the one that exits.
+            seen = root / "highest_block_seen"
+            before = int(seen.read_text())
+            (root / "probe_before_walk").write_text(str(before))
+            # Control only. Supply the missing write on the old bridge.
+            # The repaired reader has already persisted this poll's tip.
+            newest = instance.chain.newest_height
+            if early_save and before < newest:
+                bridge.write_durably(seen, str(newest).encode())
         if gap == "parent" and name == closure:
             interrupt(RpcError())
             raise Unavailable()
@@ -255,6 +261,7 @@ def check_poll_exit(checkout):
                 if child.exitcode != 23:
                     raise AssertionError(f"missed {gap} exit inside poll: {child.exitcode}")
                 child.close()
+                before = int((root / "probe_before_walk").read_text())
                 highest = int((root / "highest_block_seen").read_text())
                 saved = int((root / "next_height").read_text())
                 if early and highest != 4:
@@ -262,9 +269,14 @@ def check_poll_exit(checkout):
                 if saved != 2 or any((root / "calls").iterdir()):
                     raise AssertionError("checkpoint advanced or call claimed before restart")
                 first, restored = trial(checkout, root, None, "resume", older_tip=retreat)
-            expected = (2, "") if retreat else (5, "S")
-            ok = first[4:] == expected and restored[1] and restored[4:] == (5, "S")
-            print("PASS" if ok else "FAIL", gap, label, f"highest={highest} saved={saved}", first, restored)
+            full = ("RCS", True, 0, 5, 5, "S")
+            if retreat:
+                ok = ((early or before == 4) and highest == 4
+                      and first == ("R", True, 0, 3, 2, "") and restored == full)
+            else:
+                ok = first == full and restored == ("", True, 0, 5, 5, "S")
+            print("PASS" if ok else "FAIL", gap, label, f"before={before} highest={highest} saved={saved}",
+                  first, restored)
             failures += int(not ok)
     return int(bool(failures))
 
