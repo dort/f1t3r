@@ -1,0 +1,21 @@
+; One verified snapshot and one log for this input per view. Byte symbols
+; distinguish request and reply spellings even for identical JSON values.
+(exec 11 (, (Retires $v clientA)) (, (Peers $v clientA clientB)))
+(exec 12 (, (Retires $v clientB)) (, (Peers $v clientB clientA)))
+(exec 13 (, (Peers $v $old $peer)
+            (Refused $v $old $event $ask $start $writer $repair 1 2)
+            (Prior $v $next $grant $ask $start $writer)
+            (Debit $v $event $next $grant 2 2)
+            (Unreported $v $peer $event $next $grant $repair $recipe $number $request)
+            (Logged $v $next $grant $peer $request 200 $response)
+            (Copy $v $peer $event $next $grant $repair $recipe $number $response $id)
+            (Publication $v $id Ready))
+         (, (Action $v Relay $id)))
+
+; A fresh historical view names the actual Note writer, independently
+; of who retained a copy or which submission was expected to win.
+(exec 14 (, (Debit $v $event $next $grant 2 2)
+            (Answered $v $peer $event $next $grant $repair $request $response $writer)
+            (Logged $v $next $grant $peer $request 200 $response)
+            (Offer $v $event $next $repair $writer A C))
+         (, (Action $v Applied $writer)))

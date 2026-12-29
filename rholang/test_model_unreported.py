@@ -20,7 +20,7 @@ from .test_model_routes import A, B
 from .test_query_start import fresh
 
 
-class Unreported(DebitScenario, unittest.TestCase):
+class UnreportedScenario(DebitScenario):
     controller = audit.Unreported(A, CUTOFF)
     client = model_flat
 
@@ -46,6 +46,8 @@ class Unreported(DebitScenario, unittest.TestCase):
         self.assertEqual(receipt["kind"], "Ask")
         return again, wake, due + 1
 
+
+class Unreported(UnreportedScenario, unittest.TestCase):
     def interrupt(self, holder, peer, at, stop):
         again, wake, win = self.wake(holder, peer, at)
         if stop == "verdict":

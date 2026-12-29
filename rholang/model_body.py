@@ -26,6 +26,12 @@ def reports(start):
             for style in ((", ", ": "), (",", ":"))]
 
 
+def response_bytes(report):
+    """Undo pack on a checked report without reserializing the JSON."""
+    _, _, prefix, start, first, last = report
+    return bytes.fromhex(prefix) + start.encode("ascii") + bytes.fromhex(first + last)
+
+
 def install(run, keys, *, preferred):
     source = model_transcript.install(run, keys, preferred=preferred)
     # Compare both entire commands, binding the embedded ID to the claim.

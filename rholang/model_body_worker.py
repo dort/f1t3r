@@ -26,9 +26,7 @@ def read_report(receipt, run, read, step):
             raise ValueError("missing client report")
     proof, wait = model_transcript_worker.read_note(receipt, run, read, step)
     require(report in model_body.reports(proof["start"]), "wrong client report")
-    _, status, prefix, writer, first, second = report
-    data = bytes.fromhex(prefix) + writer.encode("ascii") + bytes.fromhex(first + second)
-    return proof, wait, dict(status=int(status), body=data.hex())
+    return proof, wait, dict(status=int(report[1]), body=model_body.response_bytes(report).hex())
 
 
 def recover(receipt, run, read, step, records, *, command_only=False):

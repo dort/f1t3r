@@ -1,0 +1,8 @@
+// readDebit has checked the base and the entire first context against
+// the live one. Preserve the two question numbers and assignments.
+match entry {
+  [previous, [_, [_, [assignment, _, _], _, _], _, proof]] =>
+    out!(["SharedContext", record, index.nth(0), index.nth(3),
+          [previous, step, assignment, ["Number", prior], writer, at, proof]])
+  _ => out!([])
+}
