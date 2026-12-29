@@ -26,7 +26,7 @@ COVERAGE_SCENARIOS = {"Coverage" + strategy: strategy for strategy in STRATEGIES
 PLAN_SCENARIOS = {**FORECAST_SCENARIOS, **BOUNDS_SCENARIOS, **ONE_PASS_SCENARIOS,
                   **RESUME_SCENARIOS, **QUOTE_SCENARIOS, **COVERAGE_SCENARIOS}
 ROW_SCENARIOS = (*ROW_LAYOUTS, "SlotAdmission", *PLAN_SCENARIOS)
-SCENARIOS = ("Keep", "Activate", "Race", "PendingCall", *TRIAL_SCENARIOS, *DRAFT_SCENARIOS,
+SCENARIOS = ("Keep", "Activate", "Race", "PendingCall", "ModelWindow", *TRIAL_SCENARIOS, *DRAFT_SCENARIOS,
              *USE_SCENARIOS, *ROW_SCENARIOS)
 OPEN = [["Open", [["Status", "Active"]]], ["Open", [["Status", "Waiting"]]]]
 ROWS = [["A", "Active", "Now"], ["B", "Waiting", "Later"], ["C", "Delivered", "Now"]]
@@ -203,6 +203,9 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
     elif scenario == "PendingCall":
         from . import flat_adapter, pending_race
         installation, seed, continuation = pending_race.fixture(run, keys)
+    elif scenario == "ModelWindow":
+        from . import model_counted, model_window
+        installation, seed = model_window.fixture(run, keys)
     elif scenario in USE_SCENARIOS:
         from . import at_use
         if scenario == "LastOpen":
@@ -263,6 +266,8 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
                 term = installation
             elif scenario == "PendingCall":
                 term = flat_adapter.term(signal, run, uri)
+            elif scenario == "ModelWindow":
+                term = model_counted.command_term(run, uri, signal)
             else:
                 term = gslt.Call(signal).term(run, uri)
             requests.append(dict(queue=queue, role=role, term=term))
@@ -276,9 +281,9 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
             seen.add(deploy)
             receipt = agreed(result, keys[request["role"]], request["term"], run, earlier_blocks=settled_blocks)
             replies.append((receipt, deploy))
-            if scenario == "PendingCall":
-                # The task comparison has a different receipt grammar. Its
-                # entire reply is checked against the linked task controller.
+            if scenario in ("PendingCall", "ModelWindow"):
+                # The task comparisons check the entire wire reply against
+                # their own controller, including an Ask with no dispatch.
                 continue
             kind = receipt["kind"]
             counts[kind] += 1
@@ -335,6 +340,10 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
     if scenario == "PendingCall":
         check_receipt(installed, dict(run=run, kind="Installed", version=1, uri=uri))
         result = pending_race.exercise(run, seed, continuation, batch)
+        return dict(run=run, scenario=scenario, observations=len(seen), **result)
+    if scenario == "ModelWindow":
+        check_receipt(installed, dict(run=run, kind="Installed", version=1, uri=uri))
+        result = model_window.exercise(run, seed, batch)
         return dict(run=run, scenario=scenario, observations=len(seen), **result)
     # Only the three synthetic results recorded in Past are authoritative here.
     ledger = learn_probe.Ledger()
