@@ -21,9 +21,7 @@ def size(value):
     return len(json.dumps(value, separators=(",", ":")).encode())
 
 
-class Histories(BodyScenario, unittest.TestCase):
-    controller = model_history
-
+class HistoryScenario(BodyScenario):
     def history(self, state, target, height):
         before = deepcopy(state)
         command = ["ModelHistory", target]
@@ -37,10 +35,11 @@ class Histories(BodyScenario, unittest.TestCase):
     def two(self, first=A, second=B, compact=True):
         _, old_answer, state, (old_row,) = self.completed(first, compact)
         checkpoints = {104: state}
+        entries = deepcopy(state[5])
         for i, row in enumerate(self.rows[104:178], 105):
             kind, state, *_ = self.issue(state, self.actors[row["signer"]], row["signal"], row["deploy"], i * 10)
             self.assertEqual(kind, row["receipt"]["kind"], i)
-            self.assertEqual(state[5], [[], {}])
+            self.assertEqual(state[5], entries)
             if i in (110, 134, 143):
                 checkpoints[i] = state
         asked = self.new_question(self.publish(state, 1790), "Augment")
@@ -124,23 +123,6 @@ class Histories(BodyScenario, unittest.TestCase):
                     model_body.reports("third-start")[0]], "third-note", "Note")
         return delivered, state
 
-    def test_bytes_written_at_note_and_delivery_and_a_second_displacement(self):
-        states, _ = self.two()
-        delivered, third = self.third(states[1834])
-        target = []
-        for i, writer in enumerate(("third-note", "next-note", NOTE)):
-            history = worker.recover(**self.history(third, target, 1850 + i))
-            self.assertEqual((history["note"], history["provider"]), (writer, None))
-            target = history["previous"]
-        self.assertEqual(target, [])
-        self.assertEqual(third[5][1][STEP], delivered[5][1][STEP])
-        self.assertEqual(third[5][1]["step"], [[STEP, START], delivered[4]])
-        # Note replaces both stores. Delivery takes and replaces archive alone.
-        self.assertEqual([(size(s[4]), size(s[5])) for s in (states[104], states[1834])],
-                         [(2117, 7), (3271, 2189)])
-        self.assertEqual([size(s[4]) for s in (states[110], delivered)], [2142, 3300])
-        self.assertEqual((size(third[4]), size(third[5])), (3755, 5521))
-
     def test_missing_and_exchanged_records_supply_neither_history_nor_a_grant(self):
         states, _ = self.two()
         current = states[1834]
@@ -174,18 +156,6 @@ class Histories(BodyScenario, unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "different Step or Start"):
             worker.recover(**changed)
 
-    def test_the_two_store_writes_and_the_joined_read(self):
-        for preference in ("Either", A, B):
-            source = model_history.install(self.run_id, model_clients.KEYS, preferred=preference)
-            self.assertEqual(check_replies.check(source), set(check_replies.SHAPES))
-            self.assertIn("for (@saved <<- archive & @past <<- priorNotes)", source)
-            self.assertIn("for (@saved <- archive; @past <- priorNotes)", source)
-            for rule in gslt.RULES:
-                self.assertIn(gslt.compile_rule(rule), source)
-            for send in ("priorNotes!(past)", "archive!(current)", "out!([height, target, previous, entry.nth(1)])"):
-                with self.assertRaisesRegex(ValueError, "silent arm"):
-                    check_replies.check(source.replace(send, "Nil", 1))
-
     @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN to check both history links")
     def test_mm2_matches_the_pair_only_with_both_starts(self):
         cases = []
@@ -206,3 +176,37 @@ class Histories(BodyScenario, unittest.TestCase):
             cases.append((swapped, None))
         counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_history.mm2", cases)
         self.assertEqual(counts, dict(History=4, withheld=92))
+
+
+class Histories(HistoryScenario, unittest.TestCase):
+    controller = model_history
+
+    def test_bytes_written_at_note_and_delivery_and_a_second_displacement(self):
+        states, _ = self.two()
+        delivered, third = self.third(states[1834])
+        self.assertEqual(states[104][5], [[], {}])
+        target = []
+        for i, writer in enumerate(("third-note", "next-note", NOTE)):
+            history = worker.recover(**self.history(third, target, 1850 + i))
+            self.assertEqual((history["note"], history["provider"]), (writer, None))
+            target = history["previous"]
+        self.assertEqual(target, [])
+        self.assertEqual(third[5][1][STEP], delivered[5][1][STEP])
+        self.assertEqual(third[5][1]["step"], [[STEP, START], delivered[4]])
+        # Note replaces both stores. Delivery takes and replaces archive alone.
+        self.assertEqual([(size(s[4]), size(s[5])) for s in (states[104], states[1834])],
+                         [(2117, 7), (3271, 2189)])
+        self.assertEqual([size(s[4]) for s in (states[110], delivered)], [2142, 3300])
+        self.assertEqual((size(third[4]), size(third[5])), (3755, 5521))
+
+    def test_the_two_store_writes_and_the_joined_read(self):
+        for preference in ("Either", A, B):
+            source = model_history.install(self.run_id, model_clients.KEYS, preferred=preference)
+            self.assertEqual(check_replies.check(source), set(check_replies.SHAPES))
+            self.assertIn("for (@saved <<- archive & @past <<- priorNotes)", source)
+            self.assertIn("for (@saved <- archive; @past <- priorNotes)", source)
+            for rule in gslt.RULES:
+                self.assertIn(gslt.compile_rule(rule), source)
+            for send in ("priorNotes!(past)", "archive!(current)", "out!([height, target, previous, entry.nth(1)])"):
+                with self.assertRaisesRegex(ValueError, "silent arm"):
+                    check_replies.check(source.replace(send, "Nil", 1))

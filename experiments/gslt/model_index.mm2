@@ -1,0 +1,12 @@
+; Three verified reads on one fixture. Follow both links to an explicit
+; end and check each Note against the Start embedded in its client body.
+(exec 11 (, (Head $v $c $zc $b $zb)
+            (Link $v $b $zb $a $za)
+            (End $v $a $za)
+            (Note $v $a $za $first)
+            (Note $v $b $zb $second)
+            (Note $v $c $zc $third)
+            (Body $v $first $za)
+            (Body $v $second $zb)
+            (Body $v $third $zc))
+         (, (Action $v History $first $second $third)))

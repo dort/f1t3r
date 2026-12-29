@@ -1,0 +1,74 @@
+  // The cell admits one repaired Note per Step and Start. Only this
+  // process writes a new private entry. Keep the previous pair with it.
+  contract writeNote(@pair, @record, @body, @decisions, out) = {
+    for (@index <- archive) {
+      @[*notes, pair]!([index.nth(0), record, body]) |
+      archive!([pair, index.nth(1).set(pair.nth(0), [pair.nth(1), []])]) |
+      out!(decisions)
+    }
+  } |
+
+  // No take or replacement. Delivery comes from the index snapshot,
+  // even when a later Start has settled since the reader took it.
+  contract peekNote(@pair, @delivery, out) = {
+    for (@entry <<- @[*notes, pair]) {
+      out!([entry.nth(0), [pair.nth(0), entry.nth(1), delivery, entry.nth(2)]])
+    }
+  } |
+
+  // A peek on an absent channel would wait forever. Only indexed pairs
+  // reach peekNote. [] requests the head at the time the index was read.
+  contract lookupNote(@index, @target, out) = {
+    new selected in {
+      if (target == []) { selected!(index.nth(0)) } else { selected!(target) } |
+      for (@pair <- selected) {
+        match pair {
+          [String, String] => {
+            if (index.nth(1).contains(pair.nth(0))) {
+              match index.nth(1).get(pair.nth(0)) {
+                [start, delivery] => {
+                  if (pair.nth(1) == start) { peekNote!(pair, delivery, *out) }
+                  else { out!([]) }
+                }
+                _ => out!([])
+              }
+            } else { out!([]) }
+          }
+          _ => out!([])
+        }
+      }
+    }
+  } |
+
+  // Only the latest entry can pass the original delivery check.
+  // Store the claim in the index without rewriting the Note.
+  contract startDelivery(@signal, @identity, @facts, @store, @job, @height, out) = {
+    new result, loaded in {
+      govern!("helper", signal, identity, facts, store, job, height, *result) |
+      for (@kind, @after, @chosen, @waiting, @effect, @details <- result) {
+        match [kind, store.nth(3)] {
+          ["Started", [_, _, _, "Extend", _]] => {
+            for (@index <- archive) {
+              lookupNote!(index, [], *loaded) |
+              for (@entry <- loaded) {
+                match entry {
+                  [_, [step, ["ModelNote", _, _, ["Context", original, _, past],
+                              ["send.0", "fixture", _, ask, _, _, _, value], _, noted], [], _]] => {
+                    if (job == ["Offered", entry.nth(1).nth(1).nth(4)] and step == ask and original == store and
+                        facts.nth(3) == ["Past", ["Add", ["Did", "open_tasks", value], past]] and
+                        not (height < noted)) {
+                      archive!([index.nth(0), index.nth(1).set(step,
+                                [index.nth(0).nth(1), ["helper", identity, height]])]) |
+                      out!(kind, after, chosen, waiting, effect, details)
+                    } else { archive!(index) | decline!(facts, store, job, *out) }
+                  }
+                  _ => { archive!(index) | decline!(facts, store, job, *out) }
+                }
+              }
+            }
+          }
+          _ => out!(kind, after, chosen, waiting, effect, details)
+        }
+      }
+    }
+  } |

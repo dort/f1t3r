@@ -37,7 +37,16 @@ STORE_WRITES = {
     ("out", '[revision,base,current,fallback,rows++[["D","open"]]]'),
     ("out", '[revision+1,identity,fallback,[],rows]'),
 }
-TOKEN = re.compile(r'"(?:\\.|[^"\\\n])*"|//[^\n]*|<<-|<-|=>|!=|\w+|\S')
+# One private address family on the indexed copy. Pin how an address
+# enters the index. Uniqueness of Step deploy IDs remains an assumption.
+NOTE = "@[*notes, pair]"
+NOTE_IO = {"writeNote": "!", "peekNote": "<<-"}
+INDEX_WRITES = {
+    ("writeNote", "[pair,index.nth(1).set(pair.nth(0),[pair.nth(1),[]])]"),
+    ("startDelivery", "index"),
+    ("startDelivery", '[index.nth(0),index.nth(1).set(step,[index.nth(0).nth(1),["helper",identity,height]])]'),
+}
+TOKEN = re.compile(r'"(?:\\.|[^"\\\n])*"|//[^\n]*|@\[\*notes, pair\]|<<-|<-|=>|!=|\w+|\S')
 CLOSE = {"(": ")", "[": "]", "{": "}"}
 
 
@@ -48,7 +57,12 @@ def width(contract):
 def check_path(path, contract):
     """A receive must have one producer of its arity, independent of that receive."""
     sent, taken, reads, graph = {}, {}, set(), TopologicalSorter()
+    note = NOTE_IO.get(contract)
     for channel, operation, count, waits in path:
+        if channel == NOTE:
+            require(operation == note and count == 1, "unexpected immutable Note operation")
+            note = None
+            continue
         if channel in STORES:
             require(count == STORES[channel], f"wrong arity on {channel}")
             require(channel != "cell" or contract == "entry", "only entry may touch cell")
@@ -63,6 +77,7 @@ def check_path(path, contract):
         uses[channel] = count
         if operation == "!":
             graph.add(channel, *waits)
+    require(note is None, "missing immutable Note operation")
     reply = "reply" if contract == "entry" else "out"
     require(reply not in taken and sent.pop(reply, None) == width(contract), f"expected one reply on {reply}")
     if contract == "entry":
@@ -84,6 +99,10 @@ class Processes:
         """Check the fields used by matches without defaults, under the original bindings."""
         if channel == "cell" and len(args) == STORES["cell"]:
             require(args[1] == "chosen", "unexpected successor store")
+        elif channel == "archive" and "writeNote" in self.signatures:
+            require((self.name, args[0]) in INDEX_WRITES, "unexpected Note index write")
+        elif channel == "peekNote":
+            require(self.name == "lookupNote" and args[:2] == ["pair", "delivery"], "unindexed Note peek")
         elif channel in self.signatures:
             for param, value in zip(self.signatures[channel], args):
                 if param == "@store":
@@ -147,6 +166,9 @@ class Processes:
             bodies[name] = self.pos
         require("entry" in bodies and "govern" in bodies, "missing controller")
         first = self.tokens.index("contract")
+        if NOTE in self.tokens:
+            require("notes" in self.tokens[:self.tokens.index("in")] and NOTE_IO.keys() <= bodies.keys(),
+                    "missing private Note channels")
         for channel, count in STORES.items():
             if channel in self.tokens:
                 self.pos = self.tokens.index(channel, self.tokens.index("in"), first) + 1
@@ -156,6 +178,8 @@ class Processes:
                 require(len(args) == count, f"wrong initial {channel} arity")
                 if channel == "cell":
                     require(args[1] == INITIAL_STORE, "unexpected initial store")
+                if channel == "archive" and "writeNote" in bodies:
+                    require(args == ["[[],{}]"], "unexpected initial Note index")
         for name, start in bodies.items():
             self.pos, self.name = start, name
             try:
@@ -187,7 +211,7 @@ class Processes:
         self.take()
         if token == "new":
             local = self.arguments("in")
-            reserved = set(names).union(STORES, self.signatures, SYSTEM)
+            reserved = set(names).union(STORES, self.signatures, SYSTEM, {"notes"})
             require(len(set(local)) == len(local) and not reserved.intersection(local),
                     "shadowed channel")
             # Sibling new scopes can use the same spelling for different channels.
@@ -236,13 +260,13 @@ class Processes:
                 require(all(re.fullmatch(r"_|actual|@[a-zA-Z]\w*", a) and a not in ("@true", "@false")
                             for a in args), "unsupported receive pattern")
                 op, name = self.take(), self.take()
-                require(name in names or name in STORES, f"unknown input {name}")
+                require(name in names or name in STORES or name == NOTE, f"unknown input {name}")
                 if name == "cell" and op == "<-" and len(args) == STORES["cell"]:
                     require(args[1] == "@store", "unexpected store binding")
                 if len(args) == 6:
                     require(args[2] == "@chosen", "unexpected result binding")
                 reads.append((names.get(name, name), op, len(args), ()))
-                if name not in STORES:
+                if name not in STORES and name != NOTE:
                     dependencies.append(names[name])
                 sep = self.take()
                 if sep == ")":
@@ -266,7 +290,7 @@ class Processes:
             target, count = args[-1][1:], SYSTEM.get(token, width(token))
         else:
             target, count = token, len(args)
-        require(target in names or token in STORES, f"unknown output {target}")
+        require(target in names or token in STORES or token == NOTE, f"unknown output {target}")
         self.check_values(token, args)
         return {((names.get(target, target), "!", count, waits),)}
 
