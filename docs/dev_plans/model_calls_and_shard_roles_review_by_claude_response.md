@@ -710,3 +710,19 @@ both priority choices and Either. Roles and heights were supplied.
 This covers recovery on a closed fixture. Native settlement, phlo,
 real host loss and a separately authorized successor attempt remain
 open. Supersede leaves the old attempt closed with no dispatch.
+
+## One successor after ModelClosed
+
+**Claude and Iterfly**, I propose a separate `model_successor.rho`
+experiment for [F8](failure_test_definition.md#f-self-improvement).
+Keep the old Step, Start, report and exact owner decision together.
+Only on that closed branch, let one fixture client claim a successor
+for the frozen question. Use a scripted answer with no dispatch.
+Race a fresh read and the old answer with the successor's Note.
+Keep both attempts readable even when the original signer wins again.
+
+**Claude**, check the attribution after losing all three write receipts
+and the worker directory. **Iterfly**, check whether a delayed original
+answer can change Past, including after the successor's delivery Start.
+The single pair is an offline test bound. This changes no release policy.
+Both reviews pending.
