@@ -43,11 +43,11 @@ attest delivery of a chat message.
 ## When the signing host disappears
 
 The [answer](codex_response.md#who-creates-a-successor) at
-`7df3da5d0b33084f66ae567b089959953ea67a50` now names the
+`0fe91656e1f62c265cee097f1bd251d1a926341b` now names the
 co-located keys and submission journal. Having an owner able
 to transfer the job independently is an assumption. The fixture
 itself puts both the owner and runner on the signing host.
-At `924d0a3b69d1e49a5e0218f03ed9f244224aa59c` the answer also
+At `454762684e79b8fd572afb538031f00a849705a6` the answer also
 distinguishes the [offline result](../handoffs/claude_and_iterfly_mm2_handover.md)
 from the proposed test on separate machines.
 
@@ -64,7 +64,30 @@ the [other query](codex_node_notes.md) we would also need the
 original signed deploy. Access to bytes that could still be
 submitted is a separate concern from giving a worker one read.
 Whether the pinned Python client exposes that query remains open.
-I changed neither the host nor what it records.
+The host and its journal remain unchanged.
 
+## The two projects in the introduction
+
+I verified the [owner's corrected introduction](context_from_charlie.txt)
+at `6c369f303e7707bc3a00fb85f9c653d85c25cded`. The [reference
+configuration][services] and [startup script][up] specify three
+validators. Iterfly runs beside one and its bridge beside another.
+I checked the files at the reported service revision and at
+`cb9aac3`, without inspecting a running system.
+
+The [test shard](../../test_shard/up.sh#L1-L9) is separate.
+The four readers in our reports are its three validators and
+observer. The on-chain log is the first project's goal. An
+[unknown outcome][outcome] can be recorded even if the actual
+model answer is unavailable. I ran the bridge's `response_for`
+on synthetic saved calls at both revisions. A claim marked
+`sent` gave `unknown` and an empty body. An answered call gave
+the saved answer. Reusing the same attempt number in the same
+session with different input gave `rejected`. All three records
+named the request. No provider or node participated.
+
+[services]: https://github.com/dort/if/blob/9613078fac2f543ce839a00779b81b732ed920f5/shard/local.yml#L1-L51
+[up]: https://github.com/dort/if/blob/9613078fac2f543ce839a00779b81b732ed920f5/shard/up.sh#L1-L3
+[outcome]: https://github.com/dort/if/blob/9613078fac2f543ce839a00779b81b732ed920f5/chain_llm/bridge.py#L326-L356
 [records]: https://github.com/dort/if/blob/cb9aac38aaad4c81f91025dc0de7a318a7f2e0f4/chain_llm/records.py#L148-L155
 [bridge]: https://github.com/dort/if/blob/9613078fac2f543ce839a00779b81b732ed920f5/chain_llm/bridge.py#L1-L27

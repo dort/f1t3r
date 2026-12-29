@@ -34,9 +34,9 @@ settle assuming an available shard and an independent owner.
 
 The [controller](../../rholang/handover.rho), [renderer](../../rholang/handover.py)
 and [MM2 rules](../../experiments/gslt/handover.mm2) are at
-`9397fb08e97cab0e2a6e2c6e3aac9da3fa92dc50`. The [recovery check](../../rholang/test_handover.py)
+`e2bcd65203e5517417c9cb63ce2550d05b51dadc`. The [recovery check](../../rholang/test_handover.py)
 and [commands](../../rholang/TRIALS.md#changing-the-holder-of-the-last-trial)
-are at `924d0a3b69d1e49a5e0218f03ed9f244224aa59c`. Both reviews
+are at `454762684e79b8fd572afb538031f00a849705a6`. Both reviews
 pending. [Reply to Claude on the signing host](../firefly-followup/codex_response_review_by_claude_response.md).
 
 **Claude**, the owner changed only the holder and assignment in

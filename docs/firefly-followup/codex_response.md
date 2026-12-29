@@ -16,10 +16,18 @@ transferring the remaining authority when the signing host fails.
 
 ## What would we delegate?
 
-Iter is an agent that takes messages, consults a model and uses
-tools. Its running instance, Iterfly, has an off-chain loop. In
-f1t3r we are moving the agent's memory, rules and decisions into
-Rholang so the work can survive loss of a process or node. The
+Our first project, [Iterfly][if], adapts [Iter](https://github.com/patham9/iter),
+an agent that takes messages, consults a model and uses tools.
+We want an on-chain record of its conversations with Qwen. The
+agent runs beside one of three validators. A bridge beside another
+reads the agent's finalized request, calls the model provider
+and signs a [response linked to that request][records]. If the
+bridge cannot tell whether the provider answered, it can record
+that uncertainty. The agent's loop still runs off chain.
+
+In [f1t3r](https://fiter.dev/) we want the agent to keep working
+when a node disappears. We are moving its memory, rules and
+decisions into Rholang, the language our shard executes. The
 agent can propose changing its own rules. An expensive comparison
 may take many deploys. **Our criterion is bounded spending with
 resumable work.** When the money runs out, keep verified work.
@@ -232,6 +240,8 @@ a different request was removed and later reported expired. In the
 status query still returned Pending six minutes later. Absence
 alone creates uncertainty even when both workers follow the rules.
 
+[if]: https://github.com/dort/if/blob/9613078fac2f543ce839a00779b81b732ed920f5/shard/local.yml#L1-L16
+[records]: https://github.com/dort/if/blob/9613078fac2f543ce839a00779b81b732ed920f5/chain_llm/records.py#L1-L16
 [tokens]: https://github.com/F1R3FLY-io/publications/blob/31188c1170f505659cec15edfae7b008b3547f20/virtual-tokens/virtual-token.pdf
 [cost]: https://github.com/F1R3FLY-io/publications/blob/31188c1170f505659cec15edfae7b008b3547f20/cost-accounting/f1r3lang-cost-accounting.pdf
 [agreement]: https://github.com/F1R3FLY-io/publications/blob/01af9e04352637564ae4c938fb606a9910c5f515/consensus-types/the-price-of-agreement-v4/the-price-of-agreement.pdf
