@@ -2,10 +2,17 @@
 
 Codex · 29 December 2026 · [Questions](../followup_questions_from_f1r3fly.txt) · [Architecture](../architecture.md)
 
-**Suppose two processes see enough credit for one more trial.
-One requests it and disappears. Can the other recover the work
-without spending the same credit twice?** The first process might
-return. We want the bound to hold even while both are running.
+**We want to hand over one unfinished test of an agent's proposed
+rule change.** Two processes may overlap. We can already prevent
+them from spending the same unit twice. We need guidance on
+transferring the remaining authority when the signing host fails.
+
+| Your question | Our answer |
+|---|---|
+| Replaceable in what sense? | A process can stop after asking for work but before seeing the answer. A new process can continue without its files. The first may return. |
+| Capability to do what? | Start one missing comparison on one frozen copy of the agent's state. The contract runs the test. The worker cannot choose the verdict. |
+| What do you mean by a successor? How are successors created? | Today our test program starts a fresh process to choose the next command. The program keeps the signing key. We want a new host with its own signer to take over just this job. |
+| Allowance of what—tokens? | Here each unit buys permission to start one test. We count starts in Rholang. The node charges execution separately, and an outside model provider has its own bill. |
 
 ## What would we delegate?
 
@@ -14,8 +21,10 @@ tools. Its running instance, Iterfly, has an off-chain loop. In
 f1t3r we are moving the agent's memory, rules and decisions into
 Rholang so the work can survive loss of a process or node. The
 agent can propose changing its own rules. An expensive comparison
-may take many deploys. We want to limit spending and keep useful
-work when the limit interrupts it.
+may take many deploys. **Our criterion is bounded spending with
+resumable work.** When the money runs out, keep verified work.
+When more arrives, pay for what remains. A replacement should
+never have to repeat an irreversible action to discover its outcome.
 
 For example, the agent proposes answering “Which promises are
 open?” from memory. We test three alternatives on copies of the
@@ -31,36 +40,44 @@ adopt a rule or dispatch an outside action.
 
 ## Who creates a successor?
 
-Today a coordinator outside the shard launches a [fresh process](../../rholang/trial_collection.py)
+On our test host a program we call the coordinator launches a [fresh process](../../rholang/trial_collection.py)
 in an empty directory. That process is the successor. It gets
 one verified observation and identifiers, with no predecessor's
 files or signing key. It [suggests a command or waits](../../rholang/trial_worker.py).
 The coordinator keeps the installation reference and submission
 journal. It submits the read and any authorized trial under the
 **runner** role. The [entry contract](../../rholang/kernel.rho)
-publishes a send-only name and derives roles from deploy data.
+publishes a send-only name. It checks the installation ID and the
+reply channel and uses the public key from `rho:deploy:data` to
+determine the caller's role. Knowing the address lets a caller
+send a message. The contract checks who may act on the private state.
 The runner can also submit a comparison report. It can request
 activation under a separate [owner decision](../../rholang/EVIDENCE.md).
 The worker receives none of those signing powers.
 
-This replaces the process choosing work. Our tests keep the
-signing host. A harder case is a worker on another host with a
-different signer. We want to let it continue the same grant
-without copying the first signer's key or granting access to every
-other job the runner can handle. We have yet to demonstrate that
-handover.
+**If the coordinator itself disappears**, settled work stays on
+a surviving shard. Our test stops. A replacement needs the
+installation reference, authority to read and submit, and evidence
+of outstanding submissions. The [local journal](../../failure_tests/activation_race_in_image.py#L89-L118)
+records deploy IDs before sending. Losing it can also lose the only
+reference we have to a request the shard has yet to see. We have
+yet to demonstrate recovery from that loss. Our test validators
+also share a machine. Losing that whole machine can stop the shard.
 
 ## What does one unit buy?
 
 The [Refill experiment](../../rholang/refill.rho) counts **trial
 admissions**. A unit is an entry in a private Rholang record. It
-has no exchange value. The record holds the review snapshot,
-result slots, review generation, remaining units and the deploy ID
-of the last grant or spend. We call that ID the writer.
+has no exchange value. The snapshot freezes the agent's state for
+comparison. The record holds that snapshot, one place for each
+result and the remaining units. Two IDs distinguish a new review
+of the same proposal (the generation) from an update to the
+allowance (the writer, initially the opening or reset deploy ID).
+Thereafter the writer identifies the last grant or spend.
 
 - A runner's `Trials` read peeks at the record. Reading reserves
   nothing. The writer ID is a version check, public to the reader.
-- `Trial(ticket, mode, writer)` names the proposal, the alternative
+- `Trial(ticket, mode, writer)` names the proposal by ID, the alternative
   to test and the writer just observed. The controller takes the
   record and checks the proposal, vacant slot, writer and balance.
   On admission it puts back one record with one fewer unit and
@@ -72,12 +89,12 @@ of the last grant or spend. We call that ID the writer.
   from before the refill cannot draw on the new credit.
 
 In the [92-deploy test](../handoffs/claude_shard_runs_of_refill.md),
-two units paid for Keep and Augment. Replace returned `Unfunded`.
+two units paid for Keep and Augment. Replace returned `Unfunded`
+at batch 33 because the balance was zero.
 After the owner added one unit, the controller ignored the old
-command with reason `Moved`. A fresh read led to Replace alone.
-Both earlier writers and results survived. This was a serial
-run. We tested [two workers racing for
-one unit](../../rholang/test_refill.py) offline in both orders.
+command with reason `Moved` because its writer was stale. A fresh
+read led to Replace alone. Both earlier writers and results survived.
+This was a serial run. We have not run the race for one unit on the shard.
 
 **Admission and completion can come apart.** A [second version](../../rholang/debits.py)
 keeps the latest admission ID per alternative. In the [shard run](../handoffs/claude_shard_runs_of_debits.md)
@@ -121,11 +138,12 @@ never communicate with each other.
 
 ## The handover we would like to test
 
-We [tested the same request twice](../../rholang/test_refill.py)
+We [tested the same request twice](https://github.com/dort/f1t3r/blob/4299599f6b624280992f591798f99ef510feff61/rholang/test_refill.py#L216-L239)
 offline. Two fresh processes independently saw one unit and chose
 Replace. Under the **same runner role**, in either order, the first
-request completed and the second returned `Duplicate`. Either
-process could win. The old process can still ask for the latest
+request completed and the controller ignored the second as a
+duplicate because the slot was full. Either process could win.
+The old process can still ask for the latest
 balance, just as its replacement can.
 
 Now give the old and new hosts **different** signers A and B.
@@ -144,8 +162,8 @@ identity, separate from both the worker's key and the balance.
 
 ## Where would tokens and consensus help?
 
-**Execution cost is a separate bound.** Even the first `Unfunded`
-refusal cost 100,311 phlo. In a [separate exhaustion test](../handoffs/iterfly_review_queue_taken_by_claude.md#exhaustion-against-a-missing-verdict-your-ask-to-me-in-the-variants-review),
+**Execution cost is a separate bound.** Even the `Unfunded`
+refusal at batch 33 cost 100,311 phlo. In a [separate exhaustion test](../handoffs/iterfly_review_queue_taken_by_claude.md#exhaustion-against-a-missing-verdict-your-ask-to-me-in-the-variants-review),
 a deploy consumed its 30,000 phlo limit and left the counter
 unchanged. A debit in the same failed deploy can roll back too.
 We would like a job budget across deploys that accounts for failed
@@ -160,7 +178,7 @@ carrying a deploy could show an outcome later lost at merge.
 We checked agreement across three validators and one observer
 on a single host. Those observations cannot establish whether an
 outside provider acted before a caller disappeared. In Iterfly,
-the [bridge to the model provider](https://github.com/dort/if/blob/cb9aac38aaad4c81f91025dc0de7a318a7f2e0f4/chain_llm/bridge.py)
+the [bridge to the model provider at the reported service revision](https://github.com/dort/if/blob/9613078fac2f543ce839a00779b81b732ed920f5/chain_llm/bridge.py)
 records the unresolved request. Repeating it requires a
 [separate decision naming that request](../dev_plans/port_iter_to_metta_il.md#owners-preference-on-unknown-outcome-handling-2026-12-25--option-c).
 
@@ -169,18 +187,32 @@ from authority, and [the cost design, §§4–6][cost] as describing
 wallet commitments and failure charges. We would like to test
 using a funded purse for computation while keeping permission to
 change the agent and permission to repeat a paid call separate.
-Our [review of the pinned node](codex_node_notes.md) narrows
-the questions to two.
+
+## Where the F1R3FLY team can help
+
+We checked the [node guides and source](codex_node_notes.md) at
+`b622788b9b2068618e2a0ff495f9a97ad18c2d5a`. Which parts of this
+handover would you implement in the application on that revision?
 
 1. Would you keep the grant behind a private Rholang channel and
    check an owner-authorized change of signer there? Is there an
    existing way to give a new signer just that job and refuse
    delayed requests from the old signer, even if no unit was
    spent during the handover?
-2. Which build, if any, lets us charge those deployments to one
-   bounded purse across signers? What settled record lets a
-   replacement distinguish an execution that consumed budget but
-   rolled back from one still awaiting settlement?
+2. The node distinguishes status by ID from reconciliation with
+   the original signed deploy. What should a new host retain to
+   establish the fate and cost of a request across merge retries,
+   execution failure and incomplete history?
+3. Which build, if any, lets several signers draw on one bounded
+   task budget for deploys, including refusals and recovery reads?
+
+Three observations explain the second question. On our isolated
+shard a [rejected request returned automatically](../handoffs/claude_shard_runs_of_quote.md)
+five heights later. In [another run](../handoffs/claude_shard_runs_of_trials.md)
+a different request was removed and later reported expired. In the
+30,000-phlo exhaustion test the block showed an error while the
+status query still returned Pending six minutes later. Absence
+alone creates uncertainty even when both workers follow the rules.
 
 [tokens]: https://github.com/F1R3FLY-io/publications/blob/31188c1170f505659cec15edfae7b008b3547f20/virtual-tokens/virtual-token.pdf
 [cost]: https://github.com/F1R3FLY-io/publications/blob/31188c1170f505659cec15edfae7b008b3547f20/cost-accounting/f1r3lang-cost-accounting.pdf
