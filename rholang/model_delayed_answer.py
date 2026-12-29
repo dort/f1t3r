@@ -17,7 +17,7 @@ class DelayedAnswer(model_saved_answer.SavedAnswer):
         valid = source[start:source.index(") {", start)]
         require(valid.count('signal == ["AnswerModel",') == 2, "expected both response spellings")
         layer = Path(__file__).with_suffix(".rho").read_text()
-        layer = layer.replace("PEER", self.peer).replace("VALID_ANSWER", valid)
+        source, layer, closed = self.disposition(source, layer, valid)
         held = '      ["Reported", input, ask, start, _, _, _] => {'
         route = 'resolveStep!(actor, signal, identity, facts, store, job, height, *out)'
         # Only ModelHistory, ModelTranscript and delivery need the
@@ -26,9 +26,7 @@ class DelayedAnswer(model_saved_answer.SavedAnswer):
         for old, new, count in (
             ("summarize, refusalStep,", "summarize, resolveStep, linkStep, putResolution, resolvedNote, refusalStep,", 1),
             (held, f'''      ["Reported", _, _, _, _, _, ["NoReply"]] => {route}
-      ["ModelClosed", _, _, []] => {route}
-      ["ModelClosed" ...rest] => decline!(facts, store, job, *out)
-''' + held, 1),
+''' + closed + held, 1),
             ("lookupNote!(index, [], *loaded)", "resolvedNote!(index, [], *loaded)", 2),
             ("lookupNote!(index, target, *loaded)", "resolvedNote!(index, target, *loaded)", 1),
             (transcript, transcript.replace("[body, _]", "[body, _ ...resolution]"), 1),
@@ -38,6 +36,12 @@ class DelayedAnswer(model_saved_answer.SavedAnswer):
             source = source.replace(old, new)
         check_replies.check(source)
         return source
+
+    def disposition(self, source, layer, valid):
+        closed = '''      ["ModelClosed", _, _, []] => resolveStep!(actor, signal, identity, facts, store, job, height, *out)
+      ["ModelClosed" ...rest] => decline!(facts, store, job, *out)
+'''
+        return source, layer.replace("PEER", self.peer).replace("VALID_ANSWER", valid), closed
 
     def transition(self, state, actor, signal, deploy, *, run, height, preferred):
         facts, store, job, decisions, index, slots = state
@@ -131,8 +135,8 @@ def project(entry, evidence):
                     case ["Applied", offer, prediction, at, body]:
                         note = ["ModelNote", assignment, base, context, offer, prediction, at]
                         return [step, note, delivery, [body, debit, ["Applied", writer, lost, ["NoReply"]]]]
-                    case ["Superseded", _, _]:
-                        return [*entry[:3], [*entry[3], outcome]]
+                    case ["Superseded", _, _] | ["Superseded", _, _, _]:
+                        return [*entry[:3], [*entry[3], outcome[:3]]]
                 return []
     return entry
 

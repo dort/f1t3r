@@ -58,7 +58,7 @@ class SavedAnswerScenario(UnreportedScenario):
         self.assertEqual([r["status"] for r in rows], [402, 200])
         self.assertEqual(self.handler.served, 2)
         self.assertEqual(claimed[0], again[0])
-        self.assertEqual(claimed[4][3][1:3], [2, 2])
+        self.assertEqual(claimed[4][3][1:3], [2, self.limit])
         for who in (holder, peer):
             self.refused(claimed, who, grant, win + 3)
             with self.assertRaises(ValueError):

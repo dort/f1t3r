@@ -21,6 +21,7 @@ from .test_query_start import fresh
 class DebitScenario(FlatScenario):
     controller = Debits(A, CUTOFF)
     client = flat
+    limit = 2
 
     def ask_flat(self, holder):
         self.controller = type(self.controller)(holder, CUTOFF)
@@ -39,7 +40,7 @@ class DebitScenario(FlatScenario):
         self.assertEqual(won["kind"], "ModelStarted")
         previous = state[4][3]
         spent = previous[1] if previous and previous[0] == cmd[2] else 0
-        self.assertEqual(claimed[4][3][:4], [cmd[2], spent + 1, 2, [cmd[3], writer]])
+        self.assertEqual(claimed[4][3][:4], [cmd[2], spent + 1, self.limit, [cmd[3], writer]])
         self.refused(claimed, holder, cmd, at + 1)
         return session, cmd, claimed, won
 

@@ -37,10 +37,10 @@ def split(latest):
     raise ValueError("inconsistent resolution")
 
 
-def follow(latest):
+def follow(latest, *, limit=2):
     """A historical pointer alone gives no authority to repeat or resolve a claim."""
     report, _ = split(latest)
-    second = model_flat.recover(**report)
+    second = model_flat.recover(**report, limit=limit)
     require(second["status"] == "NoReply" and second["spent"] == 2, "wrong peer report")
     return second["earlier"]
 
@@ -88,12 +88,12 @@ def check_writers(run, uri, inclusions, result):
     return writers
 
 
-def recover(latest, earlier, retiring, cutoff, preferred, records=None, *, uri=None, inclusions=None):
+def recover(latest, earlier, retiring, cutoff, preferred, records=None, *, uri=None, inclusions=None, limit=2):
     require(preferred in ("Either", *model_clients.CLIENTS), "unknown installation preference")
     require(records is None or isinstance(records, list) and len(records) in (1, 2), "wrong exchange count")
     require("records" not in latest and "records" not in earlier, "supply evidence separately")
     report, outcome = split(latest)
-    first, second = model_flat.recover(retiring=retiring, cutoff=cutoff, latest=report,
+    first, second = model_flat.recover(retiring=retiring, cutoff=cutoff, latest=report, limit=limit,
                                        earlier=dict(earlier, records=records[:1] if records else None))
     require(first["priority"] == preferred and second["status"] == "NoReply", "wrong handover or report")
     step, start = second["key"]

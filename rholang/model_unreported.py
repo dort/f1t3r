@@ -21,6 +21,7 @@ class Unreported(model_flat.Flat):
         layer = Path(__file__).with_suffix(".rho").read_text()
         layer = layer.replace("REFUSAL", json.dumps(model_outage.REFUSED))
         layer = layer.replace("RETIRING", self.client).replace("CUTOFF", str(self.cutoff))
+        layer = layer.replace("LIMIT", str(self.controller.limit))
         # Leave the retiring holder's confirmation guard and both live
         # clients alone. Only a runner gets the additional evidence.
         arm = '            match [actor, claim] {'
@@ -39,7 +40,8 @@ class Unreported(model_flat.Flat):
         if actor == "runner" and result[0] == "QueryAttempt":
             index, slots = state[4:]
             match result[3][2], index[3]:
-                case [[_, _, [holder, _, _], _], _, _] as live, [_, 2, 2, _, [1, _, _]] if holder == self.peer:
+                case [[_, _, [holder, _, _], _], _, _] as live, [_, 2, cap, _, [1, _, _]] if (
+                        holder == self.peer and cap == self.controller.limit):
                     entry = model_allowance.lookup(index, slots, [])
                     view = join(self, live, index, entry)
                     return "QueryAttempt", state, ["Quiet"], [deploy, height, view]
@@ -56,8 +58,8 @@ def join(plan, live, index, entry):
                 return live
             key = [step, old_start]
             first = [key, writer, at]
-            if (body == model_outage.REFUSED and debit == [event, 1, 2, key, []] and index[1] == key
-                    and index[3] == [event, 2, 2, [ask, start], [1, first, first]]
+            if (body == model_outage.REFUSED and debit == [event, 1, plan.controller.limit, key, []] and index[1] == key
+                    and index[3] == [event, 2, plan.controller.limit, [ask, start], [1, first, first]]
                     and base == origin and number == ["Next", prior]
                     and context == ["Context", store, ["Question", event, step], past]):
                 return ["Unreported", live, index[0], index[3], entry]

@@ -7,7 +7,7 @@ from .model_debits import Debits
 from .probe import require
 
 
-def history(receipt, run, read, target, records=None):
+def history(receipt, run, read, target, records=None, *, limit=Debits.controller.limit):
     """Check the allowance as of Start, before the current outcome was added."""
     match receipt:
         case {"details": [ref, [height, query, count, previous,
@@ -26,8 +26,8 @@ def history(receipt, run, read, target, records=None):
         _, (fields, base, (_, number, context)), writer, at = record
         status = proof["status"]
     priority, through, (_, _, started), _ = fields
-    require(type(cap) is int and cap == Debits.controller.limit and type(spent) is int
-            and 1 <= spent <= min(cap, proof["position"]) and grant == proof["key"]
+    require(type(limit) is int and limit in (2, 3) and type(cap) is int and cap == limit and type(spent) is int
+            and 1 <= spent <= min(2, proof["position"]) and grant == proof["key"]
             and event == context[2][1], "debit disagrees with the archived claim")
     if spent == 1:
         require(prior == [], "first debit has a prior refusal")
@@ -45,11 +45,11 @@ def history(receipt, run, read, target, records=None):
                 base=base, context=context)
 
 
-def audit(retiring, cutoff, latest, earlier, *, lapse=False):
+def audit(retiring, cutoff, latest, earlier, *, lapse=False, limit=Debits.controller.limit):
     """Bind both debits to one input. Return evidence only, never a wake or a grant."""
     plan = Debits(retiring, cutoff)
-    second = history(**latest)
-    first = history(**earlier)
+    second = history(**latest, limit=limit)
+    first = history(**earlier, limit=limit)
     require(latest["run"] == earlier["run"] and latest["read"] != earlier["read"]
             and earlier["target"] == second["earlier"] and second["earlier"]
             and (first["spent"], second["spent"]) == (1, 2), "unrelated history reads")

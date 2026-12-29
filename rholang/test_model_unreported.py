@@ -41,7 +41,7 @@ class UnreportedScenario(DebitScenario):
         stopped = self.lose_receipt(claimed, holder, report, "refusal", at)
         due = at + model_refusal.DELAY
         view = self.read_flat(stopped, peer, "wake", due)
-        wake = model_flat.recover(**view, limit=2)["command"]
+        wake = model_flat.recover(**view, limit=self.limit)["command"]
         again, receipt = self.apply(stopped, "agent", wake, "next-step", due)
         self.assertEqual(receipt["kind"], "Ask")
         return again, wake, due + 1

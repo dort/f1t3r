@@ -1,0 +1,53 @@
+  // Route a late answer using only the original decision and frozen
+  // assignment. The current store, job and question may have moved on.
+  contract govern(@actor, @signal, @identity, @facts, @store, @job, @height, out) = {
+    match signal {
+      ["AnswerModel", _, _, _, _, String, _, _] => {
+        for (@index <<- archive) {
+          if (index.nth(2).contains(signal.nth(5))) {
+            match index.nth(2).get(signal.nth(5)) {
+              ["Superseded", [_, closed, ["SupersedeModel", n, input, ask, repair, start, _, "owner"]],
+               [], [_, through, [client, winner, _], recipe]] => {
+                if (winner == start and not (height < closed) and (VALID_ANSWER)) {
+                  putResolution!(start, ["Superseded", index.nth(2).get(start).nth(1),
+                                         [identity, height, actor, signal], index.nth(2).get(start).nth(3)],
+                                 "LateAnswer", facts, store, job, [identity, height, actor, signal], *out)
+                } else { decline!(facts, store, job, *out) }
+              }
+              _ => decline!(facts, store, job, *out)
+            }
+          } else { liveStep!(actor, signal, identity, facts, store, job, height, *out) }
+        }
+      }
+      _ => liveStep!(actor, signal, identity, facts, store, job, height, *out)
+    }
+  } |
+
+  // Only the owner can end the hold. A separate agent command can
+  // advance the question number once, with no change to the allowance.
+  contract wakeStep(@actor, @signal, @identity, @facts, @store, @job, @height, out) = {
+    for (@index <<- archive) {
+      match [job, index.nth(3)] {
+        [["Released", input, ask, start, report, decision], [event, 2, LIMIT, grant, _]] => {
+          if (event == input and grant == [ask, start] and index.nth(1) == grant and
+              index.nth(2).contains(start) and index.nth(3).nth(1) < index.nth(3).nth(2)) {
+            match index.nth(2).get(start) {
+              ["Superseded", [owner, at, ["SupersedeModel", ["Number", n], original, step, repair, winner, lost, "owner"]], _, _] => {
+                if (actor == "agent" and signal == ["ResumeModel", input, ask, start, report, decision] and
+                    owner == decision and not (height < at) and facts.nth(1) == ["Turn", ["Rest"]] and
+                    facts.nth(4) == ["Ready"] and
+                    facts.nth(2) == ["At", ["Number", (n + 1)]] and original == input and step == ask and
+                    repair == store.nth(1) and winner == start and lost == report) {
+                  modelStep!("agent", ["Step"], identity,
+                             ["State", ["Turn", ["Think"]], facts.nth(2), facts.nth(3), ["Ready"]],
+                             store, ["Request", input], height, *out)
+                } else { decline!(facts, store, job, *out) }
+              }
+              _ => decline!(facts, store, job, *out)
+            }
+          } else { decline!(facts, store, job, *out) }
+        }
+        _ => decline!(facts, store, job, *out)
+      }
+    }
+  } |

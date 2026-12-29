@@ -5,7 +5,7 @@
     match [record, index.nth(3)] {
       [[[_, _, [_, start, started], _], base,
         ["AwaitAnswer", ["Number", n], ["Context", store, ["Question", input, ask], past]]],
-       [event, 2, 2, grant, [1, first, last]]] => {
+       [event, 2, LIMIT, grant, [1, first, last]]] => {
         if (event == input and grant == [ask, start] and first == last) {
           new found in {
             lookupNote!(index, [], *found) |
@@ -13,7 +13,7 @@
               match entry {
                 [_, [step, ["ModelReport", [[_, _, [holder, oldStart, _], _], origin,
                      ["AwaitAnswer", ["Number", prior], context]], writer, at],
-                     [], [REFUSAL, [oldEvent, 1, 2, key, []]]]] => {
+                     [], [REFUSAL, [oldEvent, 1, LIMIT, key, []]]]] => {
                   // Keep the ordinary read for two wins by the same client
                   // or a change of client before the planned retirement.
                   if (holder != "RETIRING" or started < CUTOFF) { out!(record) }
