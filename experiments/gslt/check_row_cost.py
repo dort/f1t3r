@@ -99,11 +99,27 @@ def compare(strategy, intervals, forecast):
                 actual_phlo=sum(r[3] for r in coverage))
 
 
+def seal_receipt(reply, ticket, writer, symbols, ref):
+    """Extract the seal independently of the plan that reports it."""
+    match reply["details"]:
+        case [target, ["Teach", key, closer], [source, ["Witness", row, *_]] as entry]:
+            require(key == row and ordered_rows.valid_entry(key, entry) and source in symbols,
+                    "unbound witness in seal")
+            decision = ("Teach", key, symbols[source])
+        case [target, ["Covered", closer], []]:
+            decision = ("Covered",)
+        case _:
+            raise ValueError("unreadable seal")
+    require(target == ticket and closer == writer, "unbound seal receipt")
+    return ("Verified", ref, "Sealed", *decision, symbols[writer])
+
+
 def journal(rows, symbols, ref):
     """Collect book facts from one plan and receipt facts from its journal."""
     _, read, plan, _ = rows[-1]
     require(plan["kind"] == "RowPlan" and plan["details"][0] == read, "wrong book read")
-    ticket, _, _, book, _ = plan["details"][2]
+    ticket, _, _, book, seal = plan["details"][2]
+    require(2 <= len(rows) <= 32, "interval needs two spans of 1 to 16 submissions")
     require(len(symbols) == len(rows), "reused submission ID")
     if rows[0][2]["kind"] == "Begun":
         # MM2 proves that each check has a matching entry. Starting at
@@ -111,6 +127,9 @@ def journal(rows, symbols, ref):
         require(ticket == rows[0][1] and len(book) == sum(r[2]["kind"] == "Checked" for r in rows),
                 "wrong ticket or row count")
     facts = [("At", "a")]
+    if seal:
+        require(seal[-1] in symbols, "seal outside journal")
+        facts.append(("Read", ref, symbols[read], *seal[:-1], symbols[seal[-1]]))
     for key, (writer, verdict) in book.items():
         require(ordered_rows.valid_entry(key, [writer, verdict]), "unreadable row result")
         facts.append(("Agreed" if verdict == ["Agreed"] else "Differs", key))
@@ -128,6 +147,8 @@ def journal(rows, symbols, ref):
                     "unbound checked receipt")
             label = "Agreed" if entry[1] == ["Agreed"] else "Differs"
             receipts.append(("Verified", ref, "Checked", row, label, symbols[writer]))
+        elif reply["kind"] == "Sealed":
+            receipts.append(seal_receipt(reply, ticket, writer, symbols, ref))
         else:
             receipts.append(("Verified", ref, *item))
         if reply["kind"] == "RowPlan" and not reply["details"][2][-1]:
@@ -142,36 +163,36 @@ def cases(intervals, *, cut=None):
         symbols = {writer: f"w{i}" for i, (_, writer, _, _) in enumerate(rows)}
         _, _, plan, _ = rows[-1]
         read, _, (ticket, _, _, book, seal), _ = plan["details"]
-        ref, closing, recovery = f"t{number}", symbols[seal[-1]], symbols[read]
+        require(seal, "recovery needs a sealed plan")
+        ref = symbols.get(ticket, f"t{number}")
+        facts, posted, receipts = journal(rows, symbols, ref)
         if cut is None:
-            require(len(rows) <= 16, "interval exceeds the four MM2 passes")
             boundary = ("End", ref, str(len(rows)))
         else:
             require(0 < cut <= 16 and 0 < len(rows) - cut <= 16, "span exceeds the four MM2 passes")
             _, writer, start, _ = rows[cut]
             require(rows[0][1] == ticket and start["kind"] == "RowPlan" and
                     start["details"][2][0] == ticket and not start["details"][2][-1], "wrong cut")
-            ref = symbols[ticket]
             boundary = ("PriceFrom", ref, str(len(rows)), str(cut), symbols[writer])
-        facts, posted, receipts = journal(rows, symbols, ref)
         facts.insert(0, boundary)
+        closing, recovery = symbols[seal[-1]], symbols[read]
         key = seal[1] if seal[0] == "Teach" else "Covered"
         witness = symbols[book[key][0]] if key != "Covered" else "None"
-        evidence = ("Read", ref, recovery, *seal[:-1], closing)
         complete = facts + posted + receipts
-        yield complete + [evidence], ("Recovered", ref, key, witness, closing, recovery)
-        yield complete + [("Read", ref, "w0", *seal[:-1], closing)], None
-        yield complete + [(*evidence[:-1], "different")], None
+        yield complete, ("Recovered", ref, key, witness, closing, recovery)
+        unread = [f for f in complete if f[0] != "Read"]
+        yield unread + [("Read", ref, "w0", *seal[:-1], closing)], None
+        yield unread + [("Read", ref, recovery, *seal[:-1], "different")], None
         if cut is not None:
             # Moving both the writer and the position to the final read
             # preserves every submission and receipt. That read is sealed.
-            yield [(*boundary[:-1], recovery), *complete[1:], evidence], None
-            yield [(*boundary[:3], str(len(rows) - 1), recovery), *complete[1:], evidence], None
+            yield [(*boundary[:-1], recovery), *complete[1:]], None
+            yield [(*boundary[:3], str(len(rows) - 1), recovery), *complete[1:]], None
             opened = ("OpenPlan", ref, boundary[-1])
-            yield [fact for fact in complete if fact != opened] + [evidence], None
+            yield [fact for fact in complete if fact != opened], None
         for i, receipt in enumerate(receipts):
-            yield facts + [evidence] + posted[:i] + posted[i + 1:] + receipts, None
-            missing = facts + [evidence] + posted + receipts[:i] + receipts[i + 1:]
+            yield facts + posted[:i] + posted[i + 1:] + receipts, None
+            missing = facts + posted + receipts[:i] + receipts[i + 1:]
             yield missing, None
             yield missing + [("Verified", "other", *receipt[2:])], None
             yield missing + [(*receipt[:-1], "different")], None
@@ -182,7 +203,7 @@ def cases(intervals, *, cut=None):
                 yield missing + [("Verified", ref, "Checked", row, opposite, writer)], None
                 # All submissions and replies still match. Change only
                 # the writer evidence in the book, leaving its verdict.
-                without = [f for f in complete if f != ("Result", row, writer)] + [evidence]
+                without = [f for f in complete if f != ("Result", row, writer)]
                 yield without, None
                 yield without + [("Result", row, "different")], None
 
