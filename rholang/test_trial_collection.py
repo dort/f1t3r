@@ -15,6 +15,8 @@ from .test_activation_race import FINAL, RUN, URI, Fixture
 class TrialFixture:
     """Supply synthetic receipts for the adapter, varying delivery order inside each batch."""
 
+    keys = evidence.KEYS
+
     def __init__(self, order=(0, 1, 2), reverse=False, *, orders=None):
         self.order = order
         self.reverse = reverse
@@ -82,7 +84,7 @@ class TrialFixture:
             else:
                 receipt = self.reply(request, deploy)
                 view = dict(state=FINAL, block=f'{start+index+1:064x}', deploy=deploy,
-                            term_sha256=digest(request['term']), signer=evidence.KEYS[role], receipts=[receipt])
+                            term_sha256=digest(request['term']), signer=self.keys[role], receipts=[receipt])
             replies[index] = dict(queue=queue, deploy=deploy,
                                   views={node: deepcopy(view) for node in race.READERS})
             for stage in ('prepared', 'accepted'):
@@ -92,7 +94,7 @@ class TrialFixture:
         return replies
 
     def run(self, scenario='Trials'):
-        return race.exercise(RUN, evidence.KEYS, scenario, self.submit)
+        return race.exercise(RUN, self.keys, scenario, self.submit)
 
     def save(self, path, trace, **outcome):
         outcome['lifecycle'] = {row['raw']['deploy']: {} for row in self.trace}

@@ -144,7 +144,8 @@ def next_draft(view, parent, goal):
 
 def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
     """Send each batch together. submit returns results in request order, regardless of who won."""
-    require(scenario in SCENARIOS, "unknown control or race")
+    # HandoverLast needs two extra signers. Keep it off the four-role host's menu.
+    require(scenario in SCENARIOS or scenario == "HandoverLast", "unknown control or race")
     collecting = scenario in TRIAL_SCENARIOS
     checked = scenario == "TrialCheck"
     drafting = scenario in DRAFT_SCENARIOS
@@ -168,6 +169,9 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
         if scenario in BOUNDS_SCENARIOS and replay_installation_hash is not None:
             from . import row_bounds
             installation = row_bounds.replay_installation(installation, replay_installation_hash)
+    elif scenario == "HandoverLast":
+        from . import handover, handover_race
+        installation = handover.installation(run, keys)
     elif scenario == "PendingCall":
         from . import flat_adapter, pending_race
         installation, seed, continuation = pending_race.fixture(run, keys)
@@ -287,6 +291,10 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
     installed, _ = expect("owner", None, "Installed")
     uri = installed["uri"]
     require(URI.fullmatch(uri), "invalid installation URI")
+    if scenario == "HandoverLast":
+        check_receipt(installed, dict(run=run, kind="Installed", version=1, uri=uri))
+        result = handover_race.exercise(run, batch)
+        return dict(run=run, scenario=scenario, observations=len(seen), **result)
     if scenario in ROW_SCENARIOS:
         check_receipt(installed, dict(run=run, kind="Installed", version=1, uri=uri))
         if strategy is not None:

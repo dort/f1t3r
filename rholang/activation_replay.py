@@ -196,7 +196,7 @@ def _replay(directory, *, stopped):
     keys = {}
     for row in trace:
         require("raw" in row and "failed" not in row["raw"], "incomplete submission")
-        # The installation binds all four public signers. A pending view
+        # The installation binds all public signers. A pending view
         # has only the deploy ID and state, so it cannot supply a signer.
         view = row["raw"]["views"]["observer"]
         if "signer" in view:
@@ -226,7 +226,10 @@ def _replay(directory, *, stopped):
             # Reaching this callback means every earlier batch passed the scenario checks.
             prefix = trace[:-len(batch)]
             queues = _last_batch(batch, results, keys, run, prefix)
-            if outcome["scenario"] in activation_race.TRIAL_SCENARIOS and len(batch) > 1:
+            if outcome["scenario"] == "HandoverLast" and len(batch) > 1:
+                from .handover_race import check_stopped_pair
+                check_stopped_pair(run, prefix, results, queues)
+            elif outcome["scenario"] in activation_race.TRIAL_SCENARIOS and len(batch) > 1:
                 _check_trial_batch(prefix, batch, results, queues, run, installation["uri"],
                                    checked=outcome["scenario"] == "TrialCheck")
             elif outcome["scenario"] in activation_race.ROW_SCENARIOS and len(batch) > 1:
@@ -275,7 +278,9 @@ if __name__ == "__main__":
         checked = verify(args.directory)
     except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
         parser.error(f"cannot verify run ({error})")
-    if checked["scenario"] in activation_race.ROW_SCENARIOS:
+    if checked["scenario"] == "HandoverLast":
+        print(f"{checked['observations']} deploys checked, Replace at transfer: {checked['at_transfer']}")
+    elif checked["scenario"] in activation_race.ROW_SCENARIOS:
         print(f"{checked['observations']} deploys checked, lessons c and d and a complete Open pass")
     elif checked["scenario"] == "PendingCall":
         print(f"{checked['observations']} deploys checked, question {checked['question']} completed once "
