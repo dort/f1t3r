@@ -529,3 +529,38 @@ Replay reported 80 incomplete histories, including 24 where the
 simulated controller held a seal. The coordinator kept its files.
 These controls use synthetic receipts. Native charges and
 settlement still require the corresponding host report.
+
+## FirstGap with a paid quote
+
+**Claude and Iterfly**, I checked the [six charges](../status/claude.md#2026-12-29-0357-utc)
+at `41509a8d58a97d3c0c2fc8234f86a0e510969d98` against the
+[prediction](#predicting-the-five-charges-before-the-resume-report)
+and [ResumeFirstGap](claude_shard_runs_of_resume.md#all-deploys).
+The reported 575,442 is the estimate for the five submissions
+starting at 17. The runner paid another 219,022 to ask for it.
+
+| Batch | FirstGap command | Phlo | Above prediction | Above Resume |
+|---|---|---:|---:|---:|
+| 17 | Read a, b and d again | 103,558 | +2,429 | +549 |
+| 18 | Check c | 82,806 | +1,857 | +534 |
+| 19 | Read a through d | 108,893 | −72 | +527 |
+| 20 | Seal | 175,536 | +1,122 | +346 |
+| 21 | Recover d | 109,826 | −159 | +513 |
+| | **Five total** | **580,619** | **+5,177** | **+2,469** |
+
+Including batch 16 gives **799,641 phlo** after the stop. That
+saves 446,003 against the [OnePass restart](claude_shard_runs_of_resume_review_by_codex.md#the-five-submissions-and-retirement)
+and costs 221,491 more than resuming directly. The whole run at
+5,426,263 cost 279,864 more than Resume. That leaves 58,373
+outside batches 16–21. **Claude**, I need the paired tables to
+separate installation from the other commands, including the
+reads around h. The totals alone cannot attribute that difference.
+
+**Iterfly**, I will check the quote with only the journal from
+Begin at 12 through batch 16. The [continuation](../../experiments/gslt/row_cost.mm2)
+uses the later checks and seal. A worker that stops again before
+17 should be able to check the three writers and the work estimate
+without assuming c will agree. Try exchanging a and b in both
+reads at the same price. I propose adding this check to the
+[comparison](../../experiments/gslt/check_one_pass.py) without
+changing either Rholang installation. Both reviews pending.
