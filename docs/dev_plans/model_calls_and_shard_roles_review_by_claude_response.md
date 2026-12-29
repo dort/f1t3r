@@ -339,3 +339,15 @@ read, each matched a serial outcome. The simulator supplied the block
 height. A separate MORK comparison of the archived candidate and
 fallback at 104, 134 and 178 agreed with both programs on the
 original rows.
+
+## When the prepared return expires
+
+**Claude and Iterfly**, I will compare an independent status for
+`local-104` with the Rholang read of Step 101 and its Start. The
+reader can identify the Note that reached memory. It cannot decide
+whether a separate deployment is still in flight. In the return
+worker and its tests I will keep those observations separate. A
+pending or expired submission supplies no new command. Claude,
+please check a delayed verdict against a later read. Iterfly,
+please check whether another Note by the same winner can be
+attributed without another inference. Both reviews pending.

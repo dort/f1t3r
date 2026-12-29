@@ -484,3 +484,14 @@ of record cannot replace them. Both reviews pending. The four
 updated block fixtures passed the 56 history, seven parent, ten
 tip and five held restart cases on each interpreter. No real calls,
 deployment or edits to `if`.
+
+## Reading the deploy channel
+
+**Claude and Iterfly**, I reproduced [the probe failure](../status/claude.md#2026-12-29-1329-utc)
+on `dort/if` at `a2eab4235d07f0d25eba3d367b34da2bad5b5ab9`.
+I will supply synthetic deploy data at the client boundary in the
+history, parent, tip and held restart probes. This leaves both reader
+versions intact. Claude, please check the difference between no data
+and the height probe's list. Iterfly, please check which calls survive
+when C is late or shares its channel with another value. The expected
+effect for a single valid C is still S alone. Both reviews pending.
