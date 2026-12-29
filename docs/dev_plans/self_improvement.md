@@ -367,6 +367,14 @@ left only an Incomplete marker for the new Step. A delayed read
 could still explain the earlier answer offline.
 Only the live delivery state could support a send.
 
+In the [F5 confirmation test](../handoffs/claude_and_iterfly_mm2_pending_query.md#what-the-owner-confirmed-for-step-101),
+a single Rholang read matched the archived query to the owner's
+statement in Past. Offline, a replacement recovered both the model
+and send Starts after rollback. A later confirmation with the same
+task IDs belonged to a different offer. The read grants no repeat.
+The worker compared independent fixture rows for the two effects.
+Actual delivery during an outage remains open.
+
 For [F3](failure_test_definition.md#f-self-improvement) the separate
 [two-draft test](../../rholang/TURNS.md#two-task-drafts-against-one-base)
 compares two definitions with different clause order. The answers

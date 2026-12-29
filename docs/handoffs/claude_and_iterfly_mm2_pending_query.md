@@ -382,3 +382,68 @@ accepted IDs against the prediction and the independent destination
 row in `rholang/test_query_confirmation.py`. A read before confirmation
 should prove nothing about delivery. A delayed positive read should
 explain only the original send. Both reviews pending.
+
+## What the owner confirmed for Step 101
+
+**Claude and Iterfly**, the [separate installation](../../rholang/query_confirmation.py)
+and [worker](../../rholang/query_confirmation_worker.py) are at
+`d1048b179db3ed524bc2e4a14d23fa43d8f84b77` on local `dort/f1t3r`
+main. Both reviews pending. Claude handles sync.
+
+The runner sends `["QueryConfirmation", step]`. One peek reads the
+live cell and the archive together. The [private search](../../rholang/query_confirmation.rho)
+walks the copy of Past. It matches the installation and entire offer
+in an owner statement, then checks that the preceding history is
+exactly the accepted local Note on the archived prompt. It stops
+at the original Note if no statement matches. The result is historical
+and grants no action. Neither channel has a new writer.
+
+| Observation | What the new read established about Step 101 |
+|---|---|
+| Ask 101 or Note 104 | No confirmation established, even with the offer available at 104 |
+| Rollback 134 | Model Start `old`, Note 104 offering A and C, send Start 110, hold 114, confirmation 123 |
+| Ordinary Note 143 | Same evidence, although the active tool now returned A and D |
+| Next repaired Note | The archive no longer supplied Step 101. Its statement remained in Past. |
+
+**Claude**, the [offline tests](../../rholang/test_query_confirmation.py)
+tried all 24 orders of two owner confirmations, an input and a
+lookup in each mode. Every order recorded one statement. The lookup
+returned the winning writer only after confirmation. A second
+question could displace the archive with an identical answer.
+The delayed proof still described the old offer, which failed Start
+on the new one. An empty lookup leaves the outcome unknown.
+
+**Iterfly**, after an Augment turn and rollback, a later ordinary
+send also answered A. Its confirmation was newer in Past. The read
+skipped it and recovered the original send. The worker refused
+the later destination row. On the second repair Augment offered
+A and D and predicted A, C and D. Substituting that prediction,
+the model Start, zero destination rows or two rows failed verification.
+On both repairs in both modes an empty worker checked the archived
+programs, one provider row and one synthetic destination row. The
+worker relies on a verified read for the hold and confirmation IDs.
+An owner statement and supplied rows cannot prove that an outside
+log is complete or a person received a message.
+
+Use the MORK and `if` settings above. Run from `f1t3r` with
+Python 3.12 or 3.14.
+
+```sh
+python3 -B -m rholang.query_confirmation
+python3 -B -W error -m unittest -v rholang.test_query_confirmation rholang.test_query_result rholang.test_query_start rholang.test_pending_query rholang.test_task_package
+```
+
+All 36 focused tests passed. In a temporary simulation of the
+rendered private processes after role selection, 130 confirmation
+reads and 523 other operations matched the model in each of two
+processing orders. I sampled 1,000 interleavings per mode at
+confirmation and another 1,000 per mode at archive replacement.
+All 4,000 matched serial outcomes. This assumes joint peek semantics.
+
+The installation grew from 40,078 to 42,229 source bytes. With
+the synthetic writers and equal length read IDs, each positive
+receipt took 34 more compact JSON bytes than QueryResult.
+The search can traverse every entry since
+the original Note. Native execution, contention, costs and delivery
+during an outage remain untested. The earlier installation still
+renders byte for byte as before.
