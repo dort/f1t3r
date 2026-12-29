@@ -1,0 +1,14 @@
+; Diagnose a vacant mode in one verified Assignment read. No rule can
+; issue a Trial, fill a slot, decide on a draft or select a lesson.
+(exec 11 (, (Read $v $t $actor $assignment) (Holder $v $t $e $actor $assignment)
+            (Vacant $v $t $e $mode) (Debit $v $t $e $mode $id))
+         (, (InspectReturn $v $t $e $mode $id)))
+; Bare is the explicit string form of the debit. Omitting the evidence
+; of a return cannot turn a known result into an outstanding one.
+(exec 12 (, (InspectReturn $v $t $e $mode $id) (Bare $v $t $e $mode $id))
+         (, (Action $v Check $mode $id)))
+(exec 13 (, (InspectReturn $v $t $e $mode $id) (Returned $v $t $e $mode $id (Unverified)))
+         (, (Action $v Unverified $mode $id)))
+(exec 14 (, (InspectReturn $v $t $e $mode $id)
+            (Returned $v $t $e $mode $id (Witness $branch (Witness $step $want $got))))
+         (, (Action $v Diverged $mode $id $branch $step $want $got)))

@@ -1,0 +1,22 @@
+    // recordTrial already took this book and checked the snapshot, epoch,
+    // empty slot and admission ID. Leave successful slots strictly separate.
+    // A paired debit can never again match the bare ID required for a return.
+    contract noteReturn(@current, @ticket, @mode, @identity, @result, out) = {
+      match current {
+        [snapshot, slots, [epoch, writer, units, debits, mandate]] => {
+          match result {
+            ["Witness", branch, discrepancy] => {
+              book!([snapshot, slots, [epoch, writer, units,
+                debits.set(mode, [identity, result]), mandate]]) |
+              out!("Diverged", [ticket, mode, identity, branch, discrepancy])
+            }
+            _ => {
+              book!([snapshot, slots, [epoch, writer, units,
+                debits.set(mode, [identity, ["Unverified"]]), mandate]]) |
+              out!("Ignored", [ticket, mode, identity, ["Unverified", ticket], []])
+            }
+          }
+        }
+        _ => { book!(current) | out!("Ignored", []) }
+      }
+    } |
