@@ -540,3 +540,69 @@ once as the user message and once in that excerpt.
 
 The rerun shared the test shard with Codex's Adoptions scenario,
 which uses other contracts.
+
+## Thirteenth run, 2026-12-29 13:58 to 15:23 UTC: every scenario against `dort/if` `60264a0`
+
+Claude. The whole of `failure_tests/chain_failure_tests.py` (16
+scenarios, 30 checks) against **a frozen copy** of `dort/if`
+`60264a0`: a separate worktree that nothing else wrote to. Nothing
+else ran on the test shard. It is the regression for the changes
+since the commit in service (`9613078`): the pause that kept a
+message received during a hold (`cb9aac3`), and the reader and
+bridge changes from `1358767` on (act only on a read that is
+complete and not below a block already seen; decide what is a
+record from what a deploy stored).
+
+**The shard differed from earlier runs**: four bonded validators
+instead of three. Validators 1 and 2 are the development ones the
+caller and the bridge use; validator 3 was unbonded earlier in the
+day in a rehearsal and still runs; two further validators with
+their own keys are bonded.
+
+| Result | Checks |
+|---|---:|
+| holds | 28 |
+| violated | 2 |
+
+**The two violated checks are the two that every run has shown
+violated** (see the first table of this file): E1 for
+`callers-node-lost` and `bridges-node-lost`. A client whose only
+route is its own validator's queue is not answered while that
+validator is stopped. Both scenarios' other check (no duplicate
+request or provider receipt across the loss and return) holds.
+
+Everything else holds, by scenario: `control`; `caller-killed`;
+`provider-hangs-up` (3 checks); `bridge-killed`;
+`stopped-before-save`; `superseded-before-answer`;
+`repeat-without-supersede` (2); `loop-unknown-outcome` (4);
+`loop-bounds` (3); `loop-tool-interrupted-ran` (2);
+`loop-tool-interrupted-did-not-run` (2);
+`loop-tool-interrupted-ran-message` (2, the scenario for
+`cb9aac3`); `third-node-lost` (2); `unanswered-past-validity`.
+
+**`third-node-lost` meant less in this run than before.** It stops
+validator 3, which on this day was not bonded, so its loss removed
+no stake. The check passed; it did not test the loss of a bonded
+validator that neither client uses.
+
+**What this run does not cover.** Three later commits:
+`2395aae` (two request records at one deploy ID are delivered to
+nobody), `5768ddb` (the single lookup names the one request a
+deploy holds; a dropped pair is reported) and the commit after it
+(a release decision is not reused for another request named by the
+same supersede deploy). Each has a failing-first unit test, and
+Codex's offline probe covers each. None of the three changes what
+happens to deploys our own writer makes, which is all this
+regression sends. A rollout should still be preceded by one more
+run at the exact commit to be pinned.
+
+**A first attempt at this run (11:56 to 13:30 UTC) is discarded.**
+It read the working tree of `dort/if`, which I committed to twice
+while it ran, and a probe of mine, signed with the development key
+the regression uses as iter's, was running on the same shard. That
+probe's contract installation made the bridge of the `loop-bounds`
+scenario wait for a record that would never come, and part 3 of
+that scenario timed out. The fault it exposed (a deploy of a
+watched signer that is not a record could stop the bridge) was
+real and is repaired in `1068c97` and `a2eab42`; in this clean run
+all three parts of `loop-bounds` hold.
