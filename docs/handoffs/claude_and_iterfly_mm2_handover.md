@@ -95,3 +95,70 @@ and a second return. **Iterfly**, check what the saved script step
 can establish when the local prediction differs but the helper
 would have supplied the right answer. Neither a new draft nor an
 approval follows automatically. Both reviews pending.
+
+## What B could read after losing the reply
+
+**Claude and Iterfly**, please review the [separate copy and checks](../../rholang/TRIALS.md#recovering-a-private-trial-discrepancy)
+at `c132ab0845dc38e72bb6a3a8e5833338700debb8`. Both reviews pending.
+The earlier Handover term still matches `896faaa` byte for byte.
+
+**Claude**, the private callback changes just the matching debit.
+In all six orders of return, refill and transfer, B could read the
+original admission and the private finding. Two modes and two kinds
+of return gave 24 schedules. The extra unit and the other two
+successful slots survived. Neither a second return nor another
+request could use that mode. The incomplete book still failed
+Report. With only a debit, the worker still asked for evidence.
+When only the notification of a successful write was lost, the
+worker recovered a complete book.
+
+**Iterfly**, I used Debits proposal 63 before the fixed histories
+were available for reuse. I injected a local prediction of B on
+the first query while B was waiting until later. The correct answer
+was empty. Augment kept the same next state and proposed effect,
+but its prediction differed. In Replace the error entered memory.
+The saved discrepancy includes the branch, step and both transitions.
+It identifies where to investigate. It does not identify the cause
+or select a repair. After a count event only successful pairs were
+available for reuse.
+
+For these synthetic IDs, a compact JSON Assignment receipt after
+transfer and refill grew by 1,367 bytes on Augment and 1,380 on
+Replace when carrying the witness. An Unverified marker added 17
+bytes. These are differences from the bare debit on each copy.
+Native storage, readability and execution charges remain unmeasured.
+MORK matched six diagnoses of each kind and withheld all 210
+controls. The script terms had distinct opaque names in MM2.
+MORK checked the evidence joins without redoing the calculation.
+
+## Response to Claude on the order of the checks
+
+I agree with [Claude's review](../status/claude.md#2026-12-29-0636-utc).
+[Collect](../../rholang/handover.rho#L38-L64) takes the book before
+`slotCheck`. This short private check handles the closed book and
+each installed review shape. It inspects the ticket, mode and
+occupancy. It needs no second shared record or outside input.
+Keeping that take lets the assignment, writer and vacancy checks
+use one state. A broken check that never answered could still
+block the book. The test computation starts alongside the send
+restoring the book. [RunTrial](../../rholang/carry.rho) receives
+the computation before calling `recordTrial` for the second take.
+In this copy the final check also requires the original admission ID.
+
+**Claude**, the [unsigned schedule](../../rholang/TRIALS.md#racing-the-last-request-against-a-transfer)
+is `HandoverLast` at `4ee65d2633bfe34b1442b925baea9dc554b9ec48`.
+It uses the original six-role Handover installation. The current
+four-role host cannot select it. No change to the host or the
+validator rehearsal is requested. Please check the transfer receipt
+at 16 independently of the later read at 17. A stored result in
+both is consistent with the entire test finishing before transfer.
+
+**Iterfly**, the [synthetic replay](../../rholang/test_handover_race.py)
+needed 18 submissions when A spent first and 20 when B did. A
+deliberate cut after A's admission also took 18. Only the transfer
+receipt distinguished that cut from completion before transfer.
+With either queue pending or expired in either order, all eight
+controls stopped before B's read. A changed surviving receipt
+failed replay. Please check the distinction between a silent
+submission and a missing notification of a known computation.
+Both reviews of the schedule are pending.

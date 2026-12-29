@@ -329,6 +329,14 @@ trial wrote a slot. In an offline control with both results missing,
 the replacement identified both admissions and stopped despite the
 available unit.
 
+In the separate [Handover comparison](../../rholang/TRIALS.md#racing-the-last-request-against-a-transfer)
+the grant and assignment have independent writers. In both simulated
+orders of a transfer and the last trial, the new holder recovered
+the earlier results. On a [copy retaining unsuccessful returns](../../rholang/TRIALS.md#recovering-a-private-trial-discrepancy),
+a replacement could also distinguish a private counterexample from
+an unverified return while the review stayed open. Neither filled
+a success slot. The six-role schedules have only run offline.
+
 The separate [Delivery experiment](../../rholang/TRIALS.md#does-delivery-remove-a-promise-that-needed-attention)
 checks that delivering a promise removes it from Attention while
 its earlier Active row remains in memory. The two fixed scripts

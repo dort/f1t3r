@@ -636,6 +636,67 @@ This renders Rholang and exercises a Python model and MM2 offline.
 The existing four-role shard host cannot run this six-role copy.
 There is no new signer, submission journal or recovery service.
 
+### Racing the last request against a transfer
+
+[HandoverLast](handover_race.py) uses the original Handover term
+and a passing Open program on empty memory. The [unsigned adapter](activation_race.py)
+expects six distinct public identities and a batch callback. The
+four-role host's menu is unchanged. Reproduce the schedule and
+[replay](activation_replay.py) with synthetic observations.
+
+```sh
+python3 -B -m unittest -v rholang.test_handover_race
+```
+
+| Batch | Expected evidence |
+|---|---|
+| 1–7 | Install, propose, assign A, fund and store Keep and Augment, fund one more trial. |
+| 8–10 | A reads the last grant. The owner moves the job to B and back to A. The balance writer stays the same. |
+| 11–15 | A's old request fails. B, runner and helper cannot use A's new assignment. A reads the same grant with its new assignment ID. |
+| 16 | Queue 1 requests Replace as A. Queue 2 transfers the job to B as owner. Require both verdicts. |
+| 17 | B reads the book. If A completed, require A's original result. If A was refused, require one available unit and no Replace admission. |
+| 18–19 | Only in the latter case, B completes Replace and reads all three slots. |
+
+The transfer receipt itself distinguishes an unspent grant, an
+admission without a result and a stored result. The last two can
+lead to the **same** read at 17. The model can pause a private
+calculation explicitly. Whether a separate deploy can observe that
+interval on the unmodified installation is open.
+
+### Recovering a private trial discrepancy
+
+On a separate [TrialOutcomes copy](trial_outcomes.rho) the original
+return check still requires the same snapshot, epoch, vacant mode
+and admission ID. A private return that fails to fill a slot now
+pairs its evidence with that mode's ID. Only a bare ID can match a
+later callback. Any entry blocks a second admission for the mode.
+
+| Debit entry with a vacant slot | What a replacement can recover |
+|---|---|
+| ID alone | Admission only. The worker still returns `Check` when no returns have been recorded for the missing slots. |
+| `[ID, ["Unverified"]]` | The copy returned without a verified result. There is no lesson here. |
+| `[ID, ["Witness", branch, discrepancy]]` | The failing script step and the expected and actual transitions. |
+
+The [reader](trial_outcomes.py) reports `Outcomes` when any of the
+missing results has a recorded return. It lists every outstanding
+admission in mode order, with `[]` where no return survives. It
+checks the evidence against the proposal and the original worker's
+account of the slots. It relies on a verified controller read for
+the contents. No diagnostic authorizes a retry or satisfies Report.
+The record lasts only for the open review. Hear can still archive
+only the successful script pairs.
+
+```sh
+python3 -B -m rholang.trial_outcomes > "$(mktemp -d)/outcomes.rho"
+MORK_BIN="$MORK_BIN" python3 -B -m unittest -v rholang.test_trial_outcomes experiments.gslt.test_trial_outcomes
+```
+
+The [fault test](test_trial_outcomes.py) changes the prediction on
+the first Waiting query of the first Attention review. The [MM2
+rules](../experiments/gslt/trial_outcomes.mm2) check one vacant mode
+per observation. The [review notes](../docs/handoffs/claude_and_iterfly_mm2_handover.md#what-b-could-read-after-losing-the-reply)
+separate the simulated fault from a missing reply after success.
+
 ## Does delivery remove a promise that needed attention?
 
 Both earlier scripts start with B waiting until later. Neither ever
