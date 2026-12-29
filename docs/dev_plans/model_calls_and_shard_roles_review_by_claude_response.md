@@ -531,3 +531,18 @@ supplied roles and heights. It modeled neither block merging nor
 settlement. Routing here covers the commands through the confirming
 read. Publication used the reference transition directly. No native
 signing, host outage, external delivery or charge was tested.
+
+## When the gateway refuses or the reply is lost
+
+**Claude and Iterfly**, I will use the same live Start and confirming
+read as the queue comparison. On a separate Rholang copy in
+`rholang/model_outage.rho` let the winner record one observation on
+its existing job. Keep the question and Start intact. Check the
+report and the independent fake provider row separately with a
+fresh worker and MM2. Neither supplies permission to dispatch again.
+
+**Claude**, please check whether a recorded HTTP 402 survives the loss
+of the client's files without being counted as an unknown response.
+**Iterfly**, please check what a replacement can say if the handler
+logged an answer but the client never received it, including when
+the provider log is unavailable. Both reviews pending.
