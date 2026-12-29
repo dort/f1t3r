@@ -1,0 +1,30 @@
+  // The fixture owner can still use either exact SupersedeModel command.
+  // CloseRetired instead records what was present when this cell was taken.
+  contract govern(@actor, @signal, @identity, @facts, @store, @job, @height, out) = {
+    match [signal, facts.nth(4)] {
+      [["CloseRetired", _, _, _, _, _, _], ["Model", n]] => {
+        new target in {
+          match job {
+            ["ModelReport", original, [writer, lost, ["NoReply"]]] =>
+              target!(original, [writer, lost, ["NoReply"]], lost)
+            _ => target!(job, [], CUTOFF)
+          } |
+          for (@pending, @report, @since <- target) {
+            match pending {
+              ["ModelJob", ["Question", input, ask], _, _, ["RETIRING", start, at]] => {
+                if (actor == "owner" and at < CUTOFF and not (height < CUTOFF) and
+                    not (height < since) and
+                    signal == ["CloseRetired", n, input, ask, store.nth(1), start, "RETIRING"]) {
+                  out!("Superseded", facts, store,
+                       ["RetiredClosed", pending, [identity, height, signal, report], []],
+                       ["Quiet"], [identity, height, signal, report])
+                } else { decline!(facts, store, job, *out) }
+              }
+              _ => decline!(facts, store, job, *out)
+            }
+          }
+        }
+      }
+      _ => retireStep!(actor, signal, identity, facts, store, job, height, *out)
+    }
+  } |
