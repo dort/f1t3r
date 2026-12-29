@@ -1,0 +1,22 @@
+; One verified read with two missing replies and both late commands.
+; First and Second are projections of the stored pair. The seven named
+; commands come from independent, complete block observations. The host
+; checks full term bytes, unique writers and the installed role keys.
+(exec 11 (, (First $v $step $client $start $report $close $late)
+            (StartModel $v $client $step $start)
+            (ReportModel $v $client $step $start NoReply $report)
+            (SupersedeModel $v owner $step $start $report $close)
+            (AnswerModel $v $client $step $start $late))
+         (, (OriginalChecked $v $step $start $report $close $late)))
+
+(exec 12 (, (Second $v $step $start $report $close $client $winner $lost $answer)
+            (StartSuccessor $v $client $step $start $report $close $winner)
+            (ReportSuccessor $v $client $step $close $winner NoReply $lost)
+            (AnswerSuccessor $v $client $step $close $winner $answer))
+         (, (SuccessorChecked $v $step $start $report $close $answer)))
+
+; Even two internally consistent halves must name the same closure.
+; Attribution confers no right to apply either answer or send a request.
+(exec 13 (, (OriginalChecked $v $step $start $report $close $late)
+            (SuccessorChecked $v $step $start $report $close $answer))
+         (, (Action $v Attributed $late $answer)))

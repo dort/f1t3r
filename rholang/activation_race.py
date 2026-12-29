@@ -64,14 +64,15 @@ def observe(client, deploy, states, decode):
 def check_inclusion(result, signer, term):
     """Check who submitted which term. Inclusion alone says nothing about its effect."""
     deploy, views = result["deploy"], result["views"]
-    require(set(views) == set(READERS), "need all three validators and the observer")
+    require(set(views) == set(READERS), f"{deploy}: need all three validators and the observer")
     expected = digest(term)
     for node, view in views.items():
         require(isinstance(view, dict) and view.get("deploy") == deploy, f"{node} reported another deploy")
         state = view.get("state")
         require(state == "DEPLOY_STATE_FINALIZED", f"{node} {deploy}: {state}")
-        require(view.get("block") and view.get("signer") == signer and view.get("term_sha256") == expected,
-                f"{node} did not confirm the signed term")
+        require(view.get("block"), f"{node} missing block for {deploy}")
+        require(view.get("signer") == signer and view.get("term_sha256") == expected,
+                f"{node} did not confirm the signed term for {deploy}")
     for node, view in views.items():
         require(view["block"] == views["observer"]["block"], f"{node} disagrees with observer on block")
 
