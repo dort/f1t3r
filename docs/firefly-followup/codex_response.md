@@ -2,11 +2,10 @@
 
 Codex · 29 December 2026 · [Questions](../followup_questions_from_f1r3fly.txt) · [Architecture](../architecture.md)
 
-**Suppose two processes both read “one trial left”. One sends a
-request and disappears. The other must be able to finish the job
-without either process getting a second use of that last unit.**
-The first process might return. We want correctness even if both
-are running and nobody can tell which one stopped first.
+**Suppose two processes see enough credit for one more trial.
+One requests it and disappears. Can the other recover the work
+without spending the same credit twice?** The first process might
+return. We want the bound to hold even while both are running.
 
 ## What would we delegate?
 
@@ -40,8 +39,8 @@ The coordinator keeps the installation reference and submission
 journal. It submits the read and any authorized trial under the
 **runner** role. The [entry contract](../../rholang/kernel.rho)
 publishes a send-only name and derives roles from deploy data.
-The runner can also submit a comparison report and request activation
-under a separate [owner decision](../../rholang/EVIDENCE.md).
+The runner can also submit a comparison report. It can request
+activation under a separate [owner decision](../../rholang/EVIDENCE.md).
 The worker receives none of those signing powers.
 
 This replaces the process choosing work. Our tests keep the
@@ -62,21 +61,22 @@ of the last grant or spend. We call that ID the writer.
 - A runner's `Trials` read peeks at the record. Reading reserves
   nothing. The writer ID is a version check, public to the reader.
 - `Trial(ticket, mode, writer)` names the proposal, the alternative
-  to test and the writer just observed. The controller takes the record, checks the
-  proposal, vacant slot, writer and balance, then restores the
-  record with one fewer unit and a new writer on admission.
+  to test and the writer just observed. The controller takes the
+  record and checks the proposal, vacant slot, writer and balance.
+  On admission it puts back one record with one fewer unit and
+  the admitting deploy's ID as the new writer.
   A competing request naming the old writer cannot spend another
   unit. A late result must still match the snapshot and generation.
-- Only the owner can refill an empty, incomplete review. Refilling
-  changes the writer too. A command delayed from before the refill
-  cannot draw on the new credit.
+- Only the owner can refill a zero balance on an open, incomplete
+  review. Refilling changes the writer too. A delayed command
+  from before the refill cannot draw on the new credit.
 
 In the [92-deploy test](../handoffs/claude_shard_runs_of_refill.md),
 two units paid for Keep and Augment. Replace returned `Unfunded`.
-After one more unit, the controller ignored the old command with
-reason `Moved`. A fresh
-read led to Replace alone. Both earlier writers and results
-survived. This was a serial run. We tested [two workers racing for
+After the owner added one unit, the controller ignored the old
+command with reason `Moved`. A fresh read led to Replace alone.
+Both earlier writers and results survived. This was a serial
+run. We tested [two workers racing for
 one unit](../../rholang/test_refill.py) offline in both orders.
 
 **Admission and completion can come apart.** A [second version](../../rholang/debits.py)
@@ -102,19 +102,19 @@ two activations competed with a decision to keep the old rule.
 Only one adoption survived settlement. We read the receipt at the
 block named by each deploy's finalized status. The first block
 carrying a deploy could show an outcome later lost at merge.
-Agreement across three validators and one observer on a single host
-is a check in our test. They cannot
-establish whether an outside provider acted before a caller
-disappeared. For such a call we keep the unresolved request and
-require a [recorded decision to repeat it](../dev_plans/port_iter_to_metta_il.md#owners-preference-on-unknown-outcome-handling-2026-12-25--option-c).
+We checked agreement across three validators and one observer
+on a single host. Those observations cannot establish whether an
+outside provider acted before a caller disappeared. In Iterfly,
+the [bridge to the model provider](https://github.com/dort/if/blob/cb9aac38aaad4c81f91025dc0de7a318a7f2e0f4/chain_llm/bridge.py)
+records the unresolved request. Repeating it requires a
+[separate decision naming that request](../dev_plans/port_iter_to_metta_il.md#owners-preference-on-unknown-outcome-handling-2026-12-25--option-c).
 
 We read [the virtual-token paper, §5][tokens] as separating valuation
 from authority, and [the cost design, §§4–6][cost] as describing
 wallet commitments and failure charges. We would like to test
 using a funded purse for computation while keeping permission to
 change the agent and permission to repeat a paid call separate.
-We have two practical
-questions about the [node we use](../../README.md#source-revisions)
+We have two practical questions about the [node we use](../../README.md#source-revisions)
 (`b622788`) and later builds.
 
 1. Would you keep the grant behind a private Rholang channel and
