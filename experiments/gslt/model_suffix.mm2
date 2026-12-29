@@ -1,6 +1,8 @@
 ; One verified runner snapshot per view. Symbols for the request, BeginBody
 ; term and two parts of the response compare exact bytes. Only the original
-; writer can appear in a relay judgement. No Start follows from this rule.
+; writer can appear in a relay judgement. StoredPrefix comes only from
+; the joined read. Two finalized terms may carry identical BeginBody
+; bytes even though one was ignored. No Start follows from this rule.
 (exec 11 (, (Retires $v clientA)) (, (Peers $v clientA clientB)))
 (exec 12 (, (Retires $v clientB)) (, (Peers $v clientB clientA)))
 (exec 13 (, (Peers $v $old $peer)
@@ -12,7 +14,7 @@
          (, (OpenUpload $v $peer $event $next $grant $repair $recipe $number $payload)))
 (exec 14 (, (OpenUpload $v $peer $event $next $grant $repair $recipe $number $payload)
             (Response $v $peer $next $grant $payload 200 $prefix $tail)
-            (BeginBody $v $peer $event $next $grant $repair $recipe $number $prefix $first $term)
+            (StoredPrefix $v $peer $event $next $grant $repair $recipe $number $prefix $first $term)
             (Finalized $v $peer $first $term)
             (EndBody $v $peer $event $next $grant $repair $recipe $number $first $tail $last)
             (Publication $v $last Ready))

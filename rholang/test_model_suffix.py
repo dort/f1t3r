@@ -116,6 +116,66 @@ class SavedSuffix(ReleaseScenario, unittest.TestCase):
             with self.assertRaises(ValueError):
                 worker.recover(**invalid)
 
+    def test_late_join_after_a_pending_carrier_and_two_identical_finalized_terms(self):
+        for variant, (old, peer), compact in product((Suffix, WithUnit), permutations((A, B)), (False, True)):
+            self.controller = variant(old, CUTOFF)
+            self.limit = self.controller.controller.limit
+            claimed, answer, saved = self.stop(old, peer, compact=compact)
+            begin, _ = model_capture.pieces(answer, "first")
+            term = model_counted.command_term(self.run_id, URI, begin)
+            queues = {name: Queue(self) for name in ("first", "second")}
+            same, pending = queues["first"].submit(claimed, peer, begin, "first", term, 1036, "carrier")
+            self.assertEqual(same, claimed)
+            self.assertEqual(pending["views"], dict.fromkeys(activation_race.READERS,
+                                                           dict(deploy="first", state=PENDING)))
+            with self.assertRaisesRegex(ValueError, PENDING):
+                activation_race.check_inclusion(pending, model_clients.KEYS[peer], term)
+            for winner, loser in permutations(queues):
+                # The carrier is discarded. Either submission can now take
+                # the cell first. Keep the blocks but lose both receipts.
+                partial, won = queues[winner].submit(same, peer, begin, winner, term, 1038, "block-only")
+                joined, lost = queues[loser].submit(partial, peer, begin, loser, term, 1039, "block-only")
+                self.assertEqual(joined, partial)
+                for block in (won, lost):
+                    activation_race.check_inclusion(block, model_clients.KEYS[peer], term)
+                read = dict(**self.snapshot(joined, 1040), limit=self.limit)
+                found = fresh(read, worker.__name__)
+                self.assertEqual(found, dict(status="Partial", key=saved["key"], prefix_writer=winner,
+                                             inclusion_checked=False, provider=None))
+                changed = deepcopy(read)
+                changed["receipt"]["details"][2][1][3][3][1] = loser
+                with self.assertRaises(ValueError):
+                    worker.locate(**changed)
+
+                # Challenge the reader with another copy bound to the
+                # ignored writer, even granting it positive readiness.
+                _, end = model_capture.pieces(answer, winner)
+                _, other = model_capture.pieces(answer, loser)
+                self.assertEqual(end[:6] + end[7:], other[:6] + other[7:])
+                ready = dict(**read, key=found["key"], uri=URI, records=saved["records"],
+                             prepared=self.prepare(peer, end, "tail"), submission={"ready": "tail"})
+                self.assertNotIn("relay", worker.recover(**ready))
+                with self.assertRaisesRegex(ValueError, "wrong prefix submission"):
+                    worker.recover(**ready, inclusion=lost)
+                with self.assertRaisesRegex(ValueError, "different saved suffix"):
+                    worker.recover(**dict(ready, prepared=self.prepare(peer, other, "other-tail"),
+                                          submission={"ready": "other-tail"}, inclusion=lost))
+                with self.assertRaises(ValueError):
+                    worker.recover(**ready, inclusion=pending)
+                for status in (None, verdict(PENDING), verdict(EXPIRED)):
+                    self.assertNotIn("relay", worker.recover(**dict(ready, inclusion=won, submission=status)))
+                result = fresh(dict(ready, inclusion=won), worker.__name__)
+                self.assertEqual(result["relay"], ready["prepared"])
+                self.refused(joined, peer, other, 1041)
+                self.refused(joined, peer, ["StartModel", *answer[1:5]], 1041)
+                noted = self.lose_receipt(joined, peer, end, "tail", 1042)
+                self.assertEqual(noted[2][1][6:], ["tail", ["Ids", ["A", "C"]]])
+                self.assertEqual(noted[4][3], claimed[4][3])
+                self.refused(noted, peer, end, 1043)
+                with self.assertRaisesRegex(ValueError, "no open partial"):
+                    worker.locate(**dict(self.snapshot(noted, 1044), limit=self.limit))
+                self.assertEqual((self.handler.served, helpers.read(self.log)), (2, saved["records"]))
+
     def test_release_explains_the_balance_only_while_the_job_is_released(self):
         for variant, limit in ((Suffix, 2), (WithUnit, 3)):
             self.controller = variant(A, CUTOFF)
@@ -315,7 +375,7 @@ class SavedSuffix(ReleaseScenario, unittest.TestCase):
                 (second["status"], second["client"], second["event"], *second["key"], second["repair"],
                  second["recipe"], str(second["number"]), atom(bytes.fromhex(second["request_body"]))),
                 logged("Response", success, body[:cut], body[cut:]),
-                ("BeginBody", client, *begin[2:4], begin[5], *begin[4], str(begin[1][1]), atom(prefix), writer,
+                ("StoredPrefix", client, *begin[2:4], begin[5], *begin[4], str(begin[1][1]), atom(prefix), writer,
                  atom(activation_race.digest(term))),
                 ("Finalized", signer, block["deploy"], atom(block["term_sha256"])),
                 ("EndBody", deploy["signer"], *end[2:4], end[5], *end[4], str(end[1][1]), end[6],
@@ -326,5 +386,18 @@ class SavedSuffix(ReleaseScenario, unittest.TestCase):
             cases.extend(broken_relay_evidence(facts))
             for state in (PENDING, EXPIRED):
                 cases.append(([*facts[:-1], ("Publication", "tail", state)], None))
+            # A second finalized submission had the same signer and term.
+            # Only the stored writer can join to the two candidate suffixes.
+            stored, finalized, original, ready = facts[-4:]
+            rival = [("Finalized", signer, "other", finalized[-1]),
+                     (*original[:-3], "other", original[-2], "rival"), ("Publication", "rival", "Ready")]
+            alternate = (*stored[:-2], "other", stored[-1])
+            for pair in ([*facts[-3:], *rival], [*rival, *facts[-3:]]):
+                cases.append(([*facts[:-3], *pair], ("Relay", "tail")))
+                cases.append(([*facts[:-4], alternate, *pair], ("Relay", "rival")))
+                cases.append(([*facts[:-4], *pair], None))
+            cases.append(([*facts[:-3], original, ready, *rival], None))
+            cases.append(([*facts[:-3], finalized, *rival], None))
+            cases.append(([*facts[:-3], finalized, original, *rival], None))
         counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_suffix.mm2", cases)
-        self.assertEqual(counts, dict(Relay=8, withheld=8 * (sum(map(len, facts)) + 2)))
+        self.assertEqual(counts, dict(Relay=40, withheld=8 * (sum(map(len, facts)) + 7)))

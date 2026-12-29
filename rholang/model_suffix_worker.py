@@ -42,6 +42,16 @@ def saved_end(prepared, run, uri, signer):
     raise ValueError("missing saved EndBody")
 
 
+def locate(receipt, run, read, retiring, cutoff, preferred, limit):
+    """A late joiner has the installation and one read, without even the Step or Start ID."""
+    match receipt:
+        case {"details": [_, _, ["Partial", ["SharedContext", _, _, [_, _, _, key, _], _], _]]}:
+            # Treat the debit as a hint. The full check binds it to the live
+            # assignment, previous refusal, repaired tool and stored prefix.
+            return recover(receipt, run, read, retiring, cutoff, preferred, key, None, limit)
+    raise ValueError("no open partial answer")
+
+
 def recover(receipt, run, read, retiring, cutoff, preferred, key, uri, limit,
             records=None, inclusion=None, prepared=None, submission=None):
     """The joined read describes one instant. A competing outcome can still settle later."""
@@ -88,4 +98,5 @@ def recover(receipt, run, read, retiring, cutoff, preferred, key, uri, limit,
 
 if __name__ == "__main__":
     payload = json.load(sys.stdin)
-    print(json.dumps((recover if "key" in payload else release)(**payload)))
+    operation = recover if "key" in payload else locate if "retiring" in payload else release
+    print(json.dumps(operation(**payload)))

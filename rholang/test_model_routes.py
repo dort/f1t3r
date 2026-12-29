@@ -60,7 +60,7 @@ class Queue:
             return after, dict(deploy=writer, views=views)
         views = {name: race.observe(node, writer, {1: status}, deepcopy) for name in race.READERS}
         if fault == "carrier":
-            self.test.assertEqual(kind, "ModelStarted")
+            self.test.assertEqual(kind, {"StartModel": "ModelStarted", "BeginBody": "Captured"}[signal[0]])
             node.show_block.assert_not_called()
             node.get_data_at_deploy_id.assert_not_called()
             after = state
