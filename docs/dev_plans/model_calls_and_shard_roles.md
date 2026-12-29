@@ -362,6 +362,14 @@ after rollback and another repaired query. This test uses one pair,
 a simulated owner decision and a scripted successor. Only the
 original attempt reached the in-memory provider.
 
+In the [second interruption](model_calls_and_shard_roles_review_by_claude_response.md#when-both-late-answers-arrive)
+the successor also reported NoReply. A replacement recovered both
+claims, both reports, the original owner decision and both late
+answers after receipt loss. The answers supplied evidence only.
+The turn stayed on hold. Independent checks of the successor
+submissions could use the finalized blocks even when receipt data
+was unavailable. Those checks alone cannot establish an effect.
+
 **Next experiments.** Give each worker an empty local directory
 and its own route. Complete the remaining schedules offline, then
 repeat on an isolated shard with a counting fake. Keep live accounts out.
@@ -396,6 +404,10 @@ Report successful continuation separately from safe holds.
 | f1t3r admission refusal and route controls | `3ab6de329ef9bcd1fbb2b1684c121a71dccecba6` |
 | f1t3r model report, independent provider evidence and MM2 checks | `5d75b81af1026c0c3b375bc895244a506ae646cd` |
 | f1t3r delayed answer and fixture owner decision | `a04d5725651900a1be9cb60a688c9c1d262779fa` |
+| f1t3r one successor and signer comparison | `23088ec76e694eb5a231b5330d58bc59c7f48024` and `05c53588d03697ef6dc2e0f4edb1e8e0b612e299` |
+| f1t3r block reader and second NoReply | `501fc7e91ab4e0b2f0da1c6b3426fadfb312f304` and `31e50aa8bee64321ec2ada516329073617b895e2` |
+| f1t3r double interruption with both late answers | `6c87a854e6a03f82362ca3636475c4fb78903eef` |
+| Successor and refusal controls' fake provider | `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` |
 | Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |
 | Outage tests' fake provider and [release review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#lookup-repaired-and-a-separate-release-check) | `dort/if` `5768ddb1c24ada5989c14827cd6cc53595e9663b` |
 | Route tests' fake provider and [two-request review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#checking-the-two-request-repair) | `dort/if` `2395aae8d7c9df34f00549905852dce9f9769842` |

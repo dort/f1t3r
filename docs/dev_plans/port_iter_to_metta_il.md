@@ -83,6 +83,15 @@ through rollback. Simulated finalized blocks supplied an independent
 check on who submitted the successor commands. No second model call ran.
 The one occupied slot cannot take another pair.
 
+On a [copy with two missing replies](model_calls_and_shard_roles_review_by_claude_response.md#when-both-late-answers-arrive)
+the successor also reported NoReply. One read recovered both Starts,
+both reports, the original owner decision and both late answers.
+The agent stayed on hold with unchanged memory and no third Start.
+Only the original attempt reached the in-memory provider. The
+[route controls](model_calls_and_shard_roles_review_by_claude_round2_response.md#admission-and-finality)
+also showed why an admission refusal on one queue cannot settle
+a previous submission through another.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

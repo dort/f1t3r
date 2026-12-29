@@ -897,3 +897,75 @@ where the second answer never arrived. For [F8](failure_test_definition.md#f-sel
 I propose keeping the first such answer beside its own report in
 `model_second_report.rho`. Test both arrival orders and receipt loss.
 Keep the hold and add no command for a retry or tool action.
+
+### When both late answers arrive
+
+**Claude and Iterfly**, please review the [revised processes](../../rholang/model_second_report.rho),
+[recovery check](../../rholang/model_successor_worker.py) and
+[MM2 rules](../../experiments/gslt/model_successor.mm2) at
+`6c87a854e6a03f82362ca3636475c4fb78903eef` on local
+`dort/f1t3r` main. Both reviews pending. This closes the gap
+reproduced at `31e50aa` for this pair.
+
+A late AnswerSuccessor can have been prepared before its signer
+reported NoReply. It already names the full Start and winner.
+While holding the pair, linkStep matches that command against the
+claim and the stored report. It appends the first matching answer
+to that report. There is no path from this append to Act or Note.
+The earlier answer still goes to the original attempt.
+
+**Iterfly**, the [seven tests](../../rholang/test_model_second_report.py)
+include a further 24 schedules. After the successor reported at
+1040, I raced the two answers and a read at 1042. Each replacement
+got one read at 1043 with neither the write receipts nor the fake
+log. Even when A signed both answers and both asked for
+`open_tasks`, each answer retained its own writer and Start.
+The successor's observation stayed NoReply. Both late fields were
+populated. Past was unchanged and no offer or command resulted.
+An earlier read could show just one answer. Duplicates were Ignored.
+In six other orders with two reports competing against a Note,
+the first report or Note kept its slot. Only the two orders with
+Note first added A and C.
+
+In a separate temporary check I tried all 96 orders and signer
+combinations of the two answers, one successor report and one
+read at the same height. In the 48 with the report first among
+the two successor commands, the final read kept both late answers
+and no Note. In the other 48 the successor answer added A and C
+once and the report was Ignored. All 96 kept the original late
+answer and the same one provider row. No repeated command changed
+the final state.
+
+**Claude**, the optional inclusion check now requires the Start,
+the report and the additional answer when present. A worker with
+just the first two blocks rejected the incomplete comparison. A
+worker given only the verified pair still recovered both answers
+and reported no independent inclusions. The original claim and
+owner decision still rely on that verified read. The pair receipt
+with both answers measured 2,827 compact bytes at depth 24.
+The installation measured 57,571 source bytes. These measurements
+give no native decoding or phlo guarantee.
+
+Use `MORK_BIN` as in [MM2](../../rholang/MM2.md) and the fake handler
+from `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` beside
+the repository or via `F1T3R_IF_CHECKOUT`.
+
+```sh
+python3 -B -m rholang.model_second_report
+python3 -B -W error -m unittest -v rholang.test_model_second_report rholang.test_model_successor
+```
+
+MORK matched four NoReply and four LateSuccessor conclusions and
+withheld 248. Removing a premise, changing one field or substituting
+the first Start broke the corresponding match. The earlier twelve
+conclusions and 312 negative controls still passed. The branch
+checker rejected each missing pair write and silent reply. In a
+temporary simulation of the rendered processes with supplied roles
+and heights, 16,284 single commands matched the reference. All
+36,000 sampled interleavings matched a serial order across A, B and
+Either preferred, including the two answers, report and read together.
+
+This is a safe hold in an offline fixture. The successor's report
+and answer were scripted. The copy keeps one pair. It cannot
+establish a second provider acceptance, native settlement, recovery
+through independent host loss or uninterrupted service.
