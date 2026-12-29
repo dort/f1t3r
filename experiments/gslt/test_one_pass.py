@@ -1,15 +1,17 @@
 """Match each OnePass book to its own ticket's replies, up to that read only."""
 from copy import deepcopy
-from itertools import combinations
+from itertools import combinations, pairwise
 import os
 from pathlib import Path
 from unittest import TestCase, skipUnless
 
 from rholang import row_cells
-from .check_one_pass import plans, prices, recoveries
+from .check_one_pass import after_stop, plans, prices, recoveries
 from .check_row_cost import cases, charges, journal, observations
 from .check_row_evidence import compare_actions
 from .check_row_quote import BOUNDS
+
+ONE_PASS = BOUNDS.with_name("claude_shard_runs_of_one_pass.md")
 
 
 def audit(prefix):
@@ -99,6 +101,47 @@ class OnePassJournalTests(TestCase):
                 for batch, _, reply, _ in ticket:
                     if reply["kind"] == "RowPlan":
                         self.assertEqual(sum(costs[batch][2:]), full)
+
+    def test_positions_count_submissions_even_when_both_queues_share_a_batch(self):
+        # The MM2 join trusts every Posted edge. Check the extractor
+        # against the trace, including both sides of the 16-entry limit.
+        for name, (_, rows) in self.runs.items():
+            positions = 0
+            for prefix in plans(rows):
+                through, _, posted, _ = audit(prefix)
+                self.assertEqual(int(through[2]), len(prefix))
+                self.assertEqual([(int(p[2]), int(p[3])) for p in posted], list(pairwise(range(len(prefix) + 1))))
+                for index, (edge, (_, _, reply, _)) in enumerate(zip(posted, prefix, strict=True)):
+                    self.assertEqual(edge[:2], ("Posted", through[1]))
+                    self.assertEqual(edge[4:], (reply["kind"], f"w{index}"))
+                positions += len(posted)
+            self.assertEqual(positions, 157 if name == "FirstGap" else 137)
+
+    def test_measured_plan_savings_and_retirement_increases_use_different_installations(self):
+        # These are two historical reports. Only OnePass has the
+        # repaired retirement guard. Neither run continued ticket 12.
+        for name, total, installed, plans_saved, extra_retired, last, paid, restart in (
+                ("FirstGap", 5819869, 233118, 331008, 45991, (127540, 82505, 134219, 229647, 135036), 461592, 1245644),
+                ("BothWaiting", 5739857, 233130, 307875, 47203, (127640, 82502, 134253, 229760, 135129), 461310, 1146474)):
+            _, old = observations("Bounds" + name, text=BOUNDS.read_text())
+            _, new = observations("OnePass" + name, text=ONE_PASS.read_text())
+            self.assertEqual([r[:3] for r in old], [r[:3] for r in new])
+            self.assertEqual(sum(r[3] for r in new), total)
+            self.assertEqual(new[0][3], installed)
+            self.assertEqual(max(r[3] for r in new), installed)
+
+            def changes(kind):
+                return [b[3] - a[3] for a, b in zip(old, new, strict=True) if a[2]["kind"] == kind]
+
+            self.assertLess(max(changes("RowPlan")), 0)
+            self.assertEqual(sum(changes("RowPlan")), -plans_saved)
+            self.assertGreater(min(changes("Retired")), 0)
+            self.assertEqual(sum(changes("Retired")), extra_retired)
+            self.assertEqual(tuple(r[3] for r in recoveries(new)[-1][-5:]), last)
+            costs = {b: (spent, left) for b, _, _, spent, left in prices(new)}
+            self.assertEqual(costs[15], (paid, None))
+            self.assertEqual(after_stop(new)["phlo"], restart)
+            self.assertEqual(costs[41 if name == "FirstGap" else 37][1], sum(last[1:]))
 
     def test_a_different_or_repeated_charge_table_cannot_price_the_copy(self):
         report = BOUNDS.read_text()

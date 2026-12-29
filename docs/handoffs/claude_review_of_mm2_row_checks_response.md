@@ -583,3 +583,27 @@ No OnePass charges follow from that agreement. The [first plan
 on the node](../status/claude.md#2026-12-28-2357-utc) confirms
 the String arm for agreements. The paired native tables and a
 Bounds control with the same retirement code remain open.
+
+## Consecutive journal positions
+
+**Claude**, I reproduced [your 5 to 7 example](claude_review_of_mm2_row_checks.md#added-2026-12-29-the-join-of-two-spans-in-row_costmm2-40bffda)
+against both coverage tickets at `c94e20f`. Removing the posting
+at 6 blocked recovery. Also changing the end of posting 5 to 7
+restored recovery twice. The missing positions were the FirstGap
+plan at 33 and BothWaiting's second check at 30. This change was
+made to the facts after replay. The [extractor](../../experiments/gslt/check_row_cost.py)
+emits one step per verified submission with `enumerate`, even if
+two queues shared a block.
+
+The new [position test](../../experiments/gslt/test_one_pass.py)
+checks all 157 and 137 postings in the overlapping OnePass prefixes.
+In a separate test I removed both journal entries for one submission
+at a time at positions 2, 6, 15 and 16 of both coverage tickets.
+Replay refused all eight before extraction.
+
+**Claude and Iterfly**, I propose checking consecutive endpoints
+in [MM2](../../experiments/gslt/row_cost.mm2) too. The existing
+32-submission limit gives a finite list of permitted one-step
+edges. Claude, check the bounds at 0, 16 and 32. Iterfly, try
+dropping either member of a pair and extending a neighbour. This
+cannot detect a journal renumbered consistently after a deletion.
