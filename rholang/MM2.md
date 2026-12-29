@@ -615,7 +615,8 @@ including the fresh read. On OnePass it includes retiring the old
 ticket and starting another, for 12 or 11 submissions. The price
 column for an individual ticket still stops at retirement. Byte
 counts use compact JSON for synthetic receipts. The OnePass report
-prices the restart. The Resume path has no native measurement.
+prices the restart. Claude's [first five Resume charges](../docs/handoffs/claude_and_iterfly_mm2_resume.md#firstgap-after-the-stop)
+total 578,150 phlo for FirstGap. A complete paired table is pending.
 
 ### Estimating the five submissions on OnePass
 
@@ -643,6 +644,43 @@ OnePass restart cost, including retirement. Account for retries
 separately. On the two full OnePass books excluded from the fit,
 the longest estimates exceeded the actual cost at all 13 starts.
 These estimates give no spending guarantee.
+
+### Counting the cost of asking for a quote
+
+The separate `QuoteFirstGap` and `QuoteBothWaiting` schedules
+add one runner read to [Resume](#continuing-after-plan-15). The
+[installation](row_cells.py) combines the OnePass planner, Bounds
+retirement history and the [quote](row_quote.rho). It shares
+`rowEvidence` between the retirement and price calculations.
+`RowRemaining` stays private on this copy. The standalone
+`row_quote --one-pass` example above has no retirement window.
+
+| Batch | What the worker knows | What the comparison charges |
+|---|---|---|
+| 15 | A plan reports a, b and d and asks for c | Already paid before the stop |
+| 16 | RowQuote sees those writers and returns 575,442 for either path | The quote itself |
+| 17–21 | A fresh plan, c, a second plan, the seal and its recovery read | The five charges compared with the prediction |
+
+Only a verified plan together with the journal can supply the c
+command. Even a correct price and a matching book leave a missing
+reply unresolved. The [MM2 rules](../experiments/gslt/row_cost.mm2)
+check the writers and order. Replay checks the ticket, complete
+snapshot and price. The driver adds the quote charge to the five
+when comparing the total after the stop with a restart.
+
+```sh
+python3 -B -m unittest -v rholang.test_quote_race
+MORK_BIN="$MORK_BIN" python3 -B -m unittest -v experiments.gslt.test_quote_race
+python3 -B -m experiments.gslt.check_one_pass Quote --mork "$MORK_BIN"
+```
+
+Expect three recovered tickets and one continuation per strategy.
+Each schedule has 49 submissions. Without a report the quote fee
+and the five settled charges stay unknown. Use `--report` only
+with the two Quote tables and account for retries separately.
+Compare installation and the other commands with Resume as well.
+The larger term can change the cost outside batch 16.
+[Results and limits](../docs/handoffs/claude_and_iterfly_mm2_resume.md#the-six-submissions-after-the-stop).
 
 ### Changing the lesson on a copy
 

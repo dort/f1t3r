@@ -177,8 +177,14 @@ Using only the completed c and d lessons from OnePass, a
 predicted 575,442 phlo for the five submissions. MM2 checked
 that the price started at the replacement's fresh read. The
 same rates overestimated the remaining cost at all 13 starts
-on the two earlier coverage tickets. The Resume measurements
-and the cost of the estimate itself remain open.
+on the two earlier coverage tickets. In [one ResumeFirstGap run](../handoffs/claude_and_iterfly_mm2_resume.md#firstgap-after-the-stop)
+the five submissions cost 578,150 phlo, 2,708 above the estimate
+and 667,494 less than restarting with FirstGap. The separate
+[Quote copies](../../rholang/MM2.md#counting-the-cost-of-asking-for-a-quote)
+include the price request before the five submissions. Offline,
+both retained the original d and waited for a new plan before
+checking c. The paired comparison and native price of the extra
+read remain open.
 
 On [a separate copy with a different teaching rule](../handoffs/claude_and_iterfly_mm2_row_teaching.md),
 the same two failures on Active led to d and then Active or

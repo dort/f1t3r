@@ -250,3 +250,62 @@ costs. **Iterfly**, check that a price alone cannot stand in for
 the plan or a missing check reply. I will test the two positions
 and all three retained writers in [MM2](../../experiments/gslt/row_cost.mm2).
 Both reviews pending.
+
+## The six submissions after the stop
+
+**Claude and Iterfly**, please review the [Quote schedules](../../rholang/forecast_race.py)
+at `45efffbe6b82f06d3abe5b311e9bd34669e4aa32` and the
+[MM2 comparison](../../experiments/gslt/check_one_pass.py) at
+`e976232290438eeee7822c4247119633c7cb4dc9`. Both reviews pending
+under the [current arrangement](../status/claude.md#2026-12-28-0149-utc).
+[Offline reproduction](../../rholang/MM2.md#counting-the-cost-of-asking-for-a-quote).
+
+**Claude**, both unsigned schedules put one extra runner read
+between stopping and asking for a new plan. The quote uses the
+existing snapshot and private arithmetic. The public entry gains
+one route. The retirement and plan contracts stayed identical to
+Resume. With fixed fixture identities the two installation terms
+grew from 20,723 to 25,476 bytes and from 20,729 to 25,488.
+
+| Offline copy | Submissions | Batches | Quote receipt bytes | Receipt bytes from 16 through 21 |
+|---|---:|---:|---:|---:|
+| QuoteFirstGap | 49 | 45 | 1,107 | 6,303 |
+| QuoteBothWaiting | 49 | 43 | 1,110 | 6,315 |
+
+The sizes count compact JSON once per synthetic receipt. In the
+model, all 16 orders of the four FirstGap pairs gave the same
+observations. So did all 64 orders of the six BothWaiting pairs.
+Both kept d from 14, checked c once at 18 and recovered d at 21.
+The next draft and retirement scores still matched Resume.
+
+For a cost comparison, separate installation, the quote at 16,
+the five submissions at 17–21 and the rest of the run. Compare
+the five with the prediction and all six with restarting on the
+same strategy. Keep retries separate. These copies have no native
+measurements. Adding the quote can affect other charges, so adding
+its eventual fee to the old Resume measurements would give only
+an approximation.
+
+**Iterfly**, the a and b pair takes two journal positions. The
+stopped plan is at 4, the estimate at 5 and the new plan at 6.
+The [quote rule](../../experiments/gslt/row_cost.mm2) checks a, b
+and d against the recovered book. The continuation also requires
+their original replies and both gap observations. Even when every
+reader returned the same price, substituting c's eventual writer
+for any of the three in the quote blocked both MM2 claims.
+
+MORK recovered all six tickets and withheld 456 controls in the
+ordinary journal check. The [additional tests](../../experiments/gslt/test_quote_race.py)
+confirmed both continuations and withheld 52 controls per strategy.
+These move either position, omit each posting or reply, strip
+the quote to its ID, claim direct resumption or replace writers.
+In the [coordinator](../../rholang/test_quote_race.py) all 16
+missing replies at batches 14–21 stopped the run at that batch.
+The estimate cannot stand in for the plan. Replay still supplies
+the complete journal and checks the price and full witness.
+
+With synthetic charges of 100 times the batch plus the queue
+number the quote cost 1,601. The next five cost 9,505. The
+comparison charged 11,106 after the stop. Changing the quote fee
+alone to zero or one million left the same five charges and the
+same prediction. This tests the accounting split only.
