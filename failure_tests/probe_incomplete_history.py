@@ -30,7 +30,7 @@ class EndPass(Exception):
 
 
 def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, poll_error=False,
-          stop=None, early_save=False):
+          stop=None, early_save=False, height_timeout=None):
     records, bridge = modules(checkout)
     records.F1r3flyClientException = bridge.F1r3flyClientException = Unavailable
     bridge.grpc.RpcError = RpcError
@@ -121,8 +121,10 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
     node.show_block.side_effect = show
     node.deploy_finalization_status.side_effect = status
     records.read_record = data
+    # A restart can republish an already saved response. Keep its synthetic ID.
     records.sign_record = lambda client, key, record: Row(
-        sig=record["request"].encode(), SerializeToString=lambda: b"synthetic")
+        sig=record["request"].encode(), SerializeToString=lambda: record["request"].encode())
+    records.deploy_from_bytes = lambda data: Row(sig=data)
     records.wait_finalized = Mock()
     calls = []
 
@@ -170,7 +172,7 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
                 with patch.object(bridge.time, "sleep", side_effect=EndPass), suppress(EndPass):
                     instance.run()
                 if len(faults) != 1 or chain.newest_height != height + 1:
-                    raise AssertionError("expected one read failure after seeing the tip")
+                    raise AssertionError("expected one failure after seeing the tip")
             else:
                 instance.serve_new_records()
         if not complete and (node.send_deploy.called or instance.allowance["decisions"]):
@@ -196,7 +198,31 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
             instance.response_for("R", rows["R"])
             calls.clear()
         node.last_finalized_block.return_value = blocks[tip]
+        if height_timeout:
+            # Deliver one filesystem timeout to the real catch loop. The
+            # replacement may already have succeeded when the error arrives.
+            replace = os.replace
+            seen = root / "highest_block_seen"
+
+            def timeout(source, target):
+                if target != seen or faults:
+                    return replace(source, target)
+                if height_timeout == "after":
+                    replace(source, target)
+                faults.append("height")
+                raise TimeoutError("synthetic height write timeout")
+
+            with patch.object(os, "replace", side_effect=timeout):
+                failed = step(run_once=True)
+            if failed[4:] != (2, "") or node.show_block.called:
+                raise AssertionError("expected timeout before the first parent")
+            # Storage works again. Retry at 4 with a missing parent, or
+            # go straight to a complete scan of the older prefix at 2.
+            if gap is None:
+                node.last_finalized_block.return_value = blocks[request]
         first = step(run_once=poll_error)
+        if height_timeout:
+            persisted = int(seen.read_text())
         if mode == "restart" or long_walk:
             instance.lock.close()
             if mode == "advance":
@@ -218,6 +244,8 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
             if (decision["rule"] != "within-bounds" or not decision["published"]
                     or instance.unresolved or node.send_deploy.call_count != 2):
                 raise AssertionError("expected one release and one response after recovery")
+        if height_timeout:
+            return persisted, first, repeated, restored
         return first, repeated, restored
     finally:
         instance.lock.close()
@@ -235,6 +263,21 @@ def check_older_tip(checkout, *, poll_error=False):
                 ok = (not first[1] and first[4:] == older[4:] == (2, "")
                       and restored[1] and restored[4:] == (5, "S"))
                 print("PASS" if ok else "FAIL", gap, mode, "control" if control else "bridge", result)
+                failures += int(not ok)
+    return int(bool(failures))
+
+
+def check_height_timeout(checkout):
+    failures = 0
+    for gap in (None, "parent"):
+        for when in ("before", "after"):
+            for mode in ("reference", "restart"):
+                with TemporaryDirectory() as tmp, redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+                    saved, first, older, restored = trial(checkout, Path(tmp), gap, mode, older_tip=True,
+                                                          height_timeout=when)
+                ok = (first[4:] == older[4:] == (2, "") and restored[1] and restored[4:] == (5, "S"))
+                print("PASS" if ok else "FAIL", when, "replace", "retry-tip=4" if gap else "retry-tip=2",
+                      mode, f"highest={saved}", first, older, restored)
                 failures += int(not ok)
     return int(bool(failures))
 
@@ -291,12 +334,16 @@ def main():
                           help="fall behind after a poll raises during the walk (complete=None)")
     scenario.add_argument("--poll-exit", action="store_true",
                           help="restart from disk after a process exits during the walk")
+    scenario.add_argument("--height-timeout", action="store_true",
+                          help="time out once while replacing the highest block file, then restore storage")
     args = parser.parse_args()
     full = ("RCS", True, 0, 5, 5, "S")
     quiet = ("", True, 0, 5, 5, "S")
     print("Each poll shows (rows, complete, unserved, reader next height, saved height, cumulative calls)")
     if args.poll_exit:
         return check_poll_exit(args.if_checkout)
+    if args.height_timeout:
+        return check_height_timeout(args.if_checkout)
     if args.older_tip or args.poll_error:
         return check_older_tip(args.if_checkout, poll_error=args.poll_error)
 
