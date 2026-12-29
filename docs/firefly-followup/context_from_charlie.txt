@@ -25,5 +25,7 @@ invitation if you need one, and just pop into the mettacycle channel if you're a
 
 I'm very interested in others who want to collaborate getting involved.
 
-       ~charlie derr @ 1:09am
+And as a final "context addendum", Ben assigned me some number of months ago now, to be part of our small "agentic hive team" because i'd had so much interest in working with Omega. In the "early days", it wasn't the case that Omega (using a non-frontier-LLM) had anything close to "parity" with Claude and Codex (these are the two I use regularly, so I don't have experience with other frontier models like Grok and Gemini for coding assistance). But last week when I spun up the latest Iter (and connected it to the blockchain via f1r3fly infrastructure), I found myself really impressed. My "little hive" of 3 agents really has all of them as "equals" as far as I can tell (even though Iter only has Qwen behind it, rather than a frontier model), and so I'm really psyched to try to take Greg's advice around getting Iter "fully" on-chain, so that it lives "across the shard" in a truly distributed fashion.
+
+       ~charlie derr @ 1:09am (with a slight correction from one of the frontier models later and then more added at ~4:20am)
          
