@@ -1,8 +1,10 @@
 """Price recovery from a separate observation, without treating it as a plan."""
 from copy import deepcopy
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from . import activation_race, evidence, row_cells, row_worker
+from . import activation_race, activation_replay, evidence, row_cells, row_quote, row_strategy, row_worker
 from .test_activation_race import RUN
 from .test_forecast_race import ForecastFixture
 from .test_trial_check import receipt, row
@@ -87,3 +89,52 @@ class QuoteScheduleTests(TestCase):
                     activation_race.exercise(RUN, evidence.KEYS, scenario, submit)
                 self.assertEqual(host.batch, stop)
                 self.assertEqual("c" in host.state[0][3], stop > 18)
+
+    def test_late_d_on_the_coverage_ticket_needs_its_own_verdict(self):
+        scenario = "QuoteBothWaiting"
+        host = ForecastFixture(scenario)
+
+        def submit(requests):
+            return host.submit(requests, pending_queue=2 if host.batch + 1 == 27 else None)
+
+        with self.assertRaisesRegex(ValueError, "PENDING"):
+            activation_race.exercise(RUN, evidence.KEYS, scenario, submit)
+        self.assertEqual(host.batch, 27)
+        live, _ = host.state
+        ticket, _, program, book, _ = live
+        self.assertEqual(ticket, row(host.trace, 23)["deploy"])
+        self.assertEqual(set(book), set("abc"))
+        with TemporaryDirectory() as tmp:
+            host.save(Path(tmp), host.trace, scenario=scenario, refused="pending")
+            stopped = activation_replay.diagnose(Path(tmp))
+        self.assertEqual(stopped["last_complete_batch"], 26)
+        c, d = stopped["queues"]
+        self.assertEqual((c["ticket"], c["key"], c["writer"]), (ticket, "c", book["c"][0]))
+        self.assertEqual(d, dict(queue=2, state="DEPLOY_STATE_PENDING"))
+
+        # Compare a copy where the very same submission settles. Neither
+        # the first gap nor a later book showing d replaces d's reply.
+        settled = ForecastFixture(scenario)
+        settled.run(scenario)
+        self.assertEqual(host.journal, [r for r in settled.journal if r["batch"] <= 27])
+        journal, replies = {}, {}
+        for batch, queue, key in ((24, 1, "a"), (24, 2, "b"), (27, 1, "c"), (27, 2, "d")):
+            writer = row(host.trace, batch, queue)["deploy"]
+            journal[writer] = ["CheckRow", ticket, key]
+            if key != "d":
+                replies[writer] = receipt(host.trace, batch, queue)
+        late = row(host.trace, 27, 2)["deploy"]
+        options = dict(run=RUN, strategy="BothWaiting")
+        _, early = row_quote.transition(live, "runner", ["RowPlan", ticket], "peek", one_pass=True, **options)
+        plan = receipt(settled.trace, 28)
+
+        def audit(reply):
+            return row_strategy.checkpoint(reply, reply["details"][0], ticket=ticket, program=program,
+                                           journal=journal, replies=replies, **options)
+
+        for read, gap in ((early, "d"), (plan, "e")):
+            self.assertEqual(read["details"][-1], [gap])
+            self.assertEqual(audit(read), dict(step=["Suggest", ticket, [gap]], missing=[late], commands=[]))
+        replies[late] = receipt(settled.trace, 27, 2)
+        self.assertEqual(audit(plan)["commands"], [["CheckRow", ticket, "e"]])
+        self.assertEqual(receipt(settled.trace, 42)["details"][3][0][6], ["Agreed", late])

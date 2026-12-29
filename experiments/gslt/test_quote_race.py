@@ -1,6 +1,7 @@
 """Keep the optional quote and the five submissions it prices on their own journal positions."""
 from copy import deepcopy
 from itertools import permutations
+import json
 import os
 from pathlib import Path
 from unittest import TestCase, skipUnless
@@ -9,10 +10,12 @@ from rholang import activation_race, evidence, learn, row_cells, row_quote
 from rholang.search import candidates
 from rholang.test_activation_race import RUN
 from rholang.test_forecast_race import ForecastFixture
-from .check_one_pass import (after_stop, continuation, prices, quote_evidence, quote_position, recoveries,
-                             resume_cut, resume_prices)
+from .check_one_pass import (ONE_PASS, RESUME, after_stop, continuation, phases, plan_evidence, prices,
+                             quote_evidence, quote_position, recoveries, resume_cut, resume_prices)
 from .check_row_cost import cases, observations
 from .check_row_evidence import compare_actions
+
+QUOTE = RESUME.with_name("claude_shard_runs_of_quote.md")
 
 
 class QuoteAuditTests(TestCase):
@@ -67,6 +70,75 @@ class QuoteAuditTests(TestCase):
                     details[2][3]["d"][1] = []
                 with self.subTest(field=field), self.assertRaises(ValueError):
                     continuation(ticket)
+
+    def test_settled_charges_separate_the_fee_from_the_five_and_the_rest_of_the_run(self):
+        labels = ("installation", "through stop after installation", "through recovery of d",
+                  "later retirements", "later history reads", "other work after recovery")
+        for name, total, fee, paid, saving, delta, last in (
+            ("FirstGap", 5426263, 219022, 580619, 446003, (31464, 9942, 221491, 1923, 1199, 13845),
+             [601, 640, 575, 654, 603]),
+            ("BothWaiting", 5445636, 218998, 581078, 346398, (31491, 11858, 222395, 1821, 1290, 11343),
+             [514, 591, 548, 512, 552]),
+        ):
+            _, rows = observations("Quote" + name, text=QUOTE.read_text())
+            _, direct = observations("Resume" + name, text=RESUME.read_text())
+            _, restart = observations("OnePass" + name, text=ONE_PASS.read_text())
+            self.assertEqual([r[:3] for r in rows], [r[:3] for r in self.rows[name]])
+            self.assertEqual(len(rows), 49)
+            ticket = recoveries(rows)[1]
+            self.assertEqual(ticket[quote_position(ticket)][3], fee)
+            five = resume_prices(ticket, resume_cut(ticket))
+            self.assertEqual(sum(r[2] for r in five), 575442)
+            self.assertEqual(sum(r[3] for r in five), paid)
+            self.assertEqual(after_stop(rows)["phlo"], fee + paid)
+            self.assertEqual(after_stop(restart)["phlo"] - fee - paid, saving)
+            quoted, resumed = phases(rows), phases(direct)
+            self.assertEqual(sum(quoted.values()), total)
+            self.assertEqual({k: quoted[k] - resumed[k] for k in quoted}, dict(zip(labels, delta, strict=True)))
+            # Align every command after removing the single quote, including
+            # both queues at batch 27. A later carrier adds no submission.
+            pairs = list(zip((r for r in rows if r[0] != 16), direct, strict=True))
+            for (b, _, reply, price), (old, _, before, cost) in pairs:
+                self.assertEqual((b, reply["kind"]), (old + int(old >= 16), before["kind"]))
+                self.assertGreater(price, cost)
+            end = recoveries(rows)[-1][-1][0]
+            self.assertEqual([r[3] - s[3] for r, s in pairs if end - 4 <= r[0] <= end], last)
+
+    def test_other_books_change_the_quote_size_and_the_long_path_error(self):
+        # Only batch 16 paid for a quote. Use the other live books as
+        # offline inputs and compare with charges starting at each plan.
+        errors = []
+        for name in row_cells.STRATEGIES:
+            _, rows = observations("Quote" + name, text=QUOTE.read_text())
+            coverage = recoveries(rows)[-1]
+            sizes = []
+            for i, (_, _, plan, _) in enumerate(coverage):
+                if plan["kind"] != "RowPlan" or plan["details"][2][-1]:
+                    continue
+                live = plan["details"][2]
+                options = dict(run=plan["run"], strategy=name, one_pass=True)
+                read = "f" * 128  # Hold the synthetic ID length fixed.
+                _, quote = row_quote.transition(live, "runner", ["RowQuote", live[0]], read, **options)
+                result = row_quote.observe(quote, read, live=live, **options)
+                sizes.append(len(json.dumps(quote, separators=(",", ":")).encode()))
+                rest = coverage[i:]
+                self.assertEqual(result["checks"][1], sum(r[2]["kind"] == "Checked" for r in rest))
+                self.assertEqual(result["batches"][1], len({r[0] for r in rest}))
+                errors.append(result["phlo"][1] - sum(r[3] for r in rest))
+            self.assertEqual((sizes[0], sizes[-1]), (934, 1820) if name == "FirstGap" else (937, 1823))
+        self.assertEqual((len(errors), min(errors), max(errors)), (13, 8878, 14155))
+
+    @skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN for the late pair")
+    def test_later_books_cannot_make_up_for_the_late_d_reply(self):
+        coverage = recoveries(self.rows["BothWaiting"])[-1]
+        books, _ = plan_evidence(coverage, "BothWaiting")
+        inputs = []
+        for facts, match in books[1:]:  # Each plan after batch 27, including recovery.
+            late, = [f for f in facts if f[:5] == ("Verified", "w0", "Checked", "d", "Agreed")]
+            rest = [f for f in facts if f != late]
+            inputs.extend([(facts, match), (rest, None), ([*rest, (*late[:-1], "other")], None)])
+        counts = compare_actions(Path(os.environ["MORK_BIN"]), "row_cost.mm2", inputs)
+        self.assertEqual(counts, dict(Matched=6, withheld=12))
 
     def test_quote_can_be_checked_even_when_the_fresh_read_never_returns(self):
         for name, rows in self.rows.items():
