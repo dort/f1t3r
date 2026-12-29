@@ -1,0 +1,27 @@
+                      // Only a query-send after a repair has both the original
+                      // Step writer and two manifests. Never issue another Ask.
+                      match [job, facts, store] {
+                        [["Question", _, _],
+                         ["State", ["NoTurn"], ["At", ["Next", nextNumber]],
+                          ["Past", ["Add", ["User", "query-send"], _]], ["Model", n]],
+                         [revision, writer, [ticket, check, owner, mode, _],
+                          [_, _, origin, "Extend", _], _]] => {
+                          if (n == nextNumber and owner == writer and
+                              (mode == "Augment" or mode == "Replace") and decisions.contains(ticket)) {
+                            match decisions.get(ticket) {
+                              [command, adoption, "Adopted", [previous, base], active] => {
+                                // After rollback, the writer restoring the
+                                // fallback differs from its original creator.
+                                if (command == ["Decide", ticket, check, mode] and adoption == writer and
+                                    active == [revision, writer] and revision == (previous + 1) and
+                                    ((previous == 1 and base == origin) or (previous > 1 and base != origin))) {
+                                  result!([base, ["AwaitAnswer", n,
+                                           ["Context", store, job, facts.nth(3).nth(1)]]])
+                                } else { result!(["Incomplete"]) }
+                              }
+                              _ => result!(["Incomplete"])
+                            }
+                          } else { result!(["Incomplete"]) }
+                        }
+                        _ => result!([])
+                      }
