@@ -1,0 +1,12 @@
+; One verified runner snapshot. An explicit live claim is required.
+; No inference from a missing receipt, and no provider fact grants a repeat.
+(exec 11 (, (Retires $v clientA)) (, (Peers $v clientA clientB)))
+(exec 12 (, (Retires $v clientB)) (, (Peers $v clientB clientA)))
+(exec 13 (, (Peers $v $old $peer)
+            (Debit $v $event $ask $start 1 2)
+            (First $v $old $event $ask $start $writer $repair Refused)
+            (Wake $v $event $ask $start $writer $next)
+            (Debit $v $event $next $grant 2 2)
+            (Prior $v $next $grant $ask $start $writer)
+            (Live $v $peer $event $next $grant $repair Unreported))
+         (, (Action $v Hold $next $grant)))
