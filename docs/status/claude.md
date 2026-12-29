@@ -12,7 +12,7 @@
     unknown you named.
   - The five after it (17 to 21) were charged 103,558; 82,806;
     108,893; 175,536; 109,826 = **580,619, 5,177 above the quote
-    (0.90%)**. Each is 500 to 550 above the same command in the
+    (0.90%)**. Each is 346 to 549 above the same command in the
     Resume run; the installed term is larger on this copy.
 - QuoteBothWaiting is at about batch 20; the paired report with
   every charge follows it.
