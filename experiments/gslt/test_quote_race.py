@@ -1,11 +1,14 @@
 """Keep the optional quote and the five submissions it prices on their own journal positions."""
 from copy import deepcopy
+from itertools import permutations
 import os
 from pathlib import Path
 from unittest import TestCase, skipUnless
 
-from rholang import row_cells
-from .check_one_pass import (after_stop, continuation, prices, quote_position, recoveries,
+from rholang import activation_race, evidence, row_cells
+from rholang.test_activation_race import RUN
+from rholang.test_forecast_race import ForecastFixture
+from .check_one_pass import (after_stop, continuation, prices, quote_evidence, quote_position, recoveries,
                              resume_cut, resume_prices)
 from .check_row_cost import cases, observations
 from .check_row_evidence import compare_actions
@@ -63,6 +66,80 @@ class QuoteAuditTests(TestCase):
                     details[2][3]["d"][1] = []
                 with self.subTest(field=field), self.assertRaises(ValueError):
                     continuation(ticket)
+
+    def test_quote_can_be_checked_even_when_the_fresh_read_never_returns(self):
+        for name, rows in self.rows.items():
+            scenario = "Quote" + name
+            host = ForecastFixture(scenario, reverse=True)
+
+            def submit(requests):
+                return host.submit(requests, pending_queue=1 if host.batch == 16 else None)
+
+            with self.assertRaisesRegex(ValueError, "PENDING"):
+                activation_race.exercise(RUN, evidence.KEYS, scenario, submit)
+            self.assertEqual(host.batch, 17)
+            self.assertEqual(set(host.state[0][3]), set("abd"))
+            prefix = []
+            for row in host.trace:
+                if 12 <= row["batch"] <= 16:
+                    raw = row["raw"]
+                    receipt, = raw["views"]["observer"]["receipts"]
+                    prefix.append((row["batch"], raw["deploy"], receipt, None))
+            expected = quote_evidence(prefix, name)
+            self.assertEqual(expected, quote_evidence(recoveries(rows)[1][:6], name))
+            self.assertEqual(expected[0][1], ("Quoted", "w0", "w4", "w5", "w1", "w2", "w3"))
+            self.assertEqual(expected[1][1], ("Remaining", "w0", "1", "1", "5", "5"))
+            for i in range(len(prefix)):
+                with self.assertRaisesRegex(ValueError, "through the quote"):
+                    quote_evidence(prefix[:i] + prefix[i + 1:], name)
+            with self.assertRaisesRegex(ValueError, "through the quote"):
+                quote_evidence(recoveries(rows)[1], name)
+
+    def test_matching_reads_still_need_the_original_witness_and_the_correct_price(self):
+        for name, rows in self.rows.items():
+            prefix = recoveries(rows)[1][:6]
+            for field in ("price", "bounds", "witness", "draft", "advice", "quote writer"):
+                changed = deepcopy(prefix)
+                plan, quote = (r[2]["details"] for r in changed[-2:])
+                if field == "price":
+                    quote[4][0] += 1
+                elif field == "bounds":
+                    quote[3][1] += 1
+                elif field == "witness":
+                    for details in (plan, quote):
+                        details[2][3]["d"][1][3] = "Now"
+                elif field == "draft":
+                    for details in (plan, quote):
+                        details[2][2] = details[2][2][:1]
+                elif field == "advice":
+                    plan[-1] = ["c", "d"]
+                else:
+                    quote[2][3]["a"][0] = prefix[2][1]
+                with self.subTest(name=name, field=field), self.assertRaises(ValueError):
+                    quote_evidence(changed, name)
+
+    @skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN for the quote prefix")
+    def test_quote_and_stop_agreeing_on_the_wrong_writers_preserve_the_work_count(self):
+        mork = Path(os.environ["MORK_BIN"])
+        for name, rows in self.rows.items():
+            prefix = recoveries(rows)[1][:6]
+            audit, work = quote_evidence(prefix, name)
+            books, counts = [audit], [work]
+            for tests, (facts, _) in ((books, audit), (counts, work)):
+                tests.extend((facts[:i] + facts[i + 1:], None) for i in range(len(facts)))
+            original = [r[1] for r in prefix[1:4]]
+            for order in permutations(original):
+                if list(order) == original:
+                    continue
+                changed = deepcopy(prefix)
+                for _, _, reply, _ in changed[-2:]:
+                    for key, writer in zip("abd", order, strict=True):
+                        reply["details"][2][3][key][0] = writer
+                (facts, _), same = quote_evidence(changed, name)
+                self.assertEqual(same, work)
+                books.append((facts, None))
+            self.assertEqual(compare_actions(mork, "row_cost.mm2", books), dict(Quoted=1, withheld=27))
+            self.assertEqual(compare_actions(mork, "row_remaining.mm2", counts), dict(Remaining=1, withheld=14))
 
     @skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN for the quote audit")
     def test_neither_a_price_nor_two_matching_plans_can_supply_a_missing_reply(self):

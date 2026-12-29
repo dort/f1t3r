@@ -130,12 +130,16 @@ def seal_receipt(reply, ticket, writer, symbols, ref):
     return ("Verified", ref, "Sealed", *decision, symbols[writer])
 
 
-def journal(rows, symbols, ref):
+def journal(rows, symbols, ref, *, through_quote=False):
     """Collect book facts from one plan and receipt facts from its journal."""
-    _, read, plan, _ = rows[-1]
+    # At a second stop immediately after RowQuote, the last plan is
+    # the one *before* the estimate. Keep the quote's own posting.
+    require(2 <= len(rows) <= 32, "interval needs two spans of 1 to 16 submissions")
+    if through_quote:
+        require(rows[-1][2]["kind"] == "RowQuote", "missing quote at the stop")
+    _, read, plan, _ = rows[-2 if through_quote else -1]
     require(plan["kind"] == "RowPlan" and plan["details"][0] == read, "wrong book read")
     ticket, _, _, book, seal = plan["details"][2]
-    require(2 <= len(rows) <= 32, "interval needs two spans of 1 to 16 submissions")
     require(len(symbols) == len(rows), "reused submission ID")
     if rows[0][2]["kind"] == "Begun":
         # MM2 proves that each check has a matching entry. Starting at

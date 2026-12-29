@@ -103,3 +103,12 @@
             (SavedD $v $first 0 $t $s $owner $a $b $c $d)
             (SavedD $v $second 1 $t $s $owner $a $b $c $d))
          (, (Action $v Remembered $t $d $s $owner $first $second)))
+
+; Stop again at the quote. Rules 12, 13 and 17 join the check replies
+; and quoted writers to the stopped plan. No fresh plan, c verdict
+; or seal is available. Quoted establishes neither work nor a lesson.
+(exec 33 (, (AtQuote $v $t $n) (Posted $v $t 0 1 Begun $t) (Span $v $t 0 $n)
+            (Posted $v $t $i $j RowPlan $p) (OpenPlan $v $t $p) (Next $i $j)
+            (Posted $v $t $j $n RowQuote $q) (Next $j $n)
+            (Verified $v $t RowQuote $a $b $d $q) (Resume $v c))
+         (, (Action $v Quoted $t $p $q $a $b $d)))

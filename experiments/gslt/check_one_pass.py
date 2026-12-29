@@ -44,6 +44,19 @@ def plan_journal(prefix):
     return ("Through", ticket, str(len(prefix)), read), facts, posted, verified
 
 
+def slot_facts(book, verified):
+    """Only the snapshot supplies gaps. Use the check replies for completed rows."""
+    yield "At", "a"
+    for key in row_cells.ORDER:
+        if key not in book:
+            yield "Pending", key
+    for _, _, kind, *details in verified:
+        if kind == "Checked":
+            key, verdict, writer = details
+            yield verdict, key
+            yield "Result", key, writer
+
+
 def plan_evidence(rows, strategy):
     """Compare each reported book and the advice for that book independently."""
     matches, advice = [], []
@@ -58,14 +71,7 @@ def plan_evidence(rows, strategy):
         require(mode == strategy and plan["run"] == begun["run"] and live[:3] == begun["state"][2][:3],
                 "plan for another strategy or draft")
         book, seal = live[3:]
-        # Only the verified snapshot can supply a gap. Use check replies
-        # for completed rows, even when a later plan reports the same book.
-        evidence = [("At", "a"), ("Strategy", strategy)]
-        evidence.extend(("Pending", key) for key in row_cells.ORDER if key not in book)
-        for _, _, kind, *details in verified:
-            if kind == "Checked":
-                key, verdict, writer = details
-                evidence.extend([(verdict, key), ("Result", key, writer)])
+        evidence = [("Strategy", strategy), *slot_facts(book, verified)]
         if seal:
             require(keys == [], "sealed plan suggests work")
             expected = None
@@ -82,6 +88,35 @@ def plan_evidence(rows, strategy):
                     raise ValueError("invalid plan advice")
         advice.append((evidence, expected))
     return matches, advice
+
+
+def quote_evidence(prefix, strategy):
+    """Audit Begin through RowQuote without the fresh plan or any later result."""
+    kinds = ["Begun", "Checked", "Checked", "Checked", "RowPlan", "RowQuote"]
+    require([b for b, *_ in prefix] == [12, 13, 13, 14, STOP, STOP + 1]
+            and [r[2]["kind"] for r in prefix] == kinds,
+            "need the journal from Begin through the quote")
+    ids = submission_ids(prefix)
+    ticket, stop, read = (ids[prefix[i][1]] for i in (0, -2, -1))
+    begun, plan, quote = (prefix[i][2] for i in (0, -2, -1))
+    _, mode, live, keys = plan["details"]
+    require(all(reply["run"] == begun["run"] for _, _, reply, _ in prefix)
+            and mode == strategy and keys == ["c"] and "c" not in live[3]
+            and live[:3] == begun["state"][2][:3] and live == quote["details"][2],
+            "quote and stopped plan must describe the same evaluation")
+    # journal checks the quote's identity, bounds and fitted price.
+    facts, posted, verified = journal(prefix, ids, ticket, through_quote=True)
+    book = live[3]
+    writers = {}
+    for _, writer, reply, _ in prefix[1:4]:
+        _, key, entry = reply["details"]
+        require(key in book and entry[1] == book[key][1], "different quoted witness")
+        writers[key] = ids[writer]
+    require(set(writers) == set("abd"), "missing check before quote")
+    audit = [("AtQuote", ticket, str(len(prefix))), ("Pending", "c"), *facts, *posted, *verified]
+    work = [("Strategy", ticket, strategy), ("Unsealed", ticket), *slot_facts(book, verified)]
+    return ((audit, ("Quoted", ticket, stop, read, *(writers[k] for k in "abd"))),
+            (work, ("Remaining", ticket, *map(str, quote["details"][3]))))
 
 
 def prices(rows):
@@ -344,7 +379,13 @@ def check(scenario, mork, text=None, *, restart=None):
     tickets = recoveries(rows)
     require([p[0][1] for p in tickets] == [lesson["ticket"] for lesson in result["lessons"]],
             "missing or repeated recovery")
-    matches, advice = plan_evidence(rows, activation_race.PLAN_SCENARIOS[scenario])
+    strategy = activation_race.PLAN_SCENARIOS[scenario]
+    if scenario in activation_race.QUOTE_SCENARIOS:
+        prefix = [r for r in rows if 12 <= r[0] <= STOP + 1]
+        audit, work = quote_evidence(prefix, strategy)
+        print("through quote", dict(compare_actions(mork, "row_cost.mm2", [audit])))
+        print("quoted work", dict(compare_actions(mork, "row_remaining.mm2", [work])))
+    matches, advice = plan_evidence(rows, strategy)
     print(scenario, "plans", dict(compare_actions(mork, "row_cost.mm2", matches)))
     print("plan advice", dict(compare_actions(mork, "row_strategy.mm2", advice)))
     print(scenario, dict(compare_actions(mork, "row_cost.mm2", cases(tickets))))
