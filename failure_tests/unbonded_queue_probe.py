@@ -16,6 +16,7 @@ import json, re, sys, time, urllib.request
 sys.path.insert(0, "/tests"); sys.path.insert(0, "/if")
 from pathlib import Path
 from chain_llm import fund, records
+from f1r3fly.client import DeployAdmissionRefused
 from f1r3fly.crypto import PrivateKey
 from f1r3fly.util import create_deploy_data
 
@@ -34,11 +35,20 @@ for queue in (3, 2):
         height = c.show_blocks(1)[0].blockNumber
         d = create_deploy_data(key, TERM % queue, price, limit, height, timestamp_millis=int(time.time() * 1000) + queue,
                                shard_id=records.SHARD_ID)
+        # The ID is the deploy's signature and is known before sending. Three outcomes are kept apart: an
+        # answer from the queue (accepted), an explicit refusal of admission, and anything else, after which
+        # it is not known whether the queue took the deploy, so it is polled like an accepted one.
+        prepared = d.sig.hex()
         try:
-            sent[queue] = c.send_deploy(d)
-            print(json.dumps({"queue": queue, "accepted": sent[queue][:16], "node_tip_at_send": height}), flush=True)
+            c.send_deploy(d)
+            outcome = "accepted"
+        except DeployAdmissionRefused as error:
+            outcome = f"refused at admission: {str(error)[:400]}"
         except Exception as error:
-            print(json.dumps({"queue": queue, "refused": f"{type(error).__name__}: {str(error)[:200]}"}), flush=True)
+            outcome = f"unknown, {type(error).__name__}: {str(error)[:200]}"
+        if not outcome.startswith("refused"):
+            sent[queue] = prepared
+        print(json.dumps({"queue": queue, "deploy": prepared[:16], "outcome": outcome, "node_tip_at_send": height}), flush=True)
 start = time.time()
 while time.time() - start < 180:
     time.sleep(30)
