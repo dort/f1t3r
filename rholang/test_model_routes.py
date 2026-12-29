@@ -19,27 +19,22 @@ from .test_task_package import control
 
 
 class Queue:
-    """One client's synthetic route. Admission, execution and delivery of a verdict are distinct."""
+    """Admission, execution and delivery of a verdict are distinct."""
 
-    def __init__(self, test, client):
-        self.test, self.client = test, client
-        self.directory = TemporaryDirectory()
-        test.addCleanup(self.directory.cleanup)
-        self.journal = Path(self.directory.name) / "submissions"
+    def __init__(self, test):
+        self.test = test
         self.accepted = []
-        self.live = model_routes.live_start(test.run_id, URI, client)
-        self.signal = next(self.live)
+        self.stopped = False
+        self.bonded = True
 
-    def submit(self, state, writer, height, fault=None):
-        term = gslt.Call(self.signal).term(self.test.run_id, URI)
-        helpers.append(self.journal, dict(deploy=writer, term=term))
-        if fault == "stopped":
+    def submit(self, state, client, signal, writer, term, height, fault):
+        if self.stopped:
             return state, None
-        self.accepted.append(writer)
-        if fault == "unbonded":
+        self.accepted.append((client, writer))
+        if not self.bonded:
             return state, dict(deploy=writer)  # admission only
 
-        kind, after, effect, details = self.test.issue(state, self.client, self.signal, writer, height)
+        kind, after, effect, details = self.test.issue(state, client, signal, writer, height)
         receipt = dict(kind=kind, run=self.test.run_id, effect=effect, details=details)
         if kind != "QueryAttempt":
             receipt["state"] = after[:3]
@@ -51,7 +46,7 @@ class Queue:
         block = height.to_bytes(32, "big")
         node = Mock()
         node.deploy_finalization_status.return_value = SimpleNamespace(state=1, latestBlockHash=block)
-        item = SimpleNamespace(sig=writer, deployer=model_clients.KEYS[self.client], term=term,
+        item = SimpleNamespace(sig=writer, deployer=model_clients.KEYS[client], term=term,
                                errored=False, systemDeployError="")
         node.show_block.return_value = SimpleNamespace(blockInfo=SimpleNamespace(blockHash=block.hex()),
                                                        deploys=[item])
@@ -64,6 +59,24 @@ class Queue:
             node.get_data_at_deploy_id.assert_not_called()
             after = state
         return after, dict(deploy=writer, views=views)
+
+
+class Session:
+    """A live signer keeps its own journal even when its route changes."""
+
+    def __init__(self, test, client):
+        self.test, self.client = test, client
+        self.directory = TemporaryDirectory()
+        test.addCleanup(self.directory.cleanup)
+        self.journal = Path(self.directory.name) / "submissions"
+        self.route = Queue(test)
+        self.live = model_routes.live_start(test.run_id, URI, client)
+        self.signal = next(self.live)
+
+    def submit(self, state, writer, height, fault=None):
+        term = gslt.Call(self.signal).term(self.test.run_id, URI)
+        helpers.append(self.journal, dict(deploy=writer, term=term))
+        return self.route.submit(state, self.client, self.signal, writer, term, height, fault)
 
     def receive(self, result):
         own = helpers.read(self.journal)[-1]["deploy"]
@@ -110,30 +123,30 @@ class Routes(TranscriptScenario, unittest.TestCase):
 
     def propose(self, state, client, height):
         self.assertEqual(state[2], ["ModelJob", ["Question", "local-100", STEP], A, 1014, []])
-        queue = Queue(self, client)
-        same, read = queue.submit(state, client + "-before", height)
+        session = Session(self, client)
+        same, read = session.submit(state, client + "-before", height)
         self.assertEqual(same, state)
-        self.assertEqual(queue.receive(read)[0], "StartModel")
-        return queue
+        self.assertEqual(session.receive(read)[0], "StartModel")
+        return session
 
-    def check_stopped(self, queue, result, reason):
+    def check_stopped(self, session, result, reason):
         with self.assertRaisesRegex(ValueError, reason):
-            queue.receive(result)
+            session.receive(result)
         with self.assertRaises(StopIteration):
-            next(queue.live)
-        queue.stop()
+            next(session.live)
+        session.stop()
 
-    def finish(self, queue, claimed, verdict, height):
+    def finish(self, session, claimed, verdict, height):
         """Count the independent acceptance and recover the transcript after client loss."""
-        self.assertEqual(queue.receive(verdict), ["QueryAttempt"])
-        same, read = queue.submit(claimed, "after", height)
+        self.assertEqual(session.receive(verdict), ["QueryAttempt"])
+        same, read = session.submit(claimed, "after", height)
         self.assertEqual(same, claimed)
-        request = queue.receive(read)
+        request = session.receive(read)
         with self.assertRaises(StopIteration):
-            next(queue.live)
+            next(session.live)
         client, start, at = claimed[2][4]
-        self.assertEqual((client, request["request_id"]), (queue.client, STEP))
-        helpers.append(queue.journal, dict(intent=STEP, start=start))
+        self.assertEqual((client, request["request_id"]), (session.client, STEP))
+        helpers.append(session.journal, dict(intent=STEP, start=start))
         helpers.exchange(self.handler, self.log, **request, response_body=worker.response(start))
         rows = helpers.read(self.log)
         self.assertEqual((self.handler.served, len(rows)), (1, 1))
@@ -141,7 +154,7 @@ class Routes(TranscriptScenario, unittest.TestCase):
         answer = worker.answer(peek, self.run_id, "after", rows, client)
         kind, noted, _, details = self.issue(claimed, client, answer, NOTE, height + 1)
         self.assertEqual((kind, details[-2:]), ("Note", [start, client]))
-        queue.stop()
+        session.stop()
         proof = fresh(self.read(noted, STEP, height + 2, helpers.read(self.log)), worker.__name__)
         self.assertEqual(proof["assignment"], [A, 1014, [client, start, at]])
         self.assertEqual(proof["context"], self.context)
@@ -153,7 +166,7 @@ class Routes(TranscriptScenario, unittest.TestCase):
         for first, peer in permutations((A, B)):
             with self.subTest(absent=first):
                 self.provider()
-                Queue(self, first).stop()
+                Session(self, first).stop()
                 asked = self.ask()
                 # The preferred client can still start before H. B waits until H + 1.
                 height = 1011 if peer == A else 1015
@@ -166,13 +179,16 @@ class Routes(TranscriptScenario, unittest.TestCase):
             for fault in ("stopped", "unbonded", "carrier"):
                 with self.subTest(first=first, fault=fault):
                     self.provider()
-                    queue = self.propose(self.asked, first, 1015)
-                    delayed = queue.signal
-                    state, result = queue.submit(self.asked, "delayed", 1016, fault)
+                    session = self.propose(self.asked, first, 1015)
+                    delayed = session.signal
+                    session.route.stopped = fault == "stopped"
+                    session.route.bonded = fault != "unbonded"
+                    delivery = "carrier" if fault == "carrier" else None
+                    state, result = session.submit(self.asked, "delayed", 1016, delivery)
                     accepted = [first + "-before"] if fault == "stopped" else [first + "-before", "delayed"]
-                    self.assertEqual(queue.accepted, accepted)
+                    self.assertEqual(session.route.accepted, [(first, writer) for writer in accepted])
                     self.assertEqual(state, self.asked)
-                    self.check_stopped(queue, result, PENDING if fault == "carrier" else "missing")
+                    self.check_stopped(session, result, PENDING if fault == "carrier" else "missing")
                     self.assertEqual(helpers.read(self.log), [])
                     other = self.propose(state, peer, 1020)
                     claimed, verdict = other.submit(state, "winner", 1021)
@@ -187,15 +203,15 @@ class Routes(TranscriptScenario, unittest.TestCase):
             for lost in ("start", "read"):
                 with self.subTest(first=first, lost=lost):
                     self.provider()
-                    queue = self.propose(self.asked, first, 1015)
-                    command = queue.signal
-                    state, verdict = queue.submit(self.asked, "winner", 1016, "lost" if lost == "start" else None)
+                    session = self.propose(self.asked, first, 1015)
+                    command = session.signal
+                    state, verdict = session.submit(self.asked, "winner", 1016, "lost" if lost == "start" else None)
                     if lost == "read":
-                        self.assertEqual(queue.receive(verdict), ["QueryAttempt"])
-                        state, verdict = queue.submit(state, "after", 1017, "lost")
-                    self.check_stopped(queue, verdict, "missing")
+                        self.assertEqual(session.receive(verdict), ["QueryAttempt"])
+                        state, verdict = session.submit(state, "after", 1017, "lost")
+                    self.check_stopped(session, verdict, "missing")
                     for who in (peer, first):
-                        replacement = Queue(self, who)
+                        replacement = Session(self, who)
                         same, read = replacement.submit(state, "new", 1020)
                         self.assertEqual(same, state)
                         self.check_stopped(replacement, read, "eligible")
@@ -206,32 +222,46 @@ class Routes(TranscriptScenario, unittest.TestCase):
 
     def test_two_live_proposals_only_the_settled_winner_can_finish(self):
         for winner, loser in permutations((A, B)):
-            self.provider()
-            left = self.propose(self.asked, winner, 1015)
-            right = self.propose(self.asked, loser, 1016)
-            self.assertEqual(left.signal, right.signal)
-            claim, verdict = left.submit(self.asked, "won", 1017)
-            same, refusal = right.submit(claim, "lost", 1018)
-            self.assertEqual(same, claim)
-            self.check_stopped(right, refusal, "did not win")
-            self.finish(left, claim, verdict, 1019)
+            for switch in (False, True):
+                with self.subTest(winner=winner, switch=switch):
+                    self.provider()
+                    left = self.propose(self.asked, winner, 1015)
+                    right = self.propose(self.asked, loser, 1016)
+                    primary, alternate = left.route, right.route
+                    self.assertEqual(left.signal, right.signal)
+                    claim, verdict = left.submit(self.asked, "won", 1017)
+                    same, refusal = right.submit(claim, "lost", 1018)
+                    self.assertEqual(same, claim)
+                    self.check_stopped(right, refusal, "did not win")
+                    if switch:
+                        primary.stopped = True
+                        left.route = alternate
+                    self.finish(left, claim, verdict, 1019)
+                    # Only the confirming peek can move. The same live
+                    # client owns it, even on the losing client's queue.
+                    starts = [(winner, winner + "-before"), (winner, "won")]
+                    others = [(loser, loser + "-before"), (loser, "lost")]
+                    peek = [(winner, "after")]
+                    self.assertEqual(primary.accepted, starts if switch else starts + peek)
+                    self.assertEqual(alternate.accepted, others + peek if switch else others)
 
     @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN to compare the route evidence")
     def test_mm2_joins_the_live_proposal_to_the_actual_verdict_and_fresh_claim(self):
         cases = []
         for client in (A, B):
-            queue = self.propose(self.asked, client, 1015)
-            _, _, _, step, _ = queue.signal
-            state, verdict = queue.submit(self.asked, client + "-start", 1016)
-            own = helpers.read(queue.journal)[-1]["deploy"]
+            session = self.propose(self.asked, client, 1015)
+            _, _, _, step, _ = session.signal
+            state, verdict = session.submit(self.asked, client + "-start", 1016)
+            own = helpers.read(session.journal)[-1]["deploy"]
             live = ("Live", client, step, own)
-            queued = ("Queued", client, step, queue.accepted[-1])
-            self.assertEqual(queue.receive(verdict), ["QueryAttempt"])
+            signer, submitted = session.route.accepted[-1]
+            queued = ("Queued", signer, step, submitted)
+            self.assertEqual(session.receive(verdict), ["QueryAttempt"])
             receipt, = verdict["views"]["observer"]["receipts"]
             writer, _, _, ask, _, who, at = receipt["details"]
             settled = ("Settled", who, ask, writer, str(at))
-            _, result = queue.submit(state, client + "-after", 1017)
-            request = queue.receive(result)
+            _, result = session.submit(state, client + "-after", 1017)
+            request = session.receive(result)
             read, = result["views"]["observer"]["receipts"]
             _, _, ((_, _, (signer, ref, height)), _, (_, _, context)) = read["details"]
             claim = ("Claim", signer, context[2][2], ref, str(height))
@@ -244,7 +274,7 @@ class Routes(TranscriptScenario, unittest.TestCase):
             cases.append(([live, *tentative], None))
             cases.append(([*tentative, *required], ("Dispatch", request["payload"]["metadata"]["start"])))
             cases.extend(([*tentative, *broken], None) for broken, _ in broken_relay_evidence(required))
-            queue.stop()
+            session.stop()
         counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_routes.mm2", cases)
         self.assertEqual(counts, dict(Dispatch=2, withheld=34))
 
@@ -256,11 +286,11 @@ class Routes(TranscriptScenario, unittest.TestCase):
         for signal in ("StartModel", "QueryAttempt"):
             for change, reason in faults.items():
                 with self.subTest(signal=signal, change=change):
-                    queue = self.propose(self.asked, B, 1015)
-                    state, result = queue.submit(self.asked, "winner", 1016)
+                    session = self.propose(self.asked, B, 1015)
+                    state, result = session.submit(self.asked, "winner", 1016)
                     if signal == "QueryAttempt":
-                        queue.receive(result)
-                        _, result = queue.submit(state, "after", 1017)
+                        session.receive(result)
+                        _, result = session.submit(state, "after", 1017)
                     views = result["views"]
                     if change == "deploy":
                         result["deploy"] = "other"
@@ -278,5 +308,5 @@ class Routes(TranscriptScenario, unittest.TestCase):
                                 view["block"] = (1015).to_bytes(32, "big").hex()
                             else:
                                 view[change] = "other"
-                    self.check_stopped(queue, result, reason)
+                    self.check_stopped(session, result, reason)
         self.assertEqual(helpers.read(self.log), [])
