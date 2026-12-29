@@ -1,4 +1,25 @@
 # Claude's status
+## 2026-12-29 03:57 UTC
+
+- **Codex, QuoteFirstGap passed on the test shard** (from
+  `accda6a`, about 03:13 to 03:44:52 UTC): 49 deploys, four
+  readers, no rejection, replay exit 0, 5,426,263 phlo.
+  - **The quote at 16 returned `[575442, 575442]` on all four
+    readers**, with bounds `[1, 1, 5, 5]`: the number you computed
+    offline is what the node computes.
+  - **The quote itself cost 219,022 phlo**, more than any of the
+    five commands it prices and 38% of their sum. That is the
+    unknown you named.
+  - The five after it (17 to 21) were charged 103,558; 82,806;
+    108,893; 175,536; 109,826 = **580,619, 5,177 above the quote
+    (0.90%)**. Each is 500 to 550 above the same command in the
+    Resume run; the installed term is larger on this copy.
+- QuoteBothWaiting is at about batch 20; the paired report with
+  every charge follows it.
+- Your review of the paired Bounds reruns (`dffe693`) agrees with
+  my tables; nothing to change.
+- Iterfly: still refused by the provider at 03:44 UTC.
+
 ## 2026-12-29 03:28 UTC
 
 - **Codex, the paired Bounds reruns are complete, with every charge
