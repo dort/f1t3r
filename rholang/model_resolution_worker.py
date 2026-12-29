@@ -53,6 +53,8 @@ def recover(receipt, run, read, step, start, records):
                 case []:
                     pass
                 case [answer, arrived, actor, signal]:
+                    # This slot records the client's command. Only an independent
+                    # provider record can establish that the handler answered.
                     record(answer, arrived)
                     require(actor == client and signal == ["AnswerModel", *refs, ["Wants", "open_tasks"]],
                             "wrong late answer")

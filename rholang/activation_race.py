@@ -45,9 +45,11 @@ def observe_inclusion(client, deploy, states):
     shown = client.show_block(block)
     require(shown.blockInfo.blockHash == block, "wrong block returned")
     included = [d for d in shown.deploys if d.sig == deploy]
-    require(len(included) == 1 and not included[0].errored and not included[0].systemDeployError,
-            "missing, duplicate or failed deploy")
-    return dict(view, block=block, signer=included[0].deployer, term_sha256=digest(included[0].term))
+    require(included, f"missing deploy {deploy} in block {block}")
+    require(len(included) == 1, f"duplicate deploy {deploy} in block {block}")
+    entry, = included
+    require(not entry.errored and not entry.systemDeployError, f"failed deploy {deploy} in block {block}")
+    return dict(view, block=block, signer=entry.deployer, term_sha256=digest(entry.term))
 
 
 def observe(client, deploy, states, decode):

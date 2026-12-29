@@ -115,6 +115,27 @@ class Resolutions(ResolutionScenario, unittest.TestCase):
         self.assertEqual(self.handler.served, 1)
         return state, answer, decision, rows
 
+    def test_a_filled_late_slot_cannot_establish_provider_acceptance(self):
+        held, answer, decision, rows = self.delayed(A)
+
+        def closed_read(state):
+            _, closed, *_ = self.issue(state, "owner", decision, "owner-close", 1019)
+            kind, late, *_ = self.issue(closed, A, answer, NOTE, 1020)
+            self.assertEqual(kind, "LateAnswer")
+            return self.observe(late, [])
+
+        served = closed_read(held)
+        self.assertEqual(worker.recover(**dict(served, records=rows))["provider"], 200)
+        # On another copy the signer submits the same command even though
+        # the exchange failed before the handler saw the request.
+        session, claimed, _, report = self.exchange(A, None, True)
+        unseen = closed_read(self.record(session, claimed, report))
+        self.assertEqual((self.handler.served, helpers.read(self.log)), (0, []))
+        self.assertEqual(unseen, served)
+        proof = fresh(unseen, worker.__name__)
+        self.assertEqual(proof["late"], [NOTE, 1020, A, answer])
+        self.assertEqual((proof["provider"], proof["offer"], proof["command"]), (None, [], []))
+
     def test_only_a_new_repaired_note_displaces_the_record_after_rollback(self):
         state, old, decision, rows = self.through_rollback()
         for mode in ("Augment", "Replace"):
@@ -258,3 +279,16 @@ class Resolutions(ResolutionScenario, unittest.TestCase):
                 end = source.index("\n", source.index('["Quiet"]', send))
                 with self.assertRaisesRegex(ValueError, "silent arm"):
                     check_replies.check(source[:send] + "Nil" + source[end:])
+
+    def test_join_checks_both_producers_and_the_query_attempt_reply(self):
+        source = self.controller.install(self.run_id, model_clients.KEYS, preferred=A)
+        for send, contract in (('current!(job, ["Held"])', "resolution"),
+                               ("_ => history!([])", "resolution"),
+                               ("unpack!(question, [preferred, through, claim, report])", "queryAttempt"),
+                               ("out!(record)", "queryAttempt"),
+                               ("out!([height, attempt, outcome])", "resolution")):
+            with self.subTest(send=send):
+                self.assertEqual(source.count(send), 1)
+                broken = source.replace(send, "_ => Nil" if send.startswith("_") else "Nil")
+                with self.assertRaisesRegex(ValueError, f"{contract}: silent arm"):
+                    check_replies.check(broken)

@@ -71,12 +71,15 @@ class ReaderTests(unittest.TestCase):
         self.client.get_data_at_deploy_id.assert_not_called()
 
     def test_failed_or_unrelated_deploy_has_no_receipt(self):
-        for field, value in (("errored", True), ("systemDeployError", "fail"), ("sig", "other")):
+        for field, value in (("errored", True), ("systemDeployError", "fail")):
             self.shown.deploys = [SimpleNamespace(**dict(vars(self.item), **{field: value}))]
-            with self.assertRaisesRegex(ValueError, "failed deploy"):
+            with self.assertRaisesRegex(ValueError, f"^failed deploy id in block {self.block}$"):
                 self.read()
+        self.shown.deploys = [SimpleNamespace(sig="other")]
+        with self.assertRaisesRegex(ValueError, f"^missing deploy id in block {self.block}$"):
+            self.read()
         self.shown.deploys = [self.item, self.item]
-        with self.assertRaisesRegex(ValueError, "duplicate"):
+        with self.assertRaisesRegex(ValueError, f"^duplicate deploy id in block {self.block}$"):
             self.read()
         self.shown.blockInfo.blockHash = "carrier"
         with self.assertRaisesRegex(ValueError, "wrong block"):
