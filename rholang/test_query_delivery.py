@@ -2,6 +2,7 @@
 from copy import deepcopy
 from itertools import permutations
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -10,6 +11,25 @@ from . import (gslt, helpers, query_confirmation, query_confirmation_worker,
                query_start_worker, task_package, task_worker)
 from .test_query_result import ResultScenario, without_adoption
 from .test_query_start import fresh
+
+
+def send_arities(body, channel):
+    """Count values in this fixture's sends, ignoring commas inside terms."""
+    for send in re.finditer(rf"\b{channel}\s*!\s*\(\s*", body):
+        depth = commas = 0
+        for index in range(send.end(), len(body)):
+            char = body[index]
+            if char == ")" and not depth:
+                yield 0 if index == send.end() else commas + 1
+                break
+            if char in "([{":
+                depth += 1
+            elif char in ")]}":
+                depth -= 1
+            elif char == "," and not depth:
+                commas += 1
+        else:
+            raise AssertionError(f"unterminated {channel} send")
 
 
 class DeliveryTests(ResultScenario, unittest.TestCase):
@@ -187,6 +207,41 @@ class DeliveryTests(ResultScenario, unittest.TestCase):
                         state, _ = self.start(state, command, winner)
                 wins.append(winner)
             self.assertEqual([wins.count(name) for name in ("left", "right")], [60, 60])
+
+    def test_rendered_replay_replies_while_start_holds_the_cell(self):
+        source = self.controller.install(self.run_id, task_package.KEYS)
+        # Mask strings and line comments before looking for channels or delimiters.
+        source = re.sub(r'"(?:\\.|[^"\\\n])*"', "STRING", source)
+        source = re.sub(r"//[^\n]*", "", source)
+        parts = re.split(r"\bcontract\s+(\w+)\s*\(", source)
+        contracts = dict(zip(parts[1::2], parts[2::2], strict=True))
+        replay = contracts["replayDelivery"]
+        self.assertIn("queryAttempt!(before, store, claim, decisions, *checked)", replay)
+        self.assertIn("for (@attempt <- checked)", replay)
+        self.assertIn("note, before, store, claim, *replay)", replay)
+        self.assertIn("for (@kind, @after, @chosen, @waiting, @effect, @details <- replay)", replay)
+        # A missing adoption skips the private replay. Its refusal goes directly
+        # to the command waiting to put the cell back.
+        self.assertEqual(replay.count("decline!(facts, store, job, *out)"), 4)
+        self.assertIn("startDelivery!(signal, *actual.toString(), facts, store, job, decisions, *result)",
+                      contracts["entry"])
+        self.assertIn("for (@kind, @after, @chosen, @waiting, @effect, @details <- result)", contracts["entry"])
+
+        # An absent reply also strands the cell. Pin the number of send sites,
+        # including the incomplete and empty records in the embedded reader.
+        attempt = contracts["queryAttempt"]
+        self.assertIn("for (@job, @start <- unpack)", attempt)
+        self.assertIn("for (@record <- result)", attempt)
+        self.assertEqual(list(send_arities(attempt, "unpack")), [2, 2])
+        self.assertEqual(list(send_arities(attempt, "result")), [1] * 5)
+        self.assertEqual(list(send_arities(attempt, "out")), [1, 1])
+        # govern also delegates with *out. Check those replies on the installed
+        # copy, where the successive wrappers have renamed earlier contracts.
+        for name, count in (("govern", 3), ("decline", 1), ("packageStep", 4),
+                            ("lessonStep", 1), ("bufferStep", 2), ("confirmStep", 1),
+                            ("sendStep", 3), ("taskStep", 9), ("hear", 1), ("finishCheck", 2)):
+            with self.subTest(contract=name):
+                self.assertEqual(list(send_arities(contracts[name], "out")), [6] * count)
 
     def test_render_and_ordinary_start(self):
         asked, request = self.ask(self.second, "Keep")
