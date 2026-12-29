@@ -33,10 +33,13 @@ def charges(text, scenario):
             require(sorted(labels) == sorted(BOUNDS_RERUN.values()),
                     "need exactly one repaired Bounds pair at 5689136")
             label = BOUNDS_RERUN[scenario]
-    heading = f"\n{label}\n"
-    require(text.count(heading) == 1, f"need exactly one {scenario} charge table")
-    table = text.split(heading, 1)[1].strip().split("\n\n", 1)[0]
-    for line in table.splitlines()[2:]:
+    parts = re.split(rf"^{re.escape(label)}$", text, flags=re.MULTILINE)
+    require(len(parts) == 2, f"need exactly one {scenario} charge table")
+    table = parts[1].strip().split("\n\n", 1)[0].splitlines()
+    require(len(table) >= 3 and table[0] == "| Batch | Queue | Receipt | Phlo |"
+            and re.fullmatch(r"\|(?: *:?-{3,}:? *\|){4}", table[1]),
+            f"missing or malformed {scenario} phlo header")
+    for line in table[2:]:
         match = re.fullmatch(r"\| (\d+) \| (\d+) \| (\w+) \| (\d{1,3}(?:,\d{3})*) \|", line)
         require(match, "malformed charge")
         batch, queue, kind, phlo = match.groups()

@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 import unittest
 
-from .check_row_cost import REPORT, cases, compare, measure
+from .check_row_cost import REPORT, cases, charges, compare, measure
 from .check_row_evidence import compare_actions
 
 
@@ -12,6 +12,18 @@ class CostComparisonTests(unittest.TestCase):
     def setUpClass(cls):
         text = REPORT.read_text()
         cls.runs = {name: measure(text, name) for name in ("FirstGap", "BothWaiting")}
+
+    def test_the_header_cannot_hide_charges_or_change_the_unit(self):
+        name = "CoverageBothWaiting"
+        header = "| Batch | Queue | Receipt | Phlo |\n|---|---|---|---:|"
+        pair = "| 29 | 1 | Checked | 123 |\n| 29 | 2 | Checked | 234 |"
+        table = f"{name}:\n\n{header}\n{pair}\n"
+        self.assertEqual(list(charges(table, name)), [(29, 1, "Checked", 123), (29, 2, "Checked", 234)])
+        for changed in (header.replace("Phlo", "Bytes"), pair, header.splitlines()[0] + "\n" + pair):
+            with self.assertRaisesRegex(ValueError, "phlo header"):
+                list(charges(table.replace(header, changed), name))
+        with self.assertRaisesRegex(ValueError, "exactly one"):
+            list(charges(table + "\n" + table, name))
 
     def test_first_two_examples_predict_the_wrong_price_order(self):
         first, paired = self.runs["FirstGap"], self.runs["BothWaiting"]
