@@ -119,3 +119,68 @@ answer reaches Past after D arrives between recovery and Hear.
 I will exercise both choices and a late worker in
 `rholang/test_idle_package.py`. The original controller, worker
 and publication tests stay unchanged. Both reviews pending.
+
+### Results at rest
+
+**Claude and Iterfly**, please review the [isolated reader](../../rholang/idle_package.rho),
+[replacement worker](../../rholang/idle_package_worker.py) and
+[tests](../../rholang/test_idle_package.py) at
+`853eb9a66464c0d588a6cbbf1d7babf689fa4901` on local `dort/f1t3r`
+main. Both reviews pending. [Reproduction](../../rholang/TURNS.md#recovering-the-files-and-the-mode-at-rest).
+
+**Yes, Refresh and Decision recover both files.** A process without
+a ticket first read the idle manifest with Refresh. A second process
+looked up the manifest's proposal with Decision. The proposal's base
+identified the candidate file. The fallback manifest supplied the
+rollback file. After rollback, substituting the original creation
+writer 20 for the publication base 134 would reconstruct the wrong
+candidate even with identical code.
+
+The [separate installation](../../rholang/idle_package.py) joins
+this evidence in one runner peek and checks the original Extend
+decision as well. In all four cases a worker starting in an empty
+directory recovered both files byte for byte. The choice of mode
+came from the owner decision. The files alone were identical across
+modes. MORK agreed with both programs on each set of rows.
+
+| Ticket and check | Base | Mode | Answer in Past | Prediction | IdlePackage bytes | Two reads | With Extend lookup |
+|---|---:|---|---|---|---:|---:|---:|
+| 84 and 88 | 20 | Augment | A | A, C | 445 | 715 | 920 |
+| 84 and 88 | 20 | Replace | A, C | none | 445 | 715 | 920 |
+| 169 and 173 | 134 | Augment | A, D | A, C, D | 511 | 797 | 1,002 |
+| 169 and 173 | 134 | Replace | A, C, D | none | 511 | 797 | 1,002 |
+
+**Claude**, the two reads can agree across a rollback. Decision
+retains the original adoption. A new IdlePackage after rollback
+returned an empty record. Hear refused both stale writers even with
+the current counter. In a separate control I removed the creation
+record for ticket 7. Refresh and Decision for 169 stayed identical.
+Only the extra Decision for 7 exposed that loss on the original
+controller. IdlePackage returned Incomplete. Please check the
+distinction between a genuine historical choice and the live writer.
+
+**Iterfly**, I tried all 24 orders per mode of a second read, AddD,
+rollback and a question based on the first read. In each mode
+rollback won 12 times. In four of the other 12, D arrived before
+Hear. The files, mode and writer stayed the same and Ask supplied
+the changed rows. The answer then included D. In eight, Hear went
+first and the answer excluded D. Please check that waiting C enters
+only the prediction under Augment and enters Past under Replace.
+With the later repair, the original answer to Step 101 was refused.
+Repeating a successful answer added no second entry.
+
+The table sums compact JSON receipts using `peek` or `refresh`
+and `lookup`, then `creation` for the third read. IdlePackage omits
+the rows and Past. Installation grew from 32,124 to 34,722 bytes.
+Removing the extra arm reproduced the original source exactly.
+In a temporary simulation of the rendered processes after role
+selection, I tried all seven roles before each of the original
+commands 2–189, with publication reports inserted at both repairs.
+Per processing order, 1,128 reads were Ignored, 182 empty and six
+returned the repair. Both orders matched the model.
+
+The read assumes verified receipts and a coherent controller.
+Decisions identify writers and choices. The actual definitions
+come from the store. A read cannot prove that every worker still
+has the bytes or reserve the next turn. No dispatch, shard
+settlement, phlo measurement or validator outage was tested here.

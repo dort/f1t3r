@@ -469,6 +469,32 @@ settles. The [two MM2 questions](../experiments/gslt/task_package.mm2)
 compare the current reports with a fresh check of the files. Neither
 proves future availability. See the [counts and limits](../docs/handoffs/claude_and_iterfly_mm2_task_package.md#what-survived-the-interruption).
 
+## Recovering the files and the mode at rest
+
+The two published files are the same whether the owner subsequently
+chooses Augment or Replace. With Augment the rollback program still
+supplies the answer. The candidate supplies a prediction. With
+Replace the candidate answers directly.
+
+The separate [IdlePackage reader](idle_package.rho) peeks once at the
+idle controller. It checks the current adoption and the creation
+of the rollback tool. A [fresh worker](idle_package_worker.py) can
+recover the publication base, both files, mode, counter and active
+writer from that observation. The read has no effect. A busy turn
+or absence of a repair yields an empty record. Missing or inconsistent
+decision evidence for a repair yields Incomplete.
+
+```sh
+python3 -B -m rholang.idle_package
+python3 -B -W error -m unittest -v rholang.test_idle_package
+```
+
+Set `MORK_BIN` as in [MM2](MM2.md#compare-with-mork) for all eight
+offline tests. The [comparison with Refresh and Decision](../docs/handoffs/claude_and_iterfly_mm2_task_package.md#results-at-rest)
+uses both repairs. Adding D changes the next answer without changing
+the files or mode. Use the rows in Ask. A rollback changes the
+writer, so Hear refuses a question based on the earlier read.
+
 ## Two task drafts against one base
 
 The [race controller](task_race.rho) lets the model answer the
