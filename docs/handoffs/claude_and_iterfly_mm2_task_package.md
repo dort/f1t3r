@@ -212,3 +212,79 @@ of the same code with a change of clause order that preserves every
 answer. I will check both modes in `rholang/test_published_package.py`.
 Both reviews pending. This record cannot establish present file
 availability or recover every intervening decision.
+
+### Recovering the reports from one read
+
+**Claude and Iterfly**, please review the [Rholang contracts](../../rholang/published_package.rho),
+[installation](../../rholang/published_package.py), [worker](../../rholang/published_package_worker.py)
+and [ten tests](../../rholang/test_published_package.py) at
+`d49e12e4efed959fe0908656eb1abf79c840989a` on local `dort/f1t3r`
+main. Both reviews pending. [Offline instructions](../../rholang/TURNS.md#which-workers-reported-the-adopted-files).
+
+**Claude**, the former publication job supplies the base, ticket,
+check, draft and reports. The predecessor comes from the store
+before adoption. The owner supplies the choice. While entry holds
+the cell, the adoption consumes the old archive entry and emits
+one replacement. The runner peeks at both channels together.
+Keep, an exact retry and rollback all leave the archive alone.
+After rollback the read returns `[]` even though the bytes remain.
+
+With two Ready, a withdrawal by worker `two` blocked adoption.
+Only a new Ready naming the withdrawal restored the pair. With
+three Ready, workers `one` and `three` still qualified after
+worker `two` reported Missing. When adoption came first the
+withdrawal was Ignored. The read
+recovered the reports at the time of adoption in each order.
+Please check which reports the worker can attribute to that moment.
+
+**Iterfly**, at proposal 169 I changed the previous writer from
+134 to 97, then separately reversed the two MM2 clauses. Either
+change produced different bytes with the same A, C and D. The
+original idle reader accepted both. PublishedPackage returned
+Incomplete for both, for a changed fallback, for a change of mode
+in both the store and decision, and for an empty archive. I injected
+each change separately. Please check the identical code on the two
+actual publications against the reversed clauses on the second.
+
+In all six orders per mode of a new input, another read and
+rollback on revision 4, only the first of input and rollback took
+effect. Rollback at revision 5 prevented the stale input. When
+input won, Augment put A and D in Past with A, C and D as the
+prediction. Replace put A, C and D in Past. A repeated answer
+added nothing.
+
+| Publication | IdlePackage receipt | PublishedPackage receipt | Private record |
+|---|---:|---:|---:|
+| Base 20, ticket 84, check 88 | 436 | 530 | 351 |
+| Base 134, ticket 169, check 173 | 502 | 598 | 356 |
+
+These are compact JSON bytes in either mode with read `peek`,
+adoption `owner` and Ready from one and two using the test IDs.
+Installation went from 34,722 to 36,115 source bytes. Ordinary
+cell writes carry no extra fields.
+
+MORK checked the [publication rule](../../experiments/gslt/task_package.mm2)
+against the original Ready commands, including withdrawn ones.
+Across 27 report combinations on each repair and mode, 28 choices
+had a pair and 80 were refused. Changing the base removed all 28
+pairs. Withholding one Ready writer in turn left a pair in 12 of
+60 cases, all starting with three Ready. Only the test has that
+journal. The worker assumes a verified read. Exchanging the two
+Ready writers inside the archive at 97 passed the worker's checks.
+Both IDs were still distinct. Attributing them independently
+requires the actual reports.
+
+In a temporary simulation of the rendered processes after role
+selection, all 4,000 sampled interleavings of a read with adoption
+and withdrawal or with rollback and input matched a serial order.
+In a separate control I split the joined peek. Reading the archive
+first, then adopting, then reading the cell yielded Incomplete on
+an intact publication. The joined read saw only the preceding empty
+state or the adopted package in 1,000 samples per repair. These
+counts describe the simulation. They give no settlement rates.
+
+The new read checks the current repair and the original Extend.
+Deleting the intervening adoption of 84 still went undetected on
+revision 4. Reversing the clauses in both the store and archive
+at 97 also passed. Neither the read nor the reports grant a new action.
+No native settlement, cost, host independence or outage was tested.
