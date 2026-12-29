@@ -1,0 +1,7 @@
+; One verified confirmation per view. A retired holder retains its Claim.
+; Only a positive observation at that very read supports dispatch.
+(exec 11 (, (Live $v $client $step $id)
+            (Settled $v $client $step $id $height)
+            (Claim $v $read $client $step $id $height)
+            (Eligible $v $read $client $step $id))
+         (, (Action $v Dispatch $id)))

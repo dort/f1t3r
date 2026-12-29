@@ -11,6 +11,8 @@ from .probe import require
 def recover(receipt, run, read, records, client):
     require(client in CLIENTS, "unknown model client")
     match receipt:
+        case {"details": [_, _, [[_, _, _, ["Retired", _, _, _]], _, _]]}:
+            raise ValueError("retired holder cannot confirm a Start")
         case {"details": [ref, height, [[priority, through, claim], base, wait]]}:
             pass
         case _:

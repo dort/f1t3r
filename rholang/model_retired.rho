@@ -1,0 +1,50 @@
+  // Public confirmation only. Keep the internal read for saveModel
+  // unchanged so an answer already in flight can still reach Note.
+  contract confirmModel(@facts, @store, @job, @decisions, @height, out) = {
+    new selected, result in {
+      match job {
+        ["RetiredClosed", original, decision, late] => selected!(original, decision, late)
+        _ => selected!(job, [], [])
+      } |
+      for (@pending, @decision, @late <- selected) {
+        queryAttempt!(facts, store, pending, decisions, *result) |
+        for (@record <- result) {
+          match record {
+            [[priority, through, ["RETIRING", start, at]], base, wait] => {
+              if (height < CUTOFF) { out!(record) }
+              else {
+                out!([[priority, through, ["RETIRING", start, at], ["Retired", CUTOFF, decision, late]],
+                      base, wait])
+              }
+            }
+            _ => out!(record)
+          }
+        }
+      }
+    }
+  } |
+
+  // A missing report has no writer. Name the actual grant instead.
+  // A real report takes the original route with its own writer ID.
+  contract govern(@actor, @signal, @identity, @facts, @store, @job, @height, out) = {
+    match [job, facts.nth(4)] {
+      [["ModelJob", ["Question", input, ask], _, _, ["RETIRING", start, _]], ["Model", n]] => {
+        if (actor == "owner" and not (height < CUTOFF) and
+            signal == ["SupersedeModel", n, input, ask, store.nth(1), start, ["Retired", "RETIRING"], "owner"]) {
+          out!("Superseded", facts, store, ["RetiredClosed", job, [identity, height, signal], []],
+               ["Quiet"], [identity, height, signal])
+        } else { resolveStep!(actor, signal, identity, facts, store, job, height, *out) }
+      }
+      [["RetiredClosed", ["ModelJob", ["Question", input, ask], _, _, ["RETIRING", start, _]],
+        [_, closed, _], []], ["Model", n]] => {
+        if (actor == "RETIRING" and not (height < closed) and
+            signal == ["AnswerModel", n, input, ask, store.nth(1), start, ["Wants", "open_tasks"]]) {
+          out!("LateAnswer", facts, store,
+               ["RetiredClosed", job.nth(1), job.nth(2), [identity, height, actor, signal]],
+               ["Quiet"], [identity, height, actor, signal])
+        } else { decline!(facts, store, job, *out) }
+      }
+      [["RetiredClosed", _, _, _], _] => decline!(facts, store, job, *out)
+      _ => resolveStep!(actor, signal, identity, facts, store, job, height, *out)
+    }
+  } |

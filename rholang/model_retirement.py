@@ -11,13 +11,14 @@ class Retirement:
 
     client: str
     cutoff: int
+    controller = model_outage
 
     def __post_init__(self):
         require(self.client in model_clients.CLIENTS, "unknown retiring role")
         require(type(self.cutoff) is int and 0 <= self.cutoff < 2**63, "invalid retirement height")
 
     def install(self, run, keys, *, preferred):
-        source = model_outage.install(run, keys, preferred=preferred)
+        source = self.controller.install(run, keys, preferred=preferred)
         # Only the unclaimed ModelJob can issue a Start. Test eligibility
         # under the cell at execution, including when a proposal was carried.
         signal = 'signal == ["StartModel", n, input, ask, store.nth(1)]'
@@ -29,7 +30,7 @@ class Retirement:
 
     def transition(self, state, actor, signal, deploy, *, run, height, preferred):
         # Compare with the unchanged reference. Only new grants can differ.
-        result = model_outage.transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
+        result = self.controller.transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
         if result[0] == "ModelStarted" and actor == self.client and height >= self.cutoff:
             return "Ignored", state, ["Quiet"], []
         return result
