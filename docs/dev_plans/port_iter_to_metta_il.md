@@ -154,6 +154,13 @@ tickets. Exchanging two writers broke the match even when both
 rows agreed. A match at the interruption still left c unresolved.
 Recovery of a lesson requires separate evidence of the seal.
 
+In the [complete ticket check](../../rholang/MM2.md#from-begin-through-the-read-of-a-seal)
+MM2 recovered all six simulated lessons from Begin. When c and d
+both failed, changing the seal and its recovery read to choose d
+still failed the ordered check. In the earlier Bounds runs, the
+interrupted ticket had already cost 472,319 or 472,313 phlo by
+plan 15. The later ticket gives no price for finishing that attempt.
+
 On [a separate copy with a different teaching rule](../handoffs/claude_and_iterfly_mm2_row_teaching.md),
 the same two failures on Active led to d and then Active or
 Waiting. The original order taught c and led to Due Now. With

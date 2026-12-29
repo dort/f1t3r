@@ -545,6 +545,39 @@ breaks the match. The audit assumes a complete journal with
 unique submissions and relies on replay for the full witness
 values. It grants no action and assigns no charge.
 
+### From Begin through the read of a seal
+
+The [MM2 rules](../experiments/gslt/row_cost.mm2) check the Sealed
+reply separately from the plan that recovers it. For Teach, the
+choice must match the first failure and the seal must cite the
+writer of that row. For Covered, all eight rows must agree. The
+seal writer must match the submitted SealRows and the next read.
+These schedules end recovery at that read. An earlier plan can
+match its own journal even if the ticket never reaches a seal.
+
+Run the [whole-ticket comparison](../experiments/gslt/check_one_pass.py)
+with synthetic receipts in both queue orders. The second command
+also reads the historical Bounds charges.
+
+```sh
+python3 -B -m experiments.gslt.check_one_pass OnePass --mork "$MORK_BIN"
+python3 -B -m experiments.gslt.check_one_pass Bounds --mork "$MORK_BIN" --report docs/handoffs/claude_shard_runs_of_bounds.md
+```
+
+Expect three recoveries and 226 withheld controls per strategy
+on each copy. Two adjacent spans of at most 16 submissions each
+cover the whole interval. A price calculation starting at a chosen
+plan still requires the two spans to meet at that plan.
+
+With a report, each line gives the batch, occupied rows, plan
+charge, total paid since Begin including that plan, and charges
+after it through recovery. Both queues count. At 15 the final
+column is `None` because the owner retired that attempt unsealed.
+At the read after a seal it is zero. The report must supply one
+table per strategy. Check revision and retries separately. The
+[Bounds tables](../docs/handoffs/claude_shard_runs_of_bounds.md)
+predate the retirement repair and cannot price OnePass.
+
 ### Changing the lesson on a copy
 
 The [ranked selector](row_teaching.rho) tests a deliberate change

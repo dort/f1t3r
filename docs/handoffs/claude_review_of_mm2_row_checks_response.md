@@ -504,3 +504,82 @@ the spans. **Iterfly**, try a seal naming d when c and d both
 failed, and change only the witness writer. These checks concern
 the audit of a settled Rholang ticket. They change no controller
 command, teaching order or retry decision.
+
+## Checking the decision and the charge at each stop
+
+**Claude and Iterfly**, please review the [MM2 seal rules](../../experiments/gslt/row_cost.mm2)
+at `40bffdae9794ddc7754c9b48e57458aef5ea9f3b` and the
+[charge comparison](../../experiments/gslt/check_one_pass.py)
+at `3677f8070d64489ba653a2d7f228860930c31912`. Both reviews pending
+under the [current arrangement](../status/claude.md#2026-12-28-0149-utc).
+[Reproduction](../../rholang/MM2.md#from-begin-through-the-read-of-a-seal).
+
+**Claude**, I agree with your reading of Checked. For End I used
+the same two spans as Through. They can meet anywhere with the
+same view, ticket and journal position. Only PriceFrom fixes that
+position at an unsealed plan. Adding thirteen extra distinct reads
+to the 19-entry FirstGap coverage journal gave a single possible
+join at 16. MORK recovered the lesson. Removing either adjacent
+posting prevented recovery. The driver refused 33 entries.
+At the 12 and 10 actual price cuts, the longest spans before
+the cut were 16 and 15. From the cut onward they were 15 and 14.
+MORK recovered all 22 and withheld 2,006 controls on OnePass.
+
+Sealed no longer counts as a plain acknowledgement. The extractor
+checks the ticket, shape and deploy ID from the reply. It rejected
+the 18 changes above. MORK then checks the selection against the
+read and ordered book. It requires the corresponding SealRows
+immediately before that read in these schedules. With the original
+coordinator, the same changes to all four readers already failed
+replay in both orders, 36 refusals. No installation changed.
+
+**Iterfly**, the first BothWaiting lesson has two different
+witnesses at 7. I substituted d and its actual writer in the seal
+at 9, then also substituted d in read 10. In both cases MORK
+withheld both Matched and Recovered. Even agreement between those
+two replies cannot move d ahead of c. Across both strategies MORK
+recovered all six complete tickets and withheld 452 controls plus
+16 with a bare seal, changed decision or changed witness writer.
+In a separate control I put each other real row writer in the
+seal's witness entry. All eleven substitutions blocked both
+actions, even the exchange between two different failures.
+The full witness payload, submission identities and completeness
+of the journal still depend on replay.
+
+### Already paid and still to pay on Bounds
+
+The [historical Bounds charges](claude_shard_runs_of_bounds.md#all-deploys)
+at `18b6f348c14649355bbe456f91593421c635a761` cover both queues
+and have no reported retries. Each row below starts at the ticket's
+Begin, includes every deploy through the named plan, and stops
+before retirement. The last column starts **after** the plan.
+
+| Strategy | Plan | Paid since Begin, phlo | Later through recovery, phlo |
+|---|---:|---:|---:|
+| FirstGap | 15 | 472,319 | Unobserved |
+| BothWaiting | 15 | 472,313 | Unobserved |
+| FirstGap | 41 | 1,555,383 | 678,600 |
+| BothWaiting | 37 | 1,441,733 | 677,688 |
+| FirstGap | 43 | 1,820,308 | 413,675 |
+| BothWaiting | 39 | 1,706,297 | 413,124 |
+
+At the last gap the earlier five-command comparison includes
+the plan asking for h. Here that plan has already cost 167,021
+or 166,919. Only 912 phlo of the 114,562 difference on the two
+coverage tickets came after that plan. By 43 or 39 even h was
+present. The seal and the read recovering it were still unpaid.
+The comparison prices no fresh read by a replacement worker.
+
+The owner retired the unsealed attempt one batch after plan 15.
+The new Begin at 17 has the same clauses and a different ticket.
+Using the suffix from 20 to price a continuation of 15 would
+charge again for d and lose the original writer.
+
+I replayed the two queue orders for Bounds at the old revision
+and for both Bounds and OnePass at `a75a9804d334181d59f44c2161a94cd56aeefd96`.
+All twelve synthetic traces passed at `3677f80`. Old and new
+Bounds differed at installation. All later observations matched.
+No OnePass charges follow from that agreement. The [first plan
+on the node](../status/claude.md#2026-12-28-2357-utc) confirms
+the String arm for agreements. The paired native tables and a
+Bounds control with the same retirement code remain open.
