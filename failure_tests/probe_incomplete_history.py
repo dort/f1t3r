@@ -29,7 +29,8 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False):
     args = Row(state_dir=root, signing_key_file=key, iter_public_key="iter", owner_public_key="owner",
                provider_url=None, provider_key_file=None, send_attempt_headers=False,
                node_grpc_address=None, start_height=1)
-    rows = {"R": records.request_record("session", 1, b"{}"),
+    rows = {"B": records.request_record("earlier", 1, b"{}"),
+            "R": records.request_record("session", 1, b"{}"),
             "C": records.supersede_record("R", "owner"),
             "A": records.supersede_record("U", "automatic"),
             "S": records.request_record("session", 2, b"{}")}
@@ -47,16 +48,23 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False):
         return name
 
     start = add(1, [])
-    request = add(2, [start], "R")
-    closure = add(3, [request], "C")
-    sibling = add(3, [request])
+    # With a long interval, a second request B shares R's block. Nothing
+    # closes B. It must survive even if the reader advanced far beyond it.
+    long_walk = mode in ("overlap", "advance")
+    request = add(2, [start], "B", "R") if long_walk else add(2, [start], "R")
+    height = 3 + (bridge.RESCAN_OVERLAP_BLOCKS if long_walk else 0)
+    parent = request
+    for h in range(3, height):
+        parent = add(h, [parent])
+    closure = add(height, [parent], "C")
+    sibling = add(height, [parent])
     if mode == "held":
         # The bridge already has R in memory behind an unresolved U.
         # A releases U but C closes R. Only S should reach the provider.
         (root / "unresolved.json").write_text('["U"]')
-        tip = add(4, [closure, sibling], "A", "S")
+        tip = add(height + 1, [closure, sibling], "A", "S")
     else:
-        tip = add(4, [closure, sibling], "S")
+        tip = add(height + 1, [closure, sibling], "S")
 
     def show(name):
         if gap == "parent" and name == closure:
@@ -130,8 +138,11 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False):
             calls.clear()
         node.last_finalized_block.return_value = blocks[tip]
         first = step()
-        if mode == "restart":
+        if mode == "restart" or long_walk:
             instance.lock.close()
+            if mode == "advance":
+                # Negative control only, in this temporary state directory.
+                (root / "next_height").write_text(str(first[3]))
             instance = start_bridge()
         if older_tip:
             # The same node now reports only the ancestor containing R.
@@ -183,6 +194,10 @@ def main():
     cases = [("none", "reference"), ("parent", "claimed")]
     cases.extend((gap, mode) for gap in ("parent", "status", "data")
                  for mode in ("reference", "restart", "held"))
+    cases.extend((gap, mode) for gap in ("status", "data") for mode in ("overlap", "advance"))
+    _, bridge = modules(args.if_checkout)
+    height = 3 + bridge.RESCAN_OVERLAP_BLOCKS
+    resume = height + 2
     for gap, mode in cases:
         with TemporaryDirectory() as tmp, redirect_stdout(StringIO()), redirect_stderr(StringIO()):
             result = trial(args.if_checkout, Path(tmp), gap, mode)
@@ -194,6 +209,13 @@ def main():
             # Only the first reader has already delivered R.
             expected = (("AS", False, missing, 3, 3, ""), ("RAS", False, missing, 3, 3, ""),
                         ("RCAS", True, 0, 5, 5, "S"))
+        elif mode in ("overlap", "advance"):
+            first = ("BRS", False, 0, height, 2, "")
+            if mode == "advance":
+                expected = (first, ("S", False, 0, height, height, ""),
+                            ("CS", True, 0, resume, resume, "S"))
+            else:
+                expected = first, first, ("BRCS", True, 0, resume, resume, "BS")
         else:
             expected = partial, partial, full
         print(gap, mode, result)

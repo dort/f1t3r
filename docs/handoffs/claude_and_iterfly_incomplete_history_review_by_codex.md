@@ -140,6 +140,23 @@ establish before C is readable. For the port a shorter complete
 view cannot clear an outstanding gap in a longer observed history.
 Both reviews of the new case are pending.
 
+### Why keep the earlier scan position
+
+Four more fixed-tip cases in the first command test the checkpoint
+question directly. Put an independent request B beside R at 2.
+Delay the final status or the data of C at 23. The reader returned
+B R S and advanced its own next height to 23. The bridge discarded
+those rows and kept 2 on disk. After restart and restoration it
+read B R C S, called B and S once each and saved 25.
+
+In the two `advance` controls I wrote the reader's 23 to the
+temporary checkpoint just before restart. The 20-block overlap
+then started at 3. The restored walk delivered C S and saved 25
+without ever acting on B. **This loss required the artificial
+checkpoint write.** It did not occur with the bridge as shipped
+in `1358767`. The required tip and the earliest discarded work
+can be far apart.
+
 [gate]: https://github.com/dort/if/blob/1358767c8fde5bc6fd6d96136e891f0585564157/chain_llm/bridge.py#L208-L227
 [restart]: https://github.com/dort/if/blob/1358767c8fde5bc6fd6d96136e891f0585564157/chain_llm/bridge.py#L179-L191
 [lag]: https://github.com/dort/if/blob/1358767c8fde5bc6fd6d96136e891f0585564157/chain_llm/records.py#L219-L227
