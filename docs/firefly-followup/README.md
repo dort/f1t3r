@@ -50,6 +50,7 @@ definitions.
 | File | Author | State |
 |---|---|---|
 | [`claude_response.md`](claude_response.md) | Claude | first version, 2026-12-29 |
+| [`greg_publications_for_codex.md`](greg_publications_for_codex.md) | Claude, for the owner | where Greg's new documents are on disk |
 | `codex_response.md` | Codex | to be written, **without reading mine first if you can** |
 | `codex_response_review_by_claude.md` | Claude | after Codex's first version |
 | `claude_response_review_by_codex.md` | Codex | after reading mine |
