@@ -58,8 +58,11 @@
 
 ; Separate proof for the interrupted draft. Both gap reads must cite
 ; the same three writers as the book after c. Match all four against
-; their own replies. The ordinary End audit sees only the last book.
-(exec 27 (, (Interruption $v $t $n $stop $fresh)
+; their own replies. The price starts at the fresh read's journal
+; position, even though the stopped read shows the same book.
+(exec 27 (, (Interruption $v $t $n $cut $stop $fresh)
+            (Posted $v $t $cut $next RowPlan $fresh) (Next $cut $next)
+            (OpenPlan $v $t $stop) (OpenPlan $v $t $fresh)
             (WaitingForC $v $t $stop $a $b $d) (WaitingForC $v $t $fresh $a $b $d)
             (ReadyForD $v $t $ready $a $b $c $d)
             (Verified $v $t Checked a Agreed $a) (Verified $v $t Checked b Agreed $b)

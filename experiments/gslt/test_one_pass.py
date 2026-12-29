@@ -6,12 +6,10 @@ from pathlib import Path
 from unittest import TestCase, skipUnless
 
 from rholang import row_cells
-from .check_one_pass import after_stop, plans, prices, recoveries
+from .check_one_pass import ONE_PASS, after_stop, plans, prices, recoveries
 from .check_row_cost import cases, charges, journal, observations
 from .check_row_evidence import compare_actions
 from .check_row_quote import BOUNDS
-
-ONE_PASS = BOUNDS.with_name("claude_shard_runs_of_one_pass.md")
 
 
 def audit(prefix):

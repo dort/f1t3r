@@ -4,8 +4,9 @@ import os
 from pathlib import Path
 from unittest import TestCase, skipUnless
 
-from rholang import row_cells
-from .check_one_pass import after_stop, continuation, prices, recoveries
+from rholang import row_cells, row_quote
+from .check_one_pass import (ONE_PASS, after_stop, calibration, continuation, prices, recoveries,
+                             resume_cut, resume_prices)
 from .check_row_cost import cases, observations
 from .check_row_evidence import compare_actions
 from .check_row_quote import BOUNDS
@@ -48,6 +49,59 @@ class ResumeTests(TestCase):
             report = after_stop(rows)
             self.assertEqual((report["same_ticket"], report["phlo"], report["peak"]), (False, total, peak))
             self.assertIsNone(next(left for b, _, _, _, left in prices(rows) if b == 15))
+
+    def test_rates_exclude_the_stopped_ticket_and_all_coverage_charges(self):
+        runs = [observations("OnePass" + name, text=ONE_PASS.read_text())[1] for name in self.runs]
+        self.assertEqual(calibration(runs), row_quote.ONE_PASS)
+        changed = []
+        for rows in runs:
+            # Alter every charge outside the two training intervals,
+            # including checks on ab and the earlier d on ticket 12.
+            end = recoveries(rows)[1][-1][0]
+            changed.append([(b, w, r, c if 6 <= b <= 10 or 20 <= b <= end else c + 10000)
+                            for b, w, r, c in rows])
+        self.assertEqual(calibration(changed), row_quote.ONE_PASS)
+        # Now alter just the first c check inside the training set.
+        i = next(i for i, row in enumerate(changed[0]) if row[0] == 7)
+        row = changed[0][i]
+        changed[0][i] = (*row[:3], row[3] + 700)
+        self.assertEqual(calibration(changed), (row_quote.ONE_PASS[0] + 100, *row_quote.ONE_PASS[1:]))
+
+    def test_predict_before_pricing_the_five_unpaid_submissions(self):
+        for _, (_, rows) in self.runs.values():
+            ticket = recoveries(rows)[1]
+            cut = resume_cut(ticket)
+            self.assertEqual(cut, 5)
+            expected = [(16, "RowPlan", 101129), (17, "Checked", 80949), (18, "RowPlan", 108965),
+                        (19, "Sealed", 174414), (20, "RowPlan", 109985)]
+            self.assertEqual(resume_prices(ticket, cut), [(*line, None) for line in expected])
+            priced = [(b, w, r, b * 100) for b, w, r, _ in ticket]
+            self.assertEqual(resume_prices(priced, cut), [(*line, line[0] * 100) for line in expected])
+            self.assertEqual(sum(line[2] for line in expected), 575442)
+            for wrong in (cut - 1, cut + 1):
+                with self.assertRaisesRegex(ValueError, "stopped plan"):
+                    resume_prices(ticket, wrong)
+            with self.assertRaisesRegex(ValueError, "one fresh read"):
+                resume_cut(ticket[:cut] + ticket[cut + 1:])
+
+    @skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN for the interruption boundary")
+    def test_only_the_fresh_read_starts_the_price_of_continuing(self):
+        mork = Path(os.environ["MORK_BIN"])
+        for _, (_, rows) in self.runs.values():
+            ticket = recoveries(rows)[1]
+            # The general price audit accepts all three unsealed
+            # starts. Only the middle one prices the replacement.
+            cuts = [i for i, row in enumerate(ticket) if row[0] in (15, 16, 18)]
+            intervals = [next(cases([ticket], cut=i)) for i in cuts]
+            self.assertEqual(compare_actions(mork, "row_cost.mm2", intervals), dict(Recovered=3))
+            inputs = []
+            for i in range(len(ticket) + 1):
+                facts, action = continuation(ticket, cut=i)
+                inputs.append((facts, action if i == cuts[1] else None))
+            facts, _ = continuation(ticket)
+            for read in facts[0][-2:]:
+                inputs.append(([f for f in facts if f != ("OpenPlan", facts[0][1], read)], None))
+            self.assertEqual(compare_actions(mork, "row_cost.mm2", inputs), dict(Continued=1, withheld=12))
 
     def test_unbound_or_malformed_intermediate_reads_are_refused_before_mork(self):
         for (_, control), (_, rows) in self.runs.values():
