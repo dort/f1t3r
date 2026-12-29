@@ -421,6 +421,54 @@ record of Keep. An empty lookup means **unknown**. It supplies no
 evidence that a deploy failed, and no permission to repeat an effect.
 The map grows with decisions. Native cost and contention remain open.
 
+## Interrupting publication of a repair
+
+What if one worker has the proposed program and another has the
+previous version needed for rollback? In this [F2 copy](task_package.rho)
+each worker must have both. The original [decision experiment](#recovering-a-decision-after-rollback)
+keeps both definitions in the cell. This separate experiment tests
+the additional evidence needed about copies outside that cell.
+It uses the [prototype's three workers](../docs/dev_plans/self_improvement.md#offline-specification-of-the-change-protocol)
+and seven synthetic identities in all.
+
+After a repair passes Check, Pause retains the comparison and starts
+each worker at Unknown. A [new process](package_worker.py) receives
+one verified runner Inspect and reads two files in its own directory.
+It compares the candidate with the installation, base, proposal,
+check and ordered definition, and the rollback file with the
+installation and whole active manifest. It returns a proposed
+command or a list of missing or unreadable parts. Nothing is sent.
+
+| Command on this copy | What settles in the model |
+|---|---|
+| Ready with both definitions | Only that worker's report changes. The controller compares both terms with the original comparison and store. |
+| Missing after Ready | Withdraw that report. Both commands must name the last report writer for that worker, even after withdrawal. |
+| Decide on Augment or Replace | The original owner checks and at least two current Ready reports must pass on the same cell. |
+| Keep or an ordinary new question | Close or displace the comparison as before. Neither needs a copy. A later repair needs fresh reports. |
+
+Run the [controller tests](test_task_package.py) and the
+[independent evidence checks](../experiments/gslt/test_task_package.py)
+from the root. Set `MORK_BIN` as in [the MM2 instructions](MM2.md#compare-with-mork)
+to run all nine tests. The renderer only writes text to standard output.
+
+```sh
+d=$(mktemp -d)
+python3 -B -m rholang.task_package > "$d/package.rho"
+python3 -B -m unittest -v rholang.test_task_package experiments.gslt.test_task_package
+```
+
+The tests branch from observation 95 with proposal 84 and check 88.
+The interrupted worker can finish the rollback file without repeating
+the comparison. After adoption at 97 and rollback at 134, the same
+candidate text under 169 and 173 requires a new file. The original
+rollback file still matches.
+
+**A silent loss is invisible to the contract.** If a worker loses its
+file after Ready, the owner command can still succeed until Missing
+settles. The [two MM2 questions](../experiments/gslt/task_package.mm2)
+compare the current reports with a fresh check of the files. Neither
+proves future availability. See the [counts and limits](../docs/handoffs/claude_and_iterfly_mm2_task_package.md#what-survived-the-interruption).
+
 ## Two task drafts against one base
 
 The [race controller](task_race.rho) lets the model answer the

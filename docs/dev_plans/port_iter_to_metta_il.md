@@ -978,6 +978,12 @@ decide which copy acts.**
    both an exact retry and an independent read recovered the
    original choice after rollback. The new comparison stayed open
    even with identical clauses. Competing modes shared one proposal.
+   In the [F2 publication test](../../rholang/TURNS.md#interrupting-publication-of-a-repair)
+   a replacement recovered the checked repair and the reports about
+   its rollback copy. Two incomplete copies could not qualify together.
+   A lost file after a completed report stayed invisible until the
+   worker withdrew that report. This offline copy tests recorded
+   statements. Availability at the next use remains open.
    In the [two-draft experiment](../handoffs/claude_and_iterfly_mm2_task_race.md)
    two distinct MM2 programs passed separate checks against revision 1.
    In both orders the first adoption closed both comparisons. After

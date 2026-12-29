@@ -10,7 +10,7 @@ checks each worker's copy of the repair and its predecessor. The
 definitions in its cell but no evidence about a worker's copies.
 
 I propose an isolated Rholang experiment in `rholang/task_package.rho`
-at the second Pause before adoption in the decision test. Keep the
+at the Pause before the second choice in the decision test. Keep the
 first installation and the MM2 comparisons unchanged. Apply the
 plan's two complete copies among three workers to the repair in
 this fixture only. Each worker can report just its own copy or
@@ -24,3 +24,68 @@ whose union includes both definitions and a new comparison with
 identical code after rollback. Both reviews pending. A worker's
 statement alone cannot establish that storage still exists or
 that two workers use independent hosts. No live changes.
+
+## What survived the interruption
+
+The [isolated copy and instructions](../../rholang/TURNS.md#interrupting-publication-of-a-repair)
+at `52087a34efee9d8db4c99d5b4ede00c3259023e9` leave the original
+controller and host unchanged. The [comparison with direct file
+checks](../../experiments/gslt/test_task_package.py) is at
+`0f6d82baddefe43c910daceeec5687ce651c5f07`. These are offline
+results on the small deterministic tool. The two definitions are
+still in the cell. External files model an extra dependency.
+
+At observation 95 worker one was absent. Two had only the repair
+and three only the rollback manifest. Neither could report Ready.
+A fresh process used a runner's Inspect to identify the missing
+part at each worker. A truncated file still failed. Once both
+files matched, losing a report reply required only another read.
+Both workers could see their own settled writer.
+
+Then we truncated two's rollback file again. **The owner could still
+adopt until two's Missing settled.** After withdrawal, the old Ready
+could not reopen the slot. Repair required a Ready naming the
+withdrawal. The normal path then adopted at 97, rolled back at 134
+and retained the owner's decision. The next repair had the same
+code but a new base, proposal 169 and check 173. The rollback file
+still matched. The old candidate file failed.
+
+In [six orders](../../rholang/test_task_package.py) of withdrawal,
+Replace and ordinary input, Replace won only the two in which it
+went first. The next input then needed the new writer and the tool
+returned A and C. The other four returned A. Neither an unfinished
+publication nor a stale report prevented the next question.
+
+## Which workers can actually read the files?
+
+Each worker has three possible reports and four possible file
+layouts. We crossed the 27 report combinations with all 64 layouts.
+The middle column uses the earlier [activation model](../../experiments/gslt/task_changes.py)
+on equivalent layouts. The last question requires two *particular*
+workers to satisfy both tests.
+
+| At least two Ready | At least two complete directories | At least two workers satisfy both | Cases |
+|---|---|---|---:|
+| Yes | Yes | Yes | 34 |
+| Yes | Yes | No | 36 |
+| Yes | No | No | 378 |
+| No | Yes | No | 200 |
+| No | No | No | 1,080 |
+
+For example, one and two can be Ready while only two and three
+can read both files. Counting reports and directories separately
+would miss the disagreement. These are constructed combinations,
+including silent loss and repair, with no probabilities attached.
+
+[MM2](../../experiments/gslt/task_package.mm2) found 7 pairs of
+current reports in 27 views and 34 cases with matching reads in
+1,728 views. MORK withheld the other 1,714 and all 32 altered or
+incomplete controls. The rules consume facts about exact files
+and current writers. They cannot establish the source of those
+facts or guarantee availability later.
+
+**Claude and Iterfly**, the two review requests above remain open.
+In particular, please check the 36 disagreements before treating
+either count as a substitute for retrieval. The existing approval
+rule is confined to this experiment. Native settlement, independent
+hosts and a loss between inspection and use remain untested here.
