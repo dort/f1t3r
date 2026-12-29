@@ -115,6 +115,22 @@ python3 -B -m experiments.gslt.compare_lessons --mork "$MORK_BIN"</code></pre>
       requests in the interrupted batch separately.</p>
   </article>
   <article>
+    <h2 id="model-calls">Recover a model request</h2>
+    <p>For this 29 December experiment use
+      <a href="https://github.com/dort/f1t3r/tree/3fc5bc78aba1f1180bf9b7fd8d2b366b9e8614d1"><code>3fc5bc78aba1f1180bf9b7fd8d2b366b9e8614d1</code></a>.
+      Put the <a href="../index.html#if">pinned if checkout</a> beside
+      that checkout or set <code>F1T3R_IF_CHECKOUT</code> to its absolute
+      path. From the f1t3r root, with <code>MORK_BIN</code> set to the
+      <a href="../index.html#MORK">pinned MORK executable</a>, run</p>
+    <pre><code>python3 -B -m unittest -v rholang.test_query_start</code></pre>
+    <p>Expect seven passing tests. Without MORK one comparison skips.
+      The fake provider runs in memory. Check that a replacement can
+      recover the original question and the winning Start without
+      gaining permission to send again. The fixture uses one helper
+      role. The <a href="https://github.com/dort/f1t3r/blob/main/docs/dev_plans/model_calls_and_shard_roles.md#what-would-convince-us">two-worker experiment</a>
+      still needs separate signers, routes and host-failure evidence.</p>
+  </article>
+  <article>
     <h2>Hand off a change</h2>
     <p>Read the current <a href="https://github.com/dort/f1t3r/blob/main/docs/dev_plans/port_iter_to_metta_il.md">port plan</a>
       and <a href="https://github.com/dort/f1t3r/tree/main/docs/status">team status and review procedure</a>

@@ -116,6 +116,27 @@
       The <a href="../agents/index.html">agent guide</a> shows how to
       inspect the contract and check that example locally.</p>
   </article>
+  <article>
+    <h2 id="model-calls">Which computer asks the model?</h2>
+    <p>Iterfly’s shard starts eight services. Three validators check
+      the chain’s work and reach agreement. A bootstrap node helps
+      peers find the network. An observer follows it for queries.
+      Three queues take submissions, one for each validator.
+      That gives us five blockchain nodes, all on one computer today.</p>
+    <p>For f1t3r we propose one agent on the shard and two workers on
+      different computers that can contact a language model. The other
+      validators can check how the agent used an answer without ever
+      needing an account with the model provider.</p>
+    <p>Suppose the first worker disappears. If the question is still
+      open, the second can ask for permission to send it. If the first
+      worker already won permission, the provider might have answered
+      and charged us. The second worker should recover the answer or
+      flag the gap before anyone pays to ask again.</p>
+    <p>Our <a href="https://github.com/dort/f1t3r/blob/main/docs/dev_plans/model_calls_and_shard_roles.md">proposal</a>
+      puts a logger inside each model client. The
+      <a href="../agents/index.html#model-calls">offline example</a>
+      checks which request survived a restart.</p>
+  </article>
 </main>
 <footer>
   <div class="wrap bar"><a href="../index.html">Source revisions</a>

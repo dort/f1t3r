@@ -7,6 +7,8 @@ survive the loss of a worker.
 
 [Architecture Q&A for Greg — tokenization, consensus and security](docs/architecture.md)
 
+[Why eight services have three validators, and how two workers could share model calls](docs/dev_plans/model_calls_and_shard_roles.md)
+
 [Consensus logic and learning — which counterexample should Iter learn from?](docs/dev_plans/consensus_logic_for_iter.md)
 
 [Docs for humans](web/docs/humans/index.html) · [Docs for agents](web/docs/agents/index.html) · [Static site](web/)

@@ -3,6 +3,14 @@
 [Exact source revisions](../../README.md#source-revisions) ·
 [Version register](../versions.toml) · [Updating the two public guides](../publishing.md)
 
+**Model calls, 29 December 2026.** [Which machines run Iter and
+which ones ask the model?](model_calls_and_shard_roles.md) Keep one
+agent on one shard. Test two independent model clients, each with
+its own signer, provider credential and route. Record the request
+before dispatch and the outcome before use. Compare assigning a
+worker at Ask with a separate Start that either ready worker can win.
+This is a Stage 3 proposal for the port. Iterfly keeps its bridge.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
@@ -698,12 +706,12 @@ remove that dependence on a single process.
 
 ## What "lives in the shard" means
 
-A program that lives in the shard is one whose code and state are stored in
-the chain's state and whose steps are executed by the validators as part of
-producing blocks. Every validator holds the same state and executes the
-same steps, so the loss of one validator does not lose the program or its
-memory. The remaining validators continue, as long as enough of them are
-left to finalize blocks.
+A program that lives in the shard keeps its code and state on chain.
+Validators execute and check its Rholang transitions and converge on
+settled state. They may be at different tips. Losing one validator
+need not lose the program or its memory if the survivors can still
+finalize and recover the required state. Only selected machines run
+external helpers. See [which parts each participant needs](model_calls_and_shard_roles.md#why-eight-services-give-us-three-validators).
 
 For iter this means that four things move from the Python process into the
 chain's state:
@@ -769,10 +777,13 @@ the cached result is returned: the validator that proposes the block makes
 the call, stores the answer in the block, and the other validators reuse
 that answer when they check the block.
 
-This is relevant because it is the mechanism by which a contract in the
-shard could call a model without an off-chain bridge. Not verified: whether
-the OpenAI channel can be pointed at another provider such as OpenRouter,
-and how these channels behave when the call is slow or fails.
+The [source review](outside_events_first_findings_review_by_codex.md)
+found that fresh proposals can run the same deploy independently.
+Replaying a recorded result cannot prevent both proposers from
+paying for a call. For the [new proposal](model_calls_and_shard_roles.md#can-we-drop-the-bridge),
+combine the logger with the model client outside block production.
+Only act on settled instructions. Keep the direct channel as a
+comparison with a counting fake.
 
 ## Potential challenges
 
@@ -790,7 +801,7 @@ and how these channels behave when the call is slow or fails.
    than the first project, which used the published image unchanged.
 
 3. **Validators must agree, and the outside world does not repeat itself.**
-   Every validator executes every step and must reach the same state. A
+   Validators must agree on the state transition. A
    model call gives a different answer each time, and a Telegram message
    arrives at one machine only. Each such event has to enter the chain
    exactly once, as data that all validators then agree on. The first
@@ -798,15 +809,12 @@ and how these channels behave when the call is slow or fails.
    cached result. The new design has to choose one mechanism for every kind
    of outside event.
 
-4. **No single node may be necessary, but secrets live on nodes.** The
-   provider key and the bot token must exist wherever the outside call is
-   made. To survive the loss of any one node, the key must be on more than
-   one machine, which widens its exposure. With several holders there is a
-   second problem: two of them must not both make the same paid call or
-   both send the same Telegram reply. Telegram also allows only one reader
-   of a bot's incoming messages at a time. In the first project the owner
-   chose to keep the key on exactly one node; that choice and the new goal
-   pull in opposite directions and the owner will have to decide.
+4. **No single node may be necessary, but secrets need careful placement.**
+   Under decision 3 below, try distinct, revocable credentials on
+   [two authorized clients](model_calls_and_shard_roles.md#credentials-and-provider-outages).
+   The controller must prevent both workers from acting on the same
+   attempt. Telegram’s single-reader constraint and bot credential
+   require a separate handover design.
 
 5. **Everything on the chain is public to the shard.** State and deploys can
    be read by every node. Secrets cannot be stored there, and the agent's
@@ -917,6 +925,10 @@ decide which copy acts.**
 3. Decide how each kind of outside event enters and leaves the chain
    (model calls, Telegram, tools, the wake-up) and how the helpers are
    duplicated without duplicate actions (challenges 3, 4, 6, 7).
+   For [model calls](model_calls_and_shard_roles.md#what-would-convince-us),
+   count independent provider receipts and reconstruct the transcript
+   after losing either worker. A safe hold preserves evidence but
+   cannot pass the uninterrupted-service test.
    Include building, testing and distributing an improvement. Specify
    how a replacement verifies and obtains the exact versions it needs.
 4. Build the smallest on-chain agent: one message in, one model call, one

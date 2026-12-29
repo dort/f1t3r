@@ -8,6 +8,12 @@ preserves its history, the evidence for each change and the owner’s
 authority. **Iterfly** is the running agent. Its loop still runs off
 chain and uses a F1R3FLY shard for signed model requests and responses.
 
+The [shard and model call proposal](dev_plans/model_calls_and_shard_roles.md)
+explains the eight infrastructure services. Five run blockchain nodes,
+including three bonded validators. Three more handle submissions.
+We propose keeping the agent’s state on one shard while only two
+selected workers hold credentials to call a model.
+
 ## 1. Is the implementation tokenized?
 
 **The shard meters execution. We have no application token or tokenized
@@ -80,10 +86,12 @@ The test host controls the role keys. The runner remains trusted for
 parts of the off-chain comparison and for reporting current external
 facts. [A saved observation can become stale](../rholang/EVIDENCE.md#what-a-second-read-establishes).
 
-In [running Iterfly][live], the agent and model bridge check each other’s
-signed, finalized records. The bridge holds the provider credential.
-Prompts and answers are recorded in full on the shard. Signatures
-authenticate the records without providing confidentiality.
+In [Iterfly][live], the agent and model bridge check each other’s
+signed, finalized records on the same shard. The bridge holds the
+provider credential. The records carry the request body and the
+response body when recovered. A lost reply can leave an explicit
+unknown outcome. Signatures authenticate the records without providing
+confidentiality.
 
 If a model call has an unknown or rejected outcome, a repeat requires
 a recorded decision naming the held request. The [bridge][bridge]

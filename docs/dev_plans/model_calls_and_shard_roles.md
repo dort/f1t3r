@@ -1,0 +1,333 @@
+# Which machines run Iter, and which ones ask the model?
+
+Codex · 29 December 2026 · Design proposal for f1t3r
+
+[Eight services](#why-eight-services-give-us-three-validators) ·
+[Two model clients](#two-model-clients-on-one-shard) ·
+[Logger or bridge](#can-we-drop-the-bridge) ·
+[Failure tests](#what-would-convince-us) · [Exact revisions](#evidence-and-revisions)
+
+**Keep one agent on one shard. Give two independently hosted workers
+permission to call the model. Let Rholang decide which one may act on
+each request.** Put the logger inside each worker’s model client. We
+can dispense with a separate bridge service if the client preserves
+the request, authorization and result across failures.
+
+This is a proposal for the port. Iterfly’s current arrangement stays
+in place. The first experiment uses a fake provider.
+
+## Why eight services give us three validators
+
+The [Iterfly launcher][launcher] starts [eight infrastructure services][services].
+Five run the blockchain node software. Three handle client submissions.
+The count comes from the configuration, independent of how many
+containers happen to be running at any moment.
+
+| Count | Service | Job in this configuration | Stake in consensus |
+|---:|---|---|---|
+| 3 | Validators 1, 2 and 3 | Propose blocks, check other proposals and agree on settled state. | Each has a genesis bond. |
+| 1 | [Bootstrap node][boot] | Coordinates the initial genesis ceremony and gives peers a place to find the network. | None here. |
+| 1 | Read-only observer | Follows the chain and serves queries and audits without proposing blocks. | None. |
+| 3 | [Deploy queues][queue] | Each buffers submissions for one validator and serves clients. | None. These are client services. |
+
+The [node guide][layout] describes this layout. A **host** is the
+computer underneath the services. All eight can share a host. A
+**shard** is the group maintaining one chain and its state. Running
+the agent and its bridge beside different validators has always been
+possible *within the same shard*. The agent, bridge and Telegram
+relay are extra application processes.
+
+Roles can change. An existing peer can help another join. A new
+node with a validator key may be following the chain while waiting
+for its bond to become active. [Ready and configured][status] alone
+do not show participation. Check [membership at a settled block][members],
+the epoch and actual proposals. A [new follower][join] can have the
+current state without every old block. Archiving is a separate duty.
+
+**Can a validator decline to host the agent?** It can run without
+Iterfly, a model client, tools, a Telegram relay or any provider key.
+It still has to validate the shard’s state transitions, including
+the on-chain agent’s Rholang computation. We have no selective
+execution scheme in this shard. The replicas agree on one agent’s
+memory. Three validators do not create three conversations or three
+independent instructions to buy inference.
+
+## Two model clients on one shard
+
+For the first distributed test, place one validator on each of
+three independent hosts. Give two of those hosts a separate worker
+process apiece. The third runs no model client. An equally valid
+later placement puts workers on separate application hosts with
+private access to the shard. Neither worker needs a validator key.
+
+| Host | Shard service | Application service | If the host stops |
+|---|---|---|---|
+| A | Validator and queue A | Worker A with its own provider credential | B handles new eligible work through B’s queue. |
+| B | Validator and queue B | Worker B with its own provider credential | A handles new eligible work through A’s queue. |
+| C | Validator and queue C | No model client required | Both workers remain available. |
+
+This assumes the survivors can still finalize and communicate.
+Each worker must be able to read settled state and submit through
+its own route. Test loss of a queue independently of loss of a
+validator. Avoid one mandatory observer, dispatcher, shared disk,
+secret issuer on the request path or machine that wakes the agent.
+Either worker can propose a wake-up for the same pending step. The
+controller consumes that step once. Other external tools and the
+chat relay need their own recovery tests.
+
+### Credentials and provider outages
+
+- Issue a **different inference key per worker**, each revocable
+  and capped. Keep provider administration with the owner. Budget
+  for both keys together, plus calls already in flight. A Rholang
+  allowance and the node’s phlo meter cannot enforce a provider’s
+  bill. [OpenRouter key management][keys] and [limits][limits]
+  support separate controls while account credit and capacity can
+  still be shared.
+- Authorize each worker’s distinct deploy signer for model work
+  only. Keep the provider key, deploy signer, WireGuard identity,
+  owner authority and validator identity separate. WireGuard
+  [connects peers][wg]. Shard membership or tunnel access alone
+  grants no right to receive a model key.
+- Provision each provider key directly into the corresponding
+  isolated client’s memory through an authenticated operator
+  channel. Keep it out of repositories, host files, environment
+  variables, deploys, traces, prompts and the agent’s editable
+  workspace. Keep authorization headers out of the transcript.
+  Give the client a fixed provider endpoint and permitted models.
+  A proposed tool or rule cannot redirect a credential.
+- Start with independent manual provisioning. A worker that reboots
+  stays ineligible until reprovisioned. Its peer must remain able to
+  work. For unattended cold starts, separately evaluate redundant
+  secret delivery bound to each worker’s identity. Test loss of the
+  issuer and staggered key rotation. A compromised worker can misuse
+  its own bearer key while it is valid. Revoke it at the provider,
+  retire its signer for new work and reconcile outstanding attempts.
+- Two keys still depend on OpenRouter. For an upstream outage,
+  distinguish changing the inference host behind the same model
+  from changing model, account or API service. [OpenRouter routing][routing]
+  allows fallback by default. For the first auditable trial, name
+  one approved upstream with `provider.only`, set `allow_fallbacks`
+  to false and `require_parameters` to true in the same object.
+  Test a separately approved provider or local model
+  for gateway outages. Check tool behavior, data handling and price
+  first. Changing the recipient or request requires a recorded
+  decision and a new attempt.
+
+## Can we drop the bridge?
+
+**Yes as a separate process.** A model client can read a settled
+instruction, make the HTTP call and submit the answer itself. It
+can run on the same computer as a validator. Keeping the provider
+credential outside code the agent can rewrite is the important
+boundary. Iterfly’s [current placement][placement] also isolates
+credentials and lets its bridge enforce holds independently.
+
+| Option | What happens if the caller disappears? | Recommendation |
+|---|---|---|
+| A logger writes the exchange after the call | A provider can accept a request before the logger saves anything. A successor sees no evidence. | Useful for diagnostics. Insufficient for a faithful history. |
+| The model client records the request before sending and records the outcome before use | A survivor can identify the attempt, recover saved evidence or report uncertainty. | Try this first with two eligible workers. |
+| A Rholang system channel calls a model inside block production | Replay can reuse the recorded output. Competing fresh proposals can each reach the external service before settlement. | Evaluate with a counting fake or a repeatable local computation. Keep paid calls out of this path for now. |
+
+The pinned node’s [AI channels][channels] include OpenAI and
+Ollama. The documented prompt interfaces do not establish support
+for our complete OpenRouter messages and tool definitions. The
+[earlier source review](outside_events_first_findings_review_by_codex.md)
+distinguishes fresh execution from replay. A native alternative
+worth asking F1R3FLY about is a durable notification **after**
+settlement that selected workers can resume from a checkpoint.
+It could replace polling while retaining the same authorization.
+
+## How one call would work in Rholang
+
+Suppose the agent asks which promises need attention. Both workers
+see the same step. A stops. Should B call the model? **The answer
+depends on what settled before A stopped.**
+
+1. **Ask.** The controller saves the question in the transition
+   that needs it. Give the attempt a stable identity covering
+   installation, input, step and attempt number. Freeze the rule,
+   tool versions, model, routing policy, exact request and reason.
+   Keep the pending job on a private channel. Publish only the
+   capability needed to propose a start or return evidence.
+2. **Start.** Ready workers can independently propose `StartModel`.
+   Use a consuming receive such as `for (@job <- pending)` on
+   the private channel for this attempt. Check the signer from
+   `rho:deploy:data`, the assignment generation, expected version
+   and remaining allowance. Allocate disjoint allowances to parallel
+   jobs or join on the same budget record when reserving funds.
+   The winning transition records the worker, its deploy ID and
+   one reservation together. Every refusal restores the unchanged
+   state. Unrelated jobs can proceed independently subject to the
+   agent’s hold policy. No Rholang receive waits for HTTP while
+   holding the agent’s state.
+3. **Send.** Only the original live submitter with its own settled
+   winning receipt and a matching fresh read may send. A successful
+   deploy can carry a refusal. Check the actual result at the block
+   named by its finalized verdict. Journal the possible send durably
+   before making one HTTP attempt. Disable invisible client retries.
+   A replacement reading the winner’s record gets no right to send.
+4. **Return.** Preserve the response before publishing it. Bind the
+   signed outcome to the attempt, Start, worker and frozen request.
+   Submit it to the chain and copy it to the peer independently.
+   A missing peer must never block publication. Test loss of the
+   original host before and after the first remote copy survives.
+   Any worker may relay verifiable saved evidence. Only the matching
+   current attempt can advance the agent once. Store the answer and
+   its application to memory together. A later tool action needs
+   separate authorization. Keep rejected and late outcomes available
+   for audit without letting them change the active step.
+
+The controller can serve read-only recovery with a peek such as
+`for (@job <<- pending)`. A peek gives evidence, never permission
+to call. A self-improvement may change how future prompts are built.
+It cannot rewrite the bytes for a pending call, change its signer
+or acquire the client’s credentials. Trial copies record intended
+requests with no route to a paid provider.
+
+The separate Start costs a settlement round. I would compare it
+with [the earlier proposal to assign at Ask](outside_events_first_findings_review_by_codex_response.md).
+Combining them is faster in principle. If the assigned host is
+already down, an immediate right to send can strand the job before
+another worker gets a chance. With a separate Start, a healthy
+worker can still win an open job. Measure time, phlo and recoveries
+for both. Use a preferred worker and staggered proposals to limit
+contention. A timer may prompt another claim, never another send.
+
+| Settled evidence when B takes over | B’s permitted action |
+|---|---|
+| An open question, possibly with A’s Start still in flight | Propose a competing Start. Send only if B wins and verifies the grant. |
+| A won, no conclusive outcome | Check the journal and provider evidence. Record an unresolved outcome and retain the hold. |
+| A’s exact response survives with trustworthy attribution | Recover the same answer and submit it if still needed. No second inference. |
+| The answer already advanced the step | Continue from that state. A lost notification changes nothing. |
+| A recorded supersede authorizes another attempt | Retain the original attempt, link the new one and its reason. Archive a late reply against the original. |
+
+**There is a real limit.** A can disappear just before sending or
+just after the provider accepts. The same Start can survive both
+events. Even a fresh read cannot revoke a process paused immediately
+after that read. Reassignment protects future contract transitions.
+It cannot recall an HTTP request. Preserve [the owner’s option C](port_iter_to_metta_il.md#resolution-2026-12-25-1335-utc-owner-chose-c-condition-satisfied).
+Resolve with evidence or deliberately supersede under the recorded
+policy, accepting the possible additional charge. Keep the decision,
+holds and any automatic release limits in shared state across
+workers and upgrades. A safe halt fails the uninterrupted-service
+test for that attempt.
+
+Prefer a backend that accepts an attempt ID, suppresses duplicates
+across both worker credentials and returns the original result on
+lookup. Verify its retention window and billing behavior before
+enabling retries. We assume no such guarantee for OpenRouter chat.
+[Generation logs][logs] can help reconcile a known ID. A
+[trace ID][trace] can group multiple calls. Neither alone proves
+that a missing reply means the provider did no work.
+
+## What goes on chain
+
+Keep the owner’s goal of a full conversation record. Define the
+boundary as the application exchange between our client and its
+chosen API. A gateway may do additional internal work we cannot
+observe. The current [Iterfly record format][records] already
+preserves request and response bodies and distinguishes unknown
+outcomes. Extend it with the following evidence.
+
+| Record | Preserve |
+|---|---|
+| Intent | Exact request body bytes, content type, endpoint identity, model and parameters, tool definitions, input and component versions, attempt ID and reason. |
+| Permission | Winning worker identity, Start deploy, policy revision, allowed spend and reservation. |
+| Outcome | Exact response bytes when available, HTTP status, observed model and upstream, generation ID, usage and cost when reported. Preserve error bodies subject to the same secret checks. |
+| Recovery | Missing or partial response, unresolved charge, supporting receipt, supersede authority and successor ID, late evidence and the one accepted transition. |
+
+Start with non-streaming requests. Store large bodies as ordered,
+immutable on-chain chunks, or reference previously stored on-chain
+bytes with a versioned recipe that reconstructs the exact body.
+Check lengths and digests before use. A digest alone cannot recover
+what was said. A partial upload remains incomplete. Test retrieval
+from a second machine after the first disappears and after a late
+join. Preserve an independent history copy beyond the join window.
+
+Check outgoing content **before** recording or sending. Reject a
+request containing a credential. Exclude authentication material
+from logging and quarantine unsafe responses, recording the omission
+and reason. Conversations remain visible to shard readers as intended.
+Private Rholang names control who can act. They do not encrypt records.
+
+A worker’s signature establishes who reported a result. Consensus
+can enforce the permitted state change. Neither certifies the
+provider’s answer or bill. Compare with independent provider receipts
+where available. If an answer disappears before any durable capture,
+record the gap honestly. A full record of every authorized attempt
+is achievable under these rules. Recovery of every response byte
+requires cooperation from the provider or another surviving copy.
+
+## What would convince us?
+
+**Already measured.** In the [Iterfly failure runs](chain_failure_test_results.md#results)
+the shard kept finalizing while a single client route failed. The
+bridge could also lose a response after the fake provider received
+the request. Its local [journal][journal] coordinates users of the
+same storage. Two independent disks would each see an empty journal.
+
+**Offline baseline.** The [Rholang experiment][start] records a
+winning Start for one repaired MM2 tool. The [worker][worker] and
+[seven checks][tests] exercise recovery with one helper role and a
+scripted answer. All seven passed with MORK on Python 3.12.3 and
+3.14.10 using the pinned exports below. These are model, renderer
+and in-memory provider tests. They do not execute the contract on
+a shard or demonstrate independent worker credentials.
+
+**Next experiment.** Extend that isolated copy with two distinct
+worker signers. Keep the Rholang controller responsible for the
+decision. Give each worker an empty local directory and its own
+route. First compare the following schedules offline, then repeat
+on an isolated shard with a counting fake. Keep live accounts out.
+
+| Interruption | Required observation |
+|---|---|
+| A is down before a new question, then repeat with B down | The other worker finishes. Exact request and answer recover from the chain. One fake-provider acceptance. |
+| Both workers claim through different queues, then a proposal is replayed or retried | One settled winner and at most one outside acceptance. Losing and restarted workers send nothing. |
+| A disappears immediately before or after provider acceptance | The controller may look identical in both cases. Independent counts are zero and one. B holds without a second call. |
+| The answer is saved but the worker disappears before publication | B recovers the matching evidence and completes once when a second copy exists. Otherwise preserve the gap. |
+| A delayed answer crosses an upgrade, rollback or supersede | Attribute it to the original step and code. It cannot trigger a second tool action or replace a later answer. |
+| One credential is retired, then the whole gateway fails | New work uses the other authorized worker in the first test. The second requires a separately approved backend or a visible hold. |
+
+Measure time to the next completed turn, provider acceptances,
+phlo including refusals, and bytes missing from a reconstructed
+transcript. Apply [B1–B3, E1, F5 and F8](failure_test_definition.md).
+Report successful continuation separately from safe holds.
+
+## Evidence and revisions
+
+| Source | Revision used here |
+|---|---|
+| f1t3r controller and tests | `3fc5bc78aba1f1180bf9b7fd8d2b366b9e8614d1` |
+| Iterfly launcher, service layout, record format and fake provider | `dort/if` `9613078fac2f543ce839a00779b81b732ed920f5` |
+| Iterfly journal source comparison, no rollout inferred | `dort/if` `3c4fdbc6d74c3dee49f788ba767fd56f53d89246` |
+| F1R3FLY 0.4.46 | `b622788b9b2068618e2a0ff495f9a97ad18c2d5a` |
+| MORK 0.1.0 | `b0de543edabf21c5e6389b4237fae66794a6f8b5` |
+
+See the [source register](../../README.md#source-revisions) for
+PathMap, parser, client and image pins. OpenRouter and WireGuard
+links describe service and transport options consulted on
+29 December 2026. We made no live provider request.
+
+[layout]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/docker/README.md#L65-L78
+[status]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/docs/node/README.md#L154-L159
+[members]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/docs/node/api-reference.md#L865-L888
+[join]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/docs/node/joining-a-network.md#L1-L12
+[channels]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/docs/rholang/10-system-channels.md#L332-L391
+[boot]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/docker/shard.yml#L67-L88
+[queue]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/docs/node/deploy-queue.md#L1-L18
+[launcher]: https://github.com/dort/if/blob/9613078fac2f543ce839a00779b81b732ed920f5/shard/up.sh#L34-L36
+[placement]: https://github.com/dort/if/blob/9613078fac2f543ce839a00779b81b732ed920f5/shard/local.yml#L51-L124
+[records]: https://github.com/dort/if/blob/9613078fac2f543ce839a00779b81b732ed920f5/chain_llm/records.py#L1-L34
+[services]: https://github.com/dort/if/blob/9613078fac2f543ce839a00779b81b732ed920f5/shard/up.sh#L151-L163
+[journal]: https://github.com/dort/if/blob/3c4fdbc6d74c3dee49f788ba767fd56f53d89246/chain_llm/bridge.py#L369-L421
+[start]: https://github.com/dort/f1t3r/blob/3fc5bc78aba1f1180bf9b7fd8d2b366b9e8614d1/rholang/query_start.rho
+[worker]: https://github.com/dort/f1t3r/blob/3fc5bc78aba1f1180bf9b7fd8d2b366b9e8614d1/rholang/query_start_worker.py
+[tests]: https://github.com/dort/f1t3r/blob/3fc5bc78aba1f1180bf9b7fd8d2b366b9e8614d1/rholang/test_query_start.py
+[wg]: https://www.wireguard.com/#cryptokey-routing
+[keys]: https://openrouter.ai/docs/guides/overview/auth/management-api-keys
+[limits]: https://openrouter.ai/docs/api_reference/limits
+[routing]: https://openrouter.ai/docs/guides/routing/provider-selection
+[logs]: https://openrouter.ai/docs/guides/features/logs
+[trace]: https://openrouter.ai/docs/guides/features/broadcast
