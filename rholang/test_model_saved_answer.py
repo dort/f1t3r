@@ -25,7 +25,7 @@ def verdict(status):
     return dict(deploy=NOTE, views={reader: dict(deploy=NOTE, state=status) for reader in activation_race.READERS})
 
 
-class SavedAnswer(UnreportedScenario, unittest.TestCase):
+class SavedAnswerScenario(UnreportedScenario):
     controller = saved.SavedAnswer(A, CUTOFF)
 
     def prepare(self, signer, cmd, note=NOTE):
@@ -68,6 +68,8 @@ class SavedAnswer(UnreportedScenario, unittest.TestCase):
         return claimed, cmd, dict(**snapshot, uri=URI, key=[cmd[3], start], records=rows,
                                   prepared=prepared, submission={"ready": NOTE})
 
+
+class SavedAnswer(SavedAnswerScenario, unittest.TestCase):
     def test_what_survives_the_stop(self):
         for (old, peer), at, compact in product(permutations((A, B)), (CUTOFF, CUTOFF + 1), (False, True)):
             _, _, payload = self.stop(old, peer, at, compact)

@@ -1,0 +1,126 @@
+  // Entry owns cell. Recover the assignment from the immutable NoReply
+  // and compare its predecessor with the same guard the runner used
+  // before the report. Neither lookup can reserve a unit or wake a turn.
+  contract resolveStep(@actor, @signal, @identity, @facts, @store, @job, @height, out) = {
+    for (@index <<- archive) {
+      new head in {
+        lookupNote!(index, [], *head) |
+        for (@entry <- head) {
+          match entry {
+            [previous, [step, ["ModelReport", [[_, _, ["PEER", start, _], _], _,
+              ["AwaitAnswer", n, ["Context", original, ["Question", input, ask], past]]], report, lost],
+              [], [["NoReply"], debit]]] => {
+              if (step == ask and index.nth(1) == [ask, start] and index.nth(0) > 1 and
+                  debit == index.nth(3) and original == store and facts.nth(3) == ["Past", past] and
+                  facts.nth(4) == ["Model", n] and not (height < lost)) {
+                new compared, prior in {
+                  readDebit!(entry.nth(1).nth(1).nth(1),
+                             [index.nth(0) - 1, previous, index.nth(2), debit], *compared) |
+                  if (index.nth(2).contains(start)) { prior!(index.nth(2).get(start)) }
+                  else { prior!([]) } |
+                  for (@checked <- compared; @current <- prior) {
+                    match checked {
+                      ["SharedContext", [assignment, _, _], _, _, _] =>
+                        linkStep!(actor, signal, identity, facts, store, job, height, assignment, current,
+                                  ["Reported", input, ask, start, report, lost, ["NoReply"]], *out)
+                      _ => decline!(facts, store, job, *out)
+                    }
+                  }
+                }
+              } else { decline!(facts, store, job, *out) }
+            }
+            _ => decline!(facts, store, job, *out)
+          }
+        }
+      }
+    }
+  } |
+
+  // Keep the earlier owner command exact. The report ID binds its
+  // versioned assignment. A closed claim can record bytes without Act.
+  contract linkStep(@actor, @signal, @identity, @facts, @store, @job, @height, @assignment, @current, @pending, out) = {
+    match [pending, assignment, facts.nth(4)] {
+      [["Reported", input, ask, start, report, _, _],
+       [priority, through, [client, winner, at], recipe], ["Model", n]] => {
+        if (job == pending and current == []) {
+          if (actor == "owner" and
+              signal == ["SupersedeModel", n, input, ask, store.nth(1), start, report, "owner"]) {
+            putResolution!(start, ["Superseded", [identity, height, signal], []],
+                           "Superseded", facts, store, ["ModelClosed", pending, [identity, height, signal], []],
+                           [identity, height, signal], *out)
+          } else {
+            // Only a versioned AnswerModel can enter the existing Note path.
+            match signal {
+              ["AnswerModel", _, _, _, _, _, _, _] => {
+                new result in {
+                  modelStep!(actor, signal, identity, facts, store,
+                             ["ModelJob", ["Question", input, ask], priority, through,
+                              [client, winner, at], recipe], height, *result) |
+                  for (@kind, @after, @chosen, @waiting, @effect, @details <- result) {
+                    match [kind, effect, waiting, details] {
+                      ["Note", ["Quiet"], ["Offered", offer], [_, _, prediction, _, _]] =>
+                        putResolution!(start, ["Applied", offer, prediction, height, signal.nth(7)],
+                                       kind, after, store, waiting, details, *out)
+                      _ => decline!(facts, store, job, *out)
+                    }
+                  }
+                }
+              }
+              _ => decline!(facts, store, job, *out)
+            }
+          }
+        } else {
+          match job {
+            ["ModelClosed", held, [_, closed, _], []] => {
+              if (held == pending and current == ["Superseded", job.nth(2), []] and
+                  not (height < closed) and (VALID_ANSWER)) {
+                putResolution!(start, ["Superseded", job.nth(2), [identity, height, actor, signal]],
+                               "LateAnswer", facts, store,
+                               ["ModelClosed", held, job.nth(2), [identity, height, actor, signal]],
+                               [identity, height, actor, signal], *out)
+              } else { decline!(facts, store, job, *out) }
+            }
+            _ => decline!(facts, store, job, *out)
+          }
+        }
+      }
+      _ => decline!(facts, store, job, *out)
+    }
+  } |
+
+  // Start and Step are distinct deploy IDs. Only the former names a
+  // resolution. The helper still records a delivery under the latter.
+  contract putResolution(@start, @outcome, @kind, @facts, @store, @job, @details, out) = {
+    for (@index <- archive) {
+      archive!([index.nth(0), index.nth(1), index.nth(2).set(start, outcome), index.nth(3)]) |
+      out!(kind, facts, store, job, ["Quiet"], details)
+    }
+  } |
+
+  // One snapshot supplies both the delivery and resolution, even if a
+  // writer settles while lookupNote is waiting on the immutable entry.
+  contract resolvedNote(@index, @target, out) = {
+    new found in {
+      lookupNote!(index, target, *found) |
+      for (@entry <- found) {
+        match entry {
+          [previous, [step, ["ModelReport", [[_, _, [_, start, _], _], base,
+                     ["AwaitAnswer", _, context]], writer, lost], delivery, [["NoReply"], debit]]] => {
+            if (index.nth(2).contains(start)) {
+              match index.nth(2).get(start) {
+                ["Applied", offer, prediction, noted, body] =>
+                  out!([previous, [step, ["ModelNote", entry.nth(1).nth(1).nth(1).nth(0),
+                        base, context, offer, prediction, noted], delivery,
+                        [body, debit, ["Applied", writer, lost, ["NoReply"]]]]])
+                ["Superseded", decision, late] =>
+                  out!([previous, [step, entry.nth(1).nth(1), delivery,
+                        [["NoReply"], debit, ["Superseded", decision, late]]]])
+                _ => out!([])
+              }
+            } else { out!(entry) }
+          }
+          _ => out!(entry)
+        }
+      }
+    }
+  } |

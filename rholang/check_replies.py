@@ -25,7 +25,7 @@ SHAPES = {
 SIX = {"govern", "decline", "hear", "finishCheck", "taskStep", "sendStep", "confirmStep",
        "bufferStep", "lessonStep", "packageStep", "modelStep", "outageStep", "linkStep",
        "startDelivery", "replayDelivery", "resolveStep", "retireStep", "reportModel",
-       "refusalStep", "reserveModel"}
+       "refusalStep", "reserveModel", "putResolution"}
 STORES = {"cell": 4, "archive": 1, "links": 1, "priorNotes": 1}
 SYSTEM = {"data": 3, "blockData": 3}
 # These are the complete producers of stores in the task kernel. The last
@@ -113,6 +113,11 @@ class Processes:
             if "reserveModel" in self.signatures:
                 writes = POSITION_WRITES
                 value = re.sub(r"spent\+1,[1-9][0-9]*,", "spent+1,LIMIT,", value)
+                if "resolvedNote" in self.signatures and self.name == "putResolution":
+                    # A resolution may add evidence by Start, never move
+                    # the head or reclaim a unit from the allowance.
+                    writes = {("putResolution",
+                               "[index.nth(0),index.nth(1),index.nth(2).set(start,outcome),index.nth(3)]")}
             require((self.name, value) in writes, "unexpected Note index write")
         elif channel == "peekNote":
             params = (["[position]", "key", "index.nth(2)"] if "reserveModel" in self.signatures
