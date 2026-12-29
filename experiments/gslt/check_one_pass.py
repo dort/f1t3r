@@ -4,7 +4,7 @@ from collections import Counter
 import json
 from pathlib import Path
 
-from rholang import ordered_rows, row_bounds, row_cells, row_quote
+from rholang import activation_race, ordered_rows, row_bounds, row_cells, row_quote
 from rholang.probe import require
 from .check_row_bounds import observation
 from .check_row_cost import cases, journal, observations
@@ -33,6 +33,55 @@ def plans(rows):
 def recoveries(rows):
     """Only tickets that reached a plan recovering the seal."""
     return [p for p in plans(rows) if p[-1][2]["details"][2][-1]]
+
+
+def plan_journal(prefix):
+    """Match one plan to the submissions from its Begin through this read only."""
+    symbols = submission_ids(prefix)
+    ticket = symbols[prefix[0][1]]
+    read = symbols[prefix[-1][1]]
+    facts, posted, verified = journal(prefix, symbols, ticket)
+    return ("Through", ticket, str(len(prefix)), read), facts, posted, verified
+
+
+def plan_evidence(rows, strategy):
+    """Compare each reported book and the advice for that book independently."""
+    matches, advice = [], []
+    for prefix in plans(rows):
+        through, facts, posted, verified = plan_journal(prefix)
+        _, ticket, _, read = through
+        matches.append(([through, *facts, *posted, *verified], ("Matched", ticket, read)))
+
+        plan = prefix[-1][2]
+        _, mode, live, keys = plan["details"]
+        begun = prefix[0][2]
+        require(mode == strategy and plan["run"] == begun["run"] and live[:3] == begun["state"][2][:3],
+                "plan for another strategy or draft")
+        book, seal = live[3:]
+        # Only the verified snapshot can supply a gap. Use check replies
+        # for completed rows, even when a later plan reports the same book.
+        evidence = [("At", "a"), ("Strategy", strategy)]
+        evidence.extend(("Pending", key) for key in row_cells.ORDER if key not in book)
+        for _, _, kind, *details in verified:
+            if kind == "Checked":
+                key, verdict, writer = details
+                evidence.extend([(verdict, key), ("Result", key, writer)])
+        if seal:
+            require(keys == [], "sealed plan suggests work")
+            expected = None
+        else:
+            evidence.append(("Unsealed", "Yes"))
+            match keys:
+                case []:
+                    expected = ("SealRows",)
+                case [key]:
+                    expected = ("Single", key)
+                case [left, right]:
+                    expected = ("Pair", left, right)
+                case _:
+                    raise ValueError("invalid plan advice")
+        advice.append((evidence, expected))
+    return matches, advice
 
 
 def prices(rows):
@@ -295,6 +344,9 @@ def check(scenario, mork, text=None, *, restart=None):
     tickets = recoveries(rows)
     require([p[0][1] for p in tickets] == [lesson["ticket"] for lesson in result["lessons"]],
             "missing or repeated recovery")
+    matches, advice = plan_evidence(rows, activation_race.PLAN_SCENARIOS[scenario])
+    print(scenario, "plans", dict(compare_actions(mork, "row_cost.mm2", matches)))
+    print("plan advice", dict(compare_actions(mork, "row_strategy.mm2", advice)))
     print(scenario, dict(compare_actions(mork, "row_cost.mm2", cases(tickets))))
     print(dict(compare_actions(mork, "row_cost.mm2", [remembered(rows)])))
     reads, windows = retirement_windows(rows)

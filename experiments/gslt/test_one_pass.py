@@ -6,23 +6,15 @@ from pathlib import Path
 from unittest import TestCase, skipUnless
 
 from rholang import row_cells
-from .check_one_pass import ONE_PASS, after_stop, plans, prices, recoveries
-from .check_row_cost import cases, charges, journal, observations
+from .check_one_pass import ONE_PASS, after_stop, plan_evidence, plan_journal, plans, prices, recoveries
+from .check_row_cost import cases, charges, observations
 from .check_row_evidence import compare_actions
 from .check_row_quote import BOUNDS
 
 
-def audit(prefix):
-    symbols = {writer: f"w{i}" for i, (_, writer, _, _) in enumerate(prefix)}
-    _, read, plan, _ = prefix[-1]
-    ticket = symbols[plan["details"][2][0]]
-    facts, posted, verified = journal(prefix, symbols, ticket)
-    return ("Through", ticket, str(len(prefix)), symbols[read]), facts, posted, verified
-
-
 def audits(rows):
     for prefix in plans(rows):
-        through, facts, posted, verified = audit(prefix)
+        through, facts, posted, verified = plan_journal(prefix)
         _, ticket, _, read = through
         complete = [through, *facts, *posted, *verified]
         yield complete, ("Matched", ticket, read)
@@ -106,7 +98,7 @@ class OnePassJournalTests(TestCase):
         for name, (_, rows) in self.runs.items():
             positions = 0
             for prefix in plans(rows):
-                through, _, posted, _ = audit(prefix)
+                through, _, posted, _ = plan_journal(prefix)
                 self.assertEqual(int(through[2]), len(prefix))
                 self.assertEqual([(int(p[2]), int(p[3])) for p in posted], list(pairwise(range(len(prefix) + 1))))
                 for index, (edge, (_, _, reply, _)) in enumerate(zip(posted, prefix, strict=True)):
@@ -114,6 +106,76 @@ class OnePassJournalTests(TestCase):
                     self.assertEqual(edge[4:], (reply["kind"], f"w{index}"))
                 positions += len(posted)
             self.assertEqual(positions, 157 if name == "FirstGap" else 137)
+
+    def test_plan_evidence_stays_with_the_installed_strategy_and_draft(self):
+        for name, (_, rows) in self.runs.items():
+            expected = plan_evidence(rows, name)
+            self.assertEqual(plan_evidence([(*r[:3], i) for i, r in enumerate(rows)], name), expected)
+            changed = deepcopy(rows)
+            coverage = recoveries(changed)[-1]
+            plan = coverage[-5][2]["details"]
+            plan[1] = "FirstGap" if name == "BothWaiting" else "BothWaiting"
+            with self.assertRaisesRegex(ValueError, "strategy"):
+                plan_evidence(changed, name)
+            plan[1] = name
+            plan[2][2] = recoveries(rows)[0][-1][2]["details"][2][2]
+            with self.assertRaisesRegex(ValueError, "draft"):
+                plan_evidence(changed, name)
+            changed = deepcopy(rows)
+            recoveries(changed)[-1][-1][2]["details"][3] = ["h"]
+            with self.assertRaisesRegex(ValueError, "sealed plan"):
+                plan_evidence(changed, name)
+
+    @skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN for the per-plan comparison")
+    def test_each_charged_or_unpriced_plan_has_its_own_book_and_advice(self):
+        mork = Path(os.environ["MORK_BIN"])
+        matches, advice = [], []
+        for family in ("Bounds", "OnePass", "Resume", "Quote"):
+            for name in row_cells.STRATEGIES:
+                _, rows = observations(family + name)
+                books, suggestions = plan_evidence(rows, name)
+                self.assertEqual(len(books), len(list(plans(rows))))
+                matches.extend(books)
+                advice.extend(suggestions)
+        self.assertEqual(compare_actions(mork, "row_cost.mm2", matches), dict(Matched=118))
+        self.assertEqual(compare_actions(mork, "row_strategy.mm2", advice),
+                         dict(Single=60, Pair=10, SealRows=24, withheld=24))
+
+    @skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN for the last gap comparison")
+    def test_the_sealed_book_cannot_vouch_for_either_earlier_read_around_h(self):
+        controls = []
+        for name, (_, rows) in self.runs.items():
+            changed = deepcopy(rows)
+            coverage = recoveries(changed)[-1]
+            for index, other in ((-5, "g"), (-3, "h")):
+                book = coverage[index][2]["details"][2][3]
+                book["a"], book[other] = book[other], book["a"]
+            # The original coverage check sees these as two plain reads.
+            self.assertEqual(next(cases([coverage])), next(cases([recoveries(rows)[-1]])))
+            original, advice = plan_evidence(rows, name)
+            altered, same = plan_evidence(changed, name)
+            self.assertEqual(advice, same)
+            self.assertEqual(original[:-3], altered[:-3])
+            self.assertEqual(original[-1], altered[-1])
+            controls.extend((facts, None) for facts, _ in altered[-3:-1])
+        self.assertEqual(compare_actions(Path(os.environ["MORK_BIN"]), "row_cost.mm2", controls),
+                         dict(withheld=4))
+
+    @skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN for the advice comparison")
+    def test_unchanged_writers_cannot_justify_pairing_again_or_sealing_before_h(self):
+        name = "BothWaiting"
+        _, rows = self.runs[name]
+        changed = deepcopy(rows)
+        reads = {p[-1][0]: p[-1][2]["details"] for p in plans(changed)}
+        reads[15][3] = ["c", "d"]  # d has already answered.
+        reads[37][3] = []          # h is still empty.
+        original, advice = plan_evidence(rows, name)
+        same, altered = plan_evidence(changed, name)
+        self.assertEqual(original, same)
+        self.assertEqual([(old, new) for (_, old), (_, new) in zip(advice, altered, strict=True) if old != new],
+                         [(("Single", "c"), ("Pair", "c", "d")), (("Single", "h"), ("SealRows",))])
+        with self.assertRaisesRegex(ValueError, "missing .*extra"):
+            compare_actions(Path(os.environ["MORK_BIN"]), "row_strategy.mm2", altered)
 
     def test_measured_plan_savings_and_retirement_increases_use_different_installations(self):
         # These are two historical reports. Only OnePass has the
@@ -208,7 +270,7 @@ class OnePassJournalTests(TestCase):
                 seal[1] = "d"
             facts, _ = next(cases([altered]))
             inputs.append((facts, None))
-            through, book_facts, posted, verified = audit(altered)
+            through, book_facts, posted, verified = plan_journal(altered)
             inputs.append(([through, *book_facts, *posted, *verified], None))
         self.assertEqual(compare_actions(Path(os.environ["MORK_BIN"]), "row_cost.mm2", inputs), dict(withheld=4))
 
