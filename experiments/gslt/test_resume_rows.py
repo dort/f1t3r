@@ -17,6 +17,7 @@ class ResumeTests(TestCase):
     def setUpClass(cls):
         cls.runs = {strategy: (observations("OnePass" + strategy), observations("Resume" + strategy))
                     for strategy in row_cells.STRATEGIES}
+        cls.priced = [observations("OnePass" + name, text=ONE_PASS.read_text())[1] for name in cls.runs]
 
     def test_count_all_submissions_between_the_same_stop_and_the_same_lesson(self):
         for strategy, ((_, control), (_, rows)) in self.runs.items():
@@ -51,10 +52,9 @@ class ResumeTests(TestCase):
             self.assertIsNone(next(left for b, _, _, _, left in prices(rows) if b == 15))
 
     def test_rates_exclude_the_stopped_ticket_and_all_coverage_charges(self):
-        runs = [observations("OnePass" + name, text=ONE_PASS.read_text())[1] for name in self.runs]
-        self.assertEqual(calibration(runs), row_quote.ONE_PASS)
+        self.assertEqual(calibration(self.priced), row_quote.ONE_PASS)
         changed = []
-        for rows in runs:
+        for rows in self.priced:
             # Alter every charge outside the two training intervals,
             # including checks on ab and the earlier d on ticket 12.
             end = recoveries(rows)[1][-1][0]
@@ -66,6 +66,29 @@ class ResumeTests(TestCase):
         row = changed[0][i]
         changed[0][i] = (*row[:3], row[3] + 700)
         self.assertEqual(calibration(changed), (row_quote.ONE_PASS[0] + 100, *row_quote.ONE_PASS[1:]))
+
+    def test_coverage_outside_the_fit_costs_less_than_both_long_path_estimates(self):
+        errors = []
+        for rows in self.priced:
+            ticket = recoveries(rows)[-1]
+            self.assertEqual(ticket[-1][2]["details"][2][-1][0], "Covered")
+            for i, (_, _, plan, _) in enumerate(ticket):
+                if plan["kind"] != "RowPlan" or plan["details"][2][-1]:
+                    continue
+                _, strategy, live, _ = plan["details"]
+                estimates = []
+                for one_pass in (False, True):
+                    options = dict(run=plan["run"], strategy=strategy, one_pass=one_pass)
+                    _, quote = row_quote.transition(live, "runner", ["RowQuote", live[0]], "quote", **options)
+                    result = row_quote.observe(quote, "quote", live=live, **options)
+                    # Coverage takes the long path from every unsealed plan.
+                    self.assertEqual(result["checks"][1], sum(r[2]["kind"] == "Checked" for r in ticket[i:]))
+                    estimates.append(result["phlo"][1])
+                actual = sum(r[3] for r in ticket[i:])
+                self.assertLess(actual, estimates[1])
+                self.assertLess(estimates[1], estimates[0])
+                errors.append(estimates[1] - actual)
+        self.assertEqual((len(errors), min(errors), max(errors)), (13, 10690, 20941))
 
     def test_predict_before_pricing_the_five_unpaid_submissions(self):
         for _, (_, rows) in self.runs.values():

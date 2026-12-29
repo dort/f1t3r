@@ -603,8 +603,11 @@ python3 -B -m experiments.gslt.check_one_pass OnePass --mork "$MORK_BIN"
 Expect three recovered tickets on each Resume copy. The extra
 `Continued` check binds the writers in both gap reads and the
 read after c to the replies and the sealed book. Its ten journal
-entries fit a single span. The tests withhold that result on 38
-controls per strategy. Replay still checks the full witnesses.
+entries fit a single span. Position five starts the unpaid work
+at batch 16. The two checks at 13 each take one position. The
+tests withhold the result on 38 receipt and writer controls plus
+12 controls for the start of pricing per strategy. Replay still
+checks the full witnesses.
 
 The [comparison after the stop](../docs/handoffs/claude_and_iterfly_mm2_resume.md#what-the-replacement-saved)
 ends with the read recovering d. On Resume it takes five submissions
@@ -613,6 +616,33 @@ ticket and starting another, for 12 or 11 submissions. The price
 column for an individual ticket still stops at retirement. Byte
 counts use compact JSON for synthetic receipts. The OnePass report
 prices the restart. The Resume path has no native measurement.
+
+### Estimating the five submissions on OnePass
+
+The optional [RowQuote copy](row_quote.py) pairs the OnePass
+planner with rates fitted to the completed c and d lessons in the
+[earlier report](../docs/handoffs/claude_shard_runs_of_one_pass.md#all-deploys).
+Its separate read uses one open book and issues no commands.
+The Resume schedules still use the original installations.
+
+```sh
+python3 -B -m rholang.row_quote FirstGap --one-pass
+python3 -B -m rholang.row_quote BothWaiting --one-pass
+python3 -B -m unittest -v rholang.test_row_quote
+MORK_BIN="$MORK_BIN" python3 -B -m unittest -v experiments.gslt.test_resume_rows
+python3 -B -m experiments.gslt.check_one_pass Resume --mork "$MORK_BIN"
+```
+
+The last command reconstructs the fit and prints the [five estimates](../docs/handoffs/claude_and_iterfly_mm2_resume.md#predicting-the-five-charges-before-the-resume-report).
+Both strategies predict 575,442 phlo from the fresh read through
+recovery, excluding the quote itself. Without a paired Resume
+report, expect `None` in the settled column. With `--report`,
+use only the two Resume deploy tables. The comparison subtracts
+the prediction from the settled sum and the settled sum from the
+OnePass restart cost, including retirement. Account for retries
+separately. On the two full OnePass books excluded from the fit,
+the longest estimates exceeded the actual cost at all 13 starts.
+These estimates give no spending guarantee.
 
 ### Changing the lesson on a copy
 
