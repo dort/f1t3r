@@ -105,6 +105,30 @@ class Partial(ReleaseScenario, unittest.TestCase):
                 self.refused(partial, B, bad, 1040)
             self.assertEqual(self.handler.served, 2)
 
+    def test_two_starts_on_copies_of_one_question_can_have_identical_suffixes(self):
+        def branch(old, peer, compact, start, writer):
+            claimed, answer, saved = self.stop(old, peer, compact=compact, start=start)
+            begin, end = pieces(answer, writer)
+            partial = self.lose_receipt(claimed, peer, begin, writer, 1038)
+            view = self.read_prefix(partial, old, 1039)
+            return claimed, partial, begin, end, view, saved["records"][1:]
+
+        for (old, peer), left, right in product(permutations((A, B)), (False, True), (False, True)):
+            a = branch(old, peer, left, "grantA", "beginA")
+            b = branch(old, peer, right, "grantB", "beginB")
+            for (claimed, partial, begin, end, view, log), (_, _, other, tail, foreign, _) in permutations((a, b)):
+                self.assertEqual(begin[1:5], other[1:5])
+                self.assertNotEqual(begin[5], other[5])
+                self.assertEqual(end[-1] == tail[-1], left == right)
+                self.refused(claimed, peer, [*begin[:-1], other[-1]], 1041)
+                for splice in (tail, [*end[:6], *tail[6:]], [*tail[:6], *end[6:]]):
+                    self.refused(partial, peer, splice, 1041)
+                with self.assertRaises(ValueError):
+                    worker.recover(**dict(view, capture=foreign["capture"]))
+                noted = self.lose_receipt(partial, peer, end, "done", 1042)
+                proof = model_flat.recover(**self.history(noted, [], "final", 1043), records=log)
+                self.assertEqual((proof["key"], proof["value"]), ([begin[3], begin[5]], ["Ids", ["A", "C"]]))
+
     def test_direct_finish_and_whole_answer_racing_first_piece(self):
         for (old, peer), compact in product(permutations((A, B)), (False, True)):
             claimed, answer, saved = self.stop(old, peer, compact=compact)
