@@ -103,6 +103,30 @@ class CoverageComparisonTests(TestCase):
                 self.assertEqual(lines[1:3], [(29, 27, "c", 80949, 82977, None),
                                               (29, 27, "d", 80949, 83037, None)])
 
+    def test_settled_charges_from_both_stops_through_recovery(self):
+        report = QUOTE.with_name("claude_shard_runs_of_coverage.md").read_text()
+        for name, first, second, by_kind, deltas, total in (
+                ("FirstGap", (219160, 581024), (94277, 189686, 1663149, 1852835),
+                 dict(RowPlan=-24439, Checked=12719, Sealed=2045), (-753, 1355, 284565), 5710828),
+                ("BothWaiting", (219282, 581088), (94378, 188657, 1564204, 1752861),
+                 dict(RowPlan=-22723, Checked=12861, Sealed=2371), (1556, 1109, 285700), 5731336)):
+            scenario = "Coverage" + name
+            _, rows = observations(scenario, text=report)
+            self.assertEqual(observations(scenario, reverse=True, text=report)[1], rows)
+            self.assertEqual((len(rows), sum(r[3] for r in rows)), (51, total))
+            self.assertEqual((sum(r[3] for r in rows if r[0] == 16),
+                              sum(r[3] for r in rows if 17 <= r[0] <= 21)), first)
+            lines, summary = coverage_comparison(rows, self.controls[name], name)
+            self.assertEqual(tuple(summary[k] for k in ("stopped_plan", "quote_fee", "settled", "after_stop")),
+                             second)
+            self.assertEqual(summary["fee_27_minus_16"], second[1] - first[0])
+            self.assertEqual(summary["settled_by_kind"], by_kind)
+            self.assertEqual(tuple(summary[k] for k in ("work_delta", "outside_delta", "whole_run_delta")),
+                             deltas)
+            if name == "BothWaiting":
+                self.assertEqual(lines[1:3], [(29, 27, "c", 80949, 82977, 83026),
+                                              (29, 27, "d", 80949, 83037, 83086)])
+
     def test_two_extra_reads_do_not_absorb_cost_changes_on_shared_submissions(self):
         for name, rows in self.rows.items():
             control = self.controls[name]
