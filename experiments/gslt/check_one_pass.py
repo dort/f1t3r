@@ -6,6 +6,7 @@ from pathlib import Path
 
 from rholang import activation_race, ordered_rows, row_bounds, row_cells, row_quote
 from rholang.probe import require
+from rholang.protocol import check_receipt
 from .check_row_bounds import observation
 from .check_row_cost import cases, journal, observations
 from .check_row_evidence import compare_actions
@@ -13,6 +14,7 @@ from .check_row_quote import BOUNDS, calibrate
 
 ONE_PASS = BOUNDS.with_name("claude_shard_runs_of_one_pass.md")
 RESUME = BOUNDS.with_name("claude_shard_runs_of_resume.md")
+QUOTE = BOUNDS.with_name("claude_shard_runs_of_quote.md")
 STOP = 15
 
 
@@ -176,6 +178,65 @@ def coverage_prices(ticket, strategy):
     return dict(stopped_plan=ticket[4][3], quote_fee=ticket[5][3], predicted=estimates,
                 batches=bounds[-1], submissions=len(rest), settled=paid,
                 after_stop=paid + ticket[5][3] if measured else None)
+
+
+def aligned_coverage(rows, control):
+    """Compare the shared synthetic receipts up to a one-to-one renaming of deploy IDs."""
+    # Quote acts on 26. Coverage discards 26 and starts the same work at
+    # 28. Match in submission order so a paired batch keeps both queues.
+    common = [r for r in rows if r[0] not in (26, 27)]
+    pairs = list(zip(common, control, strict=True))
+    writers = {old[1]: new[1] for new, old in pairs}
+    require(len(writers) == len(control) and len({r[1] for r in rows}) == len(rows), "reused submission ID")
+
+    def rename(value):
+        if isinstance(value, list):
+            return [rename(v) for v in value]
+        if isinstance(value, dict):
+            return {k: rename(v) for k, v in value.items()}
+        return writers.get(value, value)
+
+    for new, old in pairs:
+        require(new[0] == old[0] + (2 if old[0] >= 26 else 0), "misaligned coverage batch")
+        check_receipt(new[2], rename(old[2]))
+    return pairs
+
+
+def coverage_comparison(rows, control, strategy):
+    """Compare the fresh plan through recovery with the same work in the earlier Quote run."""
+    pairs = aligned_coverage(rows, control)
+    ticket = recoveries(rows)[-1]
+    summary = coverage_prices(ticket, strategy)
+    direct = recoveries(control)[-1][4:]
+    require(direct[0][0] == 26 and direct[-1][0] + 2 == ticket[-1][0], "wrong Quote interval")
+    require(all(type(r[3]) is int and r[3] >= 0 for r in control), "need the Quote control charges")
+    priced = summary["settled"] is not None
+    if priced:
+        require(all(type(r[3]) is int and r[3] >= 0 for r in rows), "incomplete Coverage charges")
+    else:
+        require(all(r[3] is None for r in rows), "incomplete Coverage charges")
+    prediction = row_quote.path(2, 6, pair=strategy == "BothWaiting", one_pass=True)
+    lines, previous, current = [], Counter(), Counter()
+    for new, old, estimate in zip(ticket[6:], direct, prediction, strict=True):
+        kind = new[2]["kind"]
+        label = new[2]["details"][1] if kind == "Checked" else kind
+        lines.append((new[0], old[0], label, estimate, old[3], new[3]))
+        previous[kind] += old[3] - estimate
+        if priced:
+            current[kind] += new[3] - estimate
+
+    baseline = sum(r[3] for r in direct)
+    summary.update(quote_control=baseline, control_minus_prediction=previous.total(), control_by_kind=dict(previous))
+    if priced:
+        fee, = [r[3] for r in rows if r[2]["kind"] == "RowQuote" and r[0] == 16]
+        outside = sum(new[3] - old[3] for new, old in pairs if old[0] < 26 or old[0] > direct[-1][0])
+        total = sum(r[3] for r in rows) - sum(r[3] for r in control)
+        require(total == outside + summary["stopped_plan"] + summary["after_stop"] - baseline,
+                "unaccounted coverage charge")
+        summary.update(fee_27_minus_16=summary["quote_fee"] - fee,
+                       settled_minus_prediction=current.total(), settled_by_kind=dict(current),
+                       work_delta=summary["settled"] - baseline, outside_delta=outside, whole_run_delta=total)
+    return lines, summary
 
 
 def prices(rows):
@@ -452,7 +513,15 @@ def check(scenario, mork, text=None, *, restart=None):
         print("work after ab", dict(compare_actions(mork, "row_remaining.mm2", [work])))
         full = coverage_continuation(ticket, strategy)
         print("through coverage", dict(compare_actions(mork, "row_cost.mm2", [full])))
-        print("coverage from fresh plan 28", coverage_prices(ticket, strategy))
+        _, control = observations("Quote" + strategy, text=QUOTE.read_text())
+        lines, comparison = coverage_comparison(rows, control, strategy)
+        cuts = ((recoveries(control)[-1], 4), (ticket, 6))
+        audits = (case for journal_rows, cut in cuts for case in cases([journal_rows], cut=cut))
+        print("Quote and Coverage from their own plans", dict(compare_actions(mork, "row_cost.mm2", audits)))
+        print("Coverage_batch Quote_batch command predicted Quote_settled Coverage_settled")
+        for line in lines:
+            print(*line)
+        print("coverage from fresh plan 28", comparison)
     matches, advice = plan_evidence(rows, strategy)
     print(scenario, "plans", dict(compare_actions(mork, "row_cost.mm2", matches)))
     print("plan advice", dict(compare_actions(mork, "row_strategy.mm2", advice)))

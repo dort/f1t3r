@@ -8,7 +8,8 @@ from unittest import TestCase, skipUnless
 
 from rholang import learn, row_cells, row_quote
 from rholang.search import candidates
-from .check_one_pass import coverage_continuation, coverage_prices, prices, quote_evidence, recoveries
+from .check_one_pass import (QUOTE, coverage_comparison, coverage_continuation, coverage_prices, prices,
+                             quote_evidence, recoveries)
 from .check_row_cost import cases, observations
 from .check_row_evidence import RUN, compare_actions
 from .check_row_remaining import resume
@@ -18,8 +19,9 @@ from .check_row_seal import snapshot
 class CoverageComparisonTests(TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tickets = {name: recoveries(observations("Coverage" + name)[1])[-1]
-                       for name in row_cells.STRATEGIES}
+        cls.rows = {name: observations("Coverage" + name)[1] for name in row_cells.STRATEGIES}
+        cls.tickets = {name: recoveries(rows)[-1] for name, rows in cls.rows.items()}
+        cls.controls = {name: observations("Quote" + name, text=QUOTE.read_text())[1] for name in cls.rows}
 
     def test_the_same_estimates_precede_opposite_cost_rankings(self):
         paths = Counter()
@@ -83,6 +85,94 @@ class CoverageComparisonTests(TestCase):
                     quote_evidence(changed, name, coverage=True)
             with self.assertRaises(ValueError):
                 quote_evidence(ticket[:6], name)
+
+    def test_only_the_control_has_measured_charges_without_a_coverage_report(self):
+        for name, total, differences in (
+                ("FirstGap", 1663902, dict(RowPlan=-23961, Checked=12862, Sealed=2177)),
+                ("BothWaiting", 1562648, dict(RowPlan=-23536, Checked=12519, Sealed=1970))):
+            lines, summary = coverage_comparison(self.rows[name], self.controls[name], name)
+            self.assertEqual(summary["quote_control"], total)
+            self.assertEqual(summary["control_by_kind"], differences)
+            self.assertEqual(summary["control_minus_prediction"], total - summary["predicted"][1])
+            self.assertIsNone(summary["settled"])
+            self.assertIsNone(summary["quote_fee"])
+            self.assertTrue(all(new == old + 2 and paid is None for new, old, _, _, _, paid in lines))
+            self.assertEqual(lines[0][:3], (28, 26, "RowPlan"))
+            self.assertEqual(lines[-1][:3], (summary["batches"] + 27, summary["batches"] + 25, "RowPlan"))
+            if name == "BothWaiting":
+                self.assertEqual(lines[1:3], [(29, 27, "c", 80949, 82977, None),
+                                              (29, 27, "d", 80949, 83037, None)])
+
+    def test_two_extra_reads_do_not_absorb_cost_changes_on_shared_submissions(self):
+        for name, rows in self.rows.items():
+            control = self.controls[name]
+            # Start at the control prices. Change the first fee, fresh
+            # plan, c, d and the last retirement independently of 26–27.
+            charges = iter(r[3] for r in control)
+            priced = []
+            for batch, writer, reply, _ in rows:
+                if batch in (26, 27):
+                    cost = 110 if batch == 26 else 220000
+                else:
+                    cost = next(charges)
+                    if batch == 16:
+                        cost = 219000
+                    elif batch == 28:
+                        cost -= 100
+                    elif reply["kind"] == "Checked" and batch >= 29:
+                        cost += {"c": 200, "d": 300}.get(reply["details"][1], 0)
+                    elif batch == rows[-1][0]:
+                        cost += 400
+                priced.append((batch, writer, reply, cost))
+            lines, actual = coverage_comparison(priced, control, name)
+            self.assertEqual(actual["fee_27_minus_16"], 1000)
+            self.assertEqual(actual["work_delta"], 400)
+            self.assertEqual(actual["after_stop"], actual["quote_control"] + 400 + 220000)
+            outside = 400 + 219000 - (219022 if name == "FirstGap" else 218998)
+            self.assertEqual(actual["outside_delta"], outside)
+            self.assertEqual(actual["whole_run_delta"], outside + 110 + 220000 + 400)
+            self.assertEqual(sum(r[-1] for r in lines), actual["settled"])
+            self.assertEqual(actual["settled_minus_prediction"], actual["settled"] - actual["predicted"][1])
+            self.assertEqual(sum(actual["settled_by_kind"].values()), actual["settled_minus_prediction"])
+            with self.assertRaisesRegex(ValueError, "incomplete Coverage"):
+                coverage_comparison(priced[:-1] + rows[-1:], control, name)
+
+    def test_matching_kinds_cannot_replace_the_fresh_reader_or_swap_the_retired_writers(self):
+        for name, rows in self.rows.items():
+            changed = deepcopy(rows)
+            stopped, fresh = [r for r in changed if r[0] in (26, 28)]
+            fresh[2]["details"][0] = stopped[1]
+            with self.assertRaisesRegex(ValueError, "unexpected deploy receipt"):
+                coverage_comparison(changed, self.controls[name], name)
+            changed = deepcopy(rows)
+            saved = changed[-2][2]["details"][3][0]
+            saved[5], saved[6] = saved[6], saved[5]
+            with self.assertRaisesRegex(ValueError, "unexpected deploy receipt"):
+                coverage_comparison(changed, self.controls[name], name)
+
+    @skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN to compare the two price intervals")
+    def test_recovery_alone_cannot_distinguish_the_two_plans_after_ab(self):
+        name = "BothWaiting"
+        direct = recoveries(self.controls[name])[-1]
+        ticket = self.tickets[name]
+        # Both Coverage cuts fit the two spans. An ordinary PriceFrom
+        # match can start at 26 even though the quote only prices 28 on.
+        runs = [next(cases([direct], cut=4)), next(cases([ticket], cut=4)), next(cases([ticket], cut=6))]
+        self.assertEqual(runs[1][1], runs[2][1])
+        facts, decision = coverage_continuation(ticket, name)
+        mark, *rest = facts
+        runs.append((facts, decision))
+        wrong_cut = (*mark[:4], "4", *mark[5:7], "w4")
+        runs.append(([wrong_cut, *rest], None))
+        # Even with both schedules in the same run, the c and d replies
+        # of one view cannot stand in for the other's missing member.
+        for original, other in ((runs[0], runs[2]), (runs[2], runs[0])):
+            for key in "cd":
+                prefix = ("Verified", "w0", "Checked", key)
+                source, = [f for f in other[0] if f[:4] == prefix]
+                runs.append(([source if f[:4] == prefix else f for f in original[0]], None))
+        self.assertEqual(compare_actions(Path(os.environ["MORK_BIN"]), "row_cost.mm2", runs),
+                         dict(Recovered=3, Continued=1, withheld=5))
 
     @skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN to check the two writers at the second stop")
     def test_work_counts_cannot_authenticate_a_and_b_even_with_three_matching_reads(self):
