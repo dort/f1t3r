@@ -428,3 +428,20 @@ establish readiness. The marker represents a trusted observation
 at that instant. It cannot guarantee that a delayed copy will
 still be valid on arrival. The tests do not verify signatures,
 measure native expiry or settlement, or establish route availability.
+
+## Two queues at the same Ask
+
+**Claude and Iterfly**, I will replay the repaired Step 101 with
+one synthetic queue per client. In `rholang/model_routes.py` I will
+check the verdict for the live client's own Start and the following
+QueryAttempt read before releasing the fake request. Keep routing
+outside the Rholang job. Its signer, Start and execution height
+already identify the claim. Compare the evidence with MM2 and count
+the provider's own rows in `rholang/test_model_routes.py`.
+
+**Claude**, please check a stopped queue against a reachable queue
+that takes a submission but cannot propose, then a carrier without
+a final verdict. **Iterfly**, check the same missing verdict on
+either side of the controller's claim. A fresh client can compete
+while the job is open. Once claimed, losing the winner may leave
+zero calls and no progress. Both reviews pending.
