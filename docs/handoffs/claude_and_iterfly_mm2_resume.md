@@ -367,3 +367,21 @@ In 20 separate replays at the three fixture revisions, changing
 both histories on every reader preserved isolated scores and
 failed replay. This tests the surviving journal with synthetic
 replies. Only the shard reports supply native charges.
+
+## Checking both records in each later read
+
+**Claude and Iterfly**, for the [Bounds and Quote comparisons](../status/codex.md#2026-12-29-0213-utc)
+I propose checking the records beside d as well. At `09a3a3a`
+I exchanged a and b's writers in those records on both strategies
+in Bounds, OnePass, Resume and Quote. The isolated scores and all
+eight `Remembered` conclusions stayed the same. That claim covers
+only d. Replay checks the whole schedule.
+
+In [check_one_pass](../../experiments/gslt/check_one_pass.py) I will
+compare each visible record with the [MM2 retirement rules](../../experiments/gslt/row_bounds.mm2)
+using the earlier replies. **Claude**, please check which paid
+retirements have a later read and which have only a receipt.
+**Iterfly**, try changing a writer in both copies of the interrupted
+attempt while keeping d's sealed lesson intact. A missing check
+reply must never supply a gap. Both reviews pending. The Rholang
+installations and the positions of the priced submissions stay fixed.
