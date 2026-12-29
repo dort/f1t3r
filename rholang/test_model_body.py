@@ -20,11 +20,11 @@ def spelling(compact):
     return json.dumps(live.response(START), separators=(",", ":") if compact else None).encode()
 
 
-class Bodies(RouteScenario, unittest.TestCase):
+class BodyScenario(RouteScenario):
     controller = model_body
 
     def completed(self, holder, compact=False, *, command_only=False):
-        self.controller = model_transcript if command_only else model_body
+        self.controller = model_transcript if command_only else type(self).controller
         self.provider()
         # The other client is gone before this question arrives.
         Session(self, B if holder == A else A).stop()
@@ -54,6 +54,24 @@ class Bodies(RouteScenario, unittest.TestCase):
         self.refused(noted, holder, answer, 1041)
         return claimed, answer, noted, helpers.read(self.log)
 
+    def next_answer(self, asked, client):
+        session = Session(self, client)
+        _, first = session.submit(asked, "again", 1830)
+        session.receive(first)
+        claimed, verdict = session.submit(asked, "next-start", 1831)
+        session.receive(verdict)
+        _, view = session.submit(claimed, "confirmed", 1832)
+        request = session.receive(view)
+        self.provider()
+        status, data = helpers.exchange_bytes(self.handler, self.log, **request,
+                                              response_body=live.response("next-start"))
+        peek, = view["views"]["observer"]["receipts"]
+        new = worker.answer(peek, self.run_id, "confirmed", client, status, data)
+        session.stop()
+        return claimed, new, data
+
+
+class Bodies(BodyScenario, unittest.TestCase):
     def verified(self, state, *, command_only=False):
         command = ["ModelTranscript", STEP]
         term = gslt.Call(command).term(self.run_id, URI)
@@ -159,19 +177,7 @@ class Bodies(RouteScenario, unittest.TestCase):
             before = self.read(asked, STEP, 1821, [])
             self.assertEqual(worker.recover(**before), proof)
             client = B if holder == A else A
-            session = Session(self, client)
-            _, first = session.submit(asked, "again", 1830)
-            session.receive(first)
-            claimed, verdict = session.submit(asked, "next-start", 1831)
-            session.receive(verdict)
-            _, view = session.submit(claimed, "confirmed", 1832)
-            request = session.receive(view)
-            self.provider()
-            status, data = helpers.exchange_bytes(self.handler, self.log, **request,
-                                                  response_body=live.response("next-start"))
-            peek, = view["views"]["observer"]["receipts"]
-            new = worker.answer(peek, self.run_id, "confirmed", client, status, data)
-            session.stop()
+            claimed, new, data = self.next_answer(asked, client)
             self.refused(claimed, client, [*new[:-1], answer[-1]], 1833)
             kind, after, *_ = self.issue(claimed, client, new, "next-note", 1834)
             self.assertEqual(kind, "Note")

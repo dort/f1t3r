@@ -1,0 +1,38 @@
+  // Entry owns cell until saveModel returns. Move the entire displaced
+  // entry, including its delivery claim and the exact client bytes.
+  contract retainModel(@current, @decisions, out) = {
+    for (@saved <- archive; @past <- priorNotes) {
+      archive!(current) |
+      match saved {
+        [step, _, _, ["HTTP", "200", _, start, _, _]] =>
+          priorNotes!([[step, start], past.nth(1).set(step, [past.nth(0), saved])])
+        _ => priorNotes!(past)
+      } |
+      out!(decisions)
+    }
+  } |
+
+  // The runner peeks at both stores in one receive. [] selects the
+  // newest Note. Each other lookup must match the Step and its Start.
+  contract readHistory(@saved, @past, @target, @height, out) = {
+    new selected in {
+      match target {
+        [] => selected!([past.nth(0), saved])
+        [String, String] => {
+          if (past.nth(1).contains(target.nth(0))) { selected!(past.nth(1).get(target.nth(0))) }
+          else { selected!([past.nth(0), saved]) }
+        }
+        _ => selected!([])
+      } |
+      for (@entry <- selected) {
+        match entry {
+          [previous, [ref, _, _, ["HTTP", "200", _, start, _, _]]] => {
+            if (target == [] or target == [ref, start]) {
+              out!([height, target, previous, entry.nth(1)])
+            } else { out!([]) }
+          }
+          _ => out!([])
+        }
+      }
+    }
+  } |

@@ -1,0 +1,9 @@
+; One verified head and a lookup of its predecessor. The command returned
+; no authority. This conclusion names the two client reports only.
+(exec 11 (, (Latest $v $step $start $older $prior)
+            (Lookup $v $older $prior)
+            (Note $v $step $start $writer)
+            (Note $v $older $prior $first)
+            (Body $v $writer $start)
+            (Body $v $first $prior))
+         (, (Action $v History $first $writer)))

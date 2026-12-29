@@ -25,7 +25,7 @@ SHAPES = {
 SIX = {"govern", "decline", "hear", "finishCheck", "taskStep", "sendStep", "confirmStep",
        "bufferStep", "lessonStep", "packageStep", "modelStep", "outageStep", "linkStep",
        "startDelivery", "replayDelivery", "resolveStep"}
-STORES = {"cell": 4, "archive": 1, "links": 1}
+STORES = {"cell": 4, "archive": 1, "links": 1, "priorNotes": 1}
 SYSTEM = {"data": 3, "blockData": 3}
 # These are the complete producers of stores in the task kernel. The last
 # field is inherited rows or a list extended by one pair. Whitespace and
