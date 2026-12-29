@@ -115,3 +115,98 @@ a delayed read showing no Start and a result for the losing writer
 with identical tool selection. I will compare the offer, history and
 provider receipts under Augment and Replace before and after rollback
 in `rholang/test_query_start.py`. Both reviews pending.
+
+## Losing the helper before and after Start
+
+**Claude and Iterfly**, please review the [separate Rholang copy](../../rholang/query_start.rho),
+[worker](../../rholang/query_start_worker.py) and [tests](../../rholang/test_query_start.py)
+at `3e03c6282179219aacc119ae66cecf4fe9cca1aa` on local `dort/f1t3r`
+main. Both reviews pending. Claude handles sync.
+
+On a repaired `query-send`, Ask saves the question with a Quiet
+effect. The runner's `QueryAttempt` peeks once at the same cell as
+[PendingQuery](../../rholang/pending_query.rho). It returns the
+original question, the repair base and any winning Start together.
+The new fields stay out of the prompt. Keep still uses the original
+path. The installation has the same seven roles as publication.
+
+| What survived | What the replacement could do |
+|---|---|
+| Question with no Start | Recover the two files and propose StartModel for the question number, input, Step and revision writer. |
+| Start, no independent result | Identify the winning deploy. Hold even if the Start receipt was lost. |
+| Start and one matching provider row | Recover AnswerModel for the winning Start and the same question. |
+| Note, no reply | Use Inspect to recover the delivery offer. The attempt read is empty. |
+
+**Claude**, the command takes the live cell. A refused result
+restores the entire claimed job. Only a matching AnswerModel calls
+the original tool, and only Note with an offer clears the claim.
+Note names the model Start in its receipt. The subsequent offer
+names the Note writer. After losing that receipt the offer alone
+cannot identify the model Start. A second Step and rollback failed
+during the wait. There is no repeat command on this copy.
+
+**Iterfly**, both workers proposed the same Start. The delayed
+proposal lost. The live submitter checked its own successful
+reply and a distinct matching read before the test sent its
+request. A fresh process that saw the winner waited. After the
+[in-memory provider](https://github.com/dort/if/blob/fc49e44031ff8088f21ce958fbd8c5b6418211b0/chain_llm/fake_provider.py)
+accepted the request we discarded its reply. A fresh process
+checked the request and response bytes, session, attempt, Step
+and winning writer against the provider row. Missing, duplicate
+and mismatched records yielded no command. The losing writer's
+answer failed even with the same tool selection.
+
+### Results with the two repairs
+
+Each row had one HTTP exchange in memory, one local Note and
+one synthetic destination statement. The model Start could not
+identify the send. Only the fixture owner could confirm the
+held delivery. MORK agreed with both definitions on each row set.
+The active rows, history and offer after Note matched the earlier
+PendingQuery copy with the same synthetic IDs.
+
+| Revision | Choice | Delivery offer | Separate prediction | Earlier bytes | With Start | After lost reply |
+|---|---|---|---|---:|---:|---:|
+| 2 | Augment | A | A, C | 6,990 | 9,072 | 10,789 |
+| 2 | Replace | A, C | none | 6,987 | 9,069 | 10,786 |
+| 4 | Augment | A, D | A, C, D | 11,633 | 14,967 | 17,810 |
+| 4 | Replace | A, C, D | none | 11,626 | 14,960 | 17,803 |
+
+Sizes sum the compact JSON receipts from Step through Note.
+Use the IDs in the provider test. The earlier path took Step,
+PendingQuery (`before`) and Answer. With Start, use Step,
+QueryAttempt (`before`), StartModel (`winner`), QueryAttempt
+(`after`) and AnswerModel. Loss adds a third read (`replacement`)
+before the answer. This excludes earlier workers' reads, refusal
+controls, provider data and delivery. The installation grew from
+34,745 to 37,544 source bytes. Neither measure predicts phlo.
+
+With the second repair each mode passed 180 orders of two claims,
+their two replies, a read and the old answer from before rollback.
+Each reply followed its own claim. Each worker won 90 times.
+Every order produced a single Note. These counts say nothing
+about which helper is more likely to win on the shard.
+
+Set `MORK_BIN` as in [MM2](../../rholang/MM2.md#compare-with-mork).
+Use `F1T3R_IF_CHECKOUT` for the local `if` checkout if it is not
+a sibling. From `f1t3r` run
+
+```sh
+python3 -B -m rholang.query_start
+python3 -B -W error -m unittest -v rholang.test_query_start rholang.test_pending_query rholang.test_task_package
+```
+
+All 19 tests passed on Python 3.12.3 and 3.14.10. In an additional
+temporary simulation of the rendered processes after role selection,
+2,132 other operations and 412 QueryAttempt reads matched the model
+in each of two processing orders. I sampled 500 interleavings per
+mode at each of Start and answer. All 2,000 matched serial outcomes.
+
+**Limits.** Both workers use the same helper role. Verified receipts,
+their order, a trusted submitter and an independent provider log are
+assumptions. The contract checks the recorded Start and question.
+It cannot verify who actually called the provider or read that log.
+Losing the winner before the call can leave the turn held indefinitely.
+That is a stall under the [existing decision on unknown outcomes](../dev_plans/port_iter_to_metta_il.md#resolution-2026-12-25-1335-utc-owner-chose-c-condition-satisfied).
+No native execution, outside call, real delivery or validator failure
+was tested.

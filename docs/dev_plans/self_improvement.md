@@ -348,6 +348,14 @@ question. In Augment only the original answer entered the offer.
 This offline read cannot establish whether the model received
 the request or authorize another call.
 
+In the [separate F5 test with a model Start](../handoffs/claude_and_iterfly_mm2_pending_query.md#losing-the-helper-before-and-after-start),
+two helpers recovered the same question. Only one claim survived.
+After the provider accepted the request, a fresh process recovered
+the original result from one independent fixture record. With no
+record it waited, even after losing the Start reply. The acceptance
+and delivery statements were synthetic. In all 180 offline orders
+per mode the original task offer contained only the accepted IDs.
+
 For [F3](failure_test_definition.md#f-self-improvement) the separate
 [two-draft test](../../rholang/TURNS.md#two-task-drafts-against-one-base)
 compares two definitions with different clause order. The answers
