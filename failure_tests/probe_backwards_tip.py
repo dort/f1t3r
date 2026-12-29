@@ -39,7 +39,7 @@ def trial(checkout, root, height, restart, lag, first):
     node.show_block.side_effect = lambda key: block(int(key, 16))
     node.deploy_finalization_status.side_effect = lambda sig: Row(
         state=records.DEPLOY_STATE_FINALIZED, latestBlockHash=bytes.fromhex(f"{heights[sig]:064x}"))
-    records.read_record = lambda client, sig, key: history[heights[sig]][2]
+    node.get_data_at_deploy_id.side_effect = lambda sig, block_hash: Row(par=[history[int(block_hash, 16)][2]])
     requested = []
 
     def start():

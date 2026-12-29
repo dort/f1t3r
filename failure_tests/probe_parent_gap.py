@@ -46,7 +46,7 @@ def trial(checkout, root, missing, restart, pin, second_gap=None):
     node.show_block.side_effect = lambda name: block(*divmod(int(name, 16), 3))
     node.deploy_finalization_status.return_value = Row(state=records.DEPLOY_STATE_FINALIZED,
                                                       latestBlockHash=bytes.fromhex(block_id(request, 2)))
-    records.read_record = lambda *args: row
+    node.get_data_at_deploy_id.return_value = Row(par=[row])
     observed = []
 
     def start():

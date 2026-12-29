@@ -56,11 +56,17 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
         for deploy in deploys:
             locations[deploy] = name
             signer = "owner" if deploy == "C" else "iter"
-            term = records.record_term(rows[deploy]) if deploy != "X" else "new cell in { cell!(0) }"
+            if deploy == "X":
+                term = ('new reply(`rho:system:deployId`) in { reply!([0, 3]) }'
+                        if source == "list" else "new cell in { cell!(0) }")
+            else:
+                term = records.record_term(rows[deploy])
             if deploy == "C" and source == "space":
                 term = " " + term
             if deploy == "C" and source == "empty":
                 term = ""  # hypothetical observer omits the source, not an empty on-chain program
+            if deploy == "C" and source in ("map-first", "list-first"):
+                term = term.removesuffix(" }") + " | deployId!([0, 3]) }"
             blocks[name].deploys.append(Row(sig=deploy, deployer=signer, errored=False, term=term))
         return name
 
@@ -74,7 +80,7 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
     for h in range(3, height):
         parent = add(h, [parent])
     closure = add(height, [parent], "C")
-    sibling = add(height, [parent], "X") if source == "install" else add(height, [parent])
+    sibling = add(height, [parent], "X") if source in ("install", "list") else add(height, [parent])
     if mode == "held":
         # The bridge already has R in memory behind an unresolved U.
         # A releases U but C closes R. Only S should reach the provider.
@@ -117,15 +123,22 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
         return Row(state=records.DEPLOY_STATE_PENDING if pending else records.DEPLOY_STATE_FINALIZED,
                    latestBlockHash=bytes.fromhex(locations[deploy]))
 
-    def data(client, deploy, name):
+    def data(deploy, block_hash):
+        if block_hash != locations[deploy]:
+            raise AssertionError("read outside the finalized block")
         if gap == "data" and deploy == "C":
             interrupt(TimeoutError())
-            return None
-        return None if deploy == "X" else rows[deploy]
+            return Row(par=[])
+        if deploy == "X":
+            return Row(par=[[0, 3]]) if source == "list" else None
+        if deploy == "C" and source in ("map-first", "list-first"):
+            values = [rows[deploy], [0, 3]]
+            return Row(par=values if source == "map-first" else values[::-1])
+        return Row(par=[rows[deploy]])
 
     node.show_block.side_effect = show
     node.deploy_finalization_status.side_effect = status
-    records.read_record = data
+    node.get_data_at_deploy_id.side_effect = data
     # A restart can republish an already saved response. Keep its synthetic ID.
     records.sign_record = lambda client, key, record: Row(
         sig=record["request"].encode(), SerializeToString=lambda: record["request"].encode())
@@ -270,14 +283,30 @@ def check_record_source(checkout):
     quiet = ("", True, 0, 5, 5, "S")
     partial = ("RS", False, 0, 3, 2, "")
     for source, gap in (("canonical", None), ("install", None), ("install", "data"),
-                        ("space", None), ("empty", None)):
+                        ("list", None), ("list", "data"), ("space", None), ("empty", None), ("empty", "data")):
         with TemporaryDirectory() as tmp, redirect_stdout(StringIO()), redirect_stderr(StringIO()):
             result = trial(checkout, Path(tmp), gap, "reference", source=source)
         expected = (partial, partial, full) if gap else (full, quiet, quiet)
-        ok = result == expected or (source == "empty" and result == (partial, partial, full))
+        ok = result == expected
         print("PASS" if ok else "FAIL", source, gap, result)
         failures += int(not ok)
     return int(bool(failures))
+
+
+def check_multiple_values(checkout):
+    """One hypothetical owner deploy stores both a supersede and a list.
+
+    Require the same effect in either enumeration order. A reader can
+    withhold the batch for ambiguity or see the closure and send S.
+    """
+    outcomes = []
+    for source in ("map-first", "list-first"):
+        with TemporaryDirectory() as tmp, redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+            result = trial(checkout, Path(tmp), None, "reference", source=source)
+        print(source, result)
+        outcomes.append([(poll[1], *poll[4:]) for poll in result])
+    return int(outcomes[0] != outcomes[1] or any(
+        poll not in ((False, 2, ""), (True, 5, "S")) for poll in outcomes[0]))
 
 
 def check_older_tip(checkout, *, poll_error=False):
@@ -365,6 +394,8 @@ def main():
     scenario = parser.add_mutually_exclusive_group()
     scenario.add_argument("--record-source", action="store_true",
                           help="compare generated, reformatted and unavailable source with an unrelated install")
+    scenario.add_argument("--multiple-values", action="store_true",
+                          help="compare both orders of a supersede and a list at one deploy ID")
     scenario.add_argument("--older-tip", action="store_true",
                           help="fall behind after a partial poll")
     scenario.add_argument("--poll-error", action="store_true",
@@ -379,6 +410,8 @@ def main():
     print("Each poll shows (rows, complete, unserved, reader next height, saved height, cumulative calls)")
     if args.record_source:
         return check_record_source(args.if_checkout)
+    if args.multiple_values:
+        return check_multiple_values(args.if_checkout)
     if args.poll_exit:
         return check_poll_exit(args.if_checkout)
     if args.height_timeout:

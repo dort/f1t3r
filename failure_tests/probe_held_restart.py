@@ -31,6 +31,9 @@ def modules(checkout):
         records = load("records", checkout / "chain_llm/records.py")
         sys.modules["chain_llm"] = SimpleNamespace(records=records)
         bridge = load("bridge", checkout / "chain_llm/bridge.py")
+    # The fake clients supply already decoded values in data.par. Exercise
+    # the reader's own distinction between no data, a non-record and a map.
+    records.par_value = lambda value: value
     bridge.PrivateKey.from_hex.return_value.get_public_key.return_value.to_hex.return_value = "bridge"
     return records, bridge
 
@@ -66,7 +69,8 @@ def trial(records, bridge, root, gap, restart=True, pin=False):
     node.deploy_finalization_status.side_effect = lambda key: SimpleNamespace(
         state=records.DEPLOY_STATE_FINALIZED,
         latestBlockHash=bytes.fromhex(next(block_hash(h) for h, (d, _) in blocks.items() if d == key)))
-    records.read_record = lambda client, deploy, key: blocks[int(key, 16)][1]
+    node.get_data_at_deploy_id.side_effect = lambda deploy, block_hash: SimpleNamespace(
+        par=[blocks[int(block_hash, 16)][1]])
     dispatched = []
 
     def start():
