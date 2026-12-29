@@ -9,9 +9,9 @@ import unittest
 from unittest.mock import patch
 
 from experiments.gslt.check_row_evidence import compare_actions
-from . import (activation_race, check_replies, gslt, helpers, model_clients,
+from . import (activation_race, check_replies, gslt, helpers, model_claim_worker, model_clients,
                model_encoding, model_encoding_worker as worker, model_history_worker,
-               model_transcript_worker as legacy)
+               model_outage, model_transcript_worker as legacy)
 from .test_model_body import spelling
 from .test_model_return import NOTE, START, STEP, URI, broken_relay_evidence
 from .test_model_routes import A, B, Queue, RouteScenario
@@ -219,6 +219,47 @@ class Encodings(RouteScenario, unittest.TestCase):
             metadata = json.loads(base64.b64decode(row["body"]))["metadata"]
             self.assertEqual((metadata["start"], metadata["assignment"]), (START, [A, 1014, [winner, START, 1016]]))
             self.assertEqual(self.handler.served, 1)
+
+    def test_loss_between_start_and_note_with_zero_or_one_logged_request(self):
+        _, heard, *_ = self.issue(self.before, "agent", self.event, "local-100", 1000)
+        for (holder, peer), height in product(permutations((A, B)), (1010, 1015)):
+            _, asked, *_ = self.issue(heard, "agent", ["Step"], STEP, height)
+            views = []
+            for status in (None, 402, 200):
+                self.provider()
+                live, before, claim, settled = self.claim(asked, holder, START, 1021)
+                with self.assertRaisesRegex(ValueError, "no winning Start"):
+                    model_claim_worker.recover(before["receipt"], self.run_id, before["read"], peer)
+                if status is not None:
+                    request = live.send(settled)
+                    self.handler.status = status
+                    response = model_outage.REFUSAL if status == 402 else spelling(False)
+                    helpers.exchange_bytes(self.handler, self.log, **request, response_body=response)
+                live.close()
+                # No report or Note made it back to the controller. Give
+                # the new worker just the peer's own verified read.
+                same, receipt = self.submit(claim, peer, ["QueryAttempt"], "recovery", 1023)
+                self.assertEqual(same, claim)
+                payload = dict(receipt=receipt, run=self.run_id, read="recovery", client=peer)
+                view = fresh(payload, model_claim_worker.__name__)
+                views.append(view)
+                self.assertEqual(set(view), {"key", "client", "recipe", "request_body", "provider"})
+                self.assertEqual((view["key"], view["client"], view["recipe"], view["provider"]),
+                                 ([STEP, START], holder, asked[2][-1], None))
+                with self.assertRaises(ValueError):
+                    next(worker.live_start(dict(payload, records=[])))
+                self.assertEqual(self.handler.served, int(status is not None))
+                if status is not None:
+                    row, = helpers.read(self.log)
+                    self.assertEqual((row["status"], base64.b64decode(row["body"])),
+                                     (status, bytes.fromhex(view["request_body"])))
+                else:
+                    self.assertEqual(helpers.read(self.log), [])
+                damaged = deepcopy(payload)
+                damaged["receipt"]["details"][2][0][-1] = "Unknown"
+                with self.assertRaisesRegex(ValueError, "recipe"):
+                    model_claim_worker.recover(**damaged)
+            self.assertEqual(views, [views[0]] * 3)
 
     def test_history_checks_the_original_ask_height_and_ignores_the_current_default(self):
         state, _, _ = self.rollback()

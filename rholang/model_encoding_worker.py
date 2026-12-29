@@ -63,6 +63,13 @@ def answer(receipt, run, read, client, status, data):
     return signal
 
 
+def reconstruct(run, wait, original, recipe):
+    """Rebuild the fixture bytes from a checked, nonempty assignment."""
+    request = query_start_worker.request(run, wait, original[2][1])
+    request["payload"]["metadata"]["assignment"] = original
+    return serialize(request, recipe)
+
+
 def recover(receipt, run, read, target, records=None):
     """Follow one versioned link. The log, when supplied, must match both bodies exactly."""
     transcript, step, previous = model_history_worker.unpack(receipt, run, read, target)
@@ -74,9 +81,7 @@ def recover(receipt, run, read, target, records=None):
         case _:
             raise ValueError("missing versioned Note")
     proof, wait, response = model_body_worker.read_report(projected, run, read, step)
-    request = query_start_worker.request(run, wait, proof["start"])
-    request["payload"]["metadata"]["assignment"] = proof["assignment"]
-    expected = serialize(request, recipe)
+    expected = reconstruct(run, wait, proof["assignment"], recipe)
     provider = None
     if records is not None and records != []:
         require(query_start_worker.matches_bytes(records, expected, bytes.fromhex(response["body"]),
