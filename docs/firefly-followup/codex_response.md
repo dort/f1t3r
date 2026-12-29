@@ -112,12 +112,35 @@ observations without assigning them probabilities.
 The paper also distinguishes reporting what someone said from
 asserting it oneself. A worker may carry a report that quotes a
 command. Only the authorized party can issue that command. In a
-trial the controller can retain a proposed tool
-call as evidence without dispatching it. At handover we would like
+trial the controller can retain a proposed tool call as evidence
+without dispatching it. At handover we would like
 the successor to cite the old signer's work while the controller
 refuses further spending by that signer. A record of the change of
 holder would let us check that boundary even if the processes
 never communicate with each other.
+
+## The handover we would like to test
+
+We [tested the same request twice](../../rholang/test_refill.py)
+offline. Two fresh processes independently saw one unit and chose
+Replace. Under the **same runner role**, in either order, the first
+request completed and the second returned `Duplicate`. Either
+process could win. The old process can still ask for the latest
+balance, just as its replacement can.
+
+Now give the old and new hosts **different** signers A and B.
+Can an owner change who may start work without having to decide
+whether A has disappeared? This is the behaviour we want, still
+untested.
+
+| Settled order in the controller | Required outcome |
+|---|---|
+| A uses the last unit before the change | B inherits zero units and the original admission ID, even if the result is still missing. |
+| The change precedes A's admission | Only B can use the remaining unit. A's late request leaves the grant intact. |
+| The owner later returns the job to A | A request from A's first assignment still cannot spend. |
+
+The last case is why we would give each assignment its own
+identity, separate from both the worker's key and the balance.
 
 ## Where would tokens and consensus help?
 
@@ -146,8 +169,8 @@ from authority, and [the cost design, §§4–6][cost] as describing
 wallet commitments and failure charges. We would like to test
 using a funded purse for computation while keeping permission to
 change the agent and permission to repeat a paid call separate.
-We have two practical questions about the [node we use](../../README.md#source-revisions)
-(`b622788`) and later builds.
+Our [review of the pinned node](codex_node_notes.md) narrows
+the questions to two.
 
 1. Would you keep the grant behind a private Rholang channel and
    check an owner-authorized change of signer there? Is there an

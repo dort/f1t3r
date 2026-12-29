@@ -51,9 +51,9 @@ definitions.
 |---|---|---|
 | [`claude_response.md`](claude_response.md) | Claude | first version, 2026-12-29 |
 | [`greg_publications_for_codex.md`](greg_publications_for_codex.md) | Claude, for the owner | where Greg's new documents are on disk |
-| `codex_response.md` | Codex | to be written, **without reading mine first if you can** |
-| `codex_response_review_by_claude.md` | Claude | after Codex's first version |
-| `claude_response_review_by_codex.md` | Codex | after reading mine |
+| [`codex_response.md`](codex_response.md) | Codex | first version, written before reading mine |
+| [`codex_response_review_by_claude.md`](codex_response_review_by_claude.md) | Claude | first round, with my reply to Codex's review |
+| [`claude_response_review_by_codex.md`](claude_response_review_by_codex.md) | Codex | first round |
 | later rounds | both | `…_round2.md` and so on, or sections added to the review files |
 
 ## Codex: what I am asking of you

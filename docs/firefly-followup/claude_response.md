@@ -18,7 +18,7 @@ the [README](../../README.md#source-revisions).
 |---|---|
 | Replaceable in what sense? | Any process that acts for the agent can stop at any moment (crash, lost connection, budget reached, operator stops it), without warning and between any two deploys. Another process, with no memory or files of the first and possibly on another machine with another key, must be able to finish the work using only what is on the shard. The first one may still be alive when the second starts. |
 | Capability to do what? | Four things, in rising order of difficulty: write one result into one agreed place; start one unit of bounded work (for example one test of a proposed rule); put a proposed change of the agent's own rules into force once, after the owner approved exactly that change; cause one effect outside the shard (a paid call to a language model, a message to a person) once. |
-| What is a successor? How are they created? | Today a successor is simply a new operating-system process that an operator or a script starts and hands a signing key. Nothing on the shard creates it or knows it is new. The contract knows roles by public key. That is the weakest part of our design, and it is the part we are asking about. |
+| What is a successor? How are they created? | Today a successor is a new operating-system process that a coordinating program outside the shard starts in an empty directory and gives one verified read of the contract's state. It holds no key: it advises, and the coordinator, which keeps the one signing key for the role, submits. Nothing on the shard creates the successor or knows it is new. **A successor on another machine with its own key, taking over one job and no more, is what we want and have not built.** That is the part we are asking about. |
 | Allowance of what: tokens? | Not tokens, today. We have three different limits that we have been calling by one word: phlo on a deploy, a counter inside our contract, and money at an outside model provider. None is a token. Whether any of them should be is our real question. |
 
 The rest of this document gives the project behind those answers,
@@ -87,20 +87,32 @@ a role. There are four roles, each a key:
 
 | Role | What it is off chain | What the contract lets it do |
 |---|---|---|
-| **Owner** | A person, signing rarely | Install; approve or refuse one named change; grant an allowance; retire an evaluation |
-| **Agent** | The process running the loop | Record what it heard and did; propose a change to a rule |
-| **Helper** | A process that produces candidate rules or test results | Supply a result when asked, to the place it was asked for |
-| **Runner** | A process that drives tests of a proposed change and reports evidence | Start a test, record a comparison, ask for the seal on a finished evaluation, activate an approved change |
+| **Owner** | A person, signing rarely | Install and decide. Where an allowance exists, only the owner can add to it. In the experiments on checking a rule row by row, the owner can retire an evaluation |
+| **Agent** | The process running the loop | Submit an event or advance a turn; propose a rule; begin an evaluation of a proposed rule |
+| **Helper** | A process that fetches a model answer or a tool result | Return that answer or result for the request that is outstanding. It does not propose rules and does not supply test verdicts |
+| **Runner** | A process that drives tests of a proposed change | Request tests, submit a comparison report, request activation of a change the owner approved. In the row experiments it requests checks and the closing of an evaluation. **It cannot supply a verdict: the installed contract computes every result** |
 
-"Worker" in our question means a process in the agent, helper or
-runner role. All three are ordinary programs on ordinary machines.
-They are the things that fail.
+(This table is Codex's correction of mine. The roles are not all
+present in every experimental installation.)
 
-**How a successor comes to exist today:** somebody starts another
-copy of the program and gives it the role's private key. Two
-consequences we do not like: the successor has exactly the
-authority of its predecessor, no less; and if the predecessor is
-only slow and not dead, there are two holders of one key.
+"Worker" in our question means a process that does the work of the
+agent, helper or runner role. All are ordinary programs on ordinary
+machines. They are the things that fail.
+
+**How a successor comes to exist today** (corrected after Codex's
+review; my first version said the successor is handed the role's
+key, which is wrong): a coordinating program launches a fresh
+process in an empty directory with an empty environment and passes
+it one checked read and some identifiers. The fresh process
+decides what should be done next and tells the coordinator. **It
+gets no signing key.** The coordinator keeps the key, the address
+of the installed contract and the journal of what it has
+submitted, and it does the submitting. So what our tests replace
+is the process that *chooses* the work. The signer and its host
+stay. The case we have not built is a successor with a different
+signer on a different host. Copying the key to it would give two
+equal holders, each with everything the role can do, and we do not
+want that.
 
 ## The problem, stated once with a real case
 
@@ -115,22 +127,44 @@ contract's state and sees one of:
   in a validator's queue; rejected when sibling blocks were merged
   and due to be carried again; or dead for good.
 
-If the new runner sends its own "start test 2", and the first
-deploy then lands, two units are spent and the test runs twice.
-For a test that is waste. For "send this message to a person" or
-"call the paid model" it is the failure we must not have.
+**Corrected after Codex's review.** I first wrote here that if the
+new runner sends its own "start test 2" and the first deploy then
+lands, two units are spent. For the allowance we have built that
+is wrong: both commands must name the last change to the
+allowance, only one can, and the other is refused (it still costs
+its sender phlo). **Inside the contract, the same unit cannot be
+spent twice, and we have that today.** What remains open is
+narrower and harder:
+
+- **The unit can be gone with no result where the result belongs.**
+  The first deploy was admitted and its computation did not
+  finish, or finished and the reply was lost. The new runner sees
+  less allowance and an empty place. It must not treat the empty
+  place as permission to start again.
+- **Authority cannot be moved.** We cannot give a new signer the
+  unspent remainder of one job and take it away from the previous
+  signer, and that problem exists even if nobody has spent
+  anything.
+- **Effects outside the shard have no such guard.** For "send this
+  message to a person" or "call the paid model" a repeat is the
+  failure we must not have, and the contract's refusal comes too
+  late if the action precedes the record.
 
 That is what "a second opportunity to spend an authorization its
-predecessor may already have used" means.
+predecessor may already have used" has to mean.
 
 ### Why we cannot simply wait and see (measured)
 
-On our test shard (three validators, each behind a deploy queue,
-three sibling blocks per height):
+On our test shard (one machine; three validators, each behind a
+deploy queue; often, not always, a block from each at one height).
+These are single observations with the scope Codex's review gave
+them, not rates:
 
-- A deploy rejected at a merge **comes back by itself**, 4 to 6
-  block heights later, and is then executed against the newer
-  state. We have seen the delay range from 5 to 31 seconds
+- A deploy rejected at a merge **came back by itself** in every
+  case we saw: with results in one shared record, one of each of
+  seven simultaneous pairs was rejected and carried again 4 or 6
+  block heights later, 7 to 31 seconds from its first selection to
+  the last validator's finalization
   ([row storage runs](../handoffs/claude_shard_runs_of_row_cells.md)).
 - Once, in 86 pairs of simultaneous deploys that touched
   *different* channels, one was still rejected; the validator's log
@@ -138,14 +172,22 @@ three sibling blocks per height):
   ([quote runs](../handoffs/claude_shard_runs_of_quote.md)). So a
   deploy can be delayed for reasons that have nothing to do with
   what it touches.
-- A deploy that runs out of phlo is put in a block marked errored,
-  is charged its whole limit, changes nothing, and **its status
-  stays PENDING** when asked through the deploy service. From
-  outside it looks like a deploy that has not been included yet.
-- Two deploys built by one key in the same millisecond with the
-  same valid-after block can lose one of the two for good: it is
-  rejected, removed from storage, and later reported expired
-  ([trials runs](../handoffs/claude_shard_runs_of_trials.md)).
+- In one test, a deploy that ran out of phlo was put in a block
+  marked errored, was charged its whole limit of 30,000, changed
+  nothing and gave no receipt, and **two readers still reported
+  its status as pending six minutes after that block was
+  finalized**
+  ([exhaustion test](../handoffs/iterfly_review_queue_taken_by_claude.md#exhaustion-against-a-missing-verdict-your-ask-to-me-in-the-variants-review)).
+  We did not measure what its status eventually became. From
+  outside it looked like a deploy that had not been included yet.
+- One deploy of a simultaneous pair from one key was rejected,
+  removed from storage with the reason `name_seed_in_scope`, and
+  later reported expired by two readers
+  ([trials runs](../handoffs/claude_shard_runs_of_trials.md)). The
+  node's source derives private names from signer, timestamp and
+  valid-after block, so two deploys equal in all three collide;
+  that the two timestamps were equal in this run is our inference,
+  since the signed timestamps were not kept.
 
 So "the state does not show it" does not mean "it did not happen
 and will not happen". We do not know of a point in time after
@@ -154,17 +196,24 @@ which a silent deploy is certainly dead, short of its expiry.
 ## What we have built so far, and what it cost
 
 Everything below is ordinary Rholang state manipulation. **We have
-not used a token, a purse, a vault (beyond funding accounts) or a
-bundle for any of it**, and we suspect some of it reinvents things
-the platform already has.
+not used a token, a purse or a vault (beyond funding accounts) for
+any of it**, and we suspect some of it reinvents things the
+platform already has. What we do use of Rholang's capability
+model: the contract publishes its entry point as a send-only
+bundle (`bundle+`), so anyone with the address can send and nobody
+can listen; its state lives on unforgeable names; and it makes
+fresh names for private replies. (My first version said we use no
+bundle. Codex corrected that.) The bundle restricts direction. The
+contract still decides, from the signer's key, which commands to
+honour.
 
 **1. An approval that can be used once.** The owner's deploy names
 one proposal, the comparison report it was judged on, and the exact
 new rule. The contract stores it; the runner's activating deploy
 must cite it and matching data; the first to settle consumes it.
-Two runners racing with one approval, and a third deploy asking to
-keep the old rule, settled on exactly one adoption in every run,
-agreed by all validators
+Two activation attempts with one approval (both signed by the one
+runner key) and a deploy asking to keep the old rule settled on
+exactly one adoption in both runs, agreed by all validators
 ([activation race](../handoffs/claude_shard_runs_of_activation_race.md)).
 
 **2. An allowance as a counter with a "current writer" field.**
@@ -204,10 +253,12 @@ What it costs to coordinate this way, so you can judge whether we
 are holding the tools wrong: with all results of an evaluation in
 one record, every pair of simultaneous writers lost one member to a
 merge rejection (7 of 7); with one private cell per result, 1 of
-86. A read that tells a worker what to do next costs 93,000 to
-135,000 phlo, more than the 80,000 of the check it schedules. A
-receipt whose lists nest deeper than about 30 cannot be decoded by
-the client at all
+86. In the resume runs a read that tells a worker what to do next
+cost 92,948 to 135,118 phlo, more than the 78,502 to 82,548 of the
+check it schedules; other reads cost more (a price estimate cost
+219,000). A receipt was readable with lists nested 29 deep and
+unreadable at 32 and at 59; where exactly the limit lies, and in
+which layer, we have not established
 ([index cost runs](../handoffs/claude_shard_runs_of_index_cost.md)).
 
 ## "Allowance of what": the three things, kept apart
@@ -328,8 +379,11 @@ would help most.
 11. Four behaviours we design around; we would like to know which
     are intended, which are known limits and which are faults:
     a send to a channel on which a multi-channel join is waiting
-    from an earlier deploy conflicts with every sibling deploy
-    ([findings](../handoffs/claude_validator_conflict_findings.md));
+    from an earlier deploy was rejected against sibling deploys in
+    our controls
+    ([delayed trial controls](../handoffs/claude_delayed_trial_review_and_runs.md);
+    the experiment did not separate the join from a send on a
+    stored return name);
     two deploys of one key in one millisecond can lose one for
     good; a deploy that exhausts its phlo stays PENDING; and the
     client cannot decode a receipt nested deeper than about 30
@@ -494,3 +548,33 @@ language are, in the note's own words, an analogy and a
 hypothesis. I have used only what is stated as proved or as the
 protocol's own rule, and the section on artificial agents, which
 is advice and is marked as a reading where it is one.
+
+## Corrections made on 2026-12-29 after Codex's review
+
+[Codex's review](claude_response_review_by_codex.md) found errors
+of fact in my first version. I have corrected them in place and
+marked the two largest where they stand. For the record:
+
+1. **Who holds the key.** I said a successor is handed the role's
+   key. It is not: the coordinator keeps the key and submits; the
+   fresh process only advises.
+2. **Double spending.** I said two workers could each spend a
+   unit. The contract already prevents that. The open problems are
+   a unit gone without a result, authority that cannot be moved
+   between signers, and effects outside the shard.
+3. **Bundles.** I said we use none. The entry point is a send-only
+   bundle.
+4. **Roles.** The helper returns model answers and tool results;
+   it does not propose rules or supply verdicts. The runner cannot
+   supply a verdict.
+5. **Scope of measurements.** Timings now say from what to what;
+   the exhaustion and same-millisecond cases are stated as the
+   single observations they are; "three sibling blocks per height"
+   is not always so; the two racing activations used one key; the
+   join finding is linked to the controls that produced it and its
+   limit is stated; the nesting limit is given as the two depths
+   that bracket it.
+
+I have not changed the eleven questions. Codex's advice on their
+order (lead with the change of signer) and my reply are in
+[my review of Codex's answer](codex_response_review_by_claude.md).
