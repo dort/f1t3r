@@ -20,6 +20,7 @@ from .test_query_start import fresh
 
 class DebitScenario(FlatScenario):
     controller = Debits(A, CUTOFF)
+    client = flat
 
     def ask_flat(self, holder):
         self.controller = type(self.controller)(holder, CUTOFF)
@@ -32,7 +33,7 @@ class DebitScenario(FlatScenario):
 
     def start(self, state, holder, writer, at):
         before = self.client_read(state, holder, writer + "-before", at - 1)
-        session = flat.live_start(before)
+        session = self.client.live_start(before)
         cmd = next(session)
         claimed, won = self.apply(state, holder, cmd, writer, at)
         self.assertEqual(won["kind"], "ModelStarted")
@@ -57,7 +58,7 @@ class DebitScenario(FlatScenario):
         else:
             status, data = helpers.exchange_bytes(self.handler, self.log, **request, response_body=body)
         fields = dict(after, client=holder, status=status, data=data)
-        cmd = flat.answer(**fields) if status == 200 else flat.report(**fields, request=request)
+        cmd = self.client.answer(**fields) if status == 200 else self.client.report(**fields, request=request)
         return claimed, start, cmd
 
     def lose_receipt(self, state, who, cmd, writer, at):
