@@ -6,21 +6,10 @@ from pathlib import Path
 from unittest import TestCase, skipUnless
 
 from rholang import row_cells
-from .check_row_cost import cases, journal, observations
+from .check_one_pass import plans, prices, recoveries
+from .check_row_cost import cases, charges, journal, observations
 from .check_row_evidence import compare_actions
-
-
-def plans(rows):
-    start = None
-    for i, (_, _, reply, _) in enumerate(rows):
-        if reply["kind"] == "Begun":
-            start = i
-        elif reply["kind"] == "Retired":
-            start = None
-        elif reply["kind"] == "RowPlan":
-            if start is None:
-                raise ValueError("plan outside a live evaluation")
-            yield rows[start:i + 1]
+from .check_row_quote import BOUNDS
 
 
 def audit(prefix):
@@ -73,6 +62,8 @@ class OnePassJournalTests(TestCase):
         for name, (result, rows) in self.runs.items():
             self.assertEqual(observations("OnePass" + name, reverse=True), (result, rows))
             self.assertTrue(all(price is None for _, _, _, price in rows))
+            with self.assertRaisesRegex(ValueError, "charge table"):
+                list(prices(rows))
             books = {p[-1][0]: p for p in plans(rows)}
             self.assertEqual(len(books), 16 if name == "FirstGap" else 14)
             for prefix in books.values():
@@ -89,6 +80,32 @@ class OnePassJournalTests(TestCase):
             for batch in (end - 2, end):
                 book = books[batch][-1][2]["details"][2][3]
                 self.assertEqual(book["h"][0], last[1][1])
+
+    def test_bounds_paid_through_a_plan_and_remaining_on_that_same_ticket(self):
+        # Historical Bounds prices only. The synthetic OnePass schedule
+        # has the same receipts but cannot inherit these charges.
+        for name, total, stopped, gap, paid, left in (
+                ("FirstGap", 2070908, 472319, 41, 1555383, 678600),
+                ("BothWaiting", 1867306, 472313, 37, 1441733, 677688)):
+            _, rows = observations("Bounds" + name, text=BOUNDS.read_text())
+            self.assertEqual([r[:3] for r in rows], [r[:3] for r in self.runs[name][1]])
+            costs = {batch: values for batch, *values in prices(rows)}
+            self.assertEqual(sum(v[1] for v in costs.values()), total)
+            self.assertEqual(costs[15][2:], [stopped, None])
+            self.assertEqual(costs[gap][2:], [paid, left])
+            self.assertEqual(costs[gap + 4][2:], [paid + left, 0])
+            for ticket in recoveries(rows):
+                full = sum(r[3] for r in ticket)
+                for batch, _, reply, _ in ticket:
+                    if reply["kind"] == "RowPlan":
+                        self.assertEqual(sum(costs[batch][2:]), full)
+
+    def test_a_different_or_repeated_charge_table_cannot_price_the_copy(self):
+        report = BOUNDS.read_text()
+        with self.assertRaisesRegex(ValueError, "exactly one"):
+            list(charges(report, "OnePassFirstGap"))
+        with self.assertRaisesRegex(ValueError, "exactly one"):
+            list(charges(report + report, "BoundsFirstGap"))
 
     def test_a_complete_journal_excludes_unsubmitted_rows_and_relabelled_replies(self):
         for _, rows in self.runs.values():
@@ -125,7 +142,7 @@ class OnePassJournalTests(TestCase):
     @skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN for the independent seal audit")
     def test_entire_tickets_need_both_the_seal_reply_and_the_read(self):
         for name, (_, rows) in self.runs.items():
-            sealed = [p for p in plans(rows) if p[-1][2]["details"][2][-1]]
+            sealed = recoveries(rows)
             lengths = [10, 11, 19] if name == "FirstGap" else [11, 10, 18]
             self.assertEqual(list(map(len, sealed)), lengths)
             inputs = list(cases(sealed))
@@ -159,15 +176,17 @@ class OnePassJournalTests(TestCase):
         _, rows = self.runs["FirstGap"]
         full = next(p for p in plans(rows) if p[-1][0] == 45)
         # Extra reads of the unsealed full book, each with its own ID.
-        extended = full[:-2]
-        for i in range(14):
-            read = deepcopy(full[-3][2])
-            read["details"][0] = f"extra{i}"
-            extended.append((44 + i, read["details"][0], read, None))
-        tail = [(58 + i, *r[1:]) for i, r in enumerate(full[-2:])]
+        def extended(extra):
+            rows = full[:-2]
+            for i in range(extra):
+                read = deepcopy(full[-3][2])
+                read["details"][0] = f"extra{i}"
+                rows.append((44 + i, read["details"][0], read, None))
+            return rows + [(batch + extra, *rest) for batch, *rest in full[-2:]]
+
         with self.assertRaisesRegex(ValueError, "two spans"):
-            next(cases([extended + tail]))
-        valid = next(cases([extended[:-1] + tail]))
+            next(cases([extended(14)]))
+        valid = next(cases([extended(13)]))
         inputs = [valid]
         for position in ("15", "16"):
             missing = [f for f in valid[0] if not (f[0] == "Posted" and f[2] == position)]

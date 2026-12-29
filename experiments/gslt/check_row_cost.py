@@ -19,7 +19,9 @@ INTERVALS = {
 
 def charges(text, scenario):
     """Only the four columns of the published deploy table are data."""
-    table = text.split(f"\n{scenario}:\n", 1)[1].strip().split("\n\n", 1)[0]
+    heading = f"\n{scenario}:\n"
+    require(text.count(heading) == 1, f"need exactly one {scenario} charge table")
+    table = text.split(heading, 1)[1].strip().split("\n\n", 1)[0]
     for line in table.splitlines()[2:]:
         match = re.fullmatch(r"\| (\d+) \| (\d+) \| (\w+) \| (\d{1,3}(?:,\d{3})*) \|", line)
         require(match, "malformed charge")
