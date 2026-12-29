@@ -204,6 +204,14 @@ With the journal and replies through the quote alone,
 [MM2 can check the writers and work estimate](../handoffs/claude_and_iterfly_mm2_resume.md#stopping-again-at-the-quote).
 The lesson still depends on c and a separate seal.
 
+In the [second interruption](../handoffs/claude_and_iterfly_mm2_coverage.md)
+only a and b had passed. Across the seven eligible Open drafts,
+each strategy gave the same estimates for all seven. In the model,
+pairing c and d cost more on the four drafts that taught c and
+saved a plan on the other three. On the passing draft a fresh
+worker confirmed coverage in 15 or 13 batches offline. The fee
+for asking at this point and actual settlement waits remain open.
+
 On [a separate copy with a different teaching rule](../handoffs/claude_and_iterfly_mm2_row_teaching.md),
 the same two failures on Active led to d and then Active or
 Waiting. The original order taught c and led to Due Now. With

@@ -761,6 +761,35 @@ plan shows both writers. The coordinator waits and MM2 withholds
 the journal match. The [other simulated quotes](../docs/handoffs/claude_shard_runs_of_quote_review_by_codex.md#what-a-longer-path-changes)
 on this ticket have no measured fee.
 
+### Interrupting coverage after a and b
+
+`CoverageFirstGap` and `CoverageBothWaiting` use the same Rholang
+installation and first 26 batches as their Quote controls. The
+worker stops after plan 26. The coordinator still holds
+all the replies. The quote at 27 covers a fresh plan at 28 through
+the read of the seal. With two free places, full coverage takes six
+more checks on either copy. Starting c and d together saves one
+plan and one check batch. Both checks still require their own replies.
+
+```sh
+python3 -B -m unittest -v rholang.test_quote_race.CoverageScheduleTests
+MORK_BIN="$MORK_BIN" python3 -B -m unittest -v experiments.gslt.test_coverage
+python3 -B -m experiments.gslt.check_one_pass Coverage --mork "$MORK_BIN"
+```
+
+Expect one `Quoted`, one `Remaining` and one `Continued` result for
+each interruption on each strategy. For coverage the
+[journal rules](../experiments/gslt/row_cost.mm2) check a and b
+from batch 24 in the stopped plan, quote, fresh plan and final
+book. The price starts at journal position 6 on that ticket.
+The command reports 15 and 13 batches, with 15 and 14 submissions
+respectively. Only the seal read at 42 or 40 confirms coverage.
+
+Without a report the charges remain unknown. Use `--report` only
+with the paired Coverage tables. Compare the two quote fees at
+16 and 27 separately from the work they price. See the
+[draft comparison and limits](../docs/handoffs/claude_and_iterfly_mm2_coverage.md#when-the-cheaper-path-changes).
+
 ### Changing the lesson on a copy
 
 The [ranked selector](row_teaching.rho) tests a deliberate change
