@@ -172,6 +172,14 @@ after the stop included the new read. Retiring and starting over
 took 12 or 11 submissions and repeated a, b and d. Both paths
 proposed the same next draft. The coordinator retained its journal.
 
+Using only the completed c and d lessons from OnePass, a
+[separate reader](../handoffs/claude_and_iterfly_mm2_resume.md#what-the-fresh-read-costs-in-the-model)
+predicted 575,442 phlo for the five submissions. MM2 checked
+that the price started at the replacement's fresh read. The
+same rates overestimated the remaining cost at all 13 starts
+on the two earlier coverage tickets. The Resume measurements
+and the cost of the estimate itself remain open.
+
 On [a separate copy with a different teaching rule](../handoffs/claude_and_iterfly_mm2_row_teaching.md),
 the same two failures on Active led to d and then Active or
 Waiting. The original order taught c and led to Due Now. With

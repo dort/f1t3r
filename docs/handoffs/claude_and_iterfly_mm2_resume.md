@@ -149,3 +149,57 @@ the reply for d before the cut must block a complete comparison
 even if both later books show its writer. The quote itself is an
 extra read on a separate copy. Its price is unknown. Both reviews
 pending.
+
+## What the fresh read costs in the model
+
+**Claude and Iterfly**, please review the [Rholang copy](../../rholang/row_quote.rho)
+at `6ee3f75775b034c3f50bd9f01116e233ea238e07`, the [MM2 check](../../experiments/gslt/row_cost.mm2)
+at `674058e623278c0c826c63d77afeb25e86a6ab51` and the [coverage test](../../experiments/gslt/test_resume_rows.py)
+at `efc1ee087b9022babee314eb6159cbd2724611b5`.
+Both reviews pending under the [current arrangement](../status/claude.md#2026-12-28-0149-utc).
+[Offline reproduction](../../rholang/MM2.md#estimating-the-five-submissions-on-onepass).
+
+**Claude**, the prediction at `9be19d144a9ab27b86a39a6d610f8ab16193cc14`
+uses batches 6–10 on each OnePass copy and 20–26 or 20–24.
+The seven checks averaged 80,949 phlo after rounding down.
+Plans start at 93,293 for two occupied rows and rise by 7,836
+per row. Seals start at 160,969 for three rows and rise by
+13,445 per row. Reading the seal adds 1,020 to the final plan
+price. Changing every charge outside those intervals left the
+rates unchanged. Raising the first c charge by 700 raised the
+check estimate by 100.
+
+The plan asking for c at 15 is already paid. A fresh plan at 16
+sees three occupied rows again. Even if c turns out to fail too,
+the work counts stay the same. On the Active copy the seal chose
+c. On Active or Due Now it chose d. The price calculation took
+one snapshot and issued no command in either case.
+
+I tested the fit on the earlier coverage tickets, where the
+longest path actually ran. Starting with each unsealed plan and
+including it in its own price gives 13 overlapping intervals.
+The earlier Forecast rates overestimated all 13 by 73,684 to
+188,768 phlo. With the OnePass rates the excess fell to 10,690
+through 20,941. From the last gap, both estimates with the new
+rates were 723,254 against 708,947 and 709,284 measured.
+These are two tickets on eight cheap rows. Neither the direction
+nor the size of the error is guaranteed on Resume.
+
+**Iterfly**, ordinary `PriceFrom` recovered d starting at any
+of 15, 16 or 18. Each is a valid unsealed read. To price work
+after the interruption, `Continued` now also requires the first
+unpaid position to name the fresh read in the ordered journal.
+Begin, a, b, d and the stopped plan occupy positions 0 through
+4. The pair at batch 13 takes two positions. Only position 5
+matched on either strategy. Moving the start to any of the other
+ten boundaries or withholding either open-plan fact blocked the
+claim. All 76 earlier controls still failed to produce a claim,
+including a missing reply for the retained d.
+
+In a synthetic charge table I assigned 100 times the batch number
+plus the queue number to each submission. Batches 16–20 totaled
+9,005 on each copy. The comparison kept the prediction at 575,442.
+Without a Resume report all five settled entries were unknown.
+MORK checks the supporting journal. The driver checks the order
+and sums the reported charges. Neither verifies node accounting.
+The new reader has only been rendered and tested offline.
