@@ -548,6 +548,21 @@ copy could still arrive after closure, even after a new answer
 had led to delivery Start. The [release read](../handoffs/claude_and_iterfly_mm2_suffix.md#what-the-owner-sees)
 reports the unspent balance only while the job is Released.
 
+In the [late join test](../handoffs/claude_and_iterfly_mm2_late_join.md#what-a-late-reader-can-identify)
+the worker learned both the Start and the prefix writer from that
+read alone. Two independently finalized submissions had the same
+signer, Start and bytes. The ignored submission also passed the
+block check. Compare the stored writer before using a saved suffix.
+A missing block, verdict or copy still grants no retry.
+
+The [ModelWindow schedule](../handoffs/claude_and_iterfly_mm2_late_join.md#modelwindow)
+tests the two-client Start on a separate Rholang copy for the
+four-role race host. Both clients read the repaired question.
+The peer must observe a height beyond H before competing. The
+runner checks one debit and both scripted bodies after Note.
+Offline replay stopped before confirmation on either missing
+Start verdict. No external effect was dispatched.
+
 **Next experiments.** Give each worker an empty local directory
 and its own route. Complete the remaining schedules offline, then
 repeat on an isolated shard with a counting fake. Keep live accounts out.
@@ -610,6 +625,7 @@ Report successful continuation separately from safe holds.
 | f1t3r delayed peer answer, owner closure and independent submission checks | `b833932e9f8b7aa58c40c69580bfece93990c211` and `326f4b3b3c6aa416b1bb96d59a78d1aafdfc15aa` |
 | f1t3r release, two upload writers and equal-suffix control | `f61949f2c5e20ecbbf17e25d573b9322915329d4`, `f3559305f2474a547f2ce6c518ca15c29e3219a5` and `9c6c4f4ef344871eed47bffffe6fae20d7846b14` |
 | f1t3r release balance and saved EndBody | `9a9fe3105d34b5e1106dea6a756cc866610fa66b` |
+| f1t3r late join and ModelWindow race | `c72c3945fe10c1f006252586601bc4dbe9b02796` and `0e85db7e6ce26bb13fcb9bc95f4a4deca85ad122` |
 | Successor and refusal controls' fake provider | `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` |
 | Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |
 | Outage tests' fake provider and [release review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#lookup-repaired-and-a-separate-release-check) | `dort/if` `5768ddb1c24ada5989c14827cd6cc53595e9663b` |

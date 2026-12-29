@@ -206,6 +206,15 @@ answer reached memory once. In the other 16, owner closure came
 first and the answer supplied evidence alone. After closure the
 runner could distinguish an exhausted allowance from one unit left.
 
+In the [late join comparison](../handoffs/claude_and_iterfly_mm2_late_join.md#what-a-late-reader-can-identify)
+two finalized BeginBody submissions carried identical terms.
+One read identified the stored writer. Only its matching saved
+EndBody reached memory in all 16 offline schedules. In the
+[ModelWindow race](../handoffs/claude_and_iterfly_mm2_late_join.md#modelwindow)
+two clients competed after the preference ended. Each simulated
+winner spent one unit and the scripted answer produced A and C
+once. Native settlement and cost remain open.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
