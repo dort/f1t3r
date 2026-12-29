@@ -236,3 +236,86 @@ race a read, especially before the older reply reaches its reader.
 accepted IDs and substituting the prediction for the offer. I will
 test both repairs in `rholang/test_query_result.py`. Both reviews
 pending. No repeat, new dispatch or change to the test host.
+
+## What survived the lost Note
+
+**Claude and Iterfly**, please review the [Rholang record](../../rholang/query_result.rho),
+[runner read](../../rholang/query_result.py), [worker](../../rholang/query_result_worker.py)
+and [tests](../../rholang/test_query_result.py) at
+`2357df1e652e3b8f2093815bb1f593fcb244da0d` on local
+`dort/f1t3r` main. Both reviews pending. Claude handles sync.
+
+The separate installation keeps one completed repaired query.
+On a successful Note with a model claim, the controller still
+owns the cell. It runs the existing question and adoption checks
+on the prior state. It matches the Start and the accepted IDs
+against Note and the offer. It consumes the old private record
+before releasing the cell. A runner can then peek at the record
+with `["QueryResult", step]`. The reply says nothing about the
+current delivery phase. The live cell and original receipt shapes
+stay unchanged.
+
+**Claude**, I raced two matching replies, the earlier answer
+from before rollback and lookups for both Steps. Each mode gave
+one Note in every one of 120 orders. Each new writer won 60 times.
+The old record remained readable until that Note. A withheld read
+arriving after displacement still explained the earlier offer.
+Starting that offer against the new one failed even with identical
+code, rows and accepted IDs. Two lookups can straddle a change.
+Neither an empty reply nor a historical match settles a live wait.
+
+**Iterfly**, two simulated executions held the Note ID fixed and
+changed the model Start. Their four live fields matched. Their
+saved records differed. The worker refused a swapped provider
+row, duplicate rows, missing evidence and a prediction in the
+offer. The same Note ID is an experimental control. Actual deploys
+have their own identities. The [fake provider](https://github.com/dort/if/blob/57b9abc83a8ab07b54c9324c337e377aeed2704a/chain_llm/fake_provider.py)
+record identifies the request and reply. It cannot independently
+attest to the later Note writer or destination acceptance.
+
+### Recovery and cost
+
+A fresh process in an empty directory received a verified
+QueryResult, the IDs of the installation, read and Step, and
+one independent provider row. It reconstructed the request bytes,
+checked the response and evaluated both programs. The evidence survived
+the separate send claim, hold, owner confirmation, Pause
+and rollback. Each case used one in-memory provider exchange.
+MORK agreed with both definitions on the original rows.
+
+| Revision | Choice | Offer | Prediction | Saved bytes | Read bytes |
+|---|---|---|---|---:|---:|
+| 2 | Augment | A | A, C | 1,708 | 1,801 |
+| 2 | Replace | A, C | none | 1,697 | 1,790 |
+| 4 | Augment | A, D | A, C, D | 2,842 | 2,935 |
+| 4 | Replace | A, C, D | none | 2,827 | 2,920 |
+
+I measured compact JSON for the private value and the whole
+QueryResult receipt using the IDs in the empty-worker test.
+The installation grew from 37,544 to 40,078 source bytes.
+Only a completing Note on this path rewrites the archive. It
+copies the original history, so even one entry can grow. The
+figures exclude provider storage and give no phlo estimate.
+
+Use the MORK and sibling checkout settings above. From `f1t3r` run
+
+```sh
+python3 -B -m rholang.query_result
+python3 -B -W error -m unittest -v rholang.test_query_result rholang.test_query_start rholang.test_pending_query rholang.test_task_package
+```
+
+In a temporary simulation of the rendered private processes,
+510 result lookups and 1,116 other operations matched the model
+in each of two processing orders. I added a live QueryAttempt
+read to the race and sampled 1,000 simultaneous and 1,000
+staggered schedules per mode. All matched serial outcomes.
+This assumes role selection and channel semantics.
+
+**Limits.** The worker relies on verified receipts and one
+independent provider record for the Step. With the adoption
+entry deliberately removed after Start, the inherited answer
+path could still issue Note. The new record said Incomplete.
+This experiment detects that inconsistency during recovery.
+It does not make recovery evidence a condition of delivery.
+No native settlement, real delivery or validator failure was
+tested.

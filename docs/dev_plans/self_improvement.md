@@ -356,6 +356,15 @@ record it waited, even after losing the Start reply. The acceptance
 and delivery statements were synthetic. In all 180 offline orders
 per mode the original task offer contained only the accepted IDs.
 
+In the [F5 test after losing Note](../handoffs/claude_and_iterfly_mm2_pending_query.md#what-survived-the-lost-note),
+a private channel retained the last completed repaired query. A
+fresh worker recovered the model Start and both MM2 definitions
+by Step, checked the provider row and distinguished the accepted
+answer from Augment's prediction. Confirmation and rollback kept
+the record. The next repaired query displaced it at Note. A
+delayed read could still explain the earlier answer offline.
+Only the live delivery state could support a send.
+
 For [F3](failure_test_definition.md#f-self-improvement) the separate
 [two-draft test](../../rholang/TURNS.md#two-task-drafts-against-one-base)
 compares two definitions with different clause order. The answers
