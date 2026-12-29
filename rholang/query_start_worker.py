@@ -27,6 +27,11 @@ def matches(records, run, wait, start):
 
 
 def matches_exchange(records, expected, answer, *, status=200):
+    return matches_bytes(records, expected, json.dumps(answer).encode(), status=status)
+
+
+def matches_bytes(records, expected, body, *, status):
+    """Compare the response as received, including its original JSON spacing."""
     if not isinstance(records, list) or len(records) != 1 or not isinstance(records[0], dict):
         return False
     row = records[0]
@@ -35,7 +40,7 @@ def matches_exchange(records, expected, answer, *, status=200):
             and row.get("request_deploy_id") == expected["request_id"]
             and row.get("attempt") == str(expected["attempt"])
             and row.get("body") == base64.b64encode(json.dumps(expected["payload"]).encode()).decode()
-            and row.get("response_body") == base64.b64encode(json.dumps(answer).encode()).decode())
+            and row.get("response_body") == base64.b64encode(body).decode())
 
 
 def recover(receipt, run, read, records):

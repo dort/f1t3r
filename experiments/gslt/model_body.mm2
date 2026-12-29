@@ -1,0 +1,6 @@
+; Body and request symbols identify byte strings, including JSON spacing.
+; A client record alone cannot attest that the provider logged the exchange.
+(exec 11 (, (Note $v $step $client $start $note $request)
+            (Client $v $client $start $note 200 $body)
+            (Logged $v $step $start $request 200 $body))
+         (, (Action $v Matched $note)))

@@ -87,7 +87,7 @@ def exchange(handler, log, run, attempt, request_id, payload, response_body):
 
 def exchange_bytes(handler, log, run, attempt, request_id, payload, response_body):
     """Keep the status and exact bytes even for a refusal from the in-memory handler."""
-    handler.responses = [json.dumps(response_body).encode()]
+    handler.responses = [response_body if isinstance(response_body, bytes) else json.dumps(response_body).encode()]
     with log.open("a", encoding="utf-8") as handler.log_file:
         conn = http.client.HTTPConnection("local.invalid")
         conn.sock = Exchange()

@@ -1,7 +1,6 @@
 """One closed fake exchange per live winner. Historical verification returns no command."""
 import json
 import sys
-from functools import partial
 
 from . import model_clients_worker as clients, query_result_worker, query_start_worker as model
 from .probe import require
@@ -42,6 +41,14 @@ def answer(receipt, run, read, records, client):
 
 def verify(receipt, run, read, step, records):
     """One verified runner peek, one independent fake receipt, no worker history."""
+    proof, wait = read_note(receipt, run, read, step)
+    require(matches(records, run, wait, proof["start"], assignment=proof["assignment"]),
+            "missing independent provider evidence")
+    return proof
+
+
+def read_note(receipt, run, read, step):
+    """Recover the recorded action without inferring a provider response."""
     match receipt:
         case {"details": [ref, [observed, ["ModelNote", [priority, through, claim] as assignment,
                                            base, context, offer, prediction, noted], delivery]]}:
@@ -59,9 +66,8 @@ def verify(receipt, run, read, step, records):
         case _:
             raise ValueError("invalid delivery claim")
     result = ["Complete", start, base, context, offer, prediction]
-    proof = query_result_worker.check_result(result, run, read, step, records, *writers,
-                                             matches=partial(matches, assignment=assignment))
-    return dict(proof, assignment=assignment, context=context, noted=noted, delivery=delivery)
+    proof, wait = query_result_worker.read_result(result, run, read, step, *writers)
+    return dict(proof, assignment=assignment, context=context, noted=noted, delivery=delivery), wait
 
 
 if __name__ == "__main__":

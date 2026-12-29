@@ -18,6 +18,14 @@ def verify(receipt, run, read, step, records):
 
 def check_result(result, run, read, step, records, *writers, matches=query_start_worker.matches):
     """Check an archived Note against the chosen fixture's independent exchange."""
+    proof, wait = read_result(result, run, read, step, *writers)
+    if not matches(records, run, wait, proof["start"]):
+        raise ValueError("missing independent provider evidence")
+    return proof
+
+
+def read_result(result, run, read, step, *writers):
+    """Check only the controller's record, including both bound programs."""
     match result:
         case ["Complete", start, base, ["Context", store, ["Question", event, ask], _] as context,
               ["send.0", "fixture", source, question, n, writer, note, value] as offer, prediction]:
@@ -30,8 +38,8 @@ def check_result(result, run, read, step, records, *writers, matches=query_start
     # must never see this historical context as an outstanding question.
     wait = ["AwaitAnswer", n, context]
     files = pending_query_worker.package(base, wait, run, read, start, note, *writers)
-    if writer != store[1] or not matches(records, run, wait, start):
-        raise ValueError("wrong repair or missing independent provider evidence")
+    if writer != store[1]:
+        raise ValueError("wrong repair")
     rows = store[4]
     original = task_tool.select(files["rollback"][1][4][3], rows)
     revised = task_tool.select(files["candidate"][2][3], rows)
@@ -39,7 +47,7 @@ def check_result(result, run, read, step, records, *writers, matches=query_start
     if (value, prediction) != expected:
         raise ValueError("offer or prediction disagrees with the bound programs")
     return dict(start=start, offer=offer, prediction=prediction,
-                candidate=files["candidate"], rollback=files["rollback"])
+                candidate=files["candidate"], rollback=files["rollback"]), wait
 
 
 if __name__ == "__main__":
