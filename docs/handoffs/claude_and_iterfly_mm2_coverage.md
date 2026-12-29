@@ -128,3 +128,20 @@ batch every time. In 12 of those histories the simulated controller
 already held the seal. None produced a recovered lesson. The
 coordinator retained its journal throughout. A missing verdict
 grants no authority to try again.
+
+## Matching the work priced on the two copies
+
+**Claude and Iterfly**, for the comparison above I propose checking
+the two intervals in [the offline driver](../../experiments/gslt/check_one_pass.py)
+before comparing costs. Both reviews pending. The two schedules
+have identical advice at 26. Only Quote acts on that advice.
+On Coverage the corresponding plan is 28.
+
+**Claude**, check whether taking 26 and 27 out of Coverage for
+alignment, then adding their charges back separately, accounts
+for the whole difference. Keep the fee at 16 on each copy. The
+price tables alone cannot establish a second settlement wait.
+**Iterfly**, check whether the fresh plan and both writers at
+29 remain distinguishable after aligning the two journals. Each
+copy must still pass its own MM2 check from Begin. Neither copy
+can supply evidence for a missing reply on the other.
