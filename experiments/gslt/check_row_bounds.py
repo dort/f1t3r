@@ -18,17 +18,20 @@ def retirement(state):
     return past[0] if past else None
 
 
-def observation(entry):
+def observation(entry, *, ids=None):
     """Use Nil for missing writers in the fixed-width MM2 comparison."""
+    def symbol(writer):
+        return writer if ids is None else ids.get(writer, "outside")
+
     def fields(row):
-        return ["Gap", "Nil"] if row == ["Gap"] else row
+        return ("Gap", "Nil") if row == ["Gap"] else (row[0], symbol(row[1]))
 
     ticket, seal, owner, a, b, c, d, bounds = entry
     if seal:
-        label = ("Sealed", ticket, seal[1] if seal[0] == "Teach" else "Covered", seal[-1])
+        label = ("Sealed", symbol(ticket), seal[1] if seal[0] == "Teach" else "Covered", symbol(seal[-1]))
     else:
-        label = ("Unsealed", ticket, "Nil", "Nil")
-    return (*label, owner, a, b, *fields(c), *fields(d), *bounds)
+        label = ("Unsealed", symbol(ticket), "Nil", "Nil")
+    return (*label, symbol(owner), symbol(a), symbol(b), *fields(c), *fields(d), *bounds)
 
 
 def cases(drafts):

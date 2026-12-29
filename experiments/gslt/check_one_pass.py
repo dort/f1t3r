@@ -6,6 +6,7 @@ from pathlib import Path
 
 from rholang import ordered_rows, row_bounds, row_cells, row_quote
 from rholang.probe import require
+from .check_row_bounds import observation
 from .check_row_cost import cases, journal, observations
 from .check_row_evidence import compare_actions
 from .check_row_quote import BOUNDS, calibrate
@@ -155,6 +156,66 @@ def phases(rows):
     return dict(costs)
 
 
+def submission_ids(rows):
+    """Use the same short name for each writer across tickets and windows."""
+    ids = {writer: f"w{i}" for i, (_, writer, _, _) in enumerate(rows)}
+    require(len(ids) == len(rows), "reused submission ID")
+    return ids
+
+
+def retirement_facts(ticket, owner, ids):
+    """Use check replies for results and the last plan for explicit gaps."""
+    target = ticket[0][1]
+    ref = ids[target]
+    _, _, replies = journal(ticket, {r[1]: ids[r[1]] for r in ticket}, ref)
+    _, _, _, book, seal = ticket[-1][2]["details"][2]
+    facts = [("At", "a"), ("Retired", ref, ids[owner])]
+    facts.extend(("Pending", key) for key in row_cells.ORDER if key not in book)
+    for _, _, kind, *details in replies:
+        if kind == "Checked":
+            key, verdict, writer = details
+            require(key in row_cells.ORDER and key in book and ids.get(book[key][0]) == writer,
+                    "wrong retirement writer")
+            require((book[key][1] == ["Agreed"]) == (verdict == "Agreed"), "wrong retirement verdict")
+            facts.extend([(verdict, key), ("Result", key, writer)])
+    if seal:
+        require(ticket[-2][2]["kind"] == "Sealed" and ticket[-2][2]["details"][1] == seal,
+                "wrong seal before retirement")
+        facts.append(("Sealed", ref, *seal[:-1], ids[seal[-1]]))
+    else:
+        require(all(r[2]["kind"] != "Sealed" for r in ticket), "lost seal before retirement")
+        facts.append(("Unsealed", ref))
+    return facts
+
+
+def retirement_windows(rows):
+    """Pair both slots in each replayed read with their source journals, newest first."""
+    ids = submission_ids(rows)
+    start = None
+    recent, cases = [], []
+    reads = {}
+    for i, (batch, writer, reply, _) in enumerate(rows):
+        if reply["kind"] == "Begun":
+            require(start is None, "overlapping retirement tickets")
+            start = i
+        elif reply["kind"] == "Retired":
+            require(start is not None and reply["details"] == [rows[start][1]], "wrong retirement")
+            # The final ab ticket has no later read. Count its charge
+            # without claiming that we have observed a saved record.
+            reads[batch] = []
+            recent = [(batch, rows[start:i], writer), *recent[:1]]
+            start = None
+        elif reply["kind"] == "RowBounds":
+            require(start is not None, "history outside a ticket")
+            row_bounds.observe(reply, writer, run=rows[0][2]["run"], ticket=rows[start][1])
+            history = reply["details"][3]
+            require(len(history) == len(recent), "missing or extra retirement record")
+            for entry, (retired, ticket, owner) in zip(history, recent, strict=True):
+                reads[retired].append(batch)
+                cases.append((retirement_facts(ticket, owner, ids), observation(entry, ids=ids)))
+    return reads, cases
+
+
 def remembered(rows):
     """Follow the sealed d ticket into both subsequent retirement windows."""
     _, ticket, coverage = recoveries(rows)
@@ -169,10 +230,7 @@ def remembered(rows):
     require(start == coverage[0] and start[0] < first[0] < coverage[-1][0] < last[0] < second[0],
             "need history reads around coverage")
 
-    # Name each ID once across the entire schedule. An old writer from
-    # the same draft on another ticket must stay distinct in every read.
-    ids = {writer: f"w{i}" for i, (_, writer, _, _) in enumerate(rows)}
-    require(len(ids) == len(rows), "reused submission ID")
+    ids = submission_ids(rows)
     ref = ids[target]
     facts, posted, replies = journal(ticket, {r[1]: ids[r[1]] for r in ticket}, ref)
     reads = ids[first[1]], ids[second[1]]
@@ -239,6 +297,9 @@ def check(scenario, mork, text=None, *, restart=None):
             "missing or repeated recovery")
     print(scenario, dict(compare_actions(mork, "row_cost.mm2", cases(tickets))))
     print(dict(compare_actions(mork, "row_cost.mm2", [remembered(rows)])))
+    reads, windows = retirement_windows(rows)
+    print("visible records", dict(compare_actions(mork, "row_bounds.mm2", windows)))
+    print("retirement batch to later reads", reads)
     summary = after_stop(rows)
     if summary["same_ticket"]:
         ticket = tickets[1]
