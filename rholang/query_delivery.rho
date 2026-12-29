@@ -1,0 +1,46 @@
+  // The Start command owns cell. No Note can replace archive while
+  // this command checks the offer. Only the final Start changes job.
+  contract startDelivery(@signal, @identity, @facts, @store, @job, @decisions, out) = {
+    match [store.nth(2), store.nth(3)] {
+      // The ordinary tool has no saved model claim.
+      [[_, _, _, "Extend", _], []] =>
+        govern!("helper", signal, identity, facts, store, job, *out)
+      _ => {
+        if (job == ["Offered", signal.nth(1)]) {
+          for (@saved <<- archive) {
+            replayDelivery!(facts, store, job, decisions, saved, identity, *out)
+          }
+        } else { decline!(facts, store, job, *out) }
+      }
+    }
+  } |
+  contract replayDelivery(@facts, @store, @job, @decisions, @saved, @identity, out) = {
+    match [job.nth(1), saved] {
+      [["send.0", "fixture", event, step, n, writer, note, value],
+       [ref, ["Complete", model, base, ["Context", _, _, past], offer, prediction]]] => {
+        if (ref == step and offer == job.nth(1) and writer == store.nth(1)) {
+          new original, checked, replay in {
+            original!(["State", ["NoTurn"], facts.nth(2), ["Past", past], ["Model", n]],
+                      ["ModelStarted", ["Question", event, step], model]) |
+            for (@before, @claim <- original) {
+              queryAttempt!(before, store, claim, decisions, *checked) |
+              for (@attempt <- checked) {
+                if (attempt == [model, base, ["AwaitAnswer", n, saved.nth(1).nth(3)]]) {
+                  // Private Act and Note. No entry call, effect or archive write.
+                  govern!("helper", ["AnswerModel", n, event, step, writer, model,
+                          ["Wants", "open_tasks"]], note, before, store, claim, *replay) |
+                  for (@kind, @after, @chosen, @waiting, @effect, @details <- replay) {
+                    if (kind == "Note" and after == facts and chosen == store and waiting == job and
+                        effect == ["Quiet"] and details == [writer, value, prediction, model]) {
+                      govern!("helper", ["Start", offer], identity, facts, store, job, *out)
+                    } else { decline!(facts, store, job, *out) }
+                  }
+                } else { decline!(facts, store, job, *out) }
+              }
+            }
+          }
+        } else { decline!(facts, store, job, *out) }
+      }
+      _ => decline!(facts, store, job, *out)
+    }
+  } |
