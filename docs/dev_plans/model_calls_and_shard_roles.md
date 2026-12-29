@@ -538,6 +538,16 @@ submissions carried it. The two submissions together took more
 term bytes than the original. This fixture leaves general chunk
 sizes, independent storage and phlo costs open.
 
+In the [saved suffix comparison](../handoffs/claude_and_iterfly_mm2_suffix.md#what-the-replacement-needs)
+the runner saw the still-open second debit and the prefix in
+one read. Four simulated readers agreed on the finalized block
+entry for the prefix. The replacement also needed both logged
+exchanges, the winner's original EndBody and evidence of readiness
+for first publication. Losing any of these left a gap. A delayed
+copy could still arrive after closure, even after a new answer
+had led to delivery Start. The [release read](../handoffs/claude_and_iterfly_mm2_suffix.md#what-the-owner-sees)
+reports the unspent balance only while the job is Released.
+
 **Next experiments.** Give each worker an empty local directory
 and its own route. Complete the remaining schedules offline, then
 repeat on an isolated shard with a counting fake. Keep live accounts out.
@@ -598,6 +608,8 @@ Report successful continuation separately from safe holds.
 | f1t3r joined runner read before the second return | `07ce158277c4e1ce61c43e244affc35fc3a28f2e` |
 | f1t3r shared context and recovery of a saved versioned answer | `faa0e1d5ad10fd14ab3c95a77d0ac92afea62650` |
 | f1t3r delayed peer answer, owner closure and independent submission checks | `b833932e9f8b7aa58c40c69580bfece93990c211` and `326f4b3b3c6aa416b1bb96d59a78d1aafdfc15aa` |
+| f1t3r release, two upload writers and equal-suffix control | `f61949f2c5e20ecbbf17e25d573b9322915329d4`, `f3559305f2474a547f2ce6c518ca15c29e3219a5` and `9c6c4f4ef344871eed47bffffe6fae20d7846b14` |
+| f1t3r release balance and saved EndBody | `9a9fe3105d34b5e1106dea6a756cc866610fa66b` |
 | Successor and refusal controls' fake provider | `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` |
 | Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |
 | Outage tests' fake provider and [release review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#lookup-repaired-and-a-separate-release-check) | `dort/if` `5768ddb1c24ada5989c14827cd6cc53595e9663b` |

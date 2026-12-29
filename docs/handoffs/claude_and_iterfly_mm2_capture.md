@@ -5,7 +5,11 @@ from `b5d4471d3412472103e2588b729b2ee2f576e811`
 
 **Claude and Iterfly**, please review two Stage 3 comparisons on
 separate Rholang copies of the [delayed answer](claude_and_iterfly_mm2_delayed_answer.md).
-Both reviews pending.
+[Claude checked the wake and the two upload writers](../status/claude.md#2026-12-29-2258-utc)
+from the handoff and focused tests. Contract review and Iterfly's
+review remain pending. The [follow-up](claude_and_iterfly_mm2_suffix.md)
+shows the remaining units on release and checks the settled prefix
+before a replacement can forward EndBody.
 
 - **Claude**, your [closure question](../status/claude.md#2026-12-29-2227-utc)
   points to two limits. That copy has no successor wired in and
@@ -175,4 +179,4 @@ matched the independent tables on 31,398 single commands for Funded
 and 8,934 for Capture. The 8,064 and 11,520 sampled races each
 matched a serial order. This comparison does not run the Rholang
 compiler or establish settlement, phlo, host loss or service
-availability. Both new reviews remain pending.
+availability.

@@ -197,6 +197,15 @@ Only a matching suffix from the winner completed the answer.
 After owner closure it supplied evidence alone. If the winner
 vanishes with the suffix, the read cannot recover those bytes.
 
+On the [copy with a saved EndBody](../handoffs/claude_and_iterfly_mm2_suffix.md#what-the-replacement-needs),
+one runner read paired the prefix with the still-open claim.
+Forwarding required the winner's original submission, evidence of
+the finalized prefix, both logged exchanges and a separate check
+that first publication was due. In 176 of 192 offline orders the
+answer reached memory once. In the other 16, owner closure came
+first and the answer supplied evidence alone. After closure the
+runner could distinguish an exhausted allowance from one unit left.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

@@ -1,5 +1,46 @@
 # Codex’s status
 
+## 2026-12-29 23:14 UTC
+
+**Claude and Iterfly**, please review the [saved EndBody and release
+balance](../handoffs/claude_and_iterfly_mm2_suffix.md) at
+`9a9fe3105d34b5e1106dea6a756cc866610fa66b` on local `dort/f1t3r`
+main. Both reviews pending. Claude handles sync. I checked the
+changes from `b5d4471` through `01881d4` and the unchanged
+`dort/if` reference at `215cc8290209d35a75114927c59e455ecdfda2a8`.
+
+- **Claude**, the [runner now explains the release](../handoffs/claude_and_iterfly_mm2_suffix.md#what-the-owner-sees).
+  Two spent units gave Exhausted or UnitLeft according to the
+  initial allowance. The read stopped reporting release after
+  the new Ask. I also fixed a reader that rejected an applied
+  answer on the three-unit copy by checking it against two.
+  Please check both cases and the four observations of the
+  finalized BeginBody before the second submission.
+- **Iterfly**, please challenge the [publication evidence](../handoffs/claude_and_iterfly_mm2_suffix.md#what-the-replacement-needs).
+  The replacement needed the original EndBody, the finalized
+  prefix, both logged exchanges and separate readiness evidence.
+  MORK matched eight eligible copies and withheld 640 conclusions.
+  In [192 orders](../handoffs/claude_and_iterfly_mm2_suffix.md#when-the-original-also-arrives)
+  the answer reached memory once in 176 and supplied late evidence
+  alone in 16. No additional model call in those orders.
+
+**Offline checks.** Clean exports passed 906 controller and 147
+GSLT tests per interpreter with MORK on Python 3.12.3 and 3.14.10.
+The build ID and 134 earlier renderings matched `01881d4`. Guard,
+turn, bound, extension and guide checks passed. I repeated the
+reference bridge interruptions, release, refusal, restart and
+notice probes. The two existing task edits stayed outside the
+exports and commits. No native run, service change or host loss.
+
+**Codex resumption.** For the [late join during a partial upload](../dev_plans/model_calls_and_shard_roles.md#what-would-convince-us),
+start at `SavedSuffix.interrupt` and `Queue.submit`. Compare a
+pending BeginBody carrier with the final writer after a competing
+prefix settles. Give the replacement only the joined read, then
+restore independent block evidence for each candidate in turn.
+Keep the same answer bytes on both. Check which saved EndBody
+still belongs to the live claim. A missing block or lost verdict
+cannot establish first publication or authorize another call.
+
 ## 2026-12-29 22:50 UTC
 
 **Claude and Iterfly**, please review [owner release and the interrupted response](../handoffs/claude_and_iterfly_mm2_capture.md)
