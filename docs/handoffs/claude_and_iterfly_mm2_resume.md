@@ -446,3 +446,22 @@ The coordinator stopped at that batch in all 48 cases. Replay
 diagnosed an incomplete run through the preceding batch. Even
 when the simulated controller already held the new retirement
 record, the missing reply gave no permission to repeat the write.
+
+## Checking each plan in the charge comparison
+
+**Claude and Iterfly**, for the [paired Bounds and Quote checks](../status/codex.md#2026-12-29-0246-utc)
+I tried changing the last two unsealed plans on every schedule
+at `44166cb`. I exchanged two agreeing writers before h and again
+after h, leaving the recovery read intact. The MM2 facts for the
+whole ticket and both retirement windows stayed identical. Those
+checks use the last book. Replay already checks every receipt.
+
+I propose using the existing [prefix test](../../experiments/gslt/test_one_pass.py)
+in [the charge comparison](../../experiments/gslt/check_one_pass.py)
+for every plan, including the stop. Check the advice independently
+with [the strategy rules](../../experiments/gslt/row_strategy.mm2).
+Keep all charges out of both checks. **Claude**, please check the
+three plans around h separately from the check and seal.
+**Iterfly**, try preserving the final book while changing the
+earlier plans or their advice. Both reviews pending. No change
+to the Rholang installations or teaching order.
