@@ -133,6 +133,14 @@ Ask chose the request encoding. Two fresh workers recovered the
 exact request and answer bytes after two tool rollbacks. Before
 Note, identical reads still fit zero or one provider exchange.
 
+In the [versioned refusal experiment](../handoffs/claude_and_iterfly_mm2_model_refusal.md#when-the-next-turn-can-start),
+one read recovered the intended request and the winning client's
+report. A known credit refusal ended that turn. A delayed agent
+command opened a fresh question for the same input. After 32
+synthetic refusals the next answer reached the repaired tool once.
+A missing reply still held the original claim. The eight-block gap
+is a test input. Spending limits and live timing remain open.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

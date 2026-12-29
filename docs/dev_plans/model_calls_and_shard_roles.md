@@ -404,8 +404,8 @@ After closure the evidence slot accepted a late answer only.
 In the [402 recheck](../handoffs/claude_and_iterfly_mm2_request_encoding.md#what-the-peer-can-do-after-a-402),
 the peer could recover a known refusal across retirement but
 could not advance the turn. The reference bridge recorded an
-answer and the caller cleared its saved attempt. The port still
-needs to preserve that distinction when the agent continues.
+answer and the caller cleared its saved attempt. The versioned
+refusal experiment below tests continuation separately from retirement.
 
 In a [separate transcript comparison](../handoffs/claude_and_iterfly_mm2_retirement.md#what-note-104-retained)
 the same command and tool result came from two different encodings
@@ -438,6 +438,17 @@ journal. The fake handler independently confirmed all four bodies.
 [Before Note](../handoffs/claude_and_iterfly_mm2_request_encoding.md#loss-between-start-and-note)
 one read identified the intended bytes even if the client never
 sent them. This experiment assumes the two recipes remain available.
+
+On the [refusal copy](../handoffs/claude_and_iterfly_mm2_model_refusal.md#when-the-next-turn-can-start),
+the model history keeps the failed attempt with the original question
+and all 32 error bytes. Past keeps the input once. Only the fixture
+credit refusal permits a later agent wake. The wake must name the
+input, Step, Start and report. It opens a new Ask after the test
+delay and grants no dispatch. The fresh Start still has to settle
+and be confirmed. A NoReply keeps the hold even if the independent
+fake handler logged a 402. The reference loop also tried again on
+a synthetic 400. Which other outcomes could justify a new call
+and how to bound total cost are open.
 
 **Next experiments.** Give each worker an empty local directory
 and its own route. Complete the remaining schedules offline, then
@@ -487,6 +498,8 @@ Report successful continuation separately from safe holds.
 | f1t3r immutable Notes and Step and Start index | `045c90bf5094d406e1c7026d5ec747a3311d0d81` |
 | f1t3r refusal at retirement and missing index receipt | `499e48441a0e44c6c12c2577daaad3c4e91e816f` |
 | f1t3r versioned request at Ask and recovery before Note | `164ed96994a1fe897c0a0739d5dd803119572c04` and `1d2d45acae807c69a406c74c93dcf0d659014ffb` |
+| f1t3r reference loop delay probe | `52876987fcb5c6abc889dd06315b1484205ad6dc` |
+| f1t3r versioned reports, delayed wake and 32-refusal test | `cd077f691794925dd16193050c1e48a927f8540e` and `7fe1f9acade7ce91a7f0263a8537b70dfdb0fef3` |
 | Successor and refusal controls' fake provider | `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` |
 | Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |
 | Outage tests' fake provider and [release review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#lookup-repaired-and-a-separate-release-check) | `dort/if` `5768ddb1c24ada5989c14827cd6cc53595e9663b` |

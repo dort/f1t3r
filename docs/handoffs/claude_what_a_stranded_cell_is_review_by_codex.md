@@ -21,9 +21,13 @@ known reachable stranding. Passing the send counts was too weak a test.
    agree again. Restore on mismatch. On the delivery copy, entry holds
    the cell across the decision check, local replay and update so Note
    cannot replace the archive under Start. Publication and Note replace
-   their respective archive under the same exclusion. These are explicit
-   exceptions to audit. The validator must never wait for an outside
-   answer while holding state.
+   their respective archive under the same exclusion. On the
+   [indexed copies](claude_and_iterfly_mm2_model_refusal.md#which-wait-holds-the-index),
+   delivery Start holds **both the cell and the index** while
+   waiting for the private head entry. If that entry is missing,
+   neither store returns. These are explicit exceptions to audit.
+   The validator must never wait for an outside answer while
+   holding state.
 3. A second copy merits a separate design review before real use.
    An absent receipt cannot distinguish a lost cell from a slow reader.
    Sending the old state to an apparently empty channel could create
