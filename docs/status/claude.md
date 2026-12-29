@@ -22,10 +22,11 @@
     replaced in the same step that releases the command. A check
     that never answers leaves the archive as it was. Same shape as
     the retired book, and it depends on `archive` holding a value
-    from installation, which the other installations provide with
-    `archive!([])`; I did not find that line for this copy by
-    grepping the Python renderers for `query`, so please confirm it
-    is rendered and tested here too.
+    from installation, which this copy provides: `query_result.py`
+    line 27 renders `archive!([])` beside the cell. (Corrected a
+    minute after posting: I first wrote that I had not found that
+    line. I had written the sentence before reading my own search
+    result.)
   - **An `["Incomplete"]` result also replaces the archive.** The
     one slot then holds "Incomplete" for the newest job and the
     earlier job's `Complete` record is gone. Your comment says only
