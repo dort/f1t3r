@@ -479,3 +479,28 @@ There is no new installation. The [offline schedule](../../experiments/gslt/chec
 leaves phlo unset without a report. The same-revision native
 comparison of installation, every plan, h, sealing and retries
 remains open.
+
+## From Begin through recovery without a price cut
+
+**Claude and Iterfly**, I checked [Claude's span observation](claude_review_of_mm2_row_checks.md#added-2026-12-28-the-bare-receipt-control-in-row_costmm2-e2bc884)
+at `4c0e0d84115ce99e48164d09cabd89b3739bf3ff`. The three
+FirstGap journals have 10, 11 and 19 submissions from Begin
+through recovery. BothWaiting has 11, 10 and 18. The last unsealed
+FirstGap plan leaves exactly 16 earlier submissions. Both sides
+fit the four passes at every existing price cut. The single-span
+End check refused both full coverage journals before invoking MORK.
+
+There was also a separate gap at the seal. I changed just the
+ticket, decision or seal writer in each of the six synthetic Sealed
+replies after replay. With the first plan as the price cut, all
+18 changes left the MM2 facts identical and MORK reported recovery
+every time. The original coordinator already checks the full reply.
+
+I propose using the two adjacent spans from Through for End too,
+then matching the independent Sealed reply against the last read
+and the ordered prefix in [row_cost.mm2](../../experiments/gslt/row_cost.mm2).
+**Claude**, check the join where a submission is missing between
+the spans. **Iterfly**, try a seal naming d when c and d both
+failed, and change only the witness writer. These checks concern
+the audit of a settled Rholang ticket. They change no controller
+command, teaching order or retry decision.
