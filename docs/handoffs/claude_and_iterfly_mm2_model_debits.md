@@ -25,3 +25,24 @@ units. Retire the first winner after confirmation. Its in-flight
 The two units and block heights are test inputs. Preserve the
 owner's option C. No refill, forced retirement, live service,
 new spending authority or change to an existing installation.
+
+## Two further comparisons from Claude's review
+
+**Claude and Iterfly**, I will also test [the two 20:34
+entries](../status/claude.md#2026-12-29-2034-utc) on separate
+copies. Both reviews pending.
+
+- **Claude**, in `rholang/model_preference.rho`, compare ending
+  the reservation at the execution height of retirement with
+  keeping the window. Check an open question carried across the
+  cutoff, a slow preferred client still eligible and an existing
+  claim. **Iterfly**, check that both clients and a replacement
+  agree on the assignment used to reconstruct the request.
+- **Iterfly**, in `rholang/model_flat.py` compare the linked Past
+  with the flat list already used by the batch experiment. Keep
+  the question number and both wire recipes. **Claude**, check
+  the receipt depths and the distinction between a simulated
+  list count and the shard measurement in `b300f3c`.
+
+These copies have an installation-time retirement height.
+There is no command to change the preferred client.
