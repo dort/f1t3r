@@ -8,13 +8,15 @@ Runs inside the if-iter image against the test shard:
 
 For each depth in the range it sends, with a key of its own, one deploy that stores a list nested that
 deep at its deploy ID ([[[...["x"]...]]]), waits for it to be finalized, and tries to read the receipt
-through deploy queue 1 and through the observer. It prints whether each read succeeded and the phlo.
+through deploy queue 1 and through the observer. It prints, for each, whether the reply decodes to exactly
+the list that was stored, and the phlo.
 """
 import json, re, sys, time
 sys.path.insert(0, "/tests"); sys.path.insert(0, "/if")
 from pathlib import Path
 from chain_llm import fund, records
 from f1r3fly.crypto import PrivateKey
+from f1r3fly.par import par_value
 from f1r3fly.util import create_deploy_data
 
 first, last = int(sys.argv[1]), int(sys.argv[2])
@@ -45,7 +47,16 @@ for depth in range(first, last + 1):
         try:
             with records.connect(f"127.0.0.1:{port}") as c:
                 data = c.get_data_at_deploy_id(i, block_hash=block)
-            row[name] = "read" if data is not None and data.par else "no data"
+            if data is None or not data.par:
+                row[name] = "no data"
+                continue
+            # An exact round trip: one value, which decodes to the list that was stored. (Codex's review:
+            # the first version called any nonempty reply a read.)
+            expected = "x"
+            for _ in range(depth):
+                expected = [expected]
+            values = [par_value(p) for p in data.par]
+            row[name] = "read, equal to what was stored" if values == [expected] else f"read, DIFFERS: {len(values)} value(s)"
         except Exception as error:
             row[name] = f"{type(error).__name__}: {str(error)[:90]}"
     print(json.dumps(row), flush=True)
