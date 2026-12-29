@@ -1,4 +1,4 @@
-; One view of a Forecast, Bounds, OnePass, Resume or Quote interval. The coordinator
+; One view of a Forecast, Bounds, OnePass, Resume, Quote or Coverage interval. The coordinator
 ; supplies a complete, linear journal numbered from zero, in batch and
 ; queue order. A Verified fact requires the checked receipt for that ID.
 ; A journal position says nothing about which member of a pair ran first.
@@ -32,13 +32,17 @@
             (Next $i $j) (Next $j $n) (Selection $v $t $s $r $k $by))
          (, (Span $v $t $i $j) (Closed $v $t $n $r $s $k $by)))
 
-; The quote describes a particular abd book. Even the right price
-; cannot stand in for its three writers or their original replies.
+; The two quote shapes are independent. Even the right price cannot
+; stand in for the quoted writers or their original replies.
 (exec 17 (, (Posted $v $t $i $j RowQuote $q) (Next $i $j)
             (Verified $v $t RowQuote $a $b $d $q)
             (Result $v a $a) (Result $v b $b) (Result $v d $d)
             (Agreed $v a) (Agreed $v b) (Differs $v d))
          (, (Span $v $t $i $j)))
+(exec 17 (, (Posted $v $t 3 4 RowBounds $history) (Posted $v $t 4 5 RowPlan $p)
+            (Posted $v $t 5 6 RowQuote $q) (Verified $v $t RowQuote $a $b $q)
+            (Result $v a $a) (Result $v b $b) (Agreed $v a) (Agreed $v b))
+         (, (Span $v $t 5 6)))
 
 ; Four doublings give each side of a cut at most 16 submissions.
 (exec 18 (, (Span $v $t $i $j) (Span $v $t $j $k)) (, (Span $v $t $i $k)))
@@ -112,3 +116,23 @@
             (Posted $v $t $j $n RowQuote $q) (Next $j $n)
             (Verified $v $t RowQuote $a $b $d $q) (Resume $v c))
          (, (Action $v Quoted $t $p $q $a $b $d)))
+
+; Six gaps after ab. The history read occupies the fourth position.
+; Require all six explicit gaps even though c alone blocks the prefix.
+(exec 34 (, (AtQuote $v $t 6) (Posted $v $t 0 1 Begun $t) (Span $v $t 0 6)
+            (Posted $v $t 4 5 RowPlan $p) (OpenPlan $v $t $p)
+            (Posted $v $t 5 6 RowQuote $q) (Verified $v $t RowQuote $a $b $q)
+            (Resume $v c) (Pending $v d) (Pending $v e) (Pending $v f) (Pending $v g) (Pending $v h))
+         (, (Action $v Quoted $t $p $q $a $b)))
+
+; The price starts at the fresh plan immediately after the second
+; quote. Use two spans because this journal exceeds 16 submissions.
+(exec 35 (, (QuotedInterruption $v $t $n $at $cut $stop $q $fresh)
+            (Posted $v $t 0 1 Begun $t) (Span $v $t 0 $cut) (Span $v $t $cut $n)
+            (Posted $v $t $i $at RowPlan $stop) (Next $i $at)
+            (Posted $v $t $at $cut RowQuote $q) (Next $at $cut)
+            (Posted $v $t $cut $j RowPlan $fresh) (Next $cut $j)
+            (OpenPlan $v $t $stop) (OpenPlan $v $t $fresh)
+            (WaitingForCD $v $t $stop $a $b) (WaitingForCD $v $t $fresh $a $b)
+            (Verified $v $t RowQuote $a $b $q) (Closed $v $t $n $r $s Covered None))
+         (, (Action $v Continued $t $a $b $stop $fresh $s $r)))

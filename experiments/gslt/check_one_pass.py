@@ -1,4 +1,4 @@
-"""Audit OnePass, Resume, Quote or Bounds and attribute only the reported settled charges."""
+"""Audit the Open schedules and attribute only the reported settled charges."""
 import argparse
 from collections import Counter
 import json
@@ -90,33 +90,92 @@ def plan_evidence(rows, strategy):
     return matches, advice
 
 
-def quote_evidence(prefix, strategy):
+def quote_evidence(prefix, strategy, *, coverage=False):
     """Audit Begin through RowQuote without the fresh plan or any later result."""
-    kinds = ["Begun", "Checked", "Checked", "Checked", "RowPlan", "RowQuote"]
-    require([b for b, *_ in prefix] == [12, 13, 13, 14, STOP, STOP + 1]
+    batches = [23, 24, 24, 25, 26, 27] if coverage else [12, 13, 13, 14, STOP, STOP + 1]
+    kinds = ["Begun", "Checked", "Checked", "RowBounds" if coverage else "Checked", "RowPlan", "RowQuote"]
+    require([b for b, *_ in prefix] == batches
             and [r[2]["kind"] for r in prefix] == kinds,
             "need the journal from Begin through the quote")
     ids = submission_ids(prefix)
     ticket, stop, read = (ids[prefix[i][1]] for i in (0, -2, -1))
     begun, plan, quote = (prefix[i][2] for i in (0, -2, -1))
     _, mode, live, keys = plan["details"]
+    checked = "ab" if coverage else "abd"
+    advice = ["c", "d"] if coverage and strategy == "BothWaiting" else ["c"]
     require(all(reply["run"] == begun["run"] for _, _, reply, _ in prefix)
-            and mode == strategy and keys == ["c"] and "c" not in live[3]
+            and mode == strategy and keys == advice and set(live[3]) == set(checked)
             and live[:3] == begun["state"][2][:3] and live == quote["details"][2],
             "quote and stopped plan must describe the same evaluation")
+    if coverage:
+        _, writer, history, _ = prefix[3]
+        row_bounds.observe(history, writer, run=begun["run"], ticket=prefix[0][1])
     # journal checks the quote's identity, bounds and fitted price.
     facts, posted, verified = journal(prefix, ids, ticket, through_quote=True)
     book = live[3]
     writers = {}
-    for _, writer, reply, _ in prefix[1:4]:
+    for _, writer, reply, _ in prefix[1:1 + len(checked)]:
         _, key, entry = reply["details"]
         require(key in book and entry[1] == book[key][1], "different quoted witness")
         writers[key] = ids[writer]
-    require(set(writers) == set("abd"), "missing check before quote")
-    audit = [("AtQuote", ticket, str(len(prefix))), ("Pending", "c"), *facts, *posted, *verified]
+    require(set(writers) == set(checked), "missing check before quote")
+    gaps = "cdefgh" if coverage else "c"
+    audit = [("AtQuote", ticket, str(len(prefix))), *(("Pending", k) for k in gaps), *facts, *posted, *verified]
     work = [("Strategy", ticket, strategy), ("Unsealed", ticket), *slot_facts(book, verified)]
-    return ((audit, ("Quoted", ticket, stop, read, *(writers[k] for k in "abd"))),
+    return ((audit, ("Quoted", ticket, stop, read, *(writers[k] for k in checked))),
             (work, ("Remaining", ticket, *map(str, quote["details"][3]))))
+
+
+def coverage_continuation(ticket, strategy):
+    """Match both plans and the intervening quote to the first two writers at recovery."""
+    ids = submission_ids(ticket)
+    ref = ids[ticket[0][1]]
+    facts, posted, verified = journal(ticket, ids, ref)
+    _, mode, (target, scope, draft, final, seal), _ = ticket[-1][2]["details"]
+    require(mode == strategy and seal[:1] == ["Covered"] and set(final) == set(row_cells.ORDER),
+            "need the recovered coverage seal")
+    reads = []
+    for i, expected in ((4, 26), (6, 28)):
+        batch, writer, plan, _ = ticket[i]
+        require(batch == expected and plan["kind"] == "RowPlan", "wrong coverage plan")
+        read, name, live, keys = plan["details"]
+        require(read == writer and name == strategy and plan["run"] == ticket[-1][2]["run"]
+                and live[:3] == [target, scope, draft] and live[-1] == [] and set(live[3]) == set("ab")
+                and all(ordered_rows.valid_entry(k, live[3][k]) and live[3][k][1] == ["Agreed"] for k in "ab")
+                and keys == (["c", "d"] if strategy == "BothWaiting" else ["c"]), "wrong open book")
+        reads.append(("WaitingForCD", ref, ids[read], *(ids.get(live[3][k][0], "outside") for k in "ab")))
+    stop, fresh = (r[2] for r in reads)
+    boundary = ("QuotedInterruption", ref, str(len(ticket)), "5", "6", stop, ids[ticket[5][1]], fresh)
+    expected = ("Continued", ref, ids[final["a"][0]], ids[final["b"][0]], stop, fresh,
+                ids[seal[-1]], ids[ticket[-1][1]])
+    return [boundary, *reads, *facts, *posted, *verified], expected
+
+
+def coverage_prices(ticket, strategy):
+    """Separate the stopped plan, quote fee and all submissions the quote actually prices."""
+    quote_evidence(ticket[:6], strategy, coverage=True)
+    _, _, live, bounds, estimates = ticket[5][2]["details"]
+    rest = ticket[6:]
+    pair = strategy == "BothWaiting"
+    expected = []
+    batch = 28
+    for group in (["cd", "e", "f", "g", "h"] if pair else list("cdefgh")):
+        expected.append((batch, "RowPlan", None))
+        expected.extend((batch + 1, "Checked", k) for k in group)
+        batch += 2
+    expected.extend([(batch, "RowPlan", None), (batch + 1, "Sealed", None), (batch + 2, "RowPlan", None)])
+    actual = [(b, r["kind"], r["details"][1] if r["kind"] == "Checked" else None) for b, _, r, _ in rest]
+    require(actual == expected and rest[0][2]["details"][2] == live
+            and rest[-1][2]["details"][2][-1] == ["Covered", rest[-2][1]], "wrong coverage path")
+    predicted = list(row_quote.path(2, 6, pair=pair, one_pass=True))
+    require(len(rest) == len(predicted) and len({b for b, *_ in rest}) == bounds[-1]
+            and sum(predicted) == estimates[1], "wrong long path estimate")
+    measured = all(type(r[3]) is int and r[3] >= 0 for r in ticket)
+    require(measured or all(r[3] is None for r in ticket), "incomplete charges")
+    paid = sum(r[3] for r in rest) if measured else None
+    return dict(stopped_plan=ticket[4][3], quote_fee=ticket[5][3], predicted=estimates,
+                batches=bounds[-1], submissions=len(rest), settled=paid,
+                after_stop=paid + ticket[5][3] if measured else None)
 
 
 def prices(rows):
@@ -380,11 +439,20 @@ def check(scenario, mork, text=None, *, restart=None):
     require([p[0][1] for p in tickets] == [lesson["ticket"] for lesson in result["lessons"]],
             "missing or repeated recovery")
     strategy = activation_race.PLAN_SCENARIOS[scenario]
-    if scenario in activation_race.QUOTE_SCENARIOS:
+    coverage = scenario in activation_race.COVERAGE_SCENARIOS
+    if scenario in activation_race.QUOTE_SCENARIOS or coverage:
         prefix = [r for r in rows if 12 <= r[0] <= STOP + 1]
         audit, work = quote_evidence(prefix, strategy)
         print("through quote", dict(compare_actions(mork, "row_cost.mm2", [audit])))
         print("quoted work", dict(compare_actions(mork, "row_remaining.mm2", [work])))
+    if coverage:
+        ticket = tickets[-1]
+        audit, work = quote_evidence(ticket[:6], strategy, coverage=True)
+        print("through the second quote", dict(compare_actions(mork, "row_cost.mm2", [audit])))
+        print("work after ab", dict(compare_actions(mork, "row_remaining.mm2", [work])))
+        full = coverage_continuation(ticket, strategy)
+        print("through coverage", dict(compare_actions(mork, "row_cost.mm2", [full])))
+        print("coverage from fresh plan 28", coverage_prices(ticket, strategy))
     matches, advice = plan_evidence(rows, strategy)
     print(scenario, "plans", dict(compare_actions(mork, "row_cost.mm2", matches)))
     print("plan advice", dict(compare_actions(mork, "row_strategy.mm2", advice)))
@@ -436,12 +504,12 @@ def check(scenario, mork, text=None, *, restart=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("family", choices=("OnePass", "Resume", "Quote", "Bounds"))
+    parser.add_argument("family", choices=("OnePass", "Resume", "Quote", "Coverage", "Bounds"))
     parser.add_argument("--mork", type=Path, required=True)
     parser.add_argument("--report", type=Path, help="paired deploy tables for this family, excluding retries")
     args = parser.parse_args()
     restarts = {}
-    if args.family in ("Resume", "Quote"):
+    if args.family in ("Resume", "Quote", "Coverage"):
         training = ONE_PASS.read_text()
         runs = {name: observations("OnePass" + name, text=training)[1] for name in row_cells.STRATEGIES}
         require(calibration(runs.values()) == row_quote.ONE_PASS, "different OnePass prices")

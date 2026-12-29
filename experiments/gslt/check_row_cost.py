@@ -170,14 +170,15 @@ def journal(rows, symbols, ref, *, through_quote=False):
         elif reply["kind"] == "Sealed":
             receipts.append(seal_receipt(reply, ticket, writer, symbols, ref))
         elif reply["kind"] == "RowQuote":
-            # Only the quoted interruption on abd is in this experiment.
-            # Extract its writers independently of the final book.
+            # Extract the quoted writers independently of the final book.
             live = reply["details"][2]
             row_quote.observe(reply, writer, run=plan["run"], strategy=plan["details"][1],
                               live=live, one_pass=True)
-            require(live[:3] == plan["details"][2][:3] and set(live[3]) == set("abd")
-                    and live[3]["d"][1][0] == "Witness", "wrong quoted evaluation")
-            sources = [symbols.get(live[3][k][0], "outside") for k in "abd"]
+            keys = "".join(sorted(live[3]))
+            require(live[:3] == plan["details"][2][:3] and
+                    (keys == "ab" or (keys == "abd" and live[3]["d"][1][0] == "Witness")),
+                    "wrong quoted evaluation")
+            sources = [symbols.get(live[3][k][0], "outside") for k in keys]
             receipts.append(("Verified", ref, "RowQuote", *sources, symbols[writer]))
         else:
             receipts.append(("Verified", ref, *item))
