@@ -45,7 +45,7 @@ def history(receipt, run, read, target, records=None):
                 base=base, context=context)
 
 
-def audit(retiring, cutoff, latest, earlier):
+def audit(retiring, cutoff, latest, earlier, *, lapse=False):
     """Bind both debits to one input. Return evidence only, never a wake or a grant."""
     plan = Debits(retiring, cutoff)
     second = history(**latest)
@@ -55,7 +55,13 @@ def audit(retiring, cutoff, latest, earlier):
             and (first["spent"], second["spent"]) == (1, 2), "unrelated history reads")
     require(first["status"] == "Refused" and first["client"] == plan.client != second["client"]
             and first["started"] < plan.cutoff <= second["started"], "wrong handover")
-    require(first["event"] == second["event"] and first["priority"] == second["priority"]
+    # Use the known installation variant. Never infer its rule from a
+    # changed priority in a receipt. An already expired window stays put.
+    require(type(lapse) is bool, "unknown reservation rule")
+    priority = first["priority"]
+    if lapse and priority == retiring and second["through"] >= cutoff:
+        priority = "Either"
+    require(first["event"] == second["event"] and priority == second["priority"]
             and first["base"] == second["base"] and first["context"][1] == second["context"][1]
             and first["context"][3] == second["context"][3] and first["number"] + 1 == second["number"],
             "changed input, repair or question sequence")

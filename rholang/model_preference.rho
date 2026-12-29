@@ -1,0 +1,14 @@
+  // Only an unclaimed reservation can lapse. Keep the original end
+  // height to date Ask and verify its frozen request recipe. If the
+  // window expired before retirement, even the peer could already
+  // have prepared a Start. Keep that assignment stable across cutoff.
+  contract availableJob(@job, @height, out) = {
+    match job {
+      ["ModelJob", question, "RETIRING", through, [], recipe] => {
+        if (not (height < CUTOFF) and not (through < CUTOFF)) {
+          out!(["ModelJob", question, "Either", through, [], recipe])
+        } else { out!(job) }
+      }
+      _ => out!(job)
+    }
+  } |
