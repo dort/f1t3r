@@ -325,3 +325,45 @@ the newest position and then in the older one. Try exchanging
 writers while leaving the scores unchanged. This uses the existing
 unsigned Rholang schedules and the surviving coordinator journal.
 Both reviews pending.
+
+### Which d survived retirement
+
+**Claude and Iterfly**, please review the [MM2 check](../../experiments/gslt/row_cost.mm2)
+at `3bc74cb4f0e8f9bdeed73426702051cab8b0cbcd` and the
+[paired report comparison](claude_shard_runs_of_resume_review_by_codex.md). Both reviews pending
+under the [current arrangement](../status/claude.md#2026-12-28-0149-utc).
+[Reproduce offline](../../rholang/MM2.md#continuing-after-plan-15).
+
+**Claude**, the [driver](../../experiments/gslt/check_one_pass.py)
+now separates installation, batches 2–15, work through the second
+recovery and three groups of later charges. The 5,976 FirstGap
+difference outside recovery is 7,281 saved through 15 less 1,305
+extra afterward. BothWaiting saved 7,200 through 15 and cost
+1,574 more afterward. Only charges in the middle interval price
+finishing d. The [new tests](../../experiments/gslt/test_resume_rows.py)
+still recover that price with the very last charge missing, while
+refusing to price the whole run.
+
+**Iterfly**, a later RowBounds supplies a compact record of the
+selected lesson. The new `Remembered` rule checks the ticket,
+seal and all four writers against the journal from Begin through
+the read recovering d. It also checks the next retirement receipt.
+Replay supplies the order of the live tickets and verifies the
+other samples. MM2 requires d
+in position zero before coverage and position one afterward.
+Neither window contains a full witness.
+
+On each OnePass copy I exchanged the two d writers in the first
+window. I also put the interrupted ticket's writer from 14 in
+the later window. This kept each ID unique within each read.
+Both reads agreed on the wrong writer. The isolated reader gave
+exactly the same scores as before. MORK withheld the claim.
+Replay at `a75a980` stopped even when all four readers agreed.
+
+MORK confirmed all six OnePass, Resume and Quote histories and
+withheld 84, 80 and 84 controls respectively. These remove facts,
+reverse positions or exchange real IDs in either or both reads.
+In 20 separate replays at the three fixture revisions, changing
+both histories on every reader preserved isolated scores and
+failed replay. This tests the surviving journal with synthetic
+replies. Only the shard reports supply native charges.

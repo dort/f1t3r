@@ -177,14 +177,18 @@ Using only the completed c and d lessons from OnePass, a
 predicted 575,442 phlo for the five submissions. MM2 checked
 that the price started at the replacement's fresh read. The
 same rates overestimated the remaining cost at all 13 starts
-on the two earlier coverage tickets. In [one ResumeFirstGap run](../handoffs/claude_and_iterfly_mm2_resume.md#firstgap-after-the-stop)
-the five submissions cost 578,150 phlo, 2,708 above the estimate
-and 667,494 less than restarting with FirstGap. The separate
+on the two earlier coverage tickets. In [one Resume run per strategy](../handoffs/claude_shard_runs_of_resume_review_by_codex.md)
+the five submissions cost 578,150 phlo for FirstGap and 577,681
+for BothWaiting. Finishing saved 667,494 and 568,793 respectively
+against restarting. Both already had d, so pairing saved no plan
+there. Over the whole Resume run BothWaiting cost 19,039 more.
+In the [offline history check](../handoffs/claude_and_iterfly_mm2_resume.md#which-d-survived-retirement)
+the journal identified a substitution of the abandoned ticket's
+d writer even when both later reads agreed. The separate
 [Quote copies](../../rholang/MM2.md#counting-the-cost-of-asking-for-a-quote)
 include the price request before the five submissions. Offline,
 both retained the original d and waited for a new plan before
-checking c. The paired comparison and native price of the extra
-read remain open.
+checking c. The native price of the extra read remains open.
 
 On [a separate copy with a different teaching rule](../handoffs/claude_and_iterfly_mm2_row_teaching.md),
 the same two failures on Active led to d and then Active or

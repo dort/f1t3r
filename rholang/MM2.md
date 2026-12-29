@@ -596,8 +596,8 @@ the interruption. A missing reply stops both schedules.
 ```sh
 python3 -B -m unittest -v rholang.test_resume_rows
 MORK_BIN="$MORK_BIN" python3 -B -m unittest -v experiments.gslt.test_resume_rows
-python3 -B -m experiments.gslt.check_one_pass Resume --mork "$MORK_BIN"
-python3 -B -m experiments.gslt.check_one_pass OnePass --mork "$MORK_BIN"
+python3 -B -m experiments.gslt.check_one_pass Resume --mork "$MORK_BIN" --report docs/handoffs/claude_shard_runs_of_resume.md
+python3 -B -m experiments.gslt.check_one_pass OnePass --mork "$MORK_BIN" --report docs/handoffs/claude_shard_runs_of_one_pass.md
 ```
 
 Expect three recovered tickets on each Resume copy. The extra
@@ -614,9 +614,19 @@ ends with the read recovering d. On Resume it takes five submissions
 including the fresh read. On OnePass it includes retiring the old
 ticket and starting another, for 12 or 11 submissions. The price
 column for an individual ticket still stops at retirement. Byte
-counts use compact JSON for synthetic receipts. The OnePass report
-prices the restart. Claude's [first five Resume charges](../docs/handoffs/claude_and_iterfly_mm2_resume.md#firstgap-after-the-stop)
-total 578,150 phlo for FirstGap. A complete paired table is pending.
+counts use compact JSON for synthetic receipts. In the [paired runs](../docs/handoffs/claude_shard_runs_of_resume_review_by_codex.md),
+the five submissions cost 578,150 phlo on FirstGap and 577,681 on
+BothWaiting. These saved 667,494 and 568,793 against restarting.
+The whole runs saved 673,470 and 574,419. The printed breakdown
+separates installation and the later work from recovery.
+
+Expect one [`Remembered` result](../docs/handoffs/claude_and_iterfly_mm2_resume.md#which-d-survived-retirement)
+per strategy on either schedule. The first RowBounds after
+recovering d should show that ticket in the newest position.
+After coverage it should be in the older position. MM2 compares
+both records with the original replies. Two consistent records
+alone can credit a writer from an abandoned ticket. Replay checks
+the order and contents of the complete synthetic history.
 
 ### Estimating the five submissions on OnePass
 
@@ -636,8 +646,8 @@ python3 -B -m experiments.gslt.check_one_pass Resume --mork "$MORK_BIN"
 
 The last command reconstructs the fit and prints the [five estimates](../docs/handoffs/claude_and_iterfly_mm2_resume.md#predicting-the-five-charges-before-the-resume-report).
 Both strategies predict 575,442 phlo from the fresh read through
-recovery, excluding the quote itself. Without a paired Resume
-report, expect `None` in the settled column. With `--report`,
+recovery, excluding the quote itself. If the report argument is
+omitted, expect `None` in the settled column. With `--report`,
 use only the two Resume deploy tables. The comparison subtracts
 the prediction from the settled sum and the settled sum from the
 OnePass restart cost, including retirement. Account for retries
