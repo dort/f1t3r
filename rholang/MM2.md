@@ -737,7 +737,7 @@ when comparing the total after the stop with a restart.
 ```sh
 python3 -B -m unittest -v rholang.test_quote_race
 MORK_BIN="$MORK_BIN" python3 -B -m unittest -v experiments.gslt.test_quote_race
-python3 -B -m experiments.gslt.check_one_pass Quote --mork "$MORK_BIN"
+python3 -B -m experiments.gslt.check_one_pass Quote --mork "$MORK_BIN" --report docs/handoffs/claude_shard_runs_of_quote.md
 ```
 
 After replay the driver separately checks [the journal through batch 16](../docs/handoffs/claude_and_iterfly_mm2_resume.md#stopping-again-at-the-quote).
@@ -749,13 +749,17 @@ work range and price but breaks the writer match. Neither check
 needs the reply from 17 or predicts which row will teach.
 
 With the later evidence expect three recovered tickets and one
-continuation per strategy.
-Each schedule has 49 submissions. Without a report the quote fee
-and the five settled charges stay unknown. Use `--report` only
-with the two Quote tables and account for retries separately.
-Compare installation and the other commands with Resume as well.
-The larger term can change the cost outside batch 16.
-[Results and limits](../docs/handoffs/claude_and_iterfly_mm2_resume.md#the-six-submissions-after-the-stop).
+continuation per strategy. The [paired tables](../docs/handoffs/claude_shard_runs_of_quote.md#all-deploys)
+give 49 settled charges each. Expect 580,619 and 581,078 phlo
+for the five commands, or 799,641 and 800,076 including the quote.
+Omit `--report` to check the schedules without assigning charges.
+
+Count a [second settlement wait](../docs/handoffs/claude_shard_runs_of_quote_review_by_codex.md#one-more-settlement-wait)
+at BothWaiting batch 27. This was d on the coverage ticket, after
+the lesson at 21. The tests withhold that reply even when a later
+plan shows both writers. The coordinator waits and MM2 withholds
+the journal match. The [other simulated quotes](../docs/handoffs/claude_shard_runs_of_quote_review_by_codex.md#what-a-longer-path-changes)
+on this ticket have no measured fee.
 
 ### Changing the lesson on a copy
 

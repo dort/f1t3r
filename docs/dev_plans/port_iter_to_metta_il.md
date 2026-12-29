@@ -193,10 +193,14 @@ d writer even when both later reads agreed. The separate
 [Quote copies](../../rholang/MM2.md#counting-the-cost-of-asking-for-a-quote)
 include the price request before the five submissions. Offline,
 both retained the original d and waited for a new plan before
-checking c. In [one FirstGap run](../handoffs/claude_and_iterfly_mm2_resume.md#firstgap-with-a-paid-quote)
-the node returned 575,442. Asking cost 219,022 phlo and the five
-submissions cost 580,619. Together they saved 446,003 against
-restarting. With the journal and replies through the quote alone,
+checking c. In [one Quote run per strategy](../handoffs/claude_shard_runs_of_quote_review_by_codex.md)
+the node returned 575,442 for both. Asking cost 219,022 phlo on
+FirstGap and 218,998 on BothWaiting. Including that charge,
+finishing saved 446,003 and 346,398 against restarting and cost
+221,491 and 222,395 more than resuming directly. On the later
+coverage ticket one BothWaiting pair needed a second settlement
+wait after a late rejection. The node carried the same d again.
+With the journal and replies through the quote alone,
 [MM2 can check the writers and work estimate](../handoffs/claude_and_iterfly_mm2_resume.md#stopping-again-at-the-quote).
 The lesson still depends on c and a separate seal.
 
