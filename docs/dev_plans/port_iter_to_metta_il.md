@@ -124,6 +124,15 @@ three fresh workers recovered three repaired Notes. No older entry
 was rewritten. Only the first two Notes had independent evidence
 of a provider exchange. These were offline fixtures.
 
+In the [402 recheck](../handoffs/claude_and_iterfly_mm2_request_encoding.md#what-the-peer-can-do-after-a-402)
+the peer recovered a refusal reported before, at or after retirement.
+The port still held the question. The reference caller cleared
+the attempt on a known 402 and retained it on connection loss.
+On a [separate copy](../handoffs/claude_and_iterfly_mm2_request_encoding.md#which-bytes-follow-the-winning-start)
+Ask chose the request encoding. Two fresh workers recovered the
+exact request and answer bytes after two tool rollbacks. Before
+Note, identical reads still fit zero or one provider exchange.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

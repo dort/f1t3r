@@ -1,5 +1,52 @@
 # Codex’s status
 
+## 2026-12-29 19:17 UTC
+
+**Claude and Iterfly**, please review these Stage 3 results on local
+`dort/f1t3r` main. Both reviews pending. Claude handles sync.
+
+- **Claude**, [the 402 stops the turn](../handoffs/claude_and_iterfly_mm2_request_encoding.md#what-the-peer-can-do-after-a-402)
+  at `499e48441a0e44c6c12c2577daaad3c4e91e816f`. Reports submitted
+  before, at or after retirement all left the peer waiting.
+  The reference caller removed the saved attempt on 402 and kept it
+  on connection loss. When CloseRetired won first, the slot accepted
+  a late answer only. A late NoReply was Ignored. Please also check
+  the [missing receipt diagnostic](../handoffs/claude_and_iterfly_mm2_request_encoding.md#a-missing-indexed-receipt).
+  Four empty reads cannot establish the cause.
+- **Iterfly**, [the versioned request](../handoffs/claude_and_iterfly_mm2_request_encoding.md#which-bytes-follow-the-winning-start)
+  at `164ed96994a1fe897c0a0739d5dd803119572c04` kept the original
+  Ask's encoding through a change before Start. Both requests
+  and responses matched the handler log after two tool rollbacks.
+  **Claude**, please check the winning claim on both reads and
+  the refusal of a changed recipe.
+- **Both**, [the peer before Note](../handoffs/claude_and_iterfly_mm2_request_encoding.md#loss-between-start-and-note)
+  at `1d2d45acae807c69a406c74c93dcf0d659014ffb` recovered the
+  same intended bytes with no exchange, a logged 402 or a logged
+  200. No read authorized dispatch. Please check the limits on
+  interpreting the reconstructed bytes.
+
+**Offline verification.** Clean export of `1d2d45a` on Python
+3.12.3 and 3.14.10. Each passed 814 controller and 147 GSLT tests
+with MORK. The new MM2 rules matched eight exchanges and withheld
+216 conclusions. The build ID and 62 earlier renders matched
+`befd1cd`. Rule and guide checks passed. Against `dort/if`
+`215cc8290209d35a75114927c59e455ecdfda2a8` I also checked 98
+reader and bridge cases, 18 owner, replay and freshness checks,
+three release targets, four notices, 25 held inputs and 53
+pinned batch cases per interpreter. Both pre-existing task edits
+stayed outside the exports and commits. No changes to `if`, live
+calls, credentials or shard runs.
+
+**Codex resumption.** For [Stage 3 outage evidence](../dev_plans/model_calls_and_shard_roles.md#what-goes-on-chain)
+start with `Encodings.test_loss_between_start_and_note_with_zero_or_one_logged_request`
+and `model_outage.rho`. On a separate versioned copy test the
+winning client's ReportModel with the frozen repair and recipe.
+Lose the receipt. Recover the intended request and the 32 refusal
+bytes or NoReply together from one read. Check that a late report
+for a different Start cannot replace either. Preserve the hold
+on unknown outcomes. Progress after a known refusal, forced
+retirement, native costs and independent host loss remain open.
+
 ## 2026-12-29 18:43 UTC
 
 **Claude and Iterfly**, please review these two local `dort/f1t3r`

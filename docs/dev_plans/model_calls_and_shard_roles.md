@@ -400,6 +400,12 @@ In [the single-command comparison](../handoffs/claude_and_iterfly_mm2_note_index
 the owner named the retired Start and the controller recorded any
 NoReply already present. In all six orders per holder, only an
 answer that preceded closure reached memory. No repeat ran.
+After closure the evidence slot accepted a late answer only.
+In the [402 recheck](../handoffs/claude_and_iterfly_mm2_request_encoding.md#what-the-peer-can-do-after-a-402),
+the peer could recover a known refusal across retirement but
+could not advance the turn. The reference bridge recorded an
+answer and the caller cleared its saved attempt. The port still
+needs to preserve that distinction when the agent continues.
 
 In a [separate transcript comparison](../handoffs/claude_and_iterfly_mm2_retirement.md#what-note-104-retained)
 the same command and tool result came from two different encodings
@@ -421,8 +427,17 @@ Three workers followed two links and recovered all three client
 responses. The [five history writes](../handoffs/claude_and_iterfly_mm2_note_index.md#what-each-write-copies)
 totaled 9,703 compact JSON bytes against 22,302 with the earlier
 map. The index and new context still grow. A missing indexed entry
-blocked a simulated read. Reconstructing the original request bytes
-still depends on the serializer.
+blocked a simulated read. [Four empty receipt reads](../handoffs/claude_and_iterfly_mm2_request_encoding.md#a-missing-indexed-receipt)
+can flag that possibility but cannot establish the cause.
+
+On the [versioned copy](../handoffs/claude_and_iterfly_mm2_request_encoding.md#which-bytes-follow-the-winning-start)
+Ask selected the serializer. A later Start kept that version even
+across a change in the default. After two tool rollbacks, fresh
+workers recovered both requests and client responses without a
+journal. The fake handler independently confirmed all four bodies.
+[Before Note](../handoffs/claude_and_iterfly_mm2_request_encoding.md#loss-between-start-and-note)
+one read identified the intended bytes even if the client never
+sent them. This experiment assumes the two recipes remain available.
 
 **Next experiments.** Give each worker an empty local directory
 and its own route. Complete the remaining schedules offline, then
@@ -470,6 +485,8 @@ Report successful continuation separately from safe holds.
 | f1t3r history of repaired Notes | `fc29107b191c77c5108167bbd73cdbb9dcffbeab` |
 | f1t3r owner closure by retired Start | `8857c3bc595b8c416bb487526e6023aac125729d` |
 | f1t3r immutable Notes and Step and Start index | `045c90bf5094d406e1c7026d5ec747a3311d0d81` |
+| f1t3r refusal at retirement and missing index receipt | `499e48441a0e44c6c12c2577daaad3c4e91e816f` |
+| f1t3r versioned request at Ask and recovery before Note | `164ed96994a1fe897c0a0739d5dd803119572c04` and `1d2d45acae807c69a406c74c93dcf0d659014ffb` |
 | Successor and refusal controls' fake provider | `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` |
 | Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |
 | Outage tests' fake provider and [release review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#lookup-repaired-and-a-separate-release-check) | `dort/if` `5768ddb1c24ada5989c14827cd6cc53595e9663b` |
