@@ -1,4 +1,4 @@
-"""Audit OnePass, Resume or Bounds and attribute only the reported settled charges."""
+"""Audit OnePass, Resume, Quote or Bounds and attribute only the reported settled charges."""
 import argparse
 from collections import Counter
 import json
@@ -48,10 +48,21 @@ def prices(rows):
         yield batch, len(book), charge, sum(r[3] for r in prefix), remaining
 
 
+def quote_position(ticket):
+    positions = [i for i, row in enumerate(ticket) if row[2]["kind"] == "RowQuote"]
+    if not positions:
+        return None
+    require(len(positions) == 1 and ticket[positions[0]][0] == STOP + 1, "wrong quote batch")
+    return positions[0]
+
+
 def resume_cut(ticket):
-    """First unpaid submission. Journal positions count both members of the ab pair."""
-    cuts = [i for i, row in enumerate(ticket) if row[0] == STOP + 1]
-    require(len(cuts) == 1, "need one fresh read after the stop")
+    """First predicted submission, excluding the optional price request itself."""
+    position = quote_position(ticket)
+    batch = STOP + 1 if position is None else STOP + 2
+    cuts = [i for i, row in enumerate(ticket) if row[0] == batch and row[2]["kind"] == "RowPlan"]
+    require(len(cuts) == 1 and (position is None or cuts[0] == position + 1),
+            "need one fresh read after the stop")
     return cuts[0]
 
 
@@ -87,6 +98,10 @@ def continuation(ticket, *, cut=None):
     if cut is None:
         cut = resume_cut(ticket)
     boundary = ("Interruption", ref, str(len(ticket)), str(cut), stop, fresh)
+    position = quote_position(ticket)
+    if position is not None:
+        quote = symbols[ticket[position][1]]
+        boundary = ("QuotedInterruption", ref, str(len(ticket)), str(position), str(cut), stop, quote, fresh)
     expected = ("Continued", ref, symbols[final["d"][0]], stop, fresh,
                 symbols[final["c"][0]], symbols[seal[-1]], symbols[read])
     return [boundary, *snapshots, *facts, *posted, *replies], expected
@@ -132,20 +147,28 @@ def calibration(runs):
 
 
 def resume_prices(ticket, cut):
-    """Predict from the paid plan alone. Compare only after identifying the fresh read in MM2."""
+    """Check the prediction against the paid plan, excluding any quote from the five charges."""
     require(0 < cut < len(ticket), "cut outside the ticket")
-    batch, _, stopped, _ = ticket[cut - 1]
+    position = quote_position(ticket)
+    first = cut if position is None else position
+    require(first > 0 and cut == resume_cut(ticket), "wrong stopped plan")
+    batch, _, stopped, _ = ticket[first - 1]
     require(batch == STOP and stopped["kind"] == "RowPlan", "wrong stopped plan")
     _, strategy, live, _ = stopped["details"]
     options = dict(run=stopped["run"], strategy=strategy, one_pass=True)
-    same, reply = row_quote.transition(live, "runner", ["RowQuote", live[0]], "quote", **options)
-    result = row_quote.observe(reply, "quote", live=live, **options)
-    require(same == live and not result["commands"] and result["checks"] == [1, 1]
+    if position is None:
+        read = "quote"
+        same, reply = row_quote.transition(live, "runner", ["RowQuote", live[0]], read, **options)
+        require(same == live, "quote changed the live book")
+    else:
+        batch, read, reply, _ = ticket[position]
+    result = row_quote.observe(reply, read, live=live, **options)
+    require(not result["commands"] and result["checks"] == [1, 1]
             and result["batches"] == [5, 5], "unexpected work after the stop")
     predicted = list(row_quote.path(len(live[3]), 1, pair=False, one_pass=True))
     require(result["phlo"] == [sum(predicted)] * 2, "inconsistent path prices")
     rest = ticket[cut:]
-    require([row[0] for row in rest] == list(range(STOP + 1, STOP + 6))
+    require([row[0] for row in rest] == list(range(batch + 1, batch + 6))
             and [row[2]["kind"] for row in rest] == ["RowPlan", "Checked", "RowPlan", "Sealed", "RowPlan"],
             "wrong five submissions")
     return [(batch, receipt["kind"], estimate, paid)
@@ -165,18 +188,23 @@ def check(scenario, mork, text=None, *, restart=None):
         cut = resume_cut(ticket)
         print(dict(compare_actions(mork, "row_cost.mm2", [continuation(ticket, cut=cut)])))
         comparison = resume_prices(ticket, cut)
+        position = quote_position(ticket)
+        if position is not None:
+            print("separate RowQuote charge", ticket[position][3])
         print("batch receipt predicted settled")
         for line in comparison:
             print(*line)
         prediction = sum(line[2] for line in comparison)
-        print("predicted after plan 15", prediction)
+        print("predicted from fresh plan", prediction)
         if restart is not None:
             print("OnePass restart including retirement", restart)
         if summary["phlo"] is not None:
-            require(sum(line[3] for line in comparison) == summary["phlo"], "different recovery charges")
-            print("settled minus prediction", summary["phlo"] - prediction)
+            settled = sum(line[3] for line in comparison)
+            fee = ticket[position][3] if position is not None else 0
+            require(settled + fee == summary["phlo"], "different recovery charges")
+            print("five settled", settled, "settled minus prediction", settled - prediction)
             if restart is not None:
-                print("restart minus settled", restart - summary["phlo"])
+                print("restart minus all charges after the stop", restart - summary["phlo"])
     print("after plan 15 through recovery of d", summary)
     if text is None:
         print("No report supplied. Phlo unknown.")
@@ -196,12 +224,12 @@ def check(scenario, mork, text=None, *, restart=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("family", choices=("OnePass", "Resume", "Bounds"))
+    parser.add_argument("family", choices=("OnePass", "Resume", "Quote", "Bounds"))
     parser.add_argument("--mork", type=Path, required=True)
     parser.add_argument("--report", type=Path, help="paired deploy tables for this family, excluding retries")
     args = parser.parse_args()
     restarts = {}
-    if args.family == "Resume":
+    if args.family in ("Resume", "Quote"):
         training = ONE_PASS.read_text()
         runs = {name: observations("OnePass" + name, text=training)[1] for name in row_cells.STRATEGIES}
         require(calibration(runs.values()) == row_quote.ONE_PASS, "different OnePass prices")

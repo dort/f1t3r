@@ -4,7 +4,7 @@ from collections import Counter
 from pathlib import Path
 import re
 
-from rholang import ordered_rows, row_cost
+from rholang import ordered_rows, row_cost, row_quote
 from rholang.probe import require
 from rholang.test_forecast_race import ForecastFixture
 from .check_row_evidence import compare_actions
@@ -151,6 +151,16 @@ def journal(rows, symbols, ref):
             receipts.append(("Verified", ref, "Checked", row, label, symbols[writer]))
         elif reply["kind"] == "Sealed":
             receipts.append(seal_receipt(reply, ticket, writer, symbols, ref))
+        elif reply["kind"] == "RowQuote":
+            # Only the quoted interruption on abd is in this experiment.
+            # Extract its writers independently of the final book.
+            live = reply["details"][2]
+            row_quote.observe(reply, writer, run=plan["run"], strategy=plan["details"][1],
+                              live=live, one_pass=True)
+            require(live[:3] == plan["details"][2][:3] and set(live[3]) == set("abd")
+                    and live[3]["d"][1][0] == "Witness", "wrong quoted evaluation")
+            sources = [symbols.get(live[3][k][0], "outside") for k in "abd"]
+            receipts.append(("Verified", ref, "RowQuote", *sources, symbols[writer]))
         else:
             receipts.append(("Verified", ref, *item))
         if reply["kind"] == "RowPlan" and not reply["details"][2][-1]:
