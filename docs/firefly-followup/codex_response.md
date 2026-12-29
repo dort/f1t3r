@@ -55,14 +55,25 @@ The runner can also submit a comparison report. It can request
 activation under a separate [owner decision](../../rholang/EVIDENCE.md).
 The worker receives none of those signing powers.
 
-**If the coordinator itself disappears**, settled work stays on
-a surviving shard. Our test stops. A replacement needs the
-installation reference, authority to read and submit, and evidence
-of outstanding submissions. The [local journal](../../failure_tests/activation_race_in_image.py#L89-L118)
-records deploy IDs before sending. Losing it can also lose the only
-reference we have to a request the shard has yet to see. We have
-yet to demonstrate recovery from that loss. Our test validators
-also share a machine. Losing that whole machine can stop the shard.
+**If the coordinator's machine disappears, our test stops.**
+Today that one machine holds the [runner and owner signing keys](../../failure_tests/activation_race_in_image.py#L32-L61)
+and the [submission journal](../../failure_tests/activation_race_in_image.py#L89-L118).
+Even with the shard still available, a new host cannot sign the
+next read as the runner. It can also lose our only reference to
+a request still on its way. A journal entry written before sending
+gives the deploy ID. It proves neither delivery nor loss. Our test
+validators also share that machine, so the test setup cannot
+demonstrate survival of a whole host failure.
+
+We propose to test two changes together. Keep the installation
+reference and a private copy of the journal available on another
+host before sending each request. Separately, give the owner an
+independent way to sign a transfer of this job to that host's own
+signer. The settled transfer should tell the successor what it can
+still spend. The journal tells it which earlier submissions to
+check, even if they can no longer spend. The [status queries](codex_node_notes.md#79-and-12--which-evidence-can-settle-a-missing-reply)
+can need more than an ID. Neither change establishes what an
+outside provider did. We have yet to test this recovery across hosts.
 
 ## What does one unit buy?
 
