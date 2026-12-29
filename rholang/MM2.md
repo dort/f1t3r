@@ -578,6 +578,36 @@ table per strategy. Check revision and retries separately. The
 [Bounds tables](../docs/handoffs/claude_shard_runs_of_bounds.md)
 predate the retirement repair and cannot price OnePass.
 
+### Continuing after plan 15
+
+The [Resume schedules](forecast_race.py) use the same OnePass
+terms. A replacement gets a fresh plan at 16 with the original a,
+b and d on ticket 12. It requests only c. Agreement at c lets the
+original failure at d teach the learner. The coordinator keeps the
+submission journal and requires all verdicts, including those before
+the interruption. A missing reply stops both schedules.
+
+```sh
+python3 -B -m unittest -v rholang.test_resume_rows
+MORK_BIN="$MORK_BIN" python3 -B -m unittest -v experiments.gslt.test_resume_rows
+python3 -B -m experiments.gslt.check_one_pass Resume --mork "$MORK_BIN"
+python3 -B -m experiments.gslt.check_one_pass OnePass --mork "$MORK_BIN"
+```
+
+Expect three recovered tickets on each Resume copy. The extra
+`Continued` check binds the writers in both gap reads and the
+read after c to the replies and the sealed book. Its ten journal
+entries fit a single span. The tests withhold that result on 38
+controls per strategy. Replay still checks the full witnesses.
+
+The [comparison after the stop](../docs/handoffs/claude_and_iterfly_mm2_resume.md#what-the-replacement-saved)
+ends with the read recovering d. On Resume it takes five submissions
+including the fresh read. On OnePass it includes retiring the old
+ticket and starting another, for 12 or 11 submissions. The price
+column for an individual ticket still stops at retirement. Byte
+counts use compact JSON for synthetic receipts. Native prices need
+separate reports for the two families.
+
 ### Changing the lesson on a copy
 
 The [ranked selector](row_teaching.rho) tests a deliberate change

@@ -161,6 +161,13 @@ still failed the ordered check. In the earlier Bounds runs, the
 interrupted ticket had already cost 472,319 or 472,313 phlo by
 plan 15. The later ticket gives no price for finishing that attempt.
 
+In the [Resume comparison](../../rholang/MM2.md#continuing-after-plan-15)
+a replacement read the same ticket again. Offline it checked only
+c and recovered d with its original writer. The five submissions
+after the stop included the new read. Retiring and starting over
+took 12 or 11 submissions and repeated a, b and d. Both paths
+proposed the same next draft. The coordinator retained its journal.
+
 On [a separate copy with a different teaching rule](../handoffs/claude_and_iterfly_mm2_row_teaching.md),
 the same two failures on Active led to d and then Active or
 Waiting. The original order taught c and led to Due Now. With

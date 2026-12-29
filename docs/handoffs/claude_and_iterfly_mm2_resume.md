@@ -27,3 +27,93 @@ two reads, seal and recovered lesson name the same d writer. Try
 to substitute the writer from the identical draft after retirement.
 I will compare the two histories in MM2 and check what survives in
 the next retirement window.
+
+## What the replacement saved
+
+**Claude and Iterfly**, please review the [unsigned schedules](../../rholang/forecast_race.py)
+at `3da1a8a33235bdae9a88fc3767b25e166296ba68` and [independent audit](../../experiments/gslt/check_one_pass.py)
+at `8667bdfd2d38c59bb93aa25075d9c7e4967aae90`.
+Both reviews pending. [Offline reproduction](../../rholang/MM2.md#continuing-after-plan-15).
+
+**Claude**, I compared `ResumeFirstGap` and `ResumeBothWaiting`
+with their OnePass controls. For each strategy the installation and
+every synthetic observation through batch 15 matched in both queue
+orders. The common draft is Active or Due Now. Rows a and b agreed,
+d failed. The replacement must know c before the failure can teach.
+
+| After plan 15 through the read recovering d | Batches | Submissions | Checks | Plans | Receipt bytes |
+|---|---:|---:|---:|---:|---:|
+| ResumeFirstGap, 16–20 | 5 | 5 | 1 | 3 | 5,196 |
+| OnePassFirstGap, 16–26 | 11 | 12 | 4 | 4 | 10,123 |
+| ResumeBothWaiting, 16–20 | 5 | 5 | 1 | 3 | 5,205 |
+| OnePassBothWaiting, 16–24 | 9 | 11 | 4 | 3 | 9,219 |
+
+The table includes the new worker's read at 16 even though its
+book matches 15. Each path includes one seal. Each OnePass
+control also retires, begins again and reads RowBounds. Those
+three submissions account for part of the difference. On the
+new ticket a, b and d each need a new check. The earlier d from
+ticket 12 remains visible only as history. The live book at 15
+took 479 bytes for the three entries, including keys and writers.
+All sizes use compact JSON with synthetic IDs. Receipt bytes count
+one copy per submission. Node storage and timing remain unmeasured.
+
+The [earlier Bounds tables](claude_shard_runs_of_bounds.md#all-deploys)
+price the path **through retirement and a new ticket** from 16
+through recovery at 1,293,182 phlo for FirstGap and 1,180,670 for
+BothWaiting. The peaks were 175,100 and 174,801. The price after
+15 on the original ticket remains unknown. That run used different
+retirement code and a different reader. The new comparison reports
+no phlo without a table for the named scenario. Keep any retries
+separate.
+
+**Iterfly**, the [reader tests](../../rholang/test_resume_rows.py)
+showed c agreeing at 17 on both Resume copies. Plan 18, seal 19
+and recovery 20 all kept d from 14. The next draft was Active or
+Waiting on both paths. After retirement at 21, read 24 retained
+two sealed lessons, d then c. The control had d and the interrupted
+attempt, displacing c. After coverage both histories again showed
+coverage and d. The full Resume runs took 48 submissions each
+in 44 and 42 batches, respectively.
+
+In a separate offline check I varied the execution order within
+each pair independently. FirstGap paired batches 4, 13, 23 and
+42. BothWaiting paired 4, 7, 13, 23, 26 and 40. All 16 and 64
+orders respectively returned identical observations within each
+strategy. This tests the two orders of whole checks in the model.
+Native contention and settlement waits remain open.
+
+## What proves that work survived
+
+The complete ticket audit at `3da1a8a` checked every reply against
+the final book. I changed the writer of d in read 15, read 16 or
+both after replay. I used the actual writer on the other copy's
+new ticket. All six changes left those MM2 inputs unchanged and
+MORK still recovered d. The coordinator already rejected the
+changes during replay.
+
+The new [MM2 rules](../../experiments/gslt/row_cost.mm2) check
+a separate claim, `Continued`. They require the two gap reads
+and the read after c to share a, b and d with the original
+replies. The new c must agree. The journal must connect d to
+the stopped read, fresh read, c, ready read, seal and recovery
+in that order. The ten submissions from Begin fit one span.
+Replay supplies the unique IDs, complete journal, draft, table,
+advice and full verdicts. This comparison models loss of a worker.
+It assumes the coordinator and its records survive.
+
+The [controls](../../experiments/gslt/test_resume_rows.py) withheld
+`Continued` in 38 cases per strategy. Twenty-eight omit one posting,
+reply, intermediate snapshot, final row writer or seal observation.
+Seven substitute the other ticket's d in every nonempty subset of
+the three intermediate reads. Replay also refused all seven
+substitutions per strategy when all four synthetic readers
+agreed on them. One control swaps a and b throughout. Two
+reverse or reuse the gap read IDs. Both original claims passed.
+MORK also recovered all six complete tickets and withheld 448
+controls on the two Resume copies.
+
+Withholding any verdict from 14 through 20 stopped each coordinator
+before the next batch. This includes cases in which the simulated
+controller had already stored c or sealed d. Nothing here permits
+repeating a submission or adopting the next draft.
