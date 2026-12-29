@@ -12,6 +12,7 @@ from experiments.gslt.check_row_evidence import compare_actions
 from . import (check_replies, gslt, helpers, model_body, model_clients, model_encoding_worker as live,
                model_outage, model_refusal, model_refusal_worker as worker, model_transcript_worker)
 from .test_model_encoding import EncodingScenario
+from .test_model_history import size
 from .test_model_return import START, STEP, URI, broken_relay_evidence
 from .test_model_routes import A, B, Queue
 from .test_query_start import fresh
@@ -211,6 +212,39 @@ class Refusals(EncodingScenario, unittest.TestCase):
                 self.refused(active, A, cmd, DUE + 10)
         # No dispatch in these races. Only the original refusal reached the handler.
         self.assertEqual(self.handler.served, 1)
+
+    def test_credit_returns_after_32_refusals(self):
+        self.provider()
+        asked, at = self.asked, 1016
+        wakes, sizes = [], []
+        for number in range(1, 33):
+            holder, peer = (A, B) if number % 2 else (B, A)
+            claimed, cmd, _ = self.exchange(asked, holder, start=f"start-{number:03}", at=at)
+            state = self.record(claimed, cmd, f"report-{number:03}", at + 2)
+            self.assertEqual(state[0][3], self.asked[0][3])
+            sizes.append(size(state[4]))
+            due = at + 2 + model_refusal.DELAY
+            for old in wakes:
+                self.refused(state, "agent", old, due)
+            wakes.append(worker.wake(**self.peer_read(state, peer, due)))
+            kind, asked, *_ = self.issue(state, "agent", wakes[-1], f"step-{number+1:04}", due)
+            self.assertEqual(kind, "Ask")
+            at = due + 6
+
+        self.handler.status = 200
+        noted, _ = self.complete(asked, B, "start-033", at, "note", at + 2,
+                                 model_transcript_worker.response("start-033"))
+        self.assertEqual(noted[0][3][1], ["Add", ["Did", "open_tasks", ["Ids", ["A", "C"]]], self.asked[0][3][1]])
+        rows = helpers.read(self.log)
+        self.assertEqual((self.handler.served, len(rows), len(noted[5])), (33, 33, 33))
+        proof = live.recover(**self.history(noted, [], at + 3), records=rows[-1:])
+        for height, row in enumerate(reversed(rows[:-1]), at + 4):
+            self.assertTrue(proof["previous"])
+            proof = worker.recover(**self.history(noted, proof["previous"], height), records=[row])
+            self.assertEqual((proof["key"][0], proof["provider"]), (row["request_deploy_id"], 402))
+        self.assertEqual(proof["previous"], [])
+        # Compact JSON projection of the rewritten index with fixed-width fixture IDs.
+        self.assertEqual((sizes[0], sizes[-1], sum(sizes)), (58, 957, 16240))
 
     def test_closed_vocabulary_and_one_outcome_per_start(self):
         self.provider()
