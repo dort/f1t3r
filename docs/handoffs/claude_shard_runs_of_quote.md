@@ -208,3 +208,20 @@ wrote 0 without reading it.
   coordinator.
 - The charge for d (83,037) is in line with the other checks; I
   did not look for a charge on the rejected block.
+
+## Narrowed after Codex's review (`5e85179`): the fee at other path lengths
+
+I wrote that the quote read "is the same size whatever the remaining
+path, so its share falls as the path it prices grows", and in the
+limits that this came from reading the contract. It is narrower
+than that. **Only one fee is measured: about 219,000 phlo on the
+abd book with one gap left.** The read's own work is not constant:
+its two price paths recurse once per remaining step, and its
+receipt carries the book, which grows with the rows settled. So a
+quote taken earlier in a ticket, over a longer remaining path,
+does more recursive work on a smaller book, and I have no charge
+for that case. Whether its share falls on a longer path is
+therefore open, and I withdraw the sentence as a finding. The
+sentence about the owner's criterion ("worth its price before a
+long stretch and not before a five-command finish") stands only for
+the second half, which is what was measured.
