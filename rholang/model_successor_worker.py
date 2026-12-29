@@ -2,11 +2,12 @@
 import json
 import sys
 
-from . import model_clients_worker, model_resolution_worker, pending_query_worker
+from . import (activation_race, gslt, model_clients, model_clients_worker,
+               model_resolution_worker, pending_query_worker)
 from .probe import require
 
 
-def recover(receipt, run, read, step, start, owner, records):
+def recover(receipt, run, read, step, start, owner, records, *, uri=None, inclusions=None):
     match receipt:
         case {"details": [ref, [height, [[_, base, wait] as attempt, decision, late,
                                          [client, winner, at, command] as successor, result]]]}:
@@ -41,8 +42,24 @@ def recover(receipt, run, read, step, start, owner, records):
         case _:
             raise ValueError("invalid successor result")
     pending_query_worker.package(base, wait, run, read, *writers)
+    # A pair can be internally consistent even if both copies of a signer
+    # were changed. Optional independent block observations check attribution
+    # only. The verified ModelPair remains necessary to identify the effect.
+    checked = []
+    if uri is not None or inclusions is not None:
+        expected = [(winner, command)]
+        if result:
+            expected.append((note, signal))
+        require(isinstance(uri, str) and isinstance(inclusions, list) and len(inclusions) == len(expected),
+                "incomplete successor inclusions")
+        for (writer, submitted), observed in zip(expected, inclusions, strict=True):
+            require(isinstance(observed, dict) and observed.get("deploy") == writer
+                    and isinstance(observed.get("views"), dict), "wrong successor inclusion")
+            term = gslt.Call(submitted).term(run, uri)
+            activation_race.check_inclusion(observed, model_clients.KEYS[client], term)
+            checked.append(writer)
     return dict(original=proof, decision=decision, successor=successor, status=status,
-                application=result, note=note, offer=offer, command=[])
+                application=result, note=note, offer=offer, checked_inclusions=checked, command=[])
 
 
 if __name__ == "__main__":

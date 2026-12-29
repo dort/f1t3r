@@ -52,18 +52,28 @@ def observe(client, deploy, states, decode):
                 receipts=[decode(p) for p in data.par] if data is not None else [])
 
 
-def agreed(result, signer, term, run, *, earlier_blocks=()):
-    """Accept exactly one receipt per deploy, even though four nodes serve it."""
+def check_inclusion(result, signer, term):
+    """Check who submitted which term. Inclusion alone says nothing about its effect."""
     deploy, views = result["deploy"], result["views"]
     require(set(views) == set(READERS), "need all three validators and the observer")
+    expected = digest(term)
     for node, view in views.items():
-        require(view["deploy"] == deploy, f"{node} reported another deploy")
-        require(view["state"] == "DEPLOY_STATE_FINALIZED", f"{node} {deploy}: {view['state']}")
-        require(view["block"] and view["signer"] == signer and view["term_sha256"] == digest(term),
+        require(isinstance(view, dict) and view.get("deploy") == deploy, f"{node} reported another deploy")
+        state = view.get("state")
+        require(state == "DEPLOY_STATE_FINALIZED", f"{node} {deploy}: {state}")
+        require(view.get("block") and view.get("signer") == signer and view.get("term_sha256") == expected,
                 f"{node} did not confirm the signed term")
+    for node, view in views.items():
+        require(view["block"] == views["observer"]["block"], f"{node} disagrees with observer on block")
+
+
+def agreed(result, signer, term, run, *, earlier_blocks=()):
+    """Accept exactly one receipt per deploy, even though four nodes serve it."""
+    check_inclusion(result, signer, term)
+    deploy, views = result["deploy"], result["views"]
     # The host polls until all readers have a receipt or its deadline passes.
     # Only classify a common absence after checking every signed inclusion.
-    if all(v["receipts"] == [] for v in views.values()) and len({v["block"] for v in views.values()}) == 1:
+    if all(v["receipts"] == [] for v in views.values()):
         block = views["observer"]["block"]
         raise ValueError(f"expected exactly one receipt for {deploy} at finalized block {block}, "
                          "all four reads empty. Possible stranded cell or incomplete read. Stop.")

@@ -6,11 +6,11 @@ from pathlib import Path
 import unittest
 
 from experiments.gslt.check_row_evidence import compare_actions
-from . import (check_replies, gslt, helpers, model_clients, model_successor,
+from . import (activation_race, check_replies, gslt, helpers, model_clients, model_successor,
                model_successor_worker as worker, model_transcript_worker as live)
 from .test_model_resolution import ResolutionScenario
-from .test_model_return import NOTE, START, STEP, broken_relay_evidence
-from .test_model_routes import A, B
+from .test_model_return import NOTE, START, STEP, URI, broken_relay_evidence
+from .test_model_routes import A, B, Queue
 from .test_query_start import fresh
 
 OWNER, WINNER, LATE = "owner-close", "second-start", "old-answer"
@@ -222,6 +222,59 @@ class Successors(ResolutionScenario, unittest.TestCase):
                 target[path[-1]] = value
                 with self.assertRaises(ValueError):
                     worker.recover(**changed)
+
+    def test_inclusion_checks_the_successor_signer_after_both_write_receipts_are_lost(self):
+        _, closed, old, start, rows = self.close(A)
+        queue = Queue(self)
+
+        def submit(point, command, writer, height):
+            term = gslt.Call(command).term(self.run_id, URI)
+            state, observation = queue.submit(point, B, command, writer, term, height, None)
+            for view in observation["views"].values():
+                view["receipts"].clear()
+            # Empty receipt sets still fail the ordinary effect check.
+            with self.assertRaisesRegex(ValueError, "all four reads empty"):
+                activation_race.agreed(observation, model_clients.KEYS[B], term, self.run_id)
+            return state, observation
+
+        active, claimed = submit(closed, start, WINNER, 1020)
+        answer = ["AnswerSuccessor", start, WINNER, old[-1]]
+        noted, applied = submit(active, answer, NOTE, 1030)
+        _, after, *_ = self.issue(noted, A, old, LATE, 1040)
+        pending = dict(self.pair(active, []), uri=URI, inclusions=[claimed])
+        self.assertEqual(fresh(pending, worker.__name__)["checked_inclusions"], [WINNER])
+        payload = self.pair(after, rows)
+        proof = worker.recover(**payload)
+        self.assertEqual(proof["checked_inclusions"], [])
+        verified = dict(payload, uri=URI, inclusions=[claimed, applied])
+        self.assertEqual(fresh(verified, worker.__name__), dict(proof, checked_inclusions=[WINNER, NOTE]))
+
+        changed = deepcopy(payload)
+        pair = changed["receipt"]["details"][1][1]
+        pair[3][0] = pair[4][2] = A
+        # The original log says nothing about the second signer.
+        self.assertEqual(worker.recover(**changed)["successor"][0], A)
+        with self.assertRaisesRegex(ValueError, "signed term"):
+            worker.recover(**changed, uri=URI, inclusions=[claimed, applied])
+        for change in (dict(uri="rho:id:" + "b" * 54), dict(inclusions=[claimed]),
+                       dict(inclusions=[applied, claimed]), dict(inclusions=None),
+                       dict(receipt=self.pair(closed, [])["receipt"])):
+            with self.assertRaises(ValueError):
+                worker.recover(**dict(verified, **change))
+        for i in (0, 1):
+            for field in ("deploy", "signer", "block", "term_sha256", "state", "missing", "pending"):
+                wrong = deepcopy(verified)
+                observed = wrong["inclusions"][i]
+                views = observed["views"]
+                if field == "missing":
+                    del views["observer"]
+                elif field == "pending":
+                    views["observer"] = dict(deploy=observed["deploy"], state="DEPLOY_STATE_PENDING")
+                else:
+                    views["validator2"][field] = "other"
+                with self.assertRaises(ValueError):
+                    worker.recover(**wrong)
+        self.assertEqual((self.handler.served, helpers.read(self.log)), (1, rows))
 
     @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN to compare the two attempts")
     def test_mm2_keeps_the_closed_answer_separate_from_the_successor_note(self):
