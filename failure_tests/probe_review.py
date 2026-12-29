@@ -22,7 +22,7 @@ def fake_deploy(record):
 
 
 def complete_scan(*rows):
-    return SimpleNamespace(complete=True, lowest_read=1, newest_height=1, next_height=2,
+    return SimpleNamespace(complete=True, ambiguous=[], lowest_read=1, newest_height=1, next_height=2,
                            poll=lambda: list(rows))
 
 
