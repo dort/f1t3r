@@ -1,0 +1,17 @@
+  // The two closed observations are claims by the original model signer.
+  // Keep the entire job. Neither observation produces a tool or another Ask.
+  contract govern(@actor, @signal, @identity, @facts, @store, @job, @height, out) = {
+    match [job, signal, facts.nth(4)] {
+      [["ModelReport", _, _], _, _] => decline!(facts, store, job, *out)
+      [["ModelJob", ["Question", input, ask], _, _, [client, winner, at]],
+       ["ReportModel", _, _, _, _, _, observation], ["Model", n]] => {
+        if (actor == client and not (height < at) and
+            signal == ["ReportModel", n, input, ask, store.nth(1), winner, observation] and
+            (observation == ["NoReply"] or observation == ["HTTP", "402", "REFUSAL_HEX"])) {
+          out!("ModelReported", facts, store, ["ModelReport", job, [identity, height, observation]],
+               ["Quiet"], [identity, height, client, winner, ask, observation])
+        } else { decline!(facts, store, job, *out) }
+      }
+      _ => modelStep!(actor, signal, identity, facts, store, job, height, *out)
+    }
+  } |

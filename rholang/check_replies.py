@@ -23,7 +23,7 @@ SHAPES = {
     ("taskStep", "store"): ("[revision,base,current,fallback,rows]",),
 }
 SIX = {"govern", "decline", "hear", "finishCheck", "taskStep", "sendStep", "confirmStep",
-       "bufferStep", "lessonStep", "packageStep", "startDelivery", "replayDelivery"}
+       "bufferStep", "lessonStep", "packageStep", "modelStep", "startDelivery", "replayDelivery"}
 STORES = {"cell": 4, "archive": 1}
 SYSTEM = {"data": 3, "blockData": 3}
 # These are the complete producers of stores in the task kernel. The last

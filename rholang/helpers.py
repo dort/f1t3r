@@ -79,6 +79,14 @@ def ask(handler, log, request_id, receipt):
 
 def exchange(handler, log, run, attempt, request_id, payload, response_body):
     """Closed HTTP fixture shared by the single-turn and revision probes."""
+    status, body = exchange_bytes(handler, log, run, attempt, request_id, payload, response_body)
+    if status != 200:
+        raise ValueError("unexpected fake-provider status")
+    return json.loads(body)
+
+
+def exchange_bytes(handler, log, run, attempt, request_id, payload, response_body):
+    """Keep the status and exact bytes even for a refusal from the in-memory handler."""
     handler.responses = [json.dumps(response_body).encode()]
     with log.open("a", encoding="utf-8") as handler.log_file:
         conn = http.client.HTTPConnection("local.invalid")
@@ -88,10 +96,7 @@ def exchange(handler, log, run, attempt, request_id, payload, response_body):
                       "X-Attempt": str(attempt), "X-Request-Deploy-Id": request_id})
         handler(conn.sock, ("127.0.0.1", 0), None)
         response = conn.getresponse()
-        data = json.loads(response.read())
-        if response.status != 200:
-            raise ValueError("unexpected fake-provider status")
-        return data
+        return response.status, response.read()
 
 
 def send(log, action_id, receipt):

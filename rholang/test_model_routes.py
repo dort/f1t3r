@@ -10,7 +10,7 @@ from unittest.mock import Mock
 
 from experiments.gslt.check_row_evidence import compare_actions
 from . import (activation_race as race, gslt, helpers, model_clients, model_clients_worker,
-               model_routes, model_transcript, model_transcript_worker as worker)
+               model_routes, model_transcript_worker as worker)
 from .test_model_return import NOTE, PENDING, STEP, URI, broken_relay_evidence
 from .test_model_transcript import A, B, TranscriptScenario
 from .test_pending_query import publish
@@ -89,13 +89,13 @@ class Session:
         self.test.assertFalse(self.journal.parent.exists())
 
 
-class Routes(TranscriptScenario, unittest.TestCase):
+class RouteScenario(TranscriptScenario):
     @classmethod
     def setUpClass(cls):
         cls.run_id, state, _, actors, rows = control()
         state = [*publish(cls.run_id, state), []]
         for i, row in enumerate(rows[95:99], 96):
-            kind, state, effect, _ = model_transcript.transition(
+            kind, state, effect, _ = cls.controller.transition(
                 state, actors[row["signer"]], row["signal"], row["deploy"],
                 run=cls.run_id, preferred=A, height=i * 10)
             if kind != row["receipt"]["kind"] or effect != ["Quiet"]:
@@ -162,6 +162,8 @@ class Routes(TranscriptScenario, unittest.TestCase):
         self.refused(noted, client, answer, height + 3)
         self.assertEqual(helpers.read(self.log), rows)
 
+
+class Routes(RouteScenario, unittest.TestCase):
     def test_one_client_absent_before_the_input(self):
         for first, peer in permutations((A, B)):
             with self.subTest(absent=first):

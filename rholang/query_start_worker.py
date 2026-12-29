@@ -26,11 +26,11 @@ def matches(records, run, wait, start):
     return matches_exchange(records, request(run, wait, start), ANSWER)
 
 
-def matches_exchange(records, expected, answer):
+def matches_exchange(records, expected, answer, *, status=200):
     if not isinstance(records, list) or len(records) != 1 or not isinstance(records[0], dict):
         return False
     row = records[0]
-    return (row.get("path") == "/chat/completions" and row.get("status") == 200
+    return (row.get("path") == "/chat/completions" and type(row.get("status")) is int and row["status"] == status
             and row.get("has_authorization") is False and row.get("session") == expected["run"]
             and row.get("request_deploy_id") == expected["request_id"]
             and row.get("attempt") == str(expected["attempt"])

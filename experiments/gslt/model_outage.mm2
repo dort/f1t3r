@@ -1,0 +1,19 @@
+; Check the client's report and the provider's log independently.
+; A lost response is consistent with either status at the provider.
+; None of these judgements authorizes Dispatch or AnswerModel.
+(exec 11 (, (Check $v Client)
+            (Claim $v $client $step $start $height)
+            (Report $v $client $step $start $height HTTP402))
+         (, (Action $v Refused $start)))
+(exec 12 (, (Check $v Client)
+            (Claim $v $client $step $start $height)
+            (Report $v $client $step $start $height NoReply))
+         (, (Action $v NoReply $start)))
+(exec 13 (, (Check $v Provider)
+            (Claim $v $client $step $start $height)
+            (Logged $v $client $step $start $height HTTP402))
+         (, (Action $v Logged402 $start)))
+(exec 14 (, (Check $v Provider)
+            (Claim $v $client $step $start $height)
+            (Logged $v $client $step $start $height HTTP200))
+         (, (Action $v Logged200 $start)))
