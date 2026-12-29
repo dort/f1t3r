@@ -582,6 +582,60 @@ python3 -B -m rholang.debits > "$(mktemp -d)/debits.rho"
 python3 -B -m unittest -v rholang.test_debits
 ```
 
+## Changing the holder of the last trial
+
+The [Handover copy](handover.py) tests the [F1R3FLY follow-up](../docs/firefly-followup/codex_response.md#the-handover-we-would-like-to-test).
+It adds two distinct test identities A and B to Debits. Only these
+two roles can start trials on this copy. Their commands go straight
+to the private book handler. The runner keeps comparison and
+activation duties. The owner still decides and funds.
+
+The [book](handover.rho) adds `[holder, assignment]` to the end
+of the allowance. A new or reset review starts with `[[], epoch]`.
+The three versions can change independently.
+
+| Operation | Version it checks | What changes |
+|---|---|---|
+| Owner `Assign(ticket, previous, target)` | Current assignment on this ticket | A different holder and the assignment deploy ID. Returns the entire new book. |
+| Owner `Fund(ticket, base, units)` | Allowance writer, at zero balance | Writer and units. Preserves the assignment and admissions. |
+| Holder `Trial(ticket, mode, base, assignment)` | Signer, assignment and allowance writer | One debit, a new writer and one fewer unit, only for a vacant mode with no admission. |
+| Internal copy returns | Snapshot, review epoch and admission ID | Fills that vacant slot once. Preserves the current holder and balance. |
+
+The owner or the current holder can peek with `Assignment(ticket)`.
+The [adapter](handover.py) checks the holder and passes the Debits
+part to a new process. It binds any suggested trial to the same
+assignment. A concurrent transfer or spend can still invalidate the
+suggestion before admission. Where Debits allowed a later spend for
+the same missing result, this copy keeps the first debit and waits.
+A permanently lost result can therefore stall the review.
+
+Run with the [MORK binary](MM2.md#compare-with-mork) for the
+independent comparison.
+
+```sh
+python3 -B -m rholang.handover > "$(mktemp -d)/handover.rho"
+MORK_BIN="$MORK_BIN" python3 -B -m unittest -v rholang.test_handover experiments.gslt.test_handover
+```
+
+The [tests](test_handover.py) start from Debits' Attention proposal
+107 and reproduce its first two slots. Of 24 orders of two trial
+requests and two transfers, 12 admitted A, five admitted B and
+seven admitted neither. After both refusals in each of those seven,
+a fresh worker chose Replace and the current holder finished with
+the remaining unit. These include reordered commands with synthetic
+IDs known in advance. No probabilities are implied.
+
+The [MM2 rules](../experiments/gslt/handover.mm2) separately check
+the last admission or a worker's advice from a single complete
+view. A missing fact cannot establish that a slot or debit is free.
+The [comparison](../experiments/gslt/test_handover.py) includes
+an extra grant with a debit and no result. A later result still
+has to name the original admission.
+
+This renders Rholang and exercises a Python model and MM2 offline.
+The existing four-role shard host cannot run this six-role copy.
+There is no new signer, submission journal or recovery service.
+
 ## Does delivery remove a promise that needed attention?
 
 Both earlier scripts start with B waiting until later. Neither ever

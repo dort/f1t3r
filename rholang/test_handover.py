@@ -154,6 +154,7 @@ class HandoverTests(unittest.TestCase):
         t, writer = self.ticket, self.f.writer
         actions = {"old": ("A", self.old), "new": ("B", ["Trial", t, "Replace", writer, "b1"]),
                    "b1": ("owner", ["Assign", t, "a1", "B"]), "a2": ("owner", ["Assign", t, "b1", "A"])}
+        outcomes = {"old": 0, "new": 0, "neither": 0}
         for order in permutations(actions):
             with self.subTest(order=order):
                 f = deepcopy(self.f)
@@ -176,6 +177,16 @@ class HandoverTests(unittest.TestCase):
                 self.assertEqual(winners, expected)
                 self.assertEqual(f.balance, 1 - len(expected))
                 self.assertEqual(f.assignment, "a2" if moved < returned else "b1")
+                outcomes[winners[0] if winners else "neither"] += 1
+                # Only after both refusals are known. The book by itself
+                # cannot exclude an outstanding request of its current holder.
+                if not winners:
+                    fresh = f.fresh("recovery")
+                    self.assertEqual(fresh, ["Trial", t, "Replace", writer, f.assignment])
+                    self.assertEqual(f.command(f.holder, fresh, "last")["kind"], "Complete")
+                self.assertEqual(f.balance, 0)
+                self.assertEqual({m: f.slots[m] for m in self.earlier}, self.earlier)
+        self.assertEqual(outcomes, dict(old=12, new=5, neither=7))
 
     def test_returning_to_a_with_same_balance_needs_new_assignment(self):
         f = self.f

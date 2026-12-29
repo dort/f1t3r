@@ -159,8 +159,7 @@ balance, just as its replacement can.
 
 Now give the old and new hosts **different** signers A and B.
 Can an owner change who may start work without having to decide
-whether A has disappeared? This is the behaviour we want, still
-untested.
+whether A has disappeared? Here is the behaviour we want.
 
 | Settled order in the controller | Required outcome |
 |---|---|
@@ -168,8 +167,16 @@ untested.
 | The change precedes A's admission | Only B can use the remaining unit. A's late request leaves the grant intact. |
 | The owner later returns the job to A | A request from A's first assignment still cannot spend. |
 
-The last case is why we would give each assignment its own
-identity, separate from both the worker's key and the balance.
+The last case is why each assignment needs its own identity.
+We wrote a [separate Rholang experiment](../../rholang/TRIALS.md#changing-the-holder-of-the-last-trial)
+and tested the ordering in an offline model. One private record
+holds the assignment, balance and admissions. The owner changes
+the holder there. The controller checks that same record when it
+spends a unit. In the model B could finish the job if A had yet
+to spend. If A had spent and the result was missing, B waited
+even after another grant. The original computation could still
+fill its slot. We have yet to run this contract on the shard or
+transfer a job between actual signing hosts.
 
 ## Where would tokens and consensus help?
 
