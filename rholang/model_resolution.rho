@@ -1,0 +1,81 @@
+  // Only NoReply permits this race. The owner closes one identified
+  // attempt. A later answer from its signer can fill one evidence slot.
+  contract govern(@actor, @signal, @identity, @facts, @store, @job, @height, out) = {
+    match [job, facts.nth(4)] {
+      [["ModelReport", ["ModelJob", ["Question", input, ask], _, _, [client, start, _]],
+        [report, lost, ["NoReply"]]], ["Model", n]] => {
+        if (height < lost) { decline!(facts, store, job, *out) }
+        else {
+          if (actor == "owner" and
+              signal == ["SupersedeModel", n, input, ask, store.nth(1), start, report, "owner"]) {
+            out!("Superseded", facts, store, ["ModelClosed", job, [identity, height, signal], []],
+                 ["Quiet"], [identity, height, signal])
+          } else {
+            if (actor == client and
+                signal == ["AnswerModel", n, input, ask, store.nth(1), start, ["Wants", "open_tasks"]]) {
+              // Run the installed Note path. A refusal must restore the
+              // reported job, even though modelStep saw the original claim.
+              new result in {
+                modelStep!(actor, signal, identity, facts, store, job.nth(1), height, *result) |
+                for (@kind, @after, @chosen, @waiting, @effect, @details <- result) {
+                  if (kind == "Note") { out!(kind, after, chosen, waiting, effect, details) }
+                  else { decline!(facts, store, job, *out) }
+                }
+              }
+            } else { decline!(facts, store, job, *out) }
+          }
+        }
+      }
+      [["ModelClosed", ["ModelReport", ["ModelJob", ["Question", input, ask], _, _, [client, start, _]],
+                        [_, _, ["NoReply"]]], [_, closed, _], []], ["Model", n]] => {
+        if (actor == client and not (height < closed) and
+            signal == ["AnswerModel", n, input, ask, store.nth(1), start, ["Wants", "open_tasks"]]) {
+          out!("LateAnswer", facts, store,
+               ["ModelClosed", job.nth(1), job.nth(2), [identity, height, actor, signal]],
+               ["Quiet"], [identity, height, actor, signal])
+        } else { decline!(facts, store, job, *out) }
+      }
+      [["ModelClosed", _, _, _], _] => decline!(facts, store, job, *out)
+      _ => outageStep!(actor, signal, identity, facts, store, job, height, *out)
+    }
+  } |
+
+  // One joined peek spans the move from the live question to the Note.
+  // Keep the ordinary ModelTranscript projection for delivery recovery.
+  contract resolution(@facts, @store, @job, @decisions, @saved, @step, @start, @height, out) = {
+    new current, history in {
+      match job {
+        ["ModelClosed", original, decision, late] => current!(original, ["Superseded", decision, late])
+        _ => current!(job, ["Held"])
+      } |
+      // A new report may coexist with the last applied answer.
+      match saved {
+        [ref, ["ModelNote", [priority, through, [client, writer, at]], base, context,
+               ["send.0", _, _, _, n, _, _, _], prediction, noted], delivery,
+         [report, lost, ["NoReply"]]] => {
+          if (step == ref and start == writer) {
+            history!([height, [[priority, through, [client, writer, at], [report, lost, ["NoReply"]]],
+                      base, ["AwaitAnswer", n, context]],
+                      ["Applied", saved.nth(1).nth(4), prediction, noted, delivery]])
+          } else { history!([]) }
+        }
+        _ => history!([])
+      } |
+      for (@pending, @outcome <- current; @applied <- history) {
+        if (applied == []) {
+          match pending {
+            ["ModelReport", ["ModelJob", ["Question", _, ask], _, _, [_, winner, _]],
+             [_, _, ["NoReply"]]] => {
+              if (step == ask and start == winner) {
+                new prior in {
+                  queryAttempt!(facts, store, pending, decisions, *prior) |
+                  for (@attempt <- prior) { out!([height, attempt, outcome]) }
+                }
+              } else { out!([]) }
+            }
+            _ => out!([])
+          }
+        } else { out!(applied) }
+      }
+    }
+  } |

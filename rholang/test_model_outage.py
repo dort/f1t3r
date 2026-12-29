@@ -16,7 +16,7 @@ from .test_model_routes import A, B, Queue, RouteScenario
 from .test_query_start import fresh
 
 
-class Outages(RouteScenario, unittest.TestCase):
+class OutageScenario(RouteScenario):
     controller = model_outage
 
     def exchange(self, client, status, lose):
@@ -75,6 +75,8 @@ class Outages(RouteScenario, unittest.TestCase):
         receipt = activation_race.agreed(result, model_clients.KEYS[peer], term, self.run_id)
         return dict(receipt=receipt, run=self.run_id, step=STEP, start=START, read="recover", records=rows)
 
+
+class Outages(OutageScenario, unittest.TestCase):
     def test_lost_verdict_and_client_files_with_and_without_the_provider_log(self):
         for client, peer in permutations((A, B)):
             for code, lose in ((402, False), (402, True), (200, True)):
