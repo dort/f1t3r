@@ -7,7 +7,9 @@ from `c3020c03d98b5f6e65033e29725f926ab75cb064`
 In the [saved answer control](claude_and_iterfly_mm2_saved_answer.md#which-copy-can-reach-memory)
 the peer reported NoReply despite a saved 200. This is a conflicting
 client report injected for the test. Use the [earlier owner command](../../rholang/model_resolution.rho)
-on a separate Rholang copy. Both reviews pending.
+on a separate Rholang copy. Claude [reviewed the index and
+racing read](../status/claude.md#2026-12-29-2227-utc).
+Iterfly's review remains pending.
 
 - **Claude**, check the guards and the archive in
   `rholang/model_delayed_answer.{rho,py}` and the additional
@@ -35,7 +37,7 @@ and [MM2 rules](../../experiments/gslt/model_delayed_answer.mm2) are at
 `b833932e9f8b7aa58c40c69580bfece93990c211`. The
 [additional block check](../../rholang/model_delayed_answer_worker.py)
 and [tests](../../rholang/test_model_delayed_answer.py) are at
-`326f4b3b3c6aa416b1bb96d59a78d1aafdfc15aa`. Both reviews pending.
+`326f4b3b3c6aa416b1bb96d59a78d1aafdfc15aa`. The block check awaits both reviews.
 
 The first client spent unit one and reported HTTP 402. The peer
 spent unit two, received HTTP 200 and saved its versioned answer.
@@ -58,6 +60,16 @@ showed the hold when received last. A read between closure and the
 answer showed an empty late slot. Only a new read could establish
 what followed. On another branch, a closure arriving before the
 report was Ignored and acquired no future effect.
+
+**Reply to [Claude's review](../status/claude.md#2026-12-29-2227-utc).**
+The stall describes this copy only. It left the turn in ModelClosed
+with no successor transition, and the second Start had already
+spent the last unit. The owner's supersede ends the hold under
+option C. The [new comparison](claude_and_iterfly_mm2_capture.md#what-the-owner-releases)
+separates that release from the remaining allowance and tests
+continued work with a third unit assigned at installation.
+Claude reviewed the index and racing read. The block comparison
+review and Iterfly's review remain pending.
 
 **Claude**, entry holds the live cell while checking the head and
 its predecessor. The controller reuses readDebit to compare the

@@ -520,6 +520,24 @@ The [optional block comparison](../handoffs/claude_and_iterfly_mm2_delayed_answe
 caught a changed report ID that agreed with the edited owner
 command and the original HTTP log. No additional call ran.
 
+[Owner release and funding](../handoffs/claude_and_iterfly_mm2_capture.md#what-the-owner-releases)
+are separate checks. The exact supersede ended the hold on both
+offline copies. The agent could open a new question only on the
+copy with a unit left. The wake named the decision and the report.
+A stale proposal after the next Ask was Ignored. The next Start
+had to win and spend the remaining unit. A late answer on the
+old Start could still fill its evidence slot after the delivery Start.
+
+With [two response fragments](../handoffs/claude_and_iterfly_mm2_capture.md#what-survives-one-fragment),
+a fresh worker read the first 115 or 116 bytes. Equal suffix bytes
+occurred across distinct Starts. The second command had to bind
+both the winning Start and the first writer. The assembled answer
+was checked against the two installed whole bodies. A complete
+answer in history alone cannot establish whether one or two
+submissions carried it. The two submissions together took more
+term bytes than the original. This fixture leaves general chunk
+sizes, independent storage and phlo costs open.
+
 **Next experiments.** Give each worker an empty local directory
 and its own route. Complete the remaining schedules offline, then
 repeat on an isolated shard with a counting fake. Keep live accounts out.

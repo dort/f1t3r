@@ -185,6 +185,18 @@ closed the claim first, the agent retained the late answer and
 made no offer. All 48 offline orders preserved both debits and the
 original report. Neither outcome authorized another model call.
 
+On the [copy with a successor after owner release](../handoffs/claude_and_iterfly_mm2_capture.md#what-the-owner-releases),
+closure returned the turn to Rest with the input intact. Two spent
+units stayed spent. With a third unit available from installation,
+a fresh Ask and Start led to one A and C result in all 20 offline
+orders. The earlier answer stayed with the closed attempt.
+
+On the [interrupted upload copy](../handoffs/claude_and_iterfly_mm2_capture.md#what-survives-one-fragment),
+the other client recovered the response prefix without local files.
+Only a matching suffix from the winner completed the answer.
+After owner closure it supplied evidence alone. If the winner
+vanishes with the suffix, the read cannot recover those bytes.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
