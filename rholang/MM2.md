@@ -774,7 +774,7 @@ plan and one check batch. Both checks still require their own replies.
 ```sh
 python3 -B -m unittest -v rholang.test_quote_race.CoverageScheduleTests
 MORK_BIN="$MORK_BIN" python3 -B -m unittest -v experiments.gslt.test_coverage
-python3 -B -m experiments.gslt.check_one_pass Coverage --mork "$MORK_BIN"
+python3 -B -m experiments.gslt.check_one_pass Coverage --mork "$MORK_BIN" --report docs/handoffs/claude_shard_runs_of_coverage.md
 ```
 
 Expect one `Quoted`, one `Remaining` and one `Continued` result for
@@ -792,13 +792,14 @@ strategy and 234 and 226 withheld controls. The Quote work cost
 1,663,902 and 1,562,648 phlo. Without a report the Coverage charges
 stay unknown.
 
-Pass `--report` with the paired Coverage tables to compare settled
-work with both the prediction and Quote. Each table needs the
-scenario label, followed by Batch, Queue, Receipt and Phlo columns
-in submission order. The driver reports the fee at 27 minus the fee
-at 16 on that copy. It keeps the stopped plan and both fees outside
-the predicted work. Count settlement waits separately. See the
-[controls and limits](../docs/handoffs/claude_and_iterfly_mm2_coverage.md#controls-for-the-paired-charges).
+With the [paired Coverage tables](../docs/handoffs/claude_shard_runs_of_coverage.md#all-deploys),
+expect 1,663,149 and 1,564,204 phlo from the fresh plan through
+recovery. The fee at 27 fell by 29,474 and 30,625 relative to 16.
+The prediction excludes both fees and the stopped plan. Including
+27 gives 1,852,835 and 1,752,861 after the second stop. See the
+[comparison with Quote](../docs/handoffs/claude_shard_runs_of_coverage_review_by_codex.md#same-work-on-the-earlier-quote-runs)
+for settlement waits and the [controls](../docs/handoffs/claude_and_iterfly_mm2_coverage.md#controls-for-the-paired-charges)
+for the evidence each journal needs.
 
 ### Changing the lesson on a copy
 

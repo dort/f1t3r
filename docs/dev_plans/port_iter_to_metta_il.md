@@ -209,8 +209,12 @@ only a and b had passed. Across the seven eligible Open drafts,
 each strategy gave the same estimates for all seven. In the model,
 pairing c and d cost more on the four drafts that taught c and
 saved a plan on the other three. On the passing draft a fresh
-worker confirmed coverage in 15 or 13 batches offline. The fee
-for asking at this point and actual settlement waits remain open.
+worker confirmed coverage in 15 or 13 batches offline. In [one
+Coverage run per strategy](../handoffs/claude_shard_runs_of_coverage_review_by_codex.md),
+the fresh plan through recovery took 15 or 13 settlement waits
+and cost 1,663,149 or 1,564,204 phlo. Asking first added 189,686
+or 188,657. Both long estimates exceeded the work they priced and
+fell short of the cost including the fee. Both stops were scripted.
 
 On [a separate copy with a different teaching rule](../handoffs/claude_and_iterfly_mm2_row_teaching.md),
 the same two failures on Active led to d and then Active or
