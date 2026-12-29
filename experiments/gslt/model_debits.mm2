@@ -1,0 +1,22 @@
+; Per verified view, match two consecutive debits to the same input.
+; Only a credit refusal can bridge them. These are observations, not grants.
+(exec 11 (, (Retires $v clientA)) (, (Peers $v clientA clientB)))
+(exec 12 (, (Retires $v clientB)) (, (Peers $v clientB clientA)))
+(exec 13 (, (Peers $v $old $peer)
+            (Debit $v $input $ask $start 1 2)
+            (First $v $old $input $ask $start $writer $repair Refused)
+            (Wake $v $input $ask $start $writer $next)
+            (Debit $v $input $next $grant 2 2)
+            (Prior $v $next $grant $ask $start $writer)
+            (Last $v $peer $input $next $grant $return $repair $status))
+         (, (Pair $v $input $next $grant $return $repair $status)))
+(exec 14 (, (Pair $v $input $next $grant $return $repair Answered)
+            (Offer $v $input $next $repair $return A C))
+         (, (Action $v Offered $next $grant)))
+(exec 15 (, (Pair $v $input $next $grant $return $repair Refused)
+            (Balance $v $input $next $grant $return 0 2 Ready))
+         (, (Action $v Exhausted $next $grant)))
+; NoReply still holds even though both units are spent. Only one refusal.
+(exec 16 (, (Pair $v $input $next $grant $return $repair NoReply)
+            (Balance $v $input $next $grant $return 0 1 Model))
+         (, (Action $v Held $next $grant)))

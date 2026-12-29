@@ -9,17 +9,24 @@ from .probe import require
 class Handover(Retirement):
     controller = model_refusal
     initial = staticmethod(model_refusal.initial)
+    indexed_read = False
     start_guard = 'signal == ["StartModel", n, input, ask, [store.nth(1), recipe]]'
 
     def install(self, run, keys, *, preferred):
         source = super().install(run, keys, preferred=preferred)
         layer = Path(__file__).with_suffix(".rho").read_text()
         layer = layer.replace("RETIRING", self.client).replace("CUTOFF", str(self.cutoff))
+        # The allowance copy has already peeked at the archive alongside
+        # the cell. Pass that very snapshot through the confirmation guard.
+        snapshot = ", index" if self.indexed_read else ""
+        if self.indexed_read:
+            layer = layer.replace("@decisions, @height", "@decisions, @index, @height")
+            layer = layer.replace("decisions, *found", "decisions, index, *found")
         for old, new in (
             ("reportModel, readAttempt,", "reportModel, confirmModel, readAttempt,"),
             ("  contract readAttempt(", layer + "\n  contract readAttempt("),
-            ("readAttempt!(facts, store, job, decisions, *result)",
-             "confirmModel!(actor, facts, store, job, decisions, height, *result)"),
+            (f"readAttempt!(facts, store, job, decisions{snapshot}, *result)",
+             f"confirmModel!(actor, facts, store, job, decisions{snapshot}, height, *result)"),
         ):
             require(source.count(old) == 1, f"unexpected refusal controller near {old}")
             source = source.replace(old, new)

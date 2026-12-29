@@ -14,7 +14,30 @@ from .test_model_routes import A, B, Queue
 from .test_query_start import fresh
 
 
-class Counted(RefusalScenario, unittest.TestCase):
+class FlatScenario(RefusalScenario):
+    def issue(self, state, actor, command, writer, height):
+        # Keep the independent table in its original representation. The
+        # queue carries a flat command and the worker sees only flat replies.
+        old = flat.convert(command, expand=True)
+        return self.controller.transition(
+            state, actor, old, writer, run=self.run_id, height=height, preferred=A)
+
+    def setUp(self):
+        self.provider()
+
+    def apply(self, state, role, signal, writer, height):
+        term = flat.command_term(self.run_id, URI, signal)
+        after, reply = Queue(self).submit(state, role, signal, writer, term, height, None)
+        receipt = activation_race.agreed(reply, model_clients.KEYS[role], term, self.run_id)
+        return after, flat.convert(receipt)
+
+    def read_flat(self, state, client, writer, height):
+        same, receipt = self.apply(state, client, ["QueryAttempt"], writer, height)
+        self.assertEqual(state, same)
+        return dict(receipt=receipt, read=writer, run=self.run_id)
+
+
+class Counted(FlatScenario, unittest.TestCase):
     controller = Allowance(216)
 
     def test_numeric_ask_and_all_six_rules(self):
@@ -37,27 +60,6 @@ class Counted(RefusalScenario, unittest.TestCase):
                     if signal[0] in ("Answer", "Result"):
                         wrong = [signal[0], ["Number", value + 1], *signal[2:]]
                         self.assertEqual(emitted(arm.strip(), rule["actor"], flat.convert(facts), wrong)[0], "Ignored")
-
-    def issue(self, state, actor, command, writer, height):
-        # Keep the independent table in its original representation. The
-        # queue carries a flat command and the worker sees only flat replies.
-        old = flat.convert(command, expand=True)
-        return self.controller.transition(
-            state, actor, old, writer, run=self.run_id, height=height, preferred=A)
-
-    def setUp(self):
-        self.provider()
-
-    def apply(self, state, role, signal, writer, height):
-        term = flat.command_term(self.run_id, URI, signal)
-        after, reply = Queue(self).submit(state, role, signal, writer, term, height, None)
-        receipt = activation_race.agreed(reply, model_clients.KEYS[role], term, self.run_id)
-        return after, flat.convert(receipt)
-
-    def read_flat(self, state, client, writer, height):
-        same, receipt = self.apply(state, client, ["QueryAttempt"], writer, height)
-        self.assertEqual(state, same)
-        return dict(receipt=receipt, read=writer, run=self.run_id)
 
     def exchange_flat(self, state, i, at, success):
         client = A if i % 2 else B

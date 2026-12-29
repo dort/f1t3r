@@ -15,6 +15,11 @@ MAX_EXPANSION = 256
 
 def install(run, keys, *, preferred, limit):
     source = Allowance(limit).install(run, keys, preferred=preferred)
+    return specialize(source)
+
+
+def specialize(source):
+    """Use the same GSLT number in both allowance experiments."""
     # Only Ask constructs a successor. The outstanding read also destructures
     # it to compare against Model. All other consumers compare entire terms.
     ask = gslt.compile_rule(next(rule for rule in gslt.RULES if rule["name"] == "Ask"))
