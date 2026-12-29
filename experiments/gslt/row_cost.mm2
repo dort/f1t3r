@@ -93,3 +93,13 @@
             (Posted $v $t $m $o RowPlan $ready) (Posted $v $t $o $p Sealed $s)
             (Closed $v $t $n $r $s d $d))
          (, (Action $v Continued $t $d $stop $fresh $c $s $r)))
+
+; Replay supplies the two history reads around the coverage ticket.
+; The d ticket (at most 11 submissions here) must have a complete
+; journal. Its retirement moves from the newest slot to the older one.
+(exec 32 (, (Follow $v $t $n $first $second) (Posted $v $t 0 1 Begun $t)
+            (Span $v $t 0 $n) (Closed $v $t $n $r $s d $d) (Retired $v $t $owner)
+            (Result $v a $a) (Result $v b $b) (Result $v c $c)
+            (SavedD $v $first 0 $t $s $owner $a $b $c $d)
+            (SavedD $v $second 1 $t $s $owner $a $b $c $d))
+         (, (Action $v Remembered $t $d $s $owner $first $second)))

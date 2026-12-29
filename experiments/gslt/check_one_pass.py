@@ -4,13 +4,14 @@ from collections import Counter
 import json
 from pathlib import Path
 
-from rholang import ordered_rows, row_cells, row_quote
+from rholang import ordered_rows, row_bounds, row_cells, row_quote
 from rholang.probe import require
 from .check_row_cost import cases, journal, observations
 from .check_row_evidence import compare_actions
 from .check_row_quote import BOUNDS, calibrate
 
 ONE_PASS = BOUNDS.with_name("claude_shard_runs_of_one_pass.md")
+RESUME = BOUNDS.with_name("claude_shard_runs_of_resume.md")
 STOP = 15
 
 
@@ -132,6 +133,61 @@ def after_stop(rows):
                 phlo=sum(charges) if measured else None, peak=max(charges) if measured else None)
 
 
+def phases(rows):
+    """Align settled runs at the recovery of d, even when the batch numbers differ."""
+    end = recoveries(rows)[1][-1][0]
+    costs = Counter()
+    for batch, _, reply, paid in rows:
+        require(type(paid) is int and paid >= 0, "need the complete charge table")
+        if batch == 1:
+            phase = "installation"
+        elif batch <= STOP:
+            phase = "through stop after installation"
+        elif batch <= end:
+            phase = "through recovery of d"
+        elif reply["kind"] == "Retired":
+            phase = "later retirements"
+        elif reply["kind"] == "RowBounds":
+            phase = "later history reads"
+        else:
+            phase = "other work after recovery"
+        costs[phase] += paid
+    return dict(costs)
+
+
+def remembered(rows):
+    """Follow the sealed d ticket into both subsequent retirement windows."""
+    _, ticket, coverage = recoveries(rows)
+    end, _, recovery, _ = ticket[-1]
+    target, _, _, book, seal = recovery["details"][2]
+    require(seal[:2] == ["Teach", "d"], "need the recovered d lesson")
+    later = [r for r in rows if r[0] > end]
+    _, owner, retired, _ = later[0]
+    require(retired["kind"] == "Retired" and retired["details"] == [target], "wrong retirement")
+    first, second = [r for r in later if r[2]["kind"] == "RowBounds"]
+    start, last = [r for r in later if r[2]["kind"] == "Begun"]
+    require(start == coverage[0] and start[0] < first[0] < coverage[-1][0] < last[0] < second[0],
+            "need history reads around coverage")
+
+    # Name each ID once across the entire schedule. An old writer from
+    # the same draft on another ticket must stay distinct in every read.
+    ids = {writer: f"w{i}" for i, (_, writer, _, _) in enumerate(rows)}
+    require(len(ids) == len(rows), "reused submission ID")
+    ref = ids[target]
+    facts, posted, replies = journal(ticket, {r[1]: ids[r[1]] for r in ticket}, ref)
+    reads = ids[first[1]], ids[second[1]]
+    facts.extend([("Follow", ref, str(len(ticket)), *reads), ("Retired", ref, ids[owner])])
+    for begin, (_, read, reply, _) in ((start, first), (last, second)):
+        row_bounds.observe(reply, read, run=recovery["run"], ticket=begin[1])
+        history = reply["details"][3]
+        for slot, (old, choice, retirement, a, b, c, d, _) in enumerate(history):
+            if choice[:2] == ["Teach", "d"]:
+                writers = (old, choice[-1], retirement, a, b, c[1], d[1])
+                facts.append(("SavedD", ids[read], str(slot), *(ids.get(w, "outside") for w in writers)))
+    expected = ("Remembered", ref, ids[book["d"][0]], ids[seal[-1]], ids[owner], *reads)
+    return [*facts, *posted, *replies], expected
+
+
 def calibration(runs):
     """Use only the completed OnePass c and d lessons, from the first plan after ab."""
     training = []
@@ -182,6 +238,7 @@ def check(scenario, mork, text=None, *, restart=None):
     require([p[0][1] for p in tickets] == [lesson["ticket"] for lesson in result["lessons"]],
             "missing or repeated recovery")
     print(scenario, dict(compare_actions(mork, "row_cost.mm2", cases(tickets))))
+    print(dict(compare_actions(mork, "row_cost.mm2", [remembered(rows)])))
     summary = after_stop(rows)
     if summary["same_ticket"]:
         ticket = tickets[1]
@@ -216,6 +273,7 @@ def check(scenario, mork, text=None, *, restart=None):
     print("installed", rows[0][3], "plans", sum(line[2] for line in costs),
           "peak", max(r[3] for r in rows), "settled total", sum(r[3] for r in rows))
     print("retirements by batch", [(b, c) for b, _, r, c in rows if r["kind"] == "Retired"])
+    print("settled by phase", phases(rows))
     last = tickets[-1][-5:]
     require([r[2]["kind"] for r in last] == ["RowPlan", "Checked", "RowPlan", "Sealed", "RowPlan"]
             and last[0][2]["details"][-1] == ["h"] and last[1][2]["details"][1] == "h", "wrong final gap")
