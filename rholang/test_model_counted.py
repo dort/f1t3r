@@ -4,6 +4,7 @@ import unittest
 
 from . import (activation_race, gslt, helpers, model_clients, model_counted as flat,
                model_encoding_worker, model_refusal, model_transcript_worker)
+from .flat_cost import depth
 from .model_allowance import Allowance
 from .test_gslt import emitted
 from .test_model_history import size
@@ -41,9 +42,8 @@ class Counted(RefusalScenario, unittest.TestCase):
         # Keep the independent table in its original representation. The
         # queue carries a flat command and the worker sees only flat replies.
         old = flat.convert(command, expand=True)
-        kind, after, effect, details = self.controller.transition(
+        return self.controller.transition(
             state, actor, old, writer, run=self.run_id, height=height, preferred=A)
-        return kind, after, effect, details
 
     def setUp(self):
         self.provider()
@@ -83,17 +83,18 @@ class Counted(RefusalScenario, unittest.TestCase):
         writer = "note" if success else f"report-{i:03}"
         stored, receipt = self.apply(claimed, client, cmd, writer, at + 2)
         self.assertEqual(receipt["kind"], "Note" if success else "ModelReported")
-        return stored, len(request["payload"])
+        return stored, len(request["payload"]), size(claimed[4])
 
     def schedule(self, refusals):
         self.controller = Allowance(refusals + 1)
         heard, _ = self.apply(self.before, "agent", flat.convert(self.event), "local-100", 1000)
         asked, reply = self.apply(heard, "agent", ["Step"], "local-101", 1010)
         self.first = reply["state"][0][4][1][1]
-        writes = []
+        writes, indices = [], []
         at = 1016
         for i in range(1, refusals + 1):
-            stopped, wire = self.exchange_flat(asked, i, at, False)
+            stopped, wire, admission = self.exchange_flat(asked, i, at, False)
+            indices.append((admission, size(stopped[4])))
             slot = stopped[5][i]
             packed = flat.convert(slot)
             self.assertEqual(flat.convert(packed, expand=True), slot)
@@ -101,6 +102,9 @@ class Counted(RefusalScenario, unittest.TestCase):
             due = at + 2 + model_refusal.DELAY
             payload = dict(self.read_flat(stopped, "runner", f"peer-{i}", due), limit=self.controller.limit)
             proof = flat.recover(**payload)
+            self.assertEqual(depth(payload["receipt"]), 26)
+            if i == 215:
+                self.assertEqual(depth(flat.convert(payload["receipt"], expand=True)), 229)
             self.assertEqual((proof["reason"], proof["spent"]), ("Due", i))
             if i in (1, refusals):
                 self.assertEqual(fresh(payload, flat.__name__), proof)
@@ -108,7 +112,7 @@ class Counted(RefusalScenario, unittest.TestCase):
             self.assertEqual((reply["kind"], asked[0][3]), ("Ask", heard[0][3]))
             at = due + 6
 
-        state, _ = self.exchange_flat(asked, refusals + 1, at, True)
+        state, _, _ = self.exchange_flat(asked, refusals + 1, at, True)
         self.assertEqual(state[0][3][1], ["Add", ["Did", "open_tasks", ["Ids", ["A", "C"]]], heard[0][3][1]])
         self.assertEqual(state[4][3][1:3], [refusals + 1] * 2)
         self.assertEqual(self.handler.served, refusals + 1)
@@ -125,10 +129,11 @@ class Counted(RefusalScenario, unittest.TestCase):
                 self.assertEqual(fresh(payload, flat.__name__), dict(proof, provider=None))
             target = proof["earlier"]
         self.assertEqual(target, [])
-        return writes
+        return writes, indices
 
     def test_recover_both_recipes_and_every_number(self):
-        writes = self.schedule(215)
+        writes, indices = self.schedule(215)
+        self.assertEqual(tuple(map(sum, zip(*indices))), (38256, 38376))
         self.assertEqual(tuple(map(sum, zip(*writes[:32]))), (62840, 56069, 75306))
         self.assertEqual(tuple(map(sum, zip(*writes))), (599396, 376990, 682866))
         # The first slot has no predecessor. With these fixed-width IDs
@@ -137,6 +142,28 @@ class Counted(RefusalScenario, unittest.TestCase):
             self.assertEqual(packed, 1751 + len(str(self.first + i)))
             self.assertEqual(old - writes[1][0], (i - 1) * 9)
             self.assertEqual(wire - writes[1][2], (i - 1) * 9)
+
+    def test_the_worker_must_be_able_to_read_the_successor_before_it_claims(self):
+        limit = flat.MAX_EXPANSION
+        for n in (limit - 1, limit):
+            # An input can arrive after many other turns, with its allowance
+            # still intact but the agent's question number already high.
+            state, event = deepcopy(self.before), flat.convert(self.event)
+            event[1] = ["Number", n]
+            state[0][2][1] = flat.convert(event[1], expand=True)
+            heard, _ = self.apply(state, "agent", event, "input", 1000)
+            asked, _ = self.apply(heard, "agent", ["Step"], "step", 1010)
+            before = dict(self.read_flat(asked, A, "before", 1015), client=A, records=[])
+            session = flat.live_start(before)
+            if n == limit:
+                with self.assertRaisesRegex(ValueError, "winning counter"):
+                    next(session)
+                self.assertEqual((asked[2][4], asked[4][3]), ([], []))
+            else:
+                claimed, won = self.apply(asked, A, next(session), "start", 1016)
+                after = dict(self.read_flat(claimed, A, "after", 1017), client=A, records=[])
+                self.assertEqual(session.send(("start", won, after))["attempt"], limit)
+        self.assertEqual(self.handler.served, 0)
 
     def test_bad_numbers_and_a_different_confirmation(self):
         for value in (-1, True, 1.0, "1", flat.MAX_EXPANSION + 1):

@@ -71,7 +71,11 @@ def original(payload):
 
 def live_start(before):
     session = model_encoding_worker.live_start(original(before))
-    own, won, after = yield convert(next(session))
+    command = convert(next(session))
+    # The verified win includes At(n+1). A worker that can only read n
+    # must stop before reserving a unit and blocking a more capable peer.
+    require(command[1][1] < MAX_EXPANSION, "cannot check the winning counter")
+    own, won, after = yield command
     yield session.send((own, convert(won, expand=True), original(after)))
 
 
