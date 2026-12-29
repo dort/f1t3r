@@ -1,0 +1,19 @@
+; Each immutable view has one verified assignment and an explicit
+; disposition for each slot and debit. Missing facts never mean free.
+; Either compare a request against the book or recover the last mode.
+(exec 11 (, (Holder $v $t $e $who $a) (Request $v $who $t Replace $w $a)
+            (Credit $v $t $e $w) (Vacant $v $t $e Replace) (Unspent $v $t $e Replace))
+         (, (Action $v Admit $who $t $w $a)))
+
+; A replacement sees both earlier results with their original writers.
+(exec 12 (, (Holder $v $t $e $who $a) (Read $v $who $t)
+            (Debit $v $t $e Keep $k) (Slot $v $t $e Keep $k)
+            (Debit $v $t $e Augment $u) (Slot $v $t $e Augment $u))
+         (, (Earlier $v $t $e $a)))
+(exec 13 (, (Earlier $v $t $e $a) (Debit $v $t $e Replace $id) (Vacant $v $t $e Replace))
+         (, (Action $v Check $t $e $id)))
+(exec 14 (, (Earlier $v $t $e $a) (Debit $v $t $e Replace $id) (Slot $v $t $e Replace $id))
+         (, (Action $v Ready $t)))
+(exec 15 (, (Earlier $v $t $e $a) (Credit $v $t $e $w)
+            (Vacant $v $t $e Replace) (Unspent $v $t $e Replace))
+         (, (Action $v Trial $t Replace $w $a)))

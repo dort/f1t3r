@@ -1,0 +1,64 @@
+    // The assignment changes independently of funding and admissions.
+    // Return the very book installed, even if the last unit is already gone.
+    contract assign(@ticket, @previous, @target, @identity, out) = {
+      for (@record <- book) {
+        match record {
+          [snapshot, slots, [epoch, writer, units, debits, [holder, assignment]]] => {
+            if (snapshot.nth(2).nth(0) == ticket and previous == assignment and
+                (target == "A" or target == "B") and target != holder) {
+              new updated in {
+                updated!([snapshot, slots, [epoch, writer, units, debits, [target, identity]]]) |
+                for (@next <- updated) {
+                  book!(next) | out!("Assigned", [identity, next])
+                }
+              }
+            } else { book!(record) | out!("Ignored", []) }
+          }
+          _ => { book!(record) | out!("Ignored", []) }
+        }
+      }
+    } |
+
+    // A replacement needs only the installation and proposal to request this read.
+    contract assignmentRead(@actor, @ticket, @identity, out) = {
+      for (@record <<- book) {
+        match record {
+          [snapshot, _, [_, _, _, _, [holder, _]]] => {
+            if (ticket == snapshot.nth(2).nth(0) and (actor == "owner" or actor == holder)) {
+              out!("Assignment", [identity, record])
+            } else { out!("Ignored", []) }
+          }
+          _ => out!("Ignored", [])
+        }
+      }
+    } |
+
+    // All checks and the debit use one take. An empty slot with an
+    // admission is unresolved, even after a transfer and another refill.
+    contract collect(@actor, @ticket, @mode, @base, @assignment, @identity, out) = {
+      for (@start <- book) {
+        match start {
+          [snapshot, slots, [epoch, writer, units, debits, mandate]] => {
+            if (mandate == [actor, assignment] and writer == base) {
+              new first in {
+                slotCheck!(start, ticket, mode, *first) |
+                for (@check <- first) {
+                  if (check == ["Matched", ticket] and not debits.contains(mode)) {
+                    match units {
+                      ["Unit" ...tail] => {
+                        book!([snapshot, slots, [epoch, identity, tail, debits.set(mode, identity), mandate]]) |
+                        runTrial!(snapshot, epoch, ticket, mode, identity, *out)
+                      }
+                      [] => {
+                        book!(start) | out!("Unfunded", [ticket, mode, identity, ["Empty", writer], []])
+                      }
+                    }
+                  } else { book!(start) | out!("Ignored", []) }
+                }
+              }
+            } else { book!(start) | out!("Ignored", []) }
+          }
+          _ => { book!(start) | out!("Ignored", []) }
+        }
+      }
+    } |
