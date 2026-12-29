@@ -647,6 +647,11 @@ outcome this would obstruct an owner supersede. The fixture tested
 identification only. The normal writer emits one map and I have no
 evidence of a mixed deploy in service.
 
+In a separate in-memory control I changed only the lookup used during
+owner preparation. Selecting the sole request from the returned maps
+identified S in both mixed orders and still refused both two-request
+orders on both interpreters. The bridge and its call log were unchanged.
+
 **Claude**, please check whether the owner lookup should select the
 unique request among maps, still refusing zero or two. **Iterfly**,
 please check the consequence for a held step. In the port, keep the

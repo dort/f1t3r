@@ -320,9 +320,17 @@ memory. The read named that writer while the original verdict
 remained available separately. Signature verification, native
 expiry and actual transport remain open.
 
+**Two queues.** In [16 offline schedules](model_calls_and_shard_roles_review_by_claude_response.md#losing-a-queue-before-or-after-start)
+the peer could win while the job stayed open. A live winner could
+also read its claim through the other queue. Twelve schedules each
+produced one fake acceptance and one Note offering A and C. Four
+lost the winning verdict or the following read and stopped with zero
+calls. A pending carrier gave no authority. The fixture still needs
+all four readers.
+
 **Next experiments.** Give each worker an empty local directory
-and its own route. Complete the following schedules offline, then repeat
-on an isolated shard with a counting fake. Keep live accounts out.
+and its own route. Complete the remaining schedules offline, then
+repeat on an isolated shard with a counting fake. Keep live accounts out.
 
 | Interruption | Required observation |
 |---|---|
@@ -349,6 +357,8 @@ Report successful continuation separately from safe holds.
 | f1t3r two-client transcript experiment | `3e258c43079e14cef94900036ce46fa7876d3348` |
 | f1t3r prepared model return experiment | `d013484aea16381810ec6c7fe651931911364ba8` |
 | f1t3r return verdicts and MM2 comparison | `0575b7ed6ed8675d2f838b0434d15ee1f7086799` |
+| f1t3r live model client, MM2 dispatch and both queue routes | `58c816e616832990583c0c51e17d7c4be3f642cd` |
+| Route tests' fake provider and [two-request review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#checking-the-two-request-repair) | `dort/if` `2395aae8d7c9df34f00549905852dce9f9769842` |
 | Return verdicts' fake provider and [reader recheck](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#one-map-and-a-second-value) | `dort/if` `a2eab4235d07f0d25eba3d367b34da2bad5b5ab9` |
 | Prepared return's fake provider and [record filter review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#an-installation-and-an-owner-supersede) | `dort/if` `1068c97dc9f510c69b0fb111ee638f9209113982` |
 | Iterfly launcher, service layout, record format and fake provider | `dort/if` `9613078fac2f543ce839a00779b81b732ed920f5` |

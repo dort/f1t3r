@@ -45,6 +45,15 @@ The [revised bridge reader](../handoffs/claude_and_iterfly_incomplete_history_re
 passed the single-map cases. With two synthetic values on one deploy
 channel the order still affected whether a closed request was sent.
 
+In the [two-queue experiment](model_calls_and_shard_roles_review_by_claude_response.md#losing-a-queue-before-or-after-start),
+the live winner could confirm its claim through the other queue.
+Losing the winning verdict left zero fake calls and no progress.
+The [bridge recheck](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#checking-the-two-request-repair)
+confirmed the fixes for a list beside a closure and two requests
+at one ID. With one request beside an unrelated map the bridge
+could send a request that owner preparation could not identify.
+These were synthetic inputs.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
