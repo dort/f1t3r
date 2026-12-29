@@ -1,16 +1,23 @@
-; One view of a Forecast, Bounds or OnePass interval. The coordinator
+; One view of a Forecast, Bounds, OnePass or Resume interval. The coordinator
 ; supplies a complete, linear journal numbered from zero, in batch and
 ; queue order. A Verified fact requires the checked receipt for that ID.
 ; A journal position says nothing about which member of a pair ran first.
+; A single posting can cover only one of the 32 possible positions.
+; Check before joining spans. Replay still establishes completeness.
+(Next 0 1) (Next 1 2) (Next 2 3) (Next 3 4) (Next 4 5) (Next 5 6) (Next 6 7) (Next 7 8)
+(Next 8 9) (Next 9 10) (Next 10 11) (Next 11 12) (Next 12 13) (Next 13 14) (Next 14 15) (Next 15 16)
+(Next 16 17) (Next 17 18) (Next 18 19) (Next 19 20) (Next 20 21) (Next 21 22) (Next 22 23) (Next 23 24)
+(Next 24 25) (Next 25 26) (Next 26 27) (Next 27 28) (Next 28 29) (Next 29 30) (Next 30 31) (Next 31 32)
+
 ; A bare receipt can never account for Checked. Match its row, writer
 ; and verdict to the recovery read, even past the first discrepancy.
 (Plain Begun) (Plain Ignored) (Plain RowForecast) (Plain RowBounds) (Plain RowPlan)
-(exec 11 (, (Posted $v $t $i $j $kind $id) (Plain $kind) (Verified $v $t $kind $id))
+(exec 11 (, (Posted $v $t $i $j $kind $id) (Next $i $j) (Plain $kind) (Verified $v $t $kind $id))
          (, (Span $v $t $i $j)))
-(exec 12 (, (Posted $v $t $i $j Checked $id) (Verified $v $t Checked $k Agreed $id)
+(exec 12 (, (Posted $v $t $i $j Checked $id) (Next $i $j) (Verified $v $t Checked $k Agreed $id)
             (Result $v $k $id) (Agreed $v $k))
          (, (Span $v $t $i $j)))
-(exec 13 (, (Posted $v $t $i $j Checked $id) (Verified $v $t Checked $k Differs $id)
+(exec 13 (, (Posted $v $t $i $j Checked $id) (Next $i $j) (Verified $v $t Checked $k Differs $id)
             (Result $v $k $id) (Differs $v $k))
          (, (Span $v $t $i $j)))
 
@@ -22,7 +29,7 @@
 (exec 15 (, (Verified $v $t Sealed Covered $s) (Read $v $t $r Covered $s) (Covered $v Yes))
          (, (Selection $v $t $s $r Covered None)))
 (exec 16 (, (Posted $v $t $i $j Sealed $s) (Posted $v $t $j $n RowPlan $r)
-            (Selection $v $t $s $r $k $by))
+            (Next $i $j) (Next $j $n) (Selection $v $t $s $r $k $by))
          (, (Span $v $t $i $j) (Closed $v $t $n $r $s $k $by)))
 
 ; Four doublings give each side of a cut at most 16 submissions.

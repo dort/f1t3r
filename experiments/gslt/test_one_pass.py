@@ -215,6 +215,23 @@ class OnePassJournalTests(TestCase):
         self.assertEqual(compare_actions(Path(os.environ["MORK_BIN"]), "row_cost.mm2", inputs), dict(withheld=4))
 
     @skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN for the MM2 interval boundary")
+    def test_a_single_posting_cannot_fill_two_positions_even_with_all_receipts(self):
+        inputs = []
+        for _, rows in self.runs.values():
+            for ticket in recoveries(rows):
+                facts, _ = next(cases([ticket]))
+                # For each adjacent pair keep just one posting, claiming
+                # it covers both. Preserve even the omitted one's reply.
+                postings = [f for f in facts if f[0] == "Posted"]
+                for left, right in pairwise(postings):
+                    rest = [f for f in facts if f not in (left, right)]
+                    for retained in (left, right):
+                        forged = (*retained[:2], left[2], right[3], *retained[4:])
+                        inputs.append(([*rest, forged], None))
+        counts = compare_actions(Path(os.environ["MORK_BIN"]), "row_cost.mm2", inputs)
+        self.assertEqual(counts, dict(withheld=146))
+
+    @skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN for the MM2 interval boundary")
     def test_a_gap_on_either_side_of_the_only_possible_join_blocks_32_submissions(self):
         _, rows = self.runs["FirstGap"]
         full = next(p for p in plans(rows) if p[-1][0] == 45)
