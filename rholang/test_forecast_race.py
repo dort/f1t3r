@@ -17,7 +17,7 @@ from .test_trial_collection import TrialFixture
 class ForecastFixture(TrialFixture):
     def __init__(self, scenario, reverse=False):
         super().__init__(reverse=reverse)
-        self.one_pass = scenario in activation_race.ONE_PASS_SCENARIOS
+        self.one_pass = scenario in activation_race.ONE_PASS_SCENARIOS or scenario in activation_race.RESUME_SCENARIOS
         self.bounds = scenario in activation_race.BOUNDS_SCENARIOS or self.one_pass
         self.strategy = activation_race.PLAN_SCENARIOS[scenario]
         self.state = [], []

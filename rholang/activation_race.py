@@ -20,7 +20,8 @@ USE_SCENARIOS = ("AtUse", "Recheck", "LastOpen")
 FORECAST_SCENARIOS = {"Forecast" + strategy: strategy for strategy in STRATEGIES}
 BOUNDS_SCENARIOS = {"Bounds" + strategy: strategy for strategy in STRATEGIES}
 ONE_PASS_SCENARIOS = {"OnePass" + strategy: strategy for strategy in STRATEGIES}
-PLAN_SCENARIOS = {**FORECAST_SCENARIOS, **BOUNDS_SCENARIOS, **ONE_PASS_SCENARIOS}
+RESUME_SCENARIOS = {"Resume" + strategy: strategy for strategy in STRATEGIES}
+PLAN_SCENARIOS = {**FORECAST_SCENARIOS, **BOUNDS_SCENARIOS, **ONE_PASS_SCENARIOS, **RESUME_SCENARIOS}
 ROW_SCENARIOS = (*ROW_LAYOUTS, "SlotAdmission", *PLAN_SCENARIOS)
 SCENARIOS = ("Keep", "Activate", "Race", "PendingCall", *TRIAL_SCENARIOS, *DRAFT_SCENARIOS,
              *USE_SCENARIOS, *ROW_SCENARIOS)
@@ -148,7 +149,8 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
     if scenario in ROW_SCENARIOS:
         from . import row_cells, row_race
         split_c = scenario == "SlotAdmission"
-        one_pass = scenario in ONE_PASS_SCENARIOS
+        resume = scenario in RESUME_SCENARIOS
+        one_pass = scenario in ONE_PASS_SCENARIOS or resume
         bounds = scenario in BOUNDS_SCENARIOS or one_pass
         strategy = PLAN_SCENARIOS.get(scenario)
         layout = scenario if scenario in ROW_LAYOUTS else "RowCells"
@@ -283,7 +285,7 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
         check_receipt(installed, dict(run=run, kind="Installed", version=1, uri=uri))
         if strategy is not None:
             from . import forecast_race
-            result = forecast_race.exercise(run, batch, strategy, bounds=bounds)
+            result = forecast_race.exercise(run, batch, strategy, bounds=bounds, resume=resume)
             return dict(run=run, scenario=scenario, observations=len(seen), **result)
         lessons = row_race.exercise(run, batch, split_c=split_c)
         return dict(run=run, scenario=scenario, observations=len(seen), lessons=lessons)

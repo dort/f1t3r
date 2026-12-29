@@ -4,7 +4,7 @@ from .probe import require
 from .protocol import check_receipt
 
 
-def exercise(run, batch, strategy, *, bounds=False):
+def exercise(run, batch, strategy, *, bounds=False, resume=False):
     reader, model = ("RowBounds", row_bounds) if bounds else ("RowForecast", row_forecast)
     state = [], []
     journal, replies = {}, {}
@@ -58,9 +58,22 @@ def exercise(run, batch, strategy, *, bounds=False):
     lessons = []
     for program, chosen, successor in ((active, "c", now), (active + now, "d", correct), (correct, None, None)):
         ticket = begin(program, check_roles=not lessons)
-        before = forecast(ticket)
-        current = plan(ticket, program)
         groups = []
+        if chosen == "d":
+            # Stop with a failure at d and c still open. Discard this
+            # worker's advice. The coordinator retains every verdict.
+            issue("runner", ["CheckRow", ticket, "d"], "Checked")
+            require(plan(ticket, program)["commands"] == [["CheckRow", ticket, "c"]], "lost gap")
+            if resume:
+                groups.append("d")
+            else:
+                retire(ticket)
+                ticket = begin(program)
+
+        # Only a new draft with just ab gets a forecast. On resumption
+        # give a fresh worker one new RowPlan on the original ticket.
+        before = None if groups else forecast(ticket)
+        current = plan(ticket, program)
         while current["step"][0] == "Suggest":
             commands = current["commands"]
             require(commands and len(groups) < 6, "missing verdict or repeated group")
@@ -74,15 +87,6 @@ def exercise(run, batch, strategy, *, bounds=False):
         lesson = row_race.checked_lesson(state[0], final["step"], seal, chosen, successor)
         lessons.append(dict(lesson, forecast=before, groups=groups))
         retire(ticket, seal)
-
-        if chosen == "c":
-            # Independent control. The owner retires a refuted draft before
-            # c is checked. Its d result is real but supplies no lesson.
-            stopped = begin(active + now)
-            issue("runner", ["CheckRow", stopped, "d"], "Checked")
-            gap = plan(stopped, active + now)
-            require(gap["commands"] == [["CheckRow", stopped, "c"]], "lost gap")
-            retire(stopped)
 
     # The next open ticket must see d and coverage. Do no checks beyond ab.
     ticket = begin(active)
