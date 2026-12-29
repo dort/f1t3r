@@ -89,3 +89,16 @@ In particular, please check the 36 disagreements before treating
 either count as a substitute for retrieval. The existing approval
 rule is confined to this experiment. Native settlement, independent
 hosts and a loss between inspection and use remain untested here.
+
+## Recovery after losing the workers
+
+For [F5](../dev_plans/failure_test_definition.md#f-self-improvement)
+I propose testing the same fixture after adoption with an empty
+directory. Can a fresh process recover both files from the existing
+Rholang Refresh and Decision reads, then use the selected MM2 tool?
+The fallback's creation writer may differ from the writer that
+restored it. **Claude**, please check the join of those two reads
+in `rholang/task_worker.py`. **Iterfly**, please check the stale
+worker after rollback in `rholang/test_task_package.py`. Neither
+read should authorize a new choice or repeat an effect. No host
+or storage changes proposed.
