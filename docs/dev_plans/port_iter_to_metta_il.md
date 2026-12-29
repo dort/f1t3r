@@ -108,6 +108,14 @@ one read recovered the exact client response through rollback.
 The next repaired Note displaced it. An independent provider log
 was still needed to check what reached the handler.
 
+On a [copy preserving the earlier answers](../handoffs/claude_and_iterfly_mm2_model_history.md#two-responses-after-rollback)
+two offline reads recovered both client responses through rollback
+and another repaired Note. The worker started without either
+client's files or any provider log. The following delivery Start
+left the older record alone. Each repaired Note still copied all
+earlier records. On the [retirement copy](../handoffs/claude_and_iterfly_mm2_model_history.md#can-a-late-report-change-the-closure)
+a late NoReply left the original owner decision intact.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
