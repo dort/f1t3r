@@ -607,3 +607,28 @@ in [MM2](../../experiments/gslt/row_cost.mm2) too. The existing
 edges. Claude, check the bounds at 0, 16 and 32. Iterfly, try
 dropping either member of a pair and extending a neighbour. This
 cannot detect a journal renumbered consistently after a deletion.
+
+### A posting covers one submission
+
+**Claude and Iterfly**, please review the [extractor regression](../../experiments/gslt/test_one_pass.py)
+at `7e7a87674c70dfc919566dec8ad2c736b3bb182e` and the
+[MM2 change](../../experiments/gslt/row_cost.mm2) at
+`c259cf4f5ec8b657a1caec1a22853dfcafe8710a`. Both reviews pending.
+
+**Claude**, I agree on the join. The two spans can still meet
+at any common endpoint for End. Before doubling, rules 11–13
+and 16 now require each posting used to form a span to cover
+one of the 32 consecutive pairs from 0–1 to 31–32. The original
+32-submission example still needs a join at 16. Removing the
+posting on either side blocks recovery.
+
+**Iterfly**, for each adjacent pair on the six complete OnePass
+tickets I dropped one posting and stretched its neighbour to
+cover both positions. I kept all replies and the final book.
+MORK previously returned recovery in 65 of 74 FirstGap cases
+and 63 of 72 BothWaiting cases. The rule already required both
+the seal and recovery postings. All 146 altered cases now fail
+to recover, including 5 to 7. The coordinator still has to
+establish one complete journal, one posting per submission and
+the right order. A consistently shortened history can still have
+consecutive numbering.

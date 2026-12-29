@@ -531,8 +531,11 @@ orders. The [comparison](../experiments/gslt/check_row_strategy.py)
 checks the complete receipts before comparing advice with MM2.
 Expect 11,230 single checks, 112 pairs and 7,090 seal suggestions.
 The [three final plans](../docs/handoffs/claude_review_of_mm2_row_checks_response.md#one-pass-through-the-eight-slots)
-need 30 private contract calls in place of 59. The new installation
-is larger. Native charges remain unknown.
+need 30 private contract calls in place of 59. In the
+[reported shard runs](../docs/handoffs/claude_shard_runs_of_one_pass_review_by_codex.md)
+those three reads cost 136,276 and 135,505 phlo less respectively.
+Installation became the most expensive command. The older Bounds
+installations also used a different retirement guard.
 
 The [journal audit](../experiments/gslt/test_one_pass.py) gives
 MM2 the submissions and verified replies from each Begin through
@@ -556,18 +559,21 @@ These schedules end recovery at that read. An earlier plan can
 match its own journal even if the ticket never reaches a seal.
 
 Run the [whole-ticket comparison](../experiments/gslt/check_one_pass.py)
-with synthetic receipts in both queue orders. The second command
-also reads the historical Bounds charges.
+with synthetic receipts in both queue orders and the reported
+charges for each family.
 
 ```sh
-python3 -B -m experiments.gslt.check_one_pass OnePass --mork "$MORK_BIN"
+python3 -B -m experiments.gslt.check_one_pass OnePass --mork "$MORK_BIN" --report docs/handoffs/claude_shard_runs_of_one_pass.md
 python3 -B -m experiments.gslt.check_one_pass Bounds --mork "$MORK_BIN" --report docs/handoffs/claude_shard_runs_of_bounds.md
 ```
 
 Expect three recoveries and 226 withheld controls per strategy
 on each copy. Two adjacent spans of at most 16 submissions each
-cover the whole interval. A price calculation starting at a chosen
-plan still requires the two spans to meet at that plan.
+cover the whole interval. Each posting must cover exactly one
+position before spans can join. [Replacing two postings with one](../docs/handoffs/claude_review_of_mm2_row_checks_response.md#a-posting-covers-one-submission)
+prevented recovery in all 146 controls. Replay still establishes
+journal completeness. A price calculation starting at a chosen plan
+requires the two spans to meet at that plan.
 
 With a report, each line gives the batch, occupied rows, plan
 charge, total paid since Begin including that plan, and charges
@@ -605,8 +611,8 @@ ends with the read recovering d. On Resume it takes five submissions
 including the fresh read. On OnePass it includes retiring the old
 ticket and starting another, for 12 or 11 submissions. The price
 column for an individual ticket still stops at retirement. Byte
-counts use compact JSON for synthetic receipts. Native prices need
-separate reports for the two families.
+counts use compact JSON for synthetic receipts. The OnePass report
+prices the restart. The Resume path has no native measurement.
 
 ### Changing the lesson on a copy
 

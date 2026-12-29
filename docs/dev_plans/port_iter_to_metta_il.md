@@ -146,7 +146,11 @@ In the [one-pass experiment](../../rholang/MM2.md#reading-the-whole-book-in-one-
 the reader finds the first gap or failure while collecting every
 result. Offline, the three reads required 30 private contract
 calls instead of 59. The book, advice and separate seal stayed
-the same. The effect on phlo is unknown.
+the same. In [one shard run per strategy](../handoffs/claude_shard_runs_of_one_pass_review_by_codex.md),
+all 30 plans cost less than their earlier Bounds counterparts.
+The totals for plan reads fell 16.0% and 16.5%. Installation
+became the peak. Whole runs cost 4.4% and 4.1% less, including
+a separate change to retirement checks.
 
 In the [OnePass journal audit](../handoffs/claude_review_of_mm2_row_checks_response.md#accounting-for-the-rows-in-each-plan),
 MM2 matched all 30 simulated plans to the checks on their own
