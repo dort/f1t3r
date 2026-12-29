@@ -1,0 +1,70 @@
+  // On this copy only, Pause opens publication of a checked repair.
+  // The first tool has no predecessor. Keep and Hear need no copies.
+  contract govern(@actor, @signal, @identity, @facts, @store, @job, out) = {
+    match job {
+      ["Publication", base, comparison, reports] => {
+        if (reports.contains(actor)) {
+          // A worker can speak only for itself. Keep the writer even
+          // on withdrawal, so an old Ready cannot restore a lost copy.
+          match reports.get(actor) {
+            [last, writer] => {
+              new scope in {
+                scope!([base, comparison.nth(1), comparison.nth(2), writer]) |
+                for (@refs <- scope) {
+                  if (base == store.nth(1) and
+                      ((last != "Ready" and signal == (["Ready"] ++ refs ++ [comparison.nth(4), store.nth(2)])) or
+                       (last == "Ready" and signal == (["Missing"] ++ refs)))) {
+                    out!("Reported", facts, store,
+                         ["Publication", base, comparison, reports.set(actor, [signal.nth(0), identity])],
+                         ["Quiet"], [actor, signal.nth(0), identity, refs])
+                  } else { decline!(facts, store, job, *out) }
+                }
+              }
+            }
+            _ => decline!(facts, store, job, *out)
+          }
+        } else {
+          match [actor, signal] {
+            ["owner", ["Decide", _, _, mode]] => {
+              new ready in {
+                match [reports.get("one").nth(0), reports.get("two").nth(0), reports.get("three").nth(0)] {
+                  ["Ready", "Ready", _] => ready!(true)
+                  ["Ready", _, "Ready"] => ready!(true)
+                  [_, "Ready", "Ready"] => ready!(true)
+                  _ => ready!(false)
+                } |
+                for (@enough <- ready) {
+                  if (base == store.nth(1) and (mode == "Keep" or enough)) {
+                    // The original guard still checks the ticket, test,
+                    // mode and turn. A refusal must retain all reports.
+                    new decision in {
+                      lessonStep!(actor, signal, identity, facts, store, comparison, *decision) |
+                      for (@kind, @after, @chosen, @waiting, @effect, @details <- decision) {
+                        if (kind == "Adopted" or kind == "Kept") {
+                          out!(kind, after, chosen, waiting, effect, details)
+                        } else { decline!(facts, store, job, *out) }
+                      }
+                    }
+                  } else { decline!(facts, store, job, *out) }
+                }
+              }
+            }
+            _ => lessonStep!(actor, signal, identity, facts, store, job, *out)
+          }
+        }
+      }
+      ["Compared", _, _, _, _, _] => {
+        new result in {
+          lessonStep!(actor, signal, identity, facts, store, job, *result) |
+          for (@kind, @after, @chosen, @waiting, @effect, @details <- result) {
+            if (kind == "Pause" and store.nth(2) != []) {
+              out!(kind, after, chosen, ["Publication", store.nth(1), waiting,
+                   {"one": ["Unknown", []], "two": ["Unknown", []], "three": ["Unknown", []]}],
+                   effect, details)
+            } else { out!(kind, after, chosen, waiting, effect, details) }
+          }
+        }
+      }
+      _ => lessonStep!(actor, signal, identity, facts, store, job, *out)
+    }
+  } |

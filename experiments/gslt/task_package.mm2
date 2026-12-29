@@ -1,0 +1,16 @@
+; One comparison per verified view. A withdrawn Ready may still be
+; in the journal. It counts only if its writer is still current.
+(exec 11 (, (Paused $v $base $ticket $check $draft $rollback)
+            (Latest $v $worker $id)
+            (Ready $v $worker $id $base $ticket $check $draft $rollback))
+         (, (Reported $v $worker $draft $rollback)))
+; Compare two questions over the same reports. A fresh file check
+; requires both exact parts at the SAME worker.
+(exec 12 (, (Require $v Reports) (Reported $v $worker $d $r))
+         (, (Complete $v $worker)))
+(exec 13 (, (Require $v Files) (Reported $v $worker $d $r)
+            (Candidate $v $worker $d) (Rollback $v $worker $r))
+         (, (Complete $v $worker)))
+(exec 14 (, (Complete $v one) (Complete $v two)) (, (Action $v Pair)))
+(exec 15 (, (Complete $v one) (Complete $v three)) (, (Action $v Pair)))
+(exec 16 (, (Complete $v two) (Complete $v three)) (, (Action $v Pair)))
