@@ -1,0 +1,63 @@
+  // Only a claimed peer with the checked first refusal can start an
+  // upload. A tagged key cannot collide with a Step or Start deploy ID.
+  contract beginBody(@actor, @signal, @identity, @facts, @store, @job, @decisions, @height, out) = {
+    for (@index <<- archive) {
+      new found in {
+        confirmModel!("runner", facts, store, job, decisions, index, height, *found) |
+        for (@snapshot <- found) {
+          match snapshot {
+            ["SharedContext", [[_, _, [client, winner, at], recipe], _,
+              ["AwaitAnswer", n, ["Context", _, ["Question", input, ask], _]]], _, _, _] => {
+              if (actor == client and not (height < at) and not (index.nth(2).contains(["Prefix", winner])) and
+                  (VALID_PREFIX)) {
+                putResolution!(["Prefix", winner], [identity, height, actor, signal],
+                               "Captured", facts, store, job, [identity, height, actor, signal], *out)
+              } else { decline!(facts, store, job, *out) }
+            }
+            _ => decline!(facts, store, job, *out)
+          }
+        }
+      }
+    }
+  } |
+
+  // Entry owns cell while assembling. A wrong suffix still has to pass
+  // the original whole-body comparison before a Note or a late write.
+  contract assemble(@actor, @wire, @height, out) = {
+    match wire {
+      ["EndBody", _, _, _, _, String, _, String] => {
+        for (@index <<- archive) {
+          if (index.nth(2).contains(["Prefix", wire.nth(5)])) {
+            match index.nth(2).get(["Prefix", wire.nth(5)]) {
+              [writer, at, client, ["BeginBody", n, input, ask, version, start, prefix]] => {
+                if (actor == client and not (height < at) and
+                    wire == ["EndBody", n, input, ask, version, start, writer, wire.nth(7)]) {
+                  out!(["AnswerModel", n, input, ask, version, start,
+                        ["Wants", "open_tasks"], prefix ++ [wire.nth(7)]])
+                } else { out!([]) }
+              }
+              _ => out!([])
+            }
+          } else { out!([]) }
+        }
+      }
+      // A committed prefix rules out a different whole return or a
+      // subsequent credit refusal. NoReply can still expose a gap.
+      ["AnswerModel", _, _, _, _, String, _, _] => {
+        for (@index <<- archive) {
+          if (index.nth(2).contains(["Prefix", wire.nth(5)])) { out!([]) }
+          else { out!(wire) }
+        }
+      }
+      ["ReportModel", _, _, _, _, String, outcome] => {
+        for (@index <<- archive) {
+          if (index.nth(2).contains(["Prefix", wire.nth(5)])) {
+            if (outcome == ["NoReply"] and not (height < index.nth(2).get(["Prefix", wire.nth(5)]).nth(1))) {
+              out!(wire)
+            } else { out!([]) }
+          } else { out!(wire) }
+        }
+      }
+      _ => out!(wire)
+    }
+  } |

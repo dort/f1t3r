@@ -1,0 +1,15 @@
+; One view per verified read set. The byte atoms denote exact halves
+; of the independent handler row, split at the embedded Start plus 96.
+(exec 11 (, (Claim $v $client $event $ask $start $repair $recipe $number $request)
+            (Logged $v $client $ask $start $request 200 $prefix $tail)
+            (BeginBody $v $client $event $ask $start $repair $recipe $number $prefix $first)
+            (EndBody $v $client $event $ask $start $repair $recipe $number $first $tail $last))
+         (, (Joined $v $event $ask $start $repair $number $prefix $tail $last)))
+(exec 12 (, (Joined $v $event $ask $start $repair $number $prefix $tail $last)
+            (Note $v $event $ask $start $repair $number $last $prefix $tail A C))
+         (, (Action $v Applied $last)))
+(exec 13 (, (Joined $v $event $ask $start $repair $number $prefix $tail $last)
+            (NoReply $v $ask $start $report)
+            (Superseded $v owner $event $ask $start $repair $number $report $decision)
+            (Late $v $ask $start $decision $last $prefix $tail))
+         (, (Action $v LateAnswer $last)))
