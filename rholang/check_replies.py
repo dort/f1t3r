@@ -24,7 +24,8 @@ SHAPES = {
 }
 SIX = {"govern", "decline", "hear", "finishCheck", "taskStep", "sendStep", "confirmStep",
        "bufferStep", "lessonStep", "packageStep", "modelStep", "outageStep", "linkStep",
-       "startDelivery", "replayDelivery", "resolveStep", "retireStep", "reportModel"}
+       "startDelivery", "replayDelivery", "resolveStep", "retireStep", "reportModel",
+       "refusalStep", "reserveModel"}
 STORES = {"cell": 4, "archive": 1, "links": 1, "priorNotes": 1}
 SYSTEM = {"data": 3, "blockData": 3}
 # These are the complete producers of stores in the task kernel. The last
@@ -45,6 +46,14 @@ INDEX_WRITES = {
     ("writeNote", "[pair,index.nth(1).set(pair.nth(0),[pair.nth(1),[]])]"),
     ("startDelivery", "index"),
     ("startDelivery", '[index.nth(0),index.nth(1).set(step,[index.nth(0).nth(1),["helper",identity,height]])]'),
+}
+# Only the allowance copy addresses immutable records by position.
+POSITION_WRITES = {
+    ("reserveModel", "index"),
+    ("reserveModel", "[index.nth(0),index.nth(1),index.nth(2),[input,spent+1,LIMIT,[ask,details.nth(0)],summary]]"),
+    ("writeNote", "[pair.nth(0),key,index.nth(2),budget]"),
+    ("startDelivery", "index"),
+    ("startDelivery", '[index.nth(0),index.nth(1),index.nth(2).set(step,["helper",identity,height]),index.nth(3)]'),
 }
 TOKEN = re.compile(r'"(?:\\.|[^"\\\n])*"|//[^\n]*|@\[\*notes, pair\]|<<-|<-|=>|!=|\w+|\S')
 CLOSE = {"(": ")", "[": "]", "{": "}"}
@@ -100,9 +109,15 @@ class Processes:
         if channel == "cell" and len(args) == STORES["cell"]:
             require(args[1] == "chosen", "unexpected successor store")
         elif channel == "archive" and "writeNote" in self.signatures:
-            require((self.name, args[0]) in INDEX_WRITES, "unexpected Note index write")
+            value, writes = args[0], INDEX_WRITES
+            if "reserveModel" in self.signatures:
+                writes = POSITION_WRITES
+                value = re.sub(r"spent\+1,[1-9][0-9]*,", "spent+1,LIMIT,", value)
+            require((self.name, value) in writes, "unexpected Note index write")
         elif channel == "peekNote":
-            require(self.name == "lookupNote" and args[:2] == ["pair", "delivery"], "unindexed Note peek")
+            params = (["[position]", "key", "index.nth(2)"] if "reserveModel" in self.signatures
+                      else ["pair", "delivery"])
+            require(self.name == "lookupNote" and args[:-1] == params, "unindexed Note peek")
         elif channel in self.signatures:
             for param, value in zip(self.signatures[channel], args):
                 if param == "@store":
@@ -179,7 +194,8 @@ class Processes:
                 if channel == "cell":
                     require(args[1] == INITIAL_STORE, "unexpected initial store")
                 if channel == "archive" and "writeNote" in bodies:
-                    require(args == ["[[],{}]"], "unexpected initial Note index")
+                    initial = "[0,[],{},[]]" if "reserveModel" in bodies else "[[],{}]"
+                    require(args == [initial], "unexpected initial Note index")
         for name, start in bodies.items():
             self.pos, self.name = start, name
             try:

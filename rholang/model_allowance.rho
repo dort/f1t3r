@@ -1,0 +1,123 @@
+  // Archive = [number of outcomes, last pair, delivery claims, allowance].
+  // Only entry can reach this branch, after the ordinary Start checks and
+  // while holding cell. A new input gets its own fixture allocation.
+  contract reserveModel(@input, @ask, @facts, @store, @job, @waiting, @details, out) = {
+    for (@index <- archive) {
+      new choose in {
+        match index.nth(3) {
+          [event, used, _, _, prior] => {
+            if (event == input) { choose!(used, prior) }
+            else { choose!(0, []) }
+          }
+          _ => choose!(0, [])
+        } |
+        for (@spent, @summary <- choose) {
+          if (spent < LIMIT) {
+            archive!([index.nth(0), index.nth(1), index.nth(2),
+                      [input, spent + 1, LIMIT, [ask, details.nth(0)], summary]]) |
+            out!("ModelStarted", facts, store, waiting, ["Quiet"], details)
+          } else { archive!(index) | decline!(facts, store, job, *out) }
+        }
+      }
+    }
+  } |
+
+  // The first and last refusal identify the interval. Keep every original
+  // exchange in its own immutable slot. NoReply never extends the interval.
+  contract summarize(@budget, @key, @record, @body, out) = {
+    match [budget, record, body] {
+      [[event, used, cap, grant, prior], ["ModelReport", _, writer, at], REFUSAL] => {
+        new endpoint in {
+          endpoint!([key, writer, at]) |
+          for (@last <- endpoint) {
+            match prior {
+              [count, first, _] => out!([event, used, cap, grant, [count + 1, first, last]])
+              _ => out!([event, used, cap, grant, [1, last, last]])
+            }
+          }
+        }
+      }
+      _ => out!(budget)
+    }
+  } |
+
+  contract writeNote(@key, @record, @body, @decisions, out) = {
+    for (@index <- archive) {
+      new slot, counted in {
+        slot!([index.nth(0) + 1]) |
+        summarize!(index.nth(3), key, record, body, *counted) |
+        for (@pair <- slot; @budget <- counted) {
+          @[*notes, pair]!([key, index.nth(1), record, body]) |
+          archive!([pair.nth(0), key, index.nth(2), budget]) |
+          out!(decisions)
+        }
+      }
+    }
+  } |
+
+  // Look up only positions allocated by writeNote. Compare the supplied
+  // pair with the private entry before returning anything. [] means head.
+  contract lookupNote(@index, @target, out) = {
+    new selected in {
+      match target {
+        [] => selected!(index.nth(0), index.nth(1))
+        [Int, String, String] => selected!(target.nth(0), [target.nth(1), target.nth(2)])
+        _ => selected!(0, [])
+      } |
+      for (@position, @key <- selected) {
+        if (position > 0 and not (position > index.nth(0))) {
+          peekNote!([position], key, index.nth(2), *out)
+        } else { out!([]) }
+      }
+    }
+  } |
+
+  contract peekNote(@pair, @key, @deliveries, out) = {
+    for (@entry <<- @[*notes, pair]) {
+      match entry {
+        [actualKey, previous, record, body] => {
+          if (key == actualKey) {
+            new result in {
+              if (deliveries.contains(key.nth(0))) { result!(deliveries.get(key.nth(0))) }
+              else { result!([]) } |
+              for (@delivery <- result) { out!([previous, [key.nth(0), record, delivery, body]]) }
+            }
+          } else { out!([]) }
+        }
+        _ => out!([])
+      }
+    }
+  } |
+
+  // A joined peek binds the pending report to the head and its allowance.
+  contract readAttempt(@facts, @store, @job, @decisions, @index, out) = {
+    match job {
+      ["Reported", _, _, _, _, _, _] => {
+        new found in {
+          lookupNote!(index, [], *found) |
+          for (@entry <- found) { out!([job, entry, index.nth(0), index.nth(3)]) }
+        }
+      }
+      _ => queryAttempt!(facts, store, job, decisions, *out)
+    }
+  } |
+
+  // Keep the input visible at rest if the next Ask cannot be funded.
+  // Start independently checks the count and spends the unit.
+  contract govern(@actor, @signal, @identity, @facts, @store, @job, @height, out) = {
+    match job {
+      ["Reported", input, ask, start, _, _, _] => {
+        for (@index <<- archive) {
+          match index.nth(3) {
+            [event, used, cap, grant, _] => {
+              if (input == event and grant == [ask, start] and used < cap) {
+                refusalStep!(actor, signal, identity, facts, store, job, height, *out)
+              } else { decline!(facts, store, job, *out) }
+            }
+            _ => decline!(facts, store, job, *out)
+          }
+        }
+      }
+      _ => refusalStep!(actor, signal, identity, facts, store, job, height, *out)
+    }
+  } |
