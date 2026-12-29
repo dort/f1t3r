@@ -1,0 +1,25 @@
+                      // Recover the publication and the later choice together.
+                      // The next Ask supplies its own rows, even on this revision.
+                      match [facts, store, job] {
+                        [["State", ["Turn", ["Rest"]], ["At", counter], _, ["Ready"]],
+                         [revision, writer, [ticket, check, owner, mode, draft],
+                          [created, tested, origin, "Extend", _], _], []] => {
+                          if (owner == writer and (mode == "Augment" or mode == "Replace") and
+                              decisions.contains(ticket) and decisions.contains(created)) {
+                            match decisions.get(ticket) {
+                              [command, adoption, "Adopted", [previous, base], active] => {
+                                if (command == ["Decide", ticket, check, mode] and adoption == writer and
+                                    active == [revision, writer] and revision == (previous + 1) and
+                                    ((previous == 1 and base == origin) or (previous > 1 and base != origin)) and
+                                    decisions.get(created) == [["Decide", created, tested, "Extend"], origin,
+                                                               "Adopted", [0, "genesis"], [1, origin]]) {
+                                  result!([counter, revision, writer, mode, [base, ticket, check],
+                                           draft, store.nth(3)])
+                                } else { result!(["Incomplete"]) }
+                              }
+                              _ => result!(["Incomplete"])
+                            }
+                          } else { result!(["Incomplete"]) }
+                        }
+                        _ => result!([])
+                      }
