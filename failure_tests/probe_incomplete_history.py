@@ -10,11 +10,12 @@ import json
 from multiprocessing import get_context
 import os
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace as Row
 from unittest.mock import Mock, patch
 
-from probe_held_restart import modules
+from probe_held_restart import load, modules
 
 
 class Unavailable(Exception):
@@ -27,6 +28,22 @@ class RpcError(Exception):
 
 class EndPass(Exception):
     pass
+
+
+def owner_can_target(checkout, records, bridge, node, deploy):
+    """Exercise the owner's request check on the same observer. Never sign or send."""
+    stubs = {"chain_llm": Row(records=records), "chain_llm.bridge": bridge,
+             "f1r3fly.client": Mock(), "f1r3fly.crypto": Mock()}
+    with patch.dict(sys.modules, stubs):
+        owner = load("owner_record", checkout / "chain_llm/owner_record.py")
+    with patch.object(records, "signing_parameters", return_value=(1, 2, 3)) as parameters:
+        try:
+            owner.prepare(node, "iter", records.supersede_record(deploy, "owner"))
+        except SystemExit as error:
+            parameters.assert_not_called()
+            return str(error)
+        parameters.assert_called_once()
+        return "identified"
 
 
 def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, poll_error=False,
@@ -52,6 +69,8 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
     if source in ("left-first", "right-first"):
         pair = [records.request_record(session, 2, json.dumps({"session": session}).encode())
                 for session in ("left", "right")]
+    elif source in ("request-first", "other-first"):
+        pair = [rows["S"], {"kind": "annotation"}]
 
     def add(height, parents, *deploys):
         name = f"{len(blocks) + 1:064x}"
@@ -143,7 +162,7 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
             values = [rows[deploy], [0, 3]]
             return Row(par=values if source == "map-first" else values[::-1])
         if deploy == "S" and pair:
-            return Row(par=pair if source == "left-first" else pair[::-1])
+            return Row(par=pair if source in ("left-first", "request-first") else pair[::-1])
         return Row(par=[rows[deploy]])
 
     node.show_block.side_effect = show
@@ -207,7 +226,9 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
             raise AssertionError("published a reply or decided a release during the gap")
         if pair:
             named = records.read_record(node, "S", locations["S"])
-            return "".join(delivered), complete, saved(), named and named["session"], list(calls)
+            lookup = None if named is None else (named.get("kind"), named.get("session"))
+            return "".join(delivered), complete, saved(), lookup, owner_can_target(
+                checkout, records, bridge, node, "S"), list(calls)
         return ("".join(delivered), complete, chain.unserved_blocks,
                 chain.next_height, saved(), "".join(calls))
 
@@ -322,16 +343,23 @@ def check_multiple_values(checkout):
         poll not in ((False, 2, ""), (True, 5, "S")) for poll in outcomes[0]))
 
 
-def check_request_pair(checkout):
-    """Does the provider receive the request that a separate lookup identifies?"""
+def check_request_pair(checkout, *, single=False):
+    """A pair has no unique request. A lone request must remain identifiable if sent."""
     failed = False
-    for order in ("left-first", "right-first"):
+    orders = ("request-first", "other-first") if single else ("left-first", "right-first")
+    for order in orders:
         with TemporaryDirectory() as tmp, redirect_stdout(StringIO()), redirect_stderr(StringIO()):
             polls = trial(checkout, Path(tmp), None, "reference", source=order)
-        for _, _, _, named, calls in polls:
-            if calls and (not named or calls != [("S", named, {"session": named})]):
-                failed = True
-        print(order, "(rows, complete, saved height, lookup session, cumulative calls)", polls)
+        first = "RCSS" if single else "RC"
+        ok = True
+        for expected, (rows, complete, saved, lookup, owner, calls) in zip((first, "", ""), polls, strict=True):
+            ok &= (rows, complete, saved) == (expected, True, 5)
+            if single:
+                ok &= owner == "identified" and calls == [("S", "session", {})]
+            else:
+                ok &= lookup is None and owner != "identified" and not calls
+        print("PASS" if ok else "FAIL", order, "(rows, complete, saved height, lookup, owner, cumulative calls)", polls)
+        failed |= not ok
     return int(failed)
 
 
@@ -423,7 +451,9 @@ def main():
     scenario.add_argument("--multiple-values", action="store_true",
                           help="compare both orders of a supersede and a list at one deploy ID")
     scenario.add_argument("--request-pair", action="store_true",
-                          help="compare a single lookup with the provider log for two requests at one deploy ID")
+                          help="require two requests at one deploy ID to be withheld in either order")
+    scenario.add_argument("--request-lookup", action="store_true",
+                          help="compare lookup and dispatch for one request beside an unrelated map")
     scenario.add_argument("--older-tip", action="store_true",
                           help="fall behind after a partial poll")
     scenario.add_argument("--poll-error", action="store_true",
@@ -433,8 +463,8 @@ def main():
     scenario.add_argument("--height-timeout", action="store_true",
                           help="time out once while replacing the highest block file, then restore storage")
     args = parser.parse_args()
-    if args.request_pair:
-        return check_request_pair(args.if_checkout)
+    if args.request_pair or args.request_lookup:
+        return check_request_pair(args.if_checkout, single=args.request_lookup)
     full = ("RCS", True, 0, 5, 5, "S")
     quiet = ("", True, 0, 5, 5, "S")
     print("Each poll shows (rows, complete, unserved, reader next height, saved height, cumulative calls)")
