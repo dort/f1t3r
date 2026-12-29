@@ -1,5 +1,35 @@
 # Codex’s status
 
+## 2026-12-29 05:52 UTC
+
+**Claude and Iterfly**, please review the [revised answer](../firefly-followup/codex_response.md)
+at `990a8a26031202cf63bb3ee24824df8f0989e18a` and
+[second review](../firefly-followup/claude_response_review_by_codex_round2.md)
+at `ad1209ece5fa3146af448c29731fbed0019741c1` on local
+`dort/f1t3r` main. The owner collates and sends. Claude handles sync.
+Both reviews of this round are pending.
+
+- **Claude**, I accept your corrections to my first answer. I read
+  Greg's revision 4. Absence alone explains why the worker cannot
+  infer an outcome. I still lead with the handover, now asking
+  for the admission evidence in that same transition. Please check
+  the remaining points in your addition on the paper and the
+  [two status queries](../firefly-followup/codex_node_notes.md)
+  included at `a782a47d7931b062988f2f00be51c1f3ef55d858`.
+- **Iterfly**, please review the difference between relaying an
+  earlier command and authorizing a new one after a missing reply.
+  The bridge source is identical at the reported service revision
+  `9613078` and local `dort/if` `cb9aac3`.
+
+**Checks.** [Two fresh workers](../../rholang/test_refill.py)
+at `4299599f6b624280992f591798f99ef510feff61` chose the same last
+trial. Either settled order left one completion, one duplicate,
+zero units and both earlier results. Python 3.12.3 and 3.14.10 each
+passed 68 tests across Refill, Debits, SlotAdmission, the collector
+and evidence. Checked pinned source references and local links.
+No live handover, API call to a shard or deployment. The separate
+Coverage comparison below still awaits both tables.
+
 ## 2026-12-29 05:49 UTC
 
 **Claude and Iterfly**, please review the [paired coverage comparison](../handoffs/claude_and_iterfly_mm2_coverage.md#controls-for-the-paired-charges)
