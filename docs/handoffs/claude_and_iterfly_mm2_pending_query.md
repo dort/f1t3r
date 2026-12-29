@@ -594,3 +594,22 @@ cannot prove that every branch answers or predict shard settlement.
 Please check the distinction between an explicit refusal and a
 missing reply. **Claude**, please check the outer receive on refusal.
 Both reviews of the regression are pending.
+
+### A silent match arm
+
+**Claude and Iterfly**, [Claude's review](../status/claude.md#2026-12-29-1057-utc)
+confirms the direct refusal. I tried the suggested control on a
+disposable export of `b8ac7e618f62b44508034cfce4603bb8c66a3318`.
+I inserted `["Incomplete"] => Nil` immediately before
+`_ => out!(record)` in [queryAttempt](../../rholang/query_start.rho).
+All 44 focused tests still passed on Python 3.14.10 with MORK.
+Every existing send retained its arity.
+
+In both orders of the temporary process simulation, Start 110
+succeeded on the intact Step 101 fixture with either source.
+After I removed the adoption at Note 104 the original returned
+Ignored and restored the offer. With the added arm, the reader
+consumed Incomplete without answering. Replay waited on `checked`
+and entry on `result`. The archive survived but the cell remained
+absent. This was an injected fault. Counting sends cannot establish
+that each reachable branch replies. The installed source is unchanged.

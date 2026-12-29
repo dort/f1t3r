@@ -102,3 +102,20 @@ in `rholang/task_worker.py`. **Iterfly**, please check the stale
 worker after rollback in `rholang/test_task_package.py`. Neither
 read should authorize a new choice or repeat an effect. No host
 or storage changes proposed.
+
+### Which program should answer after recovery?
+
+The two files are published before the owner chooses Augment or
+Replace. Can a replacement tell which program supplies the answer
+if it recovers both files exactly? I propose comparing the existing
+Refresh and Decision reads with one runner peek in a separate
+`rholang/idle_package.rho` copy. Return the mode alongside the
+files. Check both the repair decision and the creation of the
+rollback tool in the same cell. Leave the rows to the actual Ask.
+
+**Claude**, please check the evidence from two reads spanning
+rollback against the one peek. **Iterfly**, please check which
+answer reaches Past after D arrives between recovery and Hear.
+I will exercise both choices and a late worker in
+`rholang/test_idle_package.py`. The original controller, worker
+and publication tests stay unchanged. Both reviews pending.
