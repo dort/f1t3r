@@ -46,6 +46,35 @@ def unpack(receipt):
     raise ValueError("missing shared context")
 
 
+def evidence(receipt, run, read, retiring, cutoff, preferred, key, records, *, limit=2):
+    """Check the shared debit snapshot and any exact exchanges for this input."""
+    require(records is None or isinstance(records, list) and len(records) in (1, 2), "wrong exchange count")
+    full = unpack(receipt)
+    first, peer = model_unreported.recover(full, run, read, retiring, cutoff, preferred,
+                                          records[:1] if records else None, limit=limit)
+    require(peer["key"] == key, "different peer claim")
+    step, start = key
+    # The two accepted JSON spellings are the same action but different
+    # bytes. Keep them distinct even if every other field agrees.
+    reports = model_body.reports(start)
+    if records and len(records) == 2:
+        expected = dict(run=run, request_id=step, attempt=peer["number"] + 1,
+                        payload=bytes.fromhex(peer["request_body"]))
+        reports = [report for report in reports if query_start_worker.matches_bytes(
+            records[1:], expected, model_body.response_bytes(report), status=200)]
+        require(len(reports) == 1, "different peer exchange")
+        peer["provider"] = 200
+    return first, peer, reports
+
+
+def check_writers(receipt, run, read, first, start, *writers):
+    """Keep both claims, the first report, tool writers and return IDs distinct."""
+    _, base, wait = receipt["details"][2][1]
+    original = model_counted.convert(model_flat.restore(wait), expand=True)
+    pending_query_worker.package(base, original, run, read, start, *first["key"],
+                                 first["writer"], *first["previous"], *writers)
+
+
 def recover(receipt, run, read, retiring, cutoff, preferred, key, uri,
             records=None, prepared=None, submission=None):
     """Verified runner read and optional independent evidence for this input only.
@@ -54,23 +83,9 @@ def recover(receipt, run, read, retiring, cutoff, preferred, key, uri,
     canonical fixture text. Ready is a separate observation of that ID
     before first publication. Neither observation is produced here.
     """
-    require(records is None or isinstance(records, list) and len(records) in (1, 2), "wrong exchange count")
-    full = unpack(receipt)
-    first, peer = model_unreported.recover(full, run, read, retiring, cutoff, preferred,
-                                          records[:1] if records else None)
-    require(peer["key"] == key, "different peer claim")
+    first, peer, reports = evidence(receipt, run, read, retiring, cutoff, preferred, key, records)
     step, start = key
-    # The two accepted JSON spellings are the same action but different
-    # bytes. Keep them distinct even if every other field agrees.
-    reports = model_body.reports(start)
-    result = dict(status="Unreported", key=key, provider=None)
-    if records and len(records) == 2:
-        expected = dict(run=run, request_id=step, attempt=peer["number"] + 1,
-                        payload=bytes.fromhex(peer["request_body"]))
-        reports = [report for report in reports if query_start_worker.matches_bytes(
-            records[1:], expected, model_body.response_bytes(report), status=200)]
-        require(len(reports) == 1, "different peer exchange")
-        result["provider"] = 200
+    result = dict(status="Unreported", key=key, provider=peer["provider"])
 
     if prepared is None:
         require(submission is None, "publication evidence without a copy")
@@ -78,12 +93,7 @@ def recover(receipt, run, read, retiring, cutoff, preferred, key, uri,
     require(isinstance(prepared, str), "missing original deploy text")
     match json.loads(prepared):
         case {"deploy": str(writer)}:
-            # The saved deploy must be distinct from either claim, the
-            # first report, the read and all writers of the tool package.
-            _, base, wait = full["details"][2][1]
-            original = model_counted.convert(model_flat.restore(wait), expand=True)
-            pending_query_worker.package(base, original, run, read, start, *first["key"],
-                                         first["writer"], *first["previous"], writer)
+            check_writers(receipt, run, read, first, start, writer)
         case _:
             raise ValueError("missing saved writer")
     prefix = ["AnswerModel", ["Number", peer["number"]], peer["event"], step,

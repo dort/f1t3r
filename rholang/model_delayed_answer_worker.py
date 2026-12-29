@@ -8,7 +8,7 @@ from . import (activation_race, model_body, model_clients, model_counted, model_
 from .probe import require
 
 
-def split(latest):
+def split(latest, *, limit=2):
     """Project one verified history entry onto the ordinary report and optional Note."""
     receipt = latest["receipt"]
     match receipt:
@@ -26,7 +26,7 @@ def split(latest):
     match outcome, record:
         case (["Applied", writer, at, ["NoReply"]],
               ["ModelNote", assignment, base, context, offer, _, noted]):
-            answer = model_flat.recover(**project(record, delivery, body))
+            answer = model_flat.recover(**project(record, delivery, body), limit=limit)
             wait = ["AwaitAnswer", offer[4], context]
             original = ["ModelReport", [assignment, base, wait], writer, at]
             return project(original, [], ["NoReply"]), ["Applied", offer, noted, answer]
@@ -39,7 +39,7 @@ def split(latest):
 
 def follow(latest, *, limit=2):
     """A historical pointer alone gives no authority to repeat or resolve a claim."""
-    report, _ = split(latest)
+    report, _ = split(latest, limit=limit)
     second = model_flat.recover(**report, limit=limit)
     require(second["status"] == "NoReply" and second["spent"] == 2, "wrong peer report")
     return second["earlier"]
@@ -92,7 +92,7 @@ def recover(latest, earlier, retiring, cutoff, preferred, records=None, *, uri=N
     require(preferred in ("Either", *model_clients.CLIENTS), "unknown installation preference")
     require(records is None or isinstance(records, list) and len(records) in (1, 2), "wrong exchange count")
     require("records" not in latest and "records" not in earlier, "supply evidence separately")
-    report, outcome = split(latest)
+    report, outcome = split(latest, limit=limit)
     first, second = model_flat.recover(retiring=retiring, cutoff=cutoff, latest=report, limit=limit,
                                        earlier=dict(earlier, records=records[:1] if records else None))
     require(first["priority"] == preferred and second["status"] == "NoReply", "wrong handover or report")

@@ -59,7 +59,7 @@ def recover(live, capture, read, records=None):
                 request_body=expected["payload"].hex(), provider=provider)
 
 
-def check_upload(latest, earlier, retiring, cutoff, preferred, capture, read, uri, inclusions):
+def check_upload(latest, earlier, retiring, cutoff, preferred, capture, read, uri, inclusions, *, limit=2):
     """Check the two original submissions. The assembled AnswerModel was never submitted."""
     run = latest["run"]
     match latest:
@@ -69,11 +69,12 @@ def check_upload(latest, earlier, retiring, cutoff, preferred, capture, read, ur
             raise ValueError("missing model history")
     extra = []
     if kind == "ModelNote" and len(proof) == 2:
-        first, second = model_flat.recover(latest=latest, earlier=earlier, retiring=retiring, cutoff=cutoff)
+        first, second = model_flat.recover(latest=latest, earlier=earlier, retiring=retiring, cutoff=cutoff,
+                                           limit=limit)
         require(first["priority"] == preferred, "wrong installation")
         last, response = second["note"], second["client_response"]
     else:
-        result = prior.recover(latest, earlier, retiring, cutoff, preferred)
+        result = prior.recover(latest, earlier, retiring, cutoff, preferred, limit=limit)
         first, second = result["first"], result["second"]
         response = result["client_response"]
         require(response, "missing complete answer")

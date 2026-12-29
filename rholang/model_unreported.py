@@ -66,7 +66,7 @@ def join(plan, live, index, entry):
     return []
 
 
-def recover(receipt, run, read, retiring, cutoff, preferred, records=None):
+def recover(receipt, run, read, retiring, cutoff, preferred, records=None, *, limit=2):
     """One verified runner reply. Optional log covers just this input, in order."""
     plan = Unreported(retiring, cutoff)
     require(preferred in ("Either", *model_clients.CLIENTS), "unknown installation preference")
@@ -82,7 +82,7 @@ def recover(receipt, run, read, retiring, cutoff, preferred, records=None):
 
     # Project the two parts of the SAME read onto their original validators.
     archived = dict(receipt, kind="ModelHistory", details=[ref, [height, [], count, previous, entry]])
-    first = model_flat.recover(receipt=archived, run=run, read=read, target=[],
+    first = model_flat.recover(receipt=archived, run=run, read=read, target=[], limit=limit,
                                records=records[:1] if records else None)
     require(first["status"] == "Refused" and first["spent"] == 1 and first["client"] == plan.client
             and first["priority"] == preferred and first["started"] < plan.cutoff, "wrong first claim")

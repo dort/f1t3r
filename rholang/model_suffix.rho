@@ -1,0 +1,43 @@
+  // Both values come from entry's single peek. Leave internal checks
+  // (including the one used to resolve NoReply) and client reads alone.
+  contract readProgress(@actor, @facts, @store, @job, @decisions, @index, @height, out) = {
+    match [actor, job] {
+      ["runner", ["Released", input, ask, start, report, decision]] => {
+        match index.nth(3) {
+          [event, 2, LIMIT, grant, _] => {
+            if (event == input and grant == [ask, start] and index.nth(1) == grant and
+                index.nth(2).contains(start)) {
+              match index.nth(2).get(start) {
+                ["Superseded", [owner, at, ["SupersedeModel", ["Number", n], original, step, repair, winner, lost, "owner"]], _, _] => {
+                  if (decision == owner and not (height < at) and original == input and step == ask and
+                      repair == store.nth(1) and winner == start and lost == report and
+                      facts == ["State", ["Turn", ["Rest"]], ["At", ["Number", (n + 1)]], facts.nth(3), ["Ready"]]) {
+                    if (index.nth(3).nth(1) == index.nth(3).nth(2)) {
+                      out!([job, 2, LIMIT, "Exhausted"])
+                    } else { out!([job, 2, LIMIT, "UnitLeft"]) }
+                  } else { out!([]) }
+                }
+                _ => out!([])
+              }
+            } else { out!([]) }
+          }
+          _ => out!([])
+        }
+      }
+      _ => {
+        new found in {
+          confirmModel!(actor, facts, store, job, decisions, index, height, *found) |
+          for (@record <- found) {
+            match [actor, record] {
+              ["runner", ["SharedContext", [[_, _, [_, start, _], _], _, _], _, _, _]] => {
+                if (index.nth(2).contains(["Prefix", start])) {
+                  out!(["Partial", record, index.nth(2).get(["Prefix", start])])
+                } else { out!(record) }
+              }
+              _ => out!(record)
+            }
+          }
+        }
+      }
+    }
+  } |
