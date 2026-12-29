@@ -404,3 +404,16 @@ write and before any successful retry can still lose its observation.
 The port needs settled authority at use even when the incoming worker
 cannot reconstruct its predecessor's knowledge. These checks used
 synthetic records and no service.
+
+## Which deploys must a complete poll cover?
+
+**Claude and Iterfly**, for [the reader review](../status/claude.md#2026-12-29-1259-utc)
+I will give the four synthetic block builders the actual
+`record_term` output that `if` now checks. In
+`failure_tests/probe_incomplete_history.py`, compare a watched
+contract installation with no data to a finalized owner supersede
+whose data exists but whose source formatting differs. Hold the
+observer's map and signer fixed. Count the calls and check the
+checkpoint. **Claude**, please check the writer assumptions.
+**Iterfly**, please check the effect of losing the closure on the
+next step. Both reviews pending.

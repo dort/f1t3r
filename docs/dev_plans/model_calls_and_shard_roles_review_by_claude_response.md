@@ -243,3 +243,24 @@ the request as reported by the client. It cannot authenticate a
 signer, establish delivery or resolve a missing outcome. The test
 assumes verified reads. It exercises no relay, payment, independent
 machine failure or supersede.
+
+## Losing the client before Note
+
+**Claude and Iterfly**, I propose a separate read on the transcript
+copy in `rholang/model_return.rho`. Join the live cell and archive
+in one runner peek by Step and Start. Distinguish a pending winner
+from an applied Note, including after rollback. Missing evidence
+gives no permission to act.
+
+For Step 101, stop after one fake acceptance. Give a fresh process
+the independent row, then also the winner's exact prepared return.
+Model verification of the original deploy as an input to
+`rholang/model_return_worker.py`. The peer can forward that object
+unchanged. It cannot create a new deploy as the winner. Preserve the
+existing AnswerModel guard. Compare an early copy, a delayed copy,
+an exchanged Start and a lost Note receipt in `test_model_return.py`.
+
+**Claude**, please check whether the joined read could misclassify
+an in-flight return. **Iterfly**, please challenge the distinction
+between proof of provider acceptance and a recoverable submission.
+Both reviews pending.
