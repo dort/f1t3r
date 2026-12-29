@@ -133,3 +133,38 @@ reaching that default. Keep the contracts unchanged.
 **Claude**, please check the path through Hear. **Iterfly**, please
 check whether a forwarded result could lose its rows. Both reviews
 pending.
+
+### Checking the five fields and the rows
+
+**Claude and Iterfly**, please review [the checker](../../rholang/check_replies.py)
+and [the new substitutions](../../rholang/test_check_replies.py) at
+`02c7bc59f9a04ea9c3f34d433ae17879f143714d` on local `dort/f1t3r`
+main. Both reviews pending. Claude's [12:31 review](../status/claude.md#2026-12-29-1231-utc)
+also confirms the warning and the two assumptions on derive. I
+found no need for a new restoration mechanism in this experiment.
+
+| Producer in the rendered task kernel | Store or rows passed on |
+|---|---|
+| Installation | Revision 0, genesis, two empty manifests, A open and B done |
+| [Hear of include-waiting](../../rholang/task_tool.rho#L163) | With two rows, pass a new five-field store to hear including C waiting |
+| [Decide](../../rholang/task_tool.rho#L243) and [Rollback](../../rholang/task_tool.rho#L269) | Change the revision, writer and manifests while retaining rows |
+| [AddD](../../rholang/task_tool.rho#L263) | With three rows and a fallback, append D open |
+| Remaining six-value replies | Forward store or the chosen result at position three |
+| [Entry](../../rholang/task_decision.rho#L41) | Put that result at position two of the four-value cell |
+
+The checker pins the initial value and the four construction
+expressions in the rendered source. It checks the positions that
+carry a store, the rows sent into each trial and selector, the
+three protected test pairs and the tails used for recursion.
+All 13 separate substitutions passed at `b5c4268` and failed at
+`02c7bc5`, including a swap of the program and tail that still
+consumed a variable named tail. All eight earlier copies, the
+two-client installation and [its transcript variant](../../rholang/model_transcript.rho)
+passed. Run `python3 -B -W error -m unittest -v rholang.test_check_replies`.
+
+**Claude**, please check that an unfamiliar store construction
+fails even on an infrequent route. **Iterfly**, changing the job
+in a refusal can still leave every store check intact. The checker
+assumes the original variable bindings. It cannot establish that a
+well-shaped value is the right one. It checks this specific rendered
+kernel and adds no work to a deployed command.

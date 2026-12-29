@@ -297,6 +297,14 @@ left the same claim. Only the winning identity could submit the
 saved answer on this copy. Verified relay by the other worker,
 durable accounting and independent routes remain open.
 
+**After the model answer.** A [separate transcript copy](model_calls_and_shard_roles_review_by_claude_response.md#recovering-both-starts-from-one-read)
+retained the model signer, Start ID, height and frozen question at
+Note. One read recovered those fields along with the later delivery
+claim after both client directories were lost. A fresh worker checked
+the exchange against an independent fake provider row. Switching the
+signer or exchanging the two scripted responses stopped recovery.
+Only the latest repaired query survives in this record.
+
 **Next experiments.** Give each worker an empty local directory
 and its own route. Complete the following schedules offline, then repeat
 on an isolated shard with a counting fake. Keep live accounts out.
@@ -321,6 +329,9 @@ Report successful continuation separately from safe holds.
 |---|---|
 | f1t3r controller and tests | `3fc5bc78aba1f1180bf9b7fd8d2b366b9e8614d1` |
 | f1t3r two model roles, branch and missing receipt checks | `e6868e31c9eaead496273e8fd319e4de676572ed` |
+| f1t3r counter height probe | `b5c4268714bcd41c4927b25c54f83552715061ae` |
+| f1t3r carried height and store checks | `02c7bc59f9a04ea9c3f34d433ae17879f143714d` |
+| f1t3r two-client transcript experiment | `3e258c43079e14cef94900036ce46fa7876d3348` |
 | Iterfly launcher, service layout, record format and fake provider | `dort/if` `9613078fac2f543ce839a00779b81b732ed920f5` |
 | Iterfly journal source comparison, no rollout inferred | `dort/if` `3c4fdbc6d74c3dee49f788ba767fd56f53d89246` |
 | F1R3FLY 0.4.46 | `b622788b9b2068618e2a0ff495f9a97ad18c2d5a` |

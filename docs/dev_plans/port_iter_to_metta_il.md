@@ -20,6 +20,15 @@ also caught an injected silent arm that earlier delivery tests missed.
 Independent host loss, native settlement and recovery of a saved
 answer by a different signer remain open.
 
+In the [transcript experiment](model_calls_and_shard_roles_review_by_claude_response.md#recovering-both-starts-from-one-read)
+one Rholang peek recovered the frozen question, model claim and
+later delivery claim through rollback. A fresh worker rejected
+an exchanged signer or fake response. This is historical evidence.
+It grants no repeat. In the [height comparison](model_calls_and_shard_roles_review_by_claude_response.md#which-claim-can-cross-the-cutoff)
+the preferred signer remained eligible on an open job after H.
+The [store checks](../handoffs/claude_what_a_stranded_cell_is_review_by_codex.md#checking-the-five-fields-and-the-rows)
+also caught 13 changes that preserved reply counts.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
