@@ -47,9 +47,10 @@ def owner_can_target(checkout, records, bridge, node, deploy):
 
 
 def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, poll_error=False,
-          stop=None, early_save=False, height_timeout=None, source="canonical"):
+          stop=None, early_save=False, height_timeout=None, source="canonical", release_timeout=False):
     records, bridge = modules(checkout)
     records.F1r3flyClientException = bridge.F1r3flyClientException = Unavailable
+    bridge.DeployAdmissionRefused = Unavailable
     bridge.grpc.RpcError = RpcError
     node = Mock()
     records.connect = lambda _: node
@@ -310,11 +311,44 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
             # will never be queried for C, even after its source is visible.
             blocks[closure].deploys[0].term = records.record_term(rows["C"])
         node.last_finalized_block.return_value = blocks[tip]
-        restored = step()
         if release_test:
-            decision = instance.allowance["decisions"].get("A", {})
-            return (restored, sorted(instance.unresolved), decision.get("request"),
-                    decision.get("decision"), decision.get("rule"), decision.get("published"))
+            # Lose either the finalization response or the process after
+            # publication. Read the same block in reverse order on restart.
+            if release_timeout:
+                with patch.object(records, "wait_finalized", side_effect=TimeoutError) as wait, suppress(TimeoutError):
+                    step()
+                wait.assert_called_once()
+            else:
+                step()
+            saved_decision = json.loads((root / "allowance.json").read_text())["decisions"]["A"]
+            if bool(saved_decision.get("published")) == release_timeout:
+                raise AssertionError("missed the release interruption")
+            instance.lock.close()
+            if pair:
+                pair.reverse()
+            instance = start_bridge()
+            # Attribute a resend to the record that triggered it, even if
+            # the bytes on disk still name the original target.
+            release = instance.automatic_release
+            retries = []
+
+            def observe_release(deploy, target):
+                before = node.send_deploy.call_count
+                result = release(deploy, target)
+                if node.send_deploy.call_count != before:
+                    retries.append(target)
+                return result
+
+            with patch.object(instance, "automatic_release", observe_release):
+                rescanned = step()
+                instance.chain = instance.reader_from_saved_height()
+                if step() != rescanned:
+                    raise AssertionError("rescan changed the result")
+            decision = instance.allowance["decisions"]["A"]
+            sends = [call.args[0].sig.decode() for call in node.send_deploy.call_args_list]
+            return (rescanned, sorted(instance.unresolved), decision == dict(saved_decision, published=True),
+                    decision["request"], decision["decision"], decision["rule"], sends, retries)
+        restored = step()
         if mode == "held":
             decision = instance.allowance["decisions"]["A"]
             if (decision["rule"] != "within-bounds" or not decision["published"]
@@ -388,14 +422,22 @@ def check_release_pair(checkout):
     """A decision naming closed R cannot release held U. The step's allowance is spent."""
     failed = False
     for order in ("held-only", "held-first", "closed-first"):
-        with TemporaryDirectory() as tmp, redirect_stdout(StringIO()), redirect_stderr(StringIO()):
-            result = trial(checkout, Path(tmp), "data", "held", source=order)
-        poll, unresolved, *decision = result
-        ok = unresolved == ["U"] and not poll[-1]
-        if order == "held-only":
-            ok &= poll == ("RCAS", True, 0, 5, 5, "") and decision == ["U", "refused", "one-per-step", True]
-        print("PASS" if ok else "FAIL", order, "(last poll, unresolved, target, decision, rule, published)", result)
-        failed |= not ok
+        decision = ("R", "honoured", "not-held") if order == "closed-first" else ("U", "refused", "one-per-step")
+        rows = "RCAS" if order == "held-only" else "RCAAS"
+        for timeout in (False, True):
+            with TemporaryDirectory() as tmp, redirect_stdout(StringIO()), redirect_stderr(StringIO()) as warnings:
+                result = trial(checkout, Path(tmp), "data", "held", source=order, release_timeout=timeout)
+            sends = [decision[0]] * (2 if timeout else 1)
+            ok = result == ((rows, True, 0, 5, 5, ""), ["U"], True, *decision, sends, sends[1:])
+            # Once per process, even when we repeat the restarted scan.
+            other = "U" if decision[0] == "R" else "R"
+            warning = f"deploy A holds a second supersede record, naming request {other}."
+            count = warnings.getvalue().count(warning)
+            ok &= count == (0 if order == "held-only" else 2 - int(timeout))
+            print("PASS" if ok else "FAIL", order, "timeout" if timeout else "published",
+                  "(rescan, unresolved, saved decision reused, target, decision, rule, sends, triggers)", result,
+                  "warnings", count)
+            failed |= not ok
     return int(failed)
 
 
