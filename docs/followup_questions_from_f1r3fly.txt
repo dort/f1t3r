@@ -1,0 +1,14 @@
+> Which F1R3FLY mechanism would you recommend for delegating a bounded capability to a replaceable worker? 
+
+Replaceable in what sense?  Capability to do what?
+
+> In particular, how should a successor discover the remaining allowance without gaining a second opportunity to spend an authorization its predecessor may already have used?
+
+What do you mean by a successor?  How are successors created?  Allowance of what—tokens?
+
+
+
+
+The above are responses from a f1r3fly senior dev on Greg's team who read architecture.md in this subdir but wanted to know more so that he can try to help. 
+It'd be good if both Claude and Codex can provide answers (and cross-review each others' answers!) here, putting responses in docs/firefly-followup/ as markdown.
+Human review and final collation/curation/assembly will take place before reflecting our answers back to the firefly team to get clarification from them.
