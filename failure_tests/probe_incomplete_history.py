@@ -7,6 +7,8 @@ import argparse
 from contextlib import redirect_stderr, redirect_stdout, suppress
 from io import StringIO
 import json
+from multiprocessing import get_context
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace as Row
@@ -27,7 +29,8 @@ class EndPass(Exception):
     pass
 
 
-def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, poll_error=False):
+def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, poll_error=False,
+          stop=None, early_save=False):
     records, bridge = modules(checkout)
     records.F1r3flyClientException = bridge.F1r3flyClientException = Unavailable
     bridge.grpc.RpcError = RpcError
@@ -78,11 +81,19 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
     faults = []
 
     def interrupt(error):
+        if stop is not None:
+            if instance.chain.newest_height != height + 1 or calls or node.send_deploy.called:
+                raise AssertionError("expected to stop inside the walk before any effect")
+            stop()
         if poll_error:
             faults.append(type(error).__name__)
             raise error
 
     def show(name):
+        if early_save and node.show_block.call_count == 1:
+            # Control only. Persist the very tip this poll is walking,
+            # just before the first parent lookup. No second tip request.
+            instance.remember_highest_block()
         if gap == "parent" and name == closure:
             interrupt(RpcError())
             raise Unavailable()
@@ -163,6 +174,12 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
 
     instance = start_bridge()
     try:
+        if mode == "resume":
+            # The child stopped before poll returned. Only its files survive.
+            node.last_finalized_block.return_value = blocks[request if older_tip else tip]
+            after_restart = step()
+            node.last_finalized_block.return_value = blocks[tip]
+            return after_restart, step()
         node.last_finalized_block.return_value = blocks[request if mode == "held" else start]
         instance.serve_new_records()
         if saved() != (3 if mode == "held" else 2) or calls:
@@ -216,6 +233,42 @@ def check_older_tip(checkout, *, poll_error=False):
     return int(bool(failures))
 
 
+def exit_poll():
+    # Called only by the disposable child. Skip all handlers and finally blocks.
+    os._exit(23)
+
+
+def check_poll_exit(checkout):
+    failures = 0
+    for gap in ("parent", "status", "data"):
+        for label, retreat, early in (("same-tip", False, False), ("older-tip", True, False),
+                                      ("early-save", True, True)):
+            with TemporaryDirectory() as tmp, redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+                root = Path(tmp)
+                child = get_context("spawn").Process(target=trial, args=(checkout, root, gap, "reference"),
+                                                      kwargs=dict(stop=exit_poll, early_save=early))
+                child.start()
+                child.join(15)
+                if child.is_alive():
+                    child.terminate()
+                    child.join()
+                if child.exitcode != 23:
+                    raise AssertionError(f"missed {gap} exit inside poll: {child.exitcode}")
+                child.close()
+                highest = int((root / "highest_block_seen").read_text())
+                saved = int((root / "next_height").read_text())
+                if early and highest != 4:
+                    raise AssertionError("control did not save the observed height before the walk")
+                if saved != 2 or any((root / "calls").iterdir()):
+                    raise AssertionError("checkpoint advanced or call claimed before restart")
+                first, restored = trial(checkout, root, None, "resume", older_tip=retreat)
+            expected = (2, "") if retreat else (5, "S")
+            ok = first[4:] == expected and restored[1] and restored[4:] == (5, "S")
+            print("PASS" if ok else "FAIL", gap, label, f"highest={highest} saved={saved}", first, restored)
+            failures += int(not ok)
+    return int(bool(failures))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--if-checkout", type=Path, default=Path(__file__).resolve().parents[2] / "if")
@@ -224,10 +277,14 @@ def main():
                           help="fall behind after a partial poll")
     scenario.add_argument("--poll-error", action="store_true",
                           help="fall behind after a poll raises during the walk (complete=None)")
+    scenario.add_argument("--poll-exit", action="store_true",
+                          help="restart from disk after a process exits during the walk")
     args = parser.parse_args()
     full = ("RCS", True, 0, 5, 5, "S")
     quiet = ("", True, 0, 5, 5, "S")
     print("Each poll shows (rows, complete, unserved, reader next height, saved height, cumulative calls)")
+    if args.poll_exit:
+        return check_poll_exit(args.if_checkout)
     if args.older_tip or args.poll_error:
         return check_older_tip(args.if_checkout, poll_error=args.poll_error)
 
