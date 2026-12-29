@@ -21,7 +21,7 @@ ERROR = b'{"error": "insufficient credit"}'
 DUE = 1018 + model_refusal.DELAY
 
 
-class Refusals(EncodingScenario, unittest.TestCase):
+class RefusalScenario(EncodingScenario):
     controller = model_refusal
 
     def exchange(self, asked, client, *, start=START, at=1016, code=402, lost=False):
@@ -59,6 +59,8 @@ class Refusals(EncodingScenario, unittest.TestCase):
         self.assertEqual(state, same)
         return dict(receipt=receipt, run=self.run_id, read=read)
 
+
+class Refusals(RefusalScenario, unittest.TestCase):
     def test_one_peer_read_after_loss_with_both_recipes_and_both_holders(self):
         _, heard, *_ = self.issue(self.before, "agent", self.event, "local-100", 1000)
         for (holder, peer), height in product(permutations((A, B)), (1010, 1015)):

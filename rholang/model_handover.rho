@@ -1,0 +1,26 @@
+  // Public reads only. A retired role cannot prepare a fresh Start or
+  // confirm a prior win. Keep the original assignment for the audit.
+  // In-flight returns and immutable entries use the unmarked assignment.
+  contract confirmModel(@actor, @facts, @store, @job, @decisions, @height, out) = {
+    new found in {
+      readAttempt!(facts, store, job, decisions, *found) |
+      for (@record <- found) {
+        match record {
+          [[priority, through, claim, recipe], base, wait] => {
+            match [actor, claim] {
+              ["RETIRING", []] => {
+                if (height < CUTOFF) { out!(record) }
+                else { out!([record.nth(0) ++ [["Retired", "RETIRING", CUTOFF]], base, wait]) }
+              }
+              [_, ["RETIRING", _, _]] => {
+                if (height < CUTOFF) { out!(record) }
+                else { out!([record.nth(0) ++ [["Retired", "RETIRING", CUTOFF]], base, wait]) }
+              }
+              _ => out!(record)
+            }
+          }
+          _ => out!(record)
+        }
+      }
+    }
+  } |

@@ -12,6 +12,8 @@ SEPARATORS = {"Spaced1": (", ", ": "), "Compact1": (",", ":")}
 def assignment(fields):
     """Both the live and historical readers know this installation's version schedule."""
     match fields:
+        case [_, _, _, _, ["Retired", _, _]]:
+            raise ValueError("retired role cannot start or confirm")
         case [priority, through, claim, str(recipe)] if type(through) is int and recipe in SEPARATORS:
             asked = through - model_clients.WINDOW
             expected = "Spaced1" if asked < model_encoding.SWITCH else "Compact1"

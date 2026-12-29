@@ -12,6 +12,7 @@ class Retirement:
     client: str
     cutoff: int
     controller = model_outage
+    start_guard = 'signal == ["StartModel", n, input, ask, store.nth(1)]'
 
     def __post_init__(self):
         require(self.client in model_clients.CLIENTS, "unknown retiring role")
@@ -21,7 +22,7 @@ class Retirement:
         source = self.controller.install(run, keys, preferred=preferred)
         # Only the unclaimed ModelJob can issue a Start. Test eligibility
         # under the cell at execution, including when a proposal was carried.
-        signal = 'signal == ["StartModel", n, input, ask, store.nth(1)]'
+        signal = self.start_guard
         require(source.count(signal) == 1, "unexpected Start guard")
         guard = f'(actor != "{self.client}" or height < {self.cutoff}) and'
         source = source.replace(signal, guard + "\n                " + signal)

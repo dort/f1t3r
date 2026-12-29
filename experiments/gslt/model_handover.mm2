@@ -1,0 +1,12 @@
+; Check a recorded handover. No live permission follows from this join.
+(exec 11 (, (Retires $v clientA))
+         (, (Peers $v clientA clientB)))
+(exec 12 (, (Retires $v clientB))
+         (, (Peers $v clientB clientA)))
+(exec 13 (, (Peers $v $old $peer)
+            (Report $v $old $input $ask $start $writer $repair Credit402)
+            (Wake $v $input $ask $start $writer $next)
+            (Won $v $peer $input $next $grant $repair)
+            (Noted $v $peer $next $grant $repair $note $ask $start)
+            (Offer $v $input $next $repair $note A C))
+         (, (Action $v Continued $old $peer $note)))
