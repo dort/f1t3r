@@ -178,6 +178,13 @@ one A and C result despite loss of the Note receipt. The runner
 returned Past once after comparing the two histories in Rholang.
 Recovery with a lost copy still stalled.
 
+In the [delayed answer race](../handoffs/claude_and_iterfly_mm2_delayed_answer.md#which-command-can-change-memory)
+the client also reported NoReply on its last unit. When its saved
+answer won, one tool result reached memory. When the fixture owner
+closed the claim first, the agent retained the late answer and
+made no offer. All 48 offline orders preserved both debits and the
+original report. Neither outcome authorized another model call.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

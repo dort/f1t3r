@@ -505,7 +505,20 @@ history reads recovered the actual writer after a lost Note
 receipt. A delayed copy after rollback was Ignored. Checking
 both contexts in Rholang and returning their common fields once
 cut the offline runner receipt from 3,393 to 1,964 bytes.
-The job and archive still keep their own copies.
+The job and archive still keep their own copies. The replacement
+relies on the controller for the equality of the two histories.
+It can check both reconstructed prompts against an independent
+handler log when that log survives.
+
+In the [last-debit race](../handoffs/claude_and_iterfly_mm2_delayed_answer.md#which-command-can-change-memory)
+the peer also reported NoReply before its saved answer arrived.
+In 24 offline orders the answer won and the tool added A and C
+once. In 24 the fixture owner closed the claim first. The late
+response remained readable without an offer. Two history reads
+preserved both debits and the original report in either case.
+The [optional block comparison](../handoffs/claude_and_iterfly_mm2_delayed_answer.md#separating-the-evidence)
+caught a changed report ID that agreed with the edited owner
+command and the original HTTP log. No additional call ran.
 
 **Next experiments.** Give each worker an empty local directory
 and its own route. Complete the remaining schedules offline, then
@@ -566,6 +579,7 @@ Report successful continuation separately from safe holds.
 | f1t3r exact bare list comparison and offline review | `c96f0f22ad528c6fd9c229f87cb76fb4cb2a1cae` and `c3a5aa54d9ae1d467d4a0e490c79048f969d9cbf` |
 | f1t3r joined runner read before the second return | `07ce158277c4e1ce61c43e244affc35fc3a28f2e` |
 | f1t3r shared context and recovery of a saved versioned answer | `faa0e1d5ad10fd14ab3c95a77d0ac92afea62650` |
+| f1t3r delayed peer answer, owner closure and independent submission checks | `b833932e9f8b7aa58c40c69580bfece93990c211` and `326f4b3b3c6aa416b1bb96d59a78d1aafdfc15aa` |
 | Successor and refusal controls' fake provider | `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` |
 | Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |
 | Outage tests' fake provider and [release review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#lookup-repaired-and-a-separate-release-check) | `dort/if` `5768ddb1c24ada5989c14827cd6cc53595e9663b` |
