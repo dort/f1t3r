@@ -1,0 +1,72 @@
+  // One peek returns both the original wait and the writer of any Start.
+  // The model context never includes the subsequent claim.
+  contract queryAttempt(@facts, @store, @pending, @decisions, out) = {
+    new unpack, result in {
+      match pending {
+        ["ModelStarted", question, writer] => unpack!(question, writer)
+        _ => unpack!(pending, [])
+      } |
+      for (@job, @start <- unpack) {
+        PENDING_QUERY |
+        for (@record <- result) {
+          match record {
+            [base, wait] => out!([start, base, wait])
+            _ => out!(record)
+          }
+        }
+      }
+    }
+  } |
+
+  // Only query-send with an adopted repair changes on this copy.
+  contract govern(@actor, @signal, @identity, @facts, @store, @job, out) = {
+    match [job, store.nth(3)] {
+      [["Request", _], [_, _, _, "Extend", _]] => {
+        // Ask still saves the question. Do not issue an effect before Start.
+        new step in {
+          packageStep!(actor, signal, identity, facts, store, job, *step) |
+          for (@kind, @after, @chosen, @waiting, @effect, @details <- step) {
+            match [kind, effect] {
+              ["Ask", ["AskModel", _, _]] => out!("Ask", after, chosen, waiting, ["Quiet"], details)
+              _ => decline!(facts, store, job, *out)
+            }
+          }
+        }
+      }
+      [["Question", input, ask], [_, _, _, "Extend", _]] => {
+        match facts.nth(4) {
+          ["Model", n] => {
+            if (actor == "helper" and signal == ["StartModel", n, input, ask, store.nth(1)]) {
+              out!("ModelStarted", facts, store, ["ModelStarted", job, identity],
+                   ["Quiet"], [identity, n, input, ask, store.nth(1)])
+            } else { decline!(facts, store, job, *out) }
+          }
+          _ => decline!(facts, store, job, *out)
+        }
+      }
+      [["ModelStarted", ["Question", input, ask], winner], _] => {
+        match facts.nth(4) {
+          ["Model", n] => {
+            if (actor == "helper" and signal == ["AnswerModel", n, input, ask, store.nth(1),
+                                                 winner, ["Wants", "open_tasks"]]) {
+              // Only a completed Note can remove the claim. A refusal inside
+              // the original controller must also restore the claimed job.
+              new result in {
+                packageStep!(actor, ["Answer", n, ["Wants", "open_tasks"]], identity,
+                             facts, store, job.nth(1), *result) |
+                for (@kind, @after, @chosen, @waiting, @effect, @details <- result) {
+                  match [kind, effect, waiting] {
+                    ["Note", ["Quiet"], ["Offered", _]] =>
+                      out!("Note", after, chosen, waiting, effect, details ++ [winner])
+                    _ => decline!(facts, store, job, *out)
+                  }
+                }
+              }
+            } else { decline!(facts, store, job, *out) }
+          }
+          _ => decline!(facts, store, job, *out)
+        }
+      }
+      _ => packageStep!(actor, signal, identity, facts, store, job, *out)
+    }
+  } |

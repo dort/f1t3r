@@ -5,11 +5,20 @@ import sys
 
 def recover(receipt, run, read):
     match receipt:
-        case {"details": [ref, [base, ["AwaitAnswer", n, ["Context", store,
-                               ["Question", event, step], ["Add", ["User", "query-send"], _]]] as wait]]}:
+        case {"details": [ref, [base, wait]]}:
             expected = dict(run=run, kind="PendingQuery", effect=["Quiet"], details=receipt["details"])
             if receipt != expected or ref != read:
                 raise ValueError("wrong read")
+            return package(base, wait, run, read)
+        case _:
+            raise ValueError("no outstanding query established")
+
+
+def package(base, wait, run, read, *writers):
+    match wait:
+        case ["AwaitAnswer", n, ["Context", store, ["Question", event, step],
+                                ["Add", ["User", "query-send"], _]]]:
+            pass
         case _:
             raise ValueError("no outstanding query established")
     match store:
@@ -20,7 +29,7 @@ def recover(receipt, run, read):
                 raise ValueError("inconsistent repair")
         case _:
             raise ValueError("missing repair")
-    ids = [read, event, step, ticket, check, writer, *fallback[:3]]
+    ids = [read, event, step, ticket, check, writer, *fallback[:3], *writers]
     if revision > 2:
         ids.append(base)
     if not all(isinstance(i, str) and i for i in ids) or len(set(ids)) != len(ids):
