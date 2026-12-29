@@ -25,13 +25,15 @@ class Queue:
         self.test = test
         self.accepted = []
         self.stopped = False
-        self.bonded = True
 
     def submit(self, state, client, signal, writer, term, height, fault):
         if self.stopped:
             return state, None
+        if fault == "refused":
+            # An explicit admission refusal applies only to this submission.
+            return state, dict(deploy=writer, refused="deploy_queue_full")
         self.accepted.append((client, writer))
-        if not self.bonded:
+        if fault == "ack":
             return state, dict(deploy=writer)  # admission only
 
         kind, after, effect, details = self.test.issue(state, client, signal, writer, height)
@@ -179,15 +181,13 @@ class Routes(RouteScenario, unittest.TestCase):
 
     def test_loss_before_commit_leaves_an_open_job_even_after_a_carrier(self):
         for first, peer in permutations((A, B)):
-            for fault in ("stopped", "unbonded", "carrier"):
+            for fault in ("stopped", "ack", "carrier"):
                 with self.subTest(first=first, fault=fault):
                     self.provider()
                     session = self.propose(self.asked, first, 1015)
                     delayed = session.signal
                     session.route.stopped = fault == "stopped"
-                    session.route.bonded = fault != "unbonded"
-                    delivery = "carrier" if fault == "carrier" else None
-                    state, result = session.submit(self.asked, "delayed", 1016, delivery)
+                    state, result = session.submit(self.asked, "delayed", 1016, fault)
                     accepted = [first + "-before"] if fault == "stopped" else [first + "-before", "delayed"]
                     self.assertEqual(session.route.accepted, [(first, writer) for writer in accepted])
                     self.assertEqual(state, self.asked)
@@ -200,6 +200,44 @@ class Routes(RouteScenario, unittest.TestCase):
                         self.assertEqual(self.issue(claimed, first, delayed, "delayed", 1022),
                                          ("Ignored", claimed, ["Quiet"], []))
                     self.finish(other, claimed, verdict, 1023)
+
+    def test_admission_refusal_then_the_same_prepared_start_on_another_route(self):
+        for client in (A, B):
+            self.provider()
+            session = self.propose(self.asked, client, 1015)
+            state, refusal = session.submit(self.asked, "original", 1016, "refused")
+            self.assertEqual((state, refusal), (self.asked, dict(deploy="original", refused="deploy_queue_full")))
+            self.assertEqual(session.route.accepted, [(client, client + "-before")])
+            self.assertEqual((self.handler.served, helpers.read(self.log)), (0, []))
+
+            # The transport still has the live client's one prepared ID and
+            # term. Pass only the alternate queue's verdict to the client.
+            prepared = helpers.read(session.journal)[-1]
+            session.route = Queue(self)
+            claimed, verdict = session.route.submit(state, client, session.signal, prepared["deploy"],
+                                                    prepared["term"], 1017, None)
+            self.assertEqual(claimed[2][4], [client, "original", 1017])
+            self.finish(session, claimed, verdict, 1018)
+            self.assertEqual(session.route.accepted, [(client, "original"), (client, "after")])
+
+    def test_same_refusal_after_a_lost_verdict_cannot_clear_the_first_claim(self):
+        for client in (A, B):
+            for lost in (False, True):
+                self.provider()
+                session = self.propose(self.asked, client, 1015)
+                state = self.asked
+                if lost:
+                    state, missing = session.submit(state, "original", 1016, "lost")
+                    self.assertIsNone(missing)
+                    session.route = Queue(self)
+                same, refusal = session.submit(state, "original", 1017, "refused")
+                self.assertEqual(same, state)
+                self.assertEqual(refusal, dict(deploy="original", refused="deploy_queue_full"))
+                self.check_stopped(session, refusal, "missing")
+                view = fresh(self.attempt(state, client, "recover", 1018), model_clients_worker.__name__)
+                self.assertEqual(view["claim"], [client, "original", 1016] if lost else [])
+                self.assertEqual(view["command"][:1], [] if lost else ["StartModel"])
+                self.assertEqual((self.handler.served, helpers.read(self.log)), (0, []))
 
     def test_loss_after_commit_leaves_zero_acceptances_and_no_second_start(self):
         for first, peer in permutations((A, B)):
@@ -273,13 +311,14 @@ class Routes(RouteScenario, unittest.TestCase):
             tentative = [queued, ("Carrier", *settled[1:])]
             required = [live, settled, claim]
             cases.append(([live], None))
+            cases.append(([live, ("Refused", signer, step, submitted)], None))
             cases.append(([live, queued], None))
             cases.append(([live, *tentative], None))
             cases.append(([*tentative, *required], ("Dispatch", request["payload"]["metadata"]["start"])))
             cases.extend(([*tentative, *broken], None) for broken, _ in broken_relay_evidence(required))
             session.stop()
         counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_routes.mm2", cases)
-        self.assertEqual(counts, dict(Dispatch=2, withheld=34))
+        self.assertEqual(counts, dict(Dispatch=2, withheld=36))
 
     def test_the_wrong_submission_or_an_incomplete_verdict_never_releases_a_request(self):
         self.provider()
