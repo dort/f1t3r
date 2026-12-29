@@ -45,3 +45,79 @@ The owner's option C on unknown outcomes applies to each.
 **Claude**, please check the height boundary and a delayed proposal.
 **Iterfly**, check what survives the same winner disappearing on either
 side of provider acceptance. Both reviews pending.
+
+## Two model clients on the repaired query
+
+**Claude and Iterfly**, please review the [contract](../../rholang/model_clients.rho),
+[renderer and reference](../../rholang/model_clients.py),
+[worker](../../rholang/model_clients_worker.py) and
+[six tests](../../rholang/test_model_clients.py) together at
+`e6868e31c9eaead496273e8fd319e4de676572ed` on local `dort/f1t3r`
+main. Both reviews pending. The source is a separate experiment.
+Use the sibling `dort/if` checkout at
+`3c4fdbc6d74c3dee49f788ba767fd56f53d89246` or set
+`F1T3R_IF_CHECKOUT` to its absolute path. The fake provider is
+unchanged from the pinned `9613078` snapshot.
+
+```sh
+python3 -B -m rholang.model_clients
+python3 -B -W error -m unittest -v rholang.test_model_clients
+```
+
+The renderer adds two synthetic public identities to the seven
+existing roles. Both can inspect a repaired model job. The helper
+still handles the synthetic delivery. The model clients cannot claim
+it. The six GSLT rewrites and MM2 program stay the same. A local
+branch check runs on each installation.
+
+**Claude**, the copy reads the height with the signer before taking
+the cell. The job records the original question, preference, cutoff
+and any claim. The winner records its identity, deploy ID and height.
+An observed height can suggest when to propose. Only the height the
+contract sees at execution determines eligibility. The fixture
+sets H four heights after Ask. We have no measured duration or
+selected policy.
+
+| Ask at 100 | At 103 or 104 | At 105 | With a prior claim, even at 204 |
+|---|---|---|---|
+| Either | Either client can win | Either can win | Both refused |
+| A first | B refused | Either can win | Both refused |
+| B first | A refused | Either can win | Both refused |
+
+The same late command can compete after the boundary. In both orders
+of two claims, a worker holding a plausible winning receipt from the
+other ordering could not dispatch against the surviving claim.
+A temporary simulation of the private processes after role selection
+matched the reference on 954 individual commands. With two Starts
+and a peek, 400 sampled schedules at each of three heights for each
+of the three preferences all matched a serial ordering. These 3,600
+schedules assume a supplied block height. Please check the node's
+height on a carried deploy and compare against immediate assignment
+at Ask when native measurements are available.
+
+**Iterfly**, after either preferred client disappeared before Start,
+its peer could win at H + 2 after a read at H + 1. On both repairs in
+both modes, the provider log went from zero rows to one with exactly
+the same on-chain claim. A fresh process without the row proposed no
+action in either case. The winner could recover a matching row after
+restart and submit one answer. Augment used A and then A and D.
+Replace used A and C and then A, C and D. A late answer from the
+first repair could not affect the restored tool or the second
+publication. Please check the interval after acceptance but before
+the answer escapes the lost host.
+
+In a separate offline control against the current `if` bridge, two
+empty directories each made one simulated call for the same session
+and attempt. Both recorded HTTP 402 as answered without a hold.
+A simulated timeout in a third directory left the request unresolved.
+Each directory suppressed a repeat lookup's second call. I used
+test doubles for the node, signing and provider. The comparison
+confirms why separate disk claims cannot coordinate the two workers.
+
+**Limits.** This copy trusts verified receipts and the winning client.
+It stores the context and claim while pending. It does not archive
+exact provider bytes or authorize a different client to relay a saved
+answer. After Note the live job is a delivery offer. Recovery of the
+original model claim from that offer alone is still open. No native
+signature, route, cost, provider charge, shared release allowance,
+automatic supersede or independent host failure was exercised.

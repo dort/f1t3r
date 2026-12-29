@@ -67,15 +67,21 @@ private access to the shard. Neither worker needs a validator key.
 | C | Validator and queue C | No model client required | Both workers remain available. |
 
 This assumes the survivors can still finalize and communicate.
-Each worker must be able to read settled state and submit through
-its own route. Test loss of a queue independently of loss of a
-validator. Avoid one mandatory observer, dispatcher, shared disk,
+Give each worker routes to two different bonded proposers and
+independent access to settled state. Test a stopped queue, a reachable
+queue serving an unbonded node and a stopped validator separately.
+Avoid one mandatory observer, dispatcher, shared disk,
 secret issuer on the request path or machine that wakes the agent.
 Either worker can propose a wake-up for the same pending step. The
 controller consumes that step once. Other external tools and the
 chat relay need their own recovery tests.
 
 ### Credentials and provider outages
+
+Two workers on one account still share a credit outage. A received
+HTTP 402 is a known refusal. Losing the response before saving it
+can leave an unknown outcome. With manual provisioning, a joint
+reboot leaves both workers ineligible until the owner intervenes.
 
 - Issue a **different inference key per worker**, each revocable
   and capped. Keep provider administration with the owner. Budget
@@ -158,8 +164,12 @@ depends on what settled before A stopped.**
    jobs or join on the same budget record when reserving funds.
    The winning transition records the worker, its deploy ID and
    one reservation together. Every refusal restores the unchanged
-   state. Unrelated jobs can proceed independently subject to the
-   agent’s hold policy. No Rholang receive waits for HTTP while
+   state. [Check the rendered branches](../handoffs/claude_what_a_stranded_cell_is_review_by_codex.md#offline-results)
+   for a reply and a replacement for each consumed store. If a
+   finalized command has no required receipt after the read deadline,
+   stop and report the possible loss of state. Unrelated jobs can
+   proceed independently subject to the agent’s hold policy.
+   No Rholang receive waits for HTTP while
    holding the agent’s state.
 3. **Send.** Only the original live submitter with its own settled
    winning receipt and a matching fresh read may send. A successful
@@ -191,12 +201,13 @@ Combining them is faster in principle. If the assigned host is
 already down, an immediate right to send can strand the job before
 another worker gets a chance. With a separate Start, a healthy
 worker can still win an open job. Measure time, phlo and recoveries
-for both. Use a preferred worker and staggered proposals to limit
-contention. A timer may prompt another claim, never another send.
+for both and [Claude's third proposal](model_calls_and_shard_roles_review_by_claude_response.md#two-model-clients-on-the-repaired-query).
+Give one worker priority to claim through a height H. After H either
+worker can claim an open job. No deadline renews a spent grant.
 
 | Settled evidence when B takes over | B’s permitted action |
 |---|---|
-| An open question, possibly with A’s Start still in flight | Propose a competing Start. Send only if B wins and verifies the grant. |
+| An open question, possibly with A’s Start still in flight | Propose a competing Start when eligible. Send only if B wins and verifies the grant. |
 | A won, no conclusive outcome | Check the journal and provider evidence. Record an unresolved outcome and retain the hold. |
 | A’s exact response survives with trustworthy attribution | Recover the same answer and submit it if still needed. No second inference. |
 | The answer already advanced the step | Continue from that state. A lost notification changes nothing. |
@@ -237,7 +248,11 @@ outcomes. Extend it with the following evidence.
 | Outcome | Exact response bytes when available, HTTP status, observed model and upstream, generation ID, usage and cost when reported. Preserve error bodies subject to the same secret checks. |
 | Recovery | Missing or partial response, unresolved charge, supporting receipt, supersede authority and successor ID, late evidence and the one accepted transition. |
 
-Start with non-streaming requests. Store large bodies as ordered,
+Keep every dependency of the next action in current controller state.
+A late joiner can lack the blocks containing earlier records. When a
+decision depends on a block scan, wait for a complete read through
+the newest finalized block and at least the highest one already seen.
+Start with non-streaming requests. Store large bodies as flat, ordered,
 immutable on-chain chunks, or reference previously stored on-chain
 bytes with a versioned recipe that reconstructs the exact body.
 Check lengths and digests before use. A digest alone cannot recover
@@ -275,10 +290,15 @@ scripted answer. All seven passed with MORK on Python 3.12.3 and
 and in-memory provider tests. They do not execute the contract on
 a shard or demonstrate independent worker credentials.
 
-**Next experiment.** Extend that isolated copy with two distinct
-worker signers. Keep the Rholang controller responsible for the
-decision. Give each worker an empty local directory and its own
-route. First compare the following schedules offline, then repeat
+**Two model roles.** In a [separate offline experiment](model_calls_and_shard_roles_review_by_claude_response.md#two-model-clients-on-the-repaired-query)
+the backup could claim an open question at H + 1. It could never
+reopen a claimed one. Both zero and one fake-provider acceptances
+left the same claim. Only the winning identity could submit the
+saved answer on this copy. Verified relay by the other worker,
+durable accounting and independent routes remain open.
+
+**Next experiments.** Give each worker an empty local directory
+and its own route. Complete the following schedules offline, then repeat
 on an isolated shard with a counting fake. Keep live accounts out.
 
 | Interruption | Required observation |
@@ -300,6 +320,7 @@ Report successful continuation separately from safe holds.
 | Source | Revision used here |
 |---|---|
 | f1t3r controller and tests | `3fc5bc78aba1f1180bf9b7fd8d2b366b9e8614d1` |
+| f1t3r two model roles, branch and missing receipt checks | `e6868e31c9eaead496273e8fd319e4de676572ed` |
 | Iterfly launcher, service layout, record format and fake provider | `dort/if` `9613078fac2f543ce839a00779b81b732ed920f5` |
 | Iterfly journal source comparison, no rollout inferred | `dort/if` `3c4fdbc6d74c3dee49f788ba767fd56f53d89246` |
 | F1R3FLY 0.4.46 | `b622788b9b2068618e2a0ff495f9a97ad18c2d5a` |

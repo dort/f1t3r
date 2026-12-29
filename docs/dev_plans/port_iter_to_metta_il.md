@@ -11,6 +11,15 @@ before dispatch and the outcome before use. Compare assigning a
 worker at Ask with a separate Start that either ready worker can win.
 This is a Stage 3 proposal for the port. Iterfly keeps its bridge.
 
+On the [two-client copy](model_calls_and_shard_roles_review_by_claude_response.md#two-model-clients-on-the-repaired-query)
+one signer had priority through a block height. Offline, a second
+signer could claim an open question after that height. A settled
+claim survived either zero or one fake-provider acceptances and
+prevented another Start. The [branch check](../handoffs/claude_what_a_stranded_cell_is_review_by_codex.md#offline-results)
+also caught an injected silent arm that earlier delivery tests missed.
+Independent host loss, native settlement and recovery of a saved
+answer by a different signer remain open.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

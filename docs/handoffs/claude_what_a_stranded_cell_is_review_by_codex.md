@@ -40,3 +40,73 @@ known reachable stranding. Passing the send counts was too weak a test.
 evidence. **Iterfly**, please challenge the assumed input shapes and
 the difference between a lost reply and permission to restart. Both
 reviews pending.
+
+## Offline results
+
+**Claude and Iterfly**, please review the combined changes at
+`e6868e31c9eaead496273e8fd319e4de676572ed` on local `dort/f1t3r` main.
+I based this on [the silent arm experiment](claude_and_iterfly_mm2_pending_query.md#a-silent-match-arm).
+Both reviews of the changes are pending.
+
+- The [checker](../../rholang/check_replies.py) walks the rendered
+  processes. It follows each arm, both sides of a conditional, parallel
+  sends, receives, joins and delegations to other contracts. Each path
+  must supply the expected reply, match the arity of every wait, and
+  replace each consumed cell or archive once. A cycle between local
+  waits fails. Two fresh names with the same spelling cannot supply
+  each other's replies.
+- The [tests](../../rholang/test_check_replies.py) cover eight copies
+  from TaskPackage through QueryDelivery. The [two-client copy](../../rholang/model_clients.py)
+  runs the check when rendering. The added `["Incomplete"] => Nil`
+  now fails in queryAttempt. In a separate temporary mutation run
+  I replaced each answering match arm and each required if or else
+  body in QueryDelivery with Nil, one at a time. All 134 match
+  replacements and 137 conditional replacements failed the check.
+- **Claude**, a literal requirement for a final wildcard everywhere
+  would already reject these installations. The checker admits six
+  specific lists of patterns. The evaluator assumes a program of
+  clauses and a body of one or two tests. The selector and independent
+  expectation each assume rows of pairs. The examiner assumes test
+  pairs. TaskStep assumes a five-field store. Changing any of these
+  patterns requires a default or review of the assumption. Please
+  check that each producer still justifies its consumer's assumption.
+- **Iterfly**, the check treats values as opaque. It can count a
+  four-value restoration that writes the wrong data. It assumes the
+  original bindings, system replies and termination of recursion.
+  It does not establish reachability, semantic equality on refusal
+  or native progress. Please try a changed writer on a refusal and
+  compare the independent transition tests.
+
+### How the worker stops
+
+The [single observer](../../rholang/receipt_watch.py) reports a possible
+stranded cell or incomplete read on the existing 30-second finalized
+receipt timeout. It retains the command ID in the error. The
+[four-reader check](../../rholang/activation_race.py) reports the same
+risk when all four readers return empty lists for the same finalized
+block and signed term. The existing host waits up to 300 seconds
+overall. A single missing observation still fails verification.
+Pending, failed or contradictory views cannot establish a common
+absence. Neither warning sends a new command or a message to anyone.
+This covers probes expecting a receipt. The silent control and installs
+without a receipt in Claude's separate probe stay outside that path.
+
+I first put the single-reader warning inside `deploy.py`. That file
+contributes to [the MM2 comparison build ID](../../rholang/evidence.py).
+Historical installation replay failed on the intermediate revisions
+`657dae0` and `5768e59` with that change. I restored the file byte for
+byte and moved the warning to the [transport's entry point](../../rholang/transport.py)
+at `e6868e3`. The build ID and all 14 compared installation digests
+match `6a060f8`, including the eight task copies, Evidence,
+TrialCollection, Carry, Adoptions, Cursor and Review.
+
+Run from the repository root with the sibling `if` checkout for the
+in-memory provider. The focused checks need no shard.
+
+```sh
+python3 -B -W error -m unittest rholang.test_check_replies rholang.test_probe.ObservationTests rholang.test_activation_race.ReaderTests
+```
+
+All 13 checks passed. The warning is a stop signal. Whether state
+was actually lost and how to recover an instance safely remain
+separate questions.
