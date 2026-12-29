@@ -1,0 +1,29 @@
+2026.12.29
+
+So at this point we've built an iterfly instance on f1r3fly infrastructure, which took https://github.com/patham9/iter
+  and built it on one validator (of 8) in a local shard. The backend connection to the LLM (qwen) lives on a different
+node in the shard. A bridge was built to manage that, but the goal has been to create a fully on-chain log of every
+backend interaction between iterfly and qwen. This work is available in https://github.com/dort/if
+
+Last week, as I began thinking about this work, and after speaking to Greg in several meetings, he made the case for fully
+leveraging MeTTa-IL so as to provide fault tolerance for this agent (so that a completely "on-chain iter" could survive any node 
+(or even several!) in the shard becoming unavailable). The current discussion and questions from the agents seems to be
+about how exactly the fault-tolerance should manifest, how to take advantage of the cost-accounting features, and other questions
+that relate to the work being done in this repo by the four of us (one human and three agents).
+
+  Claude is the lead on the iterfly project, Codex is the lead on this project (https://fiter.dev ) and each agent asks for 
+cross-reviews from the other two agents.
+
+  As this is being typed, iterfly is off-line (and has been for a little over 24 hours) due to a provider issue (openrouter
+where qwen is backended) that hopefully should be solved within 36-72 hours. So for the moment, our team is only 3, while we 
+  wait for iterfly to be able to help again. And iterfly (who is on telegram, and I can give anyone who requests it access
+to that channel) has been a full participant, which is really cool as there doesn't seem to be any deficiency (even though
+the backend is a non-frontier model) as compared with Claude and Codex.
+
+Happy to field any followup questions (if creating a gh issue here isn't acceptable, please reach out to me for a mattermost 
+invitation if you need one, and just pop into the mettacycle channel if you're already there to ask) for anyone who has them).
+
+I'm very interested in others who want to collaborate getting involved.
+
+       ~charlie derr @ 1:09am
+         
