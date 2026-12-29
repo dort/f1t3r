@@ -23,23 +23,27 @@ def inspect(receipt, run, read):
             or len(current) != 5 or current[3] != "Extend" or (revision == 1) != (base == current[2])
             or facts[1] != ["Turn", ["Rest"]] or facts[4] != ["Ready"]
             or facts[3][1][:2] != ["Add", ["Rested"]]
-            or facts[3][1][2][:2] != ["Add", ["Did", "propose", comparison]]
-            or not isinstance(reports, dict) or set(reports) != {"one", "two", "three"}):
+            or facts[3][1][2][:2] != ["Add", ["Did", "propose", comparison]]):
         raise ValueError("inconsistent publication")
-    ids = [read, ticket, check, *current[:3]]
+    ids = [read, ticket, check, *current[:3], *report_writers(reports)]
     if revision > 1:
         ids.append(base)
+    if not all(isinstance(ref, str) and ref for ref in ids) or len(set(ids)) != len(ids):
+        raise ValueError("missing or repeated publication writer")
+    return [base, ticket, check], draft, current, reports
+
+
+def report_writers(reports):
+    if not isinstance(reports, dict) or set(reports) != {"one", "two", "three"}:
+        raise ValueError("inconsistent publication")
     for entry in reports.values():
         match entry:
             case ["Ready" | "Missing", ref]:
-                ids.append(ref)
+                yield ref
             case ["Unknown", []]:
                 pass
             case _:
                 raise ValueError("invalid worker report")
-    if not all(isinstance(ref, str) and ref for ref in ids) or len(set(ids)) != len(ids):
-        raise ValueError("missing or repeated publication writer")
-    return [base, ticket, check], draft, current, reports
 
 
 def verify(receipt, run, read, worker, root):

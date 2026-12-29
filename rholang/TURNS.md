@@ -495,6 +495,37 @@ uses both repairs. Adding D changes the next answer without changing
 the files or mode. Use the rows in Ask. A rollback changes the
 writer, so Hear refuses a question based on the earlier read.
 
+## Which workers reported the adopted files?
+
+The original cell forgets the publication reports at adoption.
+All three pairs of Ready workers can leave exactly the same state.
+In the separate [PublishedPackage experiment](published_package.rho)
+an adoption from Publication saves the comparison's base, proposal,
+check, two definitions and three reports with the owner's choice
+and new revision. Only the next repair adoption replaces that record.
+
+A runner peeks at the cell and this record together. An idle
+repair must pass the [IdlePackage checks](idle_package.rho) and
+match the saved publication, including clause order. The counter
+can advance and the rows can change. A busy turn or a rollback
+gives an empty read. A missing decision for either endpoint or
+a mismatch with the saved pair gives `["Incomplete"]`.
+The [worker](published_package_worker.py) checks report identities
+and requires at least two Ready at adoption before returning files.
+The reports describe that moment. They cannot tell a replacement
+which workers can still read those files.
+
+```sh
+python3 -B -m rholang.published_package
+python3 -B -W error -m unittest -v rholang.test_published_package
+```
+
+Set `MORK_BIN` as in [MM2](MM2.md#compare-with-mork) for all ten
+offline tests. The [comparison](../docs/handoffs/claude_and_iterfly_mm2_task_package.md#which-workers-reported-the-files-at-adoption)
+uses both repairs and both modes. It checks the latest publication
+against the live tool. Recovering every earlier decision and proving
+delivery during an outage remain separate questions.
+
 ## Two task drafts against one base
 
 The [race controller](task_race.rho) lets the model answer the

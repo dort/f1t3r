@@ -1,0 +1,33 @@
+  // Only an adoption from Publication displaces the saved pair.
+  // Take the old record while entry holds cell. Use the pre-decision
+  // comparison and predecessor, before the job and reports disappear.
+  contract savePublication(@kind, @job, @revision, @fallback, @mode, @identity, out) = {
+    match [kind, job] {
+      ["Adopted", ["Publication", base, ["Compared", ticket, check, _, draft, _], reports]] => {
+        for (_ <- archive) {
+          archive!([[revision + 1, identity, mode, [base, ticket, check], draft, fallback], reports]) |
+          out!(true)
+        }
+      }
+      _ => out!(true)
+    }
+  } |
+
+  // Both inputs come from the same joined peek. The counter can advance
+  // without a new publication. The remaining six fields must match exactly.
+  contract readPublication(@facts, @store, @job, @decisions, @saved, out) = {
+    new result in {
+      IDLE_READ |
+      for (@record <- result) {
+        match [record, saved] {
+          [[], _] => out!([])
+          [[_, revision, writer, mode, scope, draft, fallback], [publishedPair, reports]] => {
+            if (publishedPair == [revision, writer, mode, scope, draft, fallback]) {
+              out!([record, reports])
+            } else { out!(["Incomplete"]) }
+          }
+          _ => out!(["Incomplete"])
+        }
+      }
+    }
+  } |

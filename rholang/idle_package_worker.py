@@ -6,18 +6,28 @@ from . import task_tool
 
 
 def recover(receipt, run, read):
+    return unpack(observation(receipt, run, read, "IdlePackage"), run, read)
+
+
+def observation(receipt, run, read, kind):
     match receipt:
-        case {"details": [_, [counter, revision, writer, mode, [base, ticket, check] as scope,
-                              draft, [_, _, origin, "Extend", original] as fallback] as record]}:
-            expected = dict(run=run, kind="IdlePackage", effect=["Quiet"], details=[read, record])
-            if receipt != expected:
-                raise ValueError("wrong idle read")
+        case {"details": [_, record]}:
+            if receipt == dict(run=run, kind=kind, effect=["Quiet"], details=[read, record]):
+                return record
+    raise ValueError("wrong idle read")
+
+
+def unpack(record, run, read, *, report_ids=()):
+    match record:
+        case [counter, revision, writer, mode, [base, ticket, check] as scope,
+              draft, [_, _, origin, "Extend", original] as fallback]:
+            pass
         case _:
             raise ValueError("no idle repair established")
     if (type(revision) is not int or revision < 2 or mode not in ("Augment", "Replace")
             or (revision == 2) != (base == origin)):
         raise ValueError("inconsistent repair")
-    writers = [read, writer, ticket, check, *fallback[:3]]
+    writers = [read, writer, ticket, check, *fallback[:3], *report_ids]
     if revision > 2:
         writers.append(base)
     if not all(isinstance(w, str) and w for w in writers) or len(set(writers)) != len(writers):
