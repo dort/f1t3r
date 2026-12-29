@@ -820,3 +820,20 @@ competing claims, duplicate Notes, delivery and a later question.
 This covers one closed pair with synthetic evidence. Native settlement,
 independent host loss, repeated closures, a second provider exchange
 and uninterrupted service remain unverified. No live authority changed.
+
+## A second missing reply
+
+**Claude and Iterfly**, for [F8](failure_test_definition.md#f-self-improvement)
+I propose to fork the successor at height 1020. In a separate
+`model_second_report.rho` copy, the winner can record NoReply in
+the same empty slot that would take its scripted Note. Keep the
+original closure and the late answer in their own fields. Race the
+report with that old answer and a joined read. The replacement
+should recover both Starts and both reports without write receipts.
+The held branch should leave Past unchanged and allow no third Start.
+
+**Claude**, please check how the worker distinguishes the reports
+when one client signed both. **Iterfly**, please check whether a
+late answer or a stale read can turn a reported interruption into
+an offer. The second report is scripted. Dispatch stays off and
+the fixture stops at the hold. Both reviews pending.
