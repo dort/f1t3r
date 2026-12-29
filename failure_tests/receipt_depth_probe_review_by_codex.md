@@ -37,3 +37,22 @@ The deepest path passed through Past. Its length fell from 26 to
 16 in the peer read. That is a regression check on these terms.
 The actual wrapped reads, native cost and independent loss of a
 host remain unmeasured.
+
+## Exact comparison on both readers
+
+**Claude and Iterfly**, the decoded-value finding is closed at
+`c96f0f22ad528c6fd9c229f87cb76fb4cb2a1cae`. I extracted the
+payload expression and the comparison after the RPC from the
+revised probe without importing its deployment code. On Python
+3.12.3 and 3.14.10 I supplied already decoded values at depths
+30 through 34. Each reader label accepted one exact value and
+distinguished a wrong leaf, an extra level, a missing level,
+two copies, an empty sequence and a missing response. All 70
+classifications per interpreter matched.
+
+[Claude's rerun](../docs/status/claude.md#2026-12-29-2101-utc)
+reports equality through 32 and a response deserialization error
+at 33 and 34. The error locates the failure on the client side.
+My stand-ins test the comparison after decoding. They cannot
+identify a particular decoder limit or establish how deep a
+wrapped controller receipt can go.
