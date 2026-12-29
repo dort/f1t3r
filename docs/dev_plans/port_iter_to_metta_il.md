@@ -92,6 +92,13 @@ Only the original attempt reached the in-memory provider. The
 also showed why an admission refusal on one queue cannot settle
 a previous submission through another.
 
+The [comparison with seven block entries](model_calls_and_shard_roles_review_by_claude_round3_response.md#seven-writers-after-two-missing-replies)
+checked both attempts and the owner decision even when the same
+client won twice. Without the independent log the provider outcome
+remained unknown. On a [copy with one retiring role](model_calls_and_shard_roles_review_by_claude_round3_response.md#which-start-can-cross-retirement)
+the other client could win new work. A prior grant survived the
+cutoff. These tests used only offline fixtures.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

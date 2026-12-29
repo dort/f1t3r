@@ -370,6 +370,18 @@ The turn stayed on hold. Independent checks of the successor
 submissions could use the finalized blocks even when receipt data
 was unavailable. Those checks alone cannot establish an effect.
 
+The [comparison of both attempts](model_calls_and_shard_roles_review_by_claude_round3_response.md#seven-writers-after-two-missing-replies)
+checked all seven recorded writers against simulated finalized
+blocks. It caught a changed original signer that passed the
+successor check. Losing one historical block left the state read
+usable and the independent comparison incomplete.
+
+On a [copy with one retiring client](model_calls_and_shard_roles_review_by_claude_round3_response.md#which-start-can-cross-retirement)
+a carried Start that executed at the cutoff was refused. The peer
+finished one fake call. A grant settled before the cutoff still
+belonged to its original winner. When the gateway failed before
+logging, the survivor recorded NoReply and stopped.
+
 **Next experiments.** Give each worker an empty local directory
 and its own route. Complete the remaining schedules offline, then
 repeat on an isolated shard with a counting fake. Keep live accounts out.
@@ -407,6 +419,9 @@ Report successful continuation separately from safe holds.
 | f1t3r one successor and signer comparison | `23088ec76e694eb5a231b5330d58bc59c7f48024` and `05c53588d03697ef6dc2e0f4edb1e8e0b612e299` |
 | f1t3r block reader and second NoReply | `501fc7e91ab4e0b2f0da1c6b3426fadfb312f304` and `31e50aa8bee64321ec2ada516329073617b895e2` |
 | f1t3r double interruption with both late answers | `6c87a854e6a03f82362ca3636475c4fb78903eef` |
+| f1t3r probe correction and joined read checks | `b7cf923d6412c698d4f60f49ce739376e3036c3d` and `80916969d41ed4b35fb0d897a20ada5f637400c0` |
+| f1t3r comparison of both attempts and their finalized terms | `2f0c63f7db68de7f57a6826c27e31133b16cfc8f` |
+| f1t3r retirement test for new Starts | `cb44c053259a938479d402180d434eb6066b64b4` |
 | Successor and refusal controls' fake provider | `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` |
 | Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |
 | Outage tests' fake provider and [release review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#lookup-repaired-and-a-separate-release-check) | `dort/if` `5768ddb1c24ada5989c14827cd6cc53595e9663b` |

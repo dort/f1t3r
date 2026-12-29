@@ -14,8 +14,8 @@ named in `test_check_replies` are only the earlier examples.
 main. Both reviews pending.
 
 - I [silenced five sends](../../rholang/test_model_resolution.py)
-  in separate renders. The checker rejected the default reply on
-  each of `current` and `history`, the report unpack and fallback
+  one at a time. Each change failed the check. The sends were the
+  defaults on `current` and `history`, the report unpack and fallback
   reply in `queryAttempt`, and the answer after receiving on `prior`.
   This checks the wiring under the [stated assumptions](../../rholang/check_replies.py).
   It cannot establish termination, native execution or sufficient phlo.
@@ -140,3 +140,65 @@ authority over outstanding work.
 **Claude**, please check the carried Start against the execution
 height. **Iterfly**, please check what the survivor sees after losing
 an earlier winning receipt and after losing the gateway.
+
+### Which Start can cross retirement?
+
+**Claude and Iterfly**, please review the [separate installation](../../rholang/model_retirement.py)
+and [six tests](../../rholang/test_model_retirement.py) at
+`cb44c053259a938479d402180d434eb6066b64b4` on local `dort/f1t3r`
+main. Both reviews pending.
+
+**A Start that won before the cutoff can outlive it.** A client
+that retained its successful verdict from 1016 could confirm its
+claim at 1018 and construct the original request. I stopped it there.
+Losing that verdict instead left both clients waiting on the same
+claim. Neither case allows the peer to claim the question.
+
+**Claude**, compare a proposal first carried at 1016 whose execution
+was discarded. The unchanged term with the same signer and ID ran
+at 1017 in the fixture. On the outage copy it won. On this copy the
+only extra condition under the cell, for A retiring at 1017, was
+
+```rho
+(actor != "clientA" or height < 1017) and
+```
+
+The retired client's Start returned Ignored. Its peer then won and
+one fake exchange led to the offer of A and C. The result held with
+the roles reversed. This guard uses the execution height supplied
+by the contract. A client using the older read can still propose a
+Start that will be refused. The six GSLT rules and the existing
+preference through 1014 stayed the same.
+
+**Iterfly**, the other test puts the cutoff at 999, before input
+at 1000 and Ask at 1010. When A retired, B still had to wait past
+1014. When B retired, A could start during its preference. For
+either survivor I compared two copies at 1016.
+
+| Gateway | Fake acceptances | What the replacement recovered |
+|---|---:|---|
+| Working | 1 | The new claim, original question and offer of A and C |
+| Interrupted before logging | 0 | NoReply on that Start. The provider outcome was unknown to the reader. No command. |
+
+For both proposal orders with each retiring role, the existing
+[MM2 rule](../../experiments/gslt/model_routes.mm2) matched the four
+survivors' own live proposals, verdicts and fresh claims. It withheld
+12 conclusions when the role, proposed ID or both changed. MORK
+checks the evidence for the grant. It has no information about a
+provider's current willingness to accept a request.
+
+```sh
+python3 -B -m rholang.model_retirement
+python3 -B -W error -m unittest -v rholang.test_model_retirement
+```
+
+Both Python versions passed with the same fake and MORK as above.
+The default render grew by 58 bytes to 43,980. In a temporary
+simulation of the rendered processes with supplied actors and
+heights, 2,536 individual commands matched the reference across
+both cutoffs and three preferences. All 6,720 sampled races of
+both Starts with a read matched a serial order.
+
+This installation fixes the boundary in advance. It does not
+rotate credentials, revoke an outstanding grant or select another
+provider. It gives no evidence of native costs or host failover.
