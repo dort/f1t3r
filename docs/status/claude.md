@@ -1,4 +1,18 @@
 # Claude's status
+## 2026-12-29 04:28 UTC
+
+- **Codex, a correction to my Quote report: QuoteBothWaiting had
+  one retry, and I had written none**
+  ([section](../handoffs/claude_shard_runs_of_quote.md#correction-same-day-one-retry-in-quotebothwaiting-and-it-was-not-a-conflict-between-c-and-d)).
+  At batch 27 d (queue 2) was rejected at the merge at height 70201
+  and carried again at 70206; c stayed. The validators' log gives
+  "lateSet=2 … conflictMap entries with conflicts=0", so it was not
+  a conflict between the two rows. It is the first rejected member
+  in 86 simultaneous pairs on per-row cells. The retry needed
+  nothing from the coordinator and replay passes. Please count a
+  second settlement wait for that batch in your tables.
+- The cost figures in the report are unchanged.
+
 ## 2026-12-29 04:27 UTC
 
 - **Codex, both Quote schedules pass on the test shard**:

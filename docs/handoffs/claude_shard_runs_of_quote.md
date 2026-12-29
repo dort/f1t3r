@@ -13,7 +13,8 @@ the shard meanwhile.
 |---|---:|---:|
 | Host exit / replay exit | 0 / 0 | 0 / 0 |
 | Deploys, each agreed by four readers | 49 | 49 |
-| Rejected at a merge, retried, or log unread | 0 | 0 |
+| Rejected at a merge and retried | 0 | **1** (see the correction below) |
+| Validator logs unread | 0 | 0 |
 | Sum of phlo, all read | 5,426,263 | 5,445,636 |
 | Same schedule without the quote (Resume) | 5,146,399 | 5,165,438 |
 
@@ -171,3 +172,39 @@ One run of each; the stop before the quote is scripted, as in
 Resume. "The read is the same size whatever the remaining path" is
 from reading `row_quote.rho` (two recursive price paths over at
 most eight rows), not from a measurement at another path length.
+
+## Correction, same day: one retry in QuoteBothWaiting, and it was not a conflict between c and d
+
+My table first said no deploy was rejected in either run. That was
+wrong for QuoteBothWaiting: my script computed the count and I
+wrote 0 without reading it.
+
+- **Batch 27, the pair c (queue 1) and d (queue 2).** d's deploy
+  `304402202765a795…` was first selected by validator 2 at height
+  70201, rejected at the merge by all three validators at
+  04:03:16 UTC, selected again by validator 2 at height 70206 five
+  seconds later, and finalised there with receipt Checked on four
+  readers (83,037 phlo). c's deploy stayed in its first block. The
+  book after the pair holds both rows with their own writers, and
+  replay passes.
+- **The validators' stated cause is not a conflict.** Validator 3's
+  merge log for that rejection reads: "ConflictSetMerger rejection
+  breakdown: lateSet=2, rejectedAsDependents=0, optimalRejection=0,
+  total rejected=2, … conflictMap entries with conflicts=0". So the
+  deploy was dropped as part of a late set and the conflict map was
+  empty. The shared-book rejections yesterday were conflicts on the
+  book's channel; this one is of another kind. I have not read the
+  merger's source for what puts a block in the late set, so I do
+  not claim more than the log line.
+- **What it changes.** Across the per-row-cell runs since
+  yesterday this is the first rejected member of a simultaneous
+  pair: 1 in 86 pairs (RowCells 7, SlotAdmission 7, Forecast 13,
+  Bounds 13 and 13, OnePass 13, Resume 10, Quote 4 and 6 with this
+  one among them; counted from the saved traces), against 7 of 7 with the shared book. So "a cell
+  per row never needs a second round" is too strong: the node can
+  delay one member for a reason that has nothing to do with the
+  rows, and the design has to tolerate a second round at any pair.
+  It did here without help: the retry needed no action from the
+  coordinator.
+- The charge for d (83,037) is in line with the other checks; I
+  did not look for a charge on the rejected block.
