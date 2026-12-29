@@ -29,16 +29,26 @@ def recover(receipt, run, read, step, start, owner, records, *, uri=None, inclus
             command == ["StartSuccessor", number, event, step, store[1], start, report, owner],
             "wrong successor")
     writers = [start, report, owner, winner, *late[:1]]
+    expected = [(winner, command)]
+    note, offer, application, second_report = None, [], [], []
     match result:
         case []:
-            status, note, offer = "Pending", None, []
+            status = "Pending"
+        case [writer, reported, actor, signal]:
+            require(type(reported) is int and at <= reported <= height and actor == client
+                    and signal == ["ReportSuccessor", command, winner, ["NoReply"]],
+                    "wrong successor report")
+            writers.append(writer)
+            expected.append((writer, signal))
+            status, second_report = "NoReply", result
         case [note, noted, actor, signal, offer, prediction]:
             require(type(noted) is int and at <= noted <= height and actor == client
                     and signal == ["AnswerSuccessor", command, winner, ["Wants", "open_tasks"]],
                     "wrong successor answer")
             writers.append(note)
+            expected.append((note, signal))
             model_resolution_worker.check_offer(wait, note, offer, prediction)
-            status = "Applied"
+            status, application = "Applied", result
         case _:
             raise ValueError("invalid successor result")
     pending_query_worker.package(base, wait, run, read, *writers)
@@ -47,9 +57,6 @@ def recover(receipt, run, read, step, start, owner, records, *, uri=None, inclus
     # only. The verified ModelPair remains necessary to identify the effect.
     checked = []
     if uri is not None or inclusions is not None:
-        expected = [(winner, command)]
-        if result:
-            expected.append((note, signal))
         require(isinstance(uri, str) and isinstance(inclusions, list) and len(inclusions) == len(expected),
                 "incomplete successor inclusions")
         for (writer, submitted), observed in zip(expected, inclusions, strict=True):
@@ -59,7 +66,8 @@ def recover(receipt, run, read, step, start, owner, records, *, uri=None, inclus
             activation_race.check_inclusion(observed, model_clients.KEYS[client], term)
             checked.append(writer)
     return dict(original=proof, decision=decision, successor=successor, status=status,
-                application=result, note=note, offer=offer, checked_inclusions=checked, command=[])
+                application=application, report=second_report, note=note, offer=offer,
+                checked_inclusions=checked, command=[])
 
 
 if __name__ == "__main__":

@@ -16,7 +16,7 @@ from .test_query_start import fresh
 OWNER, WINNER, LATE = "owner-close", "second-start", "old-answer"
 
 
-class Successors(ResolutionScenario, unittest.TestCase):
+class SuccessorScenario(ResolutionScenario):
     controller = model_successor
 
     def close(self, client):
@@ -39,6 +39,8 @@ class Successors(ResolutionScenario, unittest.TestCase):
         receipt = dict(run=self.run_id, kind=kind, effect=effect, details=deepcopy(details))
         return dict(receipt=receipt, run=self.run_id, read=read, step=step, start=start, owner=OWNER, records=rows)
 
+
+class Successors(SuccessorScenario, unittest.TestCase):
     def test_one_note_in_every_order_even_when_the_signer_and_answer_are_identical(self):
         for original in (A, B):
             held, closed, old, start, rows = self.close(original)

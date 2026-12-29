@@ -1,0 +1,13 @@
+        // Entry holds cell and linkStep holds links. A report and a Note
+        // compete for the same empty result. Neither can replace the other.
+        [[attempt, decision, late, [client, winner, at, command], []],
+         ["ModelSuccessor", ["ModelJob", _, _, _, claim], bound],
+         ["Model", _], ["ReportSuccessor", _, _, _]] => {
+          if (actor == client and claim == [client, winner, at] and bound == command and
+              not (height < at) and identity != winner and identity != command.nth(5) and
+              identity != command.nth(6) and identity != command.nth(7) and
+              signal == ["ReportSuccessor", command, winner, ["NoReply"]]) {
+            links!([attempt, decision, late, pair.nth(3), [identity, height, actor, signal]]) |
+            out!("SuccessorReported", facts, store, job, ["Quiet"], [identity, height, actor, signal])
+          } else { links!(pair) | decline!(facts, store, job, *out) }
+        }
