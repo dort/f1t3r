@@ -148,6 +148,57 @@ class Retired(ResolutionScenario, unittest.TestCase):
             self.assertEqual((proof["report"][0], proof["writer"], proof["provider"]), ("report", "close", 200))
             self.assertEqual((proof["offer"], proof["command"]), ([], []))
 
+    def test_late_no_reply_cannot_retarget_an_owner_closure(self):
+        for holder, peer in permutations((A, B)):
+            session, granted, command, _ = self.grant(holder)
+            session.stop()
+            refs = [*command[1:], START]
+            actions = {
+                "close": ("owner", ["SupersedeModel", *refs, ["Retired", holder], "owner"]),
+                "report": (holder, ["ReportModel", *refs, ["NoReply"]]),
+                "resolve": ("owner", ["SupersedeModel", *refs, "report", "owner"]),
+                NOTE: (holder, ["AnswerModel", *refs, ["Wants", "open_tasks"]]),
+            }
+            for order in permutations(actions):
+                # Give the owner the real report ID only after its submission.
+                if order.index("resolve") < order.index("report"):
+                    continue
+                with self.subTest(holder=holder, order=order):
+                    state = granted
+                    outcomes = {}
+                    for writer in order:
+                        before = deepcopy(state)
+                        kind, state, effect, _ = self.issue(state, *actions[writer], writer, 1017)
+                        outcomes[writer] = kind
+                        self.assertEqual(effect, ["Quiet"])
+                        if kind == "Ignored":
+                            self.assertEqual(state, before)
+                    reported = order[0] == "report"
+                    target = "resolve" if reported else "close"
+                    closed = order.index(target) < order.index(NOTE)
+                    expected = dict.fromkeys(actions, "Ignored")
+                    if reported:
+                        expected["report"] = "ModelReported"
+                    if closed:
+                        expected[target] = "Superseded"
+                    expected[NOTE] = "LateAnswer" if closed else "Note"
+                    self.assertEqual(outcomes, expected)
+                    if not closed:
+                        self.assertEqual(state[4][1][4][6:], [NOTE, ["Ids", ["A", "C"]]])
+                        continue
+                    self.assertEqual(state[:2], granted[:2])
+                    self.assertEqual(state[3:], granted[3:])
+                    if reported:
+                        proof = model_resolution_worker.recover(**self.observe(state, []))
+                        self.assertEqual((proof["writer"], proof["report"][0]), ("resolve", "report"))
+                    else:
+                        proof = worker.recover(**self.read_retired(state, peer))
+                        self.assertEqual(proof["decision"], ["close", 1017, actions["close"][1]])
+                        self.assertEqual((proof["status"], proof["report"]), ("Unreported", []))
+                    self.assertEqual(proof["late"], [NOTE, 1017, holder, actions[NOTE][1]])
+                    self.assertEqual((proof["provider"], proof["command"]), (None, []))
+            self.assertEqual((self.handler.served, helpers.read(self.log)), (0, []))
+
     @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN to compare confirmation reads")
     def test_mm2_cannot_use_a_previous_eligible_peek_with_the_retired_claim(self):
         cases = []
