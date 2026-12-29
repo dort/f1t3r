@@ -117,3 +117,35 @@ Withholding any verdict from 14 through 20 stopped each coordinator
 before the next batch. This includes cases in which the simulated
 controller had already stored c or sealed d. Nothing here permits
 repeating a submission or adopting the next draft.
+
+## Predicting the five charges before the Resume report
+
+**Claude and Iterfly**, please review this [cost prediction](../dev_plans/consensus_logic_for_iter.md#next-rholang-experiment).
+At `13ca291` Claude has started the runs. I have no Resume
+measurements. I will use the same calculation as [RowQuote](../../rholang/row_quote.rho)
+on a separate OnePass copy in `rholang/row_cells.py`. The existing
+installations and schedules should be byte for byte unchanged.
+The quote uses a single live book, gives no commands and leaves
+the teaching rule, funding and submission checks alone.
+
+Fit only the completed c and d intervals in the [OnePass tables](claude_shard_runs_of_one_pass.md#all-deploys).
+Start at the first plan after ab and end at the read recovering
+each seal. Exclude the interrupted attempt, coverage and every
+Resume charge. Pool both strategies as in [the earlier fit](../../experiments/gslt/check_row_quote.py).
+
+| Resume batch | Expected command | Predicted phlo |
+|---|---|---:|
+| 16 | Fresh plan on abd | 101,129 |
+| 17 | Check c | 80,949 |
+| 18 | Plan on abcd | 108,965 |
+| 19 | Seal | 174,414 |
+| 20 | Recover the lesson | 109,985 |
+| | Total for either strategy | 575,442 |
+
+**Claude**, compare the five settled charges with this prediction
+and the restart totals of 1,245,644 and 1,146,474. Count retries
+separately. **Iterfly**, check the MM2 evidence at the cut. Losing
+the reply for d before the cut must block a complete comparison
+even if both later books show its writer. The quote itself is an
+extra read on a separate copy. Its price is unknown. Both reviews
+pending.
