@@ -66,11 +66,23 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
     blocks = {}
     locations = {}
     pair = None
+    release_test = source in ("held-only", "held-first", "closed-first")
     if source in ("left-first", "right-first"):
         pair = [records.request_record(session, 2, json.dumps({"session": session}).encode())
                 for session in ("left", "right")]
     elif source in ("request-first", "other-first"):
         pair = [rows["S"], {"kind": "annotation"}]
+    elif release_test:
+        # A prior automatic release spent this step's allowance. No subsequent
+        # tool call has ended the step. C closes R, but U is still unresolved.
+        prior = dict(request="previous", decision="honoured", rule="within-bounds",
+                     published=True, time=0)
+        (root / "allowance.json").write_text(json.dumps(
+            dict(sequence=3, step_ended=1, released=2, decisions={"previous": prior})))
+        if source != "held-only":
+            pair = [rows["A"], records.supersede_record("R", "automatic")]
+    paired = "A" if release_test else "S"
+    check_lookup = paired == "S" and pair is not None
 
     def add(height, parents, *deploys):
         name = f"{len(blocks) + 1:064x}"
@@ -90,7 +102,7 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
                 term = ""  # hypothetical observer omits the source, not an empty on-chain program
             if deploy == "C" and source in ("map-first", "list-first"):
                 term = term.removesuffix(" }") + " | deployId!([0, 3]) }"
-            if deploy == "S" and pair:
+            if deploy == paired and pair:
                 # One fixed term. Only the order served by the observer changes.
                 term = (records.record_term(pair[0]).removesuffix(" }") + " | deployId!("
                         + records.record_term(pair[1]).split("deployId!(", 1)[1])
@@ -161,8 +173,8 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
         if deploy == "C" and source in ("map-first", "list-first"):
             values = [rows[deploy], [0, 3]]
             return Row(par=values if source == "map-first" else values[::-1])
-        if deploy == "S" and pair:
-            return Row(par=pair if source in ("left-first", "request-first") else pair[::-1])
+        if deploy == paired and pair:
+            return Row(par=pair if source in ("left-first", "request-first", "held-first") else pair[::-1])
         return Row(par=[rows[deploy]])
 
     node.show_block.side_effect = show
@@ -176,7 +188,7 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
     calls = []
 
     def provider(call_file, digest, deploy, session, attempt, body):
-        calls.append((deploy, session, json.loads(body)) if pair else deploy)
+        calls.append((deploy, session, json.loads(body)) if check_lookup else deploy)
         call = json.loads(call_file.read_text())
         call.update(state="answered", status=200, response="e30=")
         call_file.write_text(json.dumps(call))
@@ -222,9 +234,9 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
                     raise AssertionError("expected one failure after seeing the tip")
             else:
                 instance.serve_new_records()
-        if not complete and (node.send_deploy.called or instance.allowance["decisions"]):
+        if not complete and (node.send_deploy.called or instance.allowance["decisions"] != initial_decisions):
             raise AssertionError("published a reply or decided a release during the gap")
-        if pair:
+        if check_lookup:
             named = records.read_record(node, "S", locations["S"])
             lookup = None if named is None else (named.get("kind"), named.get("session"))
             return "".join(delivered), complete, saved(), lookup, owner_can_target(
@@ -233,6 +245,7 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
                 chain.next_height, saved(), "".join(calls))
 
     instance = start_bridge()
+    initial_decisions = instance.allowance["decisions"].copy()
     try:
         if mode == "resume":
             # The child stopped before poll returned. Only its files survive.
@@ -298,6 +311,10 @@ def trial(checkout, root, gap, mode, *, older_tip=False, remember_tip=False, pol
             blocks[closure].deploys[0].term = records.record_term(rows["C"])
         node.last_finalized_block.return_value = blocks[tip]
         restored = step()
+        if release_test:
+            decision = instance.allowance["decisions"].get("A", {})
+            return (restored, sorted(instance.unresolved), decision.get("request"),
+                    decision.get("decision"), decision.get("rule"), decision.get("published"))
         if mode == "held":
             decision = instance.allowance["decisions"]["A"]
             if (decision["rule"] != "within-bounds" or not decision["published"]
@@ -348,17 +365,36 @@ def check_request_pair(checkout, *, single=False):
     failed = False
     orders = ("request-first", "other-first") if single else ("left-first", "right-first")
     for order in orders:
-        with TemporaryDirectory() as tmp, redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+        with TemporaryDirectory() as tmp, redirect_stdout(StringIO()), redirect_stderr(StringIO()) as errors:
             polls = trial(checkout, Path(tmp), None, "reference", source=order)
         first = "RCSS" if single else "RC"
-        ok = True
+        diagnostics = errors.getvalue().splitlines()
+        ok = not diagnostics if single else (
+            len(diagnostics) == 1 and "deploy S" in diagnostics[0] and "height 4" in diagnostics[0]
+            and "request" in diagnostics[0] and not any(name in diagnostics[0] for name in ("left", "right")))
         for expected, (rows, complete, saved, lookup, owner, calls) in zip((first, "", ""), polls, strict=True):
             ok &= (rows, complete, saved) == (expected, True, 5)
             if single:
-                ok &= owner == "identified" and calls == [("S", "session", {})]
+                ok &= lookup == ("request", "session") and owner == "identified" and calls == [("S", "session", {})]
             else:
                 ok &= lookup is None and owner != "identified" and not calls
-        print("PASS" if ok else "FAIL", order, "(rows, complete, saved height, lookup, owner, cumulative calls)", polls)
+        print("PASS" if ok else "FAIL", order, diagnostics,
+              "(rows, complete, saved height, lookup, owner, cumulative calls)", polls)
+        failed |= not ok
+    return int(failed)
+
+
+def check_release_pair(checkout):
+    """A decision naming closed R cannot release held U. The step's allowance is spent."""
+    failed = False
+    for order in ("held-only", "held-first", "closed-first"):
+        with TemporaryDirectory() as tmp, redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+            result = trial(checkout, Path(tmp), "data", "held", source=order)
+        poll, unresolved, *decision = result
+        ok = unresolved == ["U"] and not poll[-1]
+        if order == "held-only":
+            ok &= poll == ("RCAS", True, 0, 5, 5, "") and decision == ["U", "refused", "one-per-step", True]
+        print("PASS" if ok else "FAIL", order, "(last poll, unresolved, target, decision, rule, published)", result)
         failed |= not ok
     return int(failed)
 
@@ -454,6 +490,8 @@ def main():
                           help="require two requests at one deploy ID to be withheld in either order")
     scenario.add_argument("--request-lookup", action="store_true",
                           help="compare lookup and dispatch for one request beside an unrelated map")
+    scenario.add_argument("--release-pair", action="store_true",
+                          help="keep the step bound when two automatic supersedes share a deploy")
     scenario.add_argument("--older-tip", action="store_true",
                           help="fall behind after a partial poll")
     scenario.add_argument("--poll-error", action="store_true",
@@ -465,6 +503,8 @@ def main():
     args = parser.parse_args()
     if args.request_pair or args.request_lookup:
         return check_request_pair(args.if_checkout, single=args.request_lookup)
+    if args.release_pair:
+        return check_release_pair(args.if_checkout)
     full = ("RCS", True, 0, 5, 5, "S")
     quiet = ("", True, 0, 5, 5, "S")
     print("Each poll shows (rows, complete, unserved, reader next height, saved height, cumulative calls)")
