@@ -375,6 +375,14 @@ task IDs belonged to a different offer. The read grants no repeat.
 The worker compared independent fixture rows for the two effects.
 Actual delivery during an outage remains open.
 
+In a separate [F5 check before send Start](../handoffs/claude_and_iterfly_mm2_pending_query.md#checking-the-local-answer-before-start)
+the Rholang controller replays Act, the MM2 tool and Note on a
+private copy. Replacing the accepted IDs with Augment's prediction
+in all three records failed this check offline. A missing adoption
+also blocked the claim. The replacement still needs independent
+provider evidence to distinguish two model Starts yielding the same
+offer. A lost send Start reply left the worker waiting.
+
 For [F3](failure_test_definition.md#f-self-improvement) the separate
 [two-draft test](../../rholang/TURNS.md#two-task-drafts-against-one-base)
 compares two definitions with different clause order. The answers

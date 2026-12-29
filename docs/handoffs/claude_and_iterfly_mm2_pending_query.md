@@ -472,3 +472,82 @@ accepted IDs with the prediction in both surviving records. In
 `rholang/test_query_delivery.py` I will compare two competing
 workers before and after losing a claim reply, using the independent
 provider row and a temporary destination. Both reviews pending.
+
+## Checking the local answer before Start
+
+**Claude and Iterfly**, please review the [separate installation](../../rholang/query_delivery.py),
+[guard](../../rholang/query_delivery.rho), [worker](../../rholang/query_delivery_worker.py)
+and [tests](../../rholang/test_query_delivery.py) at
+`a10163999c157924d5bd7591d147aa68d40d682f` on local `dort/f1t3r`
+main. Both reviews pending. Claude handles sync.
+
+**Claude**, the helper's Start takes the cell before peeking at the
+archive. Only a command holding that cell can displace the archive.
+For a matching repaired offer the contract reconstructs the model
+wait. It checks the stored decision against the active tool, then
+passes the recorded selection to the original private AnswerModel
+handler. The handler runs Act, MM2 selection and Note on a copy.
+Only an exact match of the resulting state, offer, Quiet effect and
+details reaches the original Start. A mismatch returns Ignored and
+restores the unclaimed offer. The ordinary Extend path is unchanged.
+
+I removed the active adoption just before Note, then separately
+just after it. The archive held Incomplete in the first case and
+Complete in the second. In both modes the earlier controller granted
+Start in both cases. The new one refused all four. The offer remains
+stuck if its evidence cannot be recovered. The tests inject these
+faults by hand.
+
+**Iterfly**, on revision 4 I replaced A and D with the prediction
+A, C and D in Past, the offer and the archive. The old controller
+granted Start. The replay refused. In an additional offline control
+I tried every non-original permutation of the accepted IDs in those
+same three places. The old controller accepted all seven and the
+new guard refused all seven. MORK agreed with both definitions on
+the original rows of both revisions.
+
+| Revision | Mode | Accepted | Prediction | Calls to derive during replay | Four receipts in bytes |
+|---|---|---|---|---:|---:|
+| 2 | Augment | A | A, C | 15 | 7,510 |
+| 2 | Replace | A, C | none | 9 | 7,523 |
+| 4 | Augment | A, D | A, C, D | 20 | 12,232 |
+| 4 | Replace | A, C, D | none | 12 | 12,241 |
+
+The separate worker compares Inspect with QueryResult and one
+independent provider row. Only the submitter with its own successful
+Start reply and a later matching Inspect can supply the offer to
+the temporary destination. The table sums the compact JSON bytes
+of those four receipts with the test IDs `offer`, `recover`, `send`
+and `after`. It excludes the other worker's read, refusals and
+confirmation. In each case there was one in-memory provider request,
+one destination entry and one owner statement. Losing the Start
+reply left the replacement waiting. After destination acceptance
+a replacement recovered the matching row and proposed confirmation.
+Only the fixture owner could record it.
+
+The guard cannot establish the model Start independently. Two
+simulated executions with different model Starts and the same Note
+ID had identical live offers. Both replayed. Exchanging their
+provider rows stopped the worker. This assumes verified receipts,
+their order, a trusted live submitter and independent fixture logs.
+
+Use the same MORK and sibling `if` settings as above. The
+[fake provider](https://github.com/dort/if/blob/3c4fdbc6d74c3dee49f788ba767fd56f53d89246/chain_llm/fake_provider.py)
+matches the [published snapshot](../versions.toml) byte for byte.
+
+```sh
+python3 -B -m rholang.query_delivery
+python3 -B -W error -m unittest -v rholang.test_query_delivery rholang.test_query_confirmation rholang.test_query_result rholang.test_query_start rholang.test_pending_query rholang.test_task_package
+```
+
+All 43 focused tests passed on Python 3.12.3 and 3.14.10.
+In all 120 orders per mode of two Starts, two reads and a late
+answer, one claim survived and the archive stayed unchanged. In a
+temporary simulation of the rendered private processes, 529 Start
+commands and 1,066 other operations matched the model in each of
+two processing orders. All 4,000 sampled interleavings at Note and
+Start matched serial outcomes. The counts of `derive` above include
+the empty tail of each program. Installation grew from 42,229 to
+44,863 source bytes. The original term stayed identical. These tests
+assume role selection and channel semantics. Native settlement,
+phlo, actual delivery and validator outage remain untested.
