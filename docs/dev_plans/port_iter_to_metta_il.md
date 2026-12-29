@@ -71,8 +71,17 @@ claim and produced no offer. In that case one read identified
 both the owner decision and the late answer after receipt loss.
 No repeat ran. The
 [repaired reference bridge](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan)
-kept the other request held across restart. The [caller](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#what-the-caller-can-infer-from-one-release)
-still assumes the saved proposal names exactly its own request.
+kept the other request held across restart. At `dort/if` `215cc82`
+the [caller also checked both IDs](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#recovery-after-the-caller-checks-both-ids)
+before clearing the saved attempt.
+
+On a [separate copy with one successor](model_calls_and_shard_roles_review_by_claude_response.md#which-attempt-wrote-the-tool-result),
+the owner decision closed the original Start. The successor's
+scripted answer added A and C to memory once in all 24 offline
+orders and signer combinations. One read recovered both attempts
+through rollback. Simulated finalized blocks supplied an independent
+check on who submitted the successor commands. No second model call ran.
+The one occupied slot cannot take another pair.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).

@@ -344,6 +344,14 @@ identified the writer and recovered the original NoReply. The next
 repaired Note displaced the last saved answer. The closed path
 stopped before any successor attempt.
 
+On the [successor copy](model_calls_and_shard_roles_review_by_claude_response.md#which-attempt-wrote-the-tool-result)
+both attempts asked the same question and returned the same tool
+request. Even with the same signer, only the answer linked to the
+new Start could advance the turn. The old answer remained attributable
+after rollback and another repaired query. This test uses one pair,
+a simulated owner decision and a scripted successor. Only the
+original attempt reached the in-memory provider.
+
 **Next experiments.** Give each worker an empty local directory
 and its own route. Complete the remaining schedules offline, then
 repeat on an isolated shard with a counting fake. Keep live accounts out.
