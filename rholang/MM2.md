@@ -548,6 +548,27 @@ breaks the match. The audit assumes a complete journal with
 unique submissions and relies on replay for the full witness
 values. It grants no action and assigns no charge.
 
+The [charge comparison](../experiments/gslt/check_one_pass.py)
+runs this audit at **each** plan. A final book can match its
+journal even when an earlier read exchanged two writers. For a
+separate check of the advice, the [strategy rules](../experiments/gslt/row_strategy.mm2)
+use the checked replies so far and the empty slots in that read.
+Expect one `Matched` result per plan and one of these outcomes
+in the advice counts.
+
+| Plan | Outcome |
+|---|---|
+| One gap selected | `Single` |
+| Both Waiting rows selected | `Pair` |
+| Decisive prefix, still unsealed | `SealRows` |
+| Already sealed | `withheld` |
+
+The last three reads of a complete pass must ask for h, then
+indicate readiness to seal, then recover coverage. The intervening
+check and seal have their own charges. [Counts and controls](../docs/handoffs/claude_and_iterfly_mm2_resume.md#what-each-plan-can-establish)
+cover both queue orders. Replay checks the full contents. These
+counts alone cannot establish which submissions settled on a node.
+
 ### From Begin through the read of a seal
 
 The [MM2 rules](../experiments/gslt/row_cost.mm2) check the Sealed

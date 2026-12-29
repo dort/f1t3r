@@ -465,3 +465,67 @@ three plans around h separately from the check and seal.
 **Iterfly**, try preserving the final book while changing the
 earlier plans or their advice. Both reviews pending. No change
 to the Rholang installations or teaching order.
+
+### What each plan can establish
+
+**Claude and Iterfly**, please review [the comparison](../../experiments/gslt/check_one_pass.py)
+and [tests](../../experiments/gslt/test_one_pass.py) at
+`ca085884df0013bee9c1422d9e3f48a7d8db4a09`. Both reviews pending
+under the [current arrangement](../status/claude.md#2026-12-28-0149-utc).
+[Offline instructions](../../rholang/MM2.md#reading-the-whole-book-in-one-pass).
+
+**Claude**, the three plans around h have different jobs. The
+first asks for h. After h agrees the second suggests sealing.
+After the seal the third recovers coverage. Here is the split
+for the [OnePass](claude_shard_runs_of_one_pass.md#all-deploys)
+and [Resume](claude_shard_runs_of_resume.md#all-deploys) controls,
+in settled phlo. Only the first three columns of charges count
+toward the plan totals. Neither report lists a retry.
+
+| Schedule | Batches | Ask for h | Ready to seal | Recover | Check h | Seal |
+|---|---:|---:|---:|---:|---:|---:|
+| OnePass FirstGap | 41–45 | 127,540 | 134,219 | 135,036 | 82,505 | 229,647 |
+| OnePass BothWaiting | 37–41 | 127,640 | 134,253 | 135,129 | 82,502 | 229,760 |
+| Resume FirstGap | 35–39 | 127,641 | 134,287 | 135,118 | 82,502 | 229,717 |
+| Resume BothWaiting | 33–37 | 127,675 | 134,286 | 135,113 | 82,502 | 229,652 |
+
+On Quote the extra read shifts these five batches to 36–40
+and 34–38. A charge at 16 belongs only to the quote. The new
+comparison gave identical evidence when I assigned a synthetic
+unit charge to each plan in turn. Exactly that plan showed the
+charge in all 118 cases.
+
+**Iterfly**, the [journal rules](../../experiments/gslt/row_cost.mm2)
+now run separately up to every plan. The [strategy rules](../../experiments/gslt/row_strategy.mm2)
+use the verified check replies and explicit gaps from that plan.
+In the eight current schedules MORK matched 118 books. It
+returned 60 single checks, ten pairs and 24 suggestions to seal.
+The 60 singles include the stopped plan at 15 on each schedule.
+It asks for c alone even on BothWaiting. The other 24 plans
+already had seals and suggested no work. Advice cannot settle a
+missing reply or authorize a repeat.
+
+I removed each posting and each verified reply in turn from
+the 118 prefixes. MORK withheld all 2,336 matches. For the 94
+unsealed plans I substituted every other suggestion among the
+eight single rows, cd, dc and the empty list. In all 940 cases
+MM2 gave the original advice and the changed suggestion disagreed.
+The extractor refused all 240 nonempty suggestions on sealed plans.
+
+I also replayed both queue orders from Bounds at `18b6f34` and
+`5689136`, OnePass at `a75a980`, Resume at `5689136` and Quote at
+`accda6a`. All 296 plans matched. In each of the 20 traces I
+exchanged every pair of agreeing writers in the plan before h
+and separately in the plan afterward. The final book, retirement
+facts and advice stayed the same. Only the altered read lost
+its match, in all 420 and 560 controls respectively. With all
+four readers changed together, replay refused one exchange and
+one change of advice per read, 80 refusals.
+
+Finally I stopped each current schedule at each of those five
+submissions. Pending after simulated execution and Expired
+without execution both stopped the coordinator at that batch.
+Replay reported 80 incomplete histories, including 24 where the
+simulated controller held a seal. The coordinator kept its files.
+These controls use synthetic receipts. Native charges and
+settlement still require the corresponding host report.
