@@ -16,8 +16,8 @@ def verify(receipt, run, read, step, records):
             raise ValueError("no completed query established")
 
 
-def check_result(result, run, read, step, records, *writers):
-    """Check the archived Note shared by the two historical reads."""
+def check_result(result, run, read, step, records, *writers, matches=query_start_worker.matches):
+    """Check an archived Note against the chosen fixture's independent exchange."""
     match result:
         case ["Complete", start, base, ["Context", store, ["Question", event, ask], _] as context,
               ["send.0", "fixture", source, question, n, writer, note, value] as offer, prediction]:
@@ -30,7 +30,7 @@ def check_result(result, run, read, step, records, *writers):
     # must never see this historical context as an outstanding question.
     wait = ["AwaitAnswer", n, context]
     files = pending_query_worker.package(base, wait, run, read, start, note, *writers)
-    if writer != store[1] or not query_start_worker.matches(records, run, wait, start):
+    if writer != store[1] or not matches(records, run, wait, start):
         raise ValueError("wrong repair or missing independent provider evidence")
     rows = store[4]
     original = task_tool.select(files["rollback"][1][4][3], rows)

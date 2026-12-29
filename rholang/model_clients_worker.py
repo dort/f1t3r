@@ -16,9 +16,22 @@ def recover(receipt, run, read, records, client):
         case _:
             raise ValueError("missing model job")
     require(receipt == dict(run=run, kind="QueryAttempt", effect=["Quiet"], details=receipt["details"])
-            and ref == read and priority in ("Either", *CLIENTS)
-            and type(height) is int and type(through) is int and 0 <= through - WINDOW <= height,
-            "invalid assignment")
+            and ref == read, "invalid assignment")
+    start = check_assignment(priority, through, claim, height)
+    # Reuse the original checks on the two MM2 files, writer IDs and provider bytes.
+    projected = dict(receipt, details=[ref, [start, base, wait]])
+    view = query_start_worker.recover(projected, run, read, records)
+    if claim:
+        if claim[0] != client:
+            view["command"] = []
+    elif priority not in ("Either", client) and height <= through:
+        view["command"] = []
+    return dict(view, priority=priority, through=through, claim=claim, height=height)
+
+
+def check_assignment(priority, through, claim, height):
+    require(priority in ("Either", *CLIENTS) and type(height) is int and type(through) is int
+            and 0 <= through - WINDOW <= height, "invalid assignment")
     start = []
     if claim != []:
         match claim:
@@ -29,15 +42,7 @@ def recover(receipt, run, read, records, client):
                 start = writer
             case _:
                 raise ValueError("invalid claim")
-    # Reuse the original checks on the two MM2 files, writer IDs and provider bytes.
-    projected = dict(receipt, details=[ref, [start, base, wait]])
-    view = query_start_worker.recover(projected, run, read, records)
-    if claim:
-        if claim[0] != client:
-            view["command"] = []
-    elif priority not in ("Either", client) and height <= through:
-        view["command"] = []
-    return dict(view, priority=priority, through=through, claim=claim, height=height)
+    return start
 
 
 def live_start(before):

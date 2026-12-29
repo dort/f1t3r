@@ -1,0 +1,53 @@
+  // Entry still owns cell. Recover the exact pre-Note context from the
+  // adopted repair and the winning claim before replacing the live job.
+  contract saveModel(@facts, @store, @job, @decisions, @waiting, @details, @identity, @height, out) = {
+    new prior, checked in {
+      queryAttempt!(facts, store, job, decisions, *prior) |
+      for (@attempt <- prior) {
+        match [attempt, waiting, details] {
+          [[[priority, through, [client, start, at]], base, ["AwaitAnswer", n, context]],
+           ["Offered", offer], [writer, value, prediction, winner, signer]] => {
+            if (client == signer and start == winner and writer == store.nth(1) and
+                offer == ["send.0", "fixture", job.nth(1).nth(1), job.nth(1).nth(2),
+                          n, writer, identity, value]) {
+              checked!(["ModelNote", [priority, through, [client, start, at]], base,
+                        context, offer, prediction, height])
+            } else { checked!(["Incomplete"]) }
+          }
+          _ => checked!(["Incomplete"])
+        }
+      } |
+      for (@record <- checked; _ <- archive) {
+        archive!([job.nth(1).nth(2), record, []]) | out!(decisions)
+      }
+    }
+  } |
+
+  // Only the helper Start route enters here. Ask the original controller
+  // first. An ordinary send or a refusal must leave the archive alone.
+  contract startDelivery(@signal, @identity, @facts, @store, @job, @height, out) = {
+    new result in {
+      govern!("helper", signal, identity, facts, store, job, height, *result) |
+      for (@kind, @after, @chosen, @waiting, @effect, @details <- result) {
+        match [kind, store.nth(3)] {
+          ["Started", [_, _, _, "Extend", _]] => {
+            for (@saved <- archive) {
+              match saved {
+                [step, ["ModelNote", _, _, ["Context", original, _, past],
+                        ["send.0", "fixture", _, ask, _, _, _, value], _, noted], []] => {
+                  if (job == ["Offered", saved.nth(1).nth(4)] and step == ask and original == store and
+                      facts.nth(3) == ["Past", ["Add", ["Did", "open_tasks", value], past]] and
+                      not (height < noted)) {
+                    archive!([step, saved.nth(1), ["helper", identity, height]]) |
+                    out!(kind, after, chosen, waiting, effect, details)
+                  } else { archive!(saved) | decline!(facts, store, job, *out) }
+                }
+                _ => { archive!(saved) | decline!(facts, store, job, *out) }
+              }
+            }
+          }
+          _ => out!(kind, after, chosen, waiting, effect, details)
+        }
+      }
+    }
+  } |

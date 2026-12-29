@@ -23,16 +23,19 @@ def request(run, wait, start):
 
 def matches(records, run, wait, start):
     """Require one independent receipt for this exact request and closed fixture answer."""
+    return matches_exchange(records, request(run, wait, start), ANSWER)
+
+
+def matches_exchange(records, expected, answer):
     if not isinstance(records, list) or len(records) != 1 or not isinstance(records[0], dict):
         return False
     row = records[0]
-    expected = request(run, wait, start)
     return (row.get("path") == "/chat/completions" and row.get("status") == 200
-            and row.get("has_authorization") is False and row.get("session") == run
+            and row.get("has_authorization") is False and row.get("session") == expected["run"]
             and row.get("request_deploy_id") == expected["request_id"]
             and row.get("attempt") == str(expected["attempt"])
             and row.get("body") == base64.b64encode(json.dumps(expected["payload"]).encode()).decode()
-            and row.get("response_body") == base64.b64encode(json.dumps(ANSWER).encode()).decode())
+            and row.get("response_body") == base64.b64encode(json.dumps(answer).encode()).decode())
 
 
 def recover(receipt, run, read, records):
