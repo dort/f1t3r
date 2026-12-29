@@ -8,6 +8,13 @@ from .probe import require
 SWITCH = 1015  # First Ask height using the second spelling in this fixture.
 
 
+def recipe_guard():
+    """Validate the original Ask height, even across a change before Start or Report."""
+    boundary = SWITCH + model_clients.WINDOW
+    return f'''((recipe == "Spaced1" and through < {boundary}) or
+                 (recipe == "Compact1" and not (through < {boundary})))'''
+
+
 def install(run, keys, *, preferred):
     source = model_index.install(run, keys, preferred=preferred)
     layer = Path(__file__).with_suffix(".rho").read_text()
@@ -18,11 +25,7 @@ def install(run, keys, *, preferred):
     # the provider's assignment metadata and the tool offer unchanged.
     ask = f'''out!("Ask", after, chosen, ["ModelJob", waiting, "{preferred}", height + {model_clients.WINDOW}, []],
                      ["Quiet"], details)'''
-    # Check the assignment against the original Ask height, even when
-    # the Start executes on the other side of the switch.
-    boundary = SWITCH + model_clients.WINDOW
-    known = f'''((recipe == "Spaced1" and through < {boundary}) or
-                 (recipe == "Compact1" and not (through < {boundary})))'''
+    known = recipe_guard()
     for old, new, count in (
         ("queryAttempt, archive,", "freezeRequest, queryAttempt, archive,", 1),
         ("  contract queryAttempt(", layer + "\n  contract queryAttempt(", 1),

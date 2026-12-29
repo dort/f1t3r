@@ -1,0 +1,18 @@
+; A client report and a later read must agree with the request authorized
+; by this Ask and Start. A body atom denotes one exact byte string.
+(exec 11 (, (Ask $v $input $step $base Spaced1))
+         (, (Version $v $input $step $base Spaced1)))
+(exec 12 (, (Ask $v $input $step $base Compact1))
+         (, (Version $v $input $step $base Compact1)))
+(exec 13 (, (Version $v $input $step $base $recipe)
+            (Won $v $input $step $base $recipe $client $start $body)
+            (Report $v $input $step $base $recipe $client $start $writer $observation)
+            (Read $v $input $step $base $recipe $client $start $writer $observation $body))
+         (, (Checked $v $input $step $start $writer $observation)))
+; These conclusions describe recorded outcomes only. They give no grant.
+(exec 14 (, (Checked $v $input $step $start $writer NoReply)
+            (Wait $v $input $step $start $writer Model))
+         (, (Action $v Held $step $start)))
+(exec 15 (, (Checked $v $input $step $start $writer Credit402)
+            (Wait $v $input $step $start $writer Rest))
+         (, (Action $v Refused $step $start)))

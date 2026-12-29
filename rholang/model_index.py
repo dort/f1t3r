@@ -59,6 +59,14 @@ def lookup(index, entries, target):
     return []
 
 
+def append(index, entries, step, start, record, body):
+    """Allocate one immutable entry with a link to the previous head."""
+    head, by_step = index
+    require(step not in by_step, "reused Step deploy ID")
+    return ([[step, start], {**by_step, step: [start, []]}],
+            {**entries, (step, start): [head, record, body]})
+
+
 def transition(state, actor, signal, deploy, *, run, height, preferred):
     *live, index, entries = state
     if len(signal) == 2 and signal[0] == "ModelHistory":
@@ -77,9 +85,7 @@ def transition(state, actor, signal, deploy, *, run, height, preferred):
     if kind == "Note" and live[2][:1] == ["ModelJob"]:
         step, record, _, body = after[4]
         start = body[3]
-        require(step not in by_step, "reused Step deploy ID")
-        entries = {**entries, (step, start): [head, record, body]}
-        index = [[step, start], {**by_step, step: [start, []]}]
+        index, entries = append(index, entries, step, start, record, body)
     elif kind == "Started" and live[1][3]:
         step, start = head
         index = [head, {**by_step, step: [start, after[4][2]]}]

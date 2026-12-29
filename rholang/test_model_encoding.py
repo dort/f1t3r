@@ -18,7 +18,7 @@ from .test_model_routes import A, B, Queue, RouteScenario
 from .test_query_start import fresh
 
 
-class Encodings(RouteScenario, unittest.TestCase):
+class EncodingScenario(RouteScenario):
     controller = model_encoding
 
     def submit(self, state, who, signal, writer, height):
@@ -65,6 +65,17 @@ class Encodings(RouteScenario, unittest.TestCase):
         self.refused(state, client, answer, height + 1)
         return state, settled[1]
 
+    def history(self, state, target, height):
+        cmd = ["ModelHistory", target]
+        read = "read-" + str(height)
+        term = gslt.Call(cmd).term(self.run_id, URI)
+        same, result = Queue(self).submit(state, "runner", cmd, read, term, height, None)
+        self.assertEqual(same, state)
+        receipt = model_history_worker.indexed_receipt(result, self.run_id, URI, read, target)
+        return dict(receipt=receipt, run=self.run_id, read=read, target=target)
+
+
+class Encodings(EncodingScenario, unittest.TestCase):
     def rollback(self, first=A, second=B):
         self.provider()
         self.assertEqual(self.asked[2][5], "Spaced1")
@@ -94,15 +105,6 @@ class Encodings(RouteScenario, unittest.TestCase):
         self.assertEqual(state[1][:2], [5, "rollback"])
         self.assertEqual((self.handler.served, len(helpers.read(self.log))), (2, 2))
         return state, (self.asked, again), (early, late)
-
-    def history(self, state, target, height):
-        cmd = ["ModelHistory", target]
-        read = "read-" + str(height)
-        term = gslt.Call(cmd).term(self.run_id, URI)
-        same, result = Queue(self).submit(state, "runner", cmd, read, term, height, None)
-        self.assertEqual(same, state)
-        receipt = model_history_worker.indexed_receipt(result, self.run_id, URI, read, target)
-        return dict(receipt=receipt, run=self.run_id, read=read, target=target)
 
     def test_both_requests_after_two_rollbacks_and_changed_defaults(self):
         for first, second in product((A, B), repeat=2):

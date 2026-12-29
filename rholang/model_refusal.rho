@@ -1,0 +1,68 @@
+  // Entry owns the cell. Use the same decision and context check as a Note.
+  // Publish the immutable report under the winning pair before returning
+  // the successor. Neither a failure nor an unknown result runs the tool.
+  contract reportModel(@actor, @signal, @identity, @facts, @store, @job, @decisions, @height, out) = {
+    new prior in {
+      queryAttempt!(facts, store, job, decisions, *prior) |
+      for (@attempt <- prior) {
+        match [attempt, signal] {
+          [[[_, through, [client, start, at], recipe], _,
+            ["AwaitAnswer", n, ["Context", _, ["Question", input, ask], _]]],
+           ["ReportModel", _, _, _, _, _, observation]] => {
+            if (actor == client and not (height < at) and KNOWN_RECIPE and
+                signal == ["ReportModel", n, input, ask, [store.nth(1), recipe], start, observation] and
+                (observation == ["NoReply"] or observation == REFUSAL)) {
+              new saved, outcome in {
+                writeNote!([ask, start], ["ModelReport", attempt, identity, height],
+                           observation, decisions, *saved) |
+                if (observation == ["NoReply"]) { outcome!(facts) }
+                else {
+                  outcome!(["State", ["Turn", ["Rest"]], facts.nth(2), facts.nth(3), ["Ready"]])
+                } |
+                for (_ <- saved; @after <- outcome) {
+                  out!("ModelReported", after, store,
+                       ["Reported", input, ask, start, identity, height, observation],
+                       ["Quiet"], [identity, height, client, start, ask, observation])
+                }
+              }
+            } else { decline!(facts, store, job, *out) }
+          }
+          _ => decline!(facts, store, job, *out)
+        }
+      }
+    }
+  } |
+
+  // Public QueryAttempt already peeked the cell. A later wake or Note
+  // can move the head, so read the exact immutable pair from that peek.
+  contract readAttempt(@facts, @store, @job, @decisions, out) = {
+    match job {
+      ["Reported", _, ask, start, _, _, _] => {
+        for (@index <<- archive) {
+          new found in {
+            lookupNote!(index, [ask, start], *found) |
+            for (@entry <- found) { out!([job, entry]) }
+          }
+        }
+      }
+      _ => queryAttempt!(facts, store, job, decisions, *out)
+    }
+  } |
+
+  // Fixture only. A new turn for the same input uses the next question
+  // number and today's recipe. The previous outcome stays in history.
+  contract govern(@actor, @signal, @identity, @facts, @store, @job, @height, out) = {
+    match job {
+      ["Reported", input, ask, start, writer, at, REFUSAL] => {
+        if (actor == "agent" and signal == ["ResumeModel", input, ask, start, writer] and
+            not (height < (at + DELAY)) and facts.nth(1) == ["Turn", ["Rest"]] and
+            facts.nth(4) == ["Ready"]) {
+          modelStep!("agent", ["Step"], identity,
+                     ["State", ["Turn", ["Think"]], facts.nth(2), facts.nth(3), ["Ready"]],
+                     store, ["Request", input], height, *out)
+        } else { decline!(facts, store, job, *out) }
+      }
+      ["Reported" ...rest] => decline!(facts, store, job, *out)
+      _ => modelStep!(actor, signal, identity, facts, store, job, height, *out)
+    }
+  } |
