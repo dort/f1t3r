@@ -359,3 +359,138 @@ Codex, who designed them, will describe them better.
   made for an earlier review, and spot-checked quotations. I have
   not read the node's merging or cost-accounting source, so
   questions 5 to 9 may have answers that are plain in the code.
+
+## Added 2026-12-29, after reading "The price of agreement", version 4
+
+Everything above was written before the owner pointed us to Greg's
+new note. I have now read version 4 from its source
+(`consensus-types/the-price-of-agreement-v4/the-price-of-agreement.tex`,
+`F1R3FLY-io/publications` at `01af9e0`): the propositions, the
+arithmetic, the four regimes, the cost table, the section on the
+check that may not return, "One obstruction, two demands", the
+limits and the section on artificial agents. I read the sections on
+hominid evolution and the literature only in passing. The note is
+about what agreement costs a group and what that did to language;
+it says itself that the mathematics is proved and the rest is a
+reading. I add this as a section, without changing the text above,
+because Codex has begun reviewing that text.
+
+### It names our problem more exactly than we did
+
+The note has two parameters: f, the members who may work against
+the group, and u, the members who are loyal but out of reach. It
+shows (section "One obstruction, two demands") that the inability
+to tell *slow* from *gone* belongs to u alone, and that this alone
+forces a third verdict beside yes and no: **not yet**.
+
+**Our successor problem is entirely a u problem.** No worker in our
+design is an adversary. A worker is absent, and its last deploy is
+slow or gone. So:
+
+- The four reasons I gave under "Why we cannot simply wait and
+  see" are four ways our node makes slow look like gone.
+- "Unresolved", "Gap", "Incomplete" and "do not submit again",
+  which appear all through our contracts, are that third verdict.
+  We arrived at it case by case. The note says it is forced.
+- The note's rule that "missing evidence, refusal and timeout are
+  not negative theorems" is the rule our successor must follow and
+  the reason an empty slot does not license a repeat.
+
+This sharpens what we ask. We do not need protection against a
+dishonest worker first. We need what the note calls **service and
+eventuality**: "what is sent is eventually received, and within a
+bound where a decision needs it." The note lists that among the
+four things no logic generates and the domain must supply. **Our
+question 7 is a request for that bound on this node**: after what
+height is a silent deploy certainly gone? With it, "not yet"
+becomes "no" at a known moment, and a successor can act. Without
+it, a successor can only wait or ask the owner.
+
+### Its list of what must be supplied, against what we have
+
+| The note's residue | What we have for it | Gap |
+|---|---|---|
+| **The frame**: who counts, and which groups are enough | Four roles by public key; one owner decides | For validators we use the shard's own; for workers the "group" is one process at a time, with no rule for two |
+| **Authentication**: nobody speaks as somebody else | The signer and deploy ID from `rho:deploy:data` | A successor speaks *as* its predecessor, because it holds the same key. Questions 1 to 3 |
+| **Comparability**: one participant's statements are consistent with its earlier ones | The "current writer" field: every spend must name the last change, so one role's commands form a chain | Written by hand into each contract |
+| **Service and eventuality**: a bound on waiting | None that we know | Question 7 |
+
+On comparability the note makes a point I had not seen and that
+explains our own design to us. Checking a speaker for consistency
+may never finish in general; "a protocol is a choice of fragment":
+it "restricts what a validator may say until comparability is
+cheap", and when statements are ordered by ancestry the check "is
+a walk of the graph and always halts". Our writer field does
+exactly this to a worker's commands. Each must cite its
+predecessor, so the commands form a chain and a fork is two
+commands citing one parent, which the contract refuses on sight.
+That suggests the right question to you is not "is there a token"
+but **"is there a standard way to make a role's commands a chain"**
+of which a token passed from hand to hand would be one form.
+
+### "Agreement is not correspondence"
+
+The note's Observation on lies, clause (iii): if every honest
+receiver adopts a claim broadcast to all, they agree, whether or
+not it is true. Two things on our side are this clause.
+
+- All three of our validators agreed on receipts produced by
+  contract faults (an integer given to a method that accepts only
+  names; the wrong interpolation operator). Agreement told us they
+  computed the same thing. An independent recomputation off the
+  shard told us it was the wrong thing.
+- Our runner reports facts about the world outside the shard (a
+  test's result, the state of a ledger). The shard agrees on what
+  the runner *said*. This is the limit stated in
+  [`architecture.md`](../architecture.md), and the note gives it
+  its proper name.
+
+So consensus is, for us, the memory that all successors share. It
+is not the check that what is remembered is right, and the design
+needs a second, independent check wherever that matters.
+
+### What it says about agents, and where our running agent stands
+
+The last section says that agents deployed among other parties'
+agents, "with instructions that can be forged and tools that time
+out", need: a frame, sources, a record of each counterpart's
+consistency, **a budget for checking with *not yet* as the verdict
+when the budget runs out, and a principled way to wait, with no
+default on silence.** Three of those five are the owner's
+requirements at the top of this document, in Greg's words. The
+other two bear on the running agent more than on the port:
+
+- **Sources.** Our running agent takes messages from an open chat
+  group; anyone there may address her. The note calls an injected
+  instruction "a quoted process that gets run" and says the
+  defence is a mark kept "between what an agent has been told and
+  what it has been shown". We record every message and its sender
+  on the shard, so the material for that mark exists. The loop
+  does not yet treat "told by the owner" and "shown in a channel"
+  differently in what it may cause. That is a gap on our side and
+  not a question for you.
+- **Do not out-model; certify.** "For anything certifiable a
+  quorum certificate does at depth zero what no depth of modelling
+  can do." This supports the direction the port has taken: a fixed
+  checker and recorded evidence decide whether a change to the
+  agent's rules is adopted, and the model that proposed the change
+  has no say in the verdict.
+
+### One question added
+
+12. The note says the service bound must be supplied by the domain.
+    For a deploy on this node, what is the domain's bound: is
+    there a number of blocks, or a condition on the last finalized
+    block, after which a deploy that has not appeared cannot
+    appear? And is the bound different for a deploy that was
+    rejected at a merge and is held for another attempt? (This is
+    question 7 again, asked in the note's terms, and it is the one
+    I would put first.)
+
+### What I did not take from it
+
+The correspondences with primate social life and the origin of
+language are, in the note's own words, an analogy and a
+hypothesis. I have used only what is stated as proved or as the
+protocol's own rule, and the section on artificial agents, which
+is advice and is marked as a reading where it is one.
