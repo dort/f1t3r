@@ -54,6 +54,22 @@ class ReaderTests(unittest.TestCase):
         self.client.show_block.assert_not_called()
         self.client.get_data_at_deploy_id.assert_not_called()
 
+    def test_inclusion_survives_an_unavailable_receipt_reader_but_cannot_certify_an_effect(self):
+        self.client.get_data_at_deploy_id.side_effect = TimeoutError("unavailable")
+        with self.assertRaises(TimeoutError):
+            self.read()
+        self.client.get_data_at_deploy_id.reset_mock()
+        views = {node: race.observe_inclusion(self.client, "id", {1: FINAL}) for node in race.READERS}
+        result = dict(deploy="id", views=views)
+        race.check_inclusion(result, "signer", "term")
+        self.assertTrue(all("receipts" not in view for view in views.values()))
+        with self.assertRaisesRegex(ValueError, "missing receipt observations"):
+            race.agreed(result, "signer", "term", RUN)
+        self.client.show_block.side_effect = LookupError("block unavailable")
+        with self.assertRaises(LookupError):
+            race.observe_inclusion(self.client, "id", {1: FINAL})
+        self.client.get_data_at_deploy_id.assert_not_called()
+
     def test_failed_or_unrelated_deploy_has_no_receipt(self):
         for field, value in (("errored", True), ("systemDeployError", "fail"), ("sig", "other")):
             self.shown.deploys = [SimpleNamespace(**dict(vars(self.item), **{field: value}))]

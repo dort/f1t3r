@@ -33,8 +33,8 @@ ROWS = [["A", "Active", "Now"], ["B", "Waiting", "Later"], ["C", "Delivered", "N
 OPEN_ANSWER = ["Ids", ["B", "A"]]
 
 
-def observe(client, deploy, states, decode):
-    """One poll on a supplied reader. Never use the block of a pending carrier."""
+def observe_inclusion(client, deploy, states):
+    """Read the finalized submission independently of data at the deploy ID."""
     status = client.deploy_finalization_status(deploy)
     state = states.get(status.state, "UNKNOWN")
     view = dict(deploy=deploy, state=state)
@@ -47,9 +47,16 @@ def observe(client, deploy, states, decode):
     included = [d for d in shown.deploys if d.sig == deploy]
     require(len(included) == 1 and not included[0].errored and not included[0].systemDeployError,
             "missing, duplicate or failed deploy")
-    data = client.get_data_at_deploy_id(deploy, block_hash=block)
-    return dict(view, block=block, signer=included[0].deployer, term_sha256=digest(included[0].term),
-                receipts=[decode(p) for p in data.par] if data is not None else [])
+    return dict(view, block=block, signer=included[0].deployer, term_sha256=digest(included[0].term))
+
+
+def observe(client, deploy, states, decode):
+    """One poll on a supplied reader. Never use the block of a pending carrier."""
+    view = observe_inclusion(client, deploy, states)
+    if view["state"] != "DEPLOY_STATE_FINALIZED":
+        return view
+    data = client.get_data_at_deploy_id(deploy, block_hash=view["block"])
+    return dict(view, receipts=[decode(p) for p in data.par] if data is not None else [])
 
 
 def check_inclusion(result, signer, term):
@@ -71,6 +78,7 @@ def agreed(result, signer, term, run, *, earlier_blocks=()):
     """Accept exactly one receipt per deploy, even though four nodes serve it."""
     check_inclusion(result, signer, term)
     deploy, views = result["deploy"], result["views"]
+    require(all(isinstance(v.get("receipts"), list) for v in views.values()), "missing receipt observations")
     # The host polls until all readers have a receipt or its deadline passes.
     # Only classify a common absence after checking every signed inclusion.
     if all(v["receipts"] == [] for v in views.values()):

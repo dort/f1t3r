@@ -54,6 +54,10 @@ class Queue:
                                                        deploys=[item])
         node.get_data_at_deploy_id.return_value = SimpleNamespace(par=[receipt])
         status = PENDING if fault == "carrier" else "DEPLOY_STATE_FINALIZED"
+        if fault == "block-only":
+            views = {name: race.observe_inclusion(node, writer, {1: status}) for name in race.READERS}
+            node.get_data_at_deploy_id.assert_not_called()
+            return after, dict(deploy=writer, views=views)
         views = {name: race.observe(node, writer, {1: status}, deepcopy) for name in race.READERS}
         if fault == "carrier":
             self.test.assertEqual(kind, "ModelStarted")
