@@ -5,7 +5,8 @@ import os
 from pathlib import Path
 from unittest import TestCase, skipUnless
 
-from rholang import activation_race, evidence, row_cells
+from rholang import activation_race, evidence, learn, row_cells, row_quote
+from rholang.search import candidates
 from rholang.test_activation_race import RUN
 from rholang.test_forecast_race import ForecastFixture
 from .check_one_pass import (after_stop, continuation, prices, quote_evidence, quote_position, recoveries,
@@ -117,6 +118,30 @@ class QuoteAuditTests(TestCase):
                     quote[2][3]["a"][0] = prefix[2][1]
                 with self.subTest(name=name, field=field), self.assertRaises(ValueError):
                     quote_evidence(changed, name)
+
+    def test_the_same_quote_evidence_precedes_two_different_serial_lessons(self):
+        for name, rows in self.rows.items():
+            reference = quote_evidence(recoveries(rows)[1][:6], name)
+            options = dict(run=RUN, strategy=name, one_pass=True)
+            lessons = []
+            for draft in candidates("Open"):
+                state, begun = row_cells.transition([], "agent", ["Begin", "genesis", "Open", draft],
+                                                    "ticket", run=RUN)
+                prefix = [(12, "ticket", begun, None)]
+                for batch, writer, command in (
+                    (13, "a", ["CheckRow", "ticket", "a"]), (13, "b", ["CheckRow", "ticket", "b"]),
+                    (14, "d", ["CheckRow", "ticket", "d"]), (15, "stop", ["RowPlan", "ticket"]),
+                    (16, "quote", ["RowQuote", "ticket"]),
+                ):
+                    state, reply = row_quote.transition(state, "runner", command, writer, **options)
+                    prefix.append((batch, writer, reply, None))
+                # Only drafts that passed ab and failed d fit the quoted interruption.
+                if reply["kind"] != "RowQuote" or state[3]["d"][1] == ["Agreed"]:
+                    continue
+                self.assertEqual(reply["details"][-1], [575442, 575442])
+                self.assertEqual(quote_evidence(prefix, name), reference)
+                lessons.append(learn.example(draft, "Open")[1])
+            self.assertCountEqual(lessons, ["c", "c", "c", "d"])
 
     @skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN for the quote prefix")
     def test_quote_and_stop_agreeing_on_the_wrong_writers_preserve_the_work_count(self):
