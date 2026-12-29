@@ -160,7 +160,15 @@ retirement ended an unclaimed reservation at the cutoff. Existing
 grants stayed with their holders. A [flat Past](../handoffs/claude_and_iterfly_mm2_model_debits.md#depth-of-the-peer-read)
 reduced the peer read from 26 to 16 nested lists. The offline
 worker checks its own reconstruction limit before proposing Start.
-Native readability and loss before the second return remain open.
+Native readability remains open.
+
+Before the second return, [one runner read](../handoffs/claude_and_iterfly_mm2_model_unreported.md#one-read-after-the-second-start)
+recovered both debits, the first refusal and the exact intended
+requests. The same receipt fit a peer that lost its winning verdict,
+one that stopped after confirmation and one whose request reached
+the fake handler. All 16 offline schedules held the unreported
+claim. Only an independent log could confirm the second exchange.
+Neither a missing report nor a logged success authorized a repeat.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
