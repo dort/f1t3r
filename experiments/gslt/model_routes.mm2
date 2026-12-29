@@ -1,0 +1,7 @@
+; One view per live client and question. Queued and Carrier may describe
+; earlier observations. Only a finalized Start and a later matching peek
+; can corroborate the live client's own proposal.
+(exec 11 (, (Live $v $client $step $id)
+            (Settled $v $client $step $id $height)
+            (Claim $v $client $step $id $height))
+         (, (Action $v Dispatch $id)))
