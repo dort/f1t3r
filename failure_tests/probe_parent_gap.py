@@ -56,27 +56,30 @@ def trial(checkout, root, missing, restart, pin, second_gap=None):
         instance.answer = answer
         return instance
 
+    height_file = root / "next_height"
     instance = start()
     try:
         instance.serve_new_records()
         first = list(observed)
+        if missing and (first or height_file.exists()):
+            raise AssertionError("first incomplete walk answered or wrote a checkpoint")
         if second_gap is not None:
             # A restart during an incomplete recovery, either at the same
             # missing height or with a second gap deeper in the ancestry.
             gap = second_gap
             instance.serve_new_records()
-            if observed:
-                raise AssertionError("unreachable request appeared during the gap")
-        checkpoint = int((root / "next_height").read_text())
+            if observed or height_file.exists():
+                raise AssertionError("second incomplete walk answered or wrote a checkpoint")
+        checkpoint = int(height_file.read_text()) if height_file.exists() else None
         missing = 0  # all parents become readable
         if restart:
             instance.lock.close()
             if pin:  # positive control on this synthetic directory only
-                (root / "next_height").write_text("1")
+                height_file.write_text("1")
             instance = start()
         resume = instance.chain.from_height
         instance.serve_new_records()
-        final = int((root / "next_height").read_text())
+        final = int(height_file.read_text())
         return checkpoint, first, resume, observed, final
     finally:
         instance.lock.close()
@@ -93,7 +96,8 @@ def main():
                                           (3, True, False, 40)]:
         with TemporaryDirectory() as tmp:
             saved, first, resume, observed, final = trial(checkout, Path(tmp), missing, restart, pin, second)
-        ok = observed == ["B"] and final == 91
+        ok = (saved == (None if missing else 91) and first == ([] if missing else ["B"])
+              and resume == 1 and observed == ["B"] and final == 91)
         failures += int(not ok)
         print("PASS" if ok else "FAIL", f"missing={missing}, restart={restart}, pin={pin}, second={second}, "
               f"first={first}, saved={saved}, reader floor={resume}, total={observed}, final={final}")

@@ -48,7 +48,7 @@ def check(checkout, root):
 
     def release(proposal, request, now):
         with patch.object(bridge.time, "time", return_value=now):
-            b.chain = SimpleNamespace(lowest_read=1, next_height=2, poll=lambda: [
+            b.chain = SimpleNamespace(complete=True, lowest_read=1, next_height=2, poll=lambda: [
                 (proposal, "iter", records.supersede_record(request, "blocked-user-task"))])
             b.serve_new_records()
         decision = b.allowance["decisions"].get(proposal)
@@ -76,7 +76,7 @@ def check(checkout, root):
         yield "cached answer across restart", held("third", now + 2) == "one-per-step"
         # Explicit owner decisions clear the outstanding refused requests.
         def owner(request):
-            b.chain = SimpleNamespace(lowest_read=1, next_height=2, poll=lambda: [
+            b.chain = SimpleNamespace(complete=True, lowest_read=1, next_height=2, poll=lambda: [
                 ("owner-" + request, "owner", records.supersede_record(request, "owner"))])
             b.serve_new_records()
         owner("third")

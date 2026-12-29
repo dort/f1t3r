@@ -1,11 +1,10 @@
-"""Reproduce an owner supersede hidden after a clean bridge start.
+"""Check that the bridge waits for a temporarily hidden owner supersede.
 
 Use the reference reader, bridge and call journal. Replace the node, keys,
-provider and response publication. Verify the observed counterexample and
-controls, without touching an existing state directory.
+provider and publication. All state lives in a temporary directory.
 """
 import argparse
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import json
 from pathlib import Path
@@ -17,10 +16,6 @@ from probe_held_restart import modules
 
 
 class Unavailable(Exception):
-    pass
-
-
-class Incomplete(Exception):
     pass
 
 
@@ -36,15 +31,16 @@ def trial(checkout, root, gap, mode):
                node_grpc_address=None, start_height=1)
     rows = {"R": records.request_record("session", 1, b"{}"),
             "C": records.supersede_record("R", "owner"),
+            "A": records.supersede_record("U", "automatic"),
             "S": records.request_record("session", 2, b"{}")}
     blocks = {}
     locations = {}
 
-    def add(height, parents, deploy=None):
+    def add(height, parents, *deploys):
         name = f"{len(blocks) + 1:064x}"
         info = Row(blockNumber=height, blockHash=name, parentsHashList=parents)
         blocks[name] = Row(blockInfo=info, deploys=[])
-        if deploy:
+        for deploy in deploys:
             locations[deploy] = name
             signer = "owner" if deploy == "C" else "iter"
             blocks[name].deploys.append(Row(sig=deploy, deployer=signer, errored=False))
@@ -54,7 +50,13 @@ def trial(checkout, root, gap, mode):
     request = add(2, [start], "R")
     closure = add(3, [request], "C")
     sibling = add(3, [request])
-    tip = add(4, [closure, sibling], "S")
+    if mode == "held":
+        # The bridge already has R in memory behind an unresolved U.
+        # A releases U but C closes R. Only S should reach the provider.
+        (root / "unresolved.json").write_text('["U"]')
+        tip = add(4, [closure, sibling], "A", "S")
+    else:
+        tip = add(4, [closure, sibling], "S")
 
     def show(name):
         if gap == "parent" and name == closure:
@@ -72,7 +74,6 @@ def trial(checkout, root, gap, mode):
     records.sign_record = lambda client, key, record: Row(
         sig=record["request"].encode(), SerializeToString=lambda: b"synthetic")
     records.wait_finalized = Mock()
-    instance = bridge.Bridge(args)
     calls = []
 
     def provider(call_file, digest, deploy, session, attempt, body):
@@ -82,7 +83,13 @@ def trial(checkout, root, gap, mode):
         call_file.write_text(json.dumps(call))
         return call
 
-    instance.call_provider = provider
+    def start_bridge():
+        instance = bridge.Bridge(args)
+        instance.call_provider = provider
+        return instance
+
+    def saved():
+        return int((root / "next_height").read_text())
 
     def step():
         chain = instance.chain
@@ -92,34 +99,42 @@ def trial(checkout, root, gap, mode):
         def observe():
             found = poll()
             delivered.extend(d for d, _, _ in found)
-            # The synthetic tip stays at 4. This tests two possible caller
-            # behaviours on this trace only, not a general completeness API.
-            if chain.next_height < 5:
-                if mode == "drop":
-                    return []
-                if mode == "rescan":
-                    raise Incomplete()
             return found
 
         with patch.object(chain, "poll", observe):
-            try:
-                instance.serve_new_records()
-            except Incomplete:
-                instance.chain = instance.reader_from_saved_height()
-        return "".join(delivered), chain.unserved_blocks, chain.next_height, "".join(calls)
+            instance.serve_new_records()
+        return ("".join(delivered), chain.complete, chain.unserved_blocks,
+                chain.next_height, saved(), "".join(calls))
 
+    instance = start_bridge()
     try:
-        node.last_finalized_block.return_value = blocks[start]
+        node.last_finalized_block.return_value = blocks[request if mode == "held" else start]
         instance.serve_new_records()
-        if int((root / "next_height").read_text()) != 2 or calls:
+        if saved() != (3 if mode == "held" else 2) or calls:
             raise AssertionError("expected a clean first poll")
+        if mode == "held" and "R" not in instance.requests:
+            raise AssertionError("missing held request")
         if mode == "claimed":
             instance.response_for("R", rows["R"])
             calls.clear()
         node.last_finalized_block.return_value = blocks[tip]
-        first, repeated = step(), step()
+        first = step()
+        if mode == "restart":
+            instance.lock.close()
+            instance = start_bridge()
+        repeated = step()
+        if gap != "none" and (node.send_deploy.called or instance.allowance["decisions"]):
+            raise AssertionError("published a reply or decided a release during the gap")
+        if mode == "held" and (instance.unresolved != {"U"} or "R" not in instance.requests):
+            raise AssertionError("lost the hold during a partial read")
         gap = None
-        return first, repeated, step()
+        restored = step()
+        if mode == "held":
+            decision = instance.allowance["decisions"]["A"]
+            if (decision["rule"] != "within-bounds" or not decision["published"]
+                    or instance.unresolved or node.send_deploy.call_count != 2):
+                raise AssertionError("expected one release and one response after recovery")
+        return first, repeated, restored
     finally:
         instance.lock.close()
 
@@ -128,22 +143,25 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--if-checkout", type=Path, default=Path(__file__).resolve().parents[2] / "if")
     checkout = parser.parse_args().if_checkout
-    full = ("RCS", 0, 5, "S")
-    quiet = ("", 0, 5, "S")
-    print("Each poll shows (reader rows, unserved blocks, next height, cumulative new provider entries)")
-    for gap, mode in [("none", "reference"), ("parent", "reference"), ("status", "reference"),
-                      ("data", "reference"), ("parent", "claimed"), ("parent", "drop"),
-                      ("parent", "rescan"), ("status", "rescan"), ("data", "rescan")]:
-        with TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
+    full = ("RCS", True, 0, 5, 5, "S")
+    quiet = ("", True, 0, 5, 5, "S")
+    print("Each poll shows (rows, complete, unserved, reader next height, saved height, cumulative calls)")
+    cases = [("none", "reference"), ("parent", "claimed")]
+    cases.extend((gap, mode) for gap in ("parent", "status", "data")
+                 for mode in ("reference", "restart", "held"))
+    for gap, mode in cases:
+        with TemporaryDirectory() as tmp, redirect_stdout(StringIO()), redirect_stderr(StringIO()):
             result = trial(checkout, Path(tmp), gap, mode)
         missing, floor = (1, 2) if gap == "parent" else (0, 3)
-        calls = {"reference": "RS", "claimed": "S", "drop": "", "rescan": ""}[mode]
-        first = ("RS", missing, floor, calls)
-        repeat = ("", missing, floor, calls)
-        restored = ("C", 0, 5, calls)
-        expected = (full, quiet, quiet) if gap == "none" else (first, repeat, restored)
-        if mode == "rescan":
-            expected = first, first, full
+        partial = ("RS", False, missing, floor, 2, "")
+        if gap == "none":
+            expected = full, quiet, quiet
+        elif mode == "held":
+            # Only the first reader has already delivered R.
+            expected = (("AS", False, missing, 3, 3, ""), ("RAS", False, missing, 3, 3, ""),
+                        ("RCAS", True, 0, 5, 5, "S"))
+        else:
+            expected = partial, partial, full
         print(gap, mode, result)
         if result != expected:
             raise AssertionError(f"trace changed, expected {expected}")
