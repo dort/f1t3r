@@ -20,7 +20,7 @@ def without_adoption(claimed):
     return broken
 
 
-class QueryResultTests(QueryScenario, unittest.TestCase):
+class ResultScenario(QueryScenario):
     controller = query_result
 
     def result(self, state, step="new-ask", read="recover"):
@@ -65,6 +65,8 @@ class QueryResultTests(QueryScenario, unittest.TestCase):
         self.assertEqual(kind, "Pause")
         return idle
 
+
+class QueryResultTests(ResultScenario, unittest.TestCase):
     def test_step_101_after_note_rollback_and_an_ordinary_note(self):
         step = "local-101"
         asked = self.checkpoints[101]

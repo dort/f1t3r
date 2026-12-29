@@ -1,0 +1,21 @@
+  // Search the snapshot from the joint peek. Confirmation prepends
+  // exactly one send.0 Did to the history produced by the local Note.
+  contract findConfirmation(@past, @record, out) = {
+    match past {
+      ["Add", ["Did", "send.0", ["OwnerConfirmed",
+        ["Accepted", "RUN_ID", offer, send], hold, writer]], tail] => {
+        if (offer == record.nth(4)) {
+          if (tail == ["Add", ["Did", "open_tasks", offer.nth(7)], record.nth(3).nth(3)]) {
+            out!([record, send, hold, writer])
+          } else { out!([]) }
+        } else { findConfirmation!(tail, record, *out) }
+      }
+      // At the original Note there is no earlier confirmation of this offer.
+      ["Add", ["Did", "open_tasks", _], prior] => {
+        if (prior == record.nth(3).nth(3)) { out!([]) }
+        else { findConfirmation!(prior, record, *out) }
+      }
+      ["Add", _, tail] => findConfirmation!(tail, record, *out)
+      _ => out!([])
+    }
+  } |
