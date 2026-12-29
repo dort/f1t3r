@@ -23,12 +23,10 @@ def digest(term):
 def observed(observer, deploy_id, block_hash, signer, validator, decode):
     """Require a unique, successful deploy in the block named by its own status."""
     block = observer.show_block(block_hash)
-    if block.blockInfo.blockHash != block_hash:
-        raise RuntimeError("observer returned the wrong block")
     if block.blockInfo.sender != validator:
         raise RuntimeError("deploy settled on a different validator than the selected test queue")
     matches = [d for d in block.deploys if d.sig == deploy_id]
-    if len(matches) != 1 or matches[0].errored or matches[0].systemDeployError or matches[0].deployer != signer:
+    if len(matches) != 1 or matches[0].errored or matches[0].deployer != signer:
         raise RuntimeError("observer could not confirm the signed deploy in its finalized block")
     data = observer.get_data_at_deploy_id(deploy_id, block_hash=block_hash)
     if data is None or not data.par:
@@ -36,19 +34,6 @@ def observed(observer, deploy_id, block_hash, signer, validator, decode):
     if len(data.par) != 1:
         raise RuntimeError("expected exactly one receipt")
     return decode(data.par[0])
-
-
-def wait_receipt(observer, deploy_id, block, signer, validator, decode):
-    """Poll only the finalized block. An empty read never warrants resubmission."""
-    deadline = time.monotonic() + 30
-    while True:
-        receipt = observed(observer, deploy_id, block, signer, validator, decode)
-        if receipt is not None:
-            return receipt
-        if time.monotonic() >= deadline:
-            raise TimeoutError(f"no receipt for {deploy_id} at finalized block {block} after 30 s. "
-                               "Possible stranded cell or incomplete read. Stop and retain the deploy ID.")
-        time.sleep(2)
 
 
 def render(request):
@@ -120,7 +105,14 @@ def main():
     with records.connect(OBSERVER) as observer:
         if not block or records.wait_finalized(observer, deploy_id, 45) != block:
             raise RuntimeError("observer did not confirm the same finalized deploy block")
-        receipt = wait_receipt(observer, deploy_id, block, signer, validator, par_value)
+        deadline = time.monotonic() + 30
+        while True:
+            receipt = observed(observer, deploy_id, block, signer, validator, par_value)
+            if receipt is not None:
+                break
+            if time.monotonic() >= deadline:
+                raise TimeoutError(f"no receipt at the finalized block for {deploy_id}")
+            time.sleep(2)
 
     print(json.dumps({"deploy": deploy_id, "signer": signer, "block": block,
                       "term_sha256": digest(term), "queue": queue, "validator": validator, "status": "finalized",

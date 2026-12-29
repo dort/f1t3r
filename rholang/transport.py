@@ -61,7 +61,7 @@ class TestShard:
                 raise FileNotFoundError(directory)
             command.extend(["-v", f"{directory}:{target}:ro"])
         command.extend(["-w", "/probe", "--entrypoint", "python", "if-iter",
-                        "-B", "-m", "rholang.deploy"])
+                        "-B", "-m", "rholang.receipt_watch"])
         request = {"run": run, "event": asdict(event) if event else None,
                    "foreign": foreign, "queue": queue, "staged": staged,
                    "role": role, "keys": keys, "uri": uri, "revisions": revisions, "turns": turns,
