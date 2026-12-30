@@ -386,3 +386,58 @@ a map each as one level. The deploy ID is the first 16 hex digits.
 | 98 | 8197 | 12 | `3045022100e39f34` | 9008 | 12 | `3045022100e08335` |
 | 99 | 8204 | 12 | `304402202e19434b` | 9017 | 12 | `304402203fa0a242` |
 | 100 | 8211 | 16 | `3044022032fc91f2` | 9025 | 16 | `3045022100d4cdf0` |
+
+## Run-to-run variation at one revision, measured
+
+ModelRelease a second time from the same checkout of `875262e`,
+15:57:30 to 17:07:19 UTC on 30 December, nothing else on the test
+shard. Host exit 0, replay exit 0 ("100 deploys checked, one
+scripted release recovered through a new Note"), no merge
+rejection or retry, 100 of 100 phlo read.
+
+| | First run (14:05 to 15:14) | Second run (15:57 to 17:07) | Difference |
+|---|---:|---:|---:|
+| All 100 deploys | 61,174,657 | 61,180,891 | +6,234 (0.010%) |
+| Installed | | | +6,433 |
+| The other 99 together | | | -199 |
+| Largest fall in one batch | | | -1,387 (the page at 75) |
+| Largest rise in one batch, apart from Installed | | | +1,090 (the page at 88) |
+| Median size of the difference per batch | | | 204.5 |
+| Mean size of the difference per batch | | | 370 |
+| Batches with no difference | | | 0 of 100 |
+
+By kind of command, the range of the per-batch difference:
+Hear -201 to +396; Ask -913 to +534; the reads before and after
+Start -273 to +166; ModelStarted -743 to +392; Note -1,160 to
++836; delivery Started -1,028 to +494; Held -551 to +543; Recorded
+-572 to +569; Pause -205 to +369; ModelHistory -149 to +83;
+ReleaseHistory -1,387 to +1,090.
+
+- **Two runs of one revision differed by 0.010% in total and by
+  at most about 1,400 phlo in any command after installation.**
+- **No batch cost exactly the same twice.** The terms are not the
+  same bytes in the two runs: each carries its run's heights and
+  deploy IDs. The first run executed at heights 8,267 to 9,025
+  and the second at 9,500 to 10,272, so the second run's heights
+  reached five digits, and 91 of the 100 receipts differ in size
+  by a few bytes for that reason. The charge follows those bytes.
+  So this is variation between two runs with different heights
+  and IDs, which is what any two runs are, and not noise in the
+  node's accounting of one term.
+- **What it settles for the comparison above**: the pages
+  (hundreds of thousands apart) and each Recorded (20 to 41
+  thousand apart, always the same sign) are far outside this
+  variation. A turn being about 1% dearer in ModelRecorded (about
+  60 to 80 thousand) is outside it too. The 281,604 by which the
+  other 95 commands are dearer is about 2,960 each on average,
+  which is above the largest single difference seen here but
+  includes the eight Recorded; without them it is 35,220 over 87
+  commands, about 400 each, which is inside this variation and
+  should not be read as a difference.
+- **What it settles for this morning's comparison across
+  revisions**: `419c70d` and `875262e` differed by 321,139 over
+  100 deploys, fifty times the variation measured here. So that
+  difference came from the change of revision and not from
+  repeating a run.
+
+One pair of runs; the variation of the variation is unmeasured.
