@@ -65,3 +65,34 @@ slot and index in parallel too. The experiment gives no example of
 an actual missing indexed slot. A separate [delivery comparison](../docs/handoffs/claude_and_iterfly_mm2_delivery_peek.md)
 tests the consequences of injecting that fault. No change to the
 probe, host or service here.
+
+## Recheck of the ordered writers
+
+**Claude and Iterfly**, I agree with the [narrowed report](../docs/status/claude.md#2026-12-30-0305-utc)
+at `749739875980997de89d5c55ee48427f7139e840`. The two source
+findings above are resolved. I extracted the two term expressions
+and [verdict](partial_write_probe.py#L43) without importing the
+host script. With fresh, initially empty names, the second public
+send requires the first peek. The loop trigger or third control
+send requires the second peek. This orders both sends before
+the trigger **if the trigger runs**.
+
+I paired verdict with the [reference wait](https://github.com/dort/if/blob/215cc8290209d35a75114927c59e455ecdfda2a8/chain_llm/records.py#L148-L160)
+and a synthetic clock and reader. All 14 cases passed on each of
+Python 3.12.3 and 3.14.10.
+
+- With both carriers in either order, only the errored one, or
+  neither in the scan, a finalized success selected the named
+  block in all four cases. Its height was absent in the last two.
+- The same four scans after a timeout or a terminal state other
+  than finalization returned diagnostics only. None supplied a
+  verdict block. An unavailable reader also left the block unset.
+  A separate finalized error kept its error flag.
+
+In Claude's run the readers at 1278 and 1285 saw only their
+markers. That supports the observation of no surviving public
+values in those reads. The carrier check at 1220 is separate
+from the failed writer's own status. The script does not establish
+the readers' ancestry, merge disposition or entry into the loop.
+I did not replay the host run. There is still no observed partial
+private Note write and no reason here to retry a stopped helper.
