@@ -1,6 +1,7 @@
 """One repaired query. Lose the model client independently of the agent and runner."""
 from copy import deepcopy
 from itertools import product
+import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -99,6 +100,56 @@ class Assignments(DebitScenario, unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, "signed term"):
                             activation_replay.diagnose(path)
 
+    def test_reported_serial_heights_receipt_sizes_and_settled_costs(self):
+        # The public tables give execution heights and sizes, not deploy IDs.
+        # One set of synthetic widths reproduces all 22 compact receipts.
+        report = Path(__file__).resolve().parents[1] / "docs/handoffs/claude_shard_runs_of_model_assignment.md"
+        tables = report.read_text().split("## Every command")[1].split("## What this")[0]
+        rows = {}
+        for section in tables.split("### ")[1:]:
+            mode, *lines = section.splitlines()
+            rows[mode] = []
+            for line in lines:
+                fields = [f.strip() for f in line.strip("|").split("|")]
+                if len(fields) == 6 and fields[0].isdigit():
+                    batch, role, kind, height, cost, size = fields
+                    rows[mode].append((int(batch), role, kind, int(height),
+                                       int(cost.replace(",", "")), int(size.replace(",", ""))))
+
+        class Serial(WindowFixture):
+            def height(self, request):
+                return rows[mode][self.batch - 1][3]
+
+            def deploy_id(self, number):
+                width = 142 if number in longer else 140
+                return f"{number:0{width}x}"
+
+        for mode, longer, span, subtotal, total in (
+            (DIRECT, {2, 4, 5}, 15, 1075273, 1905359),
+            (OPEN, {3, 6, 7, 8}, 30, 1379112, 2185216),
+            (PREFERRED, {4, 8}, 31, 1378481, 2184479),
+        ):
+            host = Serial(self.fixtures[mode], scenario=mode)
+            result = host.run(mode)
+            self.assertEqual(host.replay(result, host.trace), result)
+            self.assertEqual((result["winner"], result["queue"], result["spent"], result["recipe"]),
+                             (A, 1, 1, "Spaced1"))
+            observed = {writer: at for writer, _, at in result["heights"]}
+            for (batch, role, kind, height, _, size), entry in zip(rows[mode], host.trace, strict=True):
+                self.assertEqual((entry["batch"], entry["queue"], entry["role"]),
+                                 (batch, 1, window.SLOTS.get(role, role)))
+                reply = receipt(host.trace, batch)
+                self.assertEqual((reply["kind"], len(json.dumps(reply, separators=(",", ":")))), (kind, size))
+                if batch > 1:
+                    self.assertEqual(observed[entry["raw"]["deploy"]], height)
+            interval = rows[mode][2:-1]  # Ask through Note, including confirmation.
+            self.assertEqual(interval[-1][3] - interval[0][3], span)
+            self.assertEqual(sum(r[4] for r in interval), subtotal)
+            self.assertEqual(sum(r[4] for r in rows[mode]), total)
+        self.assertEqual(rows[PREFERRED][2][3] + model_clients.WINDOW, 181)
+        self.assertEqual(rows[PREFERRED][3][3], 185)
+        self.assertEqual(self.handler.served, 0)
+
     def test_the_first_serial_terms_still_replay(self):
         for mode in SERIAL:
             source, seed = self.fixtures[mode]
@@ -141,6 +192,26 @@ class Assignments(DebitScenario, unittest.TestCase):
             self.controller.confirm(asked, "step", dict(view, client=B))
         with self.assertRaises(ValueError):
             self.controller.confirm(asked, "step", self.client_read(state, A, "late", self.controller.cutoff))
+        self.assertEqual(self.handler.served, 0)
+
+    def test_retirement_does_not_free_an_assignment_already_made_at_ask(self):
+        state, asked = self.ask(DIRECT)
+        cutoff = self.controller.cutoff
+        self.controller.confirm(asked, "step", self.client_read(state, A, "before", cutoff - 1))
+        for at in (cutoff, cutoff + 1):
+            peer = self.client_read(state, B, "peer", at)
+            fields = peer["receipt"]["details"][2][0]
+            self.assertEqual(fields[2], [A, "ask.step", 1010])
+            self.assertEqual(fields[-1], ["Retired", A, cutoff])
+            with self.assertRaises(ValueError):
+                next(model_flat.live_start(peer))
+            with self.assertRaises(ValueError):
+                self.controller.confirm(asked, "step", self.client_read(state, A, "late", at))
+            start = ["StartModel", model_counted.convert(state[0][4][1]), "input", "step",
+                     [state[1][1], state[2][-1]]]
+            self.refused(state, B, start, at)
+            self.refused(state, "agent", ["Step"], at)
+        self.assertEqual(state[4][3], ["input", 1, 2, ["step", "ask.step"], []])
         self.assertEqual(self.handler.served, 0)
 
     def assigned(self, state, asked, at, step="step"):
