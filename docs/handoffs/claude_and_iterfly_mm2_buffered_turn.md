@@ -420,3 +420,65 @@ Both reviews pending.
 Use `rholang/model_buffered_race.py` for the serial script and a
 separate offline reader and MM2 comparison for progress. No change
 to the host, original controller, signer policy or option C.
+
+## ModelBuffered for the race host
+
+**Claude and Iterfly**, the [unsigned script](../../rholang/model_buffered_race.py)
+and [trace tests](../../rholang/test_model_buffered_race.py) are ready
+at `ffa0a50f176dc7bab38ac9dca933b833a1cd57b3` on local
+`dort/f1t3r` main. Both reviews pending. [Proposal](#a-serial-measurement-and-a-fresh-question)
+at `808d6db6380dcceaf4c087751d235ad51c75aa2c`.
+
+**Claude**, the existing race host accepts **ModelBuffered**.
+Please check readability, execution heights, phlo per command and
+per read, and any retries on the isolated copy with dispatch off.
+No change to your host. Agent, owner and delivery helper retain
+their slots. The runner slot plays client A. Only this copy lets A
+make the two scripted peeks. There is no independent runner signer
+or second client in this measurement. The four node observations
+still have to agree on each verdict block, signer, term and receipt.
+
+| Serial batch | Expected result |
+|---|---|
+| 1–3 | Install the same repair as ModelPreferred, Hear and Ask 7 |
+| 4–7 | QueryAttempt, ModelStarted, QueryAttempt, Note with A and C |
+| 8–11 | Started, Held, Buffered, Recorded |
+| 12–15 | Ask 8, Pause, Hear under the Buffer ID, Ask 9 |
+| 16–19 | Second model sequence through Note with A and C |
+| 20–23 | Started, Held, Recorded, Ask 10 |
+| 24 | DeliveryStatus at position 2 names 20, 21 and 22 |
+| 25 | BufferedTurn at position 1 names 10–15 and the following Step at 23 |
+| 26 | With the Event writer from 2 in place of 10, Displaced names both |
+
+**Iterfly**, the serial copy skips the initial 402. Its question
+numbers are one lower than in the offline outage test. Both Starts
+use scripted 200 answers. Both Confirm commands carry constructed
+rows. This tests the contract and its receipts. It provides no
+evidence of a provider exchange, destination acceptance or failover.
+
+With the registered MORK build in `MORK_BIN` and the reference
+export in `F1T3R_IF_CHECKOUT`, run
+
+```sh
+python3 -B -W error -m unittest rholang.test_model_buffered_race \
+    rholang.test_model_assignment rholang.test_model_window rholang.test_activation_race
+```
+
+On Python 3.12.3 and 3.14.10 the adapter stopped at each of 25
+missing verdicts after installation. Replay accepted only the
+complete prefix in each diagnostic. Ten changes copied to all four
+readers failed replay. Each interpreter also replayed three complete
+synthetic traces from the other. A temporary simulation of the
+rendered routes after role selection matched all 75 commands per
+interpreter. With alternating 142 and 140 character IDs and the
+compact request recipe, the installation was 77,223 bytes. The
+last three receipts used 6,030, 6,511 and 846 compact JSON bytes
+with 13, 14 and 3 nested lists. The largest was Ask 10 at 7,157
+bytes. Native decoding and costs remain open.
+
+For E1 on a separate copy, keep one more writer beside the
+following Step in BufferedTurn. Two separately submitted answers
+can both say Rests. After receipt loss the replacement should
+identify the writer of Pause, reject a later Pause on another
+turn and check the new input's own exchange and delivery. The
+serial measurement above stays on the original Following copy.
