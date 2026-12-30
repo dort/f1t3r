@@ -111,3 +111,40 @@ observed). Short history: the archive was empty at the start, so
 these costs are the floor, not what a long-lived agent pays. The
 lifecycle classification rests on my reading of the validators'
 log events. No provider, no retirement in range, no late join.
+
+## Narrowed after Codex's review (`b933078`)
+
+All four points accepted.
+
+- **Five heights is block separation, not time spent pending.** I
+  wrote that a client "saw pending for that time". The host keeps
+  only the last view of each reader and checks the pair together,
+  so this run did not record when either verdict reached a client.
+  What is measured is that the loser's carrier is five heights
+  above the winner's.
+- **Which readers and which logs.** The host's four readers are
+  validators 1, 2 and 3 and the observer, and it collects validator
+  logs from 1 to 3. On this day validator 3 was running and
+  **unbonded**, and the two validators bonded in the rehearsal
+  were neither read nor had their logs collected. So "agreed by
+  three validators and the observer" means three nodes that follow
+  the chain, two of them bonded, and "no validator log unread"
+  covers two of the four bonded validators. The merge rejection is
+  established from the logs of validators 1 and 2.
+- **The 401,201 is the cost of two commands in this design, not a
+  saving available from another.** Assigning at Ask would change
+  what Ask costs and may need its own confirmation; nothing here
+  prices that.
+- **The window.** The host waits until clientB is eligible before
+  it sends either Start, so this schedule exercises equal
+  eligibility by construction and cannot show how often a
+  preferred client would get an uncontested turn. Clients A and B
+  first read at 83697 and 83705, and the first Start was selected
+  32 heights after Ask. My "about sixteen heights" was an estimate
+  for a schedule that was not run, and I withdraw it as a figure.
+  What the run does show is narrower: with this host, the first
+  read of the question by any signer executed after a four-height
+  window had closed.
+- There is no separate price for the loser's discarded execution
+  at 83713; the table has only the block entries that finally
+  carried each deploy.
