@@ -1,8 +1,10 @@
 """Checkpoint the flat GSLT Past at Pause on a separate ModelRecorded installation."""
+import json
 from pathlib import Path
 
 from . import (check_replies, flat_batch, last_batch, model_flat, model_recorded,
                model_release_race, model_serial)
+from .deploy import digest
 from .probe import require
 from .protocol import check_receipt
 
@@ -165,6 +167,11 @@ def restore_pause(receipt, writer, pages):
     raise ValueError("missing new Past page")
 
 
+def page_checksum(writer, reply):
+    """Detect damage to a retained observation. A checksum does not establish settlement."""
+    return digest(json.dumps([writer, reply], sort_keys=True, separators=(",", ":"), allow_nan=False))
+
+
 def load_pages(run, cursor, reader, read, *, prefix=(), save=None):
     """Follow the frozen cursor through verified replies, then fetch the unread tail."""
     pages, used = {}, {reader}
@@ -174,8 +181,8 @@ def load_pages(run, cursor, reader, read, *, prefix=(), save=None):
         cached = len(pages) < len(prefix)
         if cached:
             match prefix[len(pages)]:
-                case [str(ref), dict() as reply] if ref:
-                    pass
+                case [str(ref), dict() as reply, str(checksum)] if ref:
+                    require(checksum == page_checksum(ref, reply), "damaged saved Past read")
                 case _:
                     raise ValueError("invalid saved Past read")
         else:
@@ -191,7 +198,7 @@ def load_pages(run, cursor, reader, read, *, prefix=(), save=None):
         cursor = predecessor(cursor, rows)
         pages[pos] = page
         if not cached and save is not None:
-            save(ref, reply)
+            save([ref, reply, page_checksum(ref, reply)])
     require(len(pages) >= len(prefix), "extra saved Past page")
     return pages
 

@@ -272,7 +272,7 @@ class WorkerTests(unittest.TestCase):
             empty = walk(later, joined, 2200, 125, 0, {}, target)
             self.assertEqual(len(restored["pages"]), 125)
             self.assertEqual((first, resumed, empty, compact_size(saved)),
-                             (110887, 113526, 217179, 119068) if joined else (110692, 113329, 216982, 118764))
+                             (110887, 113526, 217179, 123222) if joined else (110692, 113329, 216982, 122918))
             # The same installation permits both routes. Stop a second time,
             # keeping 32 more pages and losing the in-memory reader again.
             walk(later, not joined, 2200, 63, 31, saved, target)

@@ -8,7 +8,8 @@ import unittest
 from unittest.mock import patch
 
 from experiments.gslt.check_row_evidence import compare_actions
-from . import activation_race, activation_replay, evidence, model_past_pair as pair, model_past_worker as worker, model_window
+from . import (activation_race, activation_replay, evidence, model_past, model_past_pair as pair,
+               model_past_worker as worker, model_window)
 from .test_activation_race import RUN, URI
 from .test_model_past import PAUSES
 from .test_model_past_pair import PairFixture, observe
@@ -98,8 +99,29 @@ class ResumeTests(unittest.TestCase):
                 for field in path[:-1]:
                     node = node[field]
                 node[path[-1]] = value
+                # Exercise the cursor and reader checks independently of
+                # accidental damage to a single saved receipt.
+                page = saved["pages"][i]
+                page[2] = model_past.page_checksum(*page[:2])
                 with self.subTest(i=i, path=path), self.assertRaises(ValueError):
                     self.read(saved, pin=self.pin)
+
+    def test_damage_behind_an_unchanged_cursor_or_a_matching_internal_link(self):
+        original = self.interrupted()
+        for change in ("owner", "link", "checksum"):
+            saved = deepcopy(original)
+            pages = saved["pages"]
+            if change == "owner":
+                pages[2][1]["details"][1][1][1][2][-1] = "other-owner"
+            elif change == "link":
+                # Both ends of the link agree. Neither frozen Note names
+                # this older Pause directly.
+                pages[1][1]["details"][1][1][-1][3] = pages[2][1]["details"][1][0][3] = "other-pause"
+            else:
+                pages[2][2] = pages[1][2]
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "damaged saved Past read"):
+                self.read(saved, pin=self.pin)
+            self.assertEqual(len(self.signals), 1)
 
     def test_wrong_archive_or_reader_cannot_finish_an_interrupted_walk(self):
         original = self.interrupted()
@@ -121,6 +143,7 @@ class ResumeTests(unittest.TestCase):
         for writer in (original["lookups"][0], original["pages"][0][0], self.pin[-1], "peek-202"):
             saved = deepcopy(original)
             saved["pages"][1][0] = saved["pages"][1][1]["details"][0] = writer
+            saved["pages"][1][2] = model_past.page_checksum(writer, saved["pages"][1][1])
             with self.subTest(writer=writer), self.assertRaises(ValueError):
                 self.read(saved, pin=self.pin)
         with self.assertRaisesRegex(ValueError, "exceeds reader capacity"):

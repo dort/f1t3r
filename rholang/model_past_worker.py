@@ -251,9 +251,10 @@ def resume_pages(walk, anchor, phase, count, latest, heights, begin, cursor, rea
     # two slots can come from PastPair or two ModelHistory calls.
     if walk:
         match walk:
-            case {"head": int(head), "height": int(at), "lookups": [_, *_], "pages": list(),
+            case {"head": int(head), "height": int(at), "lookups": list(ids), "pages": list(),
                   "confirmation": list(confirmation), **original}:
                 check_receipt(original, anchor)
+                require(ids and all(isinstance(ref, str) and ref for ref in ids), "missing archive readers")
                 require(type(head) is int and anchor["target"][0] <= head <= count
                         and type(at) is int and 0 <= at <= heights[begin][2], "Past walk moved backwards")
                 # ModelHistory lacks the private confirmation. Keep one seen
@@ -272,12 +273,12 @@ def resume_pages(walk, anchor, phase, count, latest, heights, begin, cursor, rea
     walk["lookups"].extend(writer for writer, _, _ in heights[begin:])
     walk.update(head=latest, height=heights[-1][2], confirmation=deepcopy(phase))
 
-    def save(writer, reply):
-        walk["pages"].append([writer, deepcopy(reply)])
+    def save(observation):
+        walk["pages"].append(deepcopy(observation))
         walk["height"] = heights[-1][2]
 
     pages = model_past.load_pages(anchor["run"], cursor, heights[begin][0], read, prefix=prefix, save=save)
-    return pages, earlier + [writer for writer, _ in prefix], phase
+    return pages, earlier + [writer for writer, _, _ in prefix], phase
 
 
 def cold_notes(run, batch, heights, *, capacity, target=None, joined=False, walk=None):
