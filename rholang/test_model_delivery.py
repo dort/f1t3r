@@ -15,7 +15,7 @@ from .test_query_start import fresh
 from .test_task_package import control
 
 
-class DeliveryRace(ClaimScenario, unittest.TestCase):
+class DeliveryScenario(ClaimScenario):
     controller = model_delivery.Delivery(A, 2000)
 
     def offered(self, first=A, second=B, retire=False):
@@ -26,6 +26,8 @@ class DeliveryRace(ClaimScenario, unittest.TestCase):
         self.assertEqual(done[2][1][-1], ["Ids", ["A", "C"]])
         return done
 
+
+class DeliveryRace(DeliveryScenario, unittest.TestCase):
     def compete(self, state, winner, rival):
         # Both private peeks saw Offered. One join is delayed until the
         # other has published. Compare against the serial transition too.

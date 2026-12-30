@@ -1,0 +1,80 @@
+  // Entry peeks at both stores together. The indexed model answer is
+  // immutable. A later Start, hold or confirmation belongs to a new read.
+  contract readDelivery(@facts, @store, @job, @index, @target, @height, out) = {
+    new loaded in {
+      lookupNote!(index, target, *loaded) |
+      for (@entry <- loaded) {
+        match entry {
+          [previous, [step, ["ModelNote", [_, _, [_, start, _], _], _,
+                    ["Context", original, _, past], offer, _, _], delivery, _]] => {
+            new phase, expected in {
+              expected!([["Did", "open_tasks", offer.nth(7)]] ++ past) |
+              for (@noted <- expected) {
+                if (facts.nth(3) == ["Past", noted]) {
+                  if (store == original and index.nth(1) == [step, start]) {
+                    match [job, delivery] {
+                      [["Offered", current], []] => {
+                        if (current == offer) { phase!(["Offered"]) } else { phase!([]) }
+                      }
+                      [_, ["helper", winner, _]] => {
+                        match job {
+                          ["Started", current, writer] => {
+                            if (current == offer and writer == winner) { phase!(["Started", winner]) }
+                            else { phase!([]) }
+                          }
+                          ["Held", current, writer, hold] => {
+                            if (current == offer and writer == winner) { phase!(["Held", winner, hold]) }
+                            else { phase!([]) }
+                          }
+                          ["Buffered", [ref, _, _], ["Held", current, writer, hold]] => {
+                            if (current == offer and writer == winner and ref == hold) {
+                              phase!(["Held", winner, hold])
+                            } else { phase!([]) }
+                          }
+                          _ => phase!([])
+                        }
+                      }
+                      _ => phase!([])
+                    }
+                  } else { phase!([]) }
+                } else {
+                  match delivery {
+                    ["helper", winner, _] =>
+                      findConfirmation!(facts.nth(3).nth(1), noted, offer, winner, *phase)
+                    _ => phase!([])
+                  }
+                }
+              } |
+              for (@status <- phase) {
+                if (status == []) { out!([]) }
+                else { out!([height, target, index.nth(0), previous, entry.nth(1), status]) }
+              }
+            }
+          }
+          _ => out!([])
+        }
+      }
+    }
+  } |
+
+  // A confirmation immediately precedes its own tool result in newest-first
+  // Past. Compare the entire remaining history at that position, even after
+  // another query has produced the same IDs under the same tool revision.
+  contract findConfirmation(@past, @noted, @offer, @winner, out) = {
+    match past {
+      [head ...tail] => {
+        if (tail.length() > noted.length()) { findConfirmation!(tail, noted, offer, winner, *out) }
+        else {
+          match head {
+            ["Did", "send.0", ["OwnerConfirmed", ["Accepted", "RUN_ID", sent, writer], hold, decision]] => {
+              if (tail == noted and sent == offer and writer == winner) {
+                out!(["OwnerConfirmed", winner, hold, decision])
+              } else { out!([]) }
+            }
+            _ => out!([])
+          }
+        }
+      }
+      _ => out!([])
+    }
+  } |

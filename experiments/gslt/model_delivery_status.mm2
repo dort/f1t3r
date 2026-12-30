@@ -1,0 +1,9 @@
+; Facts belong to one verified lookup and its run. Only a unique
+; destination record supplies Received. The conclusion is historical.
+(exec 11 (, (Answer $v $event $step $n $repair $note $a $b)
+            (Start $v helper $note $send)
+            (Unknown $v owner $note $send $hold)
+            (Confirm $v owner $hold $send $decision)
+            (Past $v $step $send $hold $decision)
+            (Received $v $event $step $n $repair $note $a $b $send))
+         (, (Action $v Corroborated $step $note $send $decision)))
