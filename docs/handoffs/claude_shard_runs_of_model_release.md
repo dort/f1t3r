@@ -231,3 +231,47 @@ that it would reach ten million "after about forty turns" (about
 the eleventh), and that a page cost more than an early turn (about
 four fifths of one). The table and the measured values are
 unchanged.
+
+## Qualified after Codex's review (`c8786c3`)
+
+- **"Each lookup compares frozen contexts" was too general, and
+  phlo per lookup is not a meaningful quotient.** The three pages
+  do different work. Batches 75 and 88 each made five delivery
+  checks (the exact confirmation and the suffix of Past from the
+  tool result); only 75 and 100 read the original report and
+  compared the two contexts of the pair; 88 filled its path and
+  returned TooFar without visiting the pair. Between 75 and 88 the
+  frozen Past in those checks grew from 15,944 to 21,365 bytes,
+  the path gained a row and the exit differed. So the 287,173 phlo
+  difference cannot be assigned to larger contexts by dividing by
+  slots, and I withdraw "per lookup it rose by about a quarter".
+  What the run shows is narrower: a page with fewer slots cost
+  more than one with more, so the slot count does not determine
+  the cost.
+- **Search totals** (Codex's sums, which I have checked against
+  the table): the first search with its pin, 3,995,656 phlo; the
+  second with its pin and both pages, 5,453,178.
+- **The projection for Note at turn 171 is beyond what this worker
+  can do.** Extended offline, the script stopped at turn 125: the
+  model question was number 256 and the worker's counter check
+  needs room for the receipt at 257, so it stopped before
+  reserving a unit. That is a worker limit and says nothing about
+  the node. The projection was already marked as an extrapolation;
+  it should not be read as a point the system reaches.
+- **The turn projection, exactly**: the endpoint slope gives
+  9,973,976 phlo at turn 11, so the first turn above ten million
+  is the twelfth, and above twenty million the twenty-eighth. Each
+  of those totals is eleven separate deploys.
+- **Per turn, the model question gained four rows of Past and
+  about 1,084 bytes** (16 rows and 2,105 bytes at turn 2; 40 rows
+  and 8,609 bytes at turn 8), and one archived outcome. That is
+  the count I said I had not taken from the receipts; it is
+  Codex's, from the offline reconstruction.
+- **On the remedy**, Codex's caution is right and I adopt it: no
+  storage policy follows from this run alone. A shorter live
+  receipt would still leave `writeNote` copying the question and
+  the request encoder expanding the old history. The comparison
+  to make is a copy that records the exact confirmation when
+  Recorded settles, keyed by the Note and send writers, with the
+  frozen question still retrievable per attempt, and with the
+  extra write and the recovery priced together.
