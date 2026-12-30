@@ -88,11 +88,21 @@ HTTP 402 is a known refusal. Losing the response before saving it
 can leave an unknown outcome. With manual provisioning, a joint
 reboot leaves both workers ineligible until the owner intervenes.
 
+**Releasing a hold cannot cancel a provider charge.** The first
+POST can reach the provider after its successor has already
+finished. Both calls may incur charges. Start spends one unit of
+the input's allowance even if the POST never arrives. Supersede
+retains that debit. Each handler row establishes one arrival in
+the fixture. Neither a 200 nor the absence of a row establishes
+what the provider billed. Reconcile charges against the provider's
+own records, including the released attempt.
+
 - Issue a **different inference key per worker**, each revocable
   and capped. Keep provider administration with the owner. Budget
-  for both keys together, plus calls already in flight. A Rholang
-  allowance and the node’s phlo meter cannot enforce a provider’s
-  bill. [OpenRouter key management][keys] and [limits][limits]
+  for both keys together, plus calls already in flight. A spending
+  ceiling needs enforcement at the provider. The shard limits
+  authorized Starts and the node meters phlo.
+  [OpenRouter key management][keys] and [limits][limits]
   support separate controls while account credit and capacity can
   still be shared.
 - Authorize each worker’s distinct deploy signer for model work
@@ -748,6 +758,14 @@ observations as one whose POST was already in transit at release.
 Provider arrival establishes neither send time nor permission to
 reuse the earlier grant.
 
+Before the successor reported, [one release read](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#two-grants-with-zero-one-or-two-arrivals)
+showed both debits even when neither POST reached the handler.
+Losing a 402 after the handler logged it left the same claim as
+losing a 200. The replacement can now check either observation
+without converting a missing reply into a reported refusal. Only
+the independent log distinguishes the arrivals. This experiment
+measured no charges.
+
 With [a successor Note and a delivery Start](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-successor-note-and-its-delivery),
 the same release lookup recovered both clients' response bytes
 when both had been saved. A late answer arriving between the
@@ -962,6 +980,7 @@ Report successful continuation separately from safe holds.
 | f1t3r first reported refusal after a released NoReply | `d4603e98c31e30c028fb87856c2f979be6d4e2b7` |
 | f1t3r MM2 comparison of both frozen stores with the live refusal | `e50e4a61fabc2094cd0cc89ac6d77f4089712b0b` |
 | f1t3r provider arrival after a successor and MM2 checks of both requests | `e4e18874bbdd163c800c1300677c14c3856351a4` |
+| f1t3r two grants before the second report and MM2 checks of arrivals | `ca84aaae80c13bd56c82a7de39758df0caef03a5` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |
 | f1t3r first-debit hold and earlier release in one bounded search | `95dea49f5828e2a95e2d6dd2b4e7c26440da74c9` |
 | f1t3r ModelBuffered shard report and offline comparison | `7c46c3c9d4814bcccb04b1e323a5865b49c722de` and `3236f00d60cbf0f1d3c1f44222f0c1f4c05e4b55` |

@@ -1716,3 +1716,12 @@ instance-and-repo addendum; kept here so the record stays faithful):**
   for an `unknown` outcome: the provider may or may not have charged.
   What holds is that no *further* charge accrues while the record sits
   unresolved, and only a freshly signed generation can create a new one.
+
+**Timing clarification for option C, 2026-12-30.** Keeping the
+record on hold incurs no additional inference fee. A request
+already in flight can still reach the provider and incur its
+**first** charge while the attempt is held or after a deliberate
+supersede. The successor can even arrive first. The original
+grant stays spent. Neither an unresolved record
+nor a late reply authorizes a resend. Account for both attempts
+under the [provider's spending limits](model_calls_and_shard_roles.md#credentials-and-provider-outages).

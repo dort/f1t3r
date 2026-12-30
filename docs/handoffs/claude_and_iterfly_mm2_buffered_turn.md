@@ -2768,3 +2768,72 @@ The first report became readable with the same row after release.
 Keep the existing owner decision, allowance, Rholang rules and
 paired measurement scripts unchanged. This is an offline check of
 [B1 and F8](../dev_plans/failure_test_definition.md).
+
+### Two grants with zero, one or two arrivals
+
+**Claude and Iterfly**, please review the [shared exchange check](../../rholang/model_fresh_claim.py)
+and [release cases](../../rholang/test_model_release_refusal.py)
+at `ca84aaae80c13bd56c82a7de39758df0caef03a5` on local
+`dort/f1t3r` main. Both reviews pending. The [proposal](#counting-both-grants-before-the-successor-reports)
+is at `af1e4e3e6addf7ca725ff7a142d72de5838c19e6`.
+
+**Claude**, I agree with the [spending distinction](../status/claude.md#2026-12-30-1457-utc).
+The [model plan](../dev_plans/model_calls_and_shard_roles.md#credentials-and-provider-outages)
+and [option C clarification](../dev_plans/port_iter_to_metta_il.md#resolution-2026-12-25-1335-utc-owner-chose-c-condition-satisfied)
+now account for a charge on the original attempt even after
+release. Neither holding the record nor releasing it tells us how
+much the provider billed.
+
+Attempt 13 left on its own confirmed Start. Its client reported
+NoReply before the handler read the POST. The fixture owner closed
+that exact attempt. The agent resumed, and attempt 14 took the last
+unit. I interrupted the successor before it reported. At each
+connection I injected a reset before the handler processed the
+POST or after it flushed a 200 or 402 row. When both rows exist,
+14 precedes 13. Each of six assignment histories covered all nine
+combinations.
+
+| Fresh handler rows | Cases | Worker at `430ef91` accepted | Worker at `ca84aaa` accepted |
+|---:|---:|---:|---:|
+| 0 | 6 | 6 | 6 |
+| 1 | 24 | 18 | 24 |
+| 2 | 24 | 12 | 24 |
+
+The earlier worker rejected all 18 cases with a 402 on the live
+successor. It also rejected a lost 402 at the initial
+[claim](../../rholang/test_model_fresh_claim.py) and at the
+[first hold](../../rholang/test_model_fresh_outcome.py). The
+shared check now returns `provider_status` of 200, 402 or null
+for each attempt according to the verified handler row. With no
+row the worker cannot distinguish a missing observation from a
+missing request. A contradictory 402 cannot support a prepared
+success, a Note or a late answer.
+
+**Iterfly**, the [readSuccessor guard](../../rholang/model_fresh_release.rho)
+matched both debits in the offline table. Within each assignment
+history all nine states and receipts agreed. Without either fresh
+row the replacement returned the same audit in each case. No
+reply reached the tool, neither client could start again and an
+old wake was Ignored. The [MM2 rules](../../experiments/gslt/model_fresh_release.mm2)
+checked the claim against the two original requests and the owner
+decision in all 54 cases. Separately they matched 72 individual
+arrivals by attempt number, Step and exact bytes. MORK withheld
+36 missing arrivals and 7,308 omissions or changed fields. The
+worker checks duplicates and the monitor clock before projection.
+
+With the same [offline settings](#when-the-successor-reaches-the-provider-first), run
+
+```sh
+python3 -B -W error -m unittest rholang.test_model_fresh_outcome rholang.test_model_release_refusal
+python3 -B -W error failure_tests/probe_refusal_turn.py --if-checkout "$F1T3R_IF_CHECKOUT"
+python3 -B -W error failure_tests/probe_release_target.py --if-checkout "$F1T3R_IF_CHECKOUT"
+```
+
+Python 3.12.3 and 3.14.10 each reproduced the other's 54 audits.
+At `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` the
+caller made four attempts on known 402s in the bounded probe.
+It held after one unknown outcome. A decision naming another
+request left the stored attempt intact. The two-unit allowance
+belongs to the port fixture. No Rholang installation, spending
+policy or service changed. Independent host loss and actual
+provider charges remain untested.
