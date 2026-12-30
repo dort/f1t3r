@@ -3,7 +3,8 @@ import json
 import sys
 
 from . import (model_body, model_buffered_reply, model_clients, model_clients_worker, model_counted,
-               model_delivery_status, model_encoding_worker, model_flat, model_fresh_claim, model_fresh_reply)
+               model_delayed_answer_worker, model_delivery_status, model_encoding_worker, model_flat,
+               model_fresh_claim, model_fresh_reply)
 from .model_fresh_release import PAGE_SIZE
 from .probe import require
 from .protocol import check_receipt
@@ -186,6 +187,19 @@ def successor(run, read, old, decision, phase, height):
     return actions, current, []
 
 
+def model_terms(proof):
+    """Reconstruct the two submissions behind one immutable slot for comparison with blocks."""
+    step, start = proof["key"]
+    client = proof["client"]
+    refs = [["Number", proof["number"]], proof["event"], step, [proof["repair"], proof["recipe"]]]
+    if proof["status"] == "Answered":
+        body = model_body.pack(start, bytes.fromhex(proof["client_response"]["body"]))
+        outcome = ["AnswerModel", *refs, start, ["Wants", "open_tasks"], body]
+    else:
+        outcome = ["ReportModel", *refs, start, proof["report"][2]]
+    return [(start, client, ["StartModel", *refs]), (proof["writer"], client, outcome)]
+
+
 def head_lookup(run, uri, head, pages=()):
     """Derive each runner command from the head and every previous checked page."""
     match head:
@@ -207,7 +221,8 @@ def head_lookup(run, uri, head, pages=()):
     held = proof["status"] == "NoReply" and proof["spent"] == 1
     command = ["ReleaseHistory", "Held" if held else "Before", [count, *proof["key"]]]
     writers = [read, proof["event"], *proof["key"], proof["writer"], *entry[2][1:2]]
-    newer = dict(proof, height=height, rows=rows, writers=writers, repairs=sorted(repair_writers(proof)))
+    newer = dict(proof, height=height, rows=rows, writers=writers, repairs=sorted(repair_writers(proof)),
+                 path_terms=model_terms(proof))
     require(isinstance(pages, (list, tuple)), "invalid history pages")
     for page in pages:
         match page:
@@ -281,6 +296,9 @@ def linked_pair(run, uri, head, latest, pages=()):
 def follow_path(run, read, height, count, newer, path, late):
     """Each delivery consumes one row plus its adjacent 402 if it used the last unit."""
     writers, repairs = list(newer["writers"]), set(newer["repairs"])
+    # A continuation repeats the cursor as its anchor. Count its two
+    # submissions only on the page where we first verified that slot.
+    terms = list(newer["path_terms"])
     # Only the first page observed this live hold. Later pages can
     # settle after a late answer or an owner decision changed the job.
     held = newer.get("held")
@@ -297,18 +315,20 @@ def follow_path(run, read, height, count, newer, path, late):
         if newer["spent"] == 2:
             require(offset < len(path), "missing adjacent refusal")
             newer = preceding_refusal(run, read, height, count, newer, path[offset])
+            terms.extend(model_terms(newer))
             writers.extend([*newer["key"], newer["writer"]])
             offset += 1
         if offset == len(path):
             break
         require(offset < PAGE_SIZE, "overlong history page")
         newer, confirmation = preceding_note(run, read, height, count, newer, path[offset])
+        terms.extend(model_terms(newer))
         offset += 1
         repairs.update(repair_writers(newer))
         writers.extend([newer["event"], *newer["key"], newer["note"], *confirmation[1:]])
     require(repairs.isdisjoint([read, *writers]), "reused repair writer")
     require(len(set(writers)) == len(writers) and read not in writers, "reused history writer")
-    return dict(newer, height=height, writers=writers, repairs=sorted(repairs), held=held)
+    return dict(newer, height=height, writers=writers, repairs=sorted(repairs), held=held, path_terms=terms)
 
 
 def preceding_note(run, read, height, count, newer, row):
@@ -358,7 +378,7 @@ def check_confirmation(run, newer, offer, delivery, status, past):
 
 
 def recover(run, uri, buffer, original, reply, latest, provider, destination, outage, *, delivery=None, head=None,
-            pages=()):
+            pages=(), path_inclusions=None):
     """The host can supply either, both or neither of the two fresh provider rows."""
     match latest, provider, destination, outage:
         case ({"read": read, "result": result, "inclusions": dict() as later},
@@ -369,6 +389,7 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
             raise ValueError("need the pinned release and the two earlier deliveries")
     extra_reads = []
     require(not pages or head is not None, "continuation without a pinned head")
+    require(path_inclusions is None or head is not None, "path evidence without a pinned head")
     if head is not None:
         require(delivery is None and set(latest) == {"read", "result", "inclusions"},
                 "derive both targets from the linked reads")
@@ -461,6 +482,9 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
                  spent=2 if current else 1, provider=observed, successor=current)
     if head is not None and newer["held"] is not None:
         audit["held"] = newer["held"]
+    if path_inclusions is not None:
+        audit["path_writers"] = model_delayed_answer_worker.check_terms(
+            run, uri, path_inclusions, newer["path_terms"])
     return audit
 
 

@@ -8,9 +8,9 @@ import unittest
 from unittest.mock import patch
 
 from experiments.gslt.check_row_evidence import compare_actions
-from . import (activation_race, activation_replay, evidence, model_allowance, model_counted, model_delivery_status,
-               model_flat, model_fresh_release_worker as worker, model_recorded, model_release_race as adapter,
-               model_serial, model_window)
+from . import (activation_race, activation_replay, evidence, model_allowance, model_counted,
+               model_delayed_answer_worker, model_delivery_status, model_flat, model_fresh_release_worker as worker,
+               model_recorded, model_release_race as adapter, model_serial, model_window)
 from .probe import require
 from .test_activation_race import RUN, URI
 from .test_model_buffered_race import BufferedFixture
@@ -53,6 +53,25 @@ def history_read(trace, batch):
             case _:
                 raise ValueError("missing history height")
     return dict(read=result["deploy"], result=result)
+
+
+def check_path(trace, first, newer):
+    """The four-slot script assigns client A alone to the runner's test key."""
+    starts = {74: [66, 55, 44, 33, 22], 87: [79, 66, 55, 44, 33, 22]}[first]
+    expected = [row(trace, i)["deploy"] for start in starts for i in (start, start + 2)]
+    # Look up the IDs from the pages, even if one actually names a
+    # different command. Check their order independently afterwards.
+    index = {item["raw"]["deploy"]: item["raw"] for item in trace}
+    blocks = {}
+    commands = []
+    for writer, client, signal in newer["path_terms"]:
+        require(client == adapter.A and writer in index, "missing original model submission")
+        blocks[writer] = deepcopy(index[writer])
+        for view in blocks[writer]["views"].values():
+            view.pop("receipts", None)
+        commands.append((writer, model_serial.SLOTS[client], signal))
+    writers = model_delayed_answer_worker.check_terms(RUN, URI, blocks, commands)
+    require(writers == expected, "wrong order of historical submissions")
 
 
 def release_facts(trace, pair):
@@ -179,6 +198,7 @@ class ReleaseRaceTests(unittest.TestCase):
         for first, last, pages in ((74, 75, []), (87, 100, [history_read(trace, 88)])):
             latest = history_read(trace, last)
             reply, target, newer = worker.linked_pair(RUN, URI, history_read(trace, first), latest, pages)
+            check_path(trace, first, newer)
             old, decision, late, phase = worker.released(reply, RUN, latest["read"], target, paired=newer["earlier"])
             height, _, _, _, entry, *_ = reply["details"][1]
             _, _, (_, _, context) = entry[1][1]
