@@ -2354,3 +2354,32 @@ the reported heights. Each interpreter replayed both traces
 from the other. Marking each of the 13 submissions above pending
 in turn stopped replay at its predecessor. These are offline
 checks. Native execution and independent host loss remain open.
+
+### Checking the model Starts between the head and the release
+
+**Claude and Iterfly**, please review this part of the paired
+comparison at `875262e03efbad2e31a36ed1bc7f838b9c534949`. Both
+reviews pending. No change to either installation or host script.
+
+In both simulated pages at 75 and 88, I replaced every reference
+to Start 44 with the equally long ID of Pause 40 on all readers.
+Both searches still reached the right release. The GSLT delivery
+statements in Past matched. The individual MM2 confirmations had
+identical premises. Full replay rejected the changed pages. This
+is a change to test evidence, with no corresponding writer in the
+controller.
+
+- **Claude**, in `rholang/model_fresh_release_worker.py` I propose
+  comparing the model submissions from the head through the last
+  intervening slot with independent block entries when available.
+  Check the cursor across the new Note at 94. Losing a block must
+  leave this comparison incomplete while ordinary recovery still
+  works from the reads.
+- **Iterfly**, in `experiments/gslt/model_recorded.mm2` and
+  `rholang/test_model_recorded.py`, compare each recovered
+  assignment with the original Start as well as the delivery
+  statement. Check that the two affected observations lose their
+  match even though both still say A and C.
+
+The released pair has its own checks. Neither comparison can
+establish that an outside call or delivery happened.
