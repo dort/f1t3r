@@ -1,4 +1,4 @@
-"""Recover a released pair from a live question, report or delivery on a separate F8 copy."""
+"""Recover a release at rest or during the successor turn on a separate F8 copy."""
 import json
 from pathlib import Path
 
@@ -18,7 +18,16 @@ class ReleaseRefusal(model_fresh_release.FreshRelease):
             "@facts, @store, @job, @journal <<- cell & @index <<- archive",
             "refusedRelease!(facts, store, job, index, height, journal.nth(2), *result)")
         generic = f'            ["{run}", ["ReleaseHistory", target]] =>'
+        report = '                    [_, ["ReportModel", _, _, _, _, _, _]] =>'
         for old, new in (
+            ("liveStep, wakeStep,", "liveStep, releasedAttempt, resumeRelease, wakeStep,"),
+            # The six-field wake needs the adoption journal supplied by entry.
+            # The five-field wake after a known 402 keeps its own route.
+            ('["Released" ...rest] => wakeStep!(actor, signal, identity, facts, store, job, height, *out)',
+             '["Released" ...rest] => decline!(facts, store, job, *out)'),
+            (report, '''                    ["agent", ["ResumeModel", _, _, _, _, _]] =>
+                      resumeRelease!(actor, signal, *actual.toString(), facts, store, job, decisions.nth(0), height, *result)
+''' + report),
             ("resolvedNote, releasedDelivery,",
              "resolvedNote, readRelease, priorRelease, checkedRelease, refusedRelease, joinRefusal, releasedDelivery,"),
             ("resolvedNote!(facts, store, job, index, target, height, journal.nth(2), *result)",
@@ -37,14 +46,32 @@ class ReleaseRefusal(model_fresh_release.FreshRelease):
             if view is None:
                 return None
             return "ReleaseHistory", state, ["Quiet"], [deploy, view]
+        if actor == "agent" and len(signal) == 6 and signal[0] == "ResumeModel":
+            if len(released_attempt(*state[:4])) != 2:
+                return "Ignored", state, ["Quiet"], []
         return super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
+
+
+def released_attempt(facts, store, job, decisions):
+    match job, facts:
+        case (["Released", event, step, _, _, _],
+              ["State", ["Turn", ["Rest"]], ["At", ["Next", number]], past, ["Ready"]]):
+            before = ["State", ["NoTurn"], facts[2], past, ["Model", number]]
+            return pending_query.read([before, store, ["Question", event, step], decisions])
+    return []
 
 
 def read_release(state, run, target, height):
     """Check the live state whether the first key was supplied or recovered."""
     facts, store, job, decisions, index, slots, steps, trail = state
     count, key, saved, budget = index
-    if target == "Ask":
+    if target == "Released":
+        match job:
+            case ["Released", _, step, start, _, _] if key == [step, start] and start in saved:
+                target = [count, step, start]
+            case _:
+                return []
+    elif target == "Ask":
         match key, job:
             case [old, first], ["ModelJob", ["Question", _, _], _, _, _, _] if first in saved:
                 target = [count, old, first]
@@ -73,7 +100,11 @@ def read_release(state, run, target, height):
             case _:
                 return []
     release = model_fresh_release.snapshot([*state[:6], trail], run, target, height, steps)
-    if release and release[-1][0] in ("Ask", "Noted"):
+    if release and release[-1] == ["Released"]:
+        _, base, wait = release[4][1][1]
+        if released_attempt(facts, store, job, decisions) != [base, wait]:
+            return []
+    elif release and release[-1][0] in ("Ask", "Noted"):
         _, (_, (_, base, wait), _, _), _, _ = release[4]
         phase, step, (priority, through, claim, recipe), _, *answer = release[-1]
         if phase == "Ask":

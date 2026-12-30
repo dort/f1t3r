@@ -183,3 +183,16 @@
             (LastDebit $v $event 2 2 $next $grant)
             (StartSubmission $v $holder $next $grant))
          (, (Action $v ClaimedAfterRelease $decision $next $holder $grant)))
+; After the exact release and before the wake the original report
+; is still the head. Check Rest, the frozen question, the adopted
+; repair and the owner submission. This proposes no client Start.
+(exec 41 (, (Report $v $client $event $old $start $repair 12 $report NoReply)
+            (FirstDebit $v $event 1 2 $old $start)
+            (Owner $v $decision owner 12 $event $old $repair $start $report)
+            (Included $v owner SupersedeModel $decision)
+            (FirstGap $v 4 $event $old $start $client 12 $repair $context $report NoReply)
+            (Manifest $v $ticket $check $repair $mode)
+            (Adoption $v Decide $ticket $check $mode $repair Adopted $base $repair)
+            (LiveRelease $v Rest 13 Ready $context Released $event $old $start $report $decision)
+            (AtRelease $v 4 $old $start 4 Released $base))
+         (, (Action $v ResumeModel $event $old $start $report $decision)))

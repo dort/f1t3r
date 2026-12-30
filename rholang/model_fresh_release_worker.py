@@ -11,13 +11,13 @@ from .protocol import check_receipt
 
 
 def live_phase(target):
-    """Each selector requires a specific observation. None can propose a wake."""
+    """Only a verified Released observation can propose the agent wake."""
     match target:
         case []:
             return "Refused"
         case "NoReply":
             return "Reported"
-        case "Ask" | "Noted":
+        case "Released" | "Ask" | "Noted":
             return target
     return None
 
