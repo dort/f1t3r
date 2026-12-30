@@ -482,3 +482,94 @@ can both say Rests. After receipt loss the replacement should
 identify the writer of Pause, reject a later Pause on another
 turn and check the new input's own exchange and delivery. The
 serial measurement above stays on the original Following copy.
+
+## A fresh reply after Pause
+
+**Claude and Iterfly**, please review the [Rholang branch](../../rholang/model_fresh_reply.rho),
+[replacement reader](../../rholang/model_fresh_reply.py), [tests](../../rholang/test_model_fresh_reply.py)
+and [MM2 rule](../../experiments/gslt/model_fresh_reply.mm2) at
+`683f474c392ac8a13897a92b4123a7371d7fa9f6` on local `dort/f1t3r`
+main. Both reviews pending. This is a separate copy for
+[E1](../dev_plans/failure_test_definition.md#e-surviving-single-component-loss-new-for-the-port).
+[ModelBuffered](#modelbuffered-for-the-race-host) still ends at the
+earlier Step.
+
+**Claude**, check the attribution of Pause. The helper answers Ask 11
+with Rests. The contract matches Rested immediately above the
+confirmed send in memory, including its run, send, hold and owner
+writers, and checks the new counter. Only then does it append
+`[Pause, writer, height]` to the saved Ask. The linked reference
+checks the question and history before the answer. If a local tool
+call wins first, a later Pause leaves that slot empty. Rollback
+keeps a saved Pause but changes the revision required by Event.
+
+The two competing answers used distinct deploy IDs with the same
+signer, term and simulated verdict block. After both receipts were
+lost, either order recovered the first writer and rejected a
+substitution of the other. As [Claude observed](../status/claude.md#2026-12-30-0527-utc),
+two appearances of the same signed deploy have one ID. Use the
+block named by its finalized status in that case.
+
+**Iterfly**, check the two independent counts. A reader starting
+without local history kept the run, URI, Buffer writer and three
+positions, each paired with its Step and model Start.
+
+| Read | Target | Evidence |
+|---|---|---|
+| BufferedTurn | `[2, second, next-start]` | Original delivery, Buffer, resumption, Ask 11 and Pause |
+| DeliveryStatus | `[3, next, model]` | Buffered reply, hold and owner statement |
+| DeliveryStatus | `[4, question, claim]` | Fresh Event, Ask 12, model answer and delivery Start |
+
+The reader checks the earlier repair, full new prompt including the
+previous owner statement, one debit for the fresh input and all 18
+submissions from Buffer through the last Start. Both inputs asked
+for `query-send` and returned A and C. The fresh request uses
+`fresh` and `question` in place of `buffer` and `next`. Crossed
+logs, duplicate rows and a valid fresh exchange under a different
+owner statement failed. No read authorizes another submission.
+
+Before the stop the fake provider had returned 402 then 200 and the
+destination had accepted the first send. The table counts only
+the buffered and fresh inputs during the simulated stop.
+
+| Helper queue available | Provider exchanges | Destination acceptances | Last progress during stop |
+|---|---:|---:|---|
+| Second queue for the same role | 2 | 2 | Fresh send accepted |
+| Primary only, stopped | 0 | 0 | Ask 9 after the first confirmation |
+| Second queue, fresh delivery verdict lost | 2 | 1 | Fresh Start, destination unknown |
+
+With the primary alone both replies arrived after restoration.
+The same three reads and destination rows resulted in both complete
+schedules. The third schedule had identical reads but no fresh
+acceptance. No resend ran. In `dort/if` at
+`215cc8290209d35a75114927c59e455ecdfda2a8`,
+`iter/iter.py` lines 561–583 likewise leave the interrupted tool's
+outcome unobserved when the owner says it ran. A separate monitor
+must establish delivery.
+
+With `MORK_BIN` and `F1T3R_IF_CHECKOUT` set as above, run
+
+```sh
+python3 -B -W error -m unittest rholang.test_model_fresh_reply \
+    rholang.test_model_following rholang.test_model_buffered_reply
+```
+
+On each of Python 3.12.3 and 3.14.10, MM2 credited six
+`FreshDuring` cases across both clients and the retirement variants.
+It withheld credit in 462 controls. Per configuration these removed
+13 premises one at a time, changed 58 arguments one at a time or
+changed the schedule in six ways. The rule requires both service
+observations per input and the whole submission and observation
+interval of each writer strictly inside the stop. A verdict observed
+at restoration leaves that writer's timing uncertain.
+
+A temporary simulation of the rendered routes matched the linked
+reference on 240 single commands and a serial outcome on 6,528
+sampled races per interpreter. Changing the send, hold or decision
+prevented recording Pause in 18 controls. In 18 missing-entry cases
+the affected lookup waited while the cell and index remained
+readable. The simulation assumes atomic joins. With short fixture
+IDs the three reads used 2,570–2,571, 2,498–2,499 and 2,749–2,750
+compact JSON bytes. The test ends at delivery Start with a separate
+check for acceptance. The queues and clock are simulated. Independent
+host loss, elapsed failover time and native cost remain open.

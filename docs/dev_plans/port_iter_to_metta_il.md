@@ -294,7 +294,17 @@ Two reads recovered its writer after both competing receipts were
 lost. A mistaken owner statement before acceptance gave the same
 reads. Only the destination log distinguished the outcomes.
 Six offline runs continued during the stop with a second queue
-for the same role. The further Ask still needs an answer.
+for the same role. The [ModelBuffered scenario](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#modelbuffered-for-the-race-host)
+is ready for Claude to measure that path with dispatch off.
+
+On [a separate copy](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#a-fresh-reply-after-pause)
+the helper answered the further Ask with Rests. A replacement
+recovered the Pause writer and traced a fresh input to its own
+reply. With two queues the buffered and fresh replies both reached
+the destination during the simulated stop. With one, both arrived
+after restoration. The same three reads also survived loss of the
+fresh send verdict. Only the independent logs and clock showed
+which replies arrived and when. E1 still needs a host loss test.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
