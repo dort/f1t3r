@@ -5,11 +5,12 @@ import unittest
 from unittest.mock import patch
 
 from . import (evidence, flat_batch, gslt, model_counted, model_encoding_worker, model_flat, model_past as past,
-               model_past_pair, model_past_worker as worker, model_transcript_worker, model_window)
+               model_past_pair, model_past_worker as worker, model_sends, model_transcript_worker, model_window)
 from .test_activation_race import RUN, URI
 from .test_gslt import emitted
 from .test_model_past import PAUSES, PastFixture
 from .test_model_release_race import compact_size
+from .test_model_sends import Snapshots
 from .test_trial_check import receipt, row
 
 
@@ -314,20 +315,21 @@ class WorkerTests(unittest.TestCase):
                     controls += 1
         self.assertEqual((pin[0], controls), (3, 247))
 
-    def test_through_turn_130_with_the_same_gslt_and_exact_legacy_requests(self):
-        state = self.host.state
-        pages = self.pages.copy()
+    def extended_turns(self, host):
+        """Fork after the eight original turns. Both layouts must reproduce every request."""
+        state = host.state
+        pages = {i: receipt(host.trace, pause)["details"] for i, pause in enumerate(PAUSES, 1)}
         batch = 100
         observed, grants = {}, {}
 
         def issue(actor, signal, expected):
             nonlocal state, batch
             batch += 1
-            writer = self.host.deploy_id(batch)
+            writer = host.deploy_id(batch)
             term = worker.command_term(RUN, URI, signal)
             payload, _ = json.JSONDecoder().raw_decode(term.split("entry!(", 1)[1])
             self.assertEqual(payload, [RUN, signal])
-            kind, state, effect, details = past.MODEL.transition(
+            kind, state, effect, details = host.model.transition(
                 state, actor, linked(signal), writer, run=RUN, height=1100 + 8 * (batch - 1), preferred=worker.A)
             self.assertEqual(kind, expected)
             result = dict(run=RUN, kind=kind, effect=effect, details=details)
@@ -399,6 +401,15 @@ class WorkerTests(unittest.TestCase):
             self.assertEqual(prompt["effect"][1], ["Number", n + 1])
             writer, pause = issue("helper", ["Answer", prompt["effect"][1], ["Rests"]], "Pause")
             past.restore_pause(pause, writer, pages)
+            yield turn, state, batch, grants, pages
+        self.assertEqual((len(pages), state[4][0], batch), (130, 131, 1442 + 124))
+        self.assertEqual(observed, {
+            124: (254, 504, 344571), 125: (256, 508, 348834), 126: (258, 512, 353129),
+            127: (260, 516, 357440), 130: (266, 528, 370533),
+        })
+
+    def test_through_turn_130_with_the_same_gslt_and_exact_legacy_requests(self):
+        for turn, state, batch, grants, pages in self.extended_turns(self.host):
             if turn in (125, 126, 130):
                 recovered = self.check_cold_note(state, batch, turn, grants)
                 if turn == 126:
@@ -407,9 +418,29 @@ class WorkerTests(unittest.TestCase):
                     target = [127, *grants[126]["key"]]
                     self.assertEqual(self.check_cold_note(state, batch, 126, grants, target=target), original)
                     self.check_resumption(earlier, state, target, original)
-        self.assertEqual((len(pages), state[4][0], batch), (130, 131, 1442 + 124))
         self.check_every_pair(state, pages)
-        self.assertEqual(observed, {
-            124: (254, 504, 344571), 125: (256, 508, 348834), 126: (258, 512, 353129),
-            127: (260, 516, 357440), 130: (266, 528, 370533),
-        })
+
+    def test_one_live_send_through_turn_130_and_all_claims_from_the_last_head(self):
+        host = Snapshots(model_sends.fixture(RUN, evidence.KEYS), model_sends.MODEL)
+        host.run("ModelSends")
+        # Compare each historical lookup with a read on the corresponding
+        # earlier snapshot. Position 1 was NoReply with no delivery grant.
+        heads = [host.states[i] for i in (7, *PAUSES)]
+        for turn, state, _, _, _ in self.extended_turns(host):
+            self.assertEqual((len(state[4][2]), len(state[5]["sends"])), (2, turn))
+            heads.append(state)
+        self.assertEqual(len(heads), 131)
+        self.assertEqual(compact_size(model_flat.pack(state[4])), 1880)
+        self.assertEqual(sum(map(compact_size, state[5]["sends"].values())), 58503)
+
+        def read(snapshot, target, batch):
+            kind, same, effect, details = host.model.transition(
+                snapshot, "runner", ["ModelHistory", target], host.deploy_id(batch),
+                run=RUN, height=30000 + batch, preferred=worker.A)
+            self.assertEqual((kind, same, effect), ("ModelHistory", snapshot, ["Quiet"]))
+            return details[1][3:]
+
+        for pos, snapshot in enumerate(heads, 1):
+            expected = read(snapshot, [], 2000 + pos)
+            self.assertEqual(bool(expected[1][2]), pos > 1)
+            self.assertEqual(read(heads[-1], [pos, *snapshot[4][1]], 3000 + pos), expected)
