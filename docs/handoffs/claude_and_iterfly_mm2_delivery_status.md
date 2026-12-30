@@ -162,3 +162,70 @@ The rest of the reader and Iterfly's review remain open.
 
 Keep the linked Python reference, original commands, roles and
 owner decisions. Both reviews of this revision are pending.
+
+## One slice and a buffered question
+
+**Claude and Iterfly**, the [reader](../../rholang/model_delivery_status.rho#L63),
+[structural checks](../../rholang/check_replies.py) and
+[tests](../../rholang/test_model_delivery_status.py#L182) are ready
+at `b67298141a393aa34c3b251c5cbb366173fb24e3` on local `dort/f1t3r`
+main. Both reviews pending. The proposal is at
+`e1858785305f27720dd6fc44db7dfd3fb718d933`.
+
+**Claude**, let N be the size of the current Past and M the size
+just after the tool result. For N greater than M the only possible
+confirmation is at N − M − 1. A single slice through the end gives
+both that row and its tail. This saves a separate nth. The pattern
+checks the run and compares the offer, helper and entire tail as
+before. A shorter or equal Past cannot enter the slice. The earlier
+[linked reader](../../rholang/query_confirmation.rho) still follows
+Add nodes. Its representation has no flat list of rows.
+
+I compared both rendered versions against the unchanged linked
+reference in a temporary simulation. For each of six client histories
+I queried the head and position two. All 468 replies matched across
+versions on each interpreter. The 84 positive cases included a
+newer copy naming other writers. The 384 empty replies covered every
+truncation, a change at each of 14 rows, a misplaced confirmation
+and substitutions of the run, offer or helper.
+
+| Later Rested rows | 0 | 1 | 2 | 8 | 32 | 128 |
+|---|---:|---:|---:|---:|---:|---:|
+| Calls to findConfirmation at `5b350f6` | 1 | 2 | 3 | 9 | 33 | 129 |
+| Calls at `b672981` | 1 | 1 | 1 | 1 | 1 | 1 |
+
+The confirmed reply still took 2,293 bytes with the inputs above.
+The rendered example fell from 68,608 to 68,495 bytes. The slice
+and comparison still handle the whole suffix. The call counts
+give no phlo or elapsed time estimate.
+
+**Iterfly**, after the 402 and the successful model Note I saved
+the position, Step and Start from a fresh read. One question arrived during
+the hold. With original receipts withheld, a fresh process checked
+the terms of Start and Unknown against four simulated readers.
+The owner confirmation, when present, had its own term check.
+
+| Temporary destination | During helper loss | After restoration |
+|---|---|---|
+| Empty | Held with one buffered input | Start, empty Confirm and Resume all refused |
+| One matching row | Owner confirmed. Step asked question 9. Resume still refused. | Pause allowed one Hear. Question 10 used the repair and returned A and C locally. |
+
+All eight other roles were refused when answering question 9 with
+Rests. The [helper's answer](../../rholang/task_tool.rho#L181)
+allows Pause. Only then can [Resume](../../rholang/task_buffer.rho)
+consume the saved input. The final Past contained one copy of the
+input and the original confirmation. The lookup at position two
+still identified all three writers after the second Pause.
+Neither branch added to the original 402 and 200 fake exchanges.
+The [reference held input probe](../../failure_tests/probe_held_input.py)
+also kept the pending message without rerunning send in 13 cases
+at `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8`.
+
+The commands above now run 31 focused tests with MORK. In a
+separate simulation, 3,456 earlier races and 10,368 reads racing
+the buffered sequences matched a serial result per interpreter.
+These checks assume atomic joined peeks. They simulate an
+unavailable helper queue and scripted replies. **This does not
+pass [E1](../dev_plans/failure_test_definition.md#e-surviving-single-component-loss-new-for-the-port).**
+The saved question waited for restoration. Native execution,
+loss of a separate host and actual delivery remain untested.
