@@ -144,6 +144,19 @@ class SendTests(unittest.TestCase):
                     changed[5]["sends"][pos] = [wrong, send]
                     self.assertEqual(self.issue(changed, query)[-1][1], [], (batch, pos))
 
+    def test_losing_the_whole_archive_cannot_turn_a_grant_into_an_empty_result(self):
+        state = deepcopy(self.host.state)
+        del state[5]["sends"]
+        for pos in range(1, state[4][0]):
+            target = [pos, *state[5][pos][0]]
+            self.assertIsNone(self.issue(state, ["ModelHistory", target]))
+        head = self.issue(state, ["ModelHistory", []])
+        self.assertEqual(head[-1][1][4][2], state[4][2]["Send"])
+        self.assertIsNone(self.issue(state, ["ReleaseHistory", "Continue", 8, self.result["cursor"]]))
+        del state[4][2]["Send"]
+        with self.assertRaisesRegex(ValueError, "missing live send field"):
+            self.issue(state, ["ModelHistory", []])
+
     def test_rendered_slot_ownership_and_snapshot_checks(self):
         source = model_sends.MODEL.install(RUN, model_clients.KEYS, preferred="clientA")
         self.assertEqual(check_replies.check(source), set(check_replies.SHAPES))

@@ -25,9 +25,10 @@ def lookup(index, slots, target):
     actual, previous, record, body = slots[position]
     if actual != key:
         return []
-    if "sends" in slots:
+    if "Send" in deliveries:
         # ModelSends seals every displaced head, including a report
-        # without a send. A missing slot must not look like an empty grant.
+        # without a send. Select the layout from the live index, never
+        # from the availability of the private slots. Deploy IDs are hex.
         saved = [head, deliveries["Send"]] if position == count else slots["sends"][position]
         if not isinstance(saved, list) or len(saved) != 2 or saved[0] != key:
             return []
@@ -105,7 +106,7 @@ class Allowance:
                       or (signal == ["QueryAttempt"] and live[2][:1] == ["Reported"]))
         if head and needs_head:
             step, start = head
-            claim = deliveries["Send"] if "sends" in slots else deliveries.get(step, [])
+            claim = deliveries.get("Send", deliveries.get(step, []))
             current[step] = [start, claim]
             entries[step, start] = slots[count][1:]
         kind, after, effect, details = model_refusal.transition(

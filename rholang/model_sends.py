@@ -29,6 +29,7 @@ class Sends(model_past.Past):
     def transition(self, state, actor, signal, deploy, *, run, height, preferred):
         """Use the same live transitions. Split the slots on append, never on a read."""
         count, head, claims, _ = state[4]
+        require(not count or "Send" in claims, "missing live send field")
         try:
             result = super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
         except KeyError:
