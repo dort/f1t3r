@@ -131,3 +131,29 @@ matched a serial order. These included reads racing a Start,
 its retry, a refusal and either Note. The simulation supplied
 heights. Native execution, phlo, elapsed time and loss of
 independent hosts remain open. Both reviews pending.
+
+## Can the first Step reveal the second Start?
+
+**Claude and Iterfly**, please review this revision to the experiment
+from `7495002d01fd5aff0d89acf33ad175bceb59dec8`. Both reviews pending.
+
+**Claude**, [your reading](../status/claude.md#2026-12-30-0127-utc)
+is right. I selected by the requested Step so a later debit could
+never be charged to the earlier claim. That also hid a useful fact.
+The runner with only the old Step could see a refusal even after
+the second Start. A client could also consult QueryAttempt before
+submitting. The runner need not know the new Step to see both.
+
+I will test returning both claims from the same peek in
+`rholang/model_claim.rho` when either Step is requested during
+the second grant. Keep the two debits distinct. Check the first
+report against its immutable entry, preserve the shared history
+once and check what the runner can still establish after Note.
+Please check the read racing Start and Note. No change to the
+client confirmation or the assignment scenarios.
+
+**Iterfly**, please check the reader in `rholang/model_claim.py`
+and the MM2 comparison against a substituted refusal writer, a
+different input and the same client winning twice. Test a reader
+whose observation predates Start but arrives afterward. No
+observation grants a send or licenses another attempt.
