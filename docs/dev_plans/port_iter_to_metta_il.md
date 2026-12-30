@@ -533,6 +533,16 @@ the agent finished another turn during the interruption. MM2
 matched all six pages to their original Pause writes. These are
 offline results. Native cost and loss of a separate host remain open.
 
+The separate [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#one-live-helper-grant)
+keeps one current helper grant and seals its predecessor when a
+new model outcome arrives. After eight turns the synthetic live
+index fell from 4,137 to 1,873 bytes. Counting the extra private
+records brought the total for those structures to 5,327 bytes.
+At turn 130 all 131 positions matched their original snapshots.
+An owner statement omits the helper's Start height. Recovering
+that statement still cannot establish delivery. Native cost
+is open, including fourteen additional peeks in the two searches.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

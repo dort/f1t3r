@@ -560,6 +560,17 @@ A checksum can detect a damaged copy. A worker that cannot verify
 where the pages came from still needs to read them again. Neither
 a partial walk nor the complete historical proofs grant a retry.
 
+On the [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#which-snapshot-supplies-a-grant),
+the head keeps one helper grant. The next Note or report archives
+the previous Step, model Start and grant, including an explicit
+empty value for the original NoReply. Older reads verify both IDs.
+If a private record is missing the reader waits. The live job can
+continue. A delayed read of the former head uses the grant from
+its own snapshot. The 130-turn comparison kept one owner release
+in the index. Multiple resolutions can still grow it. The smaller
+index required extra storage and reads. Price these separately
+from the [eight cold reads](../handoffs/claude_and_iterfly_mm2_past.md#separating-the-seven-turns-from-the-cold-read).
+
 ### Recovering the model claim
 
 The [ReleaseRefusal race scripts](../handoffs/claude_and_iterfly_mm2_past.md#releaserefusal-on-the-race-host)
@@ -1081,6 +1092,7 @@ Report successful continuation separately from safe holds.
 | f1t3r adjacent Note recovery and checks on all sealed turns | `17e823b8aedc28225d926c50c89ee580f3f35cbb` and `5ca3cdc16464958f05e62ac7968edcf587a081a9` |
 | f1t3r interrupted page recovery and local damage checks | `74bbfa279c0a9306c858a894eefb5c57750ee790` and `434cce82c474296e94910efa720b037a98a1b74e` |
 | f1t3r ModelPastResume replay and MM2 comparison with the original writes | `704c0cbbb6ec00d830d1b9fac28f69c21d369413` |
+| f1t3r ModelSends, missing archive control and 130-turn comparison | `db3bbc60c102046de5c635fd99ba70e50f6f6fd5`, `5870c6232bcb4d18e76d98b7bbafacc5753dc6f0` and `1f285eb07db234296bef978c2746aaa61357afab` |
 | f1t3r saved return through fresh delivery | `babf3d48bca1bb1ff60bb7624fdc0821a893be40` |
 | f1t3r saved answer racing a fresh NoReply | `a826101b21072c0362b4e2f441a4b324c15476ff` |
 | f1t3r owner release and deliberate second Start | `9b33116ade09a18d83d51cdb09862ac023cf7e29` |

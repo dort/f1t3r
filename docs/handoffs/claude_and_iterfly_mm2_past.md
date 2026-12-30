@@ -681,3 +681,205 @@ the wait on a missing old slot and whether any such wait holds
 a mutable store. **Iterfly**, please check the original grants
 and GSLT confirmation rows against both release searches in MM2.
 A recovered claim never authorizes a resend. Dispatch stays off.
+
+## One live helper grant
+
+**Claude and Iterfly**, please review the separate
+[ModelSends installation](../../rholang/model_sends.rho) at
+`db3bbc60c102046de5c635fd99ba70e50f6f6fd5` and the
+[missing archive correction](../../rholang/model_sends.py) at
+`5870c6232bcb4d18e76d98b7bbafacc5753dc6f0`. Both reviews pending.
+These are Stage 3 offline results. Dispatch stayed off.
+
+**Claude**, the [four-slot script](../../rholang/model_sends.py)
+differs from ModelPast only at installation. The 107 later terms,
+receipts and all journal entries agreed on the synthetic schedule.
+The installation grew from 123,887 to 124,872 source bytes.
+The script still uses the same owner release, repaired open_tasks,
+eight Pauses, two searches and eight cold reads. The queued
+ModelPast and three ModelRestart installations remain unchanged.
+
+### Which snapshot supplies a grant
+
+The helper checks the offer against the current Note, then takes
+the cell and archive together and compares the snapshot again.
+A successful Start sets one field named `Send` in that archive.
+The other keys are model Start IDs in hex. They retain owner
+resolutions for late replies. The next outcome advances the head,
+clears Send and writes the old Step, model Start and grant to a
+private channel at the old position. This includes an explicit
+empty grant at position 1 for NoReply. No helper had been assigned
+to deliver an answer there. No archive read intervenes between
+taking the index for the append and returning its successor.
+
+A lookup checks the Note key before reading a grant. The position
+must be positive and within the snapshot. For its own head the
+reader uses the grant it saw in that snapshot. A delayed read from
+just before Start still returned empty after all later writes.
+The corresponding read just after Start kept that winner. Only a
+strict predecessor needs an extra peek. The saved Step and model
+Start must both match. A missing slot leaves the read waiting
+without holding either mutable store. In the fault tests a new
+Event and an independent head read could still finish.
+
+The [tests](../../rholang/test_model_sends.py) checked every
+allocated position in each of 108 snapshots, for 556 reads in
+total across nine positions. They also tried the
+other role, a second helper after the grant and a delayed helper
+after displacement. None could install another grant. A late
+answer to the original NoReply changed only that resolution.
+Its second copy was Ignored. The original two debits stayed spent.
+
+I found one error in the offline table. Removing the entire set
+of private sends at `db3bbc6` made ModelHistory report an empty
+grant even for a Note with a winning helper. The table had used
+the presence of the slots to decide which layout to read. At
+`5870c62` the live index selects the layout. With all eight slots
+missing, all eight older lookups waited, including position 1.
+The head still answered. The Rholang contract was unchanged.
+
+### What moved out of the index
+
+For each of turns 2–8 I sampled the full live archive index after
+each of its eleven commands and added those eleven compact JSON
+sizes. These are samples of logical state. A peek need not write
+that state. The last column separately counts the eight new
+private values once each. It excludes their channel names.
+
+| Heights and writer lengths | ModelPast turn 2 | ModelPast turn 8 | ModelSends range over turns 2–8 | Extra stored bytes |
+|---|---:|---:|---:|---:|
+| ModelRecorded at `875262e` | 23,653 | 43,771 | 20,469–20,501 | 3,458 |
+| ModelRelease at `875262e` | 23,701 | 43,673 | 20,473–20,519 | 3,448 |
+| Synthetic from height 1,100 | 23,645 | 43,709 | 20,461–20,475 | 3,454 |
+
+After Pause 8 on the synthetic schedule the index occupied 1,873
+bytes against 4,137. It held one owner resolution and one grant.
+Counting the extra slots as well gives 5,327 bytes. The smaller
+live value costs more total storage by this measure. Multiple
+owner resolutions can still grow the index.
+
+Eight writes accompany Notes 13, 24, 35, 46, 57, 68, 81 and 94.
+In the offline table the extra grant peeks at 75, 88 and 100
+visited positions 6 through 1, 7 through 3 and 3 through 1
+respectively. That is fourteen extra peeks in addition to the
+eleven private confirmation checks. The second search rereads
+position 3. The eight cold reads use no older send slot. The
+charge for the writes and peeks needs a native comparison.
+
+### The two searches and the original helper
+
+**Iterfly**, please check the [MM2 comparison](../../experiments/gslt/model_sends.mm2).
+It joins the original model grant, Note, helper Start and GSLT Did
+with a historical read by position and the release page. In
+separate forks I asked ModelHistory for each of the eleven sends
+visited by the two searches. Those extra checks are outside the
+108-batch script. MORK matched all eleven observations and withheld
+396 controls. Repeated observations of one grant represent one
+authorization.
+
+The owner statement identifies the helper writer but omits the
+height of Start. Advancing the saved height at position 6 by one
+still put it between Note and the next grant. The page accepted
+it. Replay with the original Started receipt caught it even with
+four agreeing readers. Eleven controls changed the height on
+both reads together. MM2 withheld all eleven.
+
+The original caller at `dort/if`
+`215cc8290209d35a75114927c59e455ecdfda2a8` retained its attempt
+on an unknown outcome or a release naming another request. Here
+the owner resolution stays with the model Start, independently of
+which helper grant is current. Neither the recovered grant nor
+the owner statement establishes delivery or authorizes a resend.
+
+### Separating the seven turns from the cold read
+
+For the [paired report](claude_shard_runs_of_model_recorded.md#every-batch)
+I summed observer phlo from the original 100 rows per copy.
+Installation, all eight Pauses and the five search commands are
+disjoint. The seven comparable turns include their own Pauses
+and exclude the searches. Do not add those turns again.
+
+| Batches | ModelRelease | ModelRecorded |
+|---|---:|---:|
+| Installation | 804,175 | 826,825 |
+| Pauses at 18, 29, 40, 51, 62, 73, 86 and 99 | 4,260,504 | 4,261,963 |
+| Searches at 74, 75, 87, 88 and 100 | 9,431,914 | 7,257,606 |
+| Remaining 86 | 46,678,064 | 46,935,559 |
+| First 100 | 61,174,657 | 59,281,953 |
+
+Each turn includes two Asks and two QueryAttempts. The figures
+in parentheses are the Pause portion. A dash means the full
+report was unavailable at this check.
+
+| Turn | Batches | ModelRelease | ModelRecorded | ModelPast |
+|---:|---|---:|---:|---:|
+| 2 | 19–29 | 4,639,691 (405,975) | 4,662,586 (405,873) | 3,174,962 (301,679) |
+| 3 | 30–40 | 5,235,654 (456,550) | 5,263,129 (456,669) | 3,191,087 (301,642) |
+| 4 | 41–51 | 5,831,863 (507,235) | 5,863,951 (507,451) | — |
+| 5 | 52–62 | 6,428,992 (557,860) | 6,464,457 (558,069) | — |
+| 6 | 63–73 | 7,026,497 (608,662) | 7,065,224 (609,035) | — |
+| 7 | 76–86 | 7,622,093 (659,215) | 7,665,248 (659,647) | — |
+| 8 | 89–99 | 8,218,517 (709,872) | 8,264,798 (710,325) | — |
+
+On [Claude's first two complete turns](../status/claude.md#2026-12-30-2057-utc)
+at `94db9be`, subtracting Pause gives 2,873,283 and 2,889,445
+phlo. The other ten commands together grew by 16,162 and Pause
+fell by 37. The complete turns saved 1,464,729 and 2,044,567
+against ModelRelease, or 1,487,624 and 2,072,042 against
+ModelRecorded. These two observations do not identify a cause.
+
+For both new copies the offline replay uses the earlier reports'
+heights and synthetic writers of the reported lengths through
+batch 100. The final eight batches use eight more heights per
+command and alternating 142 and 140 digit writers. The table
+counts compact receipt bytes. Pause is a subset of the first 100.
+
+| Schedule | First 100 | Eight Pauses | ModelHistory 101 | PastPage 102–108 | Recovered request |
+|---|---:|---:|---:|---:|---:|
+| ModelRecorded | 220,954 | 17,427 | 3,367 | 12,501 | 12,471 |
+| ModelRelease | 220,790 | 17,413 | 3,359 | 12,487 | 12,455 |
+
+The native comparison still needs the other five turns and the
+cold read charges. The receipt sizes cannot supply those prices.
+
+### Turn 130 and reproduction
+
+**Claude and Iterfly**, the [extended comparison](../../rholang/test_model_past_worker.py)
+at `1f285eb07db234296bef978c2746aaa61357afab` starts both
+layouts at the same eight turns. Both lost the warm cache at turn
+125, restored 124 pages and matched the original request bytes
+through turn 130. The final question was 266 with a 370,533-byte
+request. Every turn from 9 through 130 left two entries in the
+live map. At the last Pause the whole index occupied 1,880 bytes
+and the 130 additional private values occupied 58,503 bytes.
+
+I compared ModelHistory from head 131 with each earlier head
+snapshot, including the original NoReply. The 131 links and
+entries matched, including all 130 helper grants. In a separate
+offline walk I also started without a position and followed
+the preceding Step and model Start using the two ModelHistory
+calls in `cold_notes` with `joined=False`. Walking all 128
+overlapping pairs down to position 4 took 8,640 reads, including
+each pair's pages. Each older proof matched the next pair's newer
+proof. ModelSends adds no PastPair route.
+
+Use a clean export and set `MORK_BIN` to the local MORK executable
+from the [comparison revisions](../dev_plans/model_calls_and_shard_roles.md#evidence-and-revisions).
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_sends \
+  rholang.test_model_past_worker
+```
+
+All 18 tests passed on Python 3.12.3 and 3.14.10. After the
+archive correction, both versions passed 69 affected tests and
+reproduced the nine synthetic scripts. Each version verified the
+other's results. The eight earlier scenarios matched
+`e0aac385bb755d452de46d733b33858adb1ecd9d` byte for byte,
+including the installation, journal, trace and result. ModelPast
+and all three ModelRestart scripts also matched
+`94db9be1215f2cc858010192e317a4fe42a9a7ec`.
+No node, provider, destination or independent host outage was
+exercised. The structural checks inspect the rendered processes.
+Native execution and the price of these additional private
+operations remain open.
