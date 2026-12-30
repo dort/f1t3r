@@ -345,6 +345,14 @@ owner decision and single refusal. In 24 offline schedules the
 late first answer stayed with its original Start. Losing the
 second reply left a hold even when the handler logged a 402.
 
+[Before the wake](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#recovering-the-owner-release-before-resumemodel),
+a runner on ReleaseRefusal can recover the exact owner decision
+without the first report key. The read and the agent wake each
+check the repair's adoption. In 36 offline schedules both the
+owner and wake verdicts were lost. The next Ask opened once
+and left the second unit available. A new call still requires
+its own Start.
+
 Before the second outcome, [one read of the live question](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-live-question-before-the-second-report)
 found the release and checked the active MM2 repair even after
 loss of the first key. In 24 offline pairs the same archive head

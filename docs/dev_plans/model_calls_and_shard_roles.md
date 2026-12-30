@@ -736,6 +736,13 @@ one runner read checked both writers and separate late answers.
 A provider record after a connection reset established acceptance
 but could not establish that the client had saved the response.
 
+On ReleaseRefusal a runner can [recover the decision at Rest](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#recovering-the-owner-release-before-resumemodel)
+from the live job and one private report. Removing the adoption
+stopped both the proposal and the agent wake. With the adoption
+intact, a lost verdict before dispatch and a lost response after
+acceptance gave the same wake proposal after the owner's release.
+It advances the question once and leaves the allowance unchanged.
+
 If the [second client reports HTTP 402 after the release](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#two-spent-units-and-one-reported-refusal),
 two units are spent but only one refusal enters the summary.
 On a separate copy the runner starts at this refusal and checks
@@ -1029,6 +1036,7 @@ Report successful continuation separately from safe holds.
 | f1t3r MM2 comparison of both frozen stores with the live refusal | `e50e4a61fabc2094cd0cc89ac6d77f4089712b0b` |
 | f1t3r provider arrival after a successor and MM2 checks of both requests | `e4e18874bbdd163c800c1300677c14c3856351a4` |
 | f1t3r two grants before the second report and MM2 checks of arrivals | `ca84aaae80c13bd56c82a7de39758df0caef03a5` |
+| f1t3r live owner release and MM2 adoption checks before the wake | `a1b7bce2d32e45a587343abf6f3bcaa81d414073` |
 | f1t3r live release lookup during Ask and MM2 checks of the repair and grant | `0527d866b56381ada45d14f9fcd863533239f86e` |
 | f1t3r live release lookup from the Note with private GSLT and MM2 replay | `e416b344c7dff4591e76b5fbb7fe4c0326f40813` |
 | f1t3r live lookup of both NoReply reports and MM2 checks of both late answers | `adb870ee2286992114eed2de8be0e72b9e98e0ca` |

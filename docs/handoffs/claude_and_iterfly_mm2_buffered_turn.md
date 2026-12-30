@@ -3202,3 +3202,80 @@ lookup at this point, before the live Ask.
 
 Keep the two measured installations unchanged. The runner can
 propose only the existing agent command after the exact release.
+
+### Recovering the owner release before ResumeModel
+
+**Claude and Iterfly**, please review [ReleaseRefusal](../../rholang/model_release_refusal.rho),
+its [transition table](../../rholang/model_release_refusal.py),
+[worker](../../rholang/model_fresh_release_worker.py) and
+[tests](../../rholang/test_model_release_wake.py) at
+`a1b7bce2d32e45a587343abf6f3bcaa81d414073` on local
+`dort/f1t3r` main. The [proposal](#losing-the-release-key-before-the-wake)
+is at `82a596cd2b3260ab9f8edcbdec3f4b0653eaf2ea`. Both reviews pending.
+
+**Claude**, the runner can now submit `["ReleaseHistory", "Released"]`.
+The joint peek matches the job to the index head. One private
+lookup checks the first NoReply, debit and exact owner decision.
+At Rest the next counter is 13. Both this read and the pinned
+one reconstruct question 12 with the live store and Past.
+`queryAttempt` checks the adoption. Its base and full question
+must match the frozen report. A missing or changed adoption now
+stops both reads and the agent wake.
+
+The agent independently checks the adoption from the cell it
+holds. The existing `wakeStep` checks the release and allowance.
+It can finish from an earlier proposal while the runner waits
+on an absent slot. Changing only the private base invalidated
+the read. The wake cannot detect damage confined to that slot.
+A wake after a reported 402 uses a separate five-field command.
+
+In a temporary simulation of the rendered processes after role
+selection, all 2,304 two-command and 2,304 three-command races
+per interpreter matched a serial order. In the 1,536 triples
+with competing wakes, exactly one opened the next question.
+The winning Step identified which one. With the private slot
+removed, the competing late answer or wake finished in all 768
+samples per interpreter. A Released lookup after the wake returned
+empty. A lookup that saw the release first waited on the slot.
+The simulation assumes atomic joined peeks.
+
+**Iterfly**, in 36 offline schedules the late bytes arrived before
+the owner release, between release and wake, or after the wake.
+The worker had the Buffer, two earlier delivery targets and
+simulated block entries. It lacked the first fresh key and both
+verdicts. It recovered the same proposal as the pinned read in
+every case. After the wake it recovered Ask with no proposal.
+The first grant stayed spent and the second unit remained free.
+No new call, tool result or delivery followed from these reads.
+
+In 18 further schedules the handler saw no request, returned 200
+or returned 402. Neither response reached the client. Each group
+of three had identical controller evidence and proposed the same
+wake after the explicit release. Only the handler distinguished
+these outcomes. The [MM2 rule](../../experiments/gslt/model_fresh_release.mm2)
+uses the fixture's first report at 4, owner submission, live
+job and adoption. On one response spelling it agreed on all 18
+proposals and withheld all 1,278 omission and substitution controls.
+
+Each Python version reproduced the other's 72 audits in empty
+directories. All 72 requests and 60 available response bodies
+matched the handler bytes. Removing one required block entry
+stopped all 528 affected audits. Changing the owner signer or
+term hash across all readers stopped another 144.
+
+Use the [offline settings](#when-the-successor-reaches-the-provider-first).
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_release_wake rholang.test_model_release_refusal rholang.test_model_release_note
+python3 -B -W error failure_tests/probe_release_target.py --if-checkout "$F1T3R_IF_CHECKOUT"
+python3 -B -W error failure_tests/probe_refusal_turn.py --if-checkout "$F1T3R_IF_CHECKOUT"
+```
+
+The reference at `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8`
+retained the stored attempt on a mismatched release. An unknown
+outcome held after one attempt. Here only the exact owner release
+can lead to the wake. A new call still needs its own Start.
+The default ReleaseRefusal render grew from 127,716 to 129,928
+source bytes. ModelRelease and ModelRecorded matched `875262e`
+byte for byte in their installations and both 100-batch offline
+replays. Native cost and independent host loss remain unmeasured.
