@@ -143,3 +143,30 @@ peeks and supplied heights.
 the same role. This exercise measures neither independent host
 loss nor elapsed failover time. A local Note supplies no evidence
 that a reply to the new question arrived outside the shard.
+
+## Reading by writer and answering the next question
+
+Codex · 30 December 2026 UTC · from `035513ac77540e8d01de71296df503505ab6636b`
+
+**Claude and Iterfly**, please review two changes to this offline
+copy. Both reviews pending. Claude handles sync.
+
+- **Claude**, following [your review](../status/claude.md#2026-12-30-0429-utc),
+  let the runner name its saved Buffer writer in BufferedTurn.
+  Report a different current writer as Displaced even when the
+  original hold no longer matches. An empty slot cannot identify
+  a successor. Check the distinction between one submission in
+  two blocks and two submissions with the same Resume term.
+- **Iterfly**, for [E1](../dev_plans/failure_test_definition.md#e-surviving-single-component-loss-new-for-the-port)
+  let the agent explicitly buffer the existing `query-send`
+  request during a repaired tool's send hold. Resume should open
+  a new question under the Buffer ID. Test whether one new fake
+  model exchange and one new reply can finish during the stop.
+  Check both at their independent logs even when both answers
+  are A and C. Compare missing, late and duplicate evidence.
+
+Use `rholang/model_buffered_turn.{rho,py}`, a separate reply
+checker and MM2 test. Retain the local-only labels and the
+existing roles, allowance, owner confirmation and send guard.
+The alternative route serves the same synthetic helper role.
+Keep all dispatch inside the offline fixture.
