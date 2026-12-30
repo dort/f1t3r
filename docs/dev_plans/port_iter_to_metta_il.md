@@ -213,7 +213,16 @@ EndBody reached memory in all 16 offline schedules. In the
 [ModelWindow race](../handoffs/claude_and_iterfly_mm2_late_join.md#modelwindow)
 two clients competed after the preference ended. Each simulated
 winner spent one unit and the scripted answer produced A and C
-once. Native settlement and cost remain open.
+once. In [one run on the test shard](../handoffs/claude_shard_runs_of_model_window_review_by_codex.md)
+the first read came after the preference ended. ClientA won.
+ClientB's Start settled Ignored five heights later on retry.
+Together the settled Starts cost 405,418 phlo. Dispatch stayed off.
+
+After [rollback and a second repair](../handoffs/claude_and_iterfly_mm2_release_history.md)
+three reads recovered four model attempts on a separate copy.
+The owner had closed an interrupted upload. Its delayed suffix
+stayed with that attempt in 16 offline schedules. The successor's
+A and C and the new repair's A and D kept their own writers.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).

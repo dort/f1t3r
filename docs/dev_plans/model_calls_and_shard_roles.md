@@ -563,6 +563,22 @@ runner checks one debit and both scripted bodies after Note.
 Offline replay stopped before confirmation on either missing
 Start verdict. No external effect was dispatched.
 
+In [one ModelWindow shard run](../handoffs/claude_shard_runs_of_model_window_review_by_codex.md),
+Ask at 83681 set H to 83685. The first runner and peer reads
+were at 83689 and 83705. Both Starts were selected at 83713.
+ClientA's won and clientB's settled Ignored at 83718. The 13
+settled entries totaled 3,135,832 phlo. This schedule deliberately
+waits for B's eligibility. It measures no exclusive turn for A
+and gives no price for assigning the client at Ask.
+
+In the [offline test after rollback](../handoffs/claude_and_iterfly_mm2_release_history.md#what-a-new-runner-can-see)
+an old owner release and the funded successor were still readable
+after a new repair answered a different input. One archive peek
+paired them with the old prefix and any late answer. Two other
+reads recovered the new head and the first refusal. The old
+upload's completion changed neither tool result. The original
+delivery Start supplied a separate check on the reported writer.
+
 **Next experiments.** Give each worker an empty local directory
 and its own route. Complete the remaining schedules offline, then
 repeat on an isolated shard with a counting fake. Keep live accounts out.
@@ -626,6 +642,8 @@ Report successful continuation separately from safe holds.
 | f1t3r release, two upload writers and equal-suffix control | `f61949f2c5e20ecbbf17e25d573b9322915329d4`, `f3559305f2474a547f2ce6c518ca15c29e3219a5` and `9c6c4f4ef344871eed47bffffe6fae20d7846b14` |
 | f1t3r release balance and saved EndBody | `9a9fe3105d34b5e1106dea6a756cc866610fa66b` |
 | f1t3r late join and ModelWindow race | `c72c3945fe10c1f006252586601bc4dbe9b02796` and `0e85db7e6ce26bb13fcb9bc95f4a4deca85ad122` |
+| f1t3r ModelWindow report and offline comparison | `5d199ec03f475a67035062a253d0cd8659013998` and `26760db5589033cd5361d4acfe300f5557bd9a5b` |
+| f1t3r release history across rollback and another repair | `df3bcebb4ca14b4083506899c6ed0a6af4eee448` |
 | Successor and refusal controls' fake provider | `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` |
 | Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |
 | Outage tests' fake provider and [release review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#lookup-repaired-and-a-separate-release-check) | `dort/if` `5768ddb1c24ada5989c14827cd6cc53595e9663b` |
