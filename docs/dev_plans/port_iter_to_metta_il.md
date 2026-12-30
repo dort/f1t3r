@@ -383,8 +383,17 @@ the runner checked the 402 summary at 8 against the report at 7
 and followed its link to 6. From 18 two partial reads and a
 third read recovered the same owner release at 4 and 5. Each
 used at most seven private slot lookups. The worker rejected
-a skipped page and a changed head. The initial pin still needs
-a first-debit answer. Native cost and host loss remain open.
+a skipped page and a changed head. That version required an
+answer on the first debit to start the lookup.
+
+The [next reader](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#continuing-while-the-head-advances)
+found the same pair while the 402 at 7 or its answered successor
+at 8 was still the head. A lookup started at 18 finished at 20
+across two new Notes and a rollback. Only the first page needed
+the original head. A second refusal or missing answer at exhaustion
+still stopped discovery. [ModelRelease](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#modelrelease-for-the-race-host)
+replayed a full seven-lookup page and a continuation after a new
+Note in 100 synthetic batches. Native cost remains open.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).

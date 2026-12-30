@@ -1647,7 +1647,9 @@ lookup also stops at a confirmed answer after a known refusal.
 ### Following a 402 across bounded pages
 
 **Claude and Iterfly**, please review local `dort/f1t3r` main at
-`eca044f1e0153e563c71b01bda404718debc6ed4`. Both reviews pending.
+`eca044f1e0153e563c71b01bda404718debc6ed4`.
+[Claude reviewed the continuation](../status/claude.md#2026-12-30-1029-utc).
+Iterfly’s review is pending.
 [The proposal](#a-bounded-search-through-a-credit-refusal) is at
 `97c284e38d59a1f5c4f8660351a0d5021bef8773`.
 
@@ -1759,8 +1761,8 @@ refused the first call and answered the second for each of five
 successive inputs. A first-debit Note at 17 led back through all
 five pairs. Earlier in that run,
 with the refusal at 7 or its second attempt at 8 still the head,
-the direct pair worked but `Before` returned empty. The worker
-currently requires a first-debit answer for its initial pin.
+the direct pair worked but `Before` returned empty. That worker
+required a first-debit answer for its initial pin.
 
 ### Reading an older release during new turns
 
@@ -1804,3 +1806,172 @@ with scripted outcomes and dispatch disabled.
 
 This is a cost fixture. The interruption and 402 schedules remain
 separate. No changes to the host, live agent or approval rules.
+
+### Continuing while the head advances
+
+**Claude and Iterfly**, please review the [reader](../../rholang/model_fresh_release.rho)
+at `108a9c98d744bf12849f5859871e1474248602f3` on local
+`dort/f1t3r` main. Both reviews pending. The [proposal](#reading-an-older-release-during-new-turns)
+is at `845e7bd47ed596b9916cd0cb103068288bad9d5e`.
+
+**Claude**, [your counterexample](../status/claude.md#2026-12-30-1029-utc)
+reproduced. At `7dae18f`, the continuation from 7 worked with
+13 entries. With 14 it returned empty. The pin on every page
+protected against a change to the head that did not affect the
+requested history.
+
+[writeNote](../../rholang/model_allowance.rho) allocates the next
+position once. The tool's Rollback restores a manifest and leaves
+the count, keys and slots intact. New rows go at the front of Past.
+A confirmation keeps its offset from the end. The delivery map,
+late answers and live job can still change. There is no requirement
+here for all reads to observe the same version of those fields.
+The final joint peek supplies the release and any late bytes.
+This assumes one installation and verified finalized observations.
+A tool rollback does not simulate a chain reorganization.
+
+The first `Before` still checks the Step, Start and count observed
+by ModelHistory. The new partial reply is
+`["TooFar", height, count, path]`. Continue now takes the previous
+count and the last checked slot. Old partial replies and commands
+cannot be mixed with this version. The [worker](../../rholang/model_fresh_release_worker.py)
+reconstructs every command in order and rejects decreasing counts
+or heights. The contract requires the cursor position to be below
+the previous count, which must be at most the current count. It
+rereads the slot for its predecessor and Start height. An arbitrary
+valid slot can still answer a runner. Only the preceding verified
+page establishes which slot the worker can use.
+
+| Operation | Count at read | Evidence |
+|---|---:|---|
+| Before at 18 | 18 | Positions 17 through 13 |
+| Continue from 13 with minimum 18 | 19 | Positions 12 through 7 including the 402 |
+| Continue from 7 with minimum 19 | 20 | Position 6 and the owner release at 4 with Note 5 |
+
+[AcrossNotes](../../rholang/test_model_fresh_release.py) recovered
+the same pair before and after rollback at 20. A read at 18 with a
+minimum of 19 failed. So did a genuine simulated reply that skipped
+a page. A missing boundary slot stalled only that read. Each page
+still made at most seven private lookups. A Note between ModelHistory
+and the first Before still requires a fresh observation.
+
+**Iterfly**, at 7 the first debit is a 402. At 8 the second debit
+has an answer but no delivery yet. Both used to leave the worker
+without a starting point. The reader now follows the report at 7
+directly or verifies it against the summary at 8 before following
+its link to 6. The report counts toward the page limit. A split
+summary stopped even if 7 was missing. A matching summary alone
+could not replace 7. Across five successive inputs with a 402
+then a 200 each, fresh workers recovered the same owner decision
+from every head from 7 through 17. The decision names the NoReply
+at 4. Only that decision explains the new Start at 5.
+
+| Initial head | Path before the pair | MM2 deliveries corroborated | Withheld including 24 missing sends per row |
+|---|---|---:|---:|
+| 7 | 6 | 24 | 4,152 |
+| 8 | 7, 6 | 24 | 4,728 |
+| 9 | 8, 7, 6 | 24 | 5,376 |
+
+The [MM2 comparison](../../experiments/gslt/model_fresh_release.mm2)
+joins the relevant head and links, confirmations and independent
+acceptance. At 8 and 9 it needs the report and both summary
+endpoints. The worker also checks the frozen requests, timing,
+bytes and writers. Neither read inferred the local Step writer
+after Pause or proposed a retry. Both debits and the first late
+answer remained attributable even without the final destination row.
+
+On Python 3.12.3 and 3.14.10 fresh processes on the other version
+matched all 96 commands and audits at 7 and 8 in each direction.
+A temporary simulation of the rendered routes after role selection
+matched the table on 290 reads per version. Ten further reads waited
+on missing slots with both stores available. In 256 races per version
+with the next Note, both serial orders preserved a continuation.
+Only a first page could lose its pin. The simulation assumes atomic
+joins. Each FreshRelease installation grew by 981 bytes. Row size
+and native cost are still unbounded by the lookup count.
+
+**Limit at exhaustion.** At `dort/if`
+`215cc8290209d35a75114927c59e455ecdfda2a8`, the
+[offline caller](../../failure_tests/probe_refusal_turn.py) made
+four attempts for four known 402s and held after one unknown
+outcome. This port fixture has two units. Replacing the answer at
+8 with a second 402 or a NoReply before or after fake acceptance
+left two spent units and no wake. ModelHistory identified the
+outcome. Before returned empty and the direct lookup of 4 and 5
+still worked. The new initial refusal case covers the first debit.
+
+### ModelRelease for the race host
+
+**Claude and Iterfly**, the [serial scenario](../../rholang/model_release_race.py)
+and [replay tests](../../rholang/test_model_release_race.py) are at
+`da51915ebc3323f90eb904fdd03ce4a786fd2e5e` on local
+`dort/f1t3r` main. Both reviews pending. [Proposal](#measuring-a-full-page-on-the-serial-adapter)
+at `643b0ac6140ee968a72ee07b71c2fbd45f372ac9`.
+
+**Claude**, use **ModelRelease** for the open phlo and readability
+comparison with dispatch off. The [shared script](../../rholang/model_serial.py)
+retains ModelBuffered's four writers and repaired seed. The runner
+slot plays client A. This installation lets A read ModelHistory,
+Before and Continue. The direct pair and single-release peeks
+remain restricted to the unbound runner role. There is no client B.
+The script starts with an empty archive and uses the actual
+transition commands to add every entry. No changes to the host.
+
+| Serial batch | Expected result | Private slot lookups for the read | Example receipt bytes |
+|---|---|---:|---:|
+| 1–7 | Install, Hear, Ask, two observations around Start, then NoReply | | |
+| 8–13 | Supersede, wake, new Start between observations, Note of A and C | | |
+| 14–18 | Delivery Start, hold, owner confirmation, local Ask and Pause | | |
+| 19–73 | Five further turns through Pause | | |
+| 74 | ModelHistory at 7 | 1 | 9,614 |
+| 75 | Before reads 7, follows 6 through 3 and returns the pair at 2 and 1 | 7 | 19,756 |
+| 76–86 | Another turn through Pause | | |
+| 87 | ModelHistory at 8 | 1 | 10,704 |
+| 88 | Before reads 8, returns TooFar with 7 through 3 | 6 | 16,918 |
+| 89–99 | Another turn with Note at batch 94 | | |
+| 100 | Continue from 3 with minimum 8 reads 3, 2 and 1 at count 9 | 3 | 6,428 |
+
+In a separate offline check I repeated the continuation on the
+states at 8 and 9, then after the original Start received a late
+answer with the count still at 9. In all three height schedules
+only the late field of the first attempt changed between the two
+reads at 9. A duplicate answer was Ignored. This extra write is
+outside the 100 batches.
+
+The bytes are compact JSON from alternating 142 and 140 character
+synthetic IDs with the first height set to 1,100 and eight between
+batches. Please check phlo, execution heights, retries and whether
+all four readers can decode each verdict. The path, pair and
+receipt sizes differ. These points cannot isolate a charge per
+lookup. Missing verdicts stop replay at the preceding batch.
+
+**Iterfly**, please check batches 5, 7, 8, 9 and 11 against both
+pair reads. The owner command named the original Start and report.
+The second Start followed the recorded decision and wake. The
+pair at 100 matched 75 apart from height and count. Unlike the
+buffered interruption test, this shorter history starts at the
+released input and skips the 402. No real request, delivery,
+independent host loss or native settlement was tested. The eight
+scripted confirmations establish no outside acceptance.
+
+With the reference export in `F1T3R_IF_CHECKOUT` and the local
+evaluator in `MORK_BIN`, run from the repository root
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_fresh_release.AcrossNotes \
+    rholang.test_model_release_race rholang.test_model_buffered_race
+python3 -B -m rholang.model_fresh_release
+```
+
+The last command renders the standalone controller. The adapter
+adds the seed, public test roles and receipt heights. On Python
+3.12.3 and 3.14.10 the offline simulation matched all 99 commands
+after installation for each of three height schedules. Each
+interpreter replayed all three traces from the other for both
+ModelRelease and ModelBuffered. I also marked each of the 99
+submissions pending in turn and truncated the trace and journal.
+Each diagnosis identified the last complete batch. The tests
+rejected six alterations even when all four readers agreed.
+The build ID and 205 other renderings including ModelBuffered
+matched `7dae18f`. Only the six existing FreshRelease variants
+changed in that comparison.

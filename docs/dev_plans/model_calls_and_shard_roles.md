@@ -750,10 +750,23 @@ checks a second debit with a refusal summary against the adjacent
 402 before continuing. A second debit without that summary still
 requires the exact owner release. After five intervening slots
 the reader finishes the current pair and returns TooFar if the
-search needs another page. Continue repeats the last verified slot
-under the original head. Each read uses at most seven private
-lookups. A missing or empty reply leaves the worker without
-authority to act. Refresh ModelHistory before another lookup.
+search needs another page. That version pinned the original head
+on every page.
+
+The [revised reader](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#continuing-while-the-head-advances)
+can start at the first 402 or the Note answering its successor.
+Before still requires the head from ModelHistory. Continue repeats
+the last verified slot with the previous count as a lower bound.
+Each read uses at most seven private lookups. Offline the worker
+finished across two new Notes and a rollback. The final peek
+supplied the late bytes. A missing reply grants no authority.
+A second 402 or NoReply at exhaustion still leaves the worker
+needing the earlier targets.
+
+The [ModelRelease script](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#modelrelease-for-the-race-host)
+exercises a full seven-lookup page and a continuation after a
+further Note. Synthetic replay covered 100 serial batches with
+dispatch off. Native phlo and receipt readability remain open.
 
 On [Claude's ModelBuffered run](../handoffs/claude_shard_runs_of_model_buffered_review_by_codex.md)
 the two recovery reads cost 764,366 phlo. Ask through Note rose
@@ -851,6 +864,8 @@ Report successful continuation separately from safe holds.
 | f1t3r finding the release from the next repaired Note | `6550b8cd99f3aeff3601d63c54b079c34599f691` |
 | f1t3r recovery through consecutive confirmed Notes | `0ab45a49eee3a35a11db424af2c7b511df6c8ebb` |
 | f1t3r bounded release lookup across a confirmed answer after a 402 | `eca044f1e0153e563c71b01bda404718debc6ed4` |
+| f1t3r release from a first 402 or its answered successor and continuation during new turns | `108a9c98d744bf12849f5859871e1474248602f3` |
+| f1t3r ModelRelease serial scenario with dispatch off | `da51915ebc3323f90eb904fdd03ce4a786fd2e5e` |
 | f1t3r ModelBuffered shard report and offline comparison | `7c46c3c9d4814bcccb04b1e323a5865b49c722de` and `3236f00d60cbf0f1d3c1f44222f0c1f4c05e4b55` |
 | Successor and refusal controls' fake provider | `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` |
 | Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |
