@@ -1,0 +1,51 @@
+  // The new outcome closes the previous position to further helper
+  // claims. Record even an empty grant. Never wait on an older slot
+  // while writing the Note. Owner resolutions stay keyed by model Start.
+  contract writeNote(@key, @record, @body, @decisions, out) = {
+    for (@index <- archive) {
+      new slot, counted, prior in {
+        slot!([index.nth(0) + 1]) |
+        summarize!(index.nth(3), key, record, body, *counted) |
+        prior!(index.nth(0)) |
+        for (@pair <- slot; @budget <- counted; @position <- prior) {
+          @[*notes, pair]!([key, index.nth(1), record, [body, index.nth(3)]]) |
+          archive!([pair.nth(0), key, index.nth(2).set("Send", []), budget]) |
+          if (position > 0) {
+            @[*sends, position]!([index.nth(1), index.nth(2).get("Send")]) |
+            out!(decisions)
+          } else { out!(decisions) }
+        }
+      }
+    }
+  } |
+
+  // Use the grant from this snapshot for the head, even if a newer
+  // Note has since appeared. Only strict predecessors have sealed sends.
+  contract peekNote(@pair, @key, @index, out) = {
+    for (@entry <<- @[*notes, pair]) {
+      match entry {
+        [actualKey, previous, record, body] => {
+          if (key == actualKey) {
+            new selected, result in {
+              selected!(pair.nth(0)) |
+              for (@position <- selected) {
+                if (position < index.nth(0)) {
+                  for (@saved <<- @[*sends, position]) { result!(saved) }
+                } else { result!([index.nth(1), index.nth(2).get("Send")]) }
+              } |
+              for (@claim <- result) {
+                match claim {
+                  [target, delivery] => {
+                    if (target == key) { out!([previous, [key.nth(0), record, delivery, body]]) }
+                    else { out!([]) }
+                  }
+                  _ => out!([])
+                }
+              }
+            }
+          } else { out!([]) }
+        }
+        _ => out!([])
+      }
+    }
+  } |

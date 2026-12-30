@@ -44,27 +44,34 @@ NOTE = "@[*notes, pair]"
 NOTE_IO = {"writeNote": "!", "peekNote": "<<-"}
 CONFIRMATION = "@[*confirmations, note, winner]"
 PAGE = "@[*pages, position]"
-PRIVATE = {NOTE, CONFIRMATION, PAGE}
+SEND = "@[*sends, position]"
+PRIVATE = {NOTE, CONFIRMATION, PAGE, SEND}
 INDEX_WRITES = {
     ("writeNote", "[pair,index.nth(1).set(pair.nth(0),[pair.nth(1),[]])]"),
     ("startDelivery", "index"),
     ("startDelivery", '[index.nth(0),index.nth(1).set(step,[index.nth(0).nth(1),["helper",identity,height]])]'),
 }
 # Only the allowance copy addresses immutable records by position.
-POSITION_WRITES = {
+RESERVATIONS = {
     ("reserveModel", "index"),
     ("reserveModel", "[index.nth(0),index.nth(1),index.nth(2),[input,spent+1,LIMIT,[ask,details.nth(0)],summary]]"),
-    ("writeNote", "[pair.nth(0),key,index.nth(2),budget]"),
     ("startDelivery", "index"),
+}
+POSITION_WRITES = RESERVATIONS | {
+    ("writeNote", "[pair.nth(0),key,index.nth(2),budget]"),
     ("startDelivery", '[index.nth(0),index.nth(1),index.nth(2).set(step,["helper",identity,height]),index.nth(3)]'),
 }
-TOKEN = re.compile(r'"(?:\\.|[^"\\\n])*"|//[^\n]*|@\[\*notes, pair\]|@\[\*confirmations, note, winner\]|@\[\*pages, position\]|<<-|<-|=>|!=|\w+|\S')
+SEND_WRITES = RESERVATIONS | {
+    ("writeNote", '[pair.nth(0),key,index.nth(2).set("Send",[]),budget]'),
+    ("startDelivery", '[index.nth(0),index.nth(1),index.nth(2).set("Send",["helper",identity,height]),index.nth(3)]'),
+}
+TOKEN = re.compile(r'"(?:\\.|[^"\\\n])*"|//[^\n]*|@\[\*notes, pair\]|@\[\*confirmations, note, winner\]|@\[\*(?:pages|sends), position\]|<<-|<-|=>|!=|\w+|\S')
 CLOSE = {"(": ")", "[": "]", "{": "}"}
 
 # A peek has no negative reply on an absent channel. Pin the small
 # selection process as a unit, including which arm may issue the peek.
 # Counting replies on each arm would also accept the two arms reversed.
-POSITION_LOOKUP = TOKEN.findall("""
+POSITION_LOOKUP = """
     { new selected in {
         match target {
             [] => selected!(index.nth(0), index.nth(1))
@@ -77,7 +84,7 @@ POSITION_LOOKUP = TOKEN.findall("""
             } else { out!([]) }
         }
     } }
-""")
+"""
 
 # Reply counts cannot catch a negative slice start. Only the flat
 # DeliveryStatus copy knows the length of the expected suffix.
@@ -123,6 +130,9 @@ def check_path(path, contract):
     sent, taken, reads, graph = {}, {}, set(), TopologicalSorter()
     note = NOTE_IO.get(contract)
     for channel, operation, count, waits in path:
+        if channel == SEND:
+            require(operation == NOTE_IO.get(contract) and count == 1, "unexpected archived send operation")
+            continue
         if channel == PAGE:
             require((contract, operation) in (("sealPast", "!"), ("readPage", "<<-"))
                     and count == 1, "unexpected Past page operation")
@@ -181,7 +191,7 @@ class Processes:
         elif channel == "archive" and "writeNote" in self.signatures:
             value, writes = args[0], INDEX_WRITES
             if "reserveModel" in self.signatures:
-                writes = POSITION_WRITES
+                writes = SEND_WRITES if self.sealed_sends else POSITION_WRITES
                 value = re.sub(r"spent\+1,[1-9][0-9]*,", "spent+1,LIMIT,", value)
                 if "resolvedNote" in self.signatures and self.name == "putResolution":
                     # A resolution may add evidence by Start, never move
@@ -190,7 +200,8 @@ class Processes:
                                "[index.nth(0),index.nth(1),index.nth(2).set(start,outcome),index.nth(3)]")}
             require(("startDelivery" if delivery else self.name, value) in writes, "unexpected Note index write")
         elif channel == "peekNote":
-            params = (["[position]", "key", "index.nth(2)"] if "reserveModel" in self.signatures
+            field = "index" if self.sealed_sends else "index.nth(2)"
+            params = (["[position]", "key", field] if "reserveModel" in self.signatures
                       else ["pair", "delivery"])
             require(self.name == "lookupNote" and args[:-1] == params, "unindexed Note peek")
         elif channel == "readRecorded":
@@ -265,6 +276,32 @@ class Processes:
             self.signatures[name] = args
             bodies[name] = self.pos
         require("entry" in bodies and "govern" in bodies, "missing controller")
+        self.sealed_sends = SEND in self.tokens
+        if self.sealed_sends:
+            require("sends" in self.tokens[:self.tokens.index("in")]
+                    and {"reserveModel", "writeNote", "peekNote", "sealPast"} <= bodies.keys()
+                    and self.tokens.count(SEND) == 2, "unexpected send channels")
+            # The head must never wait for an immutable predecessor slot.
+            for name, pattern in (
+                ("writeNote", '''prior!(index.nth(0)) |
+                    for (@pair <- slot; @budget <- counted; @position <- prior) {
+                    @[*notes, pair]!([key, index.nth(1), record, [body, index.nth(3)]]) |
+                    archive!([pair.nth(0), key, index.nth(2).set("Send", []), budget]) |
+                    if (position > 0) {
+                        @[*sends, position]!([index.nth(1), index.nth(2).get("Send")])'''),
+                ("peekNote", '''if (key == actualKey) {
+                    new selected, result in {
+                      selected!(pair.nth(0)) | for (@position <- selected) {
+                        if (position < index.nth(0)) {
+                          for (@saved <<- @[*sends, position]) { result!(saved) }
+                        } else { result!([index.nth(1), index.nth(2).get("Send")]) }
+                      } | for (@claim <- result) { match claim {
+                        [target, delivery] => {
+                          if (target == key) { out!([previous, [key.nth(0), record, delivery, body]]) }'''),
+            ):
+                expected = TOKEN.findall(pattern)
+                start = self.tokens.index(SEND, bodies[name]) - expected.index(SEND)
+                require(self.tokens[start:start + len(expected)] == expected, f"unexpected {name} send guard")
         if "readDelivery" in bodies:
             require(self.signatures.get("findConfirmation") == ["@past", "@noted", "@offer", "@winner", "out"],
                     "unexpected confirmation parameters")
@@ -333,11 +370,14 @@ class Processes:
             require("notes" in self.tokens[:self.tokens.index("in")] and NOTE_IO.keys() <= bodies.keys(),
                     "missing private Note channels")
         if "reserveModel" in bodies:
+            field = "@index" if self.sealed_sends else "@deliveries"
             require(self.signatures.get("lookupNote") == ["@index", "@target", "out"]
-                    and self.signatures.get("peekNote") == ["@pair", "@key", "@deliveries", "out"],
+                    and self.signatures.get("peekNote") == ["@pair", "@key", field, "out"],
                     "unexpected positional Note parameters")
             start = bodies["lookupNote"]
-            require(self.tokens[start:start + len(POSITION_LOOKUP)] == POSITION_LOOKUP,
+            lookup = TOKEN.findall(POSITION_LOOKUP.replace("index.nth(2)", "index")
+                                   if self.sealed_sends else POSITION_LOOKUP)
+            require(self.tokens[start:start + len(lookup)] == lookup,
                     "lookupNote: expected a bounded positional peek")
         for channel, count in STORES.items():
             if channel in self.tokens:
@@ -387,7 +427,7 @@ class Processes:
         self.take()
         if token == "new":
             local = self.arguments("in")
-            reserved = set(names).union(STORES, self.signatures, SYSTEM, {"notes", "confirmations", "pages"})
+            reserved = set(names).union(STORES, self.signatures, SYSTEM, {"notes", "confirmations", "pages", "sends"})
             require(len(set(local)) == len(local) and not reserved.intersection(local),
                     "shadowed channel")
             # Sibling new scopes can use the same spelling for different channels.

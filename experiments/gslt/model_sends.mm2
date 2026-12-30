@@ -1,0 +1,9 @@
+; For a single historical delivery, bind the model grant to the Note
+; and the helper to the GSLT owner statement. Only Started supplies
+; independent evidence of the height in both recovered claims.
+(exec 11 (, (Grant $v $pos $step $start $note $start)
+            (Started $v $note $send $height)
+            (Statement $v $step $note $send $hold $decision)
+            (History $v $pos $step $start $note helper $send $height)
+            (Page $v $pos $step $start $note helper $send $height $send $hold $decision))
+         (, (Action $v Archived $step $start $send $decision)))

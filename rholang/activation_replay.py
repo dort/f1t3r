@@ -300,7 +300,7 @@ if __name__ == "__main__":
               f"with {checked['retained']} saved pages and matched both cold requests")
     elif checked["scenario"] == "ModelPastPair":
         print(f"{checked['observations']} deploys checked, both reads recovered the same two model requests")
-    elif checked["scenario"] == "ModelPast":
+    elif checked["scenario"] in ("ModelPast", "ModelSends"):
         print(f"{checked['observations']} deploys checked, recovered {checked['request_bytes']} request bytes "
               f"from the Note and {checked['pages']} pages")
     elif checked["scenario"] in activation_race.RELEASE_MODELS:
