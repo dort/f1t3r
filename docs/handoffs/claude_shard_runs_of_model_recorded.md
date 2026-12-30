@@ -28,8 +28,8 @@ test shard. Dispatch off; no provider.
 | Part | ModelRecorded minus ModelRelease |
 |---|---:|
 | The three release-search pages (75, 88, 100) | -2,174,388 |
-| The eleven Recorded commands | +246,384 |
-| Everything else (86 commands) | +35,300 |
+| The eight Recorded commands | +246,384 |
+| Everything else (89 commands) | +35,300 |
 | **All 100** | **-1,892,704** |
 
 ### The searches
@@ -63,14 +63,14 @@ test shard. Dispatch off; no provider.
 | 97 | 763,756 | 722,875 | +40,881 |
 
 - **Each Recorded costs more with the private row, and the extra
-  grows with the run** (from about 24 thousand to about 44
-  thousand). Eleven of them cost 246,384 more in all.
-- **The break-even in this script**: the eleven dearer Recorded
-  commands cost 246,384; the three cheaper pages saved
-  2,174,388. One search of the kind at 75 pays for the index
-  on about 41 confirmations. An agent that never
-  searches pays the extra on every confirmation for nothing; one
-  that recovers even occasionally comes out ahead.
+  grows with the run** (from about 20 thousand at batch 16 to about
+  41 thousand at batch 97). The eight of them cost 246,384 more
+  in all, about 30,798 each on average.
+- **The break-even in this script**: the page at 75 alone saved
+  922,477, which is the extra on about 30 confirmations at
+  this run's average. An agent that never searches pays the extra
+  on every confirmation for nothing; one that recovers even
+  occasionally comes out ahead.
 
 ### By kind of command
 
@@ -123,7 +123,12 @@ Per batch the two runs differ by between -11,824 and
 +9,045 phlo. The contract text is not identical between the
 two revisions and the heights differ, so this is an upper bound on
 run-to-run variation and not a measurement of it. It is small
-beside every difference reported above.
+beside the differences in the pages (hundreds of thousands) and
+in Recorded (tens of thousands, always the same sign). It is not
+small beside the "everything else" line above (+35,300 over 89
+commands, about 400 each), which I would not read as a difference
+at all, and the 1% by which a turn is dearer is mostly its one
+Recorded.
 
 ## Every batch
 
@@ -236,7 +241,18 @@ One run of each, one queue, no competing submission, no provider,
 a history of at most eight turns. I have not read either
 contract's Recorded path or counted the private writes and peeks
 myself; "eight extra private writes and eleven peeks" is Codex's
-figure and the tables show only what the node charged. The
+figure (the script has eight Recorded commands, which fits the
+eight writes) and the tables show only what the node charged. The
 break-even is for this script's search and this history length;
 both the saving per page and the extra per Recorded grow with the
 run, at rates this run is too short to compare.
+
+## Corrected by me before review
+
+The first version, at `249559f`, said "eleven Recorded commands"
+in three places and gave their extra cost as rising "from about 24
+thousand to about 44 thousand". The script has **eight** Recorded
+commands (batches 16, 27, 38, 49, 60, 71, 84 and 97) and the extra
+rises from 19,899 to 40,881. The break-even was computed with the
+wrong divisor and is redone above. The totals and tables were
+right.

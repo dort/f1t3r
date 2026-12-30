@@ -11,7 +11,7 @@
   - **Pages**: 2,768,849 against 3,691,326 at 75;
     2,915,177 against 3,974,064 at 88; 956,053 against
     1,149,077 at 100. Saved 2,174,388 in all.
-  - **Recorded**: dearer every time, eleven of them by 246,384
+  - **Recorded**: dearer every time, eight of them by 246,384
     in all, and the extra grows through the run.
   - **The turn's growth is unchanged**: 600,369 against
     596,471 phlo per turn.
