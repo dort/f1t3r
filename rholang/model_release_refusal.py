@@ -1,9 +1,9 @@
-"""Recover a released pair from a live Ask, NoReply or 402 on a separate F8 copy."""
+"""Recover a released pair from a live question, report or delivery on a separate F8 copy."""
 import json
 from pathlib import Path
 
 from . import (check_replies, last_batch, model_allowance, model_clients, model_encoding,
-               model_fresh_release, model_outage, pending_query)
+               model_fresh_release, model_outage, pending_query, task_send)
 from .probe import require
 
 
@@ -20,7 +20,7 @@ class ReleaseRefusal(model_fresh_release.FreshRelease):
         generic = f'            ["{run}", ["ReleaseHistory", target]] =>'
         for old, new in (
             ("resolvedNote, releasedDelivery,",
-             "resolvedNote, readRelease, checkedRelease, refusedRelease, joinRefusal, releasedDelivery,"),
+             "resolvedNote, readRelease, priorRelease, checkedRelease, refusedRelease, joinRefusal, releasedDelivery,"),
             ("resolvedNote!(facts, store, job, index, target, height, journal.nth(2), *result)",
              "readRelease!(facts, store, job, index, target, height, journal, *result)"),
             ("  contract entry(", layer + "\n  contract entry("),
@@ -50,11 +50,17 @@ def read_release(state, run, target, height):
                 target = [count, old, first]
             case _:
                 return []
-    elif target == "NoReply":
-        match job:
-            case ["Reported", event, step, start, _, _, ["NoReply"], _, _]:
-                if count <= 1 or key != [step, start] or budget != [event, 2, 2, key, []]:
+    elif target in ("NoReply", "Noted"):
+        if count <= 1 or not budget or budget[1:] != [2, 2, key, []]:
+            return []
+        match target, job:
+            case "NoReply", ["Reported", event, step, start, _, _, ["NoReply"], _, _]:
+                if key != [step, start] or budget[0] != event:
                     return []
+            case "Noted", (["Offered", _] | ["Started", _, _] | ["Held", _, _, _]):
+                pass
+            case "Noted", [] if steps:
+                pass
             case _:
                 return []
         try:
@@ -67,10 +73,17 @@ def read_release(state, run, target, height):
             case _:
                 return []
     release = model_fresh_release.snapshot([*state[:6], trail], run, target, height, steps)
-    if release and release[-1][0] == "Ask":
-        _, (_, (_, base, _), _, _), _, _ = release[4]
-        _, step, (priority, through, claim, recipe), _ = release[-1]
-        current = pending_query.read([facts, store, job[1], decisions])
+    if release and release[-1][0] in ("Ask", "Noted"):
+        _, (_, (_, base, wait), _, _), _, _ = release[4]
+        phase, step, (priority, through, claim, recipe), _, *answer = release[-1]
+        if phase == "Ask":
+            before, question = facts, job[1]
+        else:
+            offer, prediction = answer[:2]
+            number = ["Next", wait[1]]
+            before = ["State", ["NoTurn"], ["At", ["Next", number]], ["Past", wait[2][3]], ["Model", number]]
+            question = ["Question", offer[2], step]
+        current = pending_query.read([before, store, question, decisions])
         asked = through - model_clients.WINDOW
         expected = "Spaced1" if asked < model_encoding.SWITCH else "Compact1"
         if (len(current) != 2 or current[0] != base or step == target[1]
@@ -80,6 +93,15 @@ def read_release(state, run, target, height):
             client, start, called = claim
             if (start in saved or not asked <= called <= height
                     or (priority not in (client, "Either") and called <= through)):
+                return []
+        if phase == "Noted":
+            # Re-evaluate on the frozen question. Discard the private facts.
+            kind, (after, chosen, waiting), effect, details = task_send.transition(
+                [before, store, question], "helper", ["Answer", number, ["Wants", "open_tasks"]], offer[6])
+            past = ["Add", ["Did", "open_tasks", offer[7]], before[3][1]]
+            if (kind != "Note" or chosen != store or effect != ["Quiet"] or waiting != ["Offered", offer]
+                    or after != ["State", ["Turn", ["Think"]], before[2], ["Past", past], ["Ready"]]
+                    or details != [store[1], offer[7], prediction]):
                 return []
     elif release and release[-1][0] == "Reported":
         _, _, (_, through, (_, start, called), _), _, _, lost, _ = release[-1]

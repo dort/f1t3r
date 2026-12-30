@@ -1,5 +1,5 @@
   // Until the successor reports, the head is the original NoReply.
-  // A second NoReply moves the head, so follow its link instead.
+  // Both a second NoReply and a Note move the head. Follow its link.
   contract readRelease(@facts, @store, @job, @index, @target, @height, @journal, out) = {
     match target {
       "Ask" => {
@@ -16,26 +16,51 @@
         match [index, job] {
           [[count, key, _, budget], ["Reported", input, step, start, _, _, ["NoReply"], _, _]] => {
             if (count > 1 and key == [step, start] and budget == [input, 2, 2, key, []]) {
-              new current in {
-                lookupNote!(index, [], *current) |
-                for (@entry <- current) {
-                  match entry {
-                    [[old, first], _] =>
-                      checkedRelease!(facts, store, job, index, [count - 1, old, first], height, journal, *out)
-                    _ => out!([])
-                  }
-                }
-              }
+              priorRelease!(facts, store, job, index, count, height, journal, *out)
             } else { out!([]) }
           }
           _ => out!([])
+        }
+      }
+      "Noted" => {
+        new live in {
+          match job {
+            ["Offered", _] => live!(true)
+            ["Started", _, _] => live!(true)
+            ["Held", _, _, _] => live!(true)
+            [] => live!(journal.nth(2) != [])
+            _ => live!(false)
+          } |
+          for (@active <- live) {
+            match index {
+              [count, key, _, [_, 2, 2, grant, []]] => {
+                if (active and count > 1 and key == grant) {
+                  priorRelease!(facts, store, job, index, count, height, journal, *out)
+                } else { out!([]) }
+              }
+              _ => out!([])
+            }
+          }
         }
       }
       _ => checkedRelease!(facts, store, job, index, target, height, journal, *out)
     }
   } |
 
-  // Both selectors and explicit keys use the same joint snapshot.
+  contract priorRelease(@facts, @store, @job, @index, @count, @height, @journal, out) = {
+    new current in {
+      lookupNote!(index, [], *current) |
+      for (@entry <- current) {
+        match entry {
+          [[old, first], _] =>
+            checkedRelease!(facts, store, job, index, [count - 1, old, first], height, journal, *out)
+          _ => out!([])
+        }
+      }
+    }
+  } |
+
+  // All selectors and explicit keys use the same joint snapshot.
   contract checkedRelease(@facts, @store, @job, @index, @target, @height, @journal, out) = {
     new checked in {
       resolvedNote!(facts, store, job, index, target, height, journal.nth(2), *checked) |
@@ -68,6 +93,40 @@
                 }
               }
             }
+          }
+          [_, [_, old, _], _, _,
+           [_, ["ModelReport", [_, base, ["AwaitAnswer", ["Number", n], ["Context", _, _, past]]], _, _], _, _],
+           [_, closed, _], _,
+           ["Noted", step, [priority, through, [client, start, called], recipe], _, offer, prediction, _, _, _, _]] => {
+            // answeredAgain checked the two contexts and the live Past.
+            // Replay only the pure question and tool on a private copy.
+            if (step != old and not (index.nth(2).contains(start)) and RECIPE_OK and
+                not ((through - WINDOW) < closed) and not (called < (through - WINDOW)) and
+                (client == priority or priority == "Either" or called > through)) {
+              new copy, repair, replayed in {
+                copy!(["State", ["NoTurn"], ["At", ["Number", (n + 2)]],
+                       ["Past", past], ["Model", ["Number", (n + 1)]]],
+                      ["Question", offer.nth(2), step]) |
+                for (@before, @question <- copy) {
+                  queryAttempt!(before, store, question, journal.nth(0), *repair) |
+                  sendStep!("helper", ["Answer", offer.nth(4), ["Wants", "open_tasks"]], offer.nth(6),
+                            before, store, question, *replayed) |
+                  for (@current <- repair; @kind, @after, @chosen, @waiting, @effect, @details <- replayed) {
+                    match current {
+                      [[], origin, _] => {
+                        if (origin == base and chosen == store and kind == "Note" and effect == ["Quiet"] and
+                            after == ["State", ["Turn", ["Think"]], before.nth(2),
+                                      ["Past", [["Did", "open_tasks", offer.nth(7)]] ++ past], ["Ready"]] and
+                            waiting == ["Offered", offer] and details == [store.nth(1), offer.nth(7), prediction]) {
+                          out!(release)
+                        } else { out!([]) }
+                      }
+                      _ => out!([])
+                    }
+                  }
+                }
+              }
+            } else { out!([]) }
           }
           [_, _, _, _, _, [_, closed, _], _,
            ["Reported", _, [_, through, [_, start, called], _], _, _, lost, _]] => {

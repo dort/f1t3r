@@ -70,9 +70,11 @@ def release_facts(config, data, proof, atoms, *, statement=None, lookup=None):
     frozen = model_counted.convert(model_flat.restore(wait), expand=True)
     intended = model_encoding_worker.reconstruct(data["run"], frozen, fields[:3], fields[3])
     successor = proof["successor"]
+    target = data["latest"].get("target")
+    first_key = target if isinstance(target, list) and target else query
     facts = [
         *debit_facts(entry, decision, phase),
-        ("Late", *(data["latest"].get("target") or query)[1:], config[1], late[0], atom(model_body.response_bytes(late[2]))),
+        ("Late", *first_key[1:], config[1], late[0], atom(model_body.response_bytes(late[2]))),
         ("Published", config[1], data["latest"]["inclusions"][RETURN]["deploy"]),
         ("Assigned", old, client, start, atom(intended["payload"])),
         ("Assigned", following, holder, claim, atom(bytes.fromhex(successor["request_body"]))),

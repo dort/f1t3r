@@ -17,8 +17,8 @@ def live_phase(target):
             return "Refused"
         case "NoReply":
             return "Reported"
-        case "Ask":
-            return "Ask"
+        case "Ask" | "Noted":
+            return target
     return None
 
 
