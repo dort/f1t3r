@@ -204,30 +204,72 @@
       resolvedNote!(facts, store, job, index, target, height, steps, *first) |
       readDelivery!(facts, store, job, index, nextNote, height, *second) |
       for (@release <- first; @delivery <- second) {
-        match [release, delivery] {
-          [[_, [position, ask, original], count, previous,
-            [_, ["ModelReport", [_, base, ["AwaitAnswer", ["Number", n],
-              ["Context", repair, ["Question", input, _], past]]], _, _], _, _],
-            decision, late, ["Archived"]],
-           [_, [slot, step, grant], _, link,
-            [writer, ["ModelNote", [priority, through, [client, start, called], recipe], origin, context,
-              ["send.0", "fixture", event, question, number, revision, note, value], prediction, noted],
-             ["helper", send, sent], [["HTTP", "200", prefix, winner, head, tail], debit]],
-            ["OwnerConfirmed", sender, hold, confirmed]]] => {
-            if (slot == (position + 1) and link == [ask, original] and step == writer and grant == start and
-                start == winner and base == origin and context == ["Context", repair, ["Question", input, step], past] and
-                event == input and question == step and number == ["Number", (n + 1)] and revision == repair.nth(1) and
-                debit == [input, 2, 2, [step, start], []] and send == sender and
-                not (noted < called) and not (sent < noted) and not (height < sent)) {
-              out!([height, target, count, previous, release.nth(4), decision, late,
-                    ["Archived", step, [priority, through, [client, start, called], recipe], debit,
-                     ["send.0", "fixture", event, question, number, revision, note, value], prediction, noted,
-                     ["HTTP", "200", prefix, winner, head, tail], ["helper", send, sent], delivery.nth(5)]])
-            } else { out!([]) }
+        archivedPair!(release, delivery, *out)
+      }
+    }
+  } |
+
+  // Pin the head from ModelHistory. Each immutable slot supplies the
+  // preceding key. Only the position comes from the consecutive index.
+  contract releaseBefore(@facts, @store, @job, @index, @anchor, @height, @steps, out) = {
+    match index {
+      [count, [step, start], _, _] => {
+        new head, found in {
+          if (count > 2 and anchor == [count, step, start]) {
+            lookupNote!(index, [], *head)
+          } else { head!([]) } |
+          for (@entry <- head) {
+            match entry {
+              [[nextStep, grant], [writer, ["ModelNote", [_, _, [_, winner, _], _], _,
+                ["Context", _, ["Question", event, ask], _], _, _, at], _, [_, debit]]] => {
+                if (writer == step and ask == step and start == winner and not (height < at) and
+                    debit == [event, 1, 2, [step, start], []]) {
+                  readDelivery!(facts, store, job, index, [count - 1, nextStep, grant], height, *found)
+                } else { found!([]) }
+              }
+              _ => found!([])
+            }
+          } |
+          for (@delivery <- found) {
+            match delivery {
+              [_, _, _, [old, first], _, ["OwnerConfirmed", _, _, _]] => {
+                new prior in {
+                  resolvedNote!(facts, store, job, index, [count - 2, old, first], height, steps, *prior) |
+                  for (@release <- prior) { archivedPair!(release, delivery, *out) }
+                }
+              }
+              _ => out!([])
+            }
           }
-          _ => out!([])
         }
       }
+      _ => out!([])
+    }
+  } |
+
+  contract archivedPair(@release, @delivery, out) = {
+    match [release, delivery] {
+      [[height, [position, ask, original], count, previous,
+        [_, ["ModelReport", [_, base, ["AwaitAnswer", ["Number", n],
+          ["Context", repair, ["Question", input, _], past]]], _, _], _, _],
+        decision, late, ["Archived"]],
+       [_, [slot, step, grant], _, link,
+        [writer, ["ModelNote", [priority, through, [client, start, called], recipe], origin, context,
+          ["send.0", "fixture", event, question, number, revision, note, value], prediction, noted],
+         ["helper", send, sent], [["HTTP", "200", prefix, winner, head, tail], debit]],
+        ["OwnerConfirmed", sender, hold, confirmed]]] => {
+        if (slot == (position + 1) and link == [ask, original] and step == writer and grant == start and
+            start == winner and base == origin and context == ["Context", repair, ["Question", input, step], past] and
+            event == input and question == step and number == ["Number", (n + 1)] and revision == repair.nth(1) and
+            debit == [input, 2, 2, [step, start], []] and send == sender and
+            not (noted < called) and not (sent < noted) and not (height < sent)) {
+          out!([height, release.nth(1), count, previous, release.nth(4), decision, late,
+                ["Archived", step, [priority, through, [client, start, called], recipe], debit,
+                 ["send.0", "fixture", event, question, number, revision, note, value], prediction, noted,
+                 ["HTTP", "200", prefix, winner, head, tail], ["helper", send, sent], delivery.nth(5)]])
+        } else { out!([]) }
+      }
+      _ => out!([])
     }
   } |
 

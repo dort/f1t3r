@@ -20,19 +20,22 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
         delayed = Path(__file__).with_name("model_delayed_answer.rho").read_text()
         save = delayed[delayed.index("  contract putResolution("):delayed.index("  // One snapshot")]
         layer = Path(__file__).with_suffix(".rho").read_text()
-        reader = last_batch.reader_route(
-            run, "ReleaseHistory", '["ReleaseHistory", target]',
-            "@facts, @store, @job, @journal <<- cell & @index <<- archive",
-            "resolvedNote!(facts, store, job, index, target, height, journal.nth(2), *result)")
-        paired = last_batch.reader_route(
-            run, "ReleaseHistory", '["ReleaseHistory", target, nextNote]',
-            "@facts, @store, @job, @journal <<- cell & @index <<- archive",
-            "releasedDelivery!(facts, store, job, index, target, nextNote, height, journal.nth(2), *result)")
+
+        def reader(pattern, contract, arguments):
+            return last_batch.reader_route(
+                run, "ReleaseHistory", f'["ReleaseHistory", {pattern}]',
+                "@facts, @store, @job, @journal <<- cell & @index <<- archive",
+                f"{contract}!(facts, store, job, index, {arguments}, height, journal.nth(2), *result)")
+
+        # Match the literal Before tag before the general two-target arm.
+        readers = (reader("target", "resolvedNote", "target")
+                   + reader('"Before", anchor', "releaseBefore", "anchor")
+                   + reader("target, nextNote", "releasedDelivery", "target, nextNote"))
         history = f'            ["{run}", ["ModelHistory", target]] =>'
         for old, new in (
             ("readOutcome, resolveStep,", "readOutcome, resolveStep, linkStep, putResolution, "
              "readSuccessor, reportedAgain, trackDelivery, afterDelivery, answeredAgain, releasePhase, "
-             "resolvedNote, releasedDelivery,"),
+             "resolvedNote, releasedDelivery, releaseBefore, archivedPair,"),
             ("[{}, []]) |", "[{}, [], []]) |"),
             ("new result, progress in {", "new result, progress, tracked in {"),
             ("for (@records <- updated; @trail <- progress) {",
@@ -42,7 +45,7 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
             ("resolveStep!(actor, signal, identity, facts, store, job, height, *out)\n",
              "linkStep!(actor, signal, identity, facts, store, job, height, *out)\n" + wake),
             ("  contract entry(", save + routes + "\n" + layer + "\n  contract entry("),
-            (history, reader + paired + history),
+            (history, readers + history),
         ):
             require(source.count(old) == 1, f"unexpected held job route near {old}")
             source = source.replace(old, new)
@@ -56,8 +59,12 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
         if len(signal) in (2, 3) and signal[0] == "ReleaseHistory":
             if actor != "runner":
                 return "Ignored", state, ["Quiet"], []
-            view = snapshot(original, run, signal[1], height, steps)
-            if len(signal) == 3:
+            if len(signal) == 2:
+                view = snapshot(original, run, signal[1], height, steps)
+            elif signal[1] == "Before":
+                view = before_head(original, run, signal[2], height, steps)
+            else:
+                view = snapshot(original, run, signal[1], height, steps)
                 delivery = model_delivery_status.snapshot(base, run, signal[2], height)
                 view = archived(view, delivery)
             if view is None:
@@ -130,6 +137,33 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
                                           ["ModelClaim"], ["BufferedTurn"], ["DeliveryStatus"])):
                     return ignored
         return super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
+
+
+def before_head(state, run, anchor, height, steps):
+    """Follow exactly two links from a pinned first debit on the later input."""
+    index, slots = state[4:6]
+    count, key = index[:2]
+    if count < 3 or len(key) != 2 or anchor != [count, *key]:
+        return []
+    try:
+        head = model_allowance.lookup(index, slots, [])
+    except KeyError:
+        return None
+    match head:
+        case [[step, start], [writer, ["ModelNote", [_, _, [_, winner, _], _], _,
+              ["Context", _, ["Question", event, ask], _], _, _, at], _, [_, debit]]]:
+            if [writer, winner] != key or ask != writer or at > height or debit != [event, 1, 2, key, []]:
+                return []
+        case _:
+            return []
+    delivery = model_delivery_status.snapshot(state[:6], run, [count - 1, step, start], height)
+    match delivery:
+        case [_, _, _, [old, first], _, ["OwnerConfirmed", _, _, _]]:
+            release = snapshot(state, run, [count - 2, old, first], height, steps)
+            return archived(release, delivery)
+        case None:
+            return None
+    return []
 
 
 def archived(release, delivery):

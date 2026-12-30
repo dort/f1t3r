@@ -26,13 +26,13 @@ SUCCESSOR = [5, "awake", "last"]
 WAKE = ["ResumeModel", "fresh", "question", "claim", "missing", "release"]
 
 
-def release_facts(config, data, proof, atoms, *, statement=None):
+def release_facts(config, data, proof, atoms, *, statement=None, lookup=None):
     """Keep an owner statement separate from an independent destination record."""
     def atom(raw):
         return atoms.setdefault(raw, f"bytes{len(atoms)}")
 
     receipt, = data["latest"]["result"]["views"]["observer"]["receipts"]
-    _, _, _, _, entry, decision, late, phase = receipt["details"][1]
+    _, query, count, _, entry, decision, late, phase = receipt["details"][1]
     old, (_, (fields, _, (_, n, context)), report, _), _, (status, debit) = entry
     client, start, _ = fields[2]
     event, spent, limit, grant, _ = debit
@@ -47,7 +47,7 @@ def release_facts(config, data, proof, atoms, *, statement=None):
         ("Report", client, context[2][1], old, start, context[1][1], str(n[1]), report, *status),
         ("FirstDebit", event, str(spent), str(limit), *grant),
         ("Owner", owner, role, str(number[1]), source, step, repair, original, target),
-        ("Late", *data["latest"]["target"][1:], config[1], late[0], atom(model_body.response_bytes(late[2]))),
+        ("Late", *data["latest"].get("target", query)[1:], config[1], late[0], atom(model_body.response_bytes(late[2]))),
         ("Published", config[1], data["latest"]["inclusions"][RETURN]["deploy"]),
         ("FirstLog", first["request_deploy_id"], left["start"], left["assignment"][2][0],
          str(first["status"]), atom(base64.b64decode(first["response_body"]))),
@@ -78,6 +78,17 @@ def release_facts(config, data, proof, atoms, *, statement=None):
     _, _, hold, confirmed = successor["status"]
     facts.extend([("Unknown", "owner", offer[6], send, hold),
                   ("Confirm", "owner", *offered(claimed), reported, hold, confirmed)])
+    if lookup is not None:
+        head, = data["head"]["result"]["views"]["observer"]["receipts"]
+        _, _, position, previous, (ask, record, _, _) = head["details"][1]
+        _, _, (_, (_, _, sent, sender), held, decision) = record[3][3][-len(context[3]) - 2]
+        facts.extend([
+            ("Head", str(position), ask, record[1][2][1], *previous),
+            ("InPast", *offered(sent), sender, held, decision),
+            ("Before", str(lookup[2][0]), *lookup[2][1:], str(query[0]), *query[1:],
+             str(count - 1), following, claim, *steps[2:]),
+        ])
+        return facts
     if phase[0] == "Archived":
         earlier, later = data["latest"]["target"], data["latest"]["paired"]
         return [*facts, ("ArchivedPair", str(earlier[0]), *earlier[1:], str(later[0]), *later[1:], *steps[2:])]
@@ -367,6 +378,9 @@ class ReleaseTests(ReleaseScenario, unittest.TestCase):
         for call in ('out!(["Ask", step, [priority, through, claim, recipe], budget])',
                      'out!(["Released"])', 'out!(["Archived"])',
                      'out!([[writer, height]])',
+                     'lookupNote!(index, [], *head)',
+                     'readDelivery!(facts, store, job, index, [count - 1, nextStep, grant], height, *found)',
+                     'resolvedNote!(facts, store, job, index, [count - 2, old, first], height, steps, *prior)',
                      'readDelivery!(facts, store, job, index, nextNote, height, *second)',
                      'resolvedNote!(facts, store, job, index, target, height, steps, *first)',
                      'trackDelivery!(decisions.nth(2), kind, *actual.toString(), height, *tracked)',
@@ -903,7 +917,12 @@ class ConfirmedDelivery(ConfirmationScenario, unittest.TestCase):
         self.assertEqual(counts, dict(Corroborated=24, withheld=24 * (1 + sum(map(len, facts)))))
 
 
-class ArchivedDelivery(ConfirmationScenario, unittest.TestCase):
+class ArchiveScenario(ConfirmationScenario):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        _, _, _, cls.actors, cls.rows = control()
+
     def historical(self, state, data, at):
         """Ask separately, then name both positions to the runner in one command."""
         self.observe_release(state, data, at)
@@ -934,6 +953,31 @@ class ArchivedDelivery(ConfirmationScenario, unittest.TestCase):
         self.assertEqual(self.handler.served, 5)
         return rolled, separate, joint, statement, live
 
+    def later_note(self, state):
+        # The buffered turn and the two fresh attempts put this copy
+        # six question numbers ahead of the original second lesson.
+        for i, row in enumerate(self.rows[134:178], 135):
+            command = model_flat.pack(row["signal"])
+            if command[0] in ("Event", "Answer"):
+                command[1][1] += 6
+            kind, state, *_ = self.issue(state, self.actors[row["signer"]], command, row["deploy"], i * 10)
+            self.assertEqual(kind, row["receipt"]["kind"], i)
+        published = self.publish(state, 1790)
+        decision = ["Decide", *published[2][2][1:3], "Augment"]
+        active, _ = self.apply(published, "owner", decision, "adoption", 1800)
+        self.assertEqual(active[1][:2], [4, "adoption"])
+        event = ["Event", model_flat.pack(active[0][2][1]), "adoption", "query-send"]
+        heard, _ = self.apply(active, "agent", event, "new-input", 1810)
+        asked, _ = self.apply(heard, "agent", ["Step"], "new-step", 1820)
+        client = B if self.controller.client == A else A  # The other role can already be retired.
+        claimed, _, answer = self.exchange(asked, client, "new-start", 1831, 200)
+        noted = self.lose_receipt(claimed, client, answer, "later-note", 1834)
+        self.assertEqual(self.handler.served, 6)
+        self.assertEqual(noted[4][3], ["new-input", 1, 2, ["new-step", "new-start"], []])
+        return noted
+
+
+class ArchivedDelivery(ArchiveScenario, unittest.TestCase):
     def test_independent_worker_checks_both_attempts_without_the_step(self):
         for config, compact, during in product(claim_orders(), (False, True), (False, True)):
             with self.subTest(config=config, compact=compact, during=during):
@@ -961,26 +1005,7 @@ class ArchivedDelivery(ConfirmationScenario, unittest.TestCase):
     def test_a_new_repair_and_new_debit_do_not_replace_either_archived_attempt(self):
         state, separate, joint, _, _ = self.rollback(add_task=True)
         proof = worker.recover(**joint)
-        _, _, _, actors, rows = control()
-        # The buffered turn and the two fresh attempts put this copy
-        # six question numbers ahead of the original second lesson.
-        for i, row in enumerate(rows[134:178], 135):
-            command = model_flat.pack(row["signal"])
-            if command[0] in ("Event", "Answer"):
-                command[1][1] += 6
-            kind, state, *_ = self.issue(state, actors[row["signer"]], command, row["deploy"], i * 10)
-            self.assertEqual(kind, row["receipt"]["kind"], i)
-        published = self.publish(state, 1790)
-        decision = ["Decide", *published[2][2][1:3], "Augment"]
-        active, _ = self.apply(published, "owner", decision, "adoption", 1800)
-        self.assertEqual(active[1][:2], [4, "adoption"])
-        event = ["Event", model_flat.pack(active[0][2][1]), "adoption", "query-send"]
-        heard, _ = self.apply(active, "agent", event, "new-input", 1810)
-        asked, _ = self.apply(heard, "agent", ["Step"], "new-step", 1820)
-        claimed, _, answer = self.exchange(asked, B, "new-start", 1831, 200)
-        noted = self.lose_receipt(claimed, B, answer, "new-note", 1834)
-        self.assertEqual(self.handler.served, 6)
-        self.assertEqual(noted[4][3], ["new-input", 1, 2, ["new-step", "new-start"], []])
+        noted = self.later_note(state)
         head = model_flat.recover(**self.history(noted, [], "head", 1835), records=helpers.read(self.log)[5:])
         self.assertEqual((head["position"], head["earlier"], head["value"]), (6, SUCCESSOR, ["Ids", ["A", "D"]]))
         self.assertEqual(proof["successor"]["value"], ["Ids", ["A", "C"]])
@@ -1097,3 +1122,167 @@ class ArchivedDelivery(ConfirmationScenario, unittest.TestCase):
             cases.append((absent, None))
         counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_fresh_release.mm2", cases)
         self.assertEqual(counts, dict(Archived=24, withheld=24 * (1 + sum(map(len, facts)))))
+
+
+class FromHead(ArchiveScenario, unittest.TestCase):
+    def discover(self, config=(A, A, False), compact=False, during=True, *, lost=False, isolated=False):
+        rolled, _, explicit, statement, _ = self.rollback(config, compact, during, lost=lost, add_task=True)
+        state = self.later_note(rolled)
+        same, result = self.submit(state, "runner", ["ModelHistory", []], "head", 1835)
+        self.assertEqual(same, state)
+        head = dict(read="head", result=result)
+        initial = dict(run=self.run_id, uri=explicit["uri"], head=head)
+        command = fresh(initial, worker.__name__) if isolated else worker.head_lookup(**initial)[0]
+        self.assertEqual(command, ["ReleaseHistory", "Before", [6, "new-step", "new-start"]])
+        same, linked = self.submit(state, "runner", command, "links", 1836)
+        self.assertEqual(same, state)
+        # Only the submission evidence, timing and service observations
+        # survive. Follow the returned keys for the two earlier reads too.
+        latest = dict(read="links", result=linked, inclusions=explicit["latest"]["inclusions"])
+        receipt, target, newer = worker.linked_pair(**initial, latest=latest)
+        old, *_ = worker.released(receipt, self.run_id, "links", target, paired=newer["earlier"])
+        reply = self.read_status(state, 1837, old["earlier"])
+        value = model_delivery_status.observation(reply["result"], self.run_id, initial["uri"], reply["read"],
+                                                  reply["target"], "DeliveryStatus")
+        previous = [old["earlier"][0] - 1, *value["details"][1][3]]
+        original = self.lookup(state, previous, writer=explicit["buffer"], height=1838)
+        data = dict(explicit, head=head, latest=latest)
+        for name, view in (("reply", reply), ("original", original)):
+            data[name] = dict(inclusions=explicit[name]["inclusions"],
+                              **{key: view[key] for key in ("read", "target", "result")})
+        return state, data, command, explicit, statement
+
+    def test_two_links_from_a_newer_head_recover_the_same_pair(self):
+        state, data, command, explicit, _ = self.discover(isolated=True)
+        proof = fresh(data, worker.__name__)
+        self.assertEqual(proof, worker.recover(**explicit))
+        self.assertEqual((proof["proposal"], proof["spent"], proof["successor"]["following"]), ([], 2, None))
+        self.assertEqual(proof["successor"]["value"], ["Ids", ["A", "C"]])
+        direct = self.issue(state, "runner", ["ReleaseHistory", TARGET, SUCCESSOR], "compare", 1836)
+        self.assertEqual(self.issue(state, "runner", command, "compare", 1836), direct)
+        self.assertEqual(self.handler.served, 6)
+
+    def test_a_new_send_preserves_the_anchor_but_a_new_note_moves_it(self):
+        state, data, command, explicit, _ = self.discover()
+        offer = model_flat.pack(state[2][1])
+        started, _ = self.apply(state, "helper", ["Start", offer], "later-send", 1840)
+        held, _ = self.apply(started, "owner", ["Unknown", offer, "later-send"], "later-hold", 1841)
+        statement = ["Accepted", self.run_id, offer, "later-send"]
+        done, _ = self.apply(held, "owner", ["Confirm", "later-hold", [statement]], "later-owner", 1842)
+        paused = self.pause(done, "later", 1843)
+        event = ["Event", model_flat.pack(paused[0][2][1]), "adoption", "query-send"]
+        heard, _ = self.apply(paused, "agent", event, "another-input", 1845)
+        asked, _ = self.apply(heard, "agent", ["Step"], "another-step", 1846)
+        claimed, _, answer = self.exchange(asked, B, "another-start", 1857, 200)
+        noted = self.lose_receipt(claimed, B, answer, "another-note", 1860)
+        for at, source in enumerate((started, claimed, noted), 1861):
+            read = f"delayed-{at}"
+            same, result = self.submit(source, "runner", command, read, at)
+            self.assertEqual(same, source)
+            delayed = dict(data, latest=dict(data["latest"], read=read, result=result))
+            if source is noted:
+                with self.assertRaisesRegex(ValueError, "missing linked pair"):
+                    worker.recover(**delayed)
+            else:
+                self.assertEqual(worker.recover(**delayed), worker.recover(**explicit))
+        self.assertEqual(noted[4][0], 7)
+        self.assertEqual(self.issue(noted, "runner", command, "stale", 1865)[3], ["stale", []])
+        self.refused(noted, "agent", WAKE, 1866)
+
+    @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN for the two history links")
+    def test_mm2_requires_both_links_the_old_statement_and_a_real_acceptance(self):
+        cases, atoms = [], {}
+        for config, compact, during in product(claim_orders(), (False, True), (False, True)):
+            state, data, command, explicit, statement = self.discover(config, compact, during)
+            proof = worker.recover(**data)
+            self.assertEqual(proof, worker.recover(**explicit))
+            facts = release_facts(config, data, proof, atoms, statement=statement, lookup=command)
+            cases.append((facts, ("Linked", "release", RETURN, "second-note", "sent", "hold-fresh", "confirmed")))
+            cases.extend(broken_relay_evidence(facts))
+            other, missed, lookup, _, claim = self.discover(config, compact, during, lost=True)
+            self.assertEqual((state, command, statement), (other, lookup, claim))
+            unknown = worker.recover(**missed)
+            self.assertEqual(unknown, dict(proof, successor=dict(proof["successor"], destination="Unknown")))
+            absent = release_facts(config, missed, unknown, atoms, statement=claim, lookup=lookup)
+            self.assertEqual(absent, [fact for fact in facts if fact[0] != "Accepted"])
+            cases.append((absent, None))
+        counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_fresh_release.mm2", cases)
+        self.assertEqual(counts, dict(Linked=24, withheld=24 * (1 + sum(map(len, facts)))))
+
+    def test_missing_slots_wait_but_the_intact_slots_are_still_readable(self):
+        state, data, command, _, _ = self.discover()
+        reads = {4: ["ReleaseHistory", TARGET], 5: ["DeliveryStatus", SUCCESSOR], 6: ["ModelHistory", []]}
+        for missing in reads:
+            partial = deepcopy(state)
+            del partial[5][missing]
+            self.assertIsNone(self.issue(partial, "runner", command, "links", 1837))
+            for position, signal in reads.items():
+                if position != missing:
+                    kind, same, _, (_, value) = self.issue(partial, "runner", signal, "intact", 1838)
+                    self.assertEqual((kind, same), (signal[0], partial))
+                    self.assertTrue(value)
+            self.refused(partial, "agent", WAKE, 1839)
+        for which in ("head", "latest"):
+            empty = deepcopy(data)
+            for view in empty[which]["result"]["views"].values():
+                view["receipts"] = []
+            with self.assertRaisesRegex(ValueError, "all four reads empty"):
+                worker.recover(**empty)
+        with self.assertRaisesRegex(ValueError, "second debit needs the first refusal"):
+            model_delivery_status.recover(**self.read_status(state, 1840, SUCCESSOR))
+
+    def test_pinned_head_and_both_private_links_are_required(self):
+        state, _, command, _, _ = self.discover()
+        for role in ("agent", "owner", "helper", A, B):
+            self.refused(state, role, command, 1837)
+        for anchor in ([], SUCCESSOR, [6, "awake", "new-start"], [6, "new-step", "last"]):
+            result = self.issue(state, "runner", ["ReleaseHistory", "Before", anchor], "wrong", 1837)
+            self.assertEqual(result[3], ["wrong", []])
+        for path, value in (
+                ((4, 0), 7), ((4, 1), SUCCESSOR[1:]), ((5, 6, 0), SUCCESSOR[1:]),
+                ((5, 6, 1), []), ((5, 6, 1), TARGET[1:]), ((5, 6, 1), ["awake", "claim"]),
+                ((5, 6, 2, 1, 2, 1), "last"), ((5, 6, 2, 3, 2, 2), "awake"), ((5, 6, 2, 6), 1838),
+                ((5, 6, 3, 1, 1), 2), ((5, 5, 1), []), ((5, 5, 1), ["question", "last"]),
+                ((5, 5, 1), SUCCESSOR[1:]), ((5, 5, 0), TARGET[1:]), ((5, 4, 0), SUCCESSOR[1:]),
+                ((4, 2, "claim", 1, 2, 5), "last")):
+            changed = deepcopy(state)
+            part = changed
+            for key in path[:-1]:
+                part = part[key]
+            part[path[-1]] = value
+            with self.subTest(path=path, value=value):
+                result = self.issue(changed, "runner", command, "links", 1837)
+                self.assertEqual(result, ("ReleaseHistory", changed, ["Quiet"], ["links", []]))
+
+    def test_consistent_reader_substitutions_cannot_join_the_wrong_pair(self):
+        _, data, _, explicit, _ = self.discover()
+        for which, changes in (
+                ("head", (((1,), SUCCESSOR), ((2,), 7), ((3,), []), ((3,), TARGET[1:]), ((3, 1), "claim"),
+                          ((4, 1, 4, 6), "new-note"), ((4, 1, 4, 6), "confirmed"),
+                          ((4, 1, 3, 3, 9, 2, 3), "owner"), ((4, 1, 3, 3, 10, 2), ["Ids", ["A", "D"]]),
+                          ((4, 1, 3, 3, -1), ["Rested"]), ((4, 3, 1, 3, 1), "last"))),
+                ("latest", (((0,), 1834), ((1,), SUCCESSOR), ((1, 2), "last"), ((2,), 7),
+                            ((3, 0), "question"), ((5, 2, 6), "other"), ((7, 1), "new-step"),
+                            ((7, 2, 2, 1), "new-start"), ((7, 9, 3), "owner")))):
+            for path, value in changes:
+                changed = deepcopy(data)
+                for view in changed[which]["result"]["views"].values():
+                    part = view["receipts"][0]["details"][1]
+                    for key in path[:-1]:
+                        part = part[key]
+                    part[path[-1]] = value
+                with self.subTest(which=which, path=path, value=value), self.assertRaises(ValueError):
+                    worker.recover(**changed)
+            changed = deepcopy(data)
+            for view in changed[which]["result"]["views"].values():
+                view["term_sha256"] = "other"
+            with self.assertRaises(ValueError):
+                worker.recover(**changed)
+        for latest in (explicit["latest"], dict(data["latest"], target=TARGET), dict(data["latest"], paired=SUCCESSOR)):
+            with self.assertRaises(ValueError):
+                worker.recover(**dict(data, latest=latest))
+        blind = worker.recover(**dict(data, provider=data["provider"][:1]))
+        self.assertEqual((blind["provider"], blind["successor"]["provider"], blind["proposal"]),
+                         ("Unknown", "Unknown", []))
+        with self.assertRaises(ValueError):
+            worker.recover(**dict(data, provider=[*data["provider"][:2], [216, helpers.read(self.log)[5]]]))

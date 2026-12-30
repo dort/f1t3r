@@ -43,6 +43,15 @@
 ; The surviving statement supplies no Following fact after Pause.
 (exec 17 (, (Reached $v $event $old $start $next $grant $n $repair $decision $writer $note $send)
             (Unknown $v owner $note $send $hold)
-            (Confirm $v owner $event $next $n $repair $note A C $send $hold $confirmed)
+            (Confirm $v owner $event $next $n $repair $note A C $send $hold $confirmed))
+         (, (Confirmed $v $event $old $start $next $grant $n $repair $decision $writer $note $send $hold $confirmed)))
+(exec 18 (, (Confirmed $v $event $old $start $next $grant $n $repair $decision $writer $note $send $hold $confirmed)
             (ArchivedPair $v 4 $old $start 5 $next $grant $hold $confirmed))
          (, (Action $v Archived $decision $writer $note $send $hold $confirmed)))
+; The head and its Past come from ModelHistory. Before is a second
+; observation pinned to that head, with both earlier keys recovered.
+(exec 19 (, (Confirmed $v $event $old $start $next $grant $n $repair $decision $writer $note $send $hold $confirmed)
+            (Head $v 6 $ask $claim $next $grant)
+            (InPast $v $event $next $n $repair $note A C $send $hold $confirmed)
+            (Before $v 6 $ask $claim 4 $old $start 5 $next $grant $hold $confirmed))
+         (, (Action $v Linked $decision $writer $note $send $hold $confirmed)))

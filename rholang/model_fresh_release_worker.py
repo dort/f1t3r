@@ -185,27 +185,77 @@ def successor(run, read, old, decision, phase, height):
     return actions, current, []
 
 
-def recover(run, uri, buffer, original, reply, latest, provider, destination, outage, *, delivery=None):
+def head_lookup(run, uri, head):
+    """The only command derived from the new input is a historical runner read."""
+    match head:
+        case {"read": read, "result": result} if len(head) == 2:
+            receipt = model_delivery_status.observation(result, run, uri, read, [], "ModelHistory")
+        case _:
+            raise ValueError("need the head observation")
+    proof = model_flat.recover(receipt=receipt, run=run, read=read, target=[])
+    require(proof["position"] >= 3 and proof["status"] == "Answered" and proof["spent"] == 1,
+            "need a later first-debit Note")
+    height, _, _, _, entry = receipt["details"][1]
+    anchor = [proof["position"], *proof["key"]]
+    # The receipt retains flat Past. The generic worker expands it for
+    # the original request encoding, which is unnecessary for a suffix.
+    return ["ReleaseHistory", "Before", anchor], dict(proof, height=height, rows=entry[1][3][3])
+
+
+def linked_pair(run, uri, head, latest):
+    """Authenticate both lookups before deriving either of the archived targets."""
+    (kind, mode, anchor), newer = head_lookup(run, uri, head)
+    receipt = model_delivery_status.observation(latest["result"], run, uri, latest["read"], mode, kind, anchor)
+    match receipt:
+        case {"details": [_, [height, [position, str(), str()] as target, count, _, _, _, _, _]]}:
+            require(type(height) is int and height >= newer["height"] and type(count) is type(position) is int
+                    and count == newer["position"] == position + 2, "changed history head")
+        case _:
+            raise ValueError("missing linked pair")
+    return receipt, target, newer
+
+
+def check_head(run, newer, phase, past):
+    """The new question must already contain this exact answer and owner statement."""
+    offer, (_, send, at), (_, _, hold, owner) = phase[4], phase[8], phase[9]
+    require(at <= newer["through"] - model_clients.WINDOW and offer[4][1] < newer["number"],
+            "head predates the confirmed answer")
+    statement = ["OwnerConfirmed", ["Accepted", run, offer, send], hold, owner]
+    suffix = [["Did", "send.0", statement], ["Did", "open_tasks", offer[7]], *past]
+    check_receipt({"suffix": newer["rows"][-len(suffix):]}, {"suffix": suffix})
+
+
+def recover(run, uri, buffer, original, reply, latest, provider, destination, outage, *, delivery=None, head=None):
     """The host can supply either, both or neither of the two fresh provider rows."""
     match latest, provider, destination, outage:
-        case ({"read": read, "target": [_, str(ask), str(start)] as target,
-               "result": result, "inclusions": dict() as later},
+        case ({"read": read, "result": result, "inclusions": dict() as later},
               [exchange, *extra], [first, [taken, accepted] as second, *more],
               {"stopped": stop, "restored": back, "observations": dict() as seen}):
             require(read not in later, "reused release read")
         case _:
             raise ValueError("need the pinned release and the two earlier deliveries")
-    paired = latest.get("paired")
     extra_reads = []
+    if head is not None:
+        require(delivery is None and set(latest) == {"read", "result", "inclusions"},
+                "derive both targets from the linked reads")
+        receipt, target, newer = linked_pair(run, uri, head, latest)
+        paired = newer["earlier"]
+        # Reserve the head's distinct writers against both the earlier
+        # buffered turn and the released attempts, including their reads.
+        extra_reads = [head["read"], newer["event"], *newer["key"], newer["note"], *newer["delivery"][1:2]]
+    else:
+        target, paired = latest.get("target"), latest.get("paired")
+        require(isinstance(target, list) and len(target) == 3, "missing release target")
+        args = [] if paired is None else [paired]
+        receipt = model_delivery_status.observation(result, run, uri, read, target, "ReleaseHistory", *args)
     if delivery is not None:
         require(paired is None and isinstance(delivery, dict) and set(delivery) == {"result", "read", "target"},
                 "need one separate delivery read")
         extra_reads.append(delivery["read"])
     prior, earlier, pause = model_fresh_reply.check_prefix(
         run, uri, buffer, original, reply, exchange, first, second, outage, read, later, extra_reads=extra_reads)
-    args = [] if paired is None else [paired]
-    receipt = model_delivery_status.observation(result, run, uri, read, target, "ReleaseHistory", *args)
     old, decision, late, phase = released(receipt, run, read, target, paired=paired)
+    ask, start = old["key"]
     require(old["earlier"] == prior["targets"][1], "wrong predecessor")
     height, _, _, _, entry, *_ = receipt["details"][1]
     fields, base, (_, _, context) = entry[1][1]
@@ -218,6 +268,8 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
         height, phase = separate_note(run, uri, old, context, height, delivery)
         note_read = delivery["read"]
     actions, current, proposal = successor(run, note_read, old, decision, phase, height)
+    if head is not None:
+        check_head(run, newer, phase, context[3])
     owner, closed, command = decision
     actions.insert(0, (closed, (owner, "owner", command)))
     writer, body = None, None
@@ -276,4 +328,8 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
 
 
 if __name__ == "__main__":
-    print(json.dumps(recover(**json.load(sys.stdin))))
+    payload = json.load(sys.stdin)
+    if set(payload) == {"run", "uri", "head"}:
+        print(json.dumps(head_lookup(**payload)[0]))
+    else:
+        print(json.dumps(recover(**payload)))

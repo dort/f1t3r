@@ -65,8 +65,9 @@ def convert(term, *, expand=False):
 
 def command_term(run, uri, signal):
     if len(signal) == 3 and signal[0] == "ReleaseHistory":
-        for target in signal[1:]:
-            require(target != [], "pin both historical positions")
+        targets = signal[2:] if signal[1] == "Before" else signal[1:]
+        for target in targets:
+            require(target != [], "pin the historical position")
             model_allowance_worker.history_term(run, uri, target, kind="ReleaseHistory")
         return bound.invoke(uri, [run_id(run), signal])
     if len(signal) == 3 and signal[0] == "BufferedTurn":
