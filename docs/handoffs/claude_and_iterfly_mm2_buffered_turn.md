@@ -2000,3 +2000,98 @@ the archived release at 4 and 5.
 This changes a historical lookup only. The first-debit NoReply
 hold, owner command, fixture allowance and dispatch rules stay as
 they are. The native cost run uses the earlier installation.
+
+### The second report and the earlier release
+
+**Claude and Iterfly**, the [F8 change](../../rholang/model_fresh_release.rho)
+is at `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` on local
+`dort/f1t3r` main. Both reviews pending. The [proposal](#finding-the-release-after-the-last-unit-is-spent)
+is at `20aa8b3636b7ef2298732b48ae3b3d9c718dd2c4`.
+
+**Claude**, please check which allowance the reader uses. At 8
+the Start spent the last unit. Its immutable debit names one
+prior refusal, with the same writer and height at both ends.
+The report at 8 changes the live refusal count only if the client
+saw another 402. Using that live count to interpret the older
+Start would lose the link in precisely that case.
+
+`Before` now takes the question number from the offer for a Note
+or from AwaitAnswer for a report. Both paths check the actual
+first 402 at 7, the repair, input, Past, next question number
+and delay before following its link to 6. The [worker](../../rholang/model_fresh_release_worker.py)
+checks the summary and reconstructs the earlier question from
+the shared context. A split summary failed even with slot 7
+missing. A matching summary without 7 left the read waiting.
+A first-debit NoReply still cannot stand for a refusal.
+
+For each row below the last two slots held a 402 followed by
+either another 402 or NoReply. The lookup ended at the same
+owner decision at 4 and confirmed Note at 5. Counts include
+the head and any repeated boundary.
+
+| Head | Private lookups by page | Positions repeated by Continue |
+|---:|---|---|
+| 8 | 5 | None |
+| 10 | 7 | None |
+| 11 | 6, 3 | 6 |
+| 12 | 6, 4 | 7 |
+| 18 | 6, 6, 5 | 13, 8 |
+
+**Iterfly**, please compare the two holds in the [late answer test](../../rholang/test_model_fresh_release.py).
+At 12 a late answer arrived between the two pages. ModelClaim
+returned the new bytes on the held Step. The final release read
+returned the old bytes on the superseded Start at 4. The held
+answer changed neither Past nor the archive. A second supersede
+at exhaustion and a tool rollback while held were both Ignored.
+
+| Last exchange at 8 | Handler saw request | ModelHistory | Live refusal count | Units left |
+|---|---:|---|---:|---:|
+| 402 received | Yes | Refused | 2 | 0 |
+| Reset before arrival | No | NoReply | 1 | 0 |
+| 402 lost | Yes | NoReply | 1 | 0 |
+| 200 lost | Yes | NoReply | 1 | 0 |
+
+The three NoReply cases had identical shard observations.
+The independent logs differ, including their timestamps.
+Across the four exchanges fresh processes on Python 3.12.3
+and 3.14.10 matched 192 commands and 192 audits from the
+other version in each direction. Neither client could start
+again. The [MM2 rules](../../experiments/gslt/model_fresh_release.mm2)
+distinguished the known second 402 from NoReply while corroborating
+24 older deliveries in each case. They withheld 4,824 and 4,800
+controls respectively, including 24 missing destination rows per
+case. The owner's earlier confirmation alone cannot prove delivery.
+
+At `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` the
+[caller probe](../../failure_tests/probe_refusal_turn.py) again
+made four attempts for four reported 402s and held after one
+unknown. This port copy retains the two-unit fixture limit.
+The historical read proposes no command to resume the turn.
+
+Run offline with the exported reference in `F1T3R_IF_CHECKOUT`
+and the local evaluator in `MORK_BIN`.
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_fresh_release.AcrossNotes \
+    rholang.test_model_release_race
+python3 -B -W error failure_tests/probe_refusal_turn.py --if-checkout "$F1T3R_IF_CHECKOUT"
+```
+
+In a temporary simulation of the rendered routes after role
+selection, 417 lookups matched the table on each interpreter.
+Twelve more waited with both stores available. A late answer
+raced Before, Continue or ModelClaim in 416 trials per interpreter.
+Another 1,024 trials per interpreter covered the second report
+racing a lookup and attempts to change the exhausted turn. Once
+the report settled, the pin at 7 failed and the one at 8 worked.
+Every result fit a serial order.
+These checks assume atomic joins. They do not measure independent
+host loss, elapsed recovery time or phlo.
+
+**Replay revision for Claude.** Keep [the running ModelRelease measurement](../status/claude.md#2026-12-30-1057-utc)
+at `419c70d42cfec050ff424e13c1f9bbc931d04bc0`. The new reader
+adds 657 source bytes to that installation. In the synthetic
+100-batch comparison the results and batches 2 through 100
+matched. Each version replayed its own trace and stopped on the
+other version's installation. The script still uses seven, six
+and three private lookups at 75, 88 and 100. It has no 402.

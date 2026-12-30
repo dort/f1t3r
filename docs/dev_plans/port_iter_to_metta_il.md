@@ -395,6 +395,15 @@ still stopped discovery. [ModelRelease](../handoffs/claude_and_iterfly_mm2_buffe
 replayed a full seven-lookup page and a continuation after a new
 Note in 100 synthetic batches. Native cost remains open.
 
+With [a second report at 8](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-second-report-and-the-earlier-release),
+the runner now checks the first refusal at 7 and follows its link
+to 6. From there the same lookup finds the owner release at 4 and
+the answer at 5. A second 402 exhausted the fixture allowance.
+A missing reply held the question whether the fake provider saw
+the request or not. Neither case led to a third Start. From 18
+the worker finished in three pages with at most seven private
+lookups per page.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
