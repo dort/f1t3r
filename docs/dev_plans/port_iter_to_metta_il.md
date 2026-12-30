@@ -345,6 +345,12 @@ owner decision and single refusal. In 24 offline schedules the
 late first answer stayed with its original Start. Losing the
 second reply left a hold even when the handler logged a 402.
 
+Before the second outcome, [one read of the live question](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-live-question-before-the-second-report)
+found the release and checked the active MM2 repair even after
+loss of the first key. In 24 offline pairs the same archive head
+survived both the wake and the next Start. Only Start spent the
+second unit. Losing its winning receipt left the question on hold.
+
 On the [ReleaseRefusal copy](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-live-hold-identifies-both-reports)
 the runner can now recover both NoReply reports and the owner's
 release from the live hold without a saved key. In 54 offline

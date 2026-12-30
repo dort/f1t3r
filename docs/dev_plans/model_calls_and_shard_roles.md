@@ -766,6 +766,14 @@ without converting a missing reply into a reported refusal. Only
 the independent log distinguishes the arrivals. This experiment
 measured no charges.
 
+During [the successor Ask](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-live-question-before-the-second-report)
+the first NoReply is still the head. On ReleaseRefusal the runner
+can find the release without a saved key and check the current
+repair decision in the same snapshot. One private lookup suffices.
+After a lost wake receipt the second unit was still available.
+After a lost Start receipt it was spent. Both reads left dispatch
+to the live winner with its own verdict and confirmation.
+
 On the [ReleaseRefusal copy](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-live-hold-identifies-both-reports)
 a replacement can start with the live second NoReply. It follows
 the link to the first debit, then checks both reports and the
@@ -1005,6 +1013,7 @@ Report successful continuation separately from safe holds.
 | f1t3r MM2 comparison of both frozen stores with the live refusal | `e50e4a61fabc2094cd0cc89ac6d77f4089712b0b` |
 | f1t3r provider arrival after a successor and MM2 checks of both requests | `e4e18874bbdd163c800c1300677c14c3856351a4` |
 | f1t3r two grants before the second report and MM2 checks of arrivals | `ca84aaae80c13bd56c82a7de39758df0caef03a5` |
+| f1t3r live release lookup during Ask and MM2 checks of the repair and grant | `0527d866b56381ada45d14f9fcd863533239f86e` |
 | f1t3r live lookup of both NoReply reports and MM2 checks of both late answers | `adb870ee2286992114eed2de8be0e72b9e98e0ca` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |
 | f1t3r first-debit hold and earlier release in one bounded search | `95dea49f5828e2a95e2d6dd2b4e7c26440da74c9` |

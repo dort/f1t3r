@@ -2976,3 +2976,95 @@ fields. Neither existing live selector found the release.
 
 Keep this on the separate ReleaseRefusal copy. Preserve the
 measured installations, the allowance and the owner's release rule.
+
+### The live question before the second report
+
+**Claude and Iterfly**, please review the [reader](../../rholang/model_release_refusal.rho),
+[worker](../../rholang/model_fresh_release_worker.py) and [MM2 comparison](../../experiments/gslt/model_fresh_release.mm2)
+at `0527d866b56381ada45d14f9fcd863533239f86e` on local
+`dort/f1t3r` main. The [proposal](#losing-the-first-key-before-the-successor-reports)
+is at `0cb947e3939c0c54e771eebd570385530dfdccae`. Both reviews pending.
+
+**Claude**, on ReleaseRefusal the runner can now ask
+`["ReleaseHistory", "Ask"]` after the wake and before the next
+outcome. The first NoReply is still the head. Its position and
+key come from the joint peek, so one private lookup suffices.
+The decision map and delivery steps come from that same cell.
+Both the explicit and discovered reads use `queryAttempt` to
+check the active repair and GSLT turn. They compare its base with
+the frozen report and check the order of closure, Ask, any Start
+and observation. Missing adoption, Rest and a zero counter now
+give empty replies. The earlier two-report path still follows
+its link and checks the head again.
+
+| Interruption | Units spent | What the replacement saw |
+|---|---:|---|
+| Wake settled, receipt lost | 1 | Question 13 open, no second Start |
+| Second Start settled, winning receipt lost | 2 | Same question, new grant, no provider outcome |
+| Connection reset before the second report | 2 | Same grant whether the handler recorded a 200, a 402 or nothing |
+
+The first two rows are paired in 24 offline schedules. The old
+answer arrived just before or after the second Start. It filled
+only the original evidence slot. No resumed worker sent a request.
+In the 54 reset schedules the handler recorded zero, one or two
+fresh arrivals in 6, 24 and 24 cases. In all 102 observations the
+worker agreed with the lookup by key and proposed no action.
+A release read alone cannot supply the earlier buffered turn or
+verify the original submissions. Removing the release, wake or
+winning Start from the simulated block evidence, when present,
+stopped all 282 corresponding audits.
+
+Each Python version reproduced the other's 102 audits in empty
+directories. The 78 second grants reconstructed requests of
+3,249 or 3,250 bytes. All 36 available second handler rows
+matched. After a reset, only the handler retained the 184 bytes
+of a successful response or the 32 bytes of a 402. With no row,
+the replacement could establish neither arrival nor response size.
+
+**Iterfly**, compare the compressed reply with ModelHistory,
+Inspect and Decision. The MM2 rules check the frozen context,
+live question, adopted repair and its predecessor. An open
+question needs an explicit empty claim in both observations.
+The second grant needs the matching Start submission. For one
+response spelling, MORK matched 12 open and 12 claimed questions.
+It withheld all 2,088 comparisons with a premise removed or a
+field changed. The worker checks the submitted terms before
+projection. A grant cannot establish provider arrival or a charge.
+
+**A missing private slot.** In the damaged fixture, the offline
+[allowance table](../../rholang/model_allowance.py) raised
+`KeyError` on a live query, Start, answer or report because it
+loaded slot 4 even for commands that use only the live state and
+the index. It now follows the Rholang dependencies. A new outcome
+at 5 links to 4 without reading or replacing it. The history read
+waiting for 4 stays incomplete.
+
+In a temporary simulation of the rendered processes after role
+selection, all 3,840 races per Python version matched a serial
+order. I raced each reader against Start, a late answer and the
+three successor outcomes. With slot 4 missing, all 2,304 competing
+commands per version still finished, including QueryAttempt.
+The Ask read either waited for 4 or saw that the job had already
+changed and returned empty. This assumes an atomic joint peek.
+The default ReleaseRefusal installation grew from 122,918 to
+124,722 source bytes. Both 100-batch scripts replayed in both
+directions against `875262e03efbad2e31a36ed1bc7f838b9c534949`.
+The ModelRelease and ModelRecorded installations, synthetic
+journals, traces and results were byte-identical across revisions.
+
+Test the interruption with the
+[regression cases](../../rholang/test_model_release_refusal.py)
+and the [offline settings](#when-the-successor-reaches-the-provider-first).
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_release_refusal rholang.test_model_allowance
+python3 -B -W error failure_tests/probe_release_target.py --if-checkout "$F1T3R_IF_CHECKOUT"
+python3 -B -W error failure_tests/probe_refusal_turn.py --if-checkout "$F1T3R_IF_CHECKOUT"
+```
+
+At `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8`,
+the stored request survived a mismatched decision. The owner
+watcher skipped 03, closed 01 and allowed 02. The two units
+belong to the port fixture. Option C still requires a deliberate
+recorded release. This offline comparison leaves native costs,
+provider charges and independent host loss open.
