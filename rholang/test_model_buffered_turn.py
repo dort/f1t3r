@@ -16,7 +16,7 @@ from .test_model_routes import A, Queue
 from .test_query_start import fresh
 
 
-class TurnTests(StatusScenario, unittest.TestCase):
+class TurnScenario(StatusScenario):
     controller = turn.BufferedTurn(A, 2000)
 
     @classmethod
@@ -31,21 +31,27 @@ class TurnTests(StatusScenario, unittest.TestCase):
         self.assertEqual(same, state)
         return dict(result=result, read=read, target=target, run=self.run_id, uri=URI, pinned=writer is not None)
 
+    @staticmethod
+    def opening(rows, label):
+        return [
+            ("agent", ["Buffer", "hold", label], "buffer"),
+            ("owner", ["Confirm", "hold", rows], "owner"),
+            ("agent", ["Step"], "continue"),
+            ("helper", ["Answer", ["Number", 9], ["Rests"]], "pause"),
+            ("agent", ["Resume", ["hold", "buffer", label]], "resume"),
+            ("agent", ["Step"], "next"),
+        ]
+
+
+class TurnTests(TurnScenario, unittest.TestCase):
     def path(self, config=(), *, peer=True, label="query.1", check_prefixes=False):
         noted = self.offered(*config)
         answer = status.recover(**self.read_status(noted, 1036))
         target = [answer["position"], *answer["key"]]
         _, state, blocks, rows = self.interrupt(noted, "accepted")
         saved = ["hold", "buffer", label]
-        steps = [
-            ("agent", ["Buffer", "hold", label], "buffer"),
-            ("owner", ["Confirm", "hold", rows], "owner"),
-            ("agent", ["Step"], "continue"),
-            ("helper", ["Answer", ["Number", 9], ["Rests"]], "pause"),
-            ("agent", ["Resume", saved], "resume"),
-            ("agent", ["Step"], "next"),
-            ("helper", ["Answer", ["Number", 10], ["Wants", "open_tasks"]], "local"),
-        ]
+        steps = self.opening(rows, label)
+        steps.append(("helper", ["Answer", ["Number", 10], ["Wants", "open_tasks"]], "local"))
         helper = Queue(self, model_flat.pack)
         helper.stopped = True
         alternate = Queue(self, model_flat.pack)

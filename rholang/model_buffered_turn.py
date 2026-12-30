@@ -1,13 +1,18 @@
-"""Attribute a buffered turn through one local Note. No dispatch or repeat."""
+"""Attribute a buffered turn through a local Note or the next model Ask. No dispatch."""
 import json
 from pathlib import Path
 import sys
 
-from . import check_replies, last_batch, model_clients, model_delivery_status as status
+from . import check_replies, gslt, last_batch, model_clients, model_delivery_status as status
 from .probe import require
 from .protocol import check_receipt
 
 PATH = ("Buffered", "Recorded", "Ask", "Pause", "Hear", "Ask", "Note")
+EVENTS = ("query.1", "query.2", "query-send")
+
+
+def path(event):
+    return PATH[:-1] if event == "query-send" else PATH
 
 
 class BufferedTurn(status.DeliveryStatus):
@@ -31,7 +36,8 @@ class BufferedTurn(status.DeliveryStatus):
         head, entry = source.split("  contract entry(")
         route = f'            ["{run}", ["DeliveryStatus", target]] =>'
         for old, new in (
-            ("findConfirmation,", "findConfirmation, trackBuffer, readBuffered, readPinned,"),
+            ("findConfirmation,", "findConfirmation, bufferReply, trackBuffer, readBuffered, readPinned,"),
+            ("_ => bufferStep!(", "_ => bufferReply!("),
             ("[], {}) |", "[], [{}, []]) |"),
         ):
             require(head.count(old) == 1, f"unexpected delivery header near {old}")
@@ -82,16 +88,29 @@ class BufferedTurn(status.DeliveryStatus):
                                 and phase[2:] == [saved[0], rows[1][1]])):
                         record = [view, trail]
                 return "BufferedTurn", state, ["Quiet"], [deploy, record]
-        result = super().transition(original, actor, signal, deploy, run=run, height=height, preferred=preferred)
+        facts, store, job, *rest = original
+        match actor, signal, job:
+            case "agent", ["Buffer", ref, "query-send"], ["Held", _, _, hold] if ref == hold and store[3]:
+                saved = [hold, deploy, "query-send"]
+                result = "Buffered", [facts, store, ["Buffered", saved, job], *rest], ["Quiet"], saved
+            case "agent", ["Resume", saved], ["Buffered", [_, source, "query-send"], []] if saved == job[1]:
+                if facts[1] != ["Turn", ["Rest"]] or facts[4] != ["Ready"]:
+                    return "Ignored", state, ["Quiet"], []
+                kind, after, effect, details = gslt.reduce(actor, facts, ["Event", "query-send"])
+                if kind != "Hear":
+                    return "Ignored", state, ["Quiet"], []
+                result = kind, [after, store, ["Request", source], *rest], effect, details
+            case _:
+                result = super().transition(original, actor, signal, deploy, run=run, height=height, preferred=preferred)
         if result is None:
             return None
         kind, after, effect, details = result
         row = [kind, deploy, height]
         if kind == "Buffered":
-            trail = [details, [row], []] if details[2] in ("query.1", "query.2") else []
+            trail = [details, [row], []] if details[2] in EVENTS else []
         elif trail and original[:3] != after[:3]:
             saved, rows, _ = trail
-            if len(rows) < len(PATH):
+            if len(rows) < len(path(saved[2])):
                 trail = ([saved, [*rows, row], details if kind == "Note" else []]
                          if kind == PATH[len(rows)] else [])
         return kind, [*after, trail], effect, details
@@ -99,6 +118,14 @@ class BufferedTurn(status.DeliveryStatus):
 
 def recover(result, run, uri, read, target, buffer, inclusions, *, destination=None, outage=None, pinned=False):
     """Bind each successful transition to its finalized submission, even without its receipt."""
+    evidence, _ = verify(result, run, uri, read, target, buffer, inclusions, destination, pinned)
+    if outage is not None:
+        evidence["timing"] = timing(outage, inclusions, [row[1] for row in evidence["steps"]])
+    return evidence
+
+
+def verify(result, run, uri, read, target, buffer, inclusions, destination, pinned):
+    """Retain the checked original context for comparison with a later model question."""
     require(type(pinned) is bool and isinstance(buffer, str) and buffer, "missing Buffer writer")
     expected = [buffer] if pinned else []
     receipt = status.observation(result, run, uri, read, target, "BufferedTurn", *expected)
@@ -113,11 +140,11 @@ def recover(result, run, uri, read, target, buffer, inclusions, *, destination=N
                               ["helper", _, started], _], phase] as view,
                               [[hold, writer, event] as saved, rows, outcome]]]}:
             require(receipt == dict(run=run, kind="BufferedTurn", effect=["Quiet"], details=receipt["details"])
-                    and ref == read and writer == buffer and event in ("query.1", "query.2"),
+                    and ref == read and writer == buffer and event in EVENTS,
                     "wrong buffered question")
         case _:
             raise ValueError("no buffered turn established")
-    require(isinstance(rows, list) and 1 <= len(rows) <= len(PATH), "invalid turn length")
+    require(isinstance(rows, list) and 1 <= len(rows) <= len(path(event)), "invalid turn length")
     require(type(observed) is int and type(started) is int, "invalid observation height")
     previous = started
     ids = []
@@ -150,10 +177,7 @@ def recover(result, run, uri, read, target, buffer, inclusions, *, destination=N
     # No change to the active tool or its rows is possible on this path.
     expected = [repair, value, shadow] if len(rows) == len(PATH) else []
     check_receipt({"result": outcome}, {"result": expected})
-    evidence = dict(delivery=proof, saved=saved, steps=rows, result=outcome)
-    if outage is not None:
-        evidence["timing"] = timing(outage, inclusions, ids)
-    return evidence
+    return dict(delivery=proof, saved=saved, steps=rows, result=outcome), view
 
 
 def timing(outage, inclusions, ids):

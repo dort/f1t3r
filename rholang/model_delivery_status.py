@@ -95,7 +95,7 @@ def observation(result, run, uri, read, target, kind, *args):
     return activation_race.agreed(result, model_clients.KEYS["runner"], term, run)
 
 
-def check_status(receipt, run, uri, read, target, destination, inclusions, *, additional=()):
+def check_status(receipt, run, uri, read, target, destination, inclusions, *, additional=(), records=None):
     """Validate the delivery portion of an already authenticated runner receipt."""
     match receipt:
         case {"details": [ref, [height, query, count, previous,
@@ -105,7 +105,7 @@ def check_status(receipt, run, uri, read, target, destination, inclusions, *, ad
         case _:
             raise ValueError("no delivery status established")
     history = dict(receipt, kind="ModelHistory", details=[read, [height, query, count, previous, entry]])
-    proof = model_flat.recover(receipt=history, run=run, read=read, target=target)
+    proof = model_flat.recover(receipt=history, run=run, read=read, target=target, records=records)
     match phase:
         case ["Offered"] | ["Started", _] | ["Held", _, _] | ["OwnerConfirmed", _, _, _]:
             _, *writers = phase

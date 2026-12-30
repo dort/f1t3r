@@ -1,9 +1,28 @@
+  // Only the explicit send label opens a model request. The input ID
+  // is the first Buffer writer, independent of which Resume wins Hear.
+  contract bufferReply(@actor, @signal, @identity, @facts, @store, @job, out) = {
+    match [actor, signal, job] {
+      ["agent", ["Buffer", ref, "query-send"], ["Held", _, _, hold]] => {
+        if (ref == hold and store.nth(3) != []) {
+          out!("Buffered", facts, store, ["Buffered", [hold, identity, "query-send"], job],
+               ["Quiet"], [hold, identity, "query-send"])
+        } else { decline!(facts, store, job, *out) }
+      }
+      ["agent", ["Resume", saved], ["Buffered", [_, input, "query-send"], []]] => {
+        if (saved == job.nth(1) and facts.nth(1) == ["Turn", ["Rest"]] and facts.nth(4) == ["Ready"]) {
+          hear!(facts, store, ["Request", input], "query-send", *out)
+        } else { decline!(facts, store, job, *out) }
+      }
+      _ => bufferStep!(actor, signal, identity, facts, store, job, *out)
+    }
+  } |
+
   // One observation of the scripted path, separate from the owner's
   // decision map. Only a successful Buffer starts or replaces a path.
   contract trackBuffer(@prior, @kind, @writer, @height, @details, out) = {
     match [kind, details, prior] {
       ["Buffered", [_, _, event], _] => {
-        if (event == "query.1" or event == "query.2") {
+        if (event == "query.1" or event == "query.2" or event == "query-send") {
           out!([details, [[kind, writer, height]], []])
         } else { out!([]) }
       }
@@ -12,8 +31,9 @@
       ["Recalled", _, _] => out!(prior)
       [_, _, [saved, rows, _]] => {
         // Discard an incomplete path on any other successful transition.
-        // The final Note is held through rollback and later ordinary turns.
-        if (rows.length() < 7) {
+        // Stop at Ask for query-send. Its model Start, Note and delivery
+        // Start already have their own writers in the indexed history.
+        if (rows.length() < 6 or (rows.length() == 6 and saved.nth(2) != "query-send")) {
           if (kind == ["Buffered", "Recorded", "Ask", "Pause", "Hear", "Ask", "Note"].nth(rows.length())) {
             if (kind == "Note") { out!([saved, rows ++ [[kind, writer, height]], details]) }
             else { out!([saved, rows ++ [[kind, writer, height]], []]) }

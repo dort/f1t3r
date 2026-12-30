@@ -1,0 +1,18 @@
+; One view per pair of verified runner reads. "During" uses the host
+; clock. Service facts require independent counts and matching bytes.
+(exec 11 (, (Opening $v $hold $buffer $decision $oldAsk $pause $hear $ask)
+            (Earlier $v $oldSend $hold $decision $repair $a $b)
+            (Before $v Destination $oldSend $repair $a $b)
+            (Question $v $buffer $ask $client $model $note $send $repair $a $b)
+            (During $v agent Buffer $hold $buffer query-send)
+            (During $v owner Confirm $hold $decision $oldSend)
+            (During $v agent Step $oldAsk)
+            (During $v helper Pause $oldAsk $pause)
+            (During $v agent Resume $hold $buffer $hear)
+            (During $v agent Next $ask)
+            (During $v $client StartModel $buffer $ask $model)
+            (During $v Provider $ask $model)
+            (During $v $client Note $model $note $repair $a $b)
+            (During $v helper Start $buffer $ask $note $send)
+            (During $v Destination $buffer $ask $note $send $repair $a $b))
+         (, (Action $v DeliveredDuring $buffer $model $note $send)))

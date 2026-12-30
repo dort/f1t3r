@@ -23,7 +23,7 @@ SHAPES = {
     ("taskStep", "store"): ("[revision,base,current,fallback,rows]",),
 }
 SIX = {"govern", "decline", "hear", "finishCheck", "taskStep", "sendStep", "confirmStep",
-       "bufferStep", "lessonStep", "packageStep", "modelStep", "outageStep", "linkStep",
+       "bufferStep", "bufferReply", "lessonStep", "packageStep", "modelStep", "outageStep", "linkStep",
        "startDelivery", "replayDelivery", "resolveStep", "retireStep", "reportModel",
        "refusalStep", "reserveModel", "putResolution", "liveStep", "wakeStep", "beginBody"}
 STORES = {"cell": 4, "archive": 1, "links": 1, "priorNotes": 1}

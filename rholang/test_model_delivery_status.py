@@ -29,7 +29,7 @@ class StatusScenario(DeliveryScenario):
         self.assertEqual(same, state)
         return dict(result=result, run=self.run_id, uri=URI, read=read, target=target)
 
-    def interrupt(self, noted, stop):
+    def interrupt(self, noted, stop, *, destination=None):
         """Only the original submitter sees the winning reply, if it arrives."""
         offer = model_flat.pack(noted[2][1])
         signal = ["Start", offer]
@@ -37,7 +37,7 @@ class StatusScenario(DeliveryScenario):
                                    "block-only" if stop == "verdict" else None)
         self.refused(started, "helper", signal, 1038)
         with TemporaryDirectory() as tmp:
-            log = Path(tmp) / "destination"
+            log = Path(tmp) / "destination" if destination is None else destination
             log.touch()
             term = model_counted.command_term(self.run_id, URI, signal)
             if stop == "verdict":
