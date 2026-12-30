@@ -370,6 +370,14 @@ release and confirmation as the explicit lookup. Only one copy
 in each pair had delivered the reply. The read stopped if the
 head moved or a link changed. Independent host loss remains open.
 
+After [another confirmed answer](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-release-behind-several-confirmed-answers),
+the runner followed the chain from position 7 through 6 to the
+released pair at 5 and 4. A fresh worker checked each Step and
+Start against the preceding key and each confirmation against the
+next question's history. The same lookup worked from 8 and 10.
+An intervening second debit after a 402 stopped the search. The
+older pair remained readable by its own keys. No read granted a retry.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

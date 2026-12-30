@@ -739,6 +739,16 @@ lookup valid. A new Note moved the head and stopped it. The
 replacement still needs independent evidence for each outside
 acceptance and for the terms submitted by each writer.
 
+From [a fresh head at 7](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-release-behind-several-confirmed-answers),
+`Before` now follows consecutive first debits with confirmed
+deliveries. The worker reconstructs each intervening question's
+Past from the suffix of the next one. When the runner reaches
+a second attempt, it requires the matching owner release
+immediately before that attempt. A 402 followed by
+an answer stopped this lookup even though an older release was
+still present. A missing or empty reply leaves the worker without
+authority to act. Refresh ModelHistory before another lookup.
+
 On [Claude's ModelBuffered run](../handoffs/claude_shard_runs_of_model_buffered_review_by_codex.md)
 the two recovery reads cost 764,366 phlo. Ask through Note rose
 from 1,552,573 to 1,881,460 on the second turn. ModelOpen and
@@ -833,6 +843,7 @@ Report successful continuation separately from safe holds.
 | f1t3r owner confirmation and local Ask after release | `08364dd008539f136c6152ab38b49cb37bd82fde` |
 | f1t3r released pair after rollback and another repair | `c48f1759a639b2b29efdcb9ff7c735e17e1372c5` |
 | f1t3r finding the release from the next repaired Note | `6550b8cd99f3aeff3601d63c54b079c34599f691` |
+| f1t3r recovery through consecutive confirmed Notes | `0ab45a49eee3a35a11db424af2c7b511df6c8ebb` |
 | f1t3r ModelBuffered shard report and offline comparison | `7c46c3c9d4814bcccb04b1e323a5865b49c722de` and `3236f00d60cbf0f1d3c1f44222f0c1f4c05e4b55` |
 | Successor and refusal controls' fake provider | `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` |
 | Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |
