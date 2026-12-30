@@ -233,6 +233,14 @@ all three designs with either zero or one fake exchange. The
 comparison assumes a single original recipient for an immediate
 grant. Native costs and independent host loss remain open.
 
+In the [two-queue comparison](../handoffs/claude_and_iterfly_mm2_model_claim.md#two-clients-with-separate-queues)
+the winner could finish while the other Start was pending.
+One runner read recovered the winning Start and debit before
+or after Note. Eight of 16 offline schedules put A and C in
+memory once. The other eight held. Losing the winner's own
+receipt left the same claim as losing the provider reply.
+Neither restarted client sent anything.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

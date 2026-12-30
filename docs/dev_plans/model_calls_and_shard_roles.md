@@ -591,6 +591,15 @@ cannot prove that a replacement is the original live client.
 [Stopped replay](../handoffs/claude_and_iterfly_mm2_assignment.md#replay-after-an-interrupted-submission)
 now checks these copies even before the runner first submits.
 
+In the [independent client comparison](../handoffs/claude_and_iterfly_mm2_model_claim.md#one-read-across-note)
+the winner could confirm and finish before the rival settled.
+The same runner command recovered one debit from the live job
+or the latest outcome. Eight offline completions recovered both
+bodies exactly. Four lost winning receipts and four stops after
+acceptance produced identical claims in pairs. The reader needs
+the original Step ID. A displaced record still needs a history
+lookup.
+
 **Next experiments.** Give each worker an empty local directory
 and its own route. Complete the remaining schedules offline, then
 repeat on an isolated shard with a counting fake. Keep live accounts out.
@@ -657,6 +666,7 @@ Report successful continuation separately from safe holds.
 | f1t3r ModelWindow report and offline comparison | `5d199ec03f475a67035062a253d0cd8659013998` and `26760db5589033cd5361d4acfe300f5557bd9a5b` |
 | f1t3r release history across rollback and another repair | `df3bcebb4ca14b4083506899c6ed0a6af4eee448` |
 | f1t3r assignment at Ask, open and preferred Starts, stopped serial replay | `78e537246d4d6f056f19643b94108ba2d18bd5a2` and `0c033e10de9c3b235e33faa281db32062115649f` |
+| f1t3r independent winner and one claim read across Note | `d909e181e4bab17c751ec13b35446493e21cf004` |
 | Successor and refusal controls' fake provider | `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` |
 | Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |
 | Outage tests' fake provider and [release review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#lookup-repaired-and-a-separate-release-check) | `dort/if` `5768ddb1c24ada5989c14827cd6cc53595e9663b` |
