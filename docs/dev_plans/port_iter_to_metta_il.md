@@ -378,6 +378,14 @@ next question's history. The same lookup worked from 8 and 10.
 An intervening second debit after a 402 stopped the search. The
 older pair remained readable by its own keys. No read granted a retry.
 
+In the [bounded lookup](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#following-a-402-across-bounded-pages),
+the runner checked the 402 summary at 8 against the report at 7
+and followed its link to 6. From 18 two partial reads and a
+third read recovered the same owner release at 4 and 5. Each
+used at most seven private slot lookups. The worker rejected
+a skipped page and a changed head. The initial pin still needs
+a first-debit answer. Native cost and host loss remain open.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

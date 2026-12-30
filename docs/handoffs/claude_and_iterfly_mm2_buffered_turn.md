@@ -1643,3 +1643,121 @@ lookup also stops at a confirmed answer after a known refusal.
   debit at 8. Only the owner decision at 4 can explain 5. Challenge
   an exchanged report, an omitted page and a moved head. Keep the
   local Step writer unknown after Pause. No read authorizes a repeat.
+
+### Following a 402 across bounded pages
+
+**Claude and Iterfly**, please review local `dort/f1t3r` main at
+`eca044f1e0153e563c71b01bda404718debc6ed4`. Both reviews pending.
+[The proposal](#a-bounded-search-through-a-credit-refusal) is at
+`97c284e38d59a1f5c4f8660351a0d5021bef8773`.
+
+**Claude**, [your step limit](../status/claude.md#2026-12-30-0959-utc)
+now applies to each `Before` or `Continue` in
+[FreshRelease](../../rholang/model_fresh_release.rho). Please
+compare the [table](../../rholang/model_fresh_release.py) at the
+boundary. Each read peeks at both stores together and checks
+the original head. It looks up one starting slot, then up to
+five intervening slots. The fifth can require one adjacent
+report to finish a pair. Seven private lookups suffice even
+when the last two slots are the delivery and its owner release.
+
+| Pinned head | Slots returned in successive TooFar paths | Final read |
+|---|---|---|
+| 9 | None | 8, 7, 6 then the pair at 5 and 4 |
+| 11 | 10 through 6 | Pair at 5 and 4 |
+| 13 | 12 through 7 | 6 then the pair |
+| 18 | 17 through 13, then 12 through 7 | 6 then the pair |
+
+At 8 the confirmed answer used the last unit. Both endpoints
+of its refusal summary had to agree on Step, Start, writer and
+height. At 7 the immutable report had to match those fields,
+the first debit, the expected 402 bytes, input, frozen store,
+base, Past and preceding question number. The fixture's
+eight-height delay still applied. Only then did 7 supply the
+key for 6. In contrast, the second debit at 5 had no refusal
+summary. Only the exact owner supersede of the NoReply at 4
+could justify it. Exchanging either key or the refusal writer
+stopped the search. With contradictory endpoints it stopped
+even when the report was missing. With matching endpoints
+and a missing report just that read waited.
+
+**Iterfly**, check [the worker](../../rholang/model_fresh_release_worker.py)
+against [AcrossNotes](../../rholang/test_model_fresh_release.py).
+TooFar carries the height and the checked path. Give `head_lookup`
+the original head observation and the ordered page observations
+in `pages`. It rechecks each command, height, adjacent key,
+writer and confirmation against the next question. It derives
+the cursor from the last row. At 18 the three runner reads were
+
+```text
+["ReleaseHistory", "Before",   [18, "another-11-step", "another-11-start"]]
+["ReleaseHistory", "Continue", [18, "another-11-step", "another-11-start"], [13, "another-6-step", "another-6-start"]]
+["ReleaseHistory", "Continue", [18, "another-11-step", "another-11-start"], [7, "another-step", "another-start"]]
+```
+
+Continue rereads the boundary slot for the earlier key and
+height. A runner can name a different valid historical slot.
+The worker rejected a genuine simulated reply from 9 when the
+previous page ended at 13. It also rejected omitted, repeated
+and reversed pages. A helper Start preserved the pin. A new
+Note invalidated it. Restart from ModelHistory on an empty
+reply. The release and its late bytes come from the final peek.
+The original and earlier buffered reads, simulated inclusions
+and outside observations are still needed for the full audit.
+
+At `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8`
+the [reference caller probe](../../failure_tests/probe_refusal_turn.py)
+supplied response records directly. Four known 402s led to
+four attempts, while an unknown outcome held the first attempt.
+The port stores each outcome and preserves the fixture's
+two-unit allowance. I used the in-memory handler from that
+same revision. In all 24 paired histories at 9 the audit
+matched the direct read. The released
+input spent two units. The late answer stayed with its first
+Start. The owner's confirmation was identical with one or zero
+destination acceptances. Pause still left the local Step writer
+unknown. No read proposed a repeat.
+
+With `F1T3R_IF_CHECKOUT` set to the reference export and
+`MORK_BIN` to the local evaluator, run
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_fresh_release.AcrossNotes
+python3 -B -m rholang.model_fresh_release
+```
+
+[MM2](../../experiments/gslt/model_fresh_release.mm2) returned
+Across402 for 24 deliveries. It withheld the conclusion in
+5,352 omission or substitution controls and all 24 missing sends.
+That rule checks the links, summary, reported status, statements
+and delivery in the nine-slot example. The worker checks the
+programs, bytes, timing and continuation pages separately.
+
+Python 3.12.3 and 3.14.10 each produced the observations for
+all 48 histories at 9. Fresh processes running the other version
+in empty directories matched the commands and audits in both
+directions. At 11, 13 and 18 I also restarted the worker at
+each page boundary in both directions. The last run had no
+destination row for the released input and left delivery unknown.
+
+The temporary offline simulation of the rendered routes after
+role selection matched the table on 222 reads per interpreter.
+Eight further missing-slot reads left both stores available.
+All 192 sampled races with a new helper Start agreed with a
+serial order. In 256 more races per interpreter against the next
+Note, each lookup returned the old result or empty. The simulation
+assumes atomic joins. Each installation grew by 4,684 source
+bytes. At 18 the head receipt and the three
+lookup receipts occupied 7,215, 6,174, 6,527 and 4,564 bytes of
+compact JSON with synthetic IDs. The head still contains Past.
+The page limit bounds slot lookups. Row size, the cost of
+comparing histories, native phlo, time to recover and independent
+host loss remain open.
+
+**Remaining gap.** In a separate offline replay the fake provider
+refused the first call and answered the second for each of five
+successive inputs. A first-debit Note at 17 led back through all
+five pairs. Earlier in that run,
+with the refusal at 7 or its second attempt at 8 still the head,
+the direct pair worked but `Before` returned empty. The worker
+currently requires a first-debit answer for its initial pin.
