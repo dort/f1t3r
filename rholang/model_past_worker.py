@@ -213,21 +213,29 @@ def flat_note(run, read, height, position, key, slot, pages, capacity):
     return checked_note(run, read, height, position, key, slot, capacity, expand)
 
 
-def checked_note(run, read, height, position, key, slot, capacity, expand, *, clients=(A,)):
+def checked_note(run, read, height, position, key, slot, capacity, expand, *, clients=(A,), job=None):
     """Verify the shared claim and debit. Each schedule checks its own pages and MM2 lesson."""
     match slot:
         case [previous, [step, ["ModelNote", fields, base,
               ["Context", store, ["Question", event, ask], [["User", "query-send"], _]] as context,
               ["send.0", "fixture", source, question, ["Number", n], repair, note, value] as offer,
-              prediction, at] as record, ["helper", send, sent] as delivery, [body, debit]]]:
+              prediction, at] as record, delivery, [body, debit]]]:
             require(step == ask == question and source == event, "unrelated Note")
         case _:
-            raise ValueError("missing completed model and send claims")
+            raise ValueError("missing completed model claim")
+    require(type(at) is int and at <= height, "wrong Note height")
+    match delivery:
+        case [] if job is not None:
+            check_receipt({"job": job}, {"job": ["Offered", offer]})
+            senders = []
+        case ["helper", send, sent] if job is None and type(sent) is int and at <= sent <= height:
+            senders = [send]
+        case _:
+            raise ValueError("missing or inconsistent helper claim")
     assignment, recipe = model_encoding_worker.assignment(fields)
     start = model_clients_worker.check_assignment(*assignment, at)
-    require(start and assignment[0] == A and assignment[2][0] in clients and type(sent) is int and at <= sent <= height,
-            "wrong client or delivery height")
-    pending_query_worker.manifest(base, store, event, step, run, read, start, note, send)
+    require(start and assignment[0] == A and assignment[2][0] in clients, "wrong model client")
+    pending_query_worker.manifest(base, store, event, step, run, read, start, note, *senders)
     require(repair == store[1] and body in model_body.reports(start), "wrong repair or response")
     expanded = expand(context, number(n), value, prediction)
     prompt = wire(expanded, (", ", ": "), capacity).decode("ascii")

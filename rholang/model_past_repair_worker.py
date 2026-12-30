@@ -14,6 +14,7 @@ def recover(run, batch, heights, *, capacity, walk=None, target=None):
 
     Supply only a verified cold_notes walk for the preceding pair. A stop
     in the new lesson retains that pair but rereads all three new pages.
+    An empty delivery means Offered at the first peek. It grants no send.
     """
     run_id(run)
     require(type(capacity) is int and capacity > 0, "invalid byte capacity")
@@ -32,14 +33,23 @@ def recover(run, batch, heights, *, capacity, walk=None, target=None):
     reply, ref = read(["RepairLink", target])
     match reply:
         case {"details": [_, [at, count, [[str(step), str(start)], _] as current,
-                              ["OwnerConfirmed", send, _, _] as confirmation, first, second, _] as link]}:
+                              ["OwnerConfirmed", send, _, _] as confirmation, first, second, _, *extra] as link]}:
             require(type(count) is int and 4 < count < 2**63 and type(at) is int and at == heights[-1][2],
                     "invalid repair head")
         case _:
             raise ValueError("missing repair link")
-    check_receipt(reply, dict(run=run, kind="RepairLink", effect=["Quiet"], details=[ref, [*link[:-1], target]]))
     position = target[0] if target else count
     require(position <= count, "repair beyond head")
+    # The live job is an additional witness only before the helper Start.
+    # Never infer an offer by dropping a historical delivery.
+    match extra:
+        case []:
+            job = None
+        case [["Offered", _] as job] if position == count:
+            pass
+        case _:
+            raise ValueError("missing or inconsistent repair delivery")
+    check_receipt(reply, dict(run=run, kind="RepairLink", effect=["Quiet"], details=[ref, [*link[:6], target, *extra]]))
     if saved:
         require(type(saved.get("head")) is int and saved["head"] <= count
                 and type(saved.get("height")) is int and saved["height"] <= at, "stale repair lookup")
@@ -54,11 +64,12 @@ def recover(run, batch, heights, *, capacity, walk=None, target=None):
         return expand_lesson(run, read, saved, old, writers, context, n,
                              confirmation=confirmation, outcome=(value, prediction))
 
-    new = worker.checked_note(run, ref, at, position, key, current, capacity, expand, clients=model_clients.CLIENTS)
+    new = worker.checked_note(run, ref, at, position, key, current, capacity, expand,
+                              clients=model_clients.CLIENTS, job=job)
     store = new["context"][1]
     check_receipt({"second": second}, {"second": decision(store, new["base"])})
     require(old["delivery"][2] <= new["through"] - model_clients.WINDOW, "send after the next Ask")
-    writers.extend([new["base"], *store[2][:3], new["event"], *new["key"], new["note"], new["delivery"][1]])
+    writers.extend([new["base"], *store[2][:3], new["event"], *new["key"], new["note"], *new["delivery"][1:2]])
     check_writers(run, saved, old, earlier, writers)
     return new, old, earlier
 

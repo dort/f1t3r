@@ -361,8 +361,8 @@ class Processes:
             require("pastPair" in bodies and self.tokens.count("repairLink") == 3, "unexpected repair channels")
             for name, token, pattern in (
                 ("entry", "repairLink", """for (@actor <- role) { if (actor == "runner") {
-                    for (_, _, _, @journal <<- cell & @index <<- archive) {
-                    new result in { repairLink!(index, journal.nth(0), target, height, *result)"""),
+                    for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
+                    new result in { repairLink!(index, journal.nth(0), facts, store, job, target, height, *result)"""),
                 ("repairLink", "lookupNote", """match target {
                     [] => selected!(index.nth(0), index.nth(1))
                     [Int, String, String] => selected!(target.nth(0), [target.nth(1), target.nth(2)])
@@ -372,12 +372,26 @@ class Processes:
                 ("repairLink", "started", """["clientA", through, [client, start, started], _], restored"""),
                 ("repairLink", "if", """if (position > 4 and key == [step, start] and step == ask and step == ref and
                     (client == "clientA" or (client == "clientB" and started > through)) and"""),
+                ("repairLink", "phase", """new phase in { match delivery {
+                    [] => { if (position == index.nth(0) and key == index.nth(1) and debit == index.nth(3) and
+                        job == ["Offered", current.nth(1).nth(1).nth(4)] and
+                        store == current.nth(1).nth(1).nth(3).nth(1) and
+                        facts == ["State", ["Turn", ["Think"]], ["At", ["Number", n + 1]],
+                          ["Past", [["Did", "open_tasks", value], ["User", "query-send"],
+                                    ["Checkpoint", page, total, pause]]], ["Ready"]]) {
+                      phase!(true, [job]) } else { phase!(false, []) } }
+                    ["helper", _, claimed] =>
+                      phase!(not (noted > claimed) and not (claimed > height) and
+                             job != ["Offered", current.nth(1).nth(1).nth(4)], [])
+                    _ => phase!(false, [])
+                    } | for (@valid, @witness <- phase) { if (valid) { new found in {"""),
                 ("repairLink", "readRecorded", """readRecorded!(index, [position - 1, old, grant], height, *found) |
                     for (@prior <- found) { match prior { [_, _, _, [_, _], [before,"""),
                 ("repairLink", "out", """if (decisions.get(first) == [["Decide", first, checked, "Replace"], previous,
                     "Adopted", [1, origin], [2, previous]] and decisions.get(ticket) == [["Decide", ticket, test, mode],
                     repair, "Adopted", [3, restored], [4, repair]]) {
-                    out!([height, index.nth(0), current, confirmation, decisions.get(first), decisions.get(ticket), target])"""),
+                    out!([height, index.nth(0), current, confirmation, decisions.get(first),
+                          decisions.get(ticket), target] ++ witness)"""),
             ):
                 expected = TOKEN.findall(pattern)
                 start = self.tokens.index(token, bodies[name]) - expected.index(token)

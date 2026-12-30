@@ -1,7 +1,7 @@
-  // The runner peeked at the journal and archive together. Follow the
+  // The runner peeked at the cell and archive together. Follow the
   // model link between Notes. A local query and a new MM2 lesson
   // each produced a Pause without adding a model outcome.
-  contract repairLink(@index, @decisions, @target, @height, out) = {
+  contract repairLink(@index, @decisions, @facts, @store, @job, @target, @height, out) = {
     new selected, loaded in {
       match target {
         [] => selected!(index.nth(0), index.nth(1))
@@ -13,46 +13,71 @@
         match current {
           [[old, grant], [step, ["ModelNote", ["clientA", through, [client, start, started], _], restored,
             ["Context", [4, repair, [ticket, test, owner, mode, _], fallback, rows],
-             ["Question", event, ask], [["User", "query-send"], ["Checkpoint", page, total, _]]],
-            ["send.0", "fixture", input, ref, ["Number", n], active, _, _], _, noted],
-            ["helper", _, claimed], [["HTTP", "200", _, writer, _, _], debit]]] => {
+             ["Question", event, ask], [["User", "query-send"], ["Checkpoint", page, total, pause]]],
+            ["send.0", "fixture", input, ref, ["Number", n], active, _, value], _, noted],
+            delivery, [["HTTP", "200", _, writer, _, _], debit]]] => {
             // A retains priority through the last reserved height. Either
             // client can win later. Only the recorded winner owns this Note.
             if (position > 4 and key == [step, start] and step == ask and step == ref and
                 (client == "clientA" or (client == "clientB" and started > through)) and
                 not ((through - WINDOW) > started) and not (started > noted) and
-                not (noted > claimed) and not (claimed > height) and
+                not (noted > height) and
                 event == input and active == repair and repair == owner and start == writer and
                 debit == [event, 1, 2, [step, start], []] and (mode == "Augment" or mode == "Replace") and
                 decisions.contains(ticket)) {
-              new found in {
-                readRecorded!(index, [position - 1, old, grant], height, *found) |
-                for (@prior <- found) {
-                  match prior {
-                    [_, _, _, [_, _], [before, ["ModelNote", ["clientA", _, ["clientA", won, _], _], priorBase,
-                      ["Context", [2, previous, [first, checked, earlier, "Replace", _],
-                       [initial, tested, origin, "Extend", program], data],
-                       ["Question", source, question], [["User", "query-send"], ["Checkpoint", last, size, _]]],
-                      ["send.0", "fixture", priorEvent, _, ["Number", number], priorRepair, _, _], [], _],
-                      ["helper", _, sent], [["HTTP", "200", _, reported, _, _], spent]], confirmation] => {
-                      if (old == before and old == question and grant == won and grant == reported and
-                          source == priorEvent and source != event and spent == [source, 1, 2, [old, grant], []] and
-                          priorRepair == previous and previous == earlier and previous != repair and
-                          first != ticket and priorBase == origin and
-                          fallback == [initial, tested, origin, "Extend", program] and
-                          restored != origin and restored != previous and rows == (data ++ [["D", "open"]]) and
-                          page == (last + 3) and total == (size + 11) and n == (number + 7) and
-                          not (sent > (through - WINDOW)) and decisions.contains(first)) {
-                        if (decisions.get(first) == [["Decide", first, checked, "Replace"], previous,
-                              "Adopted", [1, origin], [2, previous]] and
-                            decisions.get(ticket) == [["Decide", ticket, test, mode], repair,
-                              "Adopted", [3, restored], [4, repair]]) {
-                          out!([height, index.nth(0), current, confirmation, decisions.get(first), decisions.get(ticket), target])
-                        } else { out!([]) }
-                      } else { out!([]) }
-                    }
-                    _ => out!([])
+              // An empty index entry alone cannot identify an offer.
+              // Only the live head can supply a matching unclaimed job.
+              new phase in {
+                match delivery {
+                  [] => {
+                    if (position == index.nth(0) and key == index.nth(1) and debit == index.nth(3) and
+                        job == ["Offered", current.nth(1).nth(1).nth(4)] and
+                        store == current.nth(1).nth(1).nth(3).nth(1) and
+                        facts == ["State", ["Turn", ["Think"]], ["At", ["Number", n + 1]],
+                          ["Past", [["Did", "open_tasks", value], ["User", "query-send"],
+                                    ["Checkpoint", page, total, pause]]], ["Ready"]]) {
+                      phase!(true, [job])
+                    } else { phase!(false, []) }
                   }
+                  ["helper", _, claimed] =>
+                    phase!(not (noted > claimed) and not (claimed > height) and
+                           job != ["Offered", current.nth(1).nth(1).nth(4)], [])
+                  _ => phase!(false, [])
+                } |
+                for (@valid, @witness <- phase) {
+                  if (valid) {
+                    new found in {
+                      readRecorded!(index, [position - 1, old, grant], height, *found) |
+                      for (@prior <- found) {
+                        match prior {
+                          [_, _, _, [_, _], [before, ["ModelNote", ["clientA", _, ["clientA", won, _], _], priorBase,
+                            ["Context", [2, previous, [first, checked, earlier, "Replace", _],
+                             [initial, tested, origin, "Extend", program], data],
+                             ["Question", source, question], [["User", "query-send"], ["Checkpoint", last, size, _]]],
+                            ["send.0", "fixture", priorEvent, _, ["Number", number], priorRepair, _, _], [], _],
+                            ["helper", _, sent], [["HTTP", "200", _, reported, _, _], spent]], confirmation] => {
+                            if (old == before and old == question and grant == won and grant == reported and
+                                source == priorEvent and source != event and spent == [source, 1, 2, [old, grant], []] and
+                                priorRepair == previous and previous == earlier and previous != repair and
+                                first != ticket and priorBase == origin and
+                                fallback == [initial, tested, origin, "Extend", program] and
+                                restored != origin and restored != previous and rows == (data ++ [["D", "open"]]) and
+                                page == (last + 3) and total == (size + 11) and n == (number + 7) and
+                                not (sent > (through - WINDOW)) and decisions.contains(first)) {
+                              if (decisions.get(first) == [["Decide", first, checked, "Replace"], previous,
+                                    "Adopted", [1, origin], [2, previous]] and
+                                  decisions.get(ticket) == [["Decide", ticket, test, mode], repair,
+                                    "Adopted", [3, restored], [4, repair]]) {
+                                out!([height, index.nth(0), current, confirmation, decisions.get(first),
+                                      decisions.get(ticket), target] ++ witness)
+                              } else { out!([]) }
+                            } else { out!([]) }
+                          }
+                          _ => out!([])
+                        }
+                      }
+                    }
+                  } else { out!([]) }
                 }
               }
             } else { out!([]) }

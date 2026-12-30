@@ -11,8 +11,8 @@ class Repair(model_past_pair.PastPair):
         source = super().install(run, keys, preferred=preferred)
         layer = Path(__file__).with_suffix(".rho").read_text().replace("WINDOW", str(model_clients.WINDOW))
         route = last_batch.reader_route(run, "RepairLink", '["RepairLink", target]',
-                                        "_, _, _, @journal <<- cell & @index <<- archive",
-                                        "repairLink!(index, journal.nth(0), target, height, *result)")
+                                        "@facts, @store, @job, @journal <<- cell & @index <<- archive",
+                                        "repairLink!(index, journal.nth(0), facts, store, job, target, height, *result)")
         history = f'            ["{run}", ["ModelHistory", target]] =>'
         for old, new in (
             ("readPage, pastPair,", "readPage, pastPair, repairLink,"),
@@ -50,16 +50,30 @@ class Repair(model_past_pair.PastPair):
             return None
         match model_flat.pack(current):
             case [[old, grant], [step, ["ModelNote", ["clientA", through, [client, start, started], _], base,
-                  ["Context", [4, repair, [ticket, check, owner, mode, _], fallback, rows],
-                   ["Question", event, ask], [["User", "query-send"], ["Checkpoint", page, total, _]]],
-                  ["send.0", "fixture", source, query, ["Number", n], active, _, _], _, noted],
-                  ["helper", _, claimed], [["HTTP", "200", _, writer, _, _], debit]]]:
+                  ["Context", [4, repair, [ticket, check, owner, mode, _], fallback, rows] as original,
+                   ["Question", event, ask], [["User", "query-send"], ["Checkpoint", page, total, _]] as past],
+                  ["send.0", "fixture", source, query, ["Number", n], active, _, value] as offer, _, noted],
+                  delivery, [["HTTP", "200", _, writer, _, _], debit]]]:
                 if not (position > 4 and key == [step, start] and step == ask == query and event == source
                         and (client == "clientA" or client == "clientB" and started > through)
-                        and through - model_clients.WINDOW <= started <= noted <= claimed <= height
+                        and through - model_clients.WINDOW <= started <= noted <= height
                         and repair == active == owner and start == writer and debit == [event, 1, 2, key, []]
                         and mode in ("Augment", "Replace") and ticket in decisions):
                     return []
+            case _:
+                return []
+        facts, store, job = model_flat.pack(state[:3])
+        witness = []
+        match delivery:
+            case []:
+                expected = ["State", ["Turn", ["Think"]], ["At", ["Number", n + 1]],
+                            ["Past", [["Did", "open_tasks", value], *past]], ["Ready"]]
+                if not (position == count and key == head and debit == index[3] and store == original
+                        and facts == expected and job == ["Offered", offer]):
+                    return []
+                witness = [state[2]]
+            case ["helper", _, claimed] if noted <= claimed <= height and job != ["Offered", offer]:
+                pass
             case _:
                 return []
         prior = self.read_prior(state[-2], state, run, [position - 1, old, grant], height)
@@ -80,7 +94,7 @@ class Repair(model_past_pair.PastPair):
                                                      "Adopted", [1, origin], [2, previous]]
                         and decisions[ticket] == [["Decide", ticket, check, mode], repair,
                                                   "Adopted", [3, base], [4, repair]]):
-                    return [height, count, current, prior[5], decisions[first], decisions[ticket], target]
+                    return [height, count, current, prior[5], decisions[first], decisions[ticket], target, *witness]
         return []
 
 

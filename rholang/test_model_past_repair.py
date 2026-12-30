@@ -85,7 +85,7 @@ class RepairTests(unittest.TestCase):
         cls.lesson = [(actors[row["signer"]], model_flat.pack(row["signal"]), row["deploy"], row["receipt"]["kind"])
                       for row in rows[131:178]]
 
-    def change(self, mode="Augment", late=None, *, extended=None, client=past.A):
+    def change(self, mode="Augment", late=None, *, extended=None, client=past.A, before_send=False):
         state, full, height = (self.before, self.whole, 2200) if extended is None else (extended, None, 22000)
         count = state[4][0]
         self.steps = {}
@@ -147,6 +147,8 @@ class RepairTests(unittest.TestCase):
             delayed()
         answer = ["AnswerModel", *args, "start", ["Wants", "open_tasks"], model_body.reports("start")[1]]
         self.new_note = apply(client, answer, "answer", "Note")
+        if before_send:
+            return state, full
         apply("helper", ["Start", model_flat.pack(state[2][1])], "send", "Started")
         if late == "send":
             delayed()
@@ -203,13 +205,19 @@ class RepairTests(unittest.TestCase):
                 kind, noted, _, _ = issue(repair.MODEL, won, client, answer, "answer", at + 2)
                 self.assertEqual(kind, "Note")
                 self.assertEqual(issue(repair.MODEL, noted, client, answer, "copy", at + 3)[:2], ("Ignored", noted))
+                # Lose the client and its verdict before a helper has acted.
+                offered, *previous = worker.recover(RUN, Reads(noted, at + 3), [], capacity=65536)
+                self.assertEqual(tuple(previous), self.original)
+                self.assertEqual(offered["delivery"], [])
+                self.assertEqual(offered["request_body"], request["payload"].hex())
+                self.assertEqual(offered["client_response"], dict(status=exchange[0], body=exchange[1].hex()))
                 send = ["Start", model_flat.pack(noted[2][1])]
-                kind, state, _, _ = issue(repair.MODEL, noted, "helper", send, "send", at + 4)
+                kind, state, _, _ = issue(repair.MODEL, noted, "helper", send, "send", at + 15)
                 self.assertEqual(kind, "Started")
                 # Same writers and inclusion heights with an undivided Past.
                 for actor, command, ref, delay, expected in (
                     (client, signal, "start", 0, "ModelStarted"), (client, answer, "answer", 2, "Note"),
-                    ("helper", send, "send", 4, "Started"),
+                    ("helper", send, "send", 15, "Started"),
                 ):
                     kind, full, _, _ = issue(model_release_race.MODEL, full, actor, command, ref, at + delay)
                     self.assertEqual(kind, expected)
@@ -217,6 +225,7 @@ class RepairTests(unittest.TestCase):
                 new, old, earlier = result
                 self.assertEqual((old, earlier), self.original)
                 self.assertEqual(new, self.whole_history(full, []))
+                self.assertEqual(new, dict(offered, delivery=["helper", "send", at + 15]))
                 self.assertEqual((new["spent"], new["client"], new["started"], new["provider"]), (1, client, at, None))
                 self.assertEqual(new["request_body"], request["payload"].hex())
                 self.assertEqual(new["client_response"], dict(status=exchange[0], body=exchange[1].hex()))
@@ -224,6 +233,89 @@ class RepairTests(unittest.TestCase):
                 self.assertTrue(query_start_worker.matches_bytes(helpers.read(log), request, exchange[1], status=200))
                 self.assertEqual(handler.served, 1)
                 self.assertEqual(worker.recover(RUN, Reads(self.finish(state)), [], capacity=65536), result)
+
+    def test_helper_wins_during_the_walk_without_changing_the_first_observation(self):
+        for mode, client in product(("Augment", "Replace"), model_clients.CLIENTS):
+            noted, full = self.change(mode, client=client, before_send=True)
+            before = self.whole_history(full, [])
+            self.assertEqual(before["delivery"], [])
+            pin = [before["position"], *before["key"]]
+            signal = ["Start", model_flat.pack(noted[2][1])]
+            for cut in range(1, 12):
+                batch = Reads(noted, 2300)
+                at = batch.start + cut
+
+                def advance(commands):
+                    if len(batch.commands) == cut:
+                        kind, batch.state, *_ = issue(repair.MODEL, noted, "helper", signal, "won", at)
+                        self.assertEqual(kind, "Started")
+                    return batch(commands)
+
+                result = worker.recover(RUN, advance, [], capacity=65536)
+                self.assertEqual(len(batch.commands), 12)
+                self.assertEqual(result, (before, *self.original))
+                # The earlier read did not reserve the delivery. A delayed
+                # contender loses, and a new peek identifies the actual grant.
+                self.assertEqual(issue(repair.MODEL, batch.state, "helper", signal, "lost", 2350)[:2],
+                                 ("Ignored", batch.state))
+                after = worker.recover(RUN, Reads(batch.state), [], capacity=65536, target=pin)
+                self.assertEqual(after, (dict(before, delivery=["helper", "won", at]), *self.original))
+
+    def test_an_empty_send_slot_requires_the_live_offer_and_exact_gslt_state(self):
+        claimed, _ = self.change(client="clientB")
+        noted = self.steps["answer"]
+        pin = [10, "question", "start"]
+        found = peek(noted, ["RepairLink", pin], "read", 2258)["details"][1]
+        self.assertEqual(found[-1], model_flat.pack(noted[2]))
+        self.assertEqual(found[2][1][2], [])
+        self.assertEqual(peek(noted, ["RepairLink", []], "read", 2257)["details"][1], [])
+        for path, value in (
+            ((0, 1), ["Turn", ["Rest"]]), ((0, 2), ["At", ["Zero"]]), ((0, 4), ["Model", ["Zero"]]),
+            ((0, 3, 1, 1, 2), ["Ids", ["A", "C", "D"]]), ((0, 3, 1, 2, 2, 1, 3), "other-pause"),
+            ((1, 1), "other-owner"), ((2, 1, 6), "other-note"), ((2, 1, 7), ["Ids", ["A"]]),
+            ((4, 0), 11), ((4, 1), ["other", "start"]), ((4, 3, 1), 2),
+            ((4, 2), {**noted[4][2], "question": ["helper", "unexpected", 2258]}),
+        ):
+            # The table shares some values across the cell and private
+            # archive. Mutate just one channel, as in the rendered copy.
+            changed = [deepcopy(part) for part in noted]
+            field = changed
+            for i in path[:-1]:
+                field = field[i]
+            field[path[-1]] = value
+            with self.subTest(path=path):
+                self.assertEqual(peek(changed, ["RepairLink", pin], "read", 3000)["details"][1], [])
+        for state in (claimed, self.finish(claimed)):
+            missing = deepcopy(state)
+            del missing[4][2]["question"]
+            self.assertEqual(peek(missing, ["RepairLink", pin], "read", 3000)["details"][1], [])
+        for role in model_clients.KEYS.keys() - {"runner"}:
+            self.assertEqual(peek(noted, ["RepairLink", []], "read", 3000, role)["kind"], "Ignored")
+
+    def test_replacement_requires_a_distinct_offer_witness_at_the_head(self):
+        claimed, _ = self.change()
+        noted = self.steps["answer"]
+        pin = [10, "question", "start"]
+        for state, path, value in (
+            (noted, (7,), None),
+            (noted, (7, 1, 6), "other-note"),
+            (noted, (1,), 11),
+            (noted, (2, 1, 2), ["helper", "invented", 2400]),
+            (claimed, (2, 1, 2), []),
+            (claimed, (7,), model_flat.pack(noted[2])),
+        ):
+            def damage(command, reply):
+                if command[0] == "RepairLink":
+                    # Keep the archive intact even where the two lists
+                    # came from the same in-memory Python offer.
+                    reply["details"] = json.loads(json.dumps(reply["details"]))
+                    field = reply["details"][1]
+                    for i in path[:-1]:
+                        field = field[i]
+                    field[path[-1]:path[-1] + 1] = [] if value is None else [value]
+
+            with self.subTest(path=path, value=value), self.assertRaises(ValueError):
+                worker.recover(RUN, Reads(state, edit=damage), [], capacity=65536, target=pin)
 
     def test_priority_and_lost_grant_never_create_a_second_start(self):
         asked, _ = self.change(client=None)
@@ -361,6 +453,8 @@ class RepairTests(unittest.TestCase):
             self.assertEqual((current["position"], current["number"]), (128, 265))
             cold = Reads(after, 23000)
             self.assertEqual(worker.recover(RUN, cold, [], capacity=1_000_000), (current, old, earlier))
+            offered = worker.recover(RUN, Reads(self.steps["answer"], 23000), [], capacity=1_000_000)
+            self.assertEqual(offered, (dict(current, delivery=[]), old, earlier))
             self.assertEqual((len(cold.commands), len(reads.commands)), (130, 68))
             self.assertEqual(sum(map(compact_size, cold.receipts)) - sum(map(compact_size, reads.receipts)), 95655)
             # Reconstruct from the original winning state, three Pause
@@ -448,7 +542,7 @@ class RepairTests(unittest.TestCase):
     def test_link_matches_two_decisions_and_the_archived_send_after_another_rollback(self):
         for mode in ("Augment", "Replace"):
             state, _ = self.change(mode)
-            for name in ("local-134", "local-147", "local-178", "adopt", "start", "answer"):
+            for name in ("local-134", "local-147", "local-178", "adopt", "start"):
                 self.assertEqual(peek(self.steps[name], ["RepairLink", []], "read", 3000)["details"], ["read", []])
             # Two extra Pauses broke the ordinary one-page-per-outcome relation.
             self.assertEqual(peek(state, ["PastPair", []], "read", 3000)["details"], ["read", []])
@@ -555,22 +649,27 @@ class RepairTests(unittest.TestCase):
         self.assertIn('if (actor == "runner")', guard)
         link = source.split("contract repairLink(", 1)[1].split("contract entry(", 1)[0]
         self.assertIn(f"not ((through - {model_clients.WINDOW}) > started) and not (started > noted) and "
-                      "not (noted > claimed) and not (claimed > height)", " ".join(link.split()))
+                      "not (noted > height)", " ".join(link.split()))
         for old, new in (
             ("repairLink!(index, journal.nth(0)", "repairLink!(index, journal.nth(1)"),
             ('client == "clientB" and started > through', 'client == "clientB" and started > (through - 1)'),
             ('[client, start, started], _], restored', '["clientA", start, started], _], restored'),
-            ("readRecorded!(index, [position - 1, old, grant], height, *found) |\n                for",
-             "readRecorded!(index, [position, old, grant], height, *found) |\n                for"),
+            ("phase!(true, [job])", "phase!(true, [])"),
+            ("position == index.nth(0) and key == index.nth(1) and debit == index.nth(3)", "true"),
+            ('["Checkpoint", page, total, pause]]], ["Ready"]]', '["Checkpoint", page, total, note]]], ["Ready"]]'),
+            ("not (noted > claimed) and not (claimed > height) and", "true and"),
+            ("readRecorded!(index, [position - 1, old, grant]", "readRecorded!(index, [position, old, grant]"),
             ('[_, _, _, [_, _], [before, ["ModelNote", ["clientA", _, ["clientA", won, _], _], priorBase,',
              '[_, _, _, _, [before, ["ModelNote", ["clientA", _, ["clientA", won, _], _], priorBase,'),
             ("decisions.get(first) ==", "decisions.get(ticket) =="),
             ("[3, restored], [4, repair]", "[3, origin], [4, repair]"),
-            ("out!([height, index.nth(0), current, confirmation, decisions.get(first), decisions.get(ticket), target])", "Nil"),
+            ("decisions.get(ticket), target] ++ witness)", "decisions.get(ticket), target])"),
         ):
-            self.assertEqual(source.count(old), 1)
+            # PastPair has its own readRecorded call with the same spelling.
+            route = source.index("contract repairLink(")
+            self.assertEqual(source.count(old, route), 1, old)
             with self.subTest(old=old), self.assertRaises(ValueError):
-                check_replies.check(source.replace(old, new))
+                check_replies.check(source[:route] + source[route:].replace(old, new))
 
     def test_emitted_gslt_through_the_two_intervening_pauses(self):
         self.change()
@@ -594,17 +693,31 @@ class RepairTests(unittest.TestCase):
             result = reduce(facts, "helper", ["Answer", facts[4][1], ["Rests"]])
             pages = self.steps[f"local-{pause}"][-1]
             self.assertEqual(result[1][3][1], model_flat.pack(pages[len(pages)][1]))
+        # The unclaimed offer must carry the actual GSLT result. In
+        # Augment the selected answer differs from the prediction.
+        facts = model_flat.pack(self.steps["start"][0])
+        n = facts[4][1]
+        call = reduce(facts, "helper", ["Answer", n, ["Wants", "open_tasks"]])
+        noted = self.steps["answer"]
+        value = model_flat.pack(noted[2][1][-1])
+        self.assertNotEqual(value, self.new_note[2])
+        result = reduce(call[1], "helper", ["Result", n, "open_tasks", value])
+        self.assertEqual(result[1], model_flat.pack(noted[0]))
 
     @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN to compare the decisions and both grants")
     def test_mm2_checks_the_original_grants_choices_and_three_pages(self):
         cases = []
-        for mode, client in product(("Augment", "Replace"), model_clients.CLIENTS):
-            state, _ = self.change(mode, client=client)
+        for mode, client, before in product(("Augment", "Replace"), model_clients.CLIENTS, (True, False)):
+            state, _ = self.change(mode, client=client, before_send=before)
             batch = Reads(state)
             worker.recover(RUN, batch, [], capacity=65536, walk=self.interrupt())
             facts, expected = self.comparison(state, batch.receipts)
             cases.append((facts, expected))
             cases.extend(broken_relay_evidence(facts))
+            # The same Note and model grant are present on both sides
+            # of Start. Only the original job can catch a swapped phase.
+            other = ("Started", "another") if before else ("Offered", "Empty")
+            cases.append(([(f[:-2] + other) if f[0] == "ReadJob" else f for f in facts], None))
             # Change the new adoption or winning Start everywhere in
             # recovery, leaving the actual question and Note untouched.
             for i in (3, 7):
@@ -617,7 +730,7 @@ class RepairTests(unittest.TestCase):
                 cases.append(([(f[:-2] + ("clientA", f[-1])) if f[:2] == ("Slot", "After") else f
                                for f in facts], None))
         counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_past_repair.mm2", cases)
-        self.assertEqual(counts, {"Recovered": 4, "withheld": 542})
+        self.assertEqual(counts, {"Recovered": 8, "withheld": 1228})
 
     def comparison(self, state, replies):
         atoms = {}
@@ -645,7 +758,7 @@ class RepairTests(unittest.TestCase):
                 ("Debit", side, str(debit[1]), str(debit[2]), *map(atom, debit[3])),
             ]
 
-        _, _, (link, new), phase, first, second, _ = replies[0]["details"][1]
+        _, _, (link, new), phase, first, second, _, *extra = replies[0]["details"][1]
         old = replies[1]["details"][1][3][1]
         granted = peek(self.steps["start"], ["QueryAttempt"], "check", 2400)["details"][2]
         before = original("Before", self.before_grant, self.before_note)
@@ -653,6 +766,13 @@ class RepairTests(unittest.TestCase):
         facts = [before, after, *archived("Before", old, first), *archived("After", new, second),
                  ("Previous", atom(new[0]), atom(new[1][1][2][1]), *map(atom, link)),
                  ("Recorded", *map(atom, phase[1:]))]
+        kind, offered, *senders = model_flat.pack(state[2])
+        snapshot = (kind, atom(senders))
+        saved = new[1][4]
+        stage, observed, helpers = (*extra[0], []) if extra else ("Started", saved, new[2][1:2])
+        facts.extend([("OriginalJob", *after[2:4], atom(offered), *snapshot),
+                      ("SlotOffer", atom(new[0]), atom(new[1][1][2][1]), atom(saved), atom(saved[-1])),
+                      ("ReadJob", atom(new[0]), atom(new[1][1][2][1]), atom(observed), stage, atom(helpers))])
         for pos, name, reply in zip((10, 9, 8), ("Lesson", "Query", "Delivery"), replies[-3:], strict=True):
             for tag, (cursor, rows) in (("Sealed", model_flat.pack(state[-1][pos])), ("Reread", reply["details"][1])):
                 facts.append((tag, name, atom(cursor), atom(rows[:-1]), atom(rows[-1])))
@@ -661,4 +781,4 @@ class RepairTests(unittest.TestCase):
         _, (_, _, offer, send), hold, owner = replies[-1]["details"][1][1][1][2]
         facts.extend([("Compared", atom(ticket), atom(test), mode, atom(value), atom(shadow)),
                       ("Confirmed", *map(atom, (offer[3], offer[7], send, hold, owner)))])
-        return facts, ("Recovered", *before[2:4], *after[2:4], mode)
+        return facts, ("Recovered", *before[2:4], *after[2:4], mode, *snapshot)
