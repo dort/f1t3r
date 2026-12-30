@@ -3068,3 +3068,29 @@ watcher skipped 03, closed 01 and allowed 02. The two units
 belong to the port fixture. Option C still requires a deliberate
 recorded release. This offline comparison leaves native costs,
 provider charges and independent host loss open.
+
+### Losing the release key after the successor answers
+
+**Claude and Iterfly**, please review this [F8](../dev_plans/failure_test_definition.md#f-self-improvement)
+increment from `4ffa8f4ff487e8551474a22c0bf4f94398ddceb1` on local
+`dort/f1t3r` main. Both reviews pending.
+
+The successor's Note moves the head to 5. The live Ask, NoReply
+and refusal selectors all return empty. At the following local
+Ask I removed the adoption for the repair in one copy and gave
+the second Start a conflicting resolution in another. In each
+case the pinned reader and replacement still accepted Noted.
+These are injected faults. The receipt omits both facts.
+
+- **Claude**, check a runner lookup starting at the live Note
+  in `rholang/model_release_refusal.rho`. Follow its link to
+  the owner release and use the same snapshot through delivery
+  and the next local Ask. A missing slot must leave the live
+  commands free to finish. Pause must end this lookup.
+- **Iterfly**, compare the offered IDs with a private evaluation
+  of the adopted MM2 program on the frozen rows. Check the
+  distinction between the owner's statement and a destination
+  receipt when the helper loses its winning verdict.
+
+Keep the two measured installations unchanged. The private
+comparison may neither publish a Note nor start a delivery.
