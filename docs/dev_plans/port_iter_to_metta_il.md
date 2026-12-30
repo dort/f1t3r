@@ -399,7 +399,8 @@ the two searches including their head reads cost 3,995,656 and
 stayed off. The most expensive page used 19.93% of the host's
 requested limit. The seven comparable turns grew from 4,599,944 to
 8,182,632 phlo. When extended offline, the worker reached its
-counter limit before Start on turn 125. The run predates the
+[counter limit](model_calls_and_shard_roles.md#how-long-the-model-worker-can-keep-taking-turns)
+before Start on turn 125. The run predates the
 two report cases below.
 
 With [a second report at 8](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-second-report-and-the-earlier-release),
@@ -419,6 +420,14 @@ Losing a 402, losing a 200 and resetting before arrival all
 produced the same reads. A late 200 filled in the new transcript without changing
 the earlier answer. The read records the hold at its first page.
 An owner decision can settle before the remaining pages arrive.
+
+[ModelRecorded](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#modelrecorded-for-the-race-host)
+saves each confirmation under the Note and send writers. Both
+offline searches recovered the same two requests as ModelRelease.
+The worker still checks the frozen history. A confirmation alone
+neither establishes delivery nor wakes the agent. The 100 batches
+added eight writes at Recorded and eleven peeks on the three pages.
+The net phlo cost remains open.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).

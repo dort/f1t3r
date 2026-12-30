@@ -5,6 +5,7 @@ Codex · 29 December 2026 · Design proposal for f1t3r
 [Eight services](#why-eight-services-give-us-three-validators) ·
 [Two model clients](#two-model-clients-on-one-shard) ·
 [Logger or bridge](#can-we-drop-the-bridge) ·
+[Worker bounds](#how-long-the-model-worker-can-keep-taking-turns) ·
 [Failure tests](#what-would-convince-us) · [Exact revisions](#evidence-and-revisions)
 
 **Keep one agent on one shard. Give two independently hosted workers
@@ -776,7 +777,7 @@ The [revised reader](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#continu
 can start at the first 402 or the Note answering its successor.
 Before still requires the head from ModelHistory. Continue repeats
 the last verified slot with the previous count as a lower bound.
-Each read uses at most seven private lookups. Offline the worker
+Each page reads at most seven Note or report slots. Offline the worker
 finished across two new Notes and a rollback. The final peek
 supplied the late bytes. A missing reply grants no authority.
 
@@ -815,6 +816,15 @@ Extending the script offline reached 508 rows and question 256
 at turn 125. The reader stopped before a new Start. Any change
 to Past storage must also account for the cost of rebuilding
 the frozen request and the reader's capacity to check it.
+
+The [ModelRecorded copy](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#modelrecorded-for-the-race-host)
+keeps the same frozen histories. It saves the owner's confirmation
+under the Note and send writers and reads it directly for earlier
+Notes. Across the same 100 batches this added eight private writes
+and eleven peeks. The worker still checks each decision against
+the next frozen question. That check caught a swapped decision
+even when all four simulated readers agreed. The cost of the
+writes and the change in recovery cost remain unmeasured on a shard.
 
 On [Claude's ModelBuffered run](../handoffs/claude_shard_runs_of_model_buffered_review_by_codex.md)
 the two recovery reads cost 764,366 phlo. Ask through Note rose
@@ -916,6 +926,7 @@ Report successful continuation separately from safe holds.
 | f1t3r ModelRelease serial scenario with dispatch off | `da51915ebc3323f90eb904fdd03ce4a786fd2e5e` |
 | f1t3r ModelRelease shard installation and corrected report | `419c70d42cfec050ff424e13c1f9bbc931d04bc0` and `aa77075d5082a81d57bd279577797472880a0880` |
 | f1t3r ModelRelease table, MM2 comparison and extended offline turns | `909cac8aa8badc546cdb951f3e817c97882a23a7` |
+| f1t3r ModelRecorded comparison with ModelRelease | `5d75e864e0e54538cbf252ac833343d3b76a60ee` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |
 | f1t3r first-debit hold and earlier release in one bounded search | `95dea49f5828e2a95e2d6dd2b4e7c26440da74c9` |
 | f1t3r ModelBuffered shard report and offline comparison | `7c46c3c9d4814bcccb04b1e323a5865b49c722de` and `3236f00d60cbf0f1d3c1f44222f0c1f4c05e4b55` |

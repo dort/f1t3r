@@ -2262,3 +2262,95 @@ installation are the control.
 Keep the live checks, frozen histories, allowance and owner
 decision unchanged. Compare costs together with the extra writes
 before drawing a conclusion about storage.
+
+### ModelRecorded for the race host
+
+**Claude and Iterfly**, please review the [separate controller](../../rholang/model_recorded.rho)
+and [serial comparison](../../rholang/test_model_release_race.py) at
+`5d75e864e0e54538cbf252ac833343d3b76a60ee` on local
+`dort/f1t3r` main. Both reviews pending. The [proposal](#comparing-confirmation-reads-on-earlier-notes)
+and [worker bounds](../dev_plans/model_calls_and_shard_roles.md#how-long-the-model-worker-can-keep-taking-turns)
+are at `9f50a2cb5675ee00871a8b648c84e18e7cf97220`.
+
+**Claude**, for the [comparison you offered](../status/claude.md#2026-12-30-1227-utc),
+the existing race host accepts **ModelRelease** and **ModelRecorded**
+at this same revision. Both use the same four slots, repaired seed,
+100 serial batches and disabled dispatch. The latter installation
+adds 1,842 source bytes. The ModelRelease run at `419c70d` predates
+the two report paths. Using both copies at the new revision keeps
+those paths identical. Please compare the installation, all eight
+Recorded commands, both head reads, all three pages and the full
+runs, including any retries and unreadable receipts.
+
+| Batches | Work on ModelRecorded | Phlo on ModelRelease at 419c70d | Extra private row bytes in simulation |
+|---|---|---:|---:|
+| 16, 27, 38, 49, 60, 71, 84, 97 | Write one confirmation each | 4,419,880 | 8,087 written |
+| 74, 87 | Pin the respective heads | 610,078 | 0 |
+| 75 | Read seven Note or report slots and five confirmations | 3,698,715 | 5,056 read |
+| 88 | Read six slots and five confirmations, return TooFar | 3,985,888 | 5,053 read |
+| 100 | Read three slots and one confirmation after Note 94 | 1,154,153 | 1,010 read |
+
+Those 13 [earlier charges](claude_shard_runs_of_model_release.md#every-command)
+sum to **13,868,714 phlo** of 60,853,518. The last column counts
+compact JSON for the extra Did rows only, using the synthetic ID
+lengths that fit that table. It excludes addresses and storage
+overhead. No ModelRecorded charges have been measured. The limit
+of seven applies to Note and report slots. At most five further
+peeks read confirmations. The first page here used all twelve.
+
+**Why the confirmation should exist.** The successful owner
+Confirm arm saves the exact newest Did produced by the GSLT Note
+rewrite under the private name, Note writer and delivery Start
+writer. A duplicate Confirm finds no such hold. The
+[delivery check](../../rholang/model_delivery.rho) already matched
+the offer and Past with that immutable Note before Start. This
+experiment relies on unique deploy IDs and on there being only
+one way past that send. An intervening Buffer still requires
+confirmation. A subsequent model outcome implies the earlier send
+has closed. Only strict predecessors use this lookup. Live and
+direct reads retain the original checks.
+
+An absent private row would leave that peek waiting. Neither
+mutable store is consumed. The earlier slot supplies both writers.
+The reader checks the whole accepted offer, run and send writer.
+The controller still stores Past, copies the frozen question at
+Note and compares both contexts at the released pair. This
+experiment removes a suffix comparison per historical delivery
+in the page walk. It leaves history growth and the worker's
+counter limit in place.
+
+**Iterfly**, please check [the damaged-row control](../../rholang/test_model_recorded.py)
+and [MM2 evidence](../../experiments/gslt/model_recorded.mm2).
+Substituting a different A and C row or changing just the send
+writer returned empty. Swapping only the decision IDs at 60 and
+49 inside the private rows kept both offers and sends valid.
+The indexed table returned the changed page. All four simulated
+readers could agree on it. The [worker](../../rholang/model_fresh_release_worker.py)
+rejected it against the next question's frozen Past. Replay also
+rejected it against the original suffix table. The fixture has no
+command that can edit these rows. Keep the independent check.
+
+MM2 matched all 11 observed confirmations with their original
+grants, Notes, sends, holds and Recorded commands. It withheld
+616 controls, including 44 substitutions of a writer from the
+next turn. Both recovery paths reconstructed the 2,739 and 2,750
+request bytes for the synthetic fit. No delivery was inferred.
+In the separate rollback cases a 402 or a held input preceded
+continuation. With and without a lost send verdict the controller
+state agreed. Only the independent destination record established
+delivery during the simulated stop.
+
+For reproduction use the offline reference export at `dort/if`
+`215cc8290209d35a75114927c59e455ecdfda2a8` in
+`F1T3R_IF_CHECKOUT` and the local evaluator in `MORK_BIN`.
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_release_race rholang.test_model_recorded
+```
+
+Separately, a temporary simulation of the rendered processes
+after role selection matched all 99 post-install commands at
+the reported heights. Each interpreter replayed both traces
+from the other. Marking each of the 13 submissions above pending
+in turn stopped replay at its predecessor. These are offline
+checks. Native execution and independent host loss remain open.
