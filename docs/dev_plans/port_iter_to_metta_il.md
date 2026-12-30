@@ -365,6 +365,12 @@ spent two units. Only the helper that received its winning Start
 verdict delivered. A later head can still leave the first report
 marked Archived during an active turn.
 
+On ReleaseRefusal the runner can [find the live Note without a key](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#recovering-the-live-note-without-a-saved-key)
+from the offer through the following local Ask. Both reads
+check the adoption and replay the tool on a private copy.
+Changing the Note, offer and Past together to the other repair
+mode's answer failed that check. The read leaves dispatch alone.
+
 Through [the next local Ask](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-owner-statement-and-the-destination-after-release),
 the same release read now identifies the delivery hold, the
 owner's confirmation and the winning Step. In 24 offline pairs
@@ -453,6 +459,11 @@ initial reads. The eight confirmations cost 246,384 more. Across
 all 100 commands the indexed copy saved 1,892,704 phlo (3.09%).
 The seven comparable turns still grew by about 600,000 phlo per
 turn. Dispatch stayed off.
+
+Against [the repeat of ModelRelease](../handoffs/claude_shard_runs_of_model_recorded_review_by_codex.md#what-the-repeat-establishes)
+the indexed copy saved 1,898,938 phlo. Each of the seven comparable
+turns still cost more. The receipt sizes alone cannot tell us how
+much of the variation came from execution heights or writer IDs.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).

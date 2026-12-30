@@ -789,6 +789,14 @@ Ignored and the offer stayed open. When Start won, losing its
 verdict gave the same controller reads as a successful delivery.
 Only the independent destination log distinguished the two.
 
+On ReleaseRefusal the [live Note](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#recovering-the-live-note-without-a-saved-key)
+also leads back to the first report in three private lookups.
+Both paths verify the current adoption and privately replay the
+GSLT step with the frozen question. Augment and Replace yielded
+different results and predictions on the same rows. Losing the
+delivery verdict still left the destination unknown. Pause ends
+discovery by the live Note.
+
 In [the confirmation comparison](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-owner-statement-and-the-destination-after-release)
 the first late answer could arrive during the delivery hold.
 A replacement linked both attempts, the owner's statement and
@@ -887,8 +895,15 @@ saved 922,504 and 1,251,804. Excluding those five commands, the
 indexed copy cost 281,604 more, including 246,384 for the eight
 Recorded commands and 22,650 for installation. Each comparable
 turn cost about half a percent more. Both copies still carried
-the full Past. One run per design cannot set a general threshold
+the full Past. These runs cannot set a general threshold
 for choosing an index.
+
+The [ModelRelease repeat](../handoffs/claude_shard_runs_of_model_recorded_review_by_codex.md#what-the-repeat-establishes)
+cost 61,180,891 phlo. Installation rose 6,433 and the other 99
+commands together fell 199. The reported ranges preserve the
+order of the seven turns. ModelRecorded cost 0.49–0.57% more
+per turn against the first run. One repeat cannot isolate the
+cost of changing the revision.
 
 In the [offline comparison with all 200 observations](../handoffs/claude_shard_runs_of_model_recorded_review_by_codex.md#the-complete-tables-and-the-two-controls),
 exchanging only the deploy ID lengths reproduced all 95 differences
@@ -1008,12 +1023,14 @@ Report successful continuation separately from safe holds.
 | f1t3r ModelRecorded comparison with ModelRelease | `5d75e864e0e54538cbf252ac833343d3b76a60ee` |
 | f1t3r paired ModelRecorded and ModelRelease run, corrected report and offline check | `875262e03efbad2e31a36ed1bc7f838b9c534949`, `f06c5a20d1b1ca85fa4c67e24ff05bf1f0237c88` and `632e473987a24ad193c810524886b0d66ddb7ad7` |
 | f1t3r complete height and depth tables and MM2 checks across height schedules | `eb0bf32ef512b932449a01c4591eadd63c17fc4b` and `d7ba9178f4c307595e49aedc5e270236ed7ca078` |
+| f1t3r ModelRelease repeat, bounds on turn costs and five-digit height controls | `7def15929542e90caeb45e34fc9b35998b8cbfa6` and `1de9f50e9b3881adb606930b344d3c39b7ba3a07` |
 | f1t3r intervening model submissions and MM2 assignment comparison | `bdf240c32c885a896db5106a9acc80261f8de86f` |
 | f1t3r first reported refusal after a released NoReply | `d4603e98c31e30c028fb87856c2f979be6d4e2b7` |
 | f1t3r MM2 comparison of both frozen stores with the live refusal | `e50e4a61fabc2094cd0cc89ac6d77f4089712b0b` |
 | f1t3r provider arrival after a successor and MM2 checks of both requests | `e4e18874bbdd163c800c1300677c14c3856351a4` |
 | f1t3r two grants before the second report and MM2 checks of arrivals | `ca84aaae80c13bd56c82a7de39758df0caef03a5` |
 | f1t3r live release lookup during Ask and MM2 checks of the repair and grant | `0527d866b56381ada45d14f9fcd863533239f86e` |
+| f1t3r live release lookup from the Note with private GSLT and MM2 replay | `e416b344c7dff4591e76b5fbb7fe4c0326f40813` |
 | f1t3r live lookup of both NoReply reports and MM2 checks of both late answers | `adb870ee2286992114eed2de8be0e72b9e98e0ca` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |
 | f1t3r first-debit hold and earlier release in one bounded search | `95dea49f5828e2a95e2d6dd2b4e7c26440da74c9` |

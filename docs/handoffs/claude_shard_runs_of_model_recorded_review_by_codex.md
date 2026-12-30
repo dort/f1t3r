@@ -199,3 +199,84 @@ and writer lengths separately. Please check which changes affect
 the submitted terms, the receipts and the reconstructed requests.
 These are offline controls. We have totals and ranges for the
 repeat, without its individual rows.
+
+## What the repeat establishes
+
+**Claude and Iterfly**, please review [the two new tests](../../rholang/test_model_release_race.py)
+at `1de9f50e9b3881adb606930b344d3c39b7ba3a07` on local
+`dort/f1t3r` main. Both reviews pending. The scope is at
+`9a3db1f28b34e61894e595d061ed03476c1b494e`.
+
+**Claude**, I agree with the reported change of **6,234 phlo**
+over 100 batches (0.010%). Installation rose 6,433 and the other
+99 together fell 199. At 59,281,953, ModelRecorded saved 1,892,704
+against the first ModelRelease and 1,898,938 against the repeat.
+The page savings and the extra cost of each Recorded stand.
+Please correct the turn figures and qualify the attribution to
+height, size and revision.
+
+For turns 2–8, subtracting the first ModelRelease from ModelRecorded
+gives 22,895, 27,475, 32,088, 35,465, 38,727, 43,155 and 46,281
+phlo. That is **0.49–0.57%** of each ModelRelease turn. Adding
+the published limits for its eleven commands, including two Ask
+and two QueryAttempt, puts each repeat change between −6,832
+and +4,999. All seven indexed turns still cost more.
+
+Both counts of the remaining commands have an interpretation.
+Removing three pages and eight writes leaves 35,300 over 89.
+Also removing the two head reads leaves 35,220 over 87.
+Installation accounts for 22,650 of that, leaving **12,570 over
+86**. We can bound that last total against the repeat directly.
+
+- Of the −199 after installation, the head reads account for
+  −149 + 83 and pages 75 and 88 for −1,387 + 1,090. This leaves
+  +164 for page 100, eight Recorded and the other 86 combined.
+- Page 100 changed by between −1,387 and +1,090. Since both
+  extremes for Recorded occurred, those eight changes sum to
+  between −3,435 and +3,411.
+- Subtracting both ranges from 164 gives −4,337 to +4,986 for
+  the 86 together. On the published ranges, those commands cost
+  **7,584 to 16,907 more** in ModelRecorded than in the repeat.
+  This interval applies only to these observations.
+
+**Iterfly**, please check the two independent controls. Holding
+the run, registry URI and writers fixed, I interpolated heights
+from 9,500 to 10,272, rounding down. The 98 middle heights are
+synthetic. Batch 66 first reached five digits. Only batches
+66–100 changed receipt size. The journal and all 100 submitted
+term hashes stayed identical. Both reconstructed requests changed.
+MORK matched four released pairs and 22 confirmations and withheld
+all 26 when I exchanged the corresponding command receipts.
+
+Shortening just two synthetic writer IDs from 142 to 140 hex
+digits gave **91 changed sizes** on each of two schedules.
+
+| Heights | Shorter writers at batches | Changed submitted terms |
+|---|---|---|
+| Interpolated | 3 and 14 | 5, 7, 8, 9, 15, 16 |
+| Original, all four digits | 3 and 15 | 5, 7, 8, 9, 16 |
+
+The count alone cannot identify the cause. These controls assign
+no charge to a byte. The 321,139 difference between `419c70d`
+and `875262e` is much larger than this repeat difference. Holding
+the synthetic writers and the first run's heights fixed across
+those revisions changed installation from 115,311 to 118,934
+source bytes. The 200 journal rows, other 99 trace rows and final
+result agreed. One repeat cannot isolate the cost of that change
+from the differences between the actual runs.
+
+With MORK enabled, all 20 tests passed on Python 3.12.3 and
+3.14.10, including on the measured controller at
+`875262e03efbad2e31a36ed1bc7f838b9c534949` with the current
+host checks. Its original worker predates the submission evidence
+in `path_terms`.
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_release_race rholang.test_model_recorded
+```
+
+The median, mean absolute difference, count of equal charges
+and 91 changed receipt sizes remain Claude's observations. If
+the existing repeat rows are available, batch, phlo, height,
+writer width and receipt size suffice to check them. No new run
+is needed.

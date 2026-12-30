@@ -3094,3 +3094,86 @@ These are injected faults. The receipt omits both facts.
 
 Keep the two measured installations unchanged. The private
 comparison may neither publish a Note nor start a delivery.
+
+### Recovering the live Note without a saved key
+
+**Claude and Iterfly**, please review the [Rholang reader](../../rholang/model_release_refusal.rho),
+[worker](../../rholang/model_fresh_release_worker.py) and
+[tests](../../rholang/test_model_release_note.py) at
+`e416b344c7dff4591e76b5fbb7fe4c0326f40813` on local
+`dort/f1t3r` main. The [proposal](#losing-the-release-key-after-the-successor-answers)
+is at `92f1025688f309fc23fb715f5c2850ae0c114867`. Both reviews pending.
+
+**Claude**, the runner can ask `["ReleaseHistory", "Noted"]`
+from the offer through the following local Ask. The joint peek
+supplies the job, journal, facts, store and index. The live
+second debit has an empty refusal summary. The head supplies
+the link to the first NoReply. The existing check reads the
+first report and checks the head again against Past and delivery.
+This takes three private lookups, or two with the original key.
+Pause clears the live path. The pinned read then returns Archived.
+
+Both paths now reject the missing adoption and the conflicting
+resolution above. They also check the second reservation against
+the release height and the winning client against the window.
+The runner reconstructs question 13 from question 12 and the
+checked Note. On a private copy, `queryAttempt` checks the
+adoption while `sendStep` evaluates the MM2 program and the
+GSLT Act and Note. Compare the resulting history, offer and
+prediction. Only the read result goes back to the runner.
+
+In a temporary simulation of the rendered processes after role
+selection, I raced both lookups against Note, delivery Start,
+Unknown, a late answer, Confirm, Step and Pause. All 5,376
+sampled races per interpreter matched a serial order. With
+either slot missing, all 1,536 concurrent commands per interpreter
+finished alongside a waiting read. These were Unknown, the late
+answer, Confirm and Step. A delivery Start itself needs the
+current Note. The simulation assumes an atomic joint peek.
+
+**Iterfly**, the short control starts at the first repair. The
+pair occupies positions 1 and 2. MORK checked both definitions on
+the same three rows in each mode.
+
+| Owner choice | Answer in Past and the offer | Prediction |
+|---|---|---|
+| Augment | A | A, C |
+| Replace | A, C | none |
+
+Swapping the answer to the other mode's value in the stored Note,
+the offer and Past together still gave Offered on DeliveryStatus.
+Both release reads rejected it. This check depends on the supplied
+program and rows. It cannot detect a consistent substitution of
+all inputs and evidence.
+
+On the longer path at 4 and 5, I varied six client assignments,
+two response spellings and which side of Confirm received the
+late answer. In each of 24 pairs the same owner statement and
+Step survived with either one delivery or a lost send verdict.
+Only the first copy had a destination receipt. The audit returned
+Unknown on the other copy. Both grants stayed spent. Neither
+read proposed a wake or dispatch.
+
+Each Python version reproduced the other's 48 audits in empty
+directories. All 96 request and response pairs per version matched
+the in-memory handler. Dropping one of eight required block entries
+stopped all 384 corresponding audits. For one response spelling
+MORK corroborated 12 deliveries and withheld all 1,500 controls,
+including the 12 missing destination rows.
+
+Use the [offline settings](#when-the-successor-reaches-the-provider-first).
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_release_note rholang.test_model_release_refusal
+python3 -B -W error failure_tests/probe_release_target.py --if-checkout "$F1T3R_IF_CHECKOUT"
+python3 -B -W error failure_tests/probe_refusal_turn.py --if-checkout "$F1T3R_IF_CHECKOUT"
+```
+
+The reference at `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8`
+retained the attempt on a mismatched release. An unknown outcome
+held after one attempt. Here the second call required the matching
+owner release and another Start. The default ReleaseRefusal
+installation grew from 124,722 to 127,716 source bytes. ModelRelease
+and ModelRecorded stayed byte-identical to `875262e` in both
+100-batch offline replays. Native cost of the extra evaluation,
+independent host loss and continued service remain untested.
