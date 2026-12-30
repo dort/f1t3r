@@ -734,6 +734,12 @@ first 402 left identical controller records. Only the handler's
 log distinguished them. Losing the second 402 instead left a
 second hold. Neither outcome allowed a third call.
 
+The [refusal at Rest](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#rest-with-an-occupied-job)
+still occupies the job. The read compares the current tool store
+with both frozen questions, including the rows. An exact retry of
+the earlier Replace recalled its decision and left the job intact.
+The historical delivery below survives a later change of store.
+
 With [a successor Note and a delivery Start](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-successor-note-and-its-delivery),
 the same release lookup recovered both clients' response bytes
 when both had been saved. A late answer arriving between the
@@ -946,6 +952,7 @@ Report successful continuation separately from safe holds.
 | f1t3r ModelRecorded comparison with ModelRelease | `5d75e864e0e54538cbf252ac833343d3b76a60ee` |
 | f1t3r intervening model submissions and MM2 assignment comparison | `bdf240c32c885a896db5106a9acc80261f8de86f` |
 | f1t3r first reported refusal after a released NoReply | `d4603e98c31e30c028fb87856c2f979be6d4e2b7` |
+| f1t3r MM2 comparison of both frozen stores with the live refusal | `e50e4a61fabc2094cd0cc89ac6d77f4089712b0b` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |
 | f1t3r first-debit hold and earlier release in one bounded search | `95dea49f5828e2a95e2d6dd2b4e7c26440da74c9` |
 | f1t3r ModelBuffered shard report and offline comparison | `7c46c3c9d4814bcccb04b1e323a5865b49c722de` and `3236f00d60cbf0f1d3c1f44222f0c1f4c05e4b55` |

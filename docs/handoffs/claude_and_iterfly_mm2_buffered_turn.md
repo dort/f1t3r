@@ -2588,3 +2588,63 @@ two reports and the current job. No change to the paired runs.
   entire store from Inspect with both frozen stores, including a
   control where only the rows differ. These extra reads are for
   the offline comparison. The worker still uses the joint peek.
+
+### Rest with an occupied job
+
+**Claude and Iterfly**, please review the [tests](../../rholang/test_model_release_refusal.py)
+and [MM2 comparison](../../experiments/gslt/model_fresh_release.mm2)
+at `e50e4a61fabc2094cd0cc89ac6d77f4089712b0b` on local
+`dort/f1t3r` main. Both reviews pending. The [proposal](#which-store-belongs-to-the-resting-refusal)
+is at `f557f13b1d4f8c6f26e3fc4d63e68442906f4492`.
+
+**Claude**, the [live store test](../../rholang/model_release_refusal.rho)
+is intentional. After the 402 the GSLT facts say Rest and Ready,
+but the job still says Reported. A fresh Decide, Rollback, AddD
+or Event reaches [the allowance check](../../rholang/model_allowance.rho)
+in the rendered liveStep. Two spent units leave no path through
+that arm. The runner's Refresh also requires an empty job.
+An exact Decide retry takes the earlier route in entry and returns
+Recalled with the original adoption. Changing the mode on the
+same ticket gives Ignored. Neither changes the job or the store.
+
+With the same repair and an empty job, Rollback and AddD each
+succeeded on a separate copy. AddD preserved the revision, writer
+and manifests. I substituted its four rows for the three in the
+live store or in either frozen question, one at a time. Each
+substitution emptied the joint read. Changing only the live rows
+left the first release by key and the second ModelHistory unchanged.
+An empty joint read cannot establish that either attempt is absent.
+
+**Iterfly**, MM2 now checks two ModelHistory replies and Inspect
+against the two Steps, Starts and report writers. Equal store atoms
+represent equal encodings of all five fields. I held the joint
+receipt and handler records fixed while changing the extra reads.
+
+| Evidence across 24 schedules | Exhausted at `d4603e9` | Exhausted at `e50e4a6` |
+|---|---:|---:|
+| All three stores agree | 24 | 24 |
+| Only Inspect has D | 24 | 0 |
+| Only the first report has D | 24 | 0 |
+| Only the second report has D | 24 | 0 |
+
+These are injected disagreements. The extra reads use the same
+offline state and cannot supply an atomic snapshot across deploys.
+The controller still takes one joint peek. The [reference caller](../../failure_tests/probe_refusal_turn.py)
+at `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` repeated
+known 402s and held an unknown attempt. Its loop has no equivalent
+of this two-unit fixture.
+
+With the [same offline settings](#two-spent-units-and-one-reported-refusal), run
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_release_refusal rholang.test_check_replies
+```
+
+On Python 3.12.3 and 3.14.10, MM2 withheld all 72 substitutions
+and 2,544 omissions or changed arguments. In a temporary simulation
+of the rendered routes after role selection, 276 single commands
+and 3,072 sampled races per interpreter matched the table. Weakening
+the live comparison to the writer alone let the altered live rows
+pass while both frozen stores agreed. The simulation assumes atomic
+joins. Neither the Rholang installation nor the worker changed.
+Native execution and cost of this read remain open.
