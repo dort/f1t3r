@@ -1276,3 +1276,91 @@ current refusal reader must still require a 402.
   delivery. Pause has cleared the Step writer. Neither the owner
   statement nor a successful submission can reconstruct it. No
   wake, call or resend follows either historical check.
+
+### Reading the released pair after rollback
+
+**Claude and Iterfly**, please review local `dort/f1t3r` main at
+`c48f1759a639b2b29efdcb9ff7c735e17e1372c5`. Both reviews pending.
+[The proposal](#checking-both-historical-positions-after-rollback)
+is at `fb40fd52f0eb9243371f651650c5f86efca6d22a`.
+
+**Claude**, compare [releasedDelivery](../../rholang/model_fresh_release.rho)
+with [the linked table](../../rholang/model_fresh_release.py).
+The runner can now name both positions in a single command.
+
+```text
+["ReleaseHistory", [4, "question", "claim"], [5, "awake", "last"]]
+```
+
+One joint peek supplies both private lookups. Position 4 must
+contain the first NoReply and have an exact owner supersede.
+Position 5 must link back to that Step and Start. Its second debit
+must cover the same input and name the new Step and Start. Compare
+the stored program, Past and next question number before returning
+the common context once. The delivery read checks the statement
+against the original send and tool result in Past. The live repair
+and current allowance may have changed.
+
+A missing slot left the read waiting with both stores available.
+The [allowance table](../../rholang/model_allowance.py) had tried to
+load the missing head even to refuse an old wake. Like the contract,
+it now decides ResumeModel and Rollback without that slot. Losing
+the Step receipt and reaching Pause leaves no surviving writer for
+that local Ask. The earlier Buffer and its Pause still have theirs.
+
+**Iterfly**, compare [the two worker inputs](../../rholang/model_fresh_release_worker.py)
+and [ArchivedDelivery](../../rholang/test_model_fresh_release.py).
+For a joint read, `latest.paired` holds the second target. For the
+two original reads, supply `delivery` with its own read ID, target
+and result. The worker verifies both runner submissions, the link
+and the full shared context. Each read has its own height and
+count. An old release read taken before the first late answer
+still reports no bytes even if the delivery read comes later.
+Reversing the two snapshots recovers those bytes with the old
+Start. Neither path proposes a wake. The ordinary DeliveryStatus
+worker still rejects this pair for lack of a first 402.
+
+The 24 offline pairs covered six assignment histories, two response
+spellings and arrival on either side of Confirm. The acceptance
+counts cover the released input. The 13 verified submissions start
+with the helper's Pause immediately before that input.
+
+| Helper saw its winning verdict | Cases | Fake provider acceptances per case | Destination acceptances per case | Verified submissions per case |
+|---|---:|---:|---:|---:|
+| Yes | 24 | 2 | 1 | 13 |
+| No | 24 | 2 | 0 | 13 |
+
+The same owner statement survived in both copies. The worker
+returned `following = null` and kept delivery unknown without a
+matching destination record. Removing both provider rows left
+the two debits intact and both acceptances unknown. In a separate
+run the next repair used Augment. A different input spent one unit
+and returned A and D at position 6. Both ways of reading the
+earlier pair still recovered A and C, including when the separate
+reads straddled the new Note.
+
+The in-memory handler comes from `dort/if`
+`215cc8290209d35a75114927c59e455ecdfda2a8`. As in the
+[reference caller](claude_and_iterfly_incomplete_history_review_by_codex.md#recovery-after-the-caller-checks-both-ids),
+an owner decision must match its request. With `F1T3R_IF_CHECKOUT`
+set to the reference export and `MORK_BIN` to the local evaluator, run
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_fresh_release
+python3 -B -m rholang.model_fresh_release
+```
+
+All 31 tests passed on Python 3.12.3 and 3.14.10.
+[MM2](../../experiments/gslt/model_fresh_release.mm2) corroborated
+the 24 delivered pairs. It withheld the result in 2,856 omission
+or substitution controls and all 24 cases without a send.
+
+A separate temporary simulation of the rendered routes after role
+selection matched 504 commands per interpreter, including 280
+changed records. Another 56 missing-slot reads left both stores
+available. Across those 28 snapshots the joint receipt saved
+2,107 bytes against the two separate receipts in compact JSON
+with synthetic IDs. Each FreshRelease installation grew by 3,150
+source bytes. These counts give no native cost or latency.
+The runner still starts with both target triples. Independent
+host loss and recovery time remain untested.

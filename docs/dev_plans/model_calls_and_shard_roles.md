@@ -721,7 +721,15 @@ the next local Ask to the original release. A mistaken statement
 allowed the same progress with no send. The worker kept delivery
 unknown without an independent record. After Pause the separate
 delivery read still found the statement. Its worker expects a
-first refusal and cannot yet validate this released pair.
+first refusal.
+
+For [the released pair after rollback](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#reading-the-released-pair-after-rollback),
+the runner can name both positions in one joint peek. The worker
+can also check the two original reads separately. Both paths
+recovered the exact owner release, two debits and the confirmation
+in 24 offline pairs. A late answer belongs to the release snapshot.
+The confirmation supplies neither the lost Step writer nor evidence
+that a send reached its destination.
 
 On [Claude's ModelBuffered run](../handoffs/claude_shard_runs_of_model_buffered_review_by_codex.md)
 the two recovery reads cost 764,366 phlo. Ask through Note rose
@@ -814,6 +822,8 @@ Report successful continuation separately from safe holds.
 | f1t3r owner release and deliberate second Start | `9b33116ade09a18d83d51cdb09862ac023cf7e29` |
 | f1t3r two fresh NoReply reports and separate late answers | `b961812674cf793b2b1e2596b909d5995e8b3072` |
 | f1t3r owner release through the successor Note and delivery Start | `9f075a39da8fcf3ba92a449d6dedaf303ed4371c` |
+| f1t3r owner confirmation and local Ask after release | `08364dd008539f136c6152ab38b49cb37bd82fde` |
+| f1t3r released pair after rollback and another repair | `c48f1759a639b2b29efdcb9ff7c735e17e1372c5` |
 | f1t3r ModelBuffered shard report and offline comparison | `7c46c3c9d4814bcccb04b1e323a5865b49c722de` and `3236f00d60cbf0f1d3c1f44222f0c1f4c05e4b55` |
 | Successor and refusal controls' fake provider | `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` |
 | Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |

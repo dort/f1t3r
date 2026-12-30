@@ -355,6 +355,14 @@ copy in each pair had delivered the reply. Both units stayed
 spent. After Pause and rollback the confirmation survived in
 Past, but the live record of the Step writer had cleared.
 
+In [the F8 rollback check](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#reading-the-released-pair-after-rollback),
+one Rholang read and two separate reads recovered the same
+release, both model attempts and the owner's confirmation in
+24 offline pairs. Only the destination log distinguished a send
+from a mistaken statement. When another repair answered A and D
+for a new input, the earlier pair still identified A and C.
+Recovery requires both historical positions and grants no retry.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
