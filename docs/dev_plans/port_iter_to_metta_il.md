@@ -538,6 +538,15 @@ the agent finished another turn during the interruption. MM2
 matched all six pages to their original Pause writes. These are
 offline results. Native cost and loss of a separate host remain open.
 
+When [the tool changed during recovery](../handoffs/claude_and_iterfly_mm2_past.md#resuming-across-rollback-and-a-second-repair),
+a rollback, local query and new MM2 lesson put three Pause pages
+between adjacent model answers. The runner used both adoption
+records and the original Step and Start keys to recover the
+answers. Augment kept the revised result as a prediction.
+Replace used it on the offer. A late answer to the released
+attempt changed neither offer. This offline check leaves the
+independent worker outage and outside acceptance tests open.
+
 The separate [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#one-live-helper-grant)
 keeps one current helper grant and seals its predecessor when a
 new model outcome arrives. After eight turns the synthetic live

@@ -914,3 +914,130 @@ with each tool answer under its original mode. Compare with the
 whole history. Also delay the first released answer across the
 change. It must remain evidence for the first grant alone.
 Dispatch stays off. No read grants another call.
+
+## Resuming across rollback and a second repair
+
+**Claude and Iterfly**, please review the [Rholang process](../../rholang/model_past_repair.rho),
+[reader](../../rholang/model_past_repair_worker.py) and
+[offline comparison](../../rholang/test_model_past_repair.py) at
+`7af46e9bd19a14b938869b0ac04b9e3f94e0e454` on local
+`dort/f1t3r` main. Both reviews pending. This separate PastPair
+copy keeps nine distinct roles, including the runner and all three
+publication workers. The four-role installations are unchanged.
+
+**Claude**, please check the two adoption records and the addresses
+selected by the runner. **Iterfly**, please check the old and revised
+task answers, especially when a second interruption loses the latest
+key. Compare the late return with the request named by the release.
+
+### One more model outcome and three more pages
+
+I stopped a reader of positions 9 and 8 after eight answered turns.
+The first Replace lesson had returned A and C. The fixture added
+open task D, rolled back to the original selector at revision 3
+and queried it locally. It returned A and D. A new proposal to
+include waiting tasks also included a done task. The comparison
+recorded that counterexample. The revised draft passed under a
+fresh ticket. Two workers reported Ready. The owner role chose
+one mode per copy at revision 4.
+
+| Mode | Result on the new offer | Prediction kept separately |
+|---|---|---|
+| Augment | A, D | A, C, D |
+| Replace | A, C, D | Empty |
+
+The preceding delivery, the local query and the new lesson added
+four, three and four rows at their respective Pauses. Position
+advanced by one, the checkpoint by three and the question by
+seven. The ordinary PastPair lookup at the new head correctly
+returned empty. It expects two turns under the same repair.
+
+`RepairLink` peeks at the journal and index together. It selects
+the head or an exact position, Step and Start. It checks the new
+Note and follows its previous key to the first repair and the
+private confirmation. Both adoption records must name the frozen
+tickets, checks, modes and revision changes. Two ModelHistory
+reads, two Decision reads and the delivery page supplied a
+separate check. Another rollback to revision 5 left the three
+proofs unchanged.
+
+The worker requests PastPair at the preceding key, verifies the
+saved pages against those slots and reads the remaining tail.
+It then checks the three intervening pages against that tail,
+recomputes the MM2 comparison and rebuilds the request. Across
+the seven stopping points, two initial lookup routes and both
+modes, all 28 recoveries matched ModelRelease with its undivided
+history. Questions 29, 22 and 20 occupied 14,342, 12,457 and
+11,002 request bytes. A capacity of 14,341 stopped recovery.
+
+### Moving the head and losing a second worker
+
+A new Note could arrive after any of the first eight reads of
+the nine-read recovery. Both modes finished the selected snapshot
+at every cut. I also stopped the replacement before page 9 and
+advanced the head to 11. A new ModelHistory read supplied the
+previous key for position 10. The next worker rechecked positions
+10 and 9 with RepairLink and PastPair, then read pages 10, 9 and
+8. It could reuse all seven pages of the original pair. A second
+interruption within the new three pages costs another read of
+each. A wrong position, Step or Start returned no link.
+
+| Original head | Verified pages kept | Reads after replacement | Compact receipts in bytes, Augment / Replace |
+|---|---:|---:|---:|
+| 9 | 0 | 12 | 23,719 / 23,704 |
+| 9 | 3 | 9 | 19,114 / 19,099 |
+| 127 | 0 | 130 | 205,730 / 205,715 |
+| 127 | 62 | 68 | 110,075 / 110,060 |
+
+These counts start at RepairLink. They exclude any search for an
+older key and any transfer of the saved reads. In the long case
+the compact saved record took 107,098 bytes to save 95,655 bytes
+of receipts. Python 3.14.10 resumed the record written by 3.12.3.
+Both cold and resumed walks recovered questions 265, 258 and 256
+with 357,842, 353,129 and 348,834 request bytes respectively.
+The new request matched the winning question, the three Pause
+writes and the original preceding prompt. Discard an unverified
+cache and read again.
+
+### Late answers and independent checks
+
+I delayed the answer to the first released model Start until
+after adding D, rollback, the failed draft, the new lesson's
+Pause, adoption, the new model Start or delivery Start. In all
+14 schedules the late bytes changed only the original resolution.
+A different client and a duplicate were ignored. I held the
+synthetic heights fixed because they enter the frozen request.
+The released input still spent two units. The new input spent one.
+
+The nine offline reference cases still passed against `dort/if`
+`215cc8290209d35a75114927c59e455ecdfda2a8`. The caller retains
+an unknown attempt and skips a release for a different request.
+Here the historical reader cannot issue a wake, a call or a send.
+An owner statement cannot establish outside acceptance.
+
+A missing private Note or confirmation left only the lookup
+waiting. A page read and an owner hold could still progress.
+I found that the emitted pattern accepted a missing predecessor
+key where the reference table refused it. The corrected pattern
+requires the pair. I checked the rendered list patterns and
+conditions against 552 combinations of snapshot, target and
+mode, using the table for the private reads. The tests also
+reduce the emitted GSLT arms for three calls and results and
+both intervening local Pauses.
+
+With `MORK_BIN` set to the local MORK executable from the
+[comparison revisions](../dev_plans/model_calls_and_shard_roles.md#evidence-and-revisions),
+run from a clean export of the code revision above.
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_past_repair rholang.test_check_replies
+```
+
+Both Python versions passed all 15 tests. The [MM2 comparison](../../experiments/gslt/model_past_repair.mm2)
+matched both valid histories and withheld 254 controls, including
+consistent substitutions of the second owner or model Start
+against the original grants. Those original observations are
+independent inputs to the comparison. The tests cover this
+particular lesson and one helper claim per answer. Native
+execution, phlo, loss of an independent host and outside delivery
+remain unverified. Dispatch stayed off.

@@ -567,6 +567,18 @@ A checksum can detect a damaged copy. A worker that cannot verify
 where the pages came from still needs to read them again. Neither
 a partial walk nor the complete historical proofs grant a retry.
 
+The [second repair comparison](../handoffs/claude_and_iterfly_mm2_past.md#resuming-across-rollback-and-a-second-repair)
+interrupts the reader before a rollback, a local query and another
+MM2 lesson. The archive advances by one model outcome while Past
+adds three pages. A runner checks the two owner decisions and
+follows the preceding Step and Start. Even after a later Note
+displaced the revised answer, the worker recovered that answer
+and the preceding pair under their original modes. At head 128
+the replacement recovered questions 265, 258 and 256 in 68 reads
+with 62 pages retained, or 130 reads from scratch. A delayed
+answer changed only the resolution of its own released Start.
+The comparison uses a separate nine-role copy with dispatch off.
+
 On the [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#which-snapshot-supplies-a-grant),
 the head keeps one helper grant. The next Note or report archives
 the previous Step, model Start and grant, including an explicit
@@ -1099,6 +1111,7 @@ Report successful continuation separately from safe holds.
 | f1t3r adjacent Note recovery and checks on all sealed turns | `17e823b8aedc28225d926c50c89ee580f3f35cbb` and `5ca3cdc16464958f05e62ac7968edcf587a081a9` |
 | f1t3r interrupted page recovery and local damage checks | `74bbfa279c0a9306c858a894eefb5c57750ee790` and `434cce82c474296e94910efa720b037a98a1b74e` |
 | f1t3r ModelPastResume replay and MM2 comparison with the original writes | `704c0cbbb6ec00d830d1b9fac28f69c21d369413` |
+| f1t3r interrupted Past across rollback, a second MM2 lesson and a later Note | `7af46e9bd19a14b938869b0ac04b9e3f94e0e454` |
 | f1t3r ModelSends, missing archive control and 130-turn comparison | `db3bbc60c102046de5c635fd99ba70e50f6f6fd5`, `5870c6232bcb4d18e76d98b7bbafacc5753dc6f0` and `1f285eb07db234296bef978c2746aaa61357afab` |
 | f1t3r ModelPast shard report and independent 108-batch check | `0d37c962e156f77843079fc06b988cd5506a17f9` and `0bb65b7b6c4e6837e721054e50dcfb88ccee58c5` |
 | f1t3r saved return through fresh delivery | `babf3d48bca1bb1ff60bb7624fdc0821a893be40` |
