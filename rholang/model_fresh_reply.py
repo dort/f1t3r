@@ -37,6 +37,47 @@ class FreshReply(model_following.Following):
         return result
 
 
+def check_prefix(run, uri, buffer, original, reply, exchange, first, second, outage, read, later):
+    """Verify the two earlier deliveries and reserve the fresh writers against every earlier ID."""
+    seen = outage["observations"]
+    prefix = dict(outage, observations={k: v for k, v in seen.items() if k not in later})
+    prior, earlier, pause = buffered.check_pair(
+        run, uri, buffer, original, reply, [exchange], [first, second], prefix, next_writers=[read, *later])
+    require(prior["following"] and prior["phase"][0] == "OwnerConfirmed", "missing continued Ask")
+    return prior, earlier, pause
+
+
+def check_question(prior, earlier, pause, accepted, current, step, fields, origin, context):
+    """Match the fresh Ask to the earlier prompt even when the new Note never arrives."""
+    _, rest, paused = pause
+    _, through, (client, start, _), recipe = fields
+    event = current["event"]
+    _, _, base, previous, old_offer, _, _ = earlier["details"][1][4][1]
+    number = old_offer[4][1]
+    past = [["User", "query-send"], ["Rested"], ["Did", "send.0",
+             ["OwnerConfirmed", accepted, *prior["phase"][2:]]], ["Did", "open_tasks", prior["value"]],
+            *previous[3]]
+
+    require(current["number"] == number + 2 and through - model_clients.WINDOW >= paused,
+            "unrelated fresh question")
+    check_receipt({"base": origin, "context": context},
+                  {"base": base, "context": ["Context", previous[1], ["Question", event, step], past]})
+    n = ["Number", current["number"]]
+    refs = [n, event, step, [current["repair"], recipe]]
+    commands = [(rest, "helper", ["Answer", ["Number", number + 1], ["Rests"]]),
+                (event, "agent", ["Event", n, current["repair"], "query-send"]),
+                (step, "agent", ["Step"]), (start, client, ["StartModel", *refs])]
+    return commands, refs
+
+
+def check_writers(run, uri, original, reply, prior, later, commands, outage):
+    writers = model_delayed_answer_worker.check_terms(run, uri, later, commands)
+    require(len(set(writers)) == len(writers), "repeated fresh writer")
+    all_blocks = {**original["inclusions"], **reply["inclusions"], **later}
+    timing = turn.timing(outage, all_blocks, prior["writers"] + writers)
+    return writers, timing[-len(writers):]
+
+
 def recover(run, uri, buffer, original, reply, latest, provider, destination, outage):
     """Three pinned reads, the complete log since the stop and all destination acceptances."""
     match latest, provider, destination, outage:
@@ -48,43 +89,23 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
         case _:
             raise ValueError("need two exchanges and the first two destination rows")
 
-    # Check the old pair under its own IDs. Reserve the entire suffix,
-    # including the third read, against every earlier writer.
-    prefix = dict(outage, observations={k: v for k, v in seen.items() if k not in later})
-    prior, earlier, pause = buffered.check_pair(
-        run, uri, buffer, original, reply, [exchange], [first, second], prefix, next_writers=[read, *later])
-    require(prior["following"] and prior["phase"][0] == "OwnerConfirmed", "missing continued Ask")
-    _, rest, paused = pause
+    prior, earlier, pause = check_prefix(
+        run, uri, buffer, original, reply, exchange, first, second, outage, read, later)
     _, (position, ask, model) = prior["targets"]
-    _, _, base, previous, old_offer, _, _ = earlier["details"][1][4][1]
-    number = old_offer[4][1]
-    past = [["User", "query-send"], ["Rested"], ["Did", "send.0",
-             ["OwnerConfirmed", accepted, *prior["phase"][2:]]], ["Did", "open_tasks", prior["value"]],
-            *previous[3]]
-
     receipt = status.observation(result, run, uri, read, target, "DeliveryStatus")
     current = status.check_status(receipt, run, uri, read, target, None, None, records=[record])
     match receipt["details"][1]:
-        case [_, _, _, link, [step, ["ModelNote", [_, through, [client, start, _], recipe],
+        case [_, _, _, link, [step, ["ModelNote", [_, _, [client, start, _], _] as fields,
               origin, context, offer, _, _], _, [body, [_, spent, _, _, _]]], ["Started", send]]:
-            require(link == [ask, model] and current["position"] == position + 1 and spent == 1
-                    and current["number"] == number + 2 and through - model_clients.WINDOW >= paused,
+            require(link == [ask, model] and current["position"] == position + 1 and spent == 1,
                     "unrelated fresh question")
         case _:
             raise ValueError("need the fresh delivery Start")
     event, note = current["event"], current["note"]
-    check_receipt({"base": origin, "context": context},
-                  {"base": base, "context": ["Context", previous[1], ["Question", event, step], past]})
-    refs = [offer[4], event, step, [current["repair"], recipe]]
-    commands = [(rest, "helper", ["Answer", ["Number", number + 1], ["Rests"]]),
-                (event, "agent", ["Event", offer[4], current["repair"], "query-send"]),
-                (step, "agent", ["Step"]), (start, client, ["StartModel", *refs]),
-                (note, client, ["AnswerModel", *refs, start, ["Wants", "open_tasks"], body]),
-                (send, "helper", ["Start", offer])]
-    writers = model_delayed_answer_worker.check_terms(run, uri, later, commands)
-    require(len(set(writers)) == len(writers), "repeated fresh writer")
-    all_blocks = {**original["inclusions"], **reply["inclusions"], **later}
-    timing = turn.timing(outage, all_blocks, prior["writers"] + writers)
+    commands, refs = check_question(prior, earlier, pause, accepted, current, step, fields, origin, context)
+    commands.extend([(note, client, ["AnswerModel", *refs, start, ["Wants", "open_tasks"], body]),
+                     (send, "helper", ["Start", offer])])
+    writers, timing = check_writers(run, uri, original, reply, prior, later, commands, outage)
     require(seen[start][2] <= called <= seen[note][1], "exchange outside the fresh claim")
     received = "Unknown"
     if more:
@@ -95,7 +116,7 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
             case _:
                 raise ValueError("need one fresh acceptance after the send verdict")
     return dict(prior=prior, pause=pause, event=event, target=target, writers=writers, client=client,
-                value=current["value"], timing=timing[-len(writers):],
+                value=current["value"], timing=timing,
                 provider=buffered.window(called, stop, back), destination=received)
 
 

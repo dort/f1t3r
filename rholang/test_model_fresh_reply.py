@@ -14,7 +14,7 @@ from .test_model_routes import A
 from .test_query_start import fresh
 
 
-class FreshTests(FollowingScenario, unittest.TestCase):
+class FreshScenario(FollowingScenario):
     controller = reader.FreshReply(A, 2000)
     rest = ["Answer", ["Number", 11], ["Rests"]]
 
@@ -24,31 +24,40 @@ class FreshTests(FollowingScenario, unittest.TestCase):
         self.assertEqual(asked[-1][-1], ["Ask", "new-send", "new-hold", decision, "left", 1108])
         return asked, payload, log
 
-    def run_fresh(self, config=(A, A, False), *, peer=True, lost=False, pause="rest", decision="decision"):
+    def issue_fresh(self, payload, state, actor, cmd, writer, height, *, verdict=False):
+        after, won, evidence = self.routed(state, actor, cmd, writer, height, verdict=verdict)
+        blocks = payload["latest"]["inclusions"]
+        begin = 140 + 10 * len(blocks)
+        payload["outage"]["observations"][writer] = [evidence["views"]["observer"]["block"], begin, begin + 5]
+        blocks[writer] = evidence
+        return after, won
+
+    def fresh_question(self, config, peer=True, pause="rest", decision="decision"):
         asked, payload, log = self.continued(config, peer, decision)
-        targets = model_buffered_reply.recover(**payload)["targets"]
+        self.assertEqual(model_buffered_reply.recover(**payload)["targets"],
+                         [payload[k]["target"] for k in ("original", "reply")])
         if peer:
             payload["outage"]["restored"] = 200
-        blocks = {}
-        clocks = payload["outage"]["observations"]
-
-        def issue(state, actor, cmd, writer, height, *, verdict=False):
-            after, won, evidence = self.routed(state, actor, cmd, writer, height, verdict=verdict)
-            begin = 140 + 10 * len(blocks)
-            clocks[writer] = [evidence["views"]["observer"]["block"], begin, begin + 5]
-            blocks[writer] = evidence
-            return after, won
-
+        payload["latest"] = dict(inclusions={})
         event = ["Event", ["Number", 12], asked[1][1], "query-send"]
         self.refused(asked, "agent", event, 1111)
-        rested, _ = issue(asked, "helper", self.rest, pause, 1112)
+        rested, _ = self.issue_fresh(payload, asked, "helper", self.rest, pause, 1112)
         self.assertEqual(rested[-1][-1][-1], ["Pause", pause, 1112])
-        heard, _ = issue(rested, "agent", event, "fresh", 1113)
-        waiting, _ = issue(heard, "agent", ["Step"], "question", 1114)
+        heard, _ = self.issue_fresh(payload, rested, "agent", event, "fresh", 1113)
+        waiting, _ = self.issue_fresh(payload, heard, "agent", ["Step"], "question", 1114)
         self.assertEqual(waiting[2][1], ["Question", "fresh", "question"])
+        self.assertEqual(waiting[1], asked[1])
+        self.assertEqual(waiting[5], asked[5])
+        return waiting, payload, log
+
+
+class FreshTests(FreshScenario, unittest.TestCase):
+    def run_fresh(self, config=(A, A, False), *, peer=True, lost=False, pause="rest", decision="decision"):
+        waiting, payload, log = self.fresh_question(config, peer, pause, decision)
+        targets = [payload[k]["target"] for k in ("original", "reply")]
         client = config[1]
         live = model_flat.live_start(self.client_read(waiting, client, "before-fresh", 1120))
-        claimed, won = issue(waiting, client, next(live), "claim", 1121, verdict=True)
+        claimed, won = self.issue_fresh(payload, waiting, client, next(live), "claim", 1121, verdict=True)
         current = self.client_read(claimed, client, "confirm-fresh", 1122)
         request = live.send(("claim", won, current))
         with self.assertRaises(StopIteration):
@@ -57,11 +66,11 @@ class FreshTests(FollowingScenario, unittest.TestCase):
                                              response_body=model_transcript_worker.response("claim"))
         answer = model_flat.answer(receipt=current["receipt"], run=self.run_id, read=current["read"],
                                    client=client, status=code, data=body)
-        offered, _ = issue(claimed, client, answer, "answer", 1123)
+        offered, _ = self.issue_fresh(payload, claimed, client, answer, "answer", 1123)
         offer = model_flat.pack(offered[2][1])
         self.assertEqual(offer, ["send.0", "fixture", "fresh", "question", ["Number", 12],
-                                 asked[1][1], "answer", ["Ids", ["A", "C"]]])
-        sent, verdict = issue(offered, "helper", ["Start", offer], "sent", 1124, verdict=not lost)
+                                 waiting[1][1], "answer", ["Ids", ["A", "C"]]])
+        sent, verdict = self.issue_fresh(payload, offered, "helper", ["Start", offer], "sent", 1124, verdict=not lost)
         if verdict is not None:
             self.assertEqual((verdict["kind"], verdict["details"]), ("Started", ["sent"]))
             helpers.append(log, ["Accepted", self.run_id, offer, "sent"])
@@ -70,11 +79,11 @@ class FreshTests(FollowingScenario, unittest.TestCase):
                          [("helper", w) for w in ("pause", "new-send", pause, "sent")])
         self.assertEqual((self.primary if peer else self.alternate).accepted, [])
         self.assertEqual(sent[4][3], ["fresh", 1, 2, ["question", "claim"], []])
-        self.assertEqual(sent[5][3], asked[5][3])
-        self.assertEqual(sent[5][2], asked[5][2])
+        self.assertEqual(sent[5][3], waiting[5][3])
+        self.assertEqual(sent[5][2], waiting[5][2])
         self.observe_pair(sent, payload, targets, 1125)
         latest = self.read_status(sent, 1127, [4, "question", "claim"])
-        payload["latest"] = dict(inclusions=blocks, **{k: latest[k] for k in ("read", "target", "result")})
+        payload["latest"].update({k: latest[k] for k in ("read", "target", "result")})
         records, rows = helpers.read(self.log), helpers.read(log)
         self.assertEqual([r["status"] for r in records], [402, 200, 200, 200])
         self.assertEqual([r["request_deploy_id"] for r in records[2:]], ["next", "question"])

@@ -1,0 +1,15 @@
+; A verified live claim pins the Buffer and Pause writers. Its predecessor
+; is still the most recent outcome. The provider evidence for that earlier
+; request is required. An exchange for the fresh one cannot release it.
+(exec 11 (, (During $v Continued $buffer $old $first $sent $follow)
+            (During $v Provider $old $first)
+            (During $v Received $buffer $old $sent)
+            (During $v helper Pause $follow $pause)
+            (During $v agent Hear $event query-send)
+            (During $v agent Step $event $step)
+            (During $v $client StartModel $step $start)
+            (Pinned $v $buffer $pause $step $start)
+            (Head $v $old $first $event $step)
+            (Spend $v $event $step $start 1 2)
+            (Live $v $client $event $step $start Unreported))
+         (, (Action $v HoldDuring $buffer $pause $event $step $start)))

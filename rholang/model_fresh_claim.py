@@ -1,0 +1,111 @@
+"""Recover the first fresh debit while its outcome is still unknown. No dispatch."""
+import json
+from pathlib import Path
+import sys
+
+from . import (check_replies, last_batch, model_buffered_reply as buffered,
+               model_claim, model_clients, model_delivery_status as status,
+               model_fresh_reply as fresh, model_transcript_worker, query_start_worker)
+from .probe import require
+
+
+class FreshClaim(fresh.FreshReply):
+    def install(self, run, keys, *, preferred):
+        source = super().install(run, keys, preferred=preferred)
+        layer = Path(__file__).with_suffix(".rho").read_text().replace("RUN_ID", run)
+        reader = last_batch.reader_route(
+            run, "ModelClaim", '["ModelClaim", step, start, buffer, pause]',
+            "@facts, @store, @job, @journal <<- cell & @index <<- archive",
+            "readFresh!(facts, store, job, journal, index, step, start, buffer, pause, height, *result)")
+        route = f'            ["{run}", ["ModelClaim", target]] =>'
+        for old, new in (
+            ("readClaim, linkClaim,", "readClaim, readFresh, linkClaim,"),
+            ("  contract entry(", layer + "\n  contract entry("),
+            (route, reader + route),
+        ):
+            require(source.count(old) == 1, f"unexpected fresh claim route near {old}")
+            source = source.replace(old, new)
+        check_replies.check(source)
+        return source
+
+    def transition(self, state, actor, signal, deploy, *, run, height, preferred):
+        match signal:
+            case ["ModelClaim", step, start, buffer, pause]:
+                if actor != "runner":
+                    return "Ignored", state, ["Quiet"], []
+                view = snapshot(state, run, step, start, buffer, pause, height)
+                return "ModelClaim", state, ["Quiet"], [deploy, view]
+        return super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
+
+
+def snapshot(state, run, step, start, buffer, pause, height):
+    """Filter the ordinary claim by its predecessor in the linked GSLT history."""
+    *original, trail = state
+    match trail, state[2], state[4]:
+        case ([[_, source, "query-send"], [_, _, _, _, _, ["Ask", previous, _]],
+               ["Ask", send, hold, owner, _, _, ["Pause", rest, _]]],
+              ["ModelJob", ["Question", event, ask], _, _, [_, winner, _], _],
+              [_, [old, _], _, debit]):
+            if ((source, rest, previous, ask, winner) != (buffer, pause, old, step, start)
+                    or debit != [event, 1, 2, [step, start], []]):
+                return []
+        case _:
+            return []
+    view = model_claim.snapshot(original, step, height)
+    if not view:
+        return []
+    _, number, context = view[-1][-1]
+    match context[3]:
+        case ["Add", ["User", "query-send"], ["Add", ["Rested"],
+              ["Add", ["Did", "send.0", ["OwnerConfirmed", ["Accepted", session,
+               ["send.0", "fixture", source, question, n, _, _, _], sent], held, decision]], _]]]:
+            if (session, source, question, sent, held, decision) == (run, buffer, old, send, hold, owner) \
+                    and number == ["Next", ["Next", n]]:
+                return view
+    return []
+
+
+def recover(run, uri, buffer, original, reply, latest, provider, destination, outage):
+    """An independent fake-provider row can establish acceptance. Its absence proves nothing."""
+    match latest, provider, destination, outage:
+        case ({"read": read, "target": [str(step), str(start)] as key,
+               "result": result, "inclusions": dict() as later},
+              [exchange, *extra], [first, [taken, accepted] as second],
+              {"stopped": stop, "restored": back, "observations": dict() as seen}):
+            require(step and start and step != start, "missing fresh Step or Start")
+        case _:
+            raise ValueError("need the live key, earlier exchange and both destination rows")
+    prior, earlier, pause = fresh.check_prefix(
+        run, uri, buffer, original, reply, exchange, first, second, outage, read, later)
+    receipt = status.observation(result, run, uri, read, step, "ModelClaim", start, buffer, pause[1])
+    match receipt:
+        case {"details": [_, ["Unreported", _, count, previous, _,
+                              [fields, origin, ["AwaitAnswer", _, context]]]]}:
+            current = model_claim.recover(receipt, run, read, step)
+            require(current["key"] == key and current["spent"] == 1
+                    and [count, *previous] == prior["targets"][1], "unrelated fresh claim")
+        case _:
+            raise ValueError("missing live claim")
+    commands, _ = fresh.check_question(prior, earlier, pause, accepted, current, step, fields, origin, context)
+    writers, timing = fresh.check_writers(run, uri, original, reply, prior, later, commands, outage)
+    observed = "Unknown"
+    if extra:
+        match extra:
+            case [[at, row]] if type(at) is int and taken < at and seen[start][2] <= at:
+                expected = dict(run=run, request_id=step, attempt=current["number"] + 1,
+                                payload=bytes.fromhex(current["request_body"]))
+                require(query_start_worker.matches_exchange([row], expected, model_transcript_worker.response(start)),
+                        "unrelated fresh exchange")
+                observed = buffered.window(at, stop, back)
+            case _:
+                raise ValueError("need at most one fresh exchange after Start")
+    return dict(prior=prior, pause=pause, event=current["event"], key=key, writers=writers,
+                client=current["client"], timing=timing, status=current["status"], spent=current["spent"],
+                provider=observed)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--render"]:
+        print(FreshClaim("clientA", 1019).install("0" * 32, model_clients.KEYS, preferred="clientA"), end="")
+    else:
+        print(json.dumps(recover(**json.load(sys.stdin))))

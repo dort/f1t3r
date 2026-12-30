@@ -1,0 +1,29 @@
+  // Peek only at the joint snapshot. The last archive key belongs to
+  // the buffered answer. No slot exists yet for this first fresh debit.
+  contract readFresh(@facts, @store, @job, @journal, @index, @step, @start, @buffer, @pause, @height, out) = {
+    match [journal.nth(1), job, index, facts.nth(3), facts.nth(4)] {
+      [[[_, source, "query-send"], [_, _, _, _, _, ["Ask", previous, _]],
+        ["Ask", send, held, owner, _, _, ["Pause", rested, _]]],
+       ["ModelJob", ["Question", event, ask], _, _, [_, winner, _], _],
+       [count, [old, prior], _, debit],
+       ["Past", [["User", "query-send"], ["Rested"], ["Did", "send.0", ["OwnerConfirmed",
+         ["Accepted", "RUN_ID", ["send.0", "fixture", input, question, ["Number", n], _, _, _],
+          sent], hold, decision]] ...tail]], ["Model", ["Number", current]]] => {
+        if (buffer == source and input == buffer and previous == old and old == question and
+            pause == rested and send == sent and held == hold and owner == decision and
+            current == (n + 2) and ask == step and winner == start and
+            debit == [event, 1, 2, [step, start], []]) {
+          new pending in {
+            queryAttempt!(facts, store, job, journal.nth(0), *pending) |
+            for (@record <- pending) {
+              match record {
+                [_, _, _] => out!(["Unreported", height, count, [old, prior], debit, record])
+                _ => out!([])
+              }
+            }
+          }
+        } else { out!([]) }
+      }
+      _ => out!([])
+    }
+  } |
