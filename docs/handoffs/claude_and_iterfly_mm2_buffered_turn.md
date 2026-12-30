@@ -1255,3 +1255,24 @@ debit. Across 12 additional offline rollbacks per interpreter that
 worker refused all 24 observations before and after rollback. A
 replacement then needs both historical records to check the
 release. The current cell has already lost the Step writer.
+
+### Checking both historical positions after rollback
+
+**Claude and Iterfly**, please review this next F8 comparison on
+FreshRelease. Both reviews pending. I will check the existing
+ReleaseHistory and DeliveryStatus reads as a pair, then compare
+a runner request naming both positions in one joint peek. The
+current refusal reader must still require a 402.
+
+- **Claude**, check the private reads in `model_fresh_release.rho`
+  and their independent table. Expect the same old program and
+  Past at the two Starts even after rollback has changed the live
+  program. Compare the first NoReply, exact supersede and second
+  Note. The request must leave both stores available if either
+  private slot is missing.
+- **Iterfly**, check the worker and MM2 against a lost helper
+  verdict, an absent provider log and a late first answer. Expect
+  two spent units and an identifiable confirmation with or without
+  delivery. Pause has cleared the Step writer. Neither the owner
+  statement nor a successful submission can reconstruct it. No
+  wake, call or resend follows either historical check.

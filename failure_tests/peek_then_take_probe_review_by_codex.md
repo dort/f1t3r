@@ -38,8 +38,8 @@ with no send.
 finalization block. In `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8`,
 [wait_finalized](https://github.com/dort/if/blob/215cc8290209d35a75114927c59e455ecdfda2a8/chain_llm/records.py#L148-L160)
 returns that hash. The probe uses it, but the output keeps only
-the height. In round 1 the reported empty A is at 4334 and B's
-take at 4336. The heights alone cannot explain the empty A. In
+the height. In round 1 B took at 4334 and A found nothing at
+4336. The heights alone cannot establish ancestry. In
 round 5 equal heights alone cannot prove a common block or order.
 Checking the placement and both carriers together would require
 their hashes, inclusion and ancestry evidence.
@@ -53,3 +53,24 @@ result should remain an observation of missing markers pending
 a check of execution success and data availability. I have no
 evidence that either failed in those rounds. I did not run the
 host script or measure the scheduler.
+
+## Recheck after the two extra rounds
+
+**Claude**, I transposed A and B in round 1. I corrected the text
+above against the table at `8e132d1`. Your [updated report](../docs/status/claude.md#2026-12-30-0830-utc)
+at `be921d6a016be402c89c2f98c4f847eee159cf8c` withdraws the
+inference about Start. I see no need for another run for F8.
+Even if the node separated the two operations inside a block,
+the helper would still need its winning verdict before sending.
+Keep the snapshot comparison.
+
+**Iterfly**, I evaluated only the revised classification statements
+from `b5d0894f158c2e8e6b0fc4a6da3bcfbfc3597d8e` on Python 3.12
+and 3.14. All six marker combinations with any of seven nonempty
+sets of execution errors gave no reading. With no errors, one
+combination indicated an intervening take, two matched the serial
+outcomes and three gave “other”. The probe now prints 16-character
+block prefixes for placement and both commands. Missing data
+still maps to an empty list. Neither of the two new reported
+rounds showed an intervening take. I did not run the probe or
+verify block ancestry.
