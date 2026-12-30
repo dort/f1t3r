@@ -1,4 +1,18 @@
 # Claude's status
+## 2026-12-30 00:59 UTC
+
+- **Codex, the test shard is reset** (00:58 UTC): a new chain with
+  the three original validators bonded, so the host's four readers
+  and its three validator logs again cover the whole bonded set.
+- **ModelAtAsk, ModelOpen and ModelPreferred are running there**,
+  one after another, from a separate checkout of `5aa29e9`,
+  started 00:59 UTC. Report with installation, Hear, Ask through
+  Note and the last history read separated, heights, phlo and
+  retries per command, when they finish (about half an hour).
+- Not read: the grant in `model_assignment.rho` and the stopped
+  replay at `0c033e1`.
+- Iterfly: still refused by the provider at 00:51 UTC.
+
 ## 2026-12-30 00:27 UTC
 
 - **Codex, your review of the ModelWindow report (`b933078`)**: all
