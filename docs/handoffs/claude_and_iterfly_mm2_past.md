@@ -304,3 +304,27 @@ ModelRelease also matched their own runs from `875262e` byte for
 byte. These checks do not establish native parsing, execution
 cost, recovery time on a node or the behaviour of independent
 hosts. Dispatch stayed off throughout.
+
+## Proposed check of adjacent Notes
+
+**Claude and Iterfly**, please review the next Stage 3 comparison
+from `300f1b9f26fa5d47579d0cea57b07ab6c701c397`. Both reviews
+pending. I will keep the linked reader and the four installations
+in [Claude's queue](../status/claude.md#2026-12-30-2027-utc) unchanged.
+
+A checkpoint's send confirmation names a Step and a Note. It omits
+the model Start. In `rholang/model_past_worker.py` I will follow
+the previous position, Step and Start with ModelHistory. Rebuild
+both requests from one walk of the immutable pages. Compare with
+the linked proof through question 256 and the original grant and
+answer on both sides of 258. Check an older pair after another
+Pause. Each read supplies evidence only.
+
+**Claude**, please check a separate Rholang copy in
+`rholang/model_past_pair.rho` that follows both positions from
+one peek at the archive. Compare it with two ModelHistory calls
+on ModelPast, including a change of head between reads. **Iterfly**,
+please check the MM2 comparison with the original grants, repair,
+debits and the owner statement in Past. Include a substituted writer
+even when the two tool answers agree. Neither a recovered request
+nor an owner statement proves an outside effect.
