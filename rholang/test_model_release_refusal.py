@@ -8,7 +8,7 @@ from pathlib import Path
 import unittest
 
 from experiments.gslt.check_row_evidence import compare_actions
-from . import (check_replies, helpers, model_clients, model_flat, model_fresh_release_worker as worker,
+from . import (check_replies, helpers, model_body, model_clients, model_flat, model_fresh_release_worker as worker,
                model_outage, model_release_refusal)
 from .test_model_claim import claim_orders
 from .test_model_fresh_release import RETURN, TARGET, WAKE, SecondCall, release_facts
@@ -16,6 +16,11 @@ from .test_model_refusal import ERROR
 from .test_model_return import broken_relay_evidence
 from .test_model_routes import A, B
 from .test_query_start import fresh
+
+
+def exchanges(snapshot):
+    """Compare the monitor ticks and exact handler rows across runs, excluding wall time."""
+    return [(at, {k: v for k, v in row.items() if k != "time"}) for at, row in snapshot["provider"]]
 
 
 class RefusalTests(SecondCall, unittest.TestCase):
@@ -108,10 +113,6 @@ class RefusalTests(SecondCall, unittest.TestCase):
         known, data = self.finish(late=False)
         held, lost = self.finish(lost=True, late=False)
 
-        # The handler also records the wall time of each independent run.
-        def exchanges(snapshot):
-            return [(at, {k: v for k, v in row.items() if k != "time"}) for at, row in snapshot["provider"]]
-
         self.assertEqual(exchanges(data), exchanges(lost))
         self.assertEqual((known[0][1], held[0][1]), (["Turn", ["Rest"]], ["NoTurn"]))
         self.assertEqual((known[4][3][-1][0], held[4][3][-1]), (1, []))
@@ -125,6 +126,135 @@ class RefusalTests(SecondCall, unittest.TestCase):
             self.assertEqual(blind["successor"]["provider"], "Unknown")
             self.assertIsNone(blind["successor"].get("provider_status"))
             self.assertEqual(blind["successor"]["response"], response)
+
+    def successor_arrives_first(self, config, compact, refusal, *, stall_before_send=False):
+        """Delay the original POST until the successor has returned, on either side of send."""
+        waiting, data, destination = self.fresh_question(config)
+        data["outage"]["restored"] = 226
+        client = config[1]
+        live = model_flat.live_start(self.client_read(waiting, client, "before-fresh", 1120))
+        claimed, won = self.issue_fresh(data, waiting, client, next(live), "claim", 1121, verdict=True)
+        confirmed = self.read_flat(claimed, client, "confirmed", 1122)
+        request = live.send(("claim", won, dict(confirmed, client=client, records=[])))
+        live.close()
+        wire = None if stall_before_send else helpers.send_request(**request)
+        missing = model_flat.report(**confirmed, client=client, request=request, status=None, data=None)
+        held, _ = self.issue_fresh(data, claimed, client, missing, "missing", 1128)
+        decision = ["SupersedeModel", *missing[1:4], claimed[1][1], "claim", "missing", "owner"]
+        closed, _ = self.issue_fresh(data, held, "owner", decision, "release", 1130)
+        asked, _ = self.issue_fresh(data, closed, "agent", WAKE, "awake", 1136)
+        self.assertEqual(self.handler.served, 3)
+
+        other = B if client == A else A
+        holder = client if config[2] else other
+        last, _, command = self.take_last_unit(data, asked, holder, compact, lost=False, refusal=refusal)
+        writer = "second-report" if refusal else "second-note"
+        settled, _ = self.issue_fresh(data, last, holder, command, writer, 1147)
+        self.assertEqual(self.handler.served, 4)
+        self.assertEqual(data["provider"][-1][1]["request_deploy_id"], "awake")
+        # The successor has settled by tick 225. Restore the helper route
+        # before letting the original bytes reach the handler at tick 227.
+        self.primary.stopped = self.peer = False
+        self.handler.status = 200
+        response = model_body.response_bytes(model_body.reports("claim")[int(compact)])
+        if wire is None:
+            # Negative control only. A stalled client uses its stale
+            # confirmation after the owner has already closed the claim.
+            wire = helpers.send_request(**request)
+        self.addCleanup(wire.close)
+        code, body = helpers.finish_exchange(self.handler, self.log, wire, response)
+        data["provider"].append([227, helpers.read(self.log)[-1]])
+        late = model_flat.answer(**confirmed, client=client, status=code, data=body)
+        self.refused(settled, other, late, 1148)
+        expected = deepcopy(settled)
+        self.assertEqual(expected[4][2]["claim"][2], [])
+        expected[4][2]["claim"][2] = [RETURN, 1148, late[-1]]
+        state, _ = self.issue_fresh(data, settled, client, late, RETURN, 1148)
+        self.assertEqual(state, expected)
+        self.refused(state, "agent", WAKE, 1150)
+        self.refused(state, holder, ["StartModel", *command[1:5]], 1150)
+        if refusal:
+            self.assertEqual(state[0][3], claimed[0][3])
+            self.read_refusal(state, data, 1151)
+        else:
+            offer = model_flat.pack(state[2][1])
+            self.assertEqual(offer[3:], ["awake", ["Number", 13], state[1][1], writer, ["Ids", ["A", "C"]]])
+            self.assertEqual(state[0][3][1], ["Add", ["Did", "open_tasks", offer[-1]], claimed[0][3][1]])
+            state, won = self.issue_fresh(data, state, "helper", ["Start", offer], "sent", 1151, verdict=True)
+            self.assertEqual(won["kind"], "Started")
+            helpers.append(destination, ["Accepted", self.run_id, offer, "sent"])
+            data["destination"].append([246, helpers.read(destination)[-1]])
+            self.observe_release(state, data, 1152)
+        self.assertEqual(helpers.read(destination), [row for _, row in data["destination"]])
+        self.assertEqual(self.handler.served, 5)
+        rows = helpers.read(self.log)[3:]
+        self.assertEqual(rows, [row for _, row in data["provider"][1:]])
+        self.assertEqual([row["attempt"] for row in rows], ["14", "13"])
+        return state, data
+
+    def test_original_post_can_arrive_after_the_successor_settles(self):
+        for config, compact, refusal in product(claim_orders(), (False, True), (False, True)):
+            with self.subTest(config=config, compact=compact, refusal=refusal):
+                state, data = self.successor_arrives_first(config, compact, refusal)
+                proof = fresh(data, worker.__name__)
+                self.assertEqual((proof["spent"], proof["proposal"], proof["answer"]), (2, [], RETURN))
+                successor = proof["successor"]
+                self.assertEqual((proof["provider"], successor["provider"]), ("After", "During"))
+                for result, (_, row) in zip((successor, proof), data["provider"][1:], strict=True):
+                    self.assertEqual(bytes.fromhex(result["response"]), base64.b64decode(row["response_body"]))
+                if refusal:
+                    self.assertEqual((proof["phase"], successor["remaining"]), ("Refused", 0))
+                else:
+                    self.assertEqual((proof["phase"], successor["destination"]), ("Noted", "After"))
+
+                # Only the transport fixture knows if the original POST
+                # was already in flight. Handler arrival cannot date send.
+                other, stale = self.successor_arrives_first(config, compact, refusal, stall_before_send=True)
+                self.assertEqual(other, state)
+                self.assertEqual(dict(stale, provider=exchanges(stale)), dict(data, provider=exchanges(data)))
+                self.assertEqual(worker.recover(**stale), proof)
+
+    def test_reordered_arrivals_still_require_valid_times_and_bytes(self):
+        ordinary, _ = self.finish()
+        state, data = self.successor_arrives_first((A, A, False), False, True)
+        self.assertEqual(state, ordinary)
+        prefix, second, first = data["provider"]
+        proof = worker.recover(**data)
+        self.assertEqual(worker.recover(**dict(data, provider=[prefix, second])), dict(proof, provider="Unknown"))
+        for rows in ([first, second], [second, [216, first[1]]], [[214, second[1]], first],
+                     [[221, second[1]], first], [second, [231, first[1]]], [second, first, [228, first[1]]],
+                     [second, [227, dict(first[1], body=second[1]["body"])]]):
+            with self.assertRaises(ValueError):
+                worker.recover(**dict(data, provider=[prefix, *rows]))
+
+    @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN to compare both in-flight requests")
+    def test_mm2_joins_each_arrival_by_grant_and_bytes(self):
+        cases, atoms, stores = [], {}, {}
+        for config, compact, refusal in product(claim_orders(), (False, True), (False, True)):
+            state, data = self.successor_arrives_first(config, compact, refusal)
+            proof = worker.recover(**data)
+            extra = list(self.store_facts(state, stores)) if refusal else []
+            facts = release_facts(config, data, proof, atoms) + extra
+            self.assertEqual([f[1] for f in facts if f[0] == "Returned"], ["awake", "question"])
+            outcome = (("Exhausted", "release", RETURN, "awake", "last", "second-report") if refusal else
+                       ("Delivered", "release", RETURN, "second-note", "sent"))
+            cases.append((facts, outcome))
+            cases.extend(broken_relay_evidence(facts))
+
+            # The old FirstLog projection dropped the request bytes. Keep
+            # every field and both responses, changing only JSON spacing.
+            for _, row in data["provider"][1:]:
+                saved = row["body"]
+                raw = base64.b64decode(saved)
+                spaced = json.dumps(json.loads(raw)).encode()
+                self.assertNotEqual(raw, spaced)
+                row["body"] = base64.b64encode(spaced).decode()
+                with self.assertRaisesRegex(ValueError, "unrelated"):
+                    worker.recover(**data)
+                cases.append((release_facts(config, data, proof, atoms) + extra, None))
+                row["body"] = saved
+        counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_fresh_release.mm2", cases)
+        self.assertEqual(counts, dict(Delivered=12, Exhausted=12, withheld=12 * (100 + 112 + 4)))
 
     def test_ordinary_readers_still_require_a_preceding_refusal(self):
         state, data = self.finish()
@@ -272,4 +402,4 @@ class RefusalTests(SecondCall, unittest.TestCase):
             for _, changed in self.mixed_stores(state):
                 cases.append(([*evidence, *self.store_facts(changed, stores)], None))
         counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_fresh_release.mm2", cases)
-        self.assertEqual(counts, dict(Exhausted=24, withheld=24 * (106 + 3)))
+        self.assertEqual(counts, dict(Exhausted=24, withheld=24 * (112 + 3)))

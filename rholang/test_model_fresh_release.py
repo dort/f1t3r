@@ -10,8 +10,9 @@ import unittest
 from unittest.mock import patch
 
 from experiments.gslt.check_row_evidence import compare_actions
-from . import (check_replies, helpers, model_body, model_claim, model_clients, model_delivery, model_delivery_status,
-               model_flat, model_fresh_release, model_fresh_release_worker as worker, model_fresh_relay)
+from . import (check_replies, helpers, model_body, model_claim, model_clients, model_counted,
+               model_delivery, model_delivery_status, model_encoding_worker, model_flat, model_fresh_release,
+               model_fresh_release_worker as worker, model_fresh_relay)
 from .test_model_claim import claim_orders
 from .test_model_fresh_claim import InterruptedClaim
 from .test_model_fresh_relay import RelayScenario, RETURN
@@ -40,15 +41,14 @@ def release_facts(config, data, proof, atoms, *, statement=None, lookup=None):
     if view[0] == "Via":
         _, path, view = view
     _, query, count, _, entry, decision, late, phase = view
-    old, (_, (fields, _, (_, n, context)), report, _), _, (status, debit) = entry
+    old, (_, (fields, _, wait), report, _), _, (status, debit) = entry
+    _, n, context = wait
     client, start, _ = fields[2]
     event, spent, limit, grant, _ = debit
     owner, _, (_, number, source, step, repair, original, target, role) = decision
     _, following, (_, _, (holder, claim, _), _), (input_id, used, cap, key, _) = phase[:4]
-    first, second = (row for _, row in data["provider"][1:])
-    raw = base64.b64decode(second["body"])
-    left = json.loads(base64.b64decode(first["body"]))["metadata"]
-    right = json.loads(raw)["metadata"]
+    frozen = model_counted.convert(model_flat.restore(wait), expand=True)
+    intended = model_encoding_worker.reconstruct(data["run"], frozen, fields[:3], fields[3])
     successor = proof["successor"]
     facts = [
         ("Report", client, context[2][1], old, start, context[1][1], str(n[1]), report, *status),
@@ -56,20 +56,27 @@ def release_facts(config, data, proof, atoms, *, statement=None, lookup=None):
         ("Owner", owner, role, str(number[1]), source, step, repair, original, target),
         ("Late", *(data["latest"].get("target") or query)[1:], config[1], late[0], atom(model_body.response_bytes(late[2]))),
         ("Published", config[1], data["latest"]["inclusions"][RETURN]["deploy"]),
-        ("FirstLog", first["request_deploy_id"], left["start"], left["assignment"][2][0],
-         str(first["status"]), atom(base64.b64decode(first["response_body"]))),
+        ("Assigned", old, client, start, atom(intended["payload"])),
         ("Resume", *WAKE[1:], following),
         ("Assigned", following, holder, claim, atom(bytes.fromhex(successor["request_body"]))),
         ("LastDebit", input_id, str(used), str(cap), *key),
     ]
-    logged = (second["request_deploy_id"], right["start"], right["assignment"][2][0],
-              str(second["status"]), atom(raw))
+    # Require two arrivals before projecting to a set of MM2 facts.
+    # At Ask only the successor's request is available for comparison.
+    _, earlier_row, later_row = data["provider"]
+    for _, row in (earlier_row, later_row):
+        raw = base64.b64decode(row["body"])
+        meta = json.loads(raw)["metadata"]
+        logged = (row["request_deploy_id"], meta["start"], meta["assignment"][2][0], str(row["status"]), atom(raw))
+        if phase[0] == "Ask" and row["request_deploy_id"] == following:
+            facts.append(("SecondLog", *logged))
+        else:
+            facts.append(("Returned", *logged, atom(base64.b64decode(row["response_body"]))))
     if phase[0] == "Ask":
-        return [*facts, ("SecondLog", *logged)]
+        return facts
     if phase[0] == "Refused":
         writer, at, (protocol, code, body), (count, left, right) = phase[4:]
-        return [*facts, ("Returned", *logged, atom(base64.b64decode(second["response_body"]))),
-                ("Refusal", following, claim, holder, writer, str(at), protocol, code, atom(bytes.fromhex(body))),
+        return [*facts, ("Refusal", following, claim, holder, writer, str(at), protocol, code, atom(bytes.fromhex(body))),
                 ("Interval", str(count), *left[0], left[1], str(left[2]), *right[0], right[1], str(right[2]))]
 
     def offered(row):
@@ -77,7 +84,6 @@ def release_facts(config, data, proof, atoms, *, statement=None, lookup=None):
 
     offer, _, _, body, (helper, send, _), steps = phase[4:]
     facts.extend([
-        ("Returned", *logged, atom(base64.b64decode(second["response_body"]))),
         ("Note", old, start, following, claim, holder, offer[6], atom(model_body.response_bytes(body))),
         ("Offer", *offered(offer)),
         ("Start", helper, successor["answer"], send),
@@ -469,7 +475,7 @@ class ReleaseTests(ReleaseScenario, unittest.TestCase):
                                   successor["client"], successor["key"][1])))
             cases.extend(broken_relay_evidence(facts))
         counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_fresh_release.mm2", cases)
-        self.assertEqual(counts, dict(Repeated=48, withheld=48 * 63))
+        self.assertEqual(counts, dict(Repeated=48, withheld=48 * 69))
 
 
 class SecondCall(ReleaseScenario):

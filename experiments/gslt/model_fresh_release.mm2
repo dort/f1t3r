@@ -1,12 +1,13 @@
-; Join the report, exact owner target and late bytes to the first
-; independent exchange. Only the other grant can explain the second row.
+; The two POSTs can arrive in either order. Match a Returned row to
+; the frozen request and the late bytes at the original grant.
 ; Repeated is a statement about observations, never a command to retry.
 (exec 11 (, (Report $v $client $event $old $start $repair $n $report NoReply)
             (FirstDebit $v $event 1 2 $old $start)
             (Owner $v $decision owner $n $event $old $repair $start $report)
             (Late $v $old $start $client $writer $body)
             (Published $v $client $writer)
-            (FirstLog $v $old $start $client 200 $body))
+            (Assigned $v $old $client $start $request)
+            (Returned $v $old $start $client 200 $request $body))
          (, (Closed $v $event $old $start $report $decision $writer $repair)))
 (exec 12 (, (Closed $v $event $old $start $report $decision $writer $repair)
             (Resume $v $event $old $start $report $decision $next)

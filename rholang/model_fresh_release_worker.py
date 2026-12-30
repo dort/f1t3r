@@ -471,6 +471,9 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
     commands.extend(action for _, action in actions)
     writers, timing = model_fresh_reply.check_writers(run, uri, original, reply, prior, later, commands, outage)
 
+    # The original POST can still be in transit when the owner releases
+    # the hold. Require increasing monitor times and check each exchange
+    # against its own grant. Arrival time cannot establish dispatch time.
     rows = {ask: []}
     if current:
         rows[current["key"][0]] = []
@@ -478,11 +481,11 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
     for observation in extra:
         match observation:
             case [at, {"request_deploy_id": str(step)}] if type(at) is int and at > previous and step in rows:
+                require(not rows[step], "duplicate provider row for one Step")
                 rows[step].append(observation)
                 previous = at
             case _:
                 raise ValueError("unrelated or out of order provider row")
-    require(extra == [row for group in rows.values() for row in group], "reversed exchanges")
     first_402 = lost_refusal(rows[ask], writer)
     observed, reports = model_fresh_claim.check_exchange(
         run, old, rows[ask], taken, seen, stop, back, answer=writer, refused=first_402)

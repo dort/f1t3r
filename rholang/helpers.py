@@ -85,19 +85,30 @@ def exchange(handler, log, run, attempt, request_id, payload, response_body):
     return json.loads(body)
 
 
-def exchange_bytes(handler, log, run, attempt, request_id, payload, response_body):
-    """Keep the status and exact bytes even for a refusal from the in-memory handler."""
+def send_request(run, attempt, request_id, payload):
+    """Write one POST to its own in-memory wire. The handler has not read it yet."""
+    conn = http.client.HTTPConnection("local.invalid")
+    conn.sock = Exchange()
+    # The versioned worker has already serialized the exact request.
+    conn.request("POST", "/chat/completions", payload if isinstance(payload, bytes) else json.dumps(payload),
+                 {"Content-Type": "application/json", "X-Session": run,
+                  "X-Attempt": str(attempt), "X-Request-Deploy-Id": request_id})
+    return conn
+
+
+def finish_exchange(handler, log, conn, response_body):
+    """Deliver the buffered POST and read the fake handler's exact response."""
     handler.responses = [response_body if isinstance(response_body, bytes) else json.dumps(response_body).encode()]
     with log.open("a", encoding="utf-8") as handler.log_file:
-        conn = http.client.HTTPConnection("local.invalid")
-        conn.sock = Exchange()
-        # The versioned worker has already serialized the exact request.
-        conn.request("POST", "/chat/completions", payload if isinstance(payload, bytes) else json.dumps(payload),
-                     {"Content-Type": "application/json", "X-Session": run,
-                      "X-Attempt": str(attempt), "X-Request-Deploy-Id": request_id})
         handler(conn.sock, ("127.0.0.1", 0), None)
         response = conn.getresponse()
         return response.status, response.read()
+
+
+def exchange_bytes(handler, log, run, attempt, request_id, payload, response_body):
+    """Keep the status and exact bytes even for a refusal from the in-memory handler."""
+    conn = send_request(run, attempt, request_id, payload)
+    return finish_exchange(handler, log, conn, response_body)
 
 
 def send(log, action_id, receipt):
