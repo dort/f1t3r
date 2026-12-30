@@ -616,6 +616,15 @@ grant. The three outcomes are a final refusal, another unresolved
 report and a Note followed by a delivery hold and owner confirmation.
 The wake leaves the second unit available until Start wins.
 
+In [three serial shard runs](../handoffs/claude_shard_runs_of_model_restart_review_by_codex.md#what-the-three-restart-runs-cost)
+the read at batch 42 cost 829,487 phlo after a refusal,
+888,490 after NoReply and 1,389,126 after Note. The Note run's
+later read cost 1,583,099 after owner confirmation and a local
+Step. [Two offline replays](../handoffs/claude_shard_runs_of_model_restart_review_by_codex.md#which-step-followed-confirmation)
+matched all the reported sizes with different Step writers.
+Check that writer against the deploy that produced the Ask.
+Dispatch stayed off throughout.
+
 In the [unreported handover](../handoffs/claude_and_iterfly_mm2_model_unreported.md#one-read-after-the-second-start)
 the runner used the live claim and allowance from one joint
 peek to identify the immutable first refusal. A fresh process
@@ -1123,6 +1132,7 @@ Report successful continuation separately from safe holds.
 | f1t3r live claim after Pause and the two interruption points | `49942fe9bcae323b13e7c4c10971d2c2b980cfeb` |
 | f1t3r discovery of a first unreported grant by Buffer and Pause | `48e6cd21dc233905d879590ce9a1e7fa63e1b890` |
 | f1t3r ReleaseRefusal race scripts through three second outcomes | `7602d64a1a15cf37a42e39eb2c98e9e766d9dc5d` |
+| f1t3r restart report and independent GSLT and MM2 checks | `e35bb4f19664161333690f1107b779c00bdca4d5` and `bc6572e760b98222d058af3e1f48f637cd6e0bf9` |
 | f1t3r ModelPast checkpoints and flat worker comparison | `7ff0c9bebf2d53900a22d22af90bbda20a72587c` and `f73d81434af4b3a7309eadd010083260ecf0a664` |
 | f1t3r emitted GSLT rules with checkpoints and cold Note recovery boundary | `ccb221579b851d6c0dbf463bb475c4ca9161f5ce` |
 | f1t3r adjacent Note recovery and checks on all sealed turns | `17e823b8aedc28225d926c50c89ee580f3f35cbb` and `5ca3cdc16464958f05e62ac7968edcf587a081a9` |

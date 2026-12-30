@@ -516,7 +516,13 @@ The [flat worker](../handoffs/claude_and_iterfly_mm2_past.md#the-replacement-at-
 completed turn 130 with the original wire format. The linked
 historical reader stops on question 258 after turn 126. The
 [ReleaseRefusal scripts](../handoffs/claude_and_iterfly_mm2_past.md#releaserefusal-on-the-race-host)
-exercise the restart reads separately with dispatch off.
+[passed on the test shard](../handoffs/claude_shard_runs_of_model_restart_review_by_codex.md#what-the-three-restart-runs-cost)
+with dispatch off. After the second grant a refusal ended the
+turn, another NoReply held it and a Note offered A and C.
+In the [offline replay](../handoffs/claude_shard_runs_of_model_restart_review_by_codex.md#which-step-followed-confirmation)
+the Ask rule matched the facts after Note. The delivery job
+blocked Step until the owner's confirmation. Actual receipt at
+the destination remained unknown.
 
 The [flat historical reader](../handoffs/claude_and_iterfly_mm2_past.md#two-notes-after-question-256)
 recovered questions 258 and 256 from the same 125 pages, even
