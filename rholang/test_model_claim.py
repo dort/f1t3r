@@ -368,6 +368,51 @@ class ClaimRace(DebitScenario, unittest.TestCase):
                 with self.assertRaises(ValueError):
                     model_claim.recover(**altered)
 
+    def test_finalized_lookup_binds_the_requested_step_before_interpreting_absence(self):
+        live, _, answer = self.exchange(self.resume(A), B, "other", 1032, 200)
+        done = self.lose_receipt(live, B, answer, NOTE, 1036)
+        for state, step, at in ((live, STEP, 1034), (live, "second", 1035),
+                                (done, "second", 1037), (done, STEP, 1038)):
+            signal = ["ModelClaim", step]
+            term = model_counted.command_term(RUN, URI, signal)
+            read = f"read-{step}-{at}"
+            same, result = Queue(self, model_flat.pack).submit(state, "runner", signal, read, term, at, None)
+            self.assertEqual(same, state)
+            payload = dict(result=result, run=RUN, uri=URI, read=read, step=step)
+            if state is done and step == STEP:
+                for view in result["views"].values():
+                    self.assertEqual(view["receipts"][0]["details"], [read, []])
+                with self.assertRaisesRegex(ValueError, "no claim established"):
+                    model_claim.recover_finalized(**payload)
+            else:
+                expected = model_claim.recover(**self.observe(state, at, step))
+                self.assertEqual(fresh(payload, model_claim.__name__), expected)
+
+            other = STEP if step == "second" else "second"
+            with self.assertRaisesRegex(ValueError, "signed term"):
+                model_claim.recover_finalized(**dict(payload, step=other))
+            with self.assertRaisesRegex(ValueError, "missing claim Step"):
+                model_claim.recover_finalized(**dict(payload, step=[]))
+            with self.assertRaisesRegex(ValueError, "unrelated claim"):
+                model_claim.recover_finalized(**dict(payload, read="wrong"))
+
+            receipt, = result["views"]["observer"]["receipts"]
+            for view in result["views"].values():
+                view["receipts"] = []
+            with self.assertRaisesRegex(ValueError, f"{read} at finalized block .*private Notes"):
+                model_claim.recover_finalized(**payload)
+            for change, message in ((dict(receipts=[receipt]), "exactly one|disagrees"),
+                                    (dict(state=PENDING), PENDING), (dict(block="other"), "disagrees"),
+                                    (dict(signer=model_clients.KEYS[A]), "signed term")):
+                partial = deepcopy(result)
+                partial["views"]["validator1"].update(change)
+                with self.assertRaisesRegex(ValueError, message):
+                    model_claim.recover_finalized(**dict(payload, result=partial))
+            del result["views"]["observer"]["receipts"]
+            with self.assertRaisesRegex(ValueError, "missing receipt observations"):
+                model_claim.recover_finalized(**payload)
+        self.assertEqual(self.handler.served, 2)
+
     def test_rendered_read_has_a_single_joint_peek_and_no_write(self):
         source = self.controller.install(RUN, model_clients.KEYS, preferred=A)
         route = source.split('["ModelClaim", target]] =>')[1].split('["ModelHistory", target]] =>')[0]
@@ -383,6 +428,11 @@ class ClaimRace(DebitScenario, unittest.TestCase):
             self.assertIn(old, body)
             with self.assertRaises(ValueError):
                 check_replies.check(source.replace(body, body.replace(old, "Nil")))
+        call = "lookupNote!(index, [position, old, start], *found)"
+        outside = "lookupNote!([position + 1, [], {}, []], [position + 1, old, start], *found)"
+        self.assertEqual(source.count(call), 1)
+        with self.assertRaises(ValueError):
+            check_replies.check(source.replace(call, outside))
 
     @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN to compare linked claims")
     def test_mm2_requires_the_actual_report_writer_for_a_hold(self):

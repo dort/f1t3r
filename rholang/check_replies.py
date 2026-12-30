@@ -58,6 +58,24 @@ POSITION_WRITES = {
 TOKEN = re.compile(r'"(?:\\.|[^"\\\n])*"|//[^\n]*|@\[\*notes, pair\]|<<-|<-|=>|!=|\w+|\S')
 CLOSE = {"(": ")", "[": "]", "{": "}"}
 
+# A peek has no negative reply on an absent channel. Pin the small
+# selection process as a unit, including which arm may issue the peek.
+# Counting replies on each arm would also accept the two arms reversed.
+POSITION_LOOKUP = TOKEN.findall("""
+    { new selected in {
+        match target {
+            [] => selected!(index.nth(0), index.nth(1))
+            [Int, String, String] => selected!(target.nth(0), [target.nth(1), target.nth(2)])
+            _ => selected!(0, [])
+        } |
+        for (@position, @key <- selected) {
+            if (position > 0 and not (position > index.nth(0))) {
+                peekNote!([position], key, index.nth(2), *out)
+            } else { out!([]) }
+        }
+    } }
+""")
+
 
 def width(contract):
     return 6 if contract in SIX else 3 if contract == "invokeTask" else 1
@@ -128,6 +146,12 @@ class Processes:
                 if param == "@store":
                     require(value == "store" or (self.name == "taskStep" and (channel, value) in STORE_WRITES),
                             f"unexpected store for {channel}")
+                elif param == "@index" and "reserveModel" in self.signatures:
+                    # A delayed answer checks the prefix ending just before
+                    # its NoReply. No caller can enlarge the snapshot.
+                    prefix = (self.name, channel) == ("resolveStep", "readDebit")
+                    expected = "[index.nth(0)-1,previous,index.nth(2),debit]" if prefix else "index"
+                    require(value == expected, f"unexpected Note index for {channel}")
                 elif param == "@rows":
                     require(value == ("tail" if channel == self.name else "rows"), f"unexpected rows for {channel}")
                 elif param == "@tests":
@@ -189,6 +213,13 @@ class Processes:
         if NOTE in self.tokens:
             require("notes" in self.tokens[:self.tokens.index("in")] and NOTE_IO.keys() <= bodies.keys(),
                     "missing private Note channels")
+        if "reserveModel" in bodies:
+            require(self.signatures.get("lookupNote") == ["@index", "@target", "out"]
+                    and self.signatures.get("peekNote") == ["@pair", "@key", "@deliveries", "out"],
+                    "unexpected positional Note parameters")
+            start = bodies["lookupNote"]
+            require(self.tokens[start:start + len(POSITION_LOOKUP)] == POSITION_LOOKUP,
+                    "lookupNote: expected a bounded positional peek")
         for channel, count in STORES.items():
             if channel in self.tokens:
                 self.pos = self.tokens.index(channel, self.tokens.index("in"), first) + 1
@@ -282,6 +313,11 @@ class Processes:
                             for a in args), "unsupported receive pattern")
                 op, name = self.take(), self.take()
                 require(name in names or name in STORES or name == NOTE, f"unknown input {name}")
+                if "reserveModel" in self.signatures:
+                    if name == "archive" or "@index" in args:
+                        require(name == "archive" and args == ["@index"], "unexpected Note index binding")
+                    if self.name == "writeNote" and (name == "slot" or "@pair" in args):
+                        require(name == "slot" and args == ["@pair"], "unexpected Note slot binding")
                 if name == "cell" and op == "<-" and len(args) == STORES["cell"]:
                     require(args[1] == "@store", "unexpected store binding")
                 if len(args) == 6:
@@ -312,6 +348,10 @@ class Processes:
         else:
             target, count = token, len(args)
         require(target in names or token in STORES or token == NOTE, f"unknown output {target}")
+        if self.name == "writeNote" and target == "slot":
+            # Also check indirect producers. Redirecting summarize's
+            # one-value reply here would preserve both local arities.
+            require(token == "slot" and args == ["[index.nth(0)+1]"], "nonconsecutive Note slot")
         self.check_values(token, args)
         return {((names.get(target, target), "!", count, waits),)}
 

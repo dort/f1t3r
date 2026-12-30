@@ -222,3 +222,27 @@ class Bounded(RefusalScenario, unittest.TestCase):
                 self.assertEqual(source.count(good), 1)
                 with self.assertRaises(ValueError):
                     check_replies.check(source.replace(good, bad))
+
+    def test_a_peek_requires_a_position_allocated_by_the_same_index(self):
+        source = self.controller.install(self.run_id, model_clients.KEYS, preferred=A)
+        bound = "position > 0 and not (position > index.nth(0))"
+        peek = "peekNote!([position], key, index.nth(2), *out)"
+        producers = ("slot!([index.nth(0) + 1]) |\n"
+                     "        summarize!(index.nth(3), key, record, body, *counted)")
+        for good, bad in (
+            ("slot!([index.nth(0) + 1])", "slot!([index.nth(0) + 2])"),
+            (producers, producers.replace("slot!", "counted!").replace("*counted", "*slot")),
+            ("@pair <- slot; @budget <- counted", "@budget <- slot; @pair <- counted"),
+            ("[Int, String, String] => selected!", "[_, String, String] => selected!"),
+            ("@position, @key <- selected", "@key, @position <- selected"),
+            (bound, "position > 0"),
+            (bound, "not (position > index.nth(0))"),
+            (bound, "position > 0 and position > index.nth(0)"),
+            (f"{peek}\n        }} else {{ out!([])", f"out!([])\n        }} else {{ {peek}"),
+            ("peekNote(@pair, @key,", "peekNote(@key, @pair,"),
+            ("lookupNote!(index, target,", "lookupNote!([index.nth(0) + 1, [], {}, []], target,"),
+        ):
+            with self.subTest(change=bad):
+                self.assertEqual(source.count(good), 1)
+                with self.assertRaises(ValueError):
+                    check_replies.check(source.replace(good, bad))

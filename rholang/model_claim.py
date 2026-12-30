@@ -84,6 +84,23 @@ def link(index, slots, position, key, debit, base, wait, current):
     return []
 
 
+def recover_finalized(result, run, uri, read, step):
+    """At the read deadline, check the signed lookup as well as its reply.
+
+    Either Step can return identical Linked data. Only the term identifies
+    which Step the runner requested. No receipt is different from [read, []].
+    """
+    require(isinstance(step, str) and step, "missing claim Step")
+    require(isinstance(read, str) and read and isinstance(result, dict)
+            and result.get("deploy") == read and isinstance(result.get("views"), dict),
+            "missing or unrelated claim observation")
+    term = model_counted.command_term(run, uri, ["ModelClaim", step])
+    receipt = activation_race.agreed(
+        result, model_clients.KEYS["runner"], term, run,
+        missing_hint="Check the cell, archive, required private Notes and completeness of receipt reads.")
+    return recover(receipt, run, read, step)
+
+
 def recover(receipt, run, read, step):
     """Given a verified ModelClaim for the Step, recover evidence without either client's journal."""
     match receipt:
@@ -161,4 +178,6 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--render"]:
         print(Claims("clientA", 1019).install("0" * 32, model_clients.KEYS, preferred="clientA"), end="")
     else:
-        print(json.dumps(recover(**json.load(sys.stdin))))
+        payload = json.load(sys.stdin)
+        reader = recover_finalized if "result" in payload else recover
+        print(json.dumps(reader(**payload)))
