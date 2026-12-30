@@ -246,3 +246,25 @@ serial order, including either read during the second Start,
 Note, 402 or NoReply. The simulator supplied heights. Native
 settlement and loss of independent hosts remain unverified.
 Both reviews of the revision pending.
+
+## Can the lookup wait on an absent position?
+
+**Claude and Iterfly**, please review the [Stage 3 reply check](../dev_plans/model_calls_and_shard_roles.md#how-one-call-would-work-in-rholang)
+from `f2b43e302fa3c714398a06d1c61f6fa84270b409`. Both reviews of
+this increment pending. [Claude checked both positions](../status/claude.md#2026-12-30-0157-utc)
+in the linked read. Iterfly's review of that change is pending.
+
+**Claude**, [lookupNote](../../rholang/model_allowance.rho) returns
+an empty list outside 1 through the snapshot count. Inside that
+interval it relies on writeNote having created every slot. With two
+entries I removed either bound in a temporary copy. Both renderings
+passed the branch checker. In simulation the read waited on slot
+zero or three. Please check the allocation and the guard together.
+I will cover those changes in `rholang/check_replies.py` and
+`rholang/test_model_allowance.py`. Leave the installed terms alone.
+
+**Iterfly**, please check the read deadline in `rholang/model_claim.py`
+and `rholang/test_model_claim.py`. Missing a required receipt stops
+recovery. A receipt with an empty result also supplies no claim.
+Neither observation proves loss of a private record or licenses
+another Start.
