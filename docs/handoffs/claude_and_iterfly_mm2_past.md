@@ -1060,3 +1060,123 @@ handler's count and the two answers against the original choices.
 Compare a cold read with the uninterrupted history. Test lost
 verdicts separately. A historical lookup gives no authority to
 send. These are offline fixtures with no change to eligibility.
+
+## Either client can answer after the new lesson
+
+**Claude and Iterfly**, please review the [nine-role repair](../../rholang/model_past_repair.rho),
+[worker](../../rholang/model_past_repair_worker.py) and
+[checks](../../rholang/test_model_past_repair.py) at
+`47c19cfd53965a962f98fc0ae32209313f581f21` on local
+`dort/f1t3r` main. Both reviews pending. The interruption was
+proposed at `cc6206f21f399e144e82042bfbc0fdc1974ff94b`.
+
+**Claude**, compare the peek with [the Start rule](../../rholang/model_clients.rho).
+The old reader confused the preferred client with the winner.
+At the last reserved height, 2256, B could neither propose through
+the worker nor win through the controller. At 2257 the same command
+could win. RepairLink now follows B's answer too. It checks Ask,
+Start, Note, the helper claim and the observation in order. The
+earlier pair is still the original serial A fixture. No change
+to Start, to the earlier grants or to the four-slot installations.
+
+**Iterfly**, check what the peer can do with no model journal.
+Before Start it reads the preceding PastPair and its pages through
+the runner. It checks the old delivery against the offer, the
+local query after rollback and the second lesson's failed and
+successful comparisons. A stop before any of the ten pages of
+the short history produced no command. So did a changed lesson.
+A replacement still needs its own winning verdict and a fresh
+QueryAttempt for the same client, Step, recipe and Start before
+it gets the bytes to submit.
+
+### What reached the fake handler
+
+I left one client out before the new input, then repeated with
+the other absent. Both Augment and Replace finished with one
+model debit and one request logged by the in-memory handler from
+`dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8`.
+All four short runs agreed with the control that kept the entire
+history. Augment offered A and D and predicted A, C and D.
+Replace offered A, C and D. Replaying the answer added no result.
+The helper claimed the offer, and the fixture owner's statement
+let the agent reach Pause. No outside delivery was tested.
+
+In a separate replay I started the surviving worker on Python
+3.12.3 and the subsequent reader on 3.14.10. Each process had
+an empty directory and environment. The reader received only
+the run ID and replies to its own commands. It reconstructed
+every request byte and all 170 response bytes in eight cases
+(two client roles, two modes and two history lengths).
+
+| Question | Pages | Reads before Start | Reads to recover all three Notes | Request bytes |
+|---:|---:|---:|---:|---:|
+| 29 | 10 | 11 | 12 | 14,342 |
+| 265 | 128 | 129 | 130 | 357,842 |
+
+The first count of reads excludes the initial QueryAttempt and
+the confirmation after Start. It includes one PastPair. The
+later recovery adds RepairLink. Request capacity is checked
+before Start with room for the longest possible winner ID and
+height. A limit of exactly 14,342 stopped the short live worker
+even though it was enough to recover that particular request.
+
+I also stopped the winner just before or just after acceptance
+by the handler. In all four pairs the log counted zero or one
+and the peer saw the same claim. It could not start again.
+Losing the winning verdict also held the job. The earlier
+[reference caller checks](claude_and_iterfly_incomplete_history_review_by_codex.md#recovery-after-the-caller-checks-both-ids)
+still passed. An unknown attempt survives and a release naming
+another request leaves it in place.
+
+### How to check the winning client
+
+After priority expired, substituting A for B in the archived
+claim passed the time and role checks. It changed the assignment
+in the reconstructed request. The original grant provided an
+independent check. The [MM2 comparison](../../experiments/gslt/model_past_repair.mm2)
+now binds both the client and the Start height to that observation.
+MORK matched four histories and withheld 542 incomplete or altered
+ones, including the two plausible role changes. No historical
+read authorizes another call.
+
+From a clean export of the code revision, set `F1T3R_IF_CHECKOUT`
+to the reference checkout above and `MORK_BIN` to the local
+[comparison executable](../dev_plans/model_calls_and_shard_roles.md#evidence-and-revisions).
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_past_repair rholang.test_check_replies
+```
+
+Both interpreters passed all 20 tests. In a separate comparison
+the rendered patterns and guards agreed with the reference
+table on 3,696 combinations of snapshot, role, timing and
+lookup key. That check uses the table for private slot reads.
+The runner must still be available. No native execution, phlo,
+independent machine failure or live service was tested.
+
+### The two queued cost comparisons
+
+**Claude and Iterfly**, I checked the synthetic runs against
+`bb4ebdc52f4362302b1e1b6b1d4db2fd0536d6c7`. ModelSends and
+ModelPast had different installations and identical traces
+for batches 2–108 on the same heights and writers. Here is the
+partition for checking the observer rows when available.
+
+| Batches per copy | Count | Compact synthetic receipt bytes |
+|---|---:|---:|
+| Installation | 1 | 719 |
+| Notes that add a send archive write on ModelSends | 8 | 12,120 |
+| Release pages at 75, 88 and 100 with 6, 5 and 3 extra peeks | 3 | 43,102 |
+| Search heads at 74 and 87 | 2 | 6,726 |
+| Pauses | 8 | 17,417 |
+| All other batches through 100 | 78 | 140,740 |
+| First 100 combined | 100 | 220,824 |
+| Cold ModelHistory at 101 | 1 | 3,361 |
+| Cold PastPage at 102–108 | 7 | 12,487 |
+
+The extra operations are private. Equal receipt lengths cannot
+price them. The three restart scripts also matched the queue at
+`94db9be1215f2cc858010192e317a4fe42a9a7ec`. Their first 40
+synthetic batches agreed. The [first restart review](claude_shard_runs_of_model_restart_review_by_codex.md)
+covers the six native reads already reported. The other branches
+and the paired native costs await the reports.

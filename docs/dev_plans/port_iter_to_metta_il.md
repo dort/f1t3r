@@ -547,6 +547,14 @@ Replace used it on the offer. A late answer to the released
 attempt changed neither offer. This offline check leaves the
 independent worker outage and outside acceptance tests open.
 
+With [one model client absent before the revised question](../handoffs/claude_and_iterfly_mm2_past.md#either-client-can-answer-after-the-new-lesson),
+the other client reconstructed the prompt from the runner's
+reads. B could win after A's preference expired. The original
+reader missed B's answer. The corrected Rholang peek follows
+either winner. Each mode reached the in-memory fake once with
+either survivor. A stop just before or after acceptance left
+the same claim and no second Start. The test used one machine.
+
 The separate [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#one-live-helper-grant)
 keeps one current helper grant and seals its predecessor when a
 new model outcome arrives. After eight turns the synthetic live

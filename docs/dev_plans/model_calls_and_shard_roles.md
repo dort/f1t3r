@@ -579,6 +579,15 @@ with 62 pages retained, or 130 reads from scratch. A delayed
 answer changed only the resolution of its own released Start.
 The comparison uses a separate nine-role copy with dispatch off.
 
+In the [surviving client check](../handoffs/claude_and_iterfly_mm2_past.md#what-reached-the-fake-handler)
+the same nine roles allowed B to win the next question after
+A's priority ended. B needed 11 runner reads before Start at
+question 29 and 129 at question 265. A replacement reconstructed
+the exact exchange from 12 or 130 reads. Only the independent
+handler log established acceptance. When both clients were
+eligible the original grant was needed to detect a plausible
+role change in the archive. These checks used a local fake.
+
 On the [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#which-snapshot-supplies-a-grant),
 the head keeps one helper grant. The next Note or report archives
 the previous Step, model Start and grant, including an explicit
@@ -1112,6 +1121,7 @@ Report successful continuation separately from safe holds.
 | f1t3r interrupted page recovery and local damage checks | `74bbfa279c0a9306c858a894eefb5c57750ee790` and `434cce82c474296e94910efa720b037a98a1b74e` |
 | f1t3r ModelPastResume replay and MM2 comparison with the original writes | `704c0cbbb6ec00d830d1b9fac28f69c21d369413` |
 | f1t3r interrupted Past across rollback, a second MM2 lesson and a later Note | `7af46e9bd19a14b938869b0ac04b9e3f94e0e454` |
+| f1t3r either model client answers after the second MM2 lesson | `47c19cfd53965a962f98fc0ae32209313f581f21` |
 | f1t3r ModelSends, missing archive control and 130-turn comparison | `db3bbc60c102046de5c635fd99ba70e50f6f6fd5`, `5870c6232bcb4d18e76d98b7bbafacc5753dc6f0` and `1f285eb07db234296bef978c2746aaa61357afab` |
 | f1t3r ModelPast shard report and independent 108-batch check | `0d37c962e156f77843079fc06b988cd5506a17f9` and `0bb65b7b6c4e6837e721054e50dcfb88ccee58c5` |
 | f1t3r saved return through fresh delivery | `babf3d48bca1bb1ff60bb7624fdc0821a893be40` |
