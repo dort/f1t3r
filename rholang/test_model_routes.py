@@ -50,7 +50,7 @@ class Queue:
         kind, after, effect, details = self.test.issue(state, client, signal, writer, height)
         receipt = dict(kind=kind, run=self.test.run_id, effect=effect, details=details)
         if kind not in ("QueryAttempt", "ModelTranscript", "ModelHistory", "ModelCapture", "ReleaseHistory",
-                        "ModelClaim", "DeliveryStatus"):
+                        "ModelClaim", "DeliveryStatus", "BufferedTurn"):
             receipt["state"] = after[:3]
         if fault == "lost":
             return after, None

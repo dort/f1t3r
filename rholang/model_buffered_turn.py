@@ -1,0 +1,181 @@
+"""Attribute a buffered turn through one local Note. No dispatch or repeat."""
+import json
+from pathlib import Path
+import sys
+
+from . import check_replies, last_batch, model_clients, model_delivery_status as status
+from .probe import require
+from .protocol import check_receipt
+
+PATH = ("Buffered", "Recorded", "Ask", "Pause", "Hear", "Ask", "Note")
+
+
+class BufferedTurn(status.DeliveryStatus):
+    @staticmethod
+    def initial():
+        return [*status.DeliveryStatus.initial(), []]
+
+    def install(self, run, keys, *, preferred):
+        source = super().install(run, keys, preferred=preferred)
+        layer = Path(__file__).with_suffix(".rho").read_text()
+        reader = last_batch.reader_route(
+            run, "BufferedTurn", '["BufferedTurn", target]',
+            "@facts, @store, @job, @journal <<- cell & @index <<- archive",
+            "readBuffered!(facts, store, job, index, target, height, journal.nth(1), *result)")
+        # Pair the map with the trail in the existing cell. Delivery Start
+        # compares and restores this field opaquely. All decision lookups,
+        # recalls and updates still operate on the original map alone.
+        head, entry = source.split("  contract entry(")
+        route = f'            ["{run}", ["DeliveryStatus", target]] =>'
+        for old, new in (
+            ("findConfirmation,", "findConfirmation, trackBuffer, readBuffered,"),
+            ("[], {}) |", "[], [{}, []]) |"),
+        ):
+            require(head.count(old) == 1, f"unexpected delivery header near {old}")
+            head = head.replace(old, new)
+        for old, new, count in (
+            (route, reader + route, 1),
+            ("decisions, index, target, height, *result", "decisions.nth(0), index, target, height, *result", 1),
+            ("decisions, index, height, *result", "decisions.nth(0), index, height, *result", 1),
+            ("decisions, height, *result", "decisions.nth(0), height, *result", 1),
+            ("decisions, waiting, details", "decisions.nth(0), waiting, details", 1),
+            ("decisions.contains(", "decisions.nth(0).contains(", 2),
+            ("decisions.get(", "decisions.nth(0).get(", 3),
+            ("updated!(decisions.set(", "updated!(decisions.nth(0).set(", 1),
+            ("updated!(decisions)", "updated!(decisions.nth(0))", 1),
+            ("new result in {\n                  match [actor, signal]",
+             "new result, progress in {\n                  match [actor, signal]", 1),
+            ("""for (@records <- updated) {
+                      cell!(after, chosen, waiting, records)""",
+             """trackBuffer!(decisions.nth(1), kind, *actual.toString(), height, details, *progress) |
+                    for (@records <- updated; @trail <- progress) {
+                      cell!(after, chosen, waiting, [records, trail])""", 1),
+        ):
+            require(entry.count(old) == count, f"unexpected delivery route near {old}")
+            entry = entry.replace(old, new)
+        source = head + layer + "\n  contract entry(" + entry
+        check_replies.check(source)
+        return source
+
+    def transition(self, state, actor, signal, deploy, *, run, height, preferred):
+        """The linked reference keeps the extra observation outside the original state."""
+        *original, trail = state
+        match signal:
+            case ["BufferedTurn", target]:
+                if actor != "runner":
+                    return "Ignored", state, ["Quiet"], []
+                view = status.snapshot(original, run, target, height)
+                if view is None:
+                    return None
+                record = []
+                if view and trail:
+                    saved, rows, _ = trail
+                    phase = view[-1]
+                    if ((len(rows) == 1 and phase[:1] == ["Held"] and phase[2] == saved[0])
+                            or (len(rows) >= 2 and phase[:1] == ["OwnerConfirmed"]
+                                and phase[2:] == [saved[0], rows[1][1]])):
+                        record = [view, trail]
+                return "BufferedTurn", state, ["Quiet"], [deploy, record]
+        result = super().transition(original, actor, signal, deploy, run=run, height=height, preferred=preferred)
+        if result is None:
+            return None
+        kind, after, effect, details = result
+        row = [kind, deploy, height]
+        if kind == "Buffered":
+            trail = [details, [row], []] if details[2] in ("query.1", "query.2") else []
+        elif trail and original[:3] != after[:3]:
+            saved, rows, _ = trail
+            if len(rows) < len(PATH):
+                trail = ([saved, [*rows, row], details if kind == "Note" else []]
+                         if kind == PATH[len(rows)] else [])
+        return kind, [*after, trail], effect, details
+
+
+def recover(result, run, uri, read, target, buffer, inclusions, *, destination=None, outage=None):
+    """Bind each successful transition to its finalized submission, even without its receipt."""
+    receipt = status.observation(result, run, uri, read, target, "BufferedTurn")
+    match receipt:
+        case {"details": [ref, [[observed, _, _, _, [_, ["ModelNote", _, _, _, offer, shadow, _],
+                              ["helper", _, started], _], phase] as view,
+                              [[hold, writer, event] as saved, rows, outcome]]]}:
+            require(receipt == dict(run=run, kind="BufferedTurn", effect=["Quiet"], details=receipt["details"])
+                    and ref == read and writer == buffer and event in ("query.1", "query.2"),
+                    "wrong buffered question")
+        case _:
+            raise ValueError("no buffered turn established")
+    require(isinstance(rows, list) and 1 <= len(rows) <= len(PATH), "invalid turn length")
+    require(type(observed) is int and type(started) is int, "invalid observation height")
+    previous = started
+    ids = []
+    for expected, row in zip(PATH, rows):
+        match row:
+            case [kind, str(identity), int(at)] if type(at) is int:
+                require(kind == expected and identity and previous <= at <= observed, "invalid turn sequence")
+                previous = at
+                ids.append(identity)
+            case _:
+                raise ValueError("invalid turn writer")
+    expected_phase = "Held" if len(ids) == 1 else "OwnerConfirmed"
+    require(ids[0] == writer and isinstance(phase, list) and phase[:1] == [expected_phase]
+            and phase[2:] == [hold, *ids[1:2]], "wrong confirmation or input")
+    match offer:
+        case [_, _, _, _, ["Number", int(n)], repair, _, value] if type(n) is int:
+            pass
+        case _:
+            raise ValueError("invalid question number")
+    # Confirm already belongs to the original delivery check. The first
+    # Step continues that turn. Only the next Step asks about the saved input.
+    commands = [("agent", ["Buffer", hold, event]), ("agent", ["Step"]),
+                ("helper", ["Answer", ["Number", n + 1], ["Rests"]]),
+                ("agent", ["Resume", saved]), ("agent", ["Step"]),
+                ("helper", ["Answer", ["Number", n + 2], ["Wants", "open_tasks"]])]
+    extra = [(identity, role, signal) for identity, (role, signal) in zip(ids[:1] + ids[2:], commands)]
+    require(isinstance(inclusions, dict), "need the original submissions")
+    delivery = dict(receipt, kind="DeliveryStatus", details=[read, view])
+    proof = status.check_status(delivery, run, uri, read, target, destination, inclusions, additional=extra)
+    # No change to the active tool or its rows is possible on this path.
+    expected = [repair, value, shadow] if len(rows) == len(PATH) else []
+    check_receipt({"result": outcome}, {"result": expected})
+    evidence = dict(delivery=proof, saved=saved, steps=rows, result=outcome)
+    if outage is not None:
+        evidence["timing"] = timing(outage, inclusions, ids)
+    return evidence
+
+
+def timing(outage, inclusions, ids):
+    """Compare trusted host observations on one clock. Heights are not timestamps."""
+    match outage:
+        case {"stopped": stop, "restored": back, "observations": dict() as seen}:
+            require(type(stop) is type(back) is int and 0 <= stop < back and set(seen) == set(ids),
+                    "incomplete helper interval")
+        case _:
+            raise ValueError("missing helper interval")
+    windows = []
+    earliest = 0
+    for writer in ids:
+        match seen[writer]:
+            case [block, begin, end]:
+                require(block == inclusions[writer]["views"]["observer"]["block"]
+                        and type(begin) is type(end) is int and 0 <= begin <= end and earliest <= end,
+                        "unrelated or inconsistent observation")
+                # The transitions are causally ordered even if the host
+                # receives verdicts out of order. Their intervals may overlap.
+                earliest = max(earliest, begin)
+                if stop < begin and end < back:
+                    windows.append("During")
+                elif begin >= back:
+                    windows.append("After")
+                elif end <= stop:
+                    windows.append("Before")
+                else:
+                    windows.append("Uncertain")
+            case _:
+                raise ValueError("missing observation times")
+    return windows
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--render"]:
+        print(BufferedTurn("clientA", 1019).install("0" * 32, model_clients.KEYS, preferred="clientA"), end="")
+    else:
+        print(json.dumps(recover(**json.load(sys.stdin))))

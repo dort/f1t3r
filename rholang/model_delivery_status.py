@@ -84,10 +84,19 @@ def snapshot(state, run, target, height):
 
 def recover(result, run, uri, read, target, *, destination=None, inclusions=None):
     """Report the chain observation and any independent evidence separately."""
+    receipt = observation(result, run, uri, read, target, "DeliveryStatus")
+    return check_status(receipt, run, uri, read, target, destination, inclusions)
+
+
+def observation(result, run, uri, read, target, kind):
     require(isinstance(read, str) and read and isinstance(result, dict) and result.get("deploy") == read
             and isinstance(result.get("views"), dict), "wrong delivery status observation")
-    term = model_counted.command_term(run, uri, ["DeliveryStatus", target])
-    receipt = activation_race.agreed(result, model_clients.KEYS["runner"], term, run)
+    term = model_counted.command_term(run, uri, [kind, target])
+    return activation_race.agreed(result, model_clients.KEYS["runner"], term, run)
+
+
+def check_status(receipt, run, uri, read, target, destination, inclusions, *, additional=()):
+    """Validate the delivery portion of an already authenticated runner receipt."""
     match receipt:
         case {"details": [ref, [height, query, count, previous,
               [_, ["ModelNote", _, _, _, offer, _, _], _, _] as entry, phase]]}:
@@ -108,7 +117,8 @@ def recover(result, run, uri, read, target, *, destination=None, inclusions=None
     wait = ["AwaitAnswer", ["Number", proof["number"]], proof["context"]]
     reports = [proof["prior"][1][1]] if proof["prior"] else []
     pending_query_worker.package(proof["base"], model_counted.convert(wait, expand=True), run, read,
-                                 proof["key"][1], proof["note"], *proof["previous"], *reports, *writers)
+                                 proof["key"][1], proof["note"], *proof["previous"], *reports, *writers,
+                                 *(writer for writer, _, _ in additional))
     commands = []
     accepted = []
     if writers:
@@ -121,7 +131,7 @@ def recover(result, run, uri, read, target, *, destination=None, inclusions=None
             commands.append((writers[2], "owner", ["Confirm", writers[1], accepted]))
     checked = []
     if inclusions is not None:
-        checked = model_delayed_answer_worker.check_terms(run, uri, inclusions, commands)
+        checked = model_delayed_answer_worker.check_terms(run, uri, inclusions, [*commands, *additional])
     if destination is not None:
         require(writers, "no claimed delivery")
         check_receipt({"rows": destination}, {"rows": accepted})

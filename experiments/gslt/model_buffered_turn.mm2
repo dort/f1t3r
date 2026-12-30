@@ -1,0 +1,13 @@
+; One verified read and independently timed finalized submissions per view.
+; Only the first send has a destination record. LocalNote is not delivery.
+(exec 11 (, (BufferedPath $v $hold $buffer $event $owner $ask $pause $resume $next $note)
+            (Original $v $send $hold $owner $repair $a $b)
+            (Received $v $send $repair $a $b)
+            (During $v agent Buffer $hold $buffer $event)
+            (During $v owner Confirm $hold $owner $send)
+            (During $v agent Step $ask)
+            (During $v helper Pause $ask $pause)
+            (During $v agent Resume $hold $buffer $event $resume)
+            (During $v agent Next $next)
+            (During $v helper Note $next $note $repair $a $b))
+         (, (Action $v LocalNote $buffer $resume $note)))

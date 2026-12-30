@@ -1,0 +1,46 @@
+  // One observation of the scripted path, separate from the owner's
+  // decision map. Only a successful Buffer starts or replaces a path.
+  contract trackBuffer(@prior, @kind, @writer, @height, @details, out) = {
+    match [kind, details, prior] {
+      ["Buffered", [_, _, event], _] => {
+        if (event == "query.1" or event == "query.2") {
+          out!([details, [[kind, writer, height]], []])
+        } else { out!([]) }
+      }
+      // A refusal or a recalled decision advances no GSLT state.
+      ["Ignored", _, _] => out!(prior)
+      ["Recalled", _, _] => out!(prior)
+      [_, _, [saved, rows, _]] => {
+        // Discard an incomplete path on any other successful transition.
+        // The final Note is held through rollback and later ordinary turns.
+        if (rows.length() < 7) {
+          if (kind == ["Buffered", "Recorded", "Ask", "Pause", "Hear", "Ask", "Note"].nth(rows.length())) {
+            if (kind == "Note") { out!([saved, rows ++ [[kind, writer, height]], details]) }
+            else { out!([saved, rows ++ [[kind, writer, height]], []]) }
+          } else { out!([]) }
+        } else { out!(prior) }
+      }
+      _ => out!([])
+    }
+  } |
+
+  // The trail and delivery snapshot come from the same joined peek.
+  // A later Buffer displaces this one, even for identical text.
+  contract readBuffered(@facts, @store, @job, @index, @target, @height, @trail, out) = {
+    new found in {
+      readDelivery!(facts, store, job, index, target, height, *found) |
+      for (@view <- found) {
+        match [view, trail] {
+          [[_, _, _, _, _, ["Held", _, hold]], [[ref, _, _], [_], []]] => {
+            if (hold == ref) { out!([view, trail]) } else { out!([]) }
+          }
+          [[_, _, _, _, _, ["OwnerConfirmed", _, hold, decision]],
+           [[ref, _, _], [_, ["Recorded", writer, _] ...rest], _]] => {
+            if (hold == ref and decision == writer) { out!([view, trail]) }
+            else { out!([]) }
+          }
+          _ => out!([])
+        }
+      }
+    }
+  } |

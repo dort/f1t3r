@@ -10,7 +10,7 @@ from .protocol import run_id
 
 def history_term(run, uri, target, *, kind="ModelHistory"):
     """The positional fixture admits one positive integer beside the two IDs."""
-    require(kind in ("ModelHistory", "ReleaseHistory", "DeliveryStatus"), "unknown history command")
+    require(kind in ("ModelHistory", "ReleaseHistory", "DeliveryStatus", "BufferedTurn"), "unknown history command")
     if target == []:
         return gslt.Call([kind, []]).term(run, uri)
     match target:
