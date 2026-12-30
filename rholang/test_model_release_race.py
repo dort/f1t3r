@@ -1,4 +1,4 @@
-"""Offline replay of the unsigned ModelRelease scenario."""
+"""Offline replay of the unsigned ModelRelease and ModelRecorded scenarios."""
 from copy import deepcopy
 import json
 import os
@@ -9,7 +9,8 @@ from unittest.mock import patch
 
 from experiments.gslt.check_row_evidence import compare_actions
 from . import (activation_race, activation_replay, evidence, model_allowance, model_counted, model_delivery_status,
-               model_flat, model_fresh_release_worker as worker, model_release_race as adapter, model_serial, model_window)
+               model_flat, model_fresh_release_worker as worker, model_recorded, model_release_race as adapter,
+               model_serial, model_window)
 from .probe import require
 from .test_activation_race import RUN, URI
 from .test_model_buffered_race import BufferedFixture
@@ -20,6 +21,14 @@ from .test_trial_check import receipt, row
 class ReleaseFixture(BufferedFixture):
     model = adapter.MODEL
     reads = adapter.READS
+
+
+class RecordedFixture(ReleaseFixture):
+    model = model_recorded.Recorded(adapter.A, adapter.MODEL.cutoff)
+
+    def __init__(self, fixture, first=1100):
+        super().__init__(fixture, first)
+        self.state = [*self.state, {}]
 
 
 def compact_size(value):
@@ -110,6 +119,20 @@ class ReleaseRaceTests(unittest.TestCase):
         fields = json.loads("[" + cell.removeprefix("  cell!(").removesuffix(") |") + "]")
         self.assertEqual(fields, model_flat.pack([*seed[:3], [seed[3], [], []]]))
 
+    def test_recorded_changes_only_the_installation_and_recovers_both_requests(self):
+        fixture = adapter.fixture(RUN, evidence.KEYS, recorded=True)
+        self.assertNotEqual(fixture[0], self.fixture[0])
+        self.assertEqual(fixture[1], self.fixture[1])
+        host = RecordedFixture(fixture)
+        result = host.run("ModelRecorded")
+        self.assertEqual(host.replay(result, host.trace), result)
+        self.assertEqual(result, dict(self.result, scenario="ModelRecorded"))
+        self.assertEqual(host.trace[1:], self.host.trace[1:])
+        self.assertEqual(self.check_reconstruction(host.trace), self.check_reconstruction(self.host.trace))
+        for script, trace in ((result, self.host.trace), (self.result, host.trace)):
+            with self.assertRaisesRegex(ValueError, "signed term"):
+                host.replay(script, trace)
+
     def test_seven_lookups_then_a_page_across_a_new_note(self):
         for first in (100, 950, 1100):
             host = ReleaseFixture(self.fixture, first)
@@ -179,7 +202,7 @@ class ReleaseRaceTests(unittest.TestCase):
         self.assertEqual([r[0] for r in rows], list(range(1, 101)))
         pages = {}
 
-        class Reported(ReleaseFixture):
+        class TableInputs:
             def height(self):
                 return rows[self.batch - 1][3]
 
@@ -189,6 +212,7 @@ class ReleaseRaceTests(unittest.TestCase):
                           46, 47, 52, 54, 57, 59, 60, 63, 66, 67, 75, 76, 79, 81, 83, 84, 89, 91, 92, 95, 96, 100}
                 return str(number).zfill(142 if number in longer else 140)
 
+        class Reported(TableInputs, ReleaseFixture):
             def reply(self, request, deploy):
                 if self.batch not in (75, 88, 100):
                     return super().reply(request, deploy)
@@ -229,6 +253,26 @@ class ReleaseRaceTests(unittest.TestCase):
         past = [receipt(host.trace, i + 1)["state"][0][3][1] for i in starts]
         self.assertEqual([len(p) for p in past], list(range(16, 41, 4)))
         self.assertEqual([compact_size(p) for p in past], [2105, 3187, 4273, 5357, 6443, 7523, 8609])
+
+        # Price the original writes and recovery together. Only the
+        # control has measured charges. The copy adds private rows.
+        writes = [batch for batch, _, kind, *_ in rows if kind == "Recorded"]
+        self.assertEqual(sum(costs[i] for i in writes), 4419880)
+        self.assertEqual(sum(costs[i] for i in [*writes, 74, 75, 87, 88, 100]), 13868714)
+
+        class Indexed(TableInputs, RecordedFixture):
+            pass
+
+        indexed = Indexed(adapter.fixture(RUN, evidence.KEYS, recorded=True))
+        indexed.run("ModelRecorded")
+        self.assertEqual(indexed.trace[1:], host.trace[1:])
+        self.assertEqual(self.check_reconstruction(indexed.trace), (2739, 2750))
+        saved = model_flat.pack(indexed.state[8])
+        sizes = {p: compact_size(saved[indexed.deploy_id(i - 3), indexed.deploy_id(i - 2)])
+                 for p, i in enumerate(writes, 2)}
+        self.assertEqual(sum(sizes.values()), 8087)
+        self.assertEqual([sum(sizes[p] for p in positions) for _, positions, _ in pages.values()],
+                         [5056, 5053, 1010])
 
         # An equal-width substitution in both reads preserves the entire public size table.
         changed = deepcopy(host.trace)

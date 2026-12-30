@@ -65,6 +65,9 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
         return source
 
     def transition(self, state, actor, signal, deploy, *, run, height, preferred):
+        return self._transition(state, actor, signal, deploy, run, height, preferred, model_delivery_status.snapshot)
+
+    def _transition(self, state, actor, signal, deploy, run, height, preferred, read_prior):
         # The inherited transition and its readers share the seven original fields.
         *base, steps, trail = state
         original = [*base, trail]
@@ -73,13 +76,13 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
             if actor != "runner":
                 return "Ignored", state, ["Quiet"], []
             if continuing:
-                view = before_head(original, run, signal[3], height, steps, minimum=signal[2])
+                view = before_head(original, run, signal[3], height, steps, read_prior, minimum=signal[2])
             elif len(signal) == 2:
                 view = snapshot(original, run, signal[1], height, steps)
             elif signal[1] == "Before":
-                view = before_head(original, run, signal[2], height, steps)
+                view = before_head(original, run, signal[2], height, steps, read_prior)
             elif signal[1] == "Held":
-                view = held_before(original, run, signal[2], height, steps)
+                view = held_before(original, run, signal[2], height, steps, read_prior)
             else:
                 view = snapshot(original, run, signal[1], height, steps)
                 delivery = model_delivery_status.snapshot(base, run, signal[2], height)
@@ -156,7 +159,7 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
         return super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
 
 
-def held_before(state, run, target, height, steps):
+def held_before(state, run, target, height, steps, read_prior):
     """A live first-debit hold can anchor a search without serving as a refusal."""
     facts, store, job, _, (count, key, saved, budget), slots, _ = state
     match job:
@@ -175,11 +178,11 @@ def held_before(state, run, target, height, steps):
     if (len(previous) != 2 or called > at or context[1] != store
             or facts != ["State", ["NoTurn"], ["At", ["Next", number]], ["Past", context[3]], ["Model", number]]):
         return []
-    page = prior_delivery(state, run, count - 1, *previous, called, height, steps, [])
+    page = prior_delivery(state, run, count - 1, *previous, called, height, steps, [], read_prior)
     return ["Held", report, at, late, page] if page else page
 
 
-def before_head(state, run, target, height, steps, *, minimum=None):
+def before_head(state, run, target, height, steps, read_prior, *, minimum=None):
     """Pin the first head, then reread the last slot under a nondecreasing count."""
     index, slots = state[4:6]
     count, key = index[:2]
@@ -224,17 +227,17 @@ def before_head(state, run, target, height, steps, *, minimum=None):
             position -= 1
     except KeyError:
         return None
-    return prior_delivery(state, run, position, step, start, until, height, steps, path)
+    return prior_delivery(state, run, position, step, start, until, height, steps, path, read_prior)
 
 
-def prior_delivery(state, run, position, step, start, until, height, steps, path):
+def prior_delivery(state, run, position, step, start, until, height, steps, path, read_prior):
     index, slots = state[4:6]
     count = index[0]
     while position > 1:
         if len(path) >= PAGE_SIZE:
             return ["TooFar", height, count, path]
         target = [position, step, start]
-        delivery = model_delivery_status.snapshot(state[:6], run, target, height)
+        delivery = read_prior(state[:6], run, target, height)
         match delivery:
             case [_, _, _, [old, first] as link,
                   [writer, ["ModelNote", [_, _, [_, grant, called], _] as fields, base,

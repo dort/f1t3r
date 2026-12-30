@@ -1,0 +1,15 @@
+; One release-path delivery per view. Check the original model grant,
+; accepted tool result and send against the GSLT row written by Confirm.
+(exec 11 (, (Grant $v $input $step $n $repair $start $client)
+            (Note $v $repair $start $client $note A C)
+            (Started $v $input $step $n $repair $note A C $send)
+            (Held $v $send $hold)
+            (Recorded $v $send $hold $decision)
+            (Statement $v $input $step $n $repair $note A C $send $hold $decision))
+         (, (Saved $v $input $step $n $repair $note $send $hold $decision)))
+
+; The page identifies the same four writers. A confirmation is an
+; owner statement only. These premises do not include the destination.
+(exec 12 (, (Saved $v $input $step $n $repair $note $send $hold $decision)
+            (Found $v $input $step $n $repair $note A C $send $hold $decision))
+         (, (Action $v Confirmed $note $send $hold $decision)))

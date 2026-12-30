@@ -1,0 +1,37 @@
+  // Only the successful owner Confirm arm reaches this process. Save
+  // the row produced by the GSLT rewrite, including the whole offer.
+  contract saveConfirmation(@note, @winner, @row, out) = {
+    @[*confirmations, note, winner]!(row) |
+    out!(true)
+  } |
+
+  // Only an earlier Note can be read here. Another model outcome
+  // could not have been written while this send was live. The joint
+  // peek held neither mutable store while waiting for the Note or row.
+  contract readRecorded(@index, @target, @height, out) = {
+    new loaded in {
+      lookupNote!(index, target, *loaded) |
+      for (@entry <- loaded) {
+        match entry {
+          [previous, [step, ["ModelNote", [_, _, [_, start, _], _], _,
+            ["Context", _, _, _], ["send.0", "fixture", _, ask, _, _, note, _], _, _],
+            ["helper", winner, _], _]] => {
+            if (target.nth(0) < index.nth(0) and target.nth(2) == start and step == ask) {
+              for (@row <<- @[*confirmations, note, winner]) {
+                match row {
+                  ["Did", "send.0", ["OwnerConfirmed", ["Accepted", "RUN_ID", sent, writer], hold, decision]] => {
+                    if (sent == entry.nth(1).nth(1).nth(4) and writer == winner) {
+                      out!([height, target, index.nth(0), previous, entry.nth(1),
+                            ["OwnerConfirmed", winner, hold, decision]])
+                    } else { out!([]) }
+                  }
+                  _ => out!([])
+                }
+              }
+            } else { out!([]) }
+          }
+          _ => out!([])
+        }
+      }
+    }
+  } |

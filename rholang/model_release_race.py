@@ -8,15 +8,20 @@ MODEL = model_fresh_release.FreshRelease(A, model_window.MODEL.cutoff)
 READS = ("ModelHistory", "ReleaseHistory")
 
 
-def fixture(run, keys):
+def fixture(run, keys, *, recorded=False):
+    install = MODEL.install
+    if recorded:
+        from .model_recorded import Recorded
+        install = Recorded(A, MODEL.cutoff).install
     return model_serial.fixture(run, keys, MODEL, (
         '["ModelHistory", target]',
         '["ReleaseHistory", "Before", anchor]',
         '["ReleaseHistory", "Continue", minimum, cursor]',
-    ))
+    ), install=install)
 
 
 def exercise(run, seed, batch):
+    # Check both installations against the original suffix-based table.
     script = model_serial.Script(run, seed, batch, MODEL, READS)
     issue = script.issue
 

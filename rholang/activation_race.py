@@ -26,7 +26,8 @@ COVERAGE_SCENARIOS = {"Coverage" + strategy: strategy for strategy in STRATEGIES
 PLAN_SCENARIOS = {**FORECAST_SCENARIOS, **BOUNDS_SCENARIOS, **ONE_PASS_SCENARIOS,
                   **RESUME_SCENARIOS, **QUOTE_SCENARIOS, **COVERAGE_SCENARIOS}
 ROW_SCENARIOS = (*ROW_LAYOUTS, "SlotAdmission", *PLAN_SCENARIOS)
-SERIAL_MODELS = ("ModelAtAsk", "ModelOpen", "ModelPreferred", "ModelBuffered", "ModelRelease")
+RELEASE_MODELS = ("ModelRelease", "ModelRecorded")
+SERIAL_MODELS = ("ModelAtAsk", "ModelOpen", "ModelPreferred", "ModelBuffered", *RELEASE_MODELS)
 MODEL_SCENARIOS = ("ModelWindow", *SERIAL_MODELS)
 SCENARIOS = ("Keep", "Activate", "Race", "PendingCall", *MODEL_SCENARIOS, *TRIAL_SCENARIOS, *DRAFT_SCENARIOS,
              *USE_SCENARIOS, *ROW_SCENARIOS)
@@ -208,12 +209,12 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
     elif scenario in MODEL_SCENARIOS:
         from . import model_counted, model_window
         model_slots = scenario in SERIAL_MODELS
-        if scenario in ("ModelBuffered", "ModelRelease"):
-            if scenario == "ModelBuffered":
-                from . import model_buffered_race as script
-            else:
-                from . import model_release_race as script
+        if scenario == "ModelBuffered":
+            from . import model_buffered_race as script
             installation, seed = script.fixture(run, keys)
+        elif scenario in RELEASE_MODELS:
+            from . import model_release_race as script
+            installation, seed = script.fixture(run, keys, recorded=scenario == "ModelRecorded")
         else:
             installation, seed = model_window.fixture(run, keys, scenario)
             if model_slots and replay_installation_hash is not None and digest(installation) != replay_installation_hash:
@@ -359,7 +360,7 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
         if model_slots:
             expected["slots"] = keys
         check_receipt(installed, expected)
-        if scenario in ("ModelBuffered", "ModelRelease"):
+        if scenario == "ModelBuffered" or scenario in RELEASE_MODELS:
             result = script.exercise(run, seed, batch)
         else:
             result = model_window.exercise(run, seed, batch, scenario)

@@ -293,7 +293,7 @@ if __name__ == "__main__":
     elif checked["scenario"] == "PendingCall":
         print(f"{checked['observations']} deploys checked, question {checked['question']} completed once "
               f"through queue {checked['queue']}, repair awaiting the owner")
-    elif checked["scenario"] == "ModelRelease":
+    elif checked["scenario"] in activation_race.RELEASE_MODELS:
         print(f"{checked['observations']} deploys checked, one scripted release recovered through a new Note")
     elif checked["scenario"] == "ModelBuffered":
         print(f"{checked['observations']} deploys checked, two scripted confirmations and the following Ask")

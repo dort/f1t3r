@@ -9,8 +9,11 @@ A = model_window.A
 SLOTS = {"agent": "agent", "owner": "owner", "helper": "helper", A: "runner"}
 
 
-def fixture(run, keys, controller, patterns):
-    source = controller.install(run, model_clients.KEYS, preferred=A)
+def fixture(run, keys, controller, patterns, *, install=None):
+    # A storage comparison can use a different installation with the
+    # same live seed and independent reference table.
+    render = controller.install if install is None else install
+    source = render(run, model_clients.KEYS, preferred=A)
     source = model_window.bind_slots(source, run, keys, SLOTS)
     # These copies have four distinct writers and no fifth signer. Give A
     # only the named peeks. No runner write path is installed.

@@ -38,10 +38,12 @@ STORE_WRITES = {
     ("out", '[revision,base,current,fallback,rows++[["D","open"]]]'),
     ("out", '[revision+1,identity,fallback,[],rows]'),
 }
-# One private address family on the indexed copy. Pin how an address
-# enters the index. Uniqueness of Step deploy IDs remains an assumption.
+# The indexed copy uses Note slots. ModelRecorded also has one immutable
+# address per confirmed send. Uniqueness of deploy IDs remains an assumption.
 NOTE = "@[*notes, pair]"
 NOTE_IO = {"writeNote": "!", "peekNote": "<<-"}
+CONFIRMATION = "@[*confirmations, note, winner]"
+PRIVATE = {NOTE, CONFIRMATION}
 INDEX_WRITES = {
     ("writeNote", "[pair,index.nth(1).set(pair.nth(0),[pair.nth(1),[]])]"),
     ("startDelivery", "index"),
@@ -55,7 +57,7 @@ POSITION_WRITES = {
     ("startDelivery", "index"),
     ("startDelivery", '[index.nth(0),index.nth(1),index.nth(2).set(step,["helper",identity,height]),index.nth(3)]'),
 }
-TOKEN = re.compile(r'"(?:\\.|[^"\\\n])*"|//[^\n]*|@\[\*notes, pair\]|<<-|<-|=>|!=|\w+|\S')
+TOKEN = re.compile(r'"(?:\\.|[^"\\\n])*"|//[^\n]*|@\[\*notes, pair\]|@\[\*confirmations, note, winner\]|<<-|<-|=>|!=|\w+|\S')
 CLOSE = {"(": ")", "[": "]", "{": "}"}
 
 # A peek has no negative reply on an absent channel. Pin the small
@@ -83,6 +85,20 @@ CONFIRMATION_SLICE = TOKEN.findall("""
         match past.slice(past.length() - (noted.length() + 1), past.length()) {
 """)
 
+# Only a successful rewrite may publish a row. A pending send has
+# no row, so the private peek is restricted to strict predecessors.
+SAVE_ROW = TOKEN.findall("""
+    ["Note", after, ["Quiet"], []] => { new saved in {
+        saveConfirmation!(offer.nth(6), winner, after.nth(3).nth(1).nth(0), *saved) |
+        for (_ <- saved) { out!("Recorded", after, store, [], ["Quiet"], [winner, hold, identity]) }
+    } }
+""")
+READ_ROW = TOKEN.findall("""
+    if (target.nth(0) < index.nth(0) and target.nth(2) == start and step == ask) {
+        for (@row <<- @[*confirmations, note, winner]) {
+""")
+MATCH_ROW = TOKEN.findall("if (sent == entry.nth(1).nth(1).nth(4) and writer == winner) {")
+
 # On the separate delivery copy the private Note check can only peek.
 # Entry takes both stores after the result, then compares that same snapshot.
 DELIVERY_PEEK = TOKEN.findall("{ for (@facts, @store, @job, @decisions <<- cell & @index <<- archive) {")
@@ -106,6 +122,10 @@ def check_path(path, contract):
     sent, taken, reads, graph = {}, {}, set(), TopologicalSorter()
     note = NOTE_IO.get(contract)
     for channel, operation, count, waits in path:
+        if channel == CONFIRMATION:
+            require((contract, operation) in (("saveConfirmation", "!"), ("readRecorded", "<<-"))
+                    and count == 1, "unexpected confirmation operation")
+            continue
         if channel == NOTE:
             require(operation == note and count == 1, "unexpected immutable Note operation")
             note = None
@@ -168,6 +188,9 @@ class Processes:
             params = (["[position]", "key", "index.nth(2)"] if "reserveModel" in self.signatures
                       else ["pair", "delivery"])
             require(self.name == "lookupNote" and args[:-1] == params, "unindexed Note peek")
+        elif channel == "readRecorded":
+            require(self.name == "priorDelivery" and args == ["index", "[position,step,start]", "height", "*found"],
+                    "unexpected historical confirmation lookup")
         elif channel in self.signatures:
             for param, value in zip(self.signatures[channel], args):
                 if param == "@store":
@@ -242,6 +265,22 @@ class Processes:
             start = bodies["findConfirmation"]
             require(self.tokens[start:start + len(CONFIRMATION_SLICE)] == CONFIRMATION_SLICE,
                     "findConfirmation: expected a bounded suffix")
+        if "saveConfirmation" in bodies or CONFIRMATION in self.tokens:
+            require("confirmations" in self.tokens[:self.tokens.index("in")]
+                    and "confirmStep" in bodies and "priorDelivery" in bodies
+                    and self.signatures.get("saveConfirmation") == ["@note", "@winner", "@row", "out"]
+                    and self.signatures.get("readRecorded") == ["@index", "@target", "@height", "out"]
+                    and self.tokens.count("saveConfirmation") == self.tokens.count("readRecorded") == 3
+                    and self.tokens.count(CONFIRMATION) == 2, "unexpected confirmation channels")
+            start = bodies["saveConfirmation"]
+            writer = TOKEN.findall("{ @[*confirmations, note, winner]!(row) | out!(true) }")
+            require(self.tokens[start:start + len(writer)] == writer, "unexpected confirmation row")
+            for name, operation, pattern in (("confirmStep", "saveConfirmation", SAVE_ROW),
+                                             ("readRecorded", CONFIRMATION, READ_ROW)):
+                start = self.tokens.index(operation, bodies[name]) - pattern.index(operation)
+                require(self.tokens[start:start + len(pattern)] == pattern, f"unexpected {name} confirmation guard")
+            start = self.tokens.index("if", self.tokens.index(CONFIRMATION, bodies["readRecorded"]))
+            require(self.tokens[start:start + len(MATCH_ROW)] == MATCH_ROW, "expected the same offer and send writer")
         if "checkDelivery" in bodies:
             start = bodies["checkDelivery"]
             require(self.tokens[start:start + len(DELIVERY_PEEK)] == DELIVERY_PEEK, "expected joint delivery peek")
@@ -310,7 +349,7 @@ class Processes:
         self.take()
         if token == "new":
             local = self.arguments("in")
-            reserved = set(names).union(STORES, self.signatures, SYSTEM, {"notes"})
+            reserved = set(names).union(STORES, self.signatures, SYSTEM, {"notes", "confirmations"})
             require(len(set(local)) == len(local) and not reserved.intersection(local),
                     "shadowed channel")
             # Sibling new scopes can use the same spelling for different channels.
@@ -359,7 +398,7 @@ class Processes:
                 require(all(re.fullmatch(r"_|actual|@[a-zA-Z]\w*", a) and a not in ("@true", "@false")
                             for a in args), "unsupported receive pattern")
                 op, name = self.take(), self.take()
-                require(name in names or name in STORES or name == NOTE, f"unknown input {name}")
+                require(name in names or name in STORES or name in PRIVATE, f"unknown input {name}")
                 if "reserveModel" in self.signatures:
                     if name == "archive" or "@index" in args:
                         require(name == "archive" and args == ["@index"], "unexpected Note index binding")
@@ -370,7 +409,7 @@ class Processes:
                 if len(args) == 6:
                     require(args[2] == "@chosen", "unexpected result binding")
                 reads.append((names.get(name, name), op, len(args), ()))
-                if name not in STORES and name != NOTE:
+                if name not in STORES and name not in PRIVATE:
                     dependencies.append(names[name])
                 sep = self.take()
                 if sep == ")":
@@ -403,7 +442,7 @@ class Processes:
             target, count = args[-1][1:], SYSTEM.get(token, width(token))
         else:
             target, count = token, len(args)
-        require(target in names or token in STORES or token == NOTE, f"unknown output {target}")
+        require(target in names or token in STORES or token in PRIVATE, f"unknown output {target}")
         if self.name == "writeNote" and target == "slot":
             # Also check indirect producers. Redirecting summarize's
             # one-value reply here would preserve both local arities.
