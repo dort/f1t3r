@@ -1,4 +1,4 @@
-"""Audit the released fresh question before its successor reports. No signer or dispatch."""
+"""Audit the released fresh question through a second NoReply. No signer or dispatch."""
 import json
 import sys
 
@@ -6,6 +6,16 @@ from . import (model_body, model_clients, model_clients_worker, model_counted, m
                model_encoding_worker, model_flat, model_fresh_claim, model_fresh_reply)
 from .probe import require
 from .protocol import check_receipt
+
+
+def late_copy(late, start, lost, height):
+    match late:
+        case []:
+            return None, None
+        case [str(writer), at, body] if writer and type(at) is int:
+            require(lost <= at <= height and body in model_body.reports(start), "wrong late answer")
+            return writer, body
+    raise ValueError("malformed late answer")
 
 
 def released(receipt, run, read, target):
@@ -25,14 +35,12 @@ def released(receipt, run, read, target):
     expected = ["SupersedeModel", ["Number", old["number"]], old["event"], ask, old["repair"],
                 start, old["writer"], "owner"]
     check_receipt({"command": command}, {"command": expected})
-    match late:
-        case []:
-            pass
-        case [str(writer), at, body] if writer and type(at) is int:
-            require(old["at"] <= at <= height and body in model_body.reports(start), "wrong late answer")
-        case _:
-            raise ValueError("malformed late answer")
-    require((phase == ["Archived"]) == (old["position"] < count), "wrong release position")
+    late_copy(late, start, old["at"], height)
+    if phase == ["Archived"]:
+        require(old["position"] < count, "head marked archived")
+    else:
+        require(isinstance(phase, list) and count == old["position"] + int(phase[:1] == ["Reported"]),
+                "wrong release position")
     return old, decision, late, phase
 
 
@@ -43,7 +51,7 @@ def successor(run, old, decision, phase, height):
     match phase:
         case ["Released"]:
             return [], None, wake
-        case ["Ask", str(step), fields, debit] if step:
+        case ["Ask", str(step), fields, debit] | ["Reported", str(step), fields, debit, _, _, _] if step:
             assignment, recipe = model_encoding_worker.assignment(fields)
             _, through, claim = assignment
             start = model_clients_worker.check_assignment(*assignment, height)
@@ -55,16 +63,29 @@ def successor(run, old, decision, phase, height):
     check_receipt({"debit": debit}, {"debit": [old["event"], 2 if start else 1, 2, key, []]})
     actions = [(asked, (step, "agent", wake))]
     if not start:
+        require(phase[0] == "Ask", "report without a second Start")
         return actions, None, []
     client, _, at = claim
     number = old["number"] + 1
     n = ["Number", number]
     event = old["event"]
-    actions.append((at, (start, client, ["StartModel", n, event, step, [old["repair"], recipe]])))
+    refs = [n, event, step, [old["repair"], recipe]]
+    actions.append((at, (start, client, ["StartModel", *refs])))
     context = ["Context", old["context"][1], ["Question", event, step], old["context"][3]]
     wait = model_counted.convert(["AwaitAnswer", n, context], expand=True)
     request = model_encoding_worker.reconstruct(run, wait, assignment, recipe)
-    return actions, dict(key=key, client=client, number=number, request_body=request["payload"].hex()), []
+    current = dict(key=key, client=client, number=number, request_body=request["payload"].hex())
+    if phase[0] == "Reported":
+        report, lost, late = phase[4:]
+        require(isinstance(report, str) and report and type(lost) is int and at <= lost <= height,
+                "wrong second report")
+        actions.append((lost, (report, client, ["ReportModel", *refs, start, ["NoReply"]])))
+        writer, body = late_copy(late, start, lost, height)
+        if writer:
+            answer = ["AnswerModel", *refs, start, ["Wants", "open_tasks"], body]
+            actions.append((late[1], (writer, client, answer)))
+        current.update(report=report, answer=writer, response=model_body.response_bytes(body).hex() if body else None)
+    return actions, current, []
 
 
 def recover(run, uri, buffer, original, reply, latest, provider, destination, outage):
@@ -115,8 +136,11 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
         run, old, rows[ask], taken, seen, stop, back, answer=writer)
     require(body is None or body in reports, "different late bytes")
     if current:
-        current["provider"], _ = model_fresh_claim.check_exchange(
-            run, current, rows[current["key"][0]], taken, seen, stop, back)
+        current["provider"], reports = model_fresh_claim.check_exchange(
+            run, current, rows[current["key"][0]], taken, seen, stop, back, answer=current.get("answer"))
+        if current.get("answer"):
+            require(current["response"] in [model_body.response_bytes(r).hex() for r in reports],
+                    "different second late bytes")
     return dict(prior=prior, pause=pause, key=old["key"], event=old["event"], report=old["writer"],
                 client=old["client"], answer=writer, response=model_body.response_bytes(body).hex() if body else None,
                 decision=decision, phase=phase[0], proposal=proposal, writers=writers, timing=timing,

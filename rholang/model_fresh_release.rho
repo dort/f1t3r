@@ -41,16 +41,70 @@
     }
   } |
 
-  // The runner pins the report by position and both writers. Inspect the
-  // live job only if this is still the head. A later head cannot license a
-  // wake. The job, allowance, decision and late slot share one joint peek.
+  // A release led to this second debit. The refusal count is zero.
+  // Compare the two immutable contexts before returning the shared
+  // store and Past only once. The late slot belongs to the live hold.
+  contract reportedAgain(@index, @job, @previous, @input, @base, @store, @past, @n, out) = {
+    new found in {
+      lookupNote!(index, [], *found) |
+      for (@entry <- found) {
+        match [entry, job] {
+          [[link, [step, ["ModelReport", [[priority, through, [client, start, called], recipe],
+            origin, wait], writer, lost], [], [["NoReply"], debit]]],
+           ["Reported", event, ask, winner, report, at, ["NoReply"], assignment, late]] => {
+            if (link == previous and origin == base and input == event and step == ask and
+                start == winner and writer == report and lost == at and
+                assignment == [client, through, recipe] and index.nth(1) == [step, start] and
+                debit == [input, 2, 2, [step, start], []] and debit == index.nth(3) and
+                wait == ["AwaitAnswer", ["Number", (n + 1)], ["Context", store, ["Question", input, step], past]]) {
+              out!(["Reported", step, [priority, through, [client, start, called], recipe],
+                    debit, writer, lost, late])
+            } else { out!([]) }
+          }
+          _ => out!([])
+        }
+      }
+    }
+  } |
+
+  // Only an exact match at distance zero can propose a wake.
+  contract releasePhase(@facts, @store, @job, @index, @distance, @base, @original, @past,
+                        @n, @key, @input, @report, @owner, out) = {
+    match [distance, job] {
+      [0, ["Released", _, _, _, _, _]] => {
+        if (index.nth(1) == key and store == original and
+            job == ["Released", input, key.nth(0), key.nth(1), report, owner] and
+            facts == ["State", ["Turn", ["Rest"]], ["At", ["Number", (n + 1)]], ["Past", past], ["Ready"]] and
+            index.nth(3) == [input, 1, 2, key, []]) {
+          out!(["Released"])
+        } else { out!([]) }
+      }
+      [0, ["ModelJob" ...rest]] => {
+        if (index.nth(1) == key and store == original and facts.nth(3) == ["Past", past] and
+            facts.nth(4) == ["Model", ["Number", (n + 1)]]) {
+          readSuccessor!(input, [input, 1, 2, key, []], index.nth(3), job, *out)
+        } else { out!([]) }
+      }
+      [0, _] => out!([])
+      [1, ["Reported", _, _, _, _, _, ["NoReply"], _, _]] => {
+        if (store == original and facts.nth(3) == ["Past", past] and
+            facts.nth(4) == ["Model", ["Number", (n + 1)]]) {
+          reportedAgain!(index, job, key, input, base, store, past, n, *out)
+        } else { out!([]) }
+      }
+      _ => out!(["Archived"])
+    }
+  } |
+
+  // The job, allowance, decision and both late slots share one joint
+  // peek. A later head cannot license a wake.
   contract resolvedNote(@facts, @store, @job, @index, @target, @height, out) = {
     new found in {
       lookupNote!(index, target, *found) |
       for (@entry <- found) {
         match [target, entry] {
           [[position, step, key], [previous, [ask, ["ModelReport",
-            [[_, through, [client, start, _], recipe], _, ["AwaitAnswer", ["Number", n],
+            [[_, through, [client, start, _], recipe], base, ["AwaitAnswer", ["Number", n],
               ["Context", original, ["Question", input, question], past]]], report, lost],
             [], [["NoReply"], debit]]]] => {
             if (key == start and step == ask and question == ask and
@@ -60,25 +114,8 @@
                   if (command == ["SupersedeModel", ["Number", n], input, ask, original.nth(1), start, report, "owner"] and
                       assignment == [client, through, recipe] and not (at < lost) and not (height < at)) {
                     new phase in {
-                      if (position < index.nth(0)) { phase!(["Archived"]) }
-                      else {
-                        if (index.nth(1) == [ask, start] and store == original and facts.nth(3) == ["Past", past]) {
-                          match job {
-                            ["ModelJob" ...rest] => {
-                              if (facts.nth(4) == ["Model", ["Number", (n + 1)]]) {
-                                readSuccessor!(input, debit, index.nth(3), job, *phase)
-                              } else { phase!([]) }
-                            }
-                            _ => {
-                              if (job == ["Released", input, ask, start, report, owner] and
-                                  facts.nth(1) == ["Turn", ["Rest"]] and facts.nth(4) == ["Ready"] and
-                                  facts.nth(2) == ["At", ["Number", (n + 1)]] and index.nth(3) == debit) {
-                                phase!(["Released"])
-                              } else { phase!([]) }
-                            }
-                          }
-                        } else { phase!([]) }
-                      } |
+                      releasePhase!(facts, store, job, index, index.nth(0) - position, base,
+                                    original, past, n, [ask, start], input, report, owner, *phase) |
                       for (@current <- phase) {
                         if (current == []) { out!([]) }
                         else {

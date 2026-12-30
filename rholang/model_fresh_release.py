@@ -21,7 +21,8 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
             "resolvedNote!(facts, store, job, index, target, height, *result)")
         history = f'            ["{run}", ["ModelHistory", target]] =>'
         for old, new in (
-            ("readOutcome, resolveStep,", "readOutcome, resolveStep, linkStep, putResolution, readSuccessor, resolvedNote,"),
+            ("readOutcome, resolveStep,", "readOutcome, resolveStep, linkStep, putResolution, "
+             "readSuccessor, reportedAgain, releasePhase, resolvedNote,"),
             ("resolveStep!(actor, signal, identity, facts, store, job, height, *out)\n",
              "linkStep!(actor, signal, identity, facts, store, job, height, *out)\n" + wake),
             ("  contract entry(", save + routes + "\n" + layer + "\n  contract entry("),
@@ -104,7 +105,7 @@ def snapshot(state, target, height):
     except KeyError:
         return None
     match found:
-        case [previous, [step, ["ModelReport", [[_, through, [client, start, _], recipe], _,
+        case [previous, [step, ["ModelReport", [[_, through, [client, start, _], recipe], base,
               ["AwaitAnswer", n, ["Context", original, ["Question", event, ask], past]]], report, lost],
               [], [["NoReply"], debit]] as entry]:
             if (target[1:] != [ask, start] or step != ask or debit != [event, 1, 2, [ask, start], []]):
@@ -118,7 +119,18 @@ def snapshot(state, target, height):
                 return []
         case _:
             return []
-    if target[0] < count:
+    if target[0] + 1 == count and job[:1] == ["Reported"] and job[6] == ["NoReply"]:
+        if count not in slots:
+            return None
+        if (store != original or facts[3:] != [["Past", past], ["Model", ["Next", n]]]
+                or not model_fresh_outcome.matches_hold(state, job[2])):
+            return []
+        key, prior, (_, (fields, origin, wait), writer, lost), _ = slots[count]
+        expected = ["AwaitAnswer", ["Next", n], ["Context", original, ["Question", event, key[0]], past]]
+        if prior != target[1:] or budget != [event, 2, 2, key, []] or origin != base or wait != expected:
+            return []
+        phase = ["Reported", key[0], fields, budget, writer, lost, job[-1]]
+    elif target[0] < count:
         phase = ["Archived"]
     elif head != target[1:] or store != original or facts[3] != ["Past", past]:
         return []

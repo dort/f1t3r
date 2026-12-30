@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 from experiments.gslt.check_row_evidence import compare_actions
 from . import (check_replies, helpers, model_body, model_clients, model_flat, model_fresh_release,
@@ -288,7 +289,7 @@ class ReleaseTests(ReleaseScenario, unittest.TestCase):
         self.assertIn("[event, 1, 2, grant, []]", source)
         self.assertEqual(source.count('signal == ["AnswerModel",'), 6)
         for call in ('out!(["Ask", step, [priority, through, claim, recipe], budget])',
-                     'phase!(["Released"])', 'phase!(["Archived"])'):
+                     'out!(["Released"])', 'out!(["Archived"])'):
             self.assertEqual(source.count(call), 1)
             with self.assertRaises(ValueError):
                 check_replies.check(source.replace(call, "Nil"))
@@ -335,3 +336,111 @@ class ReleaseTests(ReleaseScenario, unittest.TestCase):
             cases.extend(broken_relay_evidence(facts))
         counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_fresh_release.mm2", cases)
         self.assertEqual(counts, dict(Repeated=48, withheld=48 * 63))
+
+
+class TwoReports(ReleaseScenario, unittest.TestCase):
+    def missing_again(self, config=(A, A, False), compact=False, *, lost=False):
+        held, data, log, first, decision = self.held(config, compact)
+        original = config[1]
+        client = original if config[2] else B if original == A else A
+        released, _ = self.issue_fresh(data, held, "owner", decision, "release", 1130)
+        asked, _ = self.issue_fresh(data, released, "agent", WAKE, "awake", 1136)
+        live = model_flat.live_start(self.client_read(asked, client, "prepare", 1142))
+        claimed, won = self.issue_fresh(data, asked, client, next(live), "last", 1143, verdict=True)
+        confirmed = self.client_read(claimed, client, "confirm-second", 1144)
+        request = live.send(("last", won, confirmed))
+        live.close()
+        response = model_body.response_bytes(model_body.reports("last")[int(not compact)])
+        second = None
+        if lost:
+            with patch.object(self.handler, "send_response", side_effect=ConnectionResetError), \
+                    self.assertRaises(ConnectionResetError):
+                helpers.exchange_bytes(self.handler, self.log, **request, response_body=response)
+        else:
+            status, body = helpers.exchange_bytes(self.handler, self.log, **request, response_body=response)
+            second = model_flat.answer(**self.read_flat(claimed, client, "save", 1145),
+                                       client=client, status=status, data=body)
+        data["provider"].append([216, helpers.read(self.log)[-1]])
+        report = model_flat.report(**self.read_flat(claimed, client, "lost", 1146),
+                                   client=client, request=request, status=None, data=None)
+        again, _ = self.issue_fresh(data, claimed, client, report, "unknown", 1147)
+        self.assertEqual(again[0], claimed[0])
+        self.assertEqual(again[4][3], ["fresh", 2, 2, ["awake", "last"], []])
+        self.assertEqual(again[5][4], held[5][4])
+        self.assertEqual(again[5][5][1], TARGET[1:])
+        self.assertEqual(helpers.read(log), [row for _, row in data["destination"]])
+        return data, again, [(original, first, RETURN), (client, second, "second-late")]
+
+    def test_each_late_slot_stays_with_its_own_grant_after_both_reports(self):
+        for config, compact, reverse in product(claim_orders(), (False, True), (False, True)):
+            with self.subTest(config=config, compact=compact, reverse=reverse):
+                data, held, arrivals = self.missing_again(config, compact)
+                if reverse:
+                    arrivals.reverse()
+                state = held
+                for i, (role, command, ref) in enumerate(arrivals):
+                    state, _ = self.issue_fresh(data, state, role, command, ref, 1148 + i)
+                    self.assertEqual(state[:2], held[:2])
+                    self.assertEqual(state[4][3], held[4][3])
+                    self.assertEqual(state[5:], held[5:])
+                    self.observe_release(state, data, 1150 + i * 3)
+                    proof = fresh(data, worker.__name__)
+                    later = proof["successor"]
+                    self.assertEqual((proof["report"], later["report"]), ("missing", "unknown"))
+                    self.assertEqual((proof["phase"], proof["spent"], proof["proposal"]), ("Reported", 2, []))
+                    self.assertEqual((proof["provider"], later["provider"]), ("During", "During"))
+                    for view, row, writer in zip((proof, later), data["provider"][1:], (RETURN, "second-late")):
+                        arrived = i or ref == writer
+                        self.assertEqual(view["answer"], writer if arrived else None)
+                        raw = base64.b64decode(row[1]["response_body"])
+                        self.assertEqual(view["response"], raw.hex() if arrived else None)
+                self.refused(state, "owner", ["SupersedeModel", ["Number", 13], "fresh", "awake",
+                                              state[1][1], "last", "unknown", "owner"], 1156)
+                self.refused(state, "agent", WAKE, 1156)
+                self.refused(state, "agent", ["Step"], 1156)
+                self.refused(state, "owner", ["Rollback", state[1][1]], 1156)
+                for role in (A, B):
+                    with self.assertRaises(ValueError):
+                        next(model_flat.live_start(self.client_read(state, role, "restart-" + role, 1156)))
+                self.assertEqual(self.handler.served, 5)
+
+    def test_logged_second_exchange_cannot_supply_lost_bytes(self):
+        data, held, _ = self.missing_again(lost=True)
+        self.observe_release(held, data, 1150)
+        proof = fresh(data, worker.__name__)
+        later = proof["successor"]
+        self.assertEqual((later["provider"], later["report"], later["answer"], later["response"]),
+                         ("During", "unknown", None, None))
+        blind = worker.recover(**dict(data, provider=data["provider"][:1]))
+        self.assertEqual(blind, dict(proof, provider="Unknown", successor=dict(later, provider="Unknown")))
+        self.assertEqual(self.handler.served, 5)
+
+    def test_both_slots_are_needed_and_crossed_copies_fail(self):
+        data, state, arrivals = self.missing_again()
+        for i, (role, command, ref) in enumerate(arrivals):
+            state, _ = self.issue_fresh(data, state, role, command, ref, 1148 + i)
+        self.observe_release(state, data, 1150)
+        query = ["ReleaseHistory", TARGET]
+        for pos in (4, 5):
+            partial = deepcopy(state)
+            del partial[5][pos]
+            self.assertIsNone(self.issue(partial, "runner", query, "read", 1154))
+        for path in ((5, 5, 1, 0), (5, 5, 2, 1, 1), (5, 5, 2, 1, 2, 2, 3), (5, 5, 2, 2),
+                     (5, 5, 3, 1, 1), (4, 3, 3, 1), (2, 4)):
+            changed = deepcopy(state)
+            part = changed
+            for k in path[:-1]:
+                part = part[k]
+            part[path[-1]] = ["Nil"] if path[-1] == 3 else "changed"
+            self.assertEqual(self.issue(changed, "runner", query, "read", 1154)[3], ["read", []])
+        for path, value in (((2,), 4), ((7, 4), "missing"), ((7, 5), 1142), ((7, 6, 0), RETURN),
+                            ((7, 6, 1), 1146), ((7, 6, 2), arrivals[0][1][-1]),
+                            ((7, 6, 2), model_body.reports("last")[0])):
+            changed = deepcopy(data)
+            for view in changed["latest"]["result"]["views"].values():
+                item = view["receipts"][0]["details"][1]
+                for k in path[:-1]:
+                    item = item[k]
+                item[path[-1]] = value
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                worker.recover(**changed)
