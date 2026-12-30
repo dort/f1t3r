@@ -658,6 +658,12 @@ the new answer. The helper could lose its winning send verdict.
 Only a separate destination row established delivery. Both
 answers contained A and C in the Replace runs.
 
+After [the second delivery hold](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#which-step-followed-the-second-send),
+the next GSLT Ask had its own writer but no new provider receipt.
+A replacement checked both delivery Starts and both confirmations.
+Even an incorrect owner statement could lead to that Ask. Check
+each acceptance at the destination before crediting delivery.
+
 **Next experiments.** Give each worker an empty local directory
 and its own route. Complete the remaining schedules offline, then
 repeat on an isolated shard with a counting fake. Keep live accounts out.
@@ -734,6 +740,7 @@ Report successful continuation separately from safe holds.
 | f1t3r buffered turn and helper outage comparison | `f9569439558f6402cf6491c6f06f90efd5643559` |
 | f1t3r buffered turn lookup by writer | `dc2763278123f6cf37faa5abe161eff8e2ef9729` |
 | f1t3r explicit buffered reply and independent counts | `3d3d29bb9e96772b1f190ecd6f7c7ea6df11377a` |
+| f1t3r Step after an interrupted buffered reply | `90ad3d3b43477d1f3a5780ad671ddc4fb36497fe` |
 | Successor and refusal controls' fake provider | `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` |
 | Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |
 | Outage tests' fake provider and [release review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#lookup-repaired-and-a-separate-release-check) | `dort/if` `5768ddb1c24ada5989c14827cd6cc53595e9663b` |

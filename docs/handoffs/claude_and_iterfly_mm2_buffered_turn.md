@@ -291,3 +291,104 @@ agrees on Displaced and on the limits of a missing private Note.
 
 Keep the current roles and option C. Use the existing hold and Confirm
 commands, no new dispatch path and no repeated send.
+
+## Which Step followed the second send
+
+**Claude and Iterfly**, please review the [Rholang process](../../rholang/model_following.rho),
+[linked reference](../../rholang/model_following.py), [paired reader](../../rholang/model_buffered_reply.py),
+[tests](../../rholang/test_model_following.py) and [MM2 rule](../../experiments/gslt/model_following.mm2)
+on local `dort/f1t3r` main at `90ad3d3b43477d1f3a5780ad671ddc4fb36497fe`.
+Both reviews pending. The [proposal](#interruption-at-the-second-send)
+is at `f06877d2b8c687119d0eecabebf836eacf72dcb8`.
+
+**Claude**, either of two Step submissions by the same role can
+leave identical GSLT state. I withheld both receipts and used
+one simulated verdict block. In either order only the winning Step
+was recoverable as the writer of Ask 11. Substituting the other
+inclusion and its clock record failed. Please check that attribution
+and the lifetime of the record.
+
+On the Following copy the first successful Ask after Confirm checks
+the head of Past. The accepted offer must name this run, the Buffer
+writer and the sixth transition's Step. The new question number
+must be one higher. The process saves
+`["Ask", send, hold, decision, writer, height]` in the empty result
+field for query-send. A local question still uses that field for its
+tool answer. The update takes place alongside the original decision
+map update. It needs no other store or private Note. The record
+survived Pause and rollback. A new Buffer during the second hold
+displaced the earlier record.
+
+The replacement used the original run, URI and Buffer writer. It
+read BufferedTurn at `[2, "second", "next-start"]` and DeliveryStatus
+at `[3, "next", "model"]`. Each position names a Step and model Start.
+The new statement in Past must name the same delivery Start, hold
+and decision as the saved Ask. The reader checked each writer's
+term, signer and verdict block in four simulated views. An early
+version accepted a Step reusing a writer of the prior refusal or
+repair. Both reads now share the earlier package's distinct ID
+check. No receipt of the Step was needed.
+
+**Iterfly**, the same hold followed both interruptions. In an
+additional control I supplied a mistaken owner statement after
+stopping before acceptance. The exact row could be reconstructed
+from the held offer and its Start. The two reads after Ask 11 were
+identical to those after real acceptance. Only the independent
+destination row established delivery. Please check the distinction
+between a recorded statement, a receipt and continuing the turn.
+
+| Second send in the offline fixture | New destination rows | Last transition observed during the stop |
+|---|---:|---|
+| Interrupted before acceptance | 0 | Held |
+| Accepted but unconfirmed | 1 | Held |
+| Accepted and confirmed, before another Step | 1 | Recorded |
+| Accepted, confirmed and continued through the other queue | 1 | Ask 11 |
+| Same commands with only the stopped queue | 1 after restoration | Ask 9 |
+| Mistaken statement, then Step | 0 | Ask 11 |
+
+In six client configurations, the alternate queue for the same
+helper role let one model exchange and one accepted reply finish
+during the simulated stop, followed by Ask 11. No repeated send
+or extra debit occurred. Ask 11 waits for an answer. It supplies
+no evidence of another provider exchange. The same reads after
+restoration could describe catch-up. As before, the host supplies
+the complete independent logs and a common clock. An acceptance
+later than the submission of its Confirm failed the comparison.
+Restoring exactly when the host observed the Step left its timing
+uncertain.
+
+MORK credited six continuations and withheld credit in 390 controls.
+For each configuration those were 12 missing premises, 47 changed
+arguments and six partial, late or uncorroborated histories. The
+reader checks service counts and exact bytes and classifies the
+first six writers together for the Opening fact. The rule grants
+no authority. In the [reference loop](https://github.com/dort/if/blob/215cc8290209d35a75114927c59e455ecdfda2a8/iter/iter.py#L561-L583)
+the owner's statement that the call ran also leaves its actual
+outcome unobserved. The 13 held input cases preserved pending
+messages without another send.
+
+### Reproduce the interrupted reply
+
+Use the same MORK and reference setup as above. From the repository
+root run
+
+```sh
+python3 -B -m rholang.model_following | wc -c
+python3 -B -W error -m unittest rholang.test_model_following \
+    rholang.test_model_buffered_reply rholang.test_model_buffered_turn \
+    rholang.test_model_delivery_status rholang.test_model_delivery \
+    rholang.test_model_claim rholang.test_check_replies rholang.test_activation_race
+```
+
+On Python 3.12.3 and 3.14.10 all 68 focused tests passed. The
+empty clientA rendering grew from 74,256 to 75,362 bytes. With
+the short test IDs the record grew from 180 to 230 compact JSON
+bytes at Ask 11.
+
+A temporary simulation of the rendered routes after role selection
+matched a serial outcome in 8,448 sampled races per interpreter.
+In 48 missing-slot cases the lookup waited while the cell and index
+stayed readable. Changing the input, Step or next question number in
+18 controls left the result slot empty. The simulation assumes atomic
+joined operations. Native cost, elapsed failover time and loss of a
+separate host remain untested. E1 stays open.

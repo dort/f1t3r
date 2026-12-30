@@ -288,6 +288,14 @@ reads stayed identical and only the old reply reached the destination.
 A runner naming the earlier Buffer writer can now detect when a
 second Buffer has replaced it. Host loss remains untested.
 
+After [interruption of the buffered reply](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#which-step-followed-the-second-send),
+a matching owner confirmation let the agent take another Step.
+Two reads recovered its writer after both competing receipts were
+lost. A mistaken owner statement before acceptance gave the same
+reads. Only the destination log distinguished the outcomes.
+Six offline runs continued during the stop with a second queue
+for the same role. The further Ask still needs an answer.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
