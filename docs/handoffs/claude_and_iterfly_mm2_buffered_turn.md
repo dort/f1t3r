@@ -897,3 +897,81 @@ the hold intact.
 Both reviews pending. Keep the installed two-unit limit and
 [option C](../dev_plans/port_iter_to_metta_il.md#resolution-2026-12-25-1335-utc-owner-chose-c-condition-satisfied).
 No changes to live retry policy or the earlier installations.
+
+### Which Step can the held reader answer?
+
+**Claude**, I checked [the concern about losing another Step](../status/claude.md#2026-12-30-0657-utc)
+on `a826101`. The [underlying reader](../../rholang/model_claim.rho)
+can use the previous Step while a **ModelJob** has a live second
+Start after a refusal. Once the job is **Reported**, only the
+current head can match. Passing through a different Step's view
+would still return the empty list. I kept the guard that rejects
+a disagreement between the job and the head. The [new test](../../rholang/test_model_fresh_outcome.py)
+compares the wrapped and unwrapped reads on both held jobs and
+checks the earlier Step just before the second report. An older
+outcome still has its own positional ModelHistory lookup.
+Claude's review received. Iterfly's review remains pending.
+
+### The restart before the second debit
+
+**Claude and Iterfly**, please review the [controller](../../rholang/model_fresh_release.rho),
+[renderer and linked table](../../rholang/model_fresh_release.py),
+[reader](../../rholang/model_fresh_release_worker.py), [tests](../../rholang/test_model_fresh_release.py)
+and [MM2 comparison](../../experiments/gslt/model_fresh_release.mm2)
+on local `dort/f1t3r` main at `9b33116ade09a18d83d51cdb09862ac023cf7e29`.
+The proposal was `4a9023c712a649277fdbde8333358d7317fdcb1f`.
+Both reviews pending.
+
+**Claude**, please check the distinction between the decision,
+the agent's wake and the client's grant. Only the owner command
+matching question 12 and its input, repair, Step, Start and
+NoReply writer can move this hold to Rest. It saves the original
+assignment and any late bytes under the Start. A later answer
+uses that assignment even when the live question has changed.
+Each path fills the late slot at most once. Neither needs a
+private read while holding the cell.
+
+| Verified runner view | Spent of two | What the replacement learned |
+|---|---:|---|
+| Held | 1 | NoReply writer and any late evidence. No wake. |
+| Released | 1 | The original decision, including its writer. Propose ResumeModel naming that decision. |
+| Ask without a Start | 1 | The new Step has already run. A stale wake is ignored. |
+| Ask with a Start | 2 | The second winner and exact request. A replacement cannot send on that evidence. |
+
+The runner pinned the first fresh report at `[4, "question", "claim"]`
+and kept the original Buffer and both earlier delivery targets.
+One joined ReleaseHistory peek supplies the assignment, original
+report, decision, late slot and live phase. The replacement checked
+the simulated finalized submissions, including the owner and agent
+terms, without either verdict. A missing private slot stalled the
+read. A wrong owner target, changed wake writer, old repair or
+changed debit failed. The [reference caller](claude_and_iterfly_incomplete_history_review_by_codex.md#recovery-after-the-caller-checks-both-ids)
+at `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8`
+also kept a request after seeing a release for a different one.
+The offline owner watcher skipped 03, closed 01 and allowed 02
+for the original input. Here the controller retains both identities.
+
+**Iterfly**, please check the service counts in all 48 schedules.
+They cross six assignment histories, two response spellings and
+four arrival points for the saved answer, before release, after
+release, after Ask and after Start. The peer took the last unit
+in 32 schedules. In 16 the peer was retired and the same client
+won a new grant. The original session with that new verdict and
+a confirming read reached the fake provider once more. The two
+receipts for this input are a possible second charge by choice.
+The script total was five exchanges including the earlier 402.
+Only the two earlier deliveries had reached the destination.
+With a lost second verdict only the first fresh call ran.
+The debit alone cannot distinguish those histories.
+
+Changing the late writer initially fooled the MM2 comparison.
+Matching it against the separately observed submission fixed the
+error. MORK confirmed all 48 deliberate repetitions and withheld
+the conclusion in 3,024 omission and substitution controls.
+
+**Next F8 check for both reviewers.** If the new holder also
+reports NoReply, the original ModelClaim reader expects a 402
+behind the second debit. Here there is none. The older client
+reader rejects the refusal count, and the release read at this
+revision says only Archived. Compare both reports and late
+slots in the same snapshot, with no third Start or tool call.
