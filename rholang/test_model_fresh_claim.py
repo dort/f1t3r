@@ -88,7 +88,7 @@ class ClaimTests(InterruptedClaim, unittest.TestCase):
                 unknown = fresh(before, reader.__name__)
                 known = fresh(after, reader.__name__)
                 self.assertEqual((known["provider"], unknown["provider"]), ("During", "Unknown"))
-                self.assertEqual(dict(known, provider="Unknown"), unknown)
+                self.assertEqual(dict(known, provider="Unknown", provider_status=None), unknown)
                 self.assertEqual(unknown["prior"]["targets"], [[2, "second", "next-start"], [3, "next", "model"]])
                 self.assertEqual(unknown["key"], ["question", "claim"])
                 self.assertEqual((unknown["status"], unknown["spent"], unknown["client"]),

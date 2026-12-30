@@ -29,6 +29,28 @@ SUCCESSOR = [5, "awake", "last"]
 WAKE = ["ResumeModel", "fresh", "question", "claim", "missing", "release"]
 
 
+def without_exchanges(proof):
+    """Removing both handler rows must leave every other observation intact."""
+    unknown = dict(provider="Unknown", provider_status=None)
+    return dict(proof, **unknown, successor=dict(proof["successor"], **unknown))
+
+
+def debit_facts(entry, decision, phase):
+    """Both Starts and the intervening release are visible before either response."""
+    old, (_, (fields, _, (_, n, context)), report, _), _, (status, debit) = entry
+    client, start, _ = fields[2]
+    event, spent, limit, grant, _ = debit
+    owner, _, (_, number, source, step, repair, original, target, role) = decision
+    _, following, _, (input_id, used, cap, key, _) = phase[:4]
+    return [
+        ("Report", client, context[2][1], old, start, context[1][1], str(n[1]), report, *status),
+        ("FirstDebit", event, str(spent), str(limit), *grant),
+        ("Owner", owner, role, str(number[1]), source, step, repair, original, target),
+        ("Resume", *WAKE[1:], following),
+        ("LastDebit", input_id, str(used), str(cap), *key),
+    ]
+
+
 def release_facts(config, data, proof, atoms, *, statement=None, lookup=None):
     """Keep an owner statement separate from an independent destination record."""
     def atom(raw):
@@ -41,25 +63,19 @@ def release_facts(config, data, proof, atoms, *, statement=None, lookup=None):
     if view[0] == "Via":
         _, path, view = view
     _, query, count, _, entry, decision, late, phase = view
-    old, (_, (fields, _, wait), report, _), _, (status, debit) = entry
-    _, n, context = wait
+    old, (_, (fields, _, wait), _, _), _, _ = entry
+    _, _, context = wait
     client, start, _ = fields[2]
-    event, spent, limit, grant, _ = debit
-    owner, _, (_, number, source, step, repair, original, target, role) = decision
-    _, following, (_, _, (holder, claim, _), _), (input_id, used, cap, key, _) = phase[:4]
+    _, following, (_, _, (holder, claim, _), _), _ = phase[:4]
     frozen = model_counted.convert(model_flat.restore(wait), expand=True)
     intended = model_encoding_worker.reconstruct(data["run"], frozen, fields[:3], fields[3])
     successor = proof["successor"]
     facts = [
-        ("Report", client, context[2][1], old, start, context[1][1], str(n[1]), report, *status),
-        ("FirstDebit", event, str(spent), str(limit), *grant),
-        ("Owner", owner, role, str(number[1]), source, step, repair, original, target),
+        *debit_facts(entry, decision, phase),
         ("Late", *(data["latest"].get("target") or query)[1:], config[1], late[0], atom(model_body.response_bytes(late[2]))),
         ("Published", config[1], data["latest"]["inclusions"][RETURN]["deploy"]),
         ("Assigned", old, client, start, atom(intended["payload"])),
-        ("Resume", *WAKE[1:], following),
         ("Assigned", following, holder, claim, atom(bytes.fromhex(successor["request_body"]))),
-        ("LastDebit", input_id, str(used), str(cap), *key),
     ]
     # Require two arrivals before projecting to a set of MM2 facts.
     # At Ask only the successor's request is available for comparison.
@@ -284,7 +300,7 @@ class ReleaseScenario(RelayScenario, InterruptedClaim):
         self.assertEqual(self.primary.accepted, [])
         data["provider"].append([226, records[-1]])
         proof = recover()
-        self.assertEqual(proof, dict(blind, successor=dict(blind["successor"], provider="During")))
+        self.assertEqual(proof, dict(blind, successor=dict(blind["successor"], provider="During", provider_status=200)))
         result = model_flat.answer(**self.read_flat(claimed, peer, "second-result", 1150),
                                    client=peer, status=code, data=body)
         return data, claimed, result, proof
@@ -300,7 +316,7 @@ class ReleaseTests(ReleaseScenario, unittest.TestCase):
                 self.assertEqual(proof["timing"], ["During"] * 9)
                 rows = data["provider"]
                 second = worker.recover(**dict(data, provider=[rows[0], rows[2]]))
-                self.assertEqual(second, dict(proof, provider="Unknown"))
+                self.assertEqual(second, dict(proof, provider="Unknown", provider_status=None))
 
     def test_stale_owner_and_wake_do_not_spend_or_replace_the_hold(self):
         held, data, _, answer, decision = self.held()
@@ -488,12 +504,16 @@ class SecondCall(ReleaseScenario):
         claimed, request, second = self.take_last_unit(data, asked, client, compact, lost, refusal=refusal)
         return data, claimed, log, request, (original, first, RETURN), (client, second, "second-note")
 
-    def take_last_unit(self, data, asked, client, compact, lost, *, refusal=False):
+    def start_last(self, data, asked, client):
         live = model_flat.live_start(self.client_read(asked, client, "prepare", 1142))
         claimed, won = self.issue_fresh(data, asked, client, next(live), "last", 1143, verdict=True)
         confirmed = self.client_read(claimed, client, "confirm-second", 1144)
         request = live.send(("last", won, confirmed))
         live.close()
+        return claimed, request
+
+    def take_last_unit(self, data, asked, client, compact, lost, *, refusal=False):
+        claimed, request = self.start_last(data, asked, client)
         self.handler.status = 402 if refusal else 200
         response = ERROR if refusal else model_body.response_bytes(model_body.reports("last")[int(not compact)])
         second = None
@@ -563,7 +583,7 @@ class TwoReports(SecondCall, unittest.TestCase):
         self.assertEqual((later["provider"], later["report"], later["answer"], later["response"]),
                          ("During", "unknown", None, None))
         blind = worker.recover(**dict(data, provider=data["provider"][:1]))
-        self.assertEqual(blind, dict(proof, provider="Unknown", successor=dict(later, provider="Unknown")))
+        self.assertEqual(blind, without_exchanges(proof))
         self.assertEqual(self.handler.served, 5)
 
     def test_both_slots_are_needed_and_crossed_copies_fail(self):
@@ -669,7 +689,7 @@ class SuccessorNote(SecondCall, unittest.TestCase):
                     self.assertEqual(bytes.fromhex(view["response"]), base64.b64decode(row["response_body"]))
                 self.assertEqual(fresh(lost, worker.__name__), dict(proof, successor=dict(second, destination="Unknown")))
                 blind = worker.recover(**dict(data, provider=data["provider"][:1]))
-                self.assertEqual(blind, dict(proof, provider="Unknown", successor=dict(second, provider="Unknown")))
+                self.assertEqual(blind, without_exchanges(proof))
 
     def test_first_connection_reset_leaves_only_the_second_response(self):
         data, asked = self.released_after_reset()
@@ -1073,8 +1093,7 @@ class ArchivedDelivery(ArchiveScenario, unittest.TestCase):
                 for sample, want in ((joint, expected), (separate, expected), (lost, absent), (missing, absent)):
                     self.assertEqual(fresh(sample, worker.__name__), want)
                 blind = dict(joint, provider=joint["provider"][:1])
-                self.assertEqual(worker.recover(**blind),
-                                 dict(expected, provider="Unknown", successor=dict(expected["successor"], provider="Unknown")))
+                self.assertEqual(worker.recover(**blind), without_exchanges(expected))
 
     def test_a_new_repair_and_new_debit_do_not_replace_either_archived_attempt(self):
         state, separate, joint, _, _ = self.rollback(add_task=True)

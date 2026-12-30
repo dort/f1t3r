@@ -9,7 +9,7 @@ import unittest
 
 from experiments.gslt.check_row_evidence import compare_actions
 from . import (check_replies, helpers, model_body, model_claim, model_clients, model_delivery_status, model_flat,
-               model_fresh_outcome as outcome, model_fresh_relay, model_fresh_reply)
+               model_fresh_claim, model_fresh_outcome as outcome, model_fresh_relay, model_fresh_reply)
 from .test_model_claim import claim_orders
 from .test_model_fresh_claim import InterruptedClaim
 from .test_model_fresh_relay import RelayScenario, RETURN
@@ -83,7 +83,7 @@ class OutcomeTests(RelayScenario, InterruptedClaim, unittest.TestCase):
                 self.assertFalse({"command", "offer", "relay"} & proof.keys())
                 # Both outcomes remain attributable without any fresh provider evidence.
                 blind = dict(payload, provider=payload["provider"][:1])
-                self.assertEqual(outcome.recover(**blind), dict(proof, provider="Unknown"))
+                self.assertEqual(outcome.recover(**blind), dict(proof, provider="Unknown", provider_status=None))
                 self.refused(state, config[1], answer, 1132)
                 for role in (A, B):
                     with self.assertRaises(ValueError):
@@ -121,8 +121,24 @@ class OutcomeTests(RelayScenario, InterruptedClaim, unittest.TestCase):
         self.assertEqual(self.handler.served, 4)
         self.assertEqual([r["request_deploy_id"] for r in helpers.read(self.log)[2:]], ["next", "question"])
 
+    def test_logged_refusal_cannot_corroborate_a_prepared_success(self):
+        _, _, _, data = self.stop()
+        refused, _ = self.interrupt_fresh(accepted=True, refusal=True)
+        proof = model_fresh_claim.recover(**refused)
+        self.assertEqual((proof["status"], proof["provider_status"]), ("Unreported", 402))
+        with self.assertRaisesRegex(ValueError, "different saved return"):
+            model_fresh_relay.recover(**dict(data, snapshot=refused))
+
     def test_no_copy_after_actual_connection_loss_preserves_the_hold(self):
-        payload, live = self.interrupt_fresh(accepted=True)
+        for refusal in (False, True):
+            with self.subTest(refusal=refusal):
+                self.check_reset(refusal)
+
+    def check_reset(self, refusal):
+        payload, live = self.interrupt_fresh(accepted=True, refusal=refusal)
+        claim = fresh(payload, model_fresh_claim.__name__)
+        self.assertEqual((claim["status"], claim["spent"], claim["provider"]), ("Unreported", 1, "During"))
+        self.assertEqual(claim["provider_status"], 402 if refusal else 200)
         report = ["ReportModel", ["Number", 12], "fresh", "question", [live[1][1], "Compact1"], "claim", ["NoReply"]]
         held, _ = self.issue_fresh(payload, live, A, report, "missing", 1128)
         self.read_outcome(held, payload, 1129)
@@ -130,8 +146,9 @@ class OutcomeTests(RelayScenario, InterruptedClaim, unittest.TestCase):
         self.assertEqual((proof["status"], proof["writer"], proof["spent"]), ("NoReply", "missing", 1))
         self.assertEqual((proof["answer"], proof["response"], proof["value"]), (None, None, None))
         self.assertEqual(proof["provider"], "During")
+        self.assertEqual(proof["provider_status"], 402 if refusal else 200)
         payload["provider"].pop()
-        self.assertEqual(outcome.recover(**payload), dict(proof, provider="Unknown"))
+        self.assertEqual(outcome.recover(**payload), dict(proof, provider="Unknown", provider_status=None))
         self.check_hold(held)
         self.assertEqual(self.handler.served, 4)
 

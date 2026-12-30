@@ -80,7 +80,7 @@ class RelayTests(RelayScenario, unittest.TestCase):
                 proof = fresh(dict(data, submission=submission), relay.__name__)
                 self.assertEqual(proof, dict(held, submission=dict(deploy=RETURN, state=state)))
             no_log = dict(snap, provider=snap["provider"][:1])
-            self.assertEqual(fresh(dict(data, snapshot=no_log), relay.__name__), dict(held, provider="Unknown"))
+            self.assertEqual(fresh(dict(data, snapshot=no_log), relay.__name__), dict(held, provider="Unknown", provider_status=None))
             original = json.loads(data["prepared"])
             other = model_body.reports("claim")[int(not compact)]
             term = model_counted.command_term(self.run_id, URI, [*answer[:-1], other])

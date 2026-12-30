@@ -98,30 +98,33 @@ def check_live(run, uri, buffer, original, reply, latest, provider, destination,
     observed, reports = check_exchange(run, current, extra, taken, seen, stop, back)
     proof = dict(prior=prior, pause=pause, event=current["event"], key=key, writers=writers,
                  client=current["client"], timing=timing, status=current["status"], spent=current["spent"],
-                 provider=observed)
+                 **observed)
     return proof, refs, reports
 
 
 def check_exchange(run, current, extra, taken, seen, stop, back, *, answer=None, refused=False):
-    """Corroborate the original bytes independently of the client's report."""
+    """Check handler evidence separately from what the client could publish."""
     step, start = current["key"]
     reports = [] if refused else model_body.reports(start)
-    observed = "Unknown"
+    observed = dict(provider="Unknown", provider_status=None)
     if extra:
         match extra:
-            case [[at, row]] if type(at) is int and taken < at and seen[start][2] <= at:
+            case [[at, dict() as row]] if type(at) is int and taken < at and seen[start][2] <= at:
                 expected = dict(run=run, request_id=step, attempt=current["number"] + 1,
                                 payload=bytes.fromhex(current["request_body"]))
-                if refused:
+                # A reset can lose a 402 before any report, or leave
+                # NoReply. Such a row cannot back a saved or late 200.
+                if refused or (answer is None and row.get("status") == 402):
                     require(query_start_worker.matches_bytes(
                         [row], expected, bytes.fromhex(model_outage.REFUSED[2]), status=402),
                         "unrelated credit refusal")
+                    reports = []
                 else:
                     reports = [report for report in reports if query_start_worker.matches_bytes(
                         [row], expected, model_body.response_bytes(report), status=200)]
                     require(len(reports) == 1, "unrelated fresh exchange")
                 require(answer is None or at <= seen[answer][1], "exchange after the recorded outcome")
-                observed = buffered.window(at, stop, back)
+                observed.update(provider=buffered.window(at, stop, back), provider_status=row["status"])
             case _:
                 raise ValueError("need at most one fresh exchange after Start")
     return observed, reports

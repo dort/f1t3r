@@ -142,7 +142,7 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
     return dict(prior=prior, pause=pause, key=key, event=current["event"], client=client,
                 writers=writers, timing=timing, spent=current["spent"], status=current["status"],
                 writer=current["writer"], answer=answer, response=model_body.response_bytes(body).hex() if body else None,
-                value=current.get("value"), provider=observed)
+                value=current.get("value"), **observed)
 
 
 if __name__ == "__main__":

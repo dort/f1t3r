@@ -1,17 +1,19 @@
-"""Two debits, one refusal. Only the first call can supply a late answer."""
+"""Separate two debits from handler arrivals and the client's reported refusal."""
 import base64
+from contextlib import closing
 from copy import deepcopy
 from itertools import product
 import json
 import os
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 from experiments.gslt.check_row_evidence import compare_actions
 from . import (check_replies, helpers, model_body, model_clients, model_flat, model_fresh_release_worker as worker,
                model_outage, model_release_refusal)
 from .test_model_claim import claim_orders
-from .test_model_fresh_release import RETURN, TARGET, WAKE, SecondCall, release_facts
+from .test_model_fresh_release import RETURN, TARGET, WAKE, SecondCall, debit_facts, release_facts
 from .test_model_refusal import ERROR
 from .test_model_return import broken_relay_evidence
 from .test_model_routes import A, B
@@ -127,8 +129,7 @@ class RefusalTests(SecondCall, unittest.TestCase):
             self.assertIsNone(blind["successor"].get("provider_status"))
             self.assertEqual(blind["successor"]["response"], response)
 
-    def successor_arrives_first(self, config, compact, refusal, *, stall_before_send=False):
-        """Delay the original POST until the successor has returned, on either side of send."""
+    def release_in_transit(self, config, *, stall_before_send=False):
         waiting, data, destination = self.fresh_question(config)
         data["outage"]["restored"] = 226
         client = config[1]
@@ -147,6 +148,14 @@ class RefusalTests(SecondCall, unittest.TestCase):
 
         other = B if client == A else A
         holder = client if config[2] else other
+        return asked, data, destination, confirmed, request, wire, holder
+
+    def successor_arrives_first(self, config, compact, refusal, *, stall_before_send=False):
+        """Delay the original POST until the successor has returned, on either side of send."""
+        asked, data, destination, confirmed, request, wire, holder = self.release_in_transit(
+            config, stall_before_send=stall_before_send)
+        client = config[1]
+        other = B if client == A else A
         last, _, command = self.take_last_unit(data, asked, holder, compact, lost=False, refusal=refusal)
         writer = "second-report" if refusal else "second-note"
         settled, _ = self.issue_fresh(data, last, holder, command, writer, 1147)
@@ -174,12 +183,12 @@ class RefusalTests(SecondCall, unittest.TestCase):
         self.refused(state, "agent", WAKE, 1150)
         self.refused(state, holder, ["StartModel", *command[1:5]], 1150)
         if refusal:
-            self.assertEqual(state[0][3], claimed[0][3])
+            self.assertEqual(state[0][3], asked[0][3])
             self.read_refusal(state, data, 1151)
         else:
             offer = model_flat.pack(state[2][1])
             self.assertEqual(offer[3:], ["awake", ["Number", 13], state[1][1], writer, ["Ids", ["A", "C"]]])
-            self.assertEqual(state[0][3][1], ["Add", ["Did", "open_tasks", offer[-1]], claimed[0][3][1]])
+            self.assertEqual(state[0][3][1], ["Add", ["Did", "open_tasks", offer[-1]], asked[0][3][1]])
             state, won = self.issue_fresh(data, state, "helper", ["Start", offer], "sent", 1151, verdict=True)
             self.assertEqual(won["kind"], "Started")
             helpers.append(destination, ["Accepted", self.run_id, offer, "sent"])
@@ -191,6 +200,111 @@ class RefusalTests(SecondCall, unittest.TestCase):
         self.assertEqual(rows, [row for _, row in data["provider"][1:]])
         self.assertEqual([row["attempt"] for row in rows], ["14", "13"])
         return state, data
+
+    def before_report(self, config, first, second):
+        """Lose each connection before the handler or after its independent write."""
+        asked, data, destination, _, original, wire, holder = self.release_in_transit(config)
+        claimed, successor = self.start_last(data, asked, holder)
+        for link, code, start, tick in ((helpers.send_request(**successor), second, "last", 216),
+                                       (wire, first, "claim", 218)):
+            self.handler.status = code
+            body = ERROR if code == 402 else model_body.response_bytes(model_body.reports(start)[0])
+            method = "do_POST" if code is None else "send_response"
+            with closing(link), patch.object(self.handler, method, side_effect=ConnectionResetError), \
+                    self.assertRaises(ConnectionResetError):
+                helpers.finish_exchange(self.handler, self.log, link, body)
+            if code is not None:
+                data["provider"].append([tick, helpers.read(self.log)[-1]])
+        receipt = self.observe_release(claimed, data, 1146)
+        self.assertEqual(helpers.read(self.log)[3:], [row for _, row in data["provider"][1:]])
+        self.assertEqual(self.handler.served, 3 + (first is not None) + (second is not None))
+        self.assertEqual(helpers.read(destination), [row for _, row in data["destination"]])
+        return claimed, data, receipt, (original, successor)
+
+    def test_same_two_debits_with_zero_one_or_two_handler_rows(self):
+        for config in claim_orders():
+            baseline = None
+            for first, second in product((None, 200, 402), repeat=2):
+                with self.subTest(config=config, first=first, second=second):
+                    state, data, receipt, requests = self.before_report(config, first, second)
+                    proof = fresh(data, worker.__name__)
+                    self.assertEqual((proof["phase"], proof["spent"], proof["proposal"]), ("Ask", 2, []))
+                    self.assertEqual(proof["successor"]["request_body"], requests[1]["payload"].hex())
+                    for view, code in zip((proof, proof["successor"]), (first, second), strict=True):
+                        self.assertEqual(view["provider"], "Unknown" if code is None else "During")
+                        self.assertEqual(view["provider_status"], code)
+                        self.assertIsNone(view.get("answer"))
+                        self.assertIsNone(view.get("response"))
+                    blind = worker.recover(**dict(data, provider=data["provider"][:1]))
+                    if baseline is None:
+                        baseline = state, receipt, proof
+                    self.assertEqual((state, receipt, blind), baseline)
+                    self.refused(state, "agent", WAKE, 1150)
+                    for role in A, B:
+                        with self.assertRaises(ValueError):
+                            next(model_flat.live_start(self.client_read(state, role, "restart-" + role, 1150)))
+
+    def test_refusal_evidence_must_match_one_attempt_and_cannot_back_a_late_answer(self):
+        _, data, _, _ = self.before_report((A, A, False), 402, 402)
+        prefix, second, first = data["provider"]
+        self.assertEqual(second[1]["response_body"], first[1]["response_body"])
+        for field in ("attempt", "request_deploy_id", "body"):
+            changed = [second[0], dict(second[1], **{field: first[1][field]})]
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                worker.recover(**dict(data, provider=[prefix, changed, first]))
+        with self.assertRaisesRegex(ValueError, "duplicate provider row"):
+            worker.recover(**dict(data, provider=[prefix, second, first, [219, second[1]]]))
+        _, late = self.successor_arrives_first((A, A, False), False, False)
+        for position in (1, 2):
+            # The grant and request match. The recorded response contradicts the log.
+            changed = deepcopy(late)
+            _, row = changed["provider"][position]
+            row.update(status=402, response_body=first[1]["response_body"])
+            with self.assertRaisesRegex(ValueError, "unrelated fresh exchange"):
+                worker.recover(**changed)
+
+    @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN to compare grants and arrivals")
+    def test_mm2_counts_grants_separately_from_handler_rows(self):
+        cases, atoms = [], {}
+
+        def atom(raw):
+            return atoms.setdefault(raw, f"bytes{len(atoms)}")
+
+        for config, first, second in product(claim_orders(), (None, 200, 402), (None, 200, 402)):
+            _, data, receipt, requests = self.before_report(config, first, second)
+            _, _, _, _, entry, decision, _, phase = receipt["details"][1]
+            tag, following, (_, _, (holder, grant, _), _), _ = phase
+            winners = []
+            for request in requests:
+                meta = json.loads(request["payload"])["metadata"]
+                winners.extend((request["request_id"], meta["start"], meta["assignment"][2][0]))
+            core = [
+                *debit_facts(entry, decision, phase),
+                ("LiveGrant", tag, following, holder, grant),
+                ("Winners", *winners),
+            ]
+            check = [*core, ("CheckDebits",)]
+            cases.append((check, ("Reserved", "release", "question", "claim", "awake", "last")))
+            cases.extend(broken_relay_evidence(check))
+
+            # The handler sees 14 before 13 when both arrive. Include
+            # the exact request, attempt header and body in each check.
+            rows = iter(data["provider"][1:])
+            for request, code, writer in ((requests[1], second, "last"), (requests[0], first, "claim")):
+                wire = ("Wire", request["request_id"], writer, str(request["attempt"]), atom(request["payload"]))
+                if code is None:
+                    cases.append(([*core, wire], None))
+                    continue
+                _, row = next(rows)
+                body = ERROR if code == 402 else model_body.response_bytes(model_body.reports(writer)[0])
+                response = ("Response", writer, str(code), atom(body))
+                arrival = ("Arrival", row["request_deploy_id"], row["attempt"], atom(base64.b64decode(row["body"])),
+                           str(row["status"]), atom(base64.b64decode(row["response_body"])))
+                facts = [*core, wire, response, arrival]
+                cases.append((facts, ("Observed", request["request_id"], writer, str(request["attempt"]), str(code))))
+                cases.extend(broken_relay_evidence(facts))
+        counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_fresh_release.mm2", cases)
+        self.assertEqual(counts, dict(Reserved=54, Observed=72, withheld=36 + 54 * 50 + 72 * 64))
 
     def test_original_post_can_arrive_after_the_successor_settles(self):
         for config, compact, refusal in product(claim_orders(), (False, True), (False, True)):
@@ -220,7 +334,8 @@ class RefusalTests(SecondCall, unittest.TestCase):
         self.assertEqual(state, ordinary)
         prefix, second, first = data["provider"]
         proof = worker.recover(**data)
-        self.assertEqual(worker.recover(**dict(data, provider=[prefix, second])), dict(proof, provider="Unknown"))
+        self.assertEqual(worker.recover(**dict(data, provider=[prefix, second])),
+                         dict(proof, provider="Unknown", provider_status=None))
         for rows in ([first, second], [second, [216, first[1]]], [[214, second[1]], first],
                      [[221, second[1]], first], [second, [231, first[1]]], [second, first, [228, first[1]]],
                      [second, [227, dict(first[1], body=second[1]["body"])]]):

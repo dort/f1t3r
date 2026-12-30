@@ -115,3 +115,24 @@
             (LiveStore $v Rest Ready Reported $event $next $grant $refused $at $repair $store)
             (Interval $v 1 $next $grant $refused $at $next $grant $refused $at))
          (, (Action $v Exhausted $decision $writer $next $grant $refused)))
+; The second Start is still live. Count grants even if neither
+; connection reached the handler. Neither conclusion grants a send.
+(exec 30 (, (Report $v $client $event $old $start $repair $n $report NoReply)
+            (FirstDebit $v $event 1 2 $old $start)
+            (Owner $v $decision owner $n $event $old $repair $start $report)
+            (Resume $v $event $old $start $report $decision $next)
+            (LiveGrant $v Ask $next $holder $grant)
+            (LastDebit $v $event 2 2 $next $grant)
+            (Winners $v $old $start $client $next $grant $holder))
+         (, (Waiting $v $decision $old $start $next $grant)))
+(exec 31 (, (Waiting $v $decision $old $start $next $grant) (CheckDebits $v))
+         (, (Action $v Reserved $decision $old $start $next $grant)))
+; Compare one handler row at a time against the independent wire
+; request and fixture response. A logged status is not a payment.
+(exec 32 (, (Waiting $v $decision $old $start $next $grant))
+         (, (Attempt $v $old $start 13) (Attempt $v $next $grant 14)))
+(exec 33 (, (Attempt $v $step $start $number)
+            (Wire $v $step $start $number $request)
+            (Response $v $start $code $body)
+            (Arrival $v $step $number $request $code $body))
+         (, (Action $v Observed $step $start $number $code)))

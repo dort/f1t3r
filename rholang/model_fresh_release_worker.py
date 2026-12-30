@@ -395,11 +395,6 @@ def check_confirmation(run, newer, offer, delivery, status, past):
     check_receipt({"suffix": newer["rows"][-len(suffix):]}, {"suffix": suffix})
 
 
-def lost_refusal(rows, answer):
-    """Select the 402 byte check for a missing answer. Only the independent log can supply the status."""
-    return answer is None and len(rows) == 1 and rows[0][1].get("status") == 402
-
-
 def recover(run, uri, buffer, original, reply, latest, provider, destination, outage, *, delivery=None, head=None,
             pages=(), path_inclusions=None):
     """The host can supply either, both or neither of the two fresh provider rows."""
@@ -486,21 +481,17 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
                 previous = at
             case _:
                 raise ValueError("unrelated or out of order provider row")
-    first_402 = lost_refusal(rows[ask], writer)
     observed, reports = model_fresh_claim.check_exchange(
-        run, old, rows[ask], taken, seen, stop, back, answer=writer, refused=first_402)
+        run, old, rows[ask], taken, seen, stop, back, answer=writer)
     require(body is None or body in reports, "different late bytes")
     if current:
         evidence = rows[current["key"][0]]
-        # A lost 402 still leaves NoReply on the controller. Only a
-        # reported refusal must have been observed before ReportModel.
+        # Only a reported refusal must precede ReportModel.
         refused = phase[0] == "Refused"
-        lost_402 = phase[0] == "Reported" and lost_refusal(evidence, current["answer"])
-        current["provider"], reports = model_fresh_claim.check_exchange(
-            run, current, evidence, taken, seen, stop, back, refused=refused or lost_402,
+        later_observed, reports = model_fresh_claim.check_exchange(
+            run, current, evidence, taken, seen, stop, back, refused=refused,
             answer=current["report"] if refused else current.get("answer"))
-        if refused or lost_402:
-            current["provider_status"] = 402 if evidence else None
+        current.update(later_observed)
         if current.get("answer"):
             require(current["response"] in [model_body.response_bytes(r).hex() for r in reports],
                     "different second response bytes")
@@ -515,9 +506,7 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
     audit = dict(prior=prior, pause=pause, key=old["key"], event=old["event"], report=old["writer"],
                  client=old["client"], answer=writer, response=model_body.response_bytes(body).hex() if body else None,
                  decision=decision, phase=phase[0], proposal=proposal, writers=writers, timing=timing,
-                 spent=2 if current else 1, provider=observed, successor=current)
-    if first_402:
-        audit["provider_status"] = 402
+                 spent=2 if current else 1, successor=current, **observed)
     if head is not None and newer["held"] is not None:
         audit["held"] = newer["held"]
     if path_inclusions is not None:
