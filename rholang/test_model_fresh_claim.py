@@ -11,6 +11,7 @@ from . import (activation_race, check_replies, helpers, model_claim, model_clien
                model_flat, model_fresh_claim as reader, model_transcript_worker)
 from .test_model_claim import claim_orders
 from .test_model_fresh_reply import FreshScenario
+from .test_model_refusal import ERROR
 from .test_model_return import URI, broken_relay_evidence
 from .test_model_routes import A, B
 from .test_query_start import fresh
@@ -20,7 +21,7 @@ class InterruptedClaim(FreshScenario):
     controller = reader.FreshClaim(A, 2000)
     query = ["ModelClaim", "question", "claim", "buffer", "rest"]
 
-    def interrupt_fresh(self, config=(A, A, False), *, accepted=False, decision="decision"):
+    def interrupt_fresh(self, config=(A, A, False), *, accepted=False, decision="decision", refusal=False):
         waiting, data, log = self.fresh_question(config, decision=decision)
         client = config[1]
         live = model_flat.live_start(self.client_read(waiting, client, "before-fresh", 1120))
@@ -38,10 +39,11 @@ class InterruptedClaim(FreshScenario):
             with self.assertRaises(StopIteration):
                 next(live)
             # The fake handler increments served and flushes its row before sending the status.
+            self.handler.status = 402 if refusal else 200
+            response = ERROR if refusal else model_transcript_worker.response("claim")
             with patch.object(self.handler, "send_response", side_effect=ConnectionResetError), \
                     self.assertRaises(ConnectionResetError):
-                helpers.exchange_bytes(self.handler, self.log, **request,
-                                       response_body=model_transcript_worker.response("claim"))
+                helpers.exchange_bytes(self.handler, self.log, **request, response_body=response)
         else:
             self.assertIsNone(won)
             term = model_counted.command_term(self.run_id, URI, start)

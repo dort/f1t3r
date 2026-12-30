@@ -4,7 +4,7 @@ import sys
 
 from . import (model_body, model_buffered_reply, model_clients, model_clients_worker, model_counted,
                model_delayed_answer_worker, model_delivery_status, model_encoding_worker, model_flat,
-               model_fresh_claim, model_fresh_reply)
+               model_fresh_claim, model_fresh_reply, model_outage)
 from .model_fresh_release import PAGE_SIZE
 from .probe import require
 from .protocol import check_receipt
@@ -30,6 +30,14 @@ def released(receipt, run, read, target, *, paired=None):
         case _:
             raise ValueError("missing resolution")
     history = dict(receipt, kind="ModelHistory", details=[ref, [height, query, count, previous, entry]])
+    # Only the refusal copy derives the owner's target from the live report.
+    # An empty selector can never yield a Released phase or propose a wake.
+    if target == []:
+        require(paired is None and isinstance(phase, list) and phase[:1] == ["Refused"],
+                "expected a refusal after release")
+        target = query
+    else:
+        require(isinstance(phase, list) and phase[:1] != ["Refused"], "expected a pinned release")
     old = model_flat.recover(receipt=history, run=run, read=read, target=target)
     require(target and old["spent"] == 1 and old["status"] == "NoReply" and old["at"] <= closed <= height,
             "wrong report for release")
@@ -44,8 +52,8 @@ def released(receipt, run, read, target, *, paired=None):
     elif phase == ["Archived"]:
         require(old["position"] < count, "head marked archived")
     else:
-        require(isinstance(phase, list) and phase and phase[0] in ("Released", "Ask", "Reported", "Noted")
-                and count == old["position"] + int(phase[0] in ("Reported", "Noted")),
+        require(phase and phase[0] in ("Released", "Ask", "Reported", "Refused", "Noted")
+                and count == old["position"] + int(phase[0] in ("Reported", "Refused", "Noted")),
                 "wrong release position")
     return old, decision, late, phase
 
@@ -133,6 +141,7 @@ def successor(run, read, old, decision, phase, height):
             return [], None, wake
         case (["Ask", str(step), fields, debit]
               | ["Reported", str(step), fields, debit, _, _, _]
+              | ["Refused", str(step), fields, debit, _, _, _, _]
               | ["Noted" | "Archived", str(step), fields, debit, _, _, _, _, _, _]) if step:
             assignment, recipe = model_encoding_worker.assignment(fields)
             _, through, claim = assignment
@@ -157,7 +166,16 @@ def successor(run, read, old, decision, phase, height):
     wait = model_counted.convert(["AwaitAnswer", n, context], expand=True)
     request = model_encoding_worker.reconstruct(run, wait, assignment, recipe)
     current = dict(key=key, client=client, number=number, request_body=request["payload"].hex())
-    if phase[0] == "Reported":
+    if phase[0] == "Refused":
+        report, when, refusal, summary = phase[4:]
+        require(isinstance(report, str) and report and type(when) is int and at <= when <= height,
+                "wrong refusal writer or height")
+        endpoint = [key, report, when]
+        check_receipt(dict(body=refusal, summary=summary),
+                      dict(body=model_outage.REFUSED, summary=[1, endpoint, endpoint]))
+        actions.append((when, (report, client, ["ReportModel", *refs, start, refusal])))
+        current.update(report=report, status="Refused", response=refusal[2], remaining=0)
+    elif phase[0] == "Reported":
         report, lost, late = phase[4:]
         require(isinstance(report, str) and report and type(lost) is int and at <= lost <= height,
                 "wrong second report")
@@ -377,6 +395,11 @@ def check_confirmation(run, newer, offer, delivery, status, past):
     check_receipt({"suffix": newer["rows"][-len(suffix):]}, {"suffix": suffix})
 
 
+def lost_refusal(rows, answer):
+    """Select the 402 byte check for a missing answer. Only the independent log can supply the status."""
+    return answer is None and len(rows) == 1 and rows[0][1].get("status") == 402
+
+
 def recover(run, uri, buffer, original, reply, latest, provider, destination, outage, *, delivery=None, head=None,
             pages=(), path_inclusions=None):
     """The host can supply either, both or neither of the two fresh provider rows."""
@@ -400,7 +423,8 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
                 "repair writer reused by an earlier turn")
     else:
         target, paired = latest.get("target"), latest.get("paired")
-        require(isinstance(target, list) and len(target) == 3, "missing release target")
+        require(isinstance(target, list) and (len(target) == 3 or (not target and paired is None and delivery is None)),
+                "missing release target")
         args = [] if paired is None else [paired]
         receipt = model_delivery_status.observation(result, run, uri, read, target, "ReleaseHistory", *args)
     if delivery is not None:
@@ -459,12 +483,21 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
             case _:
                 raise ValueError("unrelated or out of order provider row")
     require(extra == [row for group in rows.values() for row in group], "reversed exchanges")
+    first_402 = lost_refusal(rows[ask], writer)
     observed, reports = model_fresh_claim.check_exchange(
-        run, old, rows[ask], taken, seen, stop, back, answer=writer)
+        run, old, rows[ask], taken, seen, stop, back, answer=writer, refused=first_402)
     require(body is None or body in reports, "different late bytes")
     if current:
+        evidence = rows[current["key"][0]]
+        # A lost 402 still leaves NoReply on the controller. Only a
+        # reported refusal must have been observed before ReportModel.
+        refused = phase[0] == "Refused"
+        lost_402 = phase[0] == "Reported" and lost_refusal(evidence, current["answer"])
         current["provider"], reports = model_fresh_claim.check_exchange(
-            run, current, rows[current["key"][0]], taken, seen, stop, back, answer=current.get("answer"))
+            run, current, evidence, taken, seen, stop, back, refused=refused or lost_402,
+            answer=current["report"] if refused else current.get("answer"))
+        if refused or lost_402:
+            current["provider_status"] = 402 if evidence else None
         if current.get("answer"):
             require(current["response"] in [model_body.response_bytes(r).hex() for r in reports],
                     "different second response bytes")
@@ -480,6 +513,8 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
                  client=old["client"], answer=writer, response=model_body.response_bytes(body).hex() if body else None,
                  decision=decision, phase=phase[0], proposal=proposal, writers=writers, timing=timing,
                  spent=2 if current else 1, provider=observed, successor=current)
+    if first_402:
+        audit["provider_status"] = 402
     if head is not None and newer["held"] is not None:
         audit["held"] = newer["held"]
     if path_inclusions is not None:

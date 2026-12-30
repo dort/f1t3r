@@ -15,6 +15,7 @@ from . import (check_replies, helpers, model_body, model_claim, model_clients, m
 from .test_model_claim import claim_orders
 from .test_model_fresh_claim import InterruptedClaim
 from .test_model_fresh_relay import RelayScenario, RETURN
+from .test_model_refusal import ERROR
 from .test_model_return import broken_relay_evidence
 from .test_model_routes import A, B
 from .test_query_start import fresh
@@ -53,7 +54,7 @@ def release_facts(config, data, proof, atoms, *, statement=None, lookup=None):
         ("Report", client, context[2][1], old, start, context[1][1], str(n[1]), report, *status),
         ("FirstDebit", event, str(spent), str(limit), *grant),
         ("Owner", owner, role, str(number[1]), source, step, repair, original, target),
-        ("Late", *data["latest"].get("target", query)[1:], config[1], late[0], atom(model_body.response_bytes(late[2]))),
+        ("Late", *(data["latest"].get("target") or query)[1:], config[1], late[0], atom(model_body.response_bytes(late[2]))),
         ("Published", config[1], data["latest"]["inclusions"][RETURN]["deploy"]),
         ("FirstLog", first["request_deploy_id"], left["start"], left["assignment"][2][0],
          str(first["status"]), atom(base64.b64decode(first["response_body"]))),
@@ -65,6 +66,11 @@ def release_facts(config, data, proof, atoms, *, statement=None, lookup=None):
               str(second["status"]), atom(raw))
     if phase[0] == "Ask":
         return [*facts, ("SecondLog", *logged)]
+    if phase[0] == "Refused":
+        writer, at, (protocol, code, body), (count, left, right) = phase[4:]
+        return [*facts, ("Returned", *logged, atom(base64.b64decode(second["response_body"]))),
+                ("Refusal", following, claim, holder, writer, str(at), protocol, code, atom(bytes.fromhex(body))),
+                ("Interval", str(count), *left[0], left[1], str(left[2]), *right[0], right[1], str(right[2]))]
 
     def offered(row):
         return (*row[2:4], str(row[4][1]), *row[5:7], *row[7][1])
@@ -155,8 +161,8 @@ class ReleaseScenario(RelayScenario, InterruptedClaim):
         decision = ["SupersedeModel", *answer[1:4], answer[4][0], answer[5], "missing", "owner"]
         return held, payload, log, answer, decision
 
-    def released_after_reset(self):
-        data, first = self.interrupt_fresh(accepted=True)
+    def released_after_reset(self, *, refusal=False):
+        data, first = self.interrupt_fresh(accepted=True, refusal=refusal)
         report = ["ReportModel", ["Number", 12], "fresh", "question", [first[1][1], "Compact1"], "claim", ["NoReply"]]
         held, _ = self.issue_fresh(data, first, A, report, "missing", 1128)
         self.refused(held, "helper", ["Answer", report[1], ["Define", held[1][1], held[1][2], SECOND]], 1129)
@@ -467,22 +473,23 @@ class ReleaseTests(ReleaseScenario, unittest.TestCase):
 
 
 class SecondCall(ReleaseScenario):
-    def second_call(self, config, compact, *, lost=False):
+    def second_call(self, config, compact, *, lost=False, refusal=False):
         held, data, log, first, decision = self.held(config, compact)
         original = config[1]
         client = original if config[2] else B if original == A else A
         released, _ = self.issue_fresh(data, held, "owner", decision, "release", 1130)
         asked, _ = self.issue_fresh(data, released, "agent", WAKE, "awake", 1136)
-        claimed, request, second = self.take_last_unit(data, asked, client, compact, lost)
+        claimed, request, second = self.take_last_unit(data, asked, client, compact, lost, refusal=refusal)
         return data, claimed, log, request, (original, first, RETURN), (client, second, "second-note")
 
-    def take_last_unit(self, data, asked, client, compact, lost):
+    def take_last_unit(self, data, asked, client, compact, lost, *, refusal=False):
         live = model_flat.live_start(self.client_read(asked, client, "prepare", 1142))
         claimed, won = self.issue_fresh(data, asked, client, next(live), "last", 1143, verdict=True)
         confirmed = self.client_read(claimed, client, "confirm-second", 1144)
         request = live.send(("last", won, confirmed))
         live.close()
-        response = model_body.response_bytes(model_body.reports("last")[int(not compact)])
+        self.handler.status = 402 if refusal else 200
+        response = ERROR if refusal else model_body.response_bytes(model_body.reports("last")[int(not compact)])
         second = None
         if lost:
             with patch.object(self.handler, "send_response", side_effect=ConnectionResetError), \
@@ -490,8 +497,8 @@ class SecondCall(ReleaseScenario):
                 helpers.exchange_bytes(self.handler, self.log, **request, response_body=response)
         else:
             status, body = helpers.exchange_bytes(self.handler, self.log, **request, response_body=response)
-            second = model_flat.answer(**self.read_flat(claimed, client, "save", 1145),
-                                       client=client, status=status, data=body)
+            fields = dict(self.read_flat(claimed, client, "save", 1145), client=client, status=status, data=body)
+            second = model_flat.report(**fields, request=request) if refusal else model_flat.answer(**fields)
         data["provider"].append([216, helpers.read(self.log)[-1]])
         return claimed, request, second
 

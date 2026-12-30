@@ -1,0 +1,53 @@
+  // A second debit can be the first refusal. Compare the live
+  // interval with the empty summary frozen at Start. No wake here.
+  contract refusedRelease(@facts, @store, @job, @index, @height, @steps, out) = {
+    match [index, job] {
+      [[count, key, _, budget], ["Reported", input, ask, start, report, at, REFUSAL]] => {
+        if (count > 1 and key == [ask, start] and not (height < at) and
+            budget == [input, 2, 2, key, [1, [key, report, at], [key, report, at]]]) {
+          new head, prior in {
+            lookupNote!(index, [], *head) |
+            for (@entry <- head) {
+              match entry {
+                [[old, first], [step, ["ModelReport", [[priority, through, [client, winner, called], recipe],
+                  base, wait], writer, when], [], [REFUSAL, debit]]] => {
+                  if (step == ask and winner == start and writer == report and when == at and
+                      debit == [input, 2, 2, key, []] and not (at < called) and not (called < (through - WINDOW))) {
+                    resolvedNote!(facts, store, job, index, [count - 1, old, first], height, steps, *prior)
+                  } else { prior!([]) } |
+                  for (@release <- prior) {
+                    joinRefusal!(facts, store, input, base, wait, through - WINDOW, release,
+                                 ["Refused", step, [priority, through, [client, winner, called], recipe],
+                                  debit, writer, when, REFUSAL, budget.nth(4)], *out)
+                  }
+                }
+                _ => out!([])
+              }
+            }
+          }
+        } else { out!([]) }
+      }
+      _ => out!([])
+    }
+  } |
+
+  // resolvedNote checked the first NoReply and exact owner decision
+  // using the same cell and index. Return the shared context once.
+  contract joinRefusal(@facts, @store, @input, @base, @wait, @asked, @release, @phase, out) = {
+    match release {
+      [height, target, count, previous, original, [owner, closed, command], late, ["Archived"]] => {
+        match original {
+          [_, ["ModelReport", [_, origin, ["AwaitAnswer", ["Number", n],
+            ["Context", repair, ["Question", event, _], past]]], _, _], _, _] => {
+            if (origin == base and repair == store and event == input and not (asked < closed) and
+                wait == ["AwaitAnswer", ["Number", (n + 1)], ["Context", store, ["Question", input, phase.nth(1)], past]] and
+                facts == ["State", ["Turn", ["Rest"]], ["At", ["Number", (n + 2)]], ["Past", past], ["Ready"]]) {
+              out!([height, target, count, previous, original, [owner, closed, command], late, phase])
+            } else { out!([]) }
+          }
+          _ => out!([])
+        }
+      }
+      _ => out!([])
+    }
+  } |

@@ -5,7 +5,7 @@ import sys
 
 from . import (check_replies, last_batch, model_buffered_reply as buffered,
                model_body, model_claim, model_clients, model_delivery_status as status,
-               model_fresh_reply as fresh, query_start_worker)
+               model_fresh_reply as fresh, model_outage, query_start_worker)
 from .probe import require
 
 
@@ -102,20 +102,25 @@ def check_live(run, uri, buffer, original, reply, latest, provider, destination,
     return proof, refs, reports
 
 
-def check_exchange(run, current, extra, taken, seen, stop, back, *, answer=None):
+def check_exchange(run, current, extra, taken, seen, stop, back, *, answer=None, refused=False):
     """Corroborate the original bytes independently of the client's report."""
     step, start = current["key"]
-    reports = model_body.reports(start)
+    reports = [] if refused else model_body.reports(start)
     observed = "Unknown"
     if extra:
         match extra:
             case [[at, row]] if type(at) is int and taken < at and seen[start][2] <= at:
                 expected = dict(run=run, request_id=step, attempt=current["number"] + 1,
                                 payload=bytes.fromhex(current["request_body"]))
-                reports = [report for report in reports if query_start_worker.matches_bytes(
-                    [row], expected, model_body.response_bytes(report), status=200)]
-                require(len(reports) == 1 and (answer is None or at <= seen[answer][1]),
-                        "unrelated fresh exchange")
+                if refused:
+                    require(query_start_worker.matches_bytes(
+                        [row], expected, bytes.fromhex(model_outage.REFUSED[2]), status=402),
+                        "unrelated credit refusal")
+                else:
+                    reports = [report for report in reports if query_start_worker.matches_bytes(
+                        [row], expected, model_body.response_bytes(report), status=200)]
+                    require(len(reports) == 1, "unrelated fresh exchange")
+                require(answer is None or at <= seen[answer][1], "exchange after the recorded outcome")
                 observed = buffered.window(at, stop, back)
             case _:
                 raise ValueError("need at most one fresh exchange after Start")
