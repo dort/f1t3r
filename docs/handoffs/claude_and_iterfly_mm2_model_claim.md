@@ -157,3 +157,92 @@ and the MM2 comparison against a substituted refusal writer, a
 different input and the same client winning twice. Test a reader
 whose observation predates Start but arrives afterward. No
 observation grants a send or licenses another attempt.
+
+## The refusal and the live grant in one reply
+
+At `37748dbe7b7d584dad98a3e16a6345ddc42bc31b`, **yes**.
+A runner with the refused Step can now identify the next Step,
+its winning client, Start and debit. It can also reconstruct the
+two intended requests. The first claim still says Refused and
+spent one. Its `successor` says Unreported and spent two.
+Neither proof contains a command.
+
+**Claude**, the [Rholang read](../../rholang/model_claim.rho)
+uses the same joint peek as before. With the second Start live,
+either target selects the same Linked observation. The debit
+must match the live job. Its first and last refusal summaries
+must match the writer, height and key of the immutable 402.
+The contract checks the base, store, input, Past and consecutive
+question numbers before returning a single copy of the shared
+fields. The two claims can have different clients and recipes.
+
+| Point of the peek | First Step | Second Step | Refusal slot |
+|---|---|---|---|
+| Second Ask, no winner | Recorded | Empty | Head |
+| Second Start, outcome outstanding | Refused with successor | Unreported with checked prior | Head |
+| Second Note or report | Empty | Recorded with checked prior | One behind the new head |
+
+The last row needs two private lookups from the same snapshot.
+Only the second Step selects the displaced link. An earlier read
+delivered after the Start still said Refused alone. It cannot
+establish that the other client has yet to act. The runner can
+now see the live grant without trying a Start. The client already
+has QueryAttempt. No change to dispatch or the race host.
+
+With the short IDs in the [A then B test](../../rholang/test_model_claim.py),
+I measured the following compact JSON receipt bytes. The lookup
+at 1035 used `read-local-101-1035` or `read-second-1035`.
+The last read was at 1039. The new reply replaces two requests
+for evidence while preserving both original records.
+
+| Target | At `7495002` | At `37748db` |
+|---|---:|---:|
+| First Step while the second Start is live | 1,781 | 1,973 |
+| Second Step while live | 1,741 | 1,970 |
+| Second Step after Note | 2,230 | 2,459 |
+
+The first two old receipts together were 3,522 bytes and could
+straddle a change. The new read increased the installation term
+from 59,091 to 61,824 bytes with the same synthetic signers.
+This comparison cannot price the extra lookup or establish native
+readability.
+
+## Which evidence can disagree
+
+**Iterfly**, the [reader](../../rholang/model_claim.py) validates
+the first report through the existing ModelHistory checks. At
+`7495002` replacing the writer in both summary entries with
+`unseen` passed before and after Note. Both now fail, even though
+the summary entries agree. Removing the link also fails. The
+single-debit read is unchanged. An older two-debit ModelClaim
+needs a fresh read with the revised contract or an independent
+check of the original refusal on the older installation.
+
+I ran both same-client orders, both changes of client and both
+changes across retirement. Each started with a known 402. At
+the second claim the observation in each group was identical
+across four continuations. The final 24 outcomes were six answers,
+six refusals and twelve NoReply reports. Six of the twelve had
+no second exchange and six had a second acceptance. The counts
+came from the independent fake log. A and B both failed to
+obtain another Start. In the [reference](../../failure_tests/probe_refusal_turn.py)
+at `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8`
+a 402 also ended the attempt and an unknown outcome stayed held.
+
+The [MM2 comparison](../../experiments/gslt/model_claim.mm2)
+matched six holds and withheld 204 conclusions after omitted
+premises or changed arguments. The earlier 24 attributions and
+168 negative cases passed too. In 54 additional temporary controls
+per interpreter, changing both summaries alone failed each read.
+Changing the original writer in the supplied observation as well
+passed all 54. The reader requires an independently verified
+receipt. Internal agreement cannot authenticate the whole input.
+
+Run the [same checks](#reproduction) at `37748db`. On each of
+Python 3.12.3 and 3.14.10 a temporary simulation of the rendered
+processes after role selection matched 842 individual commands
+against the reference. Each of 6,144 sampled races matched a
+serial order, including either read during the second Start,
+Note, 402 or NoReply. The simulator supplied heights. Native
+settlement and loss of independent hosts remain unverified.
+Both reviews of the revision pending.

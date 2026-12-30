@@ -591,6 +591,15 @@ cannot prove that a replacement is the original live client.
 [Stopped replay](../handoffs/claude_and_iterfly_mm2_assignment.md#replay-after-an-interrupted-submission)
 now checks these copies even before the runner first submits.
 
+In [one uncontended run per design](../handoffs/claude_shard_runs_of_model_assignment_review_by_codex.md),
+the immediate grant saved 303,839 phlo against an open Start
+from Ask through Note. The two omitted commands cost 395,000.
+Ask, confirmation and Note together cost 91,161 more. The 631
+phlo gap between open and preferred Starts gives no price for
+active exclusivity. A first read at height 185 came after the
+preferred window ended at 181. In the offline retirement check
+the earlier grant stayed with A. B could not take it over.
+
 In the [independent client comparison](../handoffs/claude_and_iterfly_mm2_model_claim.md#one-read-across-note)
 the winner could confirm and finish before the rival settled.
 The same runner command recovered one debit from the live job
@@ -599,6 +608,14 @@ bodies exactly. Four lost winning receipts and four stops after
 acceptance produced identical claims in pairs. The reader needs
 the original Step ID. A displaced record still needs a history
 lookup.
+
+In the [revised read after a refusal](../handoffs/claude_and_iterfly_mm2_model_claim.md#the-refusal-and-the-live-grant-in-one-reply)
+the runner with the first Step can also identify the second live
+claim. The receipt carries both debits and one copy of the shared
+history. Once the second outcome moves the head, a read by the
+second Step still checks the prior refusal at its original slot.
+Changing the writer in both summaries then failed on either side
+of Note. The check assumes a verified receipt.
 
 **Next experiments.** Give each worker an empty local directory
 and its own route. Complete the remaining schedules offline, then
@@ -667,6 +684,8 @@ Report successful continuation separately from safe holds.
 | f1t3r release history across rollback and another repair | `df3bcebb4ca14b4083506899c6ed0a6af4eee448` |
 | f1t3r assignment at Ask, open and preferred Starts, stopped serial replay | `78e537246d4d6f056f19643b94108ba2d18bd5a2` and `0c033e10de9c3b235e33faa281db32062115649f` |
 | f1t3r independent winner and one claim read across Note | `d909e181e4bab17c751ec13b35446493e21cf004` |
+| f1t3r serial assignment report and offline comparison | `a73054fee6c05f10af6ead38e98dd50290301d1e` and `adcee15905f654075f1051131b79f35af90abbe5` |
+| f1t3r linked claims across a second Start and outcome | `37748dbe7b7d584dad98a3e16a6345ddc42bc31b` |
 | Successor and refusal controls' fake provider | `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` |
 | Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |
 | Outage tests' fake provider and [release review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#lookup-repaired-and-a-separate-release-check) | `dort/if` `5768ddb1c24ada5989c14827cd6cc53595e9663b` |

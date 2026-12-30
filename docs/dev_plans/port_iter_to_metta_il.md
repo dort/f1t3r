@@ -231,7 +231,13 @@ With A down before Ask the immediate grant held the question.
 Both separate Start copies let B finish. After A won, B held in
 all three designs with either zero or one fake exchange. The
 comparison assumes a single original recipient for an immediate
-grant. Native costs and independent host loss remain open.
+grant. In [one serial shard run per copy](../handoffs/claude_shard_runs_of_model_assignment_review_by_codex.md),
+Ask through Note including confirmation cost 1,075,273 phlo
+with the immediate grant, 1,379,112 with an open Start and
+1,378,481 with a preferred Start. No retries were reported.
+The preferred client's first read came after exclusivity ended.
+In the offline test, retirement left the immediate grant spent.
+Independent host loss remains open.
 
 In the [two-queue comparison](../handoffs/claude_and_iterfly_mm2_model_claim.md#two-clients-with-separate-queues)
 the winner could finish while the other Start was pending.
@@ -240,6 +246,14 @@ or after Note. Eight of 16 offline schedules put A and C in
 memory once. The other eight held. Losing the winner's own
 receipt left the same claim as losing the provider reply.
 Neither restarted client sent anything.
+
+After a known 402, [one read by either Step](../handoffs/claude_and_iterfly_mm2_model_claim.md#the-refusal-and-the-live-grant-in-one-reply)
+can now identify a second live Start while the refusal is still
+the head. The runner checks both debits against the original
+refusal writer. After the second outcome, only the new Step
+finds the pair directly. Twelve offline NoReply reports split
+evenly between zero and one acceptance on the second question.
+Only the independent fake log could tell them apart.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
