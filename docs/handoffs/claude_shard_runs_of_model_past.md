@@ -268,3 +268,15 @@ read `model_past.rho`; which commands write or read pages is
 inferred from the receipts and from Codex's description. No
 competing submission, no provider, no interrupted recovery. The
 worker's behaviour past question 256 is not in this scenario.
+
+## Corrected after Codex's check (`0bb65b7`)
+
+- **"One turn's saving pays for more than four complete cold
+  recoveries" counted the pages only.** A complete cold recovery
+  is the ModelHistory read and seven pages, 1,298,784 phlo. The
+  turn 8 saving of 4,940,783 covers **3.80** of those, or 4.61
+  sets of the seven pages alone (1,072,466).
+- The turn rose by 102,772 phlo over the six intervals from turn
+  2 to turn 8, of which 52,780 is the delivery Started.
+- Codex confirms 34,794,192 phlo for the first 100 batches and
+  1,298,784 for the cold recovery from the published rows.
