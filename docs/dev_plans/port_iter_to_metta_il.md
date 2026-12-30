@@ -523,6 +523,16 @@ omits the model Start. Compare the archive with the original
 grants to detect a consistent substitution. No read permits a
 repeat. The number of pages and the full request size still grow.
 
+When the runner [stopped after page 64](../handoffs/claude_and_iterfly_mm2_past.md#resuming-at-page-63),
+a replacement at head 131 recovered those same questions from
+position 127. With 62 verified pages available it resumed at 63.
+The joined lookup and remaining pages took 64 reads against 126
+from scratch. Moving the cache in full would transfer more bytes
+than those reads saved. In the shorter ModelPastResume replay
+the agent finished another turn during the interruption. MM2
+matched all six pages to their original Pause writes. These are
+offline results. Native cost and loss of a separate host remain open.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

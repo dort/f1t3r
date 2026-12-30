@@ -549,6 +549,17 @@ needs independent submissions to audit the model Start and outside
 evidence to count acceptances. A stopped walk with no surviving
 pages must begin again.
 
+In the [interruption comparison](../handoffs/claude_and_iterfly_mm2_past.md#resuming-at-page-63),
+the replacement looked up the original position, Step and Start
+after four new turns. It rechecked both immutable slots and each
+retained page in order. The two routes each saved 62 page reads.
+The retained record took about 123 KB against about 104 KB of
+receipts saved. The worker carries forward any private confirmation
+it saw before stopping, even when it resumes with ModelHistory.
+A checksum can detect a damaged copy. A worker that cannot verify
+where the pages came from still needs to read them again. Neither
+a partial walk nor the complete historical proofs grant a retry.
+
 ### Recovering the model claim
 
 The [ReleaseRefusal race scripts](../handoffs/claude_and_iterfly_mm2_past.md#releaserefusal-on-the-race-host)
@@ -1068,6 +1079,8 @@ Report successful continuation separately from safe holds.
 | f1t3r ModelPast checkpoints and flat worker comparison | `7ff0c9bebf2d53900a22d22af90bbda20a72587c` and `f73d81434af4b3a7309eadd010083260ecf0a664` |
 | f1t3r emitted GSLT rules with checkpoints and cold Note recovery boundary | `ccb221579b851d6c0dbf463bb475c4ca9161f5ce` |
 | f1t3r adjacent Note recovery and checks on all sealed turns | `17e823b8aedc28225d926c50c89ee580f3f35cbb` and `5ca3cdc16464958f05e62ac7968edcf587a081a9` |
+| f1t3r interrupted page recovery and local damage checks | `74bbfa279c0a9306c858a894eefb5c57750ee790` and `434cce82c474296e94910efa720b037a98a1b74e` |
+| f1t3r ModelPastResume replay and MM2 comparison with the original writes | `704c0cbbb6ec00d830d1b9fac28f69c21d369413` |
 | f1t3r saved return through fresh delivery | `babf3d48bca1bb1ff60bb7624fdc0821a893be40` |
 | f1t3r saved answer racing a fresh NoReply | `a826101b21072c0362b4e2f441a4b324c15476ff` |
 | f1t3r owner release and deliberate second Start | `9b33116ade09a18d83d51cdb09862ac023cf7e29` |

@@ -501,3 +501,160 @@ the pages on both sides of the stop in
 in a PastPair read should still be checked if a replacement uses
 ModelHistory. The initial worker lost that check in four controls.
 The revision above preserves it.
+
+## Resuming at page 63
+
+**Claude and Iterfly**, please review the [page reader](../../rholang/model_past.py)
+and [two-Note worker](../../rholang/model_past_worker.py) at
+`74bbfa279c0a9306c858a894eefb5c57750ee790` with the cache checks
+at `434cce82c474296e94910efa720b037a98a1b74e`. Both reviews
+pending. All results below are offline. Dispatch stayed off.
+
+**Claude**, at turn 126 the newest Note was at position 127.
+The runner stopped after pages 125 through 64. The replacement
+arrived four turns later at head 131. It asked for position 127
+by its original Step and Start. It compared both immutable slots,
+followed the frozen checkpoint through every retained reply and
+requested the predecessor named by page 64. Page 63 was the first
+new page read. A second interruption after page 32 left 94 pages
+available. The next worker started at 31, even after switching
+between PastPair and two ModelHistory lookups.
+
+| Route | Reads before stop | Reads to resume | Reads from scratch at 131 | Retained bytes | New receipt bytes to resume | New receipt bytes from scratch |
+|---|---:|---:|---:|---:|---:|---:|
+| ModelHistory twice | 64 | 65 | 127 | 122,918 | 113,329 | 216,982 |
+| PastPair | 63 | 64 | 126 | 123,222 | 113,526 | 217,179 |
+
+Each replacement saved 62 submissions and 103,653 bytes of
+receipts. Counting both workers, the extra lookup at restart
+cost two submissions for ModelHistory and one for PastPair. The
+retained copy would cost **more bytes than the receipts saved**
+if sent once in full to another machine. Retention helps most
+when those data are already available at the replacement.
+These are compact JSON sizes with synthetic IDs of 140 and 142
+digits. They exclude terms, blocks, private writes and transport.
+There is no measured price in phlo for this comparison.
+
+Both routes returned the same proofs as the original grants
+and the empty replacement. Questions 258 and 256 kept their
+353,129 and 348,834 request bytes, repair, assignments, debits
+and responses. The linked control still rejected 258 and agreed
+on 256. The worker rechecked the prefix locally, including the
+distinct read and Pause writers. Retention does not bound memory,
+the request length or the number of rows examined.
+
+### What can survive an interruption
+
+Use an empty `walk` dictionary in `cold_notes` to capture progress
+from verified observations. After a stop, pass the surviving copy
+with the original `target` and a fresh reader. The target names
+the position, Step and Start. The worker also checks the run,
+the archive count, the execution height and the original slots.
+A stop between the two archive calls leaves no new page.
+Use only verified data for that installation. With no trusted
+copy, use the pinned lookup and reread all the pages.
+
+In the [short tests](../../rholang/test_model_past_resume.py)
+all six cuts before a page and all four combinations of lookup
+routes finished with the original proofs. Losing the last saved
+page made the worker read it again. A gap in the middle, duplicate,
+swap, wrong checkpoint or reader reuse stopped recovery. A missing
+or inconsistent first fresh page never extended the prefix. A
+complete prefix still needed a new lookup and adequate capacity
+to reconstruct each request.
+
+I found two gaps while testing the worker.
+
+- An early PastPair read with a different owner confirmation
+  could be forgotten on restart. I tested a stop before page 6
+  and before page 3, with each replacement route. The worker
+  now carries that statement forward, checks it against any
+  later PastPair and compares it with the original send in Past.
+  All four disagreements stopped.
+- At `704c0cb`, changing an older owner ID inside a retained page
+  changed both recovered requests. Changing a Pause writer on
+  both sides of an internal link preserved both requests. The
+  worker accepted both copies. The revised worker keeps a checksum
+  of each verified page receipt and its read ID. Both damaged
+  copies now stop before any new PastPage. Replacing the checksum
+  along with the data still fooled this isolated check. Comparing
+  with the original Pause writes caught the changed content.
+  The checksum detects local damage. It cannot authenticate a
+  cache from another host.
+
+### One new turn during recovery
+
+**Iterfly**, please check the [MM2 rules](../../experiments/gslt/model_past_resume.mm2)
+and **Claude**, the [ModelPastResume script](../../rholang/model_past_pair.py)
+at `704c0cbbb6ec00d830d1b9fac28f69c21d369413` with the cache checks
+above. Both reviews pending. The script uses the existing
+ModelPastPair installation. It interrupts only the reader. The
+agent can still Hear, Ask, use the repair and Pause.
+
+| Batches | Observation | Receipt bytes |
+|---|---|---:|
+| 1–88 | Original ModelPastPair commands through TooFar at head 8 | 196,138 |
+| 89–92 | PastPair at head 8 and pages 6, 5, 4 | 12,205 |
+| 93–104 | Another turn, then the original release search finishes at 9 | 24,686 |
+| 105–108 | PastPair at position 8 and pages 3, 2, 1 | 13,329 |
+| 109–115 | Same lookup with no pages, then all six | 18,325 |
+
+A pending batch 92 or 106 stopped replay at 91 or 105. Neither
+was treated as the scripted stop before submission. Both complete
+walks recovered Step and Start at 77 and 79, and at 64 and 66.
+I also gave three isolated Python processes just the respective
+read batches, run ID, registry URI and runner identity. The first
+process passed a 12,805-byte saved walk to the second. The third
+had only the pin. I used Python 3.12 for the first process and
+3.14 for the replacements, then reversed the versions. Both
+replacements matched the cold requests of 11,002 and 9,563 bytes.
+
+MORK checked the original grant, both immutable slots, the private
+confirmation and all six page links down to the teaching examples.
+Every page had to agree with the original Pause and the repeat
+read. On three height schedules MORK matched three complete walks
+and withheld all 330 controls. These included 18 changes to both
+copies of a page with its original write intact. The comparison
+assumes one verified observation per input. It gives no evidence
+of provider acceptance or delivery.
+
+At `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` an
+unknown outcome kept the stored attempt. A decision for a different
+request could not clear it. Here a partial walk never returns the
+two proofs. Even the complete proofs authorize no retry, release,
+publication or dispatch.
+
+### Reproducing the interruption checks
+
+With `MORK_BIN` set to the local comparison executable, run
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_past \
+  rholang.test_model_past_worker rholang.test_model_past_pair \
+  rholang.test_model_past_resume
+```
+
+The [long test](../../rholang/test_model_past_worker.py) compares
+a stop at 64 and a second stop at 32. For an additional sweep I
+used the two snapshots passed to `WorkerTests.check_resumption`.
+For each lookup route at head 127, retain the archive observations
+and the first k page receipts in order, for k from 0 through 125.
+Stop before submitting the next page. At 125 use the completed
+cache. Round-trip the dictionary through JSON. For each route at
+head 131 supply the fresh pinned lookup and only pages 125 − k
+through 1. On Python 3.12.3 and 3.14.10, all 504 combinations
+per version recovered both original proofs and read exactly the
+remaining pages. Those results assume that the earlier observations
+survive. Recovery from a stopped host with no verified copy still
+takes all 125 page reads.
+
+At `434cce82c474296e94910efa720b037a98a1b74e` all 33 affected
+tests passed on each version. Each verified the other's eight
+synthetic scenarios. The previous seven installation terms,
+journals, traces and results matched
+`a69bd1a7e8d7273d1b50eabd406396252e7c4968` byte for byte.
+ModelPast and all three ModelRestart runs also matched the
+revision in [Claude's queue](../status/claude.md#2026-12-30-2027-utc),
+`94db9be1215f2cc858010192e317a4fe42a9a7ec`. These tests
+exercise the host, the independent table and MM2. No native
+execution, provider call or independent machine loss was tested.
