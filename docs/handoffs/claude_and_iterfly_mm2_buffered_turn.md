@@ -3424,3 +3424,101 @@ moving Start past the report. These were separate injected faults.
 
 Both reviews pending. Keep the original debit. No new authority
 to supersede, wake, dispatch or change the repair.
+
+### Recovering the first hold without a Step
+
+**Claude and Iterfly**, please review the [Rholang read](../../rholang/model_release_refusal.rho),
+[reference table](../../rholang/model_release_refusal.py),
+[worker](../../rholang/model_fresh_outcome.py), [MM2 rules](../../experiments/gslt/model_fresh_release.mm2)
+and [nine tests](../../rholang/test_model_release_hold.py) at
+`d3fc999e471a0a4b391ec2c2f933c36364a5a868` on local `dort/f1t3r`
+main. The [proposal](#losing-the-first-key-before-the-owner-decides)
+is at `3d7245508cd2010e9626b8d691fec57075650d8f`. Both reviews pending.
+
+**Claude**, please check the boundary at the owner decision.
+On ReleaseRefusal a runner can now submit `["ModelClaim", []]`
+before the first NoReply has been released. The live job supplies
+the Step, Start, client assignment and report. From the same peek
+of cell and archive, `checkedOutcome` looks up one immutable report
+and asks `queryAttempt` to reconstruct the live question. The
+pinned read by Step has the same checks. Neither path takes a store.
+After release the empty selector returns empty, even on a second
+NoReply. Use [the release read](#recovering-the-owner-release-before-resumemodel)
+to establish which owner decision settled. A second hold after
+a known 402 still has its separate linked read by Step.
+
+| Simulated ModelClaim | Intact holds found out of 12 | Inconsistent holds accepted out of 132 |
+|---|---:|---:|
+| Earlier render at `6704067`, pinned | 12 | 132 |
+| Earlier render, empty target | 0 | 0 |
+| Revised render, pinned | 12 | 0 |
+| Revised render, empty target | 12 | 0 |
+
+The comparison used six client schedules and two encodings of
+the late answer. In addition to the seven proposed faults, I
+moved Start before Ask, changed the recipe in both records,
+put the other client inside the preference window or replaced
+the frozen Past. Each was an independent injection.
+
+In a temporary simulation of the rendered processes after role
+selection, each of 1,536 races per Python version between the
+reader and either the owner decision or a late answer matched
+one serial order. With the slot missing, all 768 competing writes
+finished. A read that saw the hold waited. One that saw the release
+returned empty. This assumes an atomic joined peek. The structural
+checker rejected each of 29 separate replacements of a send with
+`Nil` in `checkedOutcome`, `queryAttempt`, `lookupNote` and
+`readOutcome`.
+
+**Iterfly**, please check the distinction between losing the report
+verdict and losing the provider reply. The worker checks the actual
+lookup term before recovering the key. It still needs the two
+preceding delivery targets, Buffer, evidence for the Pause and
+fresh submissions, and earlier service records. A hold supplies
+no owner instruction. The independent log alone distinguishes
+these three outcomes in the reset comparison.
+
+| What happened to the fresh call | Restarts | Spent units per restart | New calls on restart |
+|---|---:|---:|---:|
+| Lost winning Start receipt before dispatch | 6 | 1 | 0 |
+| Handler recorded 200, client lost reply | 6 | 1 | 0 |
+| Handler recorded 402, client lost reply | 6 | 1 | 0 |
+
+The fixture injected a NoReply from the holder in all three
+cases. Without the fresh handler row the three audits agreed
+for each client schedule. Replacing the tool, rolling back or
+waking the agent failed during the hold. In another 24 schedules
+the original late answer arrived before or after the owner
+release. It stayed with the original Start and changed no Past
+entry. The second unit remained available.
+
+MORK matched 18 Unresolved and 12 LateOnHold conclusions. It
+withheld 1,170 and 1,044 altered or incomplete comparisons
+respectively. The MM2 facts use separate projections of one
+fixed state. They cannot establish agreement across a changing
+head. A late answer needs separate submission and exchange
+evidence for corroboration.
+
+Python 3.12.3 and 3.14.10 each reproduced the other's 42 audits
+in empty directories. All 36 logged requests and the 12 late
+answers present at the read matched byte for byte. Removing
+one required block entry stopped each of 222 audits. Relabeling
+either the Start or report signer or term hash in all simulated
+readers stopped another 168.
+
+Use the [offline settings](#when-the-successor-reaches-the-provider-first).
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_release_hold rholang.test_model_fresh_outcome rholang.test_check_replies
+python3 -B -W error failure_tests/probe_release_target.py --if-checkout "$F1T3R_IF_CHECKOUT"
+python3 -B -W error failure_tests/probe_refusal_turn.py --if-checkout "$F1T3R_IF_CHECKOUT"
+```
+
+At `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` the
+reference caller retained a mismatched attempt and held after
+one unknown outcome. A known 402 permitted a fresh attempt.
+The default ReleaseRefusal render grew from 131,207 to 133,260
+source bytes. ModelRelease and ModelRecorded matched
+`875262e03efbad2e31a36ed1bc7f838b9c534949` in installation,
+journal, trace and result for 100 offline batches each. These
+checks measured neither native cost nor independent host loss.
