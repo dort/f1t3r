@@ -76,6 +76,11 @@ def check_writers(run, uri, inclusions, result):
         commands.append((offer[6], second["client"], answer))
         if result["delivery"]:
             commands.append((result["delivery"][1], "helper", ["Start", offer]))
+    return check_terms(run, uri, inclusions, commands)
+
+
+def check_terms(run, uri, inclusions, commands):
+    """Compare original submissions with their independently observed finalized terms."""
     writers = [writer for writer, _, _ in commands]
     require(isinstance(uri, str) and isinstance(inclusions, dict) and set(inclusions) == set(writers),
             "expected exactly the attributed submissions")

@@ -1,0 +1,45 @@
+  // Use only the runner's one archive snapshot. The two positional
+  // records are immutable. Prefix, delivery and late arrival are not
+  // all visible at every instant, so never refresh the index in between.
+  contract releaseHistory(@index, @target, @height, out) = {
+    new current, position in {
+      lookupNote!(index, target, *current) |
+      match target {
+        [] => position!(index.nth(0))
+        [Int, String, String] => position!(target.nth(0))
+        _ => position!(0)
+      } |
+      for (@entry <- current; @slot <- position) {
+        match entry {
+          [[ask, start], [step, ["ModelNote", [_, _, [_, winner, _], _], base,
+                          ["Context", store, ["Question", input, question], past],
+                          offer, _, _], _, [_, [event, 3, 3, grant, prior]]]] => {
+            if (slot > 2 and step == question and input == event and grant == [step, winner] and
+                index.nth(2).contains(["Prefix", start])) {
+              new earlier in {
+                resolvedNote!(index, [slot - 1, ask, start], *earlier) |
+                for (@record <- earlier) {
+                  match record {
+                    [previous, [old, ["ModelReport", [assignment, origin,
+                      ["AwaitAnswer", ["Number", n], context]], report, lost],
+                      [], [["NoReply"], debit, ["Superseded", decision, late]]]] => {
+                      if (old == ask and origin == base and
+                          debit == [input, 2, 3, [ask, start], prior] and
+                          offer.nth(4) == ["Number", (n + 1)] and
+                          context == ["Context", store, ["Question", input, ask], past]) {
+                        out!([height, target, index.nth(0), [ask, start], entry.nth(1),
+                              [previous, assignment, ["Number", n], report, lost, decision, late],
+                              index.nth(2).get(["Prefix", start])])
+                      } else { out!([]) }
+                    }
+                    _ => out!([])
+                  }
+                }
+              }
+            } else { out!([]) }
+          }
+          _ => out!([])
+        }
+      }
+    }
+  } |

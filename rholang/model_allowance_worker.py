@@ -8,14 +8,15 @@ from .probe import require
 from .protocol import run_id
 
 
-def history_term(run, uri, target):
+def history_term(run, uri, target, *, kind="ModelHistory"):
     """The positional fixture admits one positive integer beside the two IDs."""
+    require(kind in ("ModelHistory", "ReleaseHistory"), "unknown history command")
     if target == []:
-        return gslt.Call(["ModelHistory", []]).term(run, uri)
+        return gslt.Call([kind, []]).term(run, uri)
     match target:
         case [int(n), str(step), str(start)] if type(n) is int and 0 < n < 2**63:
-            gslt.Call(["ModelHistory", [step, start]]).term(run, uri)
-            return bound.invoke(uri, [run_id(run), ["ModelHistory", target]])
+            gslt.Call([kind, [step, start]]).term(run, uri)
+            return bound.invoke(uri, [run_id(run), [kind, target]])
     raise ValueError("invalid position or key")
 
 

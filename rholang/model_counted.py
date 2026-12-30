@@ -64,8 +64,8 @@ def convert(term, *, expand=False):
 
 
 def command_term(run, uri, signal):
-    if signal[:1] == ["ModelHistory"] and len(signal) == 2:
-        return model_allowance_worker.history_term(run, uri, signal[1])
+    if len(signal) == 2 and signal[0] in ("ModelHistory", "ReleaseHistory"):
+        return model_allowance_worker.history_term(run, uri, signal[1], kind=signal[0])
     gslt.Call(convert(signal, expand=True)).term(run, uri)
     return bound.invoke(uri, [run_id(run), signal])
 

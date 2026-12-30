@@ -1,0 +1,15 @@
+; One view of a closed upload and the adjacent third Note. The two
+; fragment commands are the original fixture submissions. Equal bytes
+; alone do not identify the Start or the two writers. No live action.
+(exec 11 (, (Second $v $client $event $step $start $repair $recipe $report)
+            (Release $v owner $event $step $start $repair $report $decision)
+            (BeginBody $v $client $event $step $start $repair $recipe $prefix $first)
+            (EndBody $v $client $event $step $start $repair $recipe $first $suffix $last)
+            (Late $v $client $step $start $decision $prefix $suffix $last))
+         (, (ClosedUpload $v $client $event $step $start $repair $last)))
+(exec 12 (, (ClosedUpload $v $client $event $step $start $repair $last)
+            (Third $v $client $event $step $start $ask $grant 3 3)
+            (Note $v $event $ask $grant $repair $note A C)
+            (Delivery $v helper $ask $note $writer)
+            (Start $v helper $event $ask $repair $note A C $writer))
+         (, (Action $v Attributed $last $note $writer)))
