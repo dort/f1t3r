@@ -506,6 +506,85 @@ class ReleaseRaceTests(unittest.TestCase):
         self.assertEqual(turns, [[4662586, 5263129, 5863951, 6464457, 7065224, 7665248, 8264798],
                                  [4639691, 5235654, 5831863, 6428992, 7026497, 7622093, 8218517]])
 
+    def test_repeat_ranges_preserve_turn_order_and_bound_the_other_commands(self):
+        # The repeat report at 7def159 supplies ranges, not a third batch table.
+        (indexed, first), _, searches = self.paired_rows()
+        gaps = {a[0]: a[4] - b[4] for a, b in zip(indexed, first, strict=True)}
+        repeat = 61180891
+        drift = repeat - sum(r[4] for r in first)
+        self.assertEqual((drift, drift - 6433, repeat - sum(r[4] for r in indexed)), (6234, -199, 1898938))
+
+        # Sum the limits for the commands actually in a turn. This interval
+        # needs no independence assumption and need not be attained.
+        limits = dict(Hear=(-201, 396), Ask=(-913, 534), QueryAttempt=(-273, 166),
+                      ModelStarted=(-743, 392), Note=(-1160, 836), Started=(-1028, 494),
+                      Held=(-551, 543), Recorded=(-572, 569), Pause=(-205, 369))
+        turns = []
+        for start in (19, 30, 41, 52, 63, 76, 89):
+            turn = first[start - 1:start + 10]
+            bounds = [sum(limits[r[2]][side] for r in turn) for side in (0, 1)]
+            self.assertEqual(bounds, [-6832, 4999])
+            gap = sum(gaps[r[0]] for r in turn)
+            self.assertGreater(gap, bounds[1])
+            turns.append((gap, round(100 * gap / sum(r[4] for r in turn), 3)))
+        self.assertEqual(turns, [(22895, 0.493), (27475, 0.525), (32088, 0.55), (35465, 0.552),
+                                 (38727, 0.551), (43155, 0.566), (46281, 0.563)])
+
+        # Remove installation, both pins, all three pages and eight writes
+        # from both comparisons. The two endpoints for Recorded each occur
+        # at least once. Only the price change at page 100 is unspecified.
+        other = gaps.keys() - {1, *searches, *WRITES.values()}
+        residual = sum(gaps[i] for i in other)
+        self.assertEqual((len(other), residual, residual + gaps[1]), (86, 12570, 35220))
+        rest = drift - 6433 - (-149 + 83) - (-1387 + 1090)
+        low, high = limits["Recorded"]
+        lower = rest - 1090 - (low + 7 * high)
+        upper = rest + 1387 - (7 * low + high)
+        self.assertEqual((lower, upper), (-4337, 4986))
+        self.assertEqual((residual - upper, residual - lower), (7584, 16907))
+
+    def test_five_digit_heights_and_writer_widths_change_different_evidence(self):
+        (_, first), (_, widths), _ = self.paired_rows()
+        original, _ = self.fit_table(first, self.fixture, "ModelRelease", ReleaseFixture, widths=widths)
+        requests = self.check_reconstruction(original.trace)
+
+        def control(heights, shortened):
+            class Synthetic(ReleaseFixture):
+                def height(self):
+                    return heights[self.batch - 1]
+
+                def deploy_id(self, number):
+                    return str(number).zfill(140 if number in shortened else widths[number])
+
+            host = Synthetic(self.fixture)
+            result = host.run("ModelRelease")
+            self.assertEqual(host.replay(result, host.trace), result)
+            sizes = [compact_size(receipt(host.trace, i)) for i in range(1, 101)]
+            changed = [r[0] for r, size in zip(first, sizes, strict=True) if r[5] != size]
+            return host, changed
+
+        # Interpolate between the reported endpoints. The 98 intervening
+        # heights are synthetic. Run, URI and writer identities stay fixed.
+        heights = [9500 + (10272 - 9500) * i // 99 for i in range(100)]
+        moved, changed = control(heights, ())
+        self.assertEqual(changed, list(range(66, 101)))
+        self.check_shifted_heights(original, moved)
+        for old, new in zip(requests, self.check_reconstruction(moved.trace), strict=True):
+            self.assertNotEqual(old, new)
+
+        def term(host, i):
+            return row(host.trace, i)["views"]["observer"]["term_sha256"]
+
+        # Two different schedules reproduce the *count* of size changes.
+        # Only commands referring to the substituted writers change terms.
+        for schedule, writer, batches in ((heights, 14, [5, 7, 8, 9, 15, 16]),
+                                          ([r[3] for r in first], 15, [5, 7, 8, 9, 16])):
+            self.assertEqual((widths[3], widths[writer]), (142, 142))
+            altered, changed = control(schedule, (3, writer))
+            self.assertEqual(len(changed), 91)
+            self.assertEqual(tuple(map(len, self.check_reconstruction(altered.trace))), (2743, 2754))
+            self.assertEqual([i for i in range(1, 101) if term(original, i) != term(altered, i)], batches)
+
     def test_repeating_the_turn_reaches_the_reader_limit_before_another_start(self):
         # Continue from batch 100 in memory only. Avoid keeping four copies of every growing reply.
         host = ReleaseFixture(self.fixture)
