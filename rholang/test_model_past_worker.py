@@ -162,23 +162,26 @@ class WorkerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             session.send((200, json.dumps(wrong).encode()))
 
+    def peek_at(self, state, role, signal, ref, height):
+        self.assertEqual(role, "runner")
+        self.assertIn(signal[0], ("ModelHistory", "PastPair", "PastPage"))
+        worker.command_term(RUN, URI, signal)
+        controller = model_past_pair.MODEL if signal[0] == "PastPair" else past.MODEL
+        kind, after, effect, details = controller.transition(
+            state, role, signal, ref, run=RUN, height=height, preferred=worker.A)
+        self.assertEqual((kind, after), (signal[0], state))
+        return model_flat.pack(dict(run=RUN, kind=kind, height=height, effect=effect, details=details))
+
     def check_cold_note(self, state, batch, turn, grants, *, target=None):
         # Fork at this Pause. No additional commands in the live schedule.
         sizes, commands_seen = [], []
 
         def peek(commands):
             (role, signal), = commands
-            self.assertEqual(role, "runner")
-            self.assertIn(signal[0], ("ModelHistory", "PastPair", "PastPage"))
             commands_seen.append(signal)
-            worker.command_term(RUN, URI, signal)
             ref = self.host.deploy_id(2000 + len(sizes))
             height = 1100 + 8 * (batch + len(sizes))
-            controller = model_past_pair.MODEL if signal[0] == "PastPair" else past.MODEL
-            kind, after, effect, details = controller.transition(
-                state, role, signal, ref, run=RUN, height=height, preferred=worker.A)
-            self.assertEqual((kind, after), (signal[0], state))
-            reply = model_flat.pack(dict(run=RUN, kind=kind, height=height, effect=effect, details=details))
+            reply = self.peek_at(state, role, signal, ref, height)
             sizes.append(compact_size(reply))
             return [(reply, ref)]
 
@@ -203,6 +206,15 @@ class WorkerTests(unittest.TestCase):
             self.assertEqual([cursor[1] for kind, cursor in commands_seen[len(queries):] if kind == "PastPage"],
                              list(range(turn - 1, 0, -1)))
             self.assertEqual(len(sizes), turn + int(not joined))
+            # Compact receipts only, including the position and both IDs
+            # in the later lookup. No pricing inference from these sizes.
+            separate_bytes, joined_bytes = {
+                (125, 126): (215021, 215214),
+                (126, 127): (216689, 216886),
+                (130, 131): (223381, 223578),
+                (126, 131): (216982, 217179),
+            }[turn, state[4][0]]
+            self.assertEqual(sum(sizes), joined_bytes if joined else separate_bytes)
             return pair
 
         separate = recover(False)
@@ -214,6 +226,41 @@ class WorkerTests(unittest.TestCase):
         if turn == 125 and not target:
             self.assertEqual(separate[0], flat_batch.encode(proof, counters=False))
         return separate
+
+    def check_every_pair(self, state, pages):
+        """Start at the last head. Only the preceding key can select the next pair."""
+        sequence = 3000
+
+        def peek(commands):
+            nonlocal sequence
+            (role, signal), = commands
+            sequence += 1
+            writer = self.host.deploy_id(sequence)
+            return [(self.peek_at(state, role, signal, writer, 20000 + sequence), writer)]
+
+        pin, overlap, controls = [], None, 0
+        for position in range(131, 3, -1):
+            pair = worker.cold_notes(RUN, peek, [], capacity=1_000_000, target=pin)
+            self.assertEqual(pair, worker.cold_notes(RUN, peek, [], capacity=1_000_000, target=pin, joined=True))
+            if overlap:
+                self.assertEqual(overlap, pair[0])
+            self.assertEqual(pair[0]["position"], position)
+            pin, overlap = pair[0]["earlier"], pair[1]
+            # Only this independent control gets the warm cache.
+            for proof in pair:
+                target = [proof["position"], *proof["key"]]
+                (reply, ref), = peek([("runner", ["ModelHistory", target])])
+                del reply["height"]
+                archived = past.expand(reply, pages)
+                _, fields, _, context, offer, _, _ = archived["details"][1][4][1]
+                wait = linked(["AwaitAnswer", offer[4], context])
+                expected = model_encoding_worker.reconstruct(RUN, wait, fields[:3], fields[3])
+                self.assertEqual(proof["request_body"], expected["payload"].hex())
+                if proof["number"] <= model_counted.MAX_EXPANSION:
+                    control = model_flat.recover(receipt=archived, read=ref, run=RUN, target=target)
+                    self.assertEqual(proof, flat_batch.encode(control, counters=False))
+                    controls += 1
+        self.assertEqual((pin[0], controls), (3, 247))
 
     def test_through_turn_130_with_the_same_gslt_and_exact_legacy_requests(self):
         state = self.host.state
@@ -308,6 +355,7 @@ class WorkerTests(unittest.TestCase):
                     target = [127, *grants[126]["key"]]
                     self.assertEqual(self.check_cold_note(state, batch, 126, grants, target=target), original)
         self.assertEqual((len(pages), state[4][0], batch), (130, 131, 1442 + 124))
+        self.check_every_pair(state, pages)
         self.assertEqual(observed, {
             124: (254, 504, 344571), 125: (256, 508, 348834), 126: (258, 512, 353129),
             127: (260, 516, 357440), 130: (266, 528, 370533),

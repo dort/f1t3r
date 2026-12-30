@@ -165,6 +165,27 @@ class PairTests(unittest.TestCase):
                 with self.subTest(joined=joined, lesson=path), self.assertRaises(ValueError):
                     restart(trace, joined=joined)
 
+    def test_the_step_before_the_pair_and_the_repair_on_every_older_page(self):
+        for joined in (False, True):
+            start = 110 if joined else 101
+            trace = deepcopy(self.host.trace[start - 1:])
+            prior = receipt(trace, 110)["details"][1][4] if joined else receipt(trace, 102)["details"][1]
+            prior[3][0] = "unrelated-Step"
+            with self.assertRaisesRegex(ValueError, "previous Step"):
+                restart(trace, joined=joined)
+            trace = deepcopy(self.host.trace[start - 1:])
+            receipt(trace, 112 if joined else 104)["details"][1][1][1][2][1][2][3] = "other-Step"
+            with self.assertRaisesRegex(ValueError, "previous Step"):
+                restart(trace, joined=joined)
+            for batch in range(111 if joined else 103, 118 if joined else 110):
+                for field, replacement in ((4, ["Number", 260]), (5, "different-repair"),
+                                           (6, self.host.deploy_id(92)), (7, ["Ids", ["A", "D"]])):
+                    trace = deepcopy(self.host.trace[start - 1:])
+                    rows = receipt(trace, batch)["details"][1][1]
+                    rows[1][2][1][2][field] = replacement
+                    with self.subTest(batch=batch, field=field), self.assertRaises(ValueError):
+                        restart(trace, joined=joined)
+
     def test_the_confirmation_cannot_supply_the_missing_model_start(self):
         trace = deepcopy(self.host.trace[109:])
         prior = receipt(trace, 110)["details"][1][4]

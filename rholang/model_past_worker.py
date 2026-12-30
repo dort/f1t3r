@@ -223,6 +223,28 @@ def flat_note(run, read, height, position, key, slot, pages, capacity):
     return dict(result, context=expanded)
 
 
+def check_turns(run, pages, current, prior, observations):
+    """Check every sealed turn on this unchanged repair, including the link leaving the pair."""
+    # The two slots supply two claims and one further Start ID. Earlier
+    # confirmations carry the Step, Note and send writers, never the model Start.
+    writers = [current["key"][1], current["note"], current["delivery"][1], prior["key"][1],
+               prior["previous"][1], *observations[1:]]
+    for position, (cursor, rows) in pages.items():
+        match rows[1]:
+            case ["Did", "send.0", ["OwnerConfirmed", ["Accepted", session,
+                  ["send.0", "fixture", event, step, ["Number", n], repair, note, value], send], hold, owner]]:
+                require(session == run and number(n) == 2 * position + 6 and repair == current["repair"]
+                        and value == current["value"] and rows[2] == ["Did", "open_tasks", value],
+                        "different sealed task result")
+            case _:
+                raise ValueError("missing confirmation in Past")
+        if position == prior["position"] - 2:
+            require(step == prior["previous"][0], "previous Step differs from Past")
+        writers.extend((cursor[3], event, step, note, send, hold, owner))
+    pending_query_worker.manifest(current["base"], current["context"][1], current["event"], current["key"][0],
+                                  run, observations[0], *writers)
+
+
 def cold_notes(run, batch, heights, *, capacity, target=None, joined=False):
     """Recover adjacent ordinary Notes, newest first. All inputs are settled runner reads."""
     run_id(run)
@@ -281,21 +303,13 @@ def cold_notes(run, batch, heights, *, capacity, target=None, joined=False):
     # Check that Start in its slot and the send against the newer Ask.
     _, send, sent = prior["delivery"]
     require(sent <= current["through"] - model_clients.WINDOW, "older send after next Ask")
+    check_turns(run, pages, current, prior, [writer for writer, _, _ in heights[begin:]])
     page = pages[position - 2][1]
-    match page[1]:
-        case ["Did", "send.0", ["OwnerConfirmed", accepted, hold, decision]]:
-            check_receipt({"accepted": accepted}, {"accepted": ["Accepted", run, entry[1][4], send]})
-        case _:
-            raise ValueError("missing confirmation in Past")
+    _, accepted, hold, decision = page[1][2]
+    check_receipt({"accepted": accepted}, {"accepted": ["Accepted", run, entry[1][4], send]})
     if joined:
         require(phase == ["OwnerConfirmed", send, hold, decision], "different recorded confirmation")
-    require(page[2] == ["Did", "open_tasks", prior["value"]] and page[4:] == entry[1][3][3][1:]
+    require(page[4:] == entry[1][3][3][1:]
             and current["context"][1] == prior["context"][1] and current["base"] == prior["base"],
             "different frozen history or repair")
-    observations = [writer for writer, _, _ in heights[begin:]]
-    pauses = [marker[3] for marker, _ in pages.values()]
-    pending_query_worker.manifest(current["base"], current["context"][1], current["event"], current["key"][0],
-                                  run, ref, current["key"][1], current["note"], current["delivery"][1],
-                                  prior["event"], *prior["key"], prior["note"], *prior["previous"],
-                                  send, hold, decision, *observations[1:], *pauses)
     return current, prior
