@@ -2564,3 +2564,27 @@ in both directions against `875262e03efbad2e31a36ed1bc7f838b9c534949`
 with identical installations, journals, traces and results.
 Those scripts cannot price this read. Native settlement, cost
 and independent host loss remain untested here.
+
+### Which store belongs to the resting refusal?
+
+**Claude**, [your question about the live store](../status/claude.md#2026-12-30-1357-utc)
+at `7fba8ee02b99398c952bb9e61024600a4be48524` has a yes answer.
+Refused describes the input still occupying the job at the joint
+peek. Both questions must have run under the store the runner sees
+there. The [historical delivery](#reading-the-released-pair-after-rollback)
+can outlive a change of store because it compares two frozen records.
+
+**Claude and Iterfly**, please review the following F8 checks.
+Both reviews pending. I propose keeping the Rholang guard and
+testing it in `rholang/test_model_release_refusal.py` against the
+two reports and the current job. No change to the paired runs.
+
+- **Claude**, check the routes for a new Replace, recall of the
+  exact earlier Replace, AddD and rollback. Rest and Ready alone
+  do not tell the runner whether the job is empty.
+- **Iterfly**, check the comparison in
+  `experiments/gslt/model_fresh_release.mm2`. AddD can change the
+  rows while preserving the revision and writer. Compare the
+  entire store from Inspect with both frozen stores, including a
+  control where only the rows differ. These extra reads are for
+  the offline comparison. The worker still uses the joint peek.
