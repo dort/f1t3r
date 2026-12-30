@@ -26,7 +26,7 @@ COVERAGE_SCENARIOS = {"Coverage" + strategy: strategy for strategy in STRATEGIES
 PLAN_SCENARIOS = {**FORECAST_SCENARIOS, **BOUNDS_SCENARIOS, **ONE_PASS_SCENARIOS,
                   **RESUME_SCENARIOS, **QUOTE_SCENARIOS, **COVERAGE_SCENARIOS}
 ROW_SCENARIOS = (*ROW_LAYOUTS, "SlotAdmission", *PLAN_SCENARIOS)
-RELEASE_MODELS = ("ModelRelease", "ModelRecorded", "ModelPast", "ModelPastPair")
+RELEASE_MODELS = ("ModelRelease", "ModelRecorded", "ModelPast", "ModelPastPair", "ModelPastResume")
 RESTART_MODELS = {"ModelRestart": "Refused", "ModelRestartHeld": "Reported", "ModelRestartNote": "Noted"}
 SERIAL_MODELS = ("ModelAtAsk", "ModelOpen", "ModelPreferred", "ModelBuffered", *RELEASE_MODELS, *RESTART_MODELS)
 MODEL_SCENARIOS = ("ModelWindow", *SERIAL_MODELS)
@@ -216,7 +216,7 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
         elif scenario in RESTART_MODELS:
             from . import model_restart as script
             installation, seed = script.fixture(run, keys)
-        elif scenario == "ModelPastPair":
+        elif scenario in ("ModelPastPair", "ModelPastResume"):
             from . import model_past_pair as script
             installation, seed = script.fixture(run, keys)
         elif scenario == "ModelPast":
@@ -372,6 +372,8 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
         check_receipt(installed, expected)
         if scenario in RESTART_MODELS:
             result = script.exercise(run, seed, batch, RESTART_MODELS[scenario])
+        elif scenario == "ModelPastResume":
+            result = script.resume(run, seed, batch)
         elif scenario == "ModelBuffered" or scenario in RELEASE_MODELS:
             result = script.exercise(run, seed, batch)
         else:

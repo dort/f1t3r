@@ -1,4 +1,5 @@
 """Check two adjacent MM2 answers against one archive peek on a separate Past copy."""
+import json
 from pathlib import Path
 
 from . import (check_replies, last_batch, model_allowance, model_clients, model_flat, model_past,
@@ -90,7 +91,7 @@ def fixture(run, keys):
     return model_serial.fixture(run, keys, model_release_race.MODEL, patterns, install=MODEL.install)
 
 
-def exercise(run, seed, batch):
+def checked_batches(run, seed, batch):
     # Compare every receipt with the table built from the submitted commands,
     # including the two immutable slots and the private confirmation.
     script = model_serial.Script(run, [*seed, {}, {}], batch, MODEL, READS)
@@ -102,6 +103,11 @@ def exercise(run, seed, batch):
         script.verify(actor, signal, reply, writer)
         return [(reply, writer)]
 
+    return verified, script.heights
+
+
+def exercise(run, seed, batch):
+    verified, _ = checked_batches(run, seed, batch)
     result, _, _ = model_past.turns(run, seed, verified)
     separate = model_past_worker.cold_notes(run, verified, result["heights"], capacity=65536)
     joined = model_past_worker.cold_notes(run, verified, result["heights"], capacity=65536, joined=True)
@@ -109,3 +115,43 @@ def exercise(run, seed, batch):
             "different recovered Notes")
     return dict(result, grants=[proof["key"] for proof in joined],
                 request_bytes=[len(bytes.fromhex(proof["request_body"])) for proof in joined])
+
+
+def resume(run, seed, batch):
+    """Stop at head eight. Recover that pair by key after the next turn, twice."""
+    verified, heights = checked_batches(run, seed, batch)
+    walk = {}
+
+    class PageStop(Exception):
+        pass
+
+    def interrupt(commands):
+        if commands[0][1][0] == "PastPage" and len(walk["pages"]) == 3:
+            raise PageStop  # no submission for the next page
+        return verified(commands)
+
+    def turns(commands):
+        replies = verified(commands)
+        reply = replies[0][0]
+        if reply["kind"] == "ReleaseHistory" and reply["details"][1][:1] == ["TooFar"]:
+            require(not walk, "repeated interruption")
+            try:
+                model_past_worker.cold_notes(run, interrupt, [], capacity=65536, joined=True, walk=walk)
+            except PageStop:
+                require(walk["head"] == walk["target"][0] == 8, "unexpected head at interruption")
+            else:
+                raise ValueError("expected an incomplete walk")
+        return replies
+
+    result, _, _ = model_past.turns(run, seed, turns)
+    require(len(walk.get("pages", [])) == 3, "missing saved pages")
+    pin = walk["target"]
+    restored = json.loads(json.dumps(walk))
+    resumed = model_past_worker.cold_notes(run, verified, [], capacity=65536, target=pin,
+                                           joined=True, walk=restored)
+    cold = model_past_worker.cold_notes(run, verified, [], capacity=65536, target=pin, joined=True)
+    require(resumed == cold and restored["head"] == 9 and len(restored["pages"]) == 6,
+            "different Notes after resumption")
+    return dict(result, heights=heights, position=pin[0], retained=len(walk["pages"]),
+                grants=[proof["key"] for proof in resumed],
+                request_bytes=[len(bytes.fromhex(proof["request_body"])) for proof in resumed])

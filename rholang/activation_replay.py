@@ -295,6 +295,9 @@ if __name__ == "__main__":
               f"through queue {checked['queue']}, repair awaiting the owner")
     elif checked["scenario"] in activation_race.RESTART_MODELS:
         print(f"{checked['observations']} deploys checked, two fresh grants, successor {checked['outcome']}")
+    elif checked["scenario"] == "ModelPastResume":
+        print(f"{checked['observations']} deploys checked, resumed position {checked['position']} "
+              f"with {checked['retained']} saved pages and matched both cold requests")
     elif checked["scenario"] == "ModelPastPair":
         print(f"{checked['observations']} deploys checked, both reads recovered the same two model requests")
     elif checked["scenario"] == "ModelPast":
