@@ -125,7 +125,7 @@ def recover(result, run, uri, read, target, buffer, inclusions, *, destination=N
 
 
 def verify(result, run, uri, read, target, buffer, inclusions, destination, pinned, *,
-           confirmation=None, other_writers=()):
+           confirmation=None, other_writers=(), after_pause=False):
     """Retain the checked original context for comparison with a later model question."""
     require(type(pinned) is bool and isinstance(buffer, str) and buffer, "missing Buffer writer")
     expected = [buffer] if pinned else []
@@ -180,6 +180,14 @@ def verify(result, run, uri, read, target, buffer, inclusions, destination, pinn
     expected = [repair, value, shadow] if len(rows) == len(PATH) else []
     # On the Following copy only, the paired delivery read supplies the
     # exact confirmation. The caller still has to check the Step's term.
+    pause = []
+    if after_pause:
+        match outcome:
+            case ["Ask", _, _, _, _, at, ["Pause", str(writer), when] as pause] if writer:
+                require(type(at) is type(when) is int and at <= when <= observed, "inconsistent Pause height")
+                outcome = outcome[:-1]
+            case _:
+                raise ValueError("missing Pause after the following Ask")
     if event == "query-send" and len(rows) == 6 and confirmation is not None and outcome != []:
         match outcome:
             case ["Ask", _, _, _, str(follow), at] if follow and type(at) is int:
@@ -188,7 +196,10 @@ def verify(result, run, uri, read, target, buffer, inclusions, destination, pinn
             case _:
                 raise ValueError("invalid following Ask")
     check_receipt({"result": outcome}, {"result": expected})
-    return dict(delivery=proof, saved=saved, steps=rows, result=outcome), view
+    evidence = dict(delivery=proof, saved=saved, steps=rows, result=outcome)
+    if after_pause:
+        evidence["pause"] = pause
+    return evidence, view
 
 
 def timing(outage, inclusions, ids):

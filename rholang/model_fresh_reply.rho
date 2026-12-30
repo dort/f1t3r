@@ -1,0 +1,15 @@
+      // Save only the Pause answering the recorded Ask. Taking a tool
+      // result instead must not let some later Rests fill the slot.
+      ["Pause", [[_, _, "query-send"], _, ["Ask", send, held, owner, _, _]]] => {
+        match after {
+          ["State", ["Turn", ["Rest"]], ["At", ["Number", nextNumber]],
+           ["Past", [["Rested"], ["Did", "send.0", ["OwnerConfirmed",
+             ["Accepted", "RUN_ID", ["send.0", "fixture", _, _, ["Number", n], _, _, _], sent],
+             hold, decision]] ...tail]], ["Ready"]] => {
+            if (send == sent and held == hold and owner == decision and nextNumber == (n + 2)) {
+              out!([prior.nth(0), prior.nth(1), prior.nth(2) ++ [["Pause", writer, height]]])
+            } else { out!(prior) }
+          }
+          _ => out!(prior)
+        }
+      }

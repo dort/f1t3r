@@ -21,6 +21,12 @@ def recover(run, uri, buffer, original, reply, provider, destination, outage):
     log for both sends, and the time of each acceptance on the host clock.
     The result gives no authority to dispatch or retry.
     """
+    proof, _, _ = check_pair(run, uri, buffer, original, reply, provider, destination, outage)
+    return proof
+
+
+def check_pair(run, uri, buffer, original, reply, provider, destination, outage, *, next_writers=None):
+    """Reserve the next input's writers and retain the checked prompt for the longer comparison."""
     match original, reply:
         case ({"result": before, "read": first, "target": source, "inclusions": prior},
               {"result": after, "read": second, "target": target, "inclusions": later}):
@@ -48,7 +54,8 @@ def recover(run, uri, buffer, original, reply, provider, destination, outage):
         require(target, "pin the interrupted reply by position, Step and model Start")
     confirmation = phase[1:] if phase[0] == "OwnerConfirmed" else None
     opening, view = turn.verify(before, run, uri, first, source, buffer, prior, [old], True,
-                               confirmation=confirmation, other_writers=[second, *later])
+                               confirmation=confirmation, other_writers=[second, *later, *(next_writers or ())],
+                               after_pause=next_writers is not None)
     delivery, steps = opening["delivery"], opening["steps"]
     require(opening["saved"][2] == "query-send" and len(steps) == 6, "missing buffered model Ask")
     _, _, hold, owner = delivery["phase"]
@@ -90,9 +97,10 @@ def recover(run, uri, buffer, original, reply, provider, destination, outage):
                 received = window(at, stop, back)
             case _:
                 raise ValueError("need one acceptance after the send verdict")
-    return dict(buffer=buffer, targets=[source, [result["position"], *result["key"]]], phase=phase,
-                following=following, writers=ordered, client=client, value=result["value"], timing=windows,
-                provider=window(called, stop, back), destination=received)
+    proof = dict(buffer=buffer, targets=[source, [result["position"], *result["key"]]], phase=phase,
+                 following=following, writers=ordered, client=client, value=result["value"], timing=windows,
+                 provider=window(called, stop, back), destination=received)
+    return proof, receipt, opening.get("pause")
 
 
 if __name__ == "__main__":

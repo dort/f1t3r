@@ -21,6 +21,26 @@ class ReplyScenario(TurnScenario):
     def scenario(self, *args, **kwargs):
         return self.start_reply(*args, **kwargs)[0]
 
+    def routed(self, state, role, cmd, writer, height, *, verdict):
+        """Keep the same two helper queues across the buffered and fresh replies."""
+        term = model_counted.command_term(self.run_id, URI, cmd)
+        route = Queue(self, model_flat.pack)
+        if role == "helper":
+            if self.primary.stopped:
+                self.assertEqual(self.primary.submit(state, role, cmd, writer, term, height, None), (state, None))
+            if not self.peer:
+                self.primary.stopped = False
+            route = self.alternate if self.peer else self.primary
+        after, evidence = route.submit(state, role, cmd, writer, term, height, None if verdict else "block-only")
+        self.assertNotEqual(after, state)
+        self.refused(after, role, cmd, height + 1)
+        won = None
+        if verdict:
+            won = activation_race.agreed(evidence, model_clients.KEYS[role], term, self.run_id)
+            for view in evidence["views"].values():
+                del view["receipts"]
+        return after, won, evidence
+
     def start_reply(self, config=(A, B, False), *, peer=True, lose=False, noted=None, decision="owner",
                     before_acceptance=False):
         if noted is None:
@@ -33,27 +53,14 @@ class ReplyScenario(TurnScenario):
         _, state, prior, rows = self.interrupt(noted, "accepted", destination=log)
         self.assertEqual([r["status"] for r in helpers.read(self.log)], [402, 200])
         offset = len(helpers.read(self.log))
-        primary, alternate = Queue(self, model_flat.pack), Queue(self, model_flat.pack)
-        primary.stopped = True
+        self.primary, self.alternate = Queue(self, model_flat.pack), Queue(self, model_flat.pack)
+        self.primary.stopped = True
+        self.peer = peer
         clocks = {}
         later = {}
 
         def issue(state, role, cmd, writer, height, *, verdict=False):
-            term = model_counted.command_term(self.run_id, URI, cmd)
-            route = Queue(self, model_flat.pack)
-            if role == "helper":
-                if primary.stopped:
-                    self.assertEqual(primary.submit(state, role, cmd, writer, term, height, None), (state, None))
-                if not peer:
-                    primary.stopped = False
-                route = alternate if peer else primary
-            after, evidence = route.submit(state, role, cmd, writer, term, height, None if verdict else "block-only")
-            self.refused(after, role, cmd, height + 1)
-            won = None
-            if verdict:
-                won = activation_race.agreed(evidence, model_clients.KEYS[role], term, self.run_id)
-                for view in evidence["views"].values():
-                    del view["receipts"]
+            after, won, evidence = self.routed(state, role, cmd, writer, height, verdict=verdict)
             begin = 20 + 10 * len(clocks)
             clocks[writer] = [evidence["views"]["observer"]["block"], begin, begin + 5]
             (prior if len(clocks) <= 6 else later)[writer] = evidence
@@ -92,9 +99,9 @@ class ReplyScenario(TurnScenario):
             self.assertEqual(current["state"][2], ["Started", offer, "new-send"])
             if not before_acceptance:
                 helpers.append(log, ["Accepted", self.run_id, offer, "new-send"])
-        self.assertEqual(primary.stopped, peer)
-        self.assertEqual((primary if peer else alternate).accepted, [])
-        self.assertEqual((alternate if peer else primary).accepted, [("helper", "pause"), ("helper", "new-send")])
+        self.assertEqual(self.primary.stopped, peer)
+        self.assertEqual((self.primary if peer else self.alternate).accepted, [])
+        self.assertEqual((self.alternate if peer else self.primary).accepted, [("helper", "pause"), ("helper", "new-send")])
         self.refused(sent, "helper", ["Start", offer], 1059)
         self.assertEqual(sent[3], noted[3])
         self.assertEqual(sent[4][2], {"second": ["helper", "send", 1037], "next": ["helper", "new-send", 1057]})

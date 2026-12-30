@@ -14,7 +14,7 @@ from .test_model_routes import A
 from .test_query_start import fresh
 
 
-class FollowingTests(ReplyScenario, unittest.TestCase):
+class FollowingScenario(ReplyScenario):
     controller = model_following.Following(A, 2000)
 
     def interrupt_reply(self, config=(A, A, False), *, before=False, peer=True):
@@ -82,6 +82,8 @@ class FollowingTests(ReplyScenario, unittest.TestCase):
         self.observe_pair(asked, payload, reply.recover(**confirmed)["targets"], 1109)
         return asked, payload
 
+
+class FollowingTests(FollowingScenario, unittest.TestCase):
     def test_interruption_on_either_side_of_the_new_acceptance(self):
         for config in claim_orders():
             with self.subTest(config=config):

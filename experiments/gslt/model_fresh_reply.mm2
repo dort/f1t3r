@@ -1,0 +1,18 @@
+; The reader checks three pinned views, attribution, exact service logs
+; and host times. Continued covers all twelve earlier writers. Separate
+; service observations are required for both inputs, even for equal IDs
+; in the tool results. This conclusion never authorizes a submission.
+(exec 11 (, (During $v Continued $buffer $old $first $sent $follow)
+            (During $v Provider $old $first)
+            (During $v Received $buffer $old $sent)
+            (Link $v $old $first $sent $follow $pause $event $ask $model)
+            (During $v helper Pause $follow $pause)
+            (During $v agent Hear $event query-send)
+            (During $v agent Step $event $ask)
+            (Question $v $event $ask $client $model $note $send)
+            (During $v $client StartModel $ask $model)
+            (During $v Provider $ask $model)
+            (During $v $client Note $model $note)
+            (During $v helper Start $note $send)
+            (During $v Received $event $ask $send))
+         (, (Action $v FreshDuring $buffer $pause $event $model $send)))
