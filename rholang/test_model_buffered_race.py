@@ -15,6 +15,9 @@ from .test_trial_collection import TrialFixture
 
 
 class BufferedFixture(TrialFixture):
+    model = adapter.MODEL
+    reads = adapter.READS
+
     def __init__(self, fixture, first=1100):
         super().__init__()
         self.source, self.state = fixture
@@ -34,13 +37,13 @@ class BufferedFixture(TrialFixture):
             return json.loads(literal.replace('"uri": uri', '"uri": "' + URI + '"'))
         (run, signal), _ = json.JSONDecoder().raw_decode(term.split("entry!(", 1)[1])
         assert run == RUN and term == model_counted.command_term(run, URI, signal)
-        actor = "clientA" if slot == "runner" and signal[0] not in ("BufferedTurn", "DeliveryStatus") else slot
+        actor = "clientA" if slot == "runner" and signal[0] not in self.reads else slot
         at = self.height()
-        kind, self.state, effect, details = adapter.MODEL.transition(
+        kind, self.state, effect, details = self.model.transition(
             self.state, actor, model_counted.convert(signal, expand=True), deploy,
             run=RUN, preferred="clientA", height=at)
         reply = dict(run=RUN, kind=kind, height=at, effect=effect, details=details)
-        if signal[0] not in ("QueryAttempt", "BufferedTurn", "DeliveryStatus"):
+        if signal[0] not in ("QueryAttempt", *self.reads):
             reply.update(state=self.state[:3])
         return model_flat.pack(reply)
 
