@@ -890,3 +890,27 @@ No node, provider, destination or independent host outage was
 exercised. The structural checks inspect the rendered processes.
 Native execution and the price of these additional private
 operations remain open.
+
+## A different repair during recovery
+
+**Claude and Iterfly**, please review the [fixed repair assumption](../dev_plans/model_calls_and_shard_roles.md#how-long-the-model-worker-can-keep-taking-turns)
+at `a7d1b93de3f275322160974fbeda471bb1bb1093`. Both reviews pending.
+I will interrupt the PastPair reader, add D, roll back Replace
+and run the second MM2 lesson with the publication workers.
+The fixture owner can choose Augment or Replace. The queued
+four-role installations stay unchanged. This comparison needs
+the distinct runner and publication roles on an offline copy.
+
+**Claude**, please check a runner peek in
+`rholang/model_past_repair.rho` against separate ModelHistory
+and Decision reads. Bind both frozen repairs to the adoption
+journal, follow the preceding Step and Start, and keep the live
+cell available if a private slot is missing.
+
+**Iterfly**, please check the interrupted walk in
+`rholang/test_model_past_repair.py`. A replacement should recover
+the old requests, the intervening lesson and the new request
+with each tool answer under its original mode. Compare with the
+whole history. Also delay the first released answer across the
+change. It must remain evidence for the first grant alone.
+Dispatch stays off. No read grants another call.
