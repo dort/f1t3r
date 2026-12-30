@@ -227,6 +227,58 @@ class WorkerTests(unittest.TestCase):
             self.assertEqual(separate[0], flat_batch.encode(proof, counters=False))
         return separate
 
+    def check_resumption(self, earlier, later, target, expected):
+        """Fork after Pause 126, then give a replacement only a pin and surviving verified reads."""
+        self.assertEqual((earlier[4][0], later[4][0]), (127, 131))
+
+        def walk(state, joined, start, page, stop, saved, pin):
+            seen, sizes, heights = [], [], []
+
+            def peek(commands):
+                (role, signal), = commands
+                if signal[0] == "PastPage":
+                    if signal[1][1] == stop:
+                        raise InterruptedError
+                    seen.append(signal[1][1])
+                writer = self.host.deploy_id(start + len(sizes))
+                reply = self.peek_at(state, role, signal, writer, 20000 + start + len(sizes))
+                sizes.append(compact_size(reply))
+                return [(reply, writer)]
+
+            def read():
+                return worker.cold_notes(RUN, peek, heights, capacity=1_000_000,
+                                         target=pin, joined=joined, walk=saved)
+
+            if stop:
+                with self.assertRaises(InterruptedError):
+                    read()
+            else:
+                self.assertEqual(read(), expected)
+            self.assertEqual(seen, list(range(page, stop, -1)))
+            self.assertEqual(len(heights), len(sizes))
+            self.assertEqual(len(sizes), len(seen) + 2 - int(joined))
+            return sum(sizes)
+
+        for joined in (False, True):
+            saved = {}
+            first = walk(earlier, joined, 2000, 125, 63, saved, [])
+            self.assertEqual(saved["target"], target)
+            self.assertEqual(len(saved["pages"]), 62)
+            self.assertEqual(saved["pages"][-1][1]["details"][1][1][-1], later[-1][63][0])
+            self.assertFalse({"command", "request_body", "proposal", "relay", "provider"} & saved.keys())
+            # A round trip loses all object sharing with the interrupted worker.
+            restored = json.loads(json.dumps(saved))
+            resumed = walk(later, joined, 2200, 63, 0, restored, target)
+            empty = walk(later, joined, 2200, 125, 0, {}, target)
+            self.assertEqual(len(restored["pages"]), 125)
+            self.assertEqual((first, resumed, empty, compact_size(saved)),
+                             (110887, 113526, 217179, 119068) if joined else (110692, 113329, 216982, 118764))
+            # The same installation permits both routes. Stop a second time,
+            # keeping 32 more pages and losing the in-memory reader again.
+            walk(later, not joined, 2200, 63, 31, saved, target)
+            self.assertEqual((len(saved["pages"]), saved["head"]), (94, 131))
+            walk(later, joined, 2300, 31, 0, json.loads(json.dumps(saved)), target)
+
     def check_every_pair(self, state, pages):
         """Start at the last head. Only the preceding key can select the next pair."""
         sequence = 3000
@@ -350,10 +402,11 @@ class WorkerTests(unittest.TestCase):
             if turn in (125, 126, 130):
                 recovered = self.check_cold_note(state, batch, turn, grants)
                 if turn == 126:
-                    original = recovered
+                    original, earlier = recovered, state
                 if turn == 130:
                     target = [127, *grants[126]["key"]]
                     self.assertEqual(self.check_cold_note(state, batch, 126, grants, target=target), original)
+                    self.check_resumption(earlier, state, target, original)
         self.assertEqual((len(pages), state[4][0], batch), (130, 131, 1442 + 124))
         self.check_every_pair(state, pages)
         self.assertEqual(observed, {

@@ -165,13 +165,21 @@ def restore_pause(receipt, writer, pages):
     raise ValueError("missing new Past page")
 
 
-def load_pages(run, cursor, reader, read):
-    """From a verified question or Note, request exactly the pages it names."""
+def load_pages(run, cursor, reader, read, *, prefix=(), save=None):
+    """Follow the frozen cursor through verified replies, then fetch the unread tail."""
     pages, used = {}, {reader}
     require(cursor, "missing Past checkpoint")
     while cursor:
         pos, _, writer = cursor_fields(cursor)
-        reply, ref = read(["PastPage", cursor])
+        cached = len(pages) < len(prefix)
+        if cached:
+            match prefix[len(pages)]:
+                case [str(ref), dict() as reply] if ref:
+                    pass
+                case _:
+                    raise ValueError("invalid saved Past read")
+        else:
+            reply, ref = read(["PastPage", cursor])
         require(writer != ref and writer not in used and ref not in used, "reused Past writer")
         used.update((writer, ref))
         match reply:
@@ -180,8 +188,11 @@ def load_pages(run, cursor, reader, read):
                 check_receipt(reply, dict(run=run, kind="PastPage", effect=["Quiet"], details=[ref, page]))
             case _:
                 raise ValueError("missing Past page")
-        pages[pos] = page
         cursor = predecessor(cursor, rows)
+        pages[pos] = page
+        if not cached and save is not None:
+            save(ref, reply)
+    require(len(pages) >= len(prefix), "extra saved Past page")
     return pages
 
 

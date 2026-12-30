@@ -245,10 +245,50 @@ def check_turns(run, pages, current, prior, observations):
                                   run, observations[0], *writers)
 
 
-def cold_notes(run, batch, heights, *, capacity, target=None, joined=False):
-    """Recover adjacent ordinary Notes, newest first. All inputs are settled runner reads."""
+def resume_pages(walk, anchor, phase, count, latest, heights, begin, cursor, read):
+    """Recheck one installation's verified prefix against a fresh pair of immutable slots."""
+    # Only the archive head and observation times may advance. The same
+    # two slots can come from PastPair or two ModelHistory calls.
+    if walk:
+        match walk:
+            case {"head": int(head), "height": int(at), "lookups": [_, *_], "pages": list(),
+                  "confirmation": list(confirmation), **original}:
+                check_receipt(original, anchor)
+                require(type(head) is int and anchor["target"][0] <= head <= count
+                        and type(at) is int and 0 <= at <= heights[begin][2], "Past walk moved backwards")
+                # ModelHistory lacks the private confirmation. Keep one seen
+                # before the stop even if the replacement switches routes.
+                if confirmation:
+                    require(not phase or confirmation == phase, "different recorded confirmation")
+                    phase = deepcopy(confirmation)
+            case _:
+                raise ValueError("invalid saved Past walk")
+    else:
+        walk.update(deepcopy(anchor), lookups=[], pages=[])
+    # Do not let later appends or a change in the caller's cache alter
+    # the prefix being checked. Count only new observations in heights.
+    prefix = deepcopy(walk["pages"])
+    earlier = list(walk["lookups"])
+    walk["lookups"].extend(writer for writer, _, _ in heights[begin:])
+    walk.update(head=latest, height=heights[-1][2], confirmation=deepcopy(phase))
+
+    def save(writer, reply):
+        walk["pages"].append([writer, deepcopy(reply)])
+        walk["height"] = heights[-1][2]
+
+    pages = model_past.load_pages(anchor["run"], cursor, heights[begin][0], read, prefix=prefix, save=save)
+    return pages, earlier + [writer for writer, _ in prefix], phase
+
+
+def cold_notes(run, batch, heights, *, capacity, target=None, joined=False, walk=None):
+    """Recover two Notes from settled reads. An optional dict retains progress across stops.
+
+    Start with an empty dict. On restart supply its verified contents and
+    the original target. Discard untrusted data and start over instead.
+    """
     run_id(run)
     require(type(capacity) is int and capacity > 0, "invalid byte capacity")
+    require(walk is None or type(walk) is dict, "invalid saved Past walk")
     begin = len(heights)
     read = model_past.verified_reader(batch, heights)
 
@@ -280,22 +320,31 @@ def cold_notes(run, batch, heights, *, capacity, target=None, joined=False):
     position = target[0] if target else count
     require(position <= count, "position beyond the Note archive")
     match newer:
-        case [[str(old), str(grant)], [_, ["ModelNote", _, _, ["Context", _, _, [_, cursor]], _, _, _], _, _]]:
+        case [[str(old), str(grant)], [str(step), ["ModelNote", [_, _, [_, str(start), _], _], _,
+                                                   ["Context", _, _, [_, cursor]], _, _, _], _, _]]:
             require(old and grant and old != grant, "invalid previous key")
+            require(key in ([], [step, start]) and step and start and step != start, "different Step or Start")
         case _:
             raise ValueError("missing checkpointed Note")
     pin = [position - 1, old, grant]
     if joined:
         match recorded:
-            case [_, _, _, previous, entry, phase]:
+            case [_, _, _, previous, entry, ["OwnerConfirmed", str(), str(), str()] as phase]:
                 check_receipt({"record": recorded}, {"record": [at, pin, count, previous, entry, phase]})
                 other, observed = ref, at
+                latest = count
             case _:
                 raise ValueError("missing preceding confirmation")
     else:
         other, observed, latest, previous, entry = lookup("ModelHistory", pin)
         require(latest >= count, "archive moved backwards")
-    pages = model_past.load_pages(run, cursor, ref, read)
+        phase = []
+    if walk is None:
+        pages = model_past.load_pages(run, cursor, ref, read)
+        earlier = []
+    else:
+        anchor = dict(run=run, target=[position, step, start], slots=[newer, [previous, entry]])
+        pages, earlier, phase = resume_pages(walk, anchor, phase, count, latest, heights, begin, cursor, read)
     current = flat_note(run, ref, at, position, key, newer, pages, capacity)
     prior = flat_note(run, other, observed, position - 1, pin[1:], [previous, entry], pages, capacity)
 
@@ -303,11 +352,11 @@ def cold_notes(run, batch, heights, *, capacity, target=None, joined=False):
     # Check that Start in its slot and the send against the newer Ask.
     _, send, sent = prior["delivery"]
     require(sent <= current["through"] - model_clients.WINDOW, "older send after next Ask")
-    check_turns(run, pages, current, prior, [writer for writer, _, _ in heights[begin:]])
+    check_turns(run, pages, current, prior, [writer for writer, _, _ in heights[begin:]] + earlier)
     page = pages[position - 2][1]
     _, accepted, hold, decision = page[1][2]
     check_receipt({"accepted": accepted}, {"accepted": ["Accepted", run, entry[1][4], send]})
-    if joined:
+    if phase:
         require(phase == ["OwnerConfirmed", send, hold, decision], "different recorded confirmation")
     require(page[4:] == entry[1][3][3][1:]
             and current["context"][1] == prior["context"][1] and current["base"] == prior["base"],
