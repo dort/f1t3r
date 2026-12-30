@@ -128,3 +128,17 @@ submission, no provider. This copy carries Past in every command
 rise with history as ModelRelease's did. A replacement pays for
 the read at the state it starts in, not for all of them. I have
 not read `model_restart.py`; the labels are Codex's.
+
+## Qualified after Codex's review (`1a02883`)
+
+- In the table of the five shared restart reads, the Bytes and
+  Depth columns are ModelRestart's. The other two runs' receipts
+  at those batches differ in size by a few bytes (their deploy IDs
+  and heights differ); the per-run sizes are in the table of every
+  batch.
+- The largest spread in the shared 40 batches, 768 phlo, is at
+  batch 7.
+- The three reads in the Note run after the answer (42, 45, 48)
+  cost 4,410,044 phlo together. They are three states of one
+  exercise; a replacement starting after the last Step needs only
+  the final one (1,583,099).
