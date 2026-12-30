@@ -2,10 +2,12 @@
 from copy import deepcopy
 import os
 from pathlib import Path
+from types import SimpleNamespace
 import unittest
+from unittest.mock import Mock
 
 from experiments.gslt.check_row_evidence import compare_actions
-from . import (check_replies, helpers, model_buffered_turn as turn, model_clients, model_counted,
+from . import (activation_race, check_replies, helpers, model_buffered_turn as turn, model_clients, model_counted,
                model_delivery_status as status, model_flat)
 from .test_model_claim import claim_orders
 from .test_model_delivery_status import StatusScenario
@@ -22,11 +24,12 @@ class TurnTests(StatusScenario, unittest.TestCase):
         super().setUpClass()
         cls.before = [*cls.before, []]
 
-    def lookup(self, state, target, *, height=1100):
+    def lookup(self, state, target, *, height=1100, writer=None):
         read = f"turn-{height}"
-        same, result = self.submit(state, "runner", ["BufferedTurn", target], read, height)
+        command = ["BufferedTurn", target] + ([] if writer is None else [writer])
+        same, result = self.submit(state, "runner", command, read, height)
         self.assertEqual(same, state)
-        return dict(result=result, read=read, target=target, run=self.run_id, uri=URI)
+        return dict(result=result, read=read, target=target, run=self.run_id, uri=URI, pinned=writer is not None)
 
     def path(self, config=(), *, peer=True, label="query.1", check_prefixes=False):
         noted = self.offered(*config)
@@ -133,6 +136,27 @@ class TurnTests(StatusScenario, unittest.TestCase):
             with self.assertRaises(ValueError):
                 turn.recover(**recorded, buffer="buffer", inclusions=blocks)
 
+    def test_one_resume_in_two_blocks_uses_only_the_verdict_block(self):
+        _, data = self.path()
+        resume = ["Resume", ["hold", "buffer", "query.1"]]
+        entry = SimpleNamespace(sig="resume", deployer=model_clients.KEYS["agent"], errored=False,
+                                systemDeployError="", term=model_counted.command_term(self.run_id, URI, resume))
+        blocks = {name: SimpleNamespace(blockInfo=SimpleNamespace(blockHash=name), deploys=[entry])
+                  for name in ("aa", "bb")}
+        node = Mock()
+        node.show_block.side_effect = blocks.__getitem__
+        for verdict in blocks:
+            node.deploy_finalization_status.return_value = SimpleNamespace(state=1, latestBlockHash=bytes.fromhex(verdict))
+            node.show_block.reset_mock()
+            view = activation_race.observe_inclusion(node, "resume", {1: "DEPLOY_STATE_FINALIZED"})
+            node.show_block.assert_called_once_with(verdict)
+            data["inclusions"]["resume"]["views"] = dict.fromkeys(activation_race.READERS, view)
+            times = data["outage"]["observations"]["resume"]
+            with self.assertRaisesRegex(ValueError, "unrelated"):
+                turn.recover(**data)
+            times[0] = verdict
+            self.assertEqual(turn.recover(**data)["steps"][4], ["Hear", "resume", 1045])
+
     def test_pending_and_crossed_observations_do_not_establish_progress(self):
         _, payload = self.path()
         for key, value in (("buffer", "rival"), ("read", "other"), ("target", []),
@@ -233,11 +257,38 @@ class TurnTests(StatusScenario, unittest.TestCase):
         old = self.lookup(later, target)
         with self.assertRaisesRegex(ValueError, "no buffered turn"):
             turn.recover(**dict(data, **old))
+        pinned = self.lookup(later, target, writer="buffer")
+        for view in pinned["result"]["views"].values():
+            self.assertEqual(view["receipts"][0]["details"][1],
+                             ["Displaced", target, "buffer", "another-buffer"])
+        with self.assertRaisesRegex(ValueError, "buffer writer displaced"):
+            turn.recover(**dict(data, **pinned))
         proof = turn.recover(**self.lookup(later, []), buffer="another-buffer", inclusions=blocks)
         self.assertEqual(proof["saved"], ["another-hold", "another-buffer", "query.2"])
         self.assertEqual(proof["result"], [])
         self.assertEqual(status.recover(**self.read_status(later, 1071, target))["phase"],
                          ["OwnerConfirmed", "send", "hold", "owner"])
+
+    def test_writer_bound_lookup_distinguishes_empty_and_wrong_keys(self):
+        states, data = self.path()
+        target = data["target"]
+        pinned = dict(data, **self.lookup(states[-1], target, writer="buffer"))
+        self.assertEqual(turn.recover(**pinned), turn.recover(**data))
+        for change in (dict(pinned=False), dict(buffer="other")):
+            with self.assertRaisesRegex(ValueError, "signed term"):
+                turn.recover(**dict(pinned, **change))
+        for role in model_clients.KEYS.keys() - {"runner"}:
+            self.refused(states[-1], role, ["BufferedTurn", target, "buffer"], 1101)
+        for state, key in ((self.before, target), (states[-1], [2, "other", "next-start"])):
+            with self.assertRaisesRegex(ValueError, "no buffered turn"):
+                turn.recover(**dict(data, **self.lookup(state, key, writer="buffer")))
+        for message in (["Displaced", target, "buffer", "buffer"], ["Displaced", target, "other", "rival"],
+                        ["Displaced", [], "buffer", "rival"]):
+            for view in pinned["result"]["views"].values():
+                view["receipts"][0]["details"][1] = message
+            with self.assertRaises(ValueError) as raised:
+                turn.recover(**pinned)
+            self.assertNotIn("writer displaced", str(raised.exception))
 
     def test_joint_read_and_publication_of_the_trail(self):
         source = self.controller.install(self.run_id, model_clients.KEYS, preferred=A)
@@ -246,6 +297,7 @@ class TurnTests(StatusScenario, unittest.TestCase):
         self.assertIn("decisions.nth(0).set(signal.nth(1)", source)
         self.assertEqual(source.count("trackBuffer!("), 1)
         for old in ('out!([details, [[kind, writer, height]], []])', 'out!([saved, rows ++ [[kind, writer, height]], details])',
+                    'out!(["Displaced", target, expected, writer])',
                     'readDelivery!(facts, store, job, index, target, height, *found)'):
             self.assertIn(old, source)
             with self.assertRaises(ValueError):

@@ -88,10 +88,10 @@ def recover(result, run, uri, read, target, *, destination=None, inclusions=None
     return check_status(receipt, run, uri, read, target, destination, inclusions)
 
 
-def observation(result, run, uri, read, target, kind):
+def observation(result, run, uri, read, target, kind, *args):
     require(isinstance(read, str) and read and isinstance(result, dict) and result.get("deploy") == read
             and isinstance(result.get("views"), dict), "wrong delivery status observation")
-    term = model_counted.command_term(run, uri, [kind, target])
+    term = model_counted.command_term(run, uri, [kind, target, *args])
     return activation_race.agreed(result, model_clients.KEYS["runner"], term, run)
 
 

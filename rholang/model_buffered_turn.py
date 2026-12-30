@@ -18,17 +18,20 @@ class BufferedTurn(status.DeliveryStatus):
     def install(self, run, keys, *, preferred):
         source = super().install(run, keys, preferred=preferred)
         layer = Path(__file__).with_suffix(".rho").read_text()
+        peek = "@facts, @store, @job, @journal <<- cell & @index <<- archive"
         reader = last_batch.reader_route(
-            run, "BufferedTurn", '["BufferedTurn", target]',
-            "@facts, @store, @job, @journal <<- cell & @index <<- archive",
+            run, "BufferedTurn", '["BufferedTurn", target]', peek,
             "readBuffered!(facts, store, job, index, target, height, journal.nth(1), *result)")
+        reader += last_batch.reader_route(
+            run, "BufferedTurn", '["BufferedTurn", target, expected]', peek,
+            "readPinned!(facts, store, job, index, target, height, journal.nth(1), expected, *result)")
         # Pair the map with the trail in the existing cell. Delivery Start
         # compares and restores this field opaquely. All decision lookups,
         # recalls and updates still operate on the original map alone.
         head, entry = source.split("  contract entry(")
         route = f'            ["{run}", ["DeliveryStatus", target]] =>'
         for old, new in (
-            ("findConfirmation,", "findConfirmation, trackBuffer, readBuffered,"),
+            ("findConfirmation,", "findConfirmation, trackBuffer, readBuffered, readPinned,"),
             ("[], {}) |", "[], [{}, []]) |"),
         ):
             require(head.count(old) == 1, f"unexpected delivery header near {old}")
@@ -61,9 +64,12 @@ class BufferedTurn(status.DeliveryStatus):
         """The linked reference keeps the extra observation outside the original state."""
         *original, trail = state
         match signal:
-            case ["BufferedTurn", target]:
+            case ["BufferedTurn", target] | ["BufferedTurn", target, _]:
                 if actor != "runner":
                     return "Ignored", state, ["Quiet"], []
+                if len(signal) == 3 and (not trail or signal[2] != trail[0][1]):
+                    result = ["Displaced", target, signal[2], trail[0][1]] if trail else []
+                    return "BufferedTurn", state, ["Quiet"], [deploy, result]
                 view = status.snapshot(original, run, target, height)
                 if view is None:
                     return None
@@ -91,10 +97,18 @@ class BufferedTurn(status.DeliveryStatus):
         return kind, [*after, trail], effect, details
 
 
-def recover(result, run, uri, read, target, buffer, inclusions, *, destination=None, outage=None):
+def recover(result, run, uri, read, target, buffer, inclusions, *, destination=None, outage=None, pinned=False):
     """Bind each successful transition to its finalized submission, even without its receipt."""
-    receipt = status.observation(result, run, uri, read, target, "BufferedTurn")
+    require(type(pinned) is bool and isinstance(buffer, str) and buffer, "missing Buffer writer")
+    expected = [buffer] if pinned else []
+    receipt = status.observation(result, run, uri, read, target, "BufferedTurn", *expected)
     match receipt:
+        case {"details": [ref, ["Displaced", query, requested, str(current)]]}:
+            require(pinned and ref == read and requested == buffer and current and current != buffer
+                    and receipt == dict(run=run, kind="BufferedTurn", effect=["Quiet"], details=receipt["details"]),
+                    "invalid displacement")
+            check_receipt({"target": query}, {"target": target})
+            raise ValueError("buffer writer displaced")
         case {"details": [ref, [[observed, _, _, _, [_, ["ModelNote", _, _, _, offer, shadow, _],
                               ["helper", _, started], _], phase] as view,
                               [[hold, writer, event] as saved, rows, outcome]]]}:

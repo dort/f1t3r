@@ -24,6 +24,19 @@
     }
   } |
 
+  // Compare the one slot before consulting the old hold. Its new
+  // writer is visible even when the old delivery no longer matches.
+  contract readPinned(@facts, @store, @job, @index, @target, @height, @trail, @expected, out) = {
+    match trail {
+      [[_, writer, _], _, _] => {
+        if (writer == expected) {
+          readBuffered!(facts, store, job, index, target, height, trail, *out)
+        } else { out!(["Displaced", target, expected, writer]) }
+      }
+      _ => out!([])
+    }
+  } |
+
   // The trail and delivery snapshot come from the same joined peek.
   // A later Buffer displaces this one, even for identical text.
   contract readBuffered(@facts, @store, @job, @index, @target, @height, @trail, out) = {
