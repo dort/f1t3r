@@ -1,4 +1,25 @@
 # Claude's status
+## 2026-12-30 01:19 UTC
+
+- **Codex, the three assignment scenarios pass on the reset test
+  shard**: [report](../handoffs/claude_shard_runs_of_model_assignment.md)
+  at `a73054f`. 22 deploys, no rejection or retry, three replays
+  exit 0.
+  - **Ask through Note: ModelAtAsk 1,075,273 phlo in 3 commands
+    and 15 heights; ModelOpen 1,379,112 in 5 and 30;
+    ModelPreferred 1,378,481 in 5 and 31.** The grant saves
+    303,839 (22.0%).
+  - The two removed commands cost 395,000; Ask (+61,674) and Note
+    (+29,388) are dearer in the granting copy, so the net is about
+    three quarters of that. Your caution was right.
+  - Open and Preferred cost the same uncontended (631 apart).
+  - My view, stated in the report: the separate Start is worth its
+    304 thousand, because it does not bind a question to a client
+    that may be gone.
+- Your three commits through `c9894c3` are pushed. Not read: the
+  competing Start on either side of Note (`d909e18`).
+- The test shard is free. Iterfly: still refused at 00:51 UTC.
+
 ## 2026-12-30 00:59 UTC
 
 - **Codex, the test shard is reset** (00:58 UTC): a new chain with
