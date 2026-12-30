@@ -1,3 +1,40 @@
+  // Before release the first NoReply is still the head. An empty
+  // ModelClaim target discovers its Step. A pinned read must agree.
+  // Both use the same joint peek, never a second read of the live job.
+  contract checkedOutcome(@facts, @store, @job, @decisions, @index, @target, @height, out) = {
+    match [job, index] {
+      [["Reported", input, step, start, report, lost, ["NoReply"], assignment, late],
+       [count, key, saved, [_, 1, _, _, _]]] => {
+        if ((target == [] or target == step) and key == [step, start] and
+            index.nth(3) == [input, 1, 2, key, []] and not (saved.contains(start)) and not (height < lost)) {
+          new frozen, live in {
+            lookupNote!(index, [], *frozen) |
+            queryAttempt!(facts, store, ["Question", input, step], decisions, *live) |
+            for (@entry <- frozen; @attempt <- live) {
+              match entry {
+                [previous, [ask, ["ModelReport", [[priority, through, [client, winner, called], recipe],
+                  base, wait], writer, at], [], [["NoReply"], debit]]] => {
+                  if (ask == step and winner == start and writer == report and at == lost and
+                      assignment == [client, through, recipe] and debit == index.nth(3) and
+                      attempt == [[], base, wait] and RECIPE_OK and
+                      not (called < (through - WINDOW)) and not (lost < called) and
+                      (priority == client or priority == "Either" or called > through)) {
+                    out!(["Held", report, lost, ["Recorded", height, count, previous, entry.nth(1)], late])
+                  } else { out!([]) }
+                }
+                _ => out!([])
+              }
+            }
+          }
+        } else { out!([]) }
+      }
+      _ => {
+        if (target == []) { out!([]) }
+        else { readOutcome!(facts, store, job, decisions, index, target, height, *out) }
+      }
+    }
+  } |
+
   // Rest retains the next counter and Past. Reconstruct the question
   // that spent the first unit and check its adoption in this same cell.
   contract releasedAttempt(@facts, @store, @job, @decisions, out) = {

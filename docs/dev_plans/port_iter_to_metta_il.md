@@ -345,6 +345,13 @@ owner decision and single refusal. In 24 offline schedules the
 late first answer stayed with its original Start. Losing the
 second reply left a hold even when the handler logged a 402.
 
+[Before the owner decides](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#recovering-the-first-hold-without-a-step),
+the ReleaseRefusal runner can find the first NoReply without
+the Step or Start ID. It checks the frozen question against the
+live wait and the adopted repair. In 18 offline restarts the
+same hold fit no handler arrival, a lost 200 or a lost 402.
+Neither a read nor a late answer spent the remaining unit.
+
 [Before the wake](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#recovering-the-owner-release-before-resumemodel),
 a runner on ReleaseRefusal can recover the exact owner decision
 without the first report key. The read and the agent wake each

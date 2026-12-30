@@ -1,9 +1,9 @@
-"""Recover a release at rest or during the successor turn on a separate F8 copy."""
+"""Recover the first hold, owner release and successor on a separate F8 copy."""
 import json
 from pathlib import Path
 
 from . import (check_replies, last_batch, model_allowance, model_clients, model_encoding,
-               model_fresh_release, model_outage, pending_query, task_send)
+               model_fresh_outcome, model_fresh_release, model_outage, pending_query, task_send)
 from .probe import require
 
 
@@ -20,6 +20,9 @@ class ReleaseRefusal(model_fresh_release.FreshRelease):
         generic = f'            ["{run}", ["ReleaseHistory", target]] =>'
         report = '                    [_, ["ReportModel", _, _, _, _, _, _]] =>'
         for old, new in (
+            ("readFresh, readOutcome,", "readFresh, checkedOutcome, readOutcome,"),
+            ("readOutcome!(facts, store, job, decisions.nth(0), index, target, height, *result)",
+             "checkedOutcome!(facts, store, job, decisions.nth(0), index, target, height, *result)"),
             ("liveStep, wakeStep,", "liveStep, releasedAttempt, resumeRelease, wakeStep,"),
             # The six-field wake needs the adoption journal supplied by entry.
             # The five-field wake after a known 402 keeps its own route.
@@ -42,6 +45,15 @@ class ReleaseRefusal(model_fresh_release.FreshRelease):
         return source
 
     def transition(self, state, actor, signal, deploy, *, run, height, preferred):
+        if actor == "runner" and len(signal) == 2 and signal[0] == "ModelClaim":
+            match state[2], state[4][3]:
+                case ["Reported", _, _, _, _, _, ["NoReply"], _, _], [_, 1, _, _, _]:
+                    view = first_hold(state, signal[1], height)
+                    if view is None:
+                        return None
+                    return "ModelClaim", state, ["Quiet"], [deploy, view]
+                case _ if signal[1] == []:
+                    return "ModelClaim", state, ["Quiet"], [deploy, []]
         if actor == "runner" and len(signal) == 2 and signal[0] == "ReleaseHistory":
             view = refusal(state, run, height) if signal[1] == [] else read_release(state, run, signal[1], height)
             if view is None:
@@ -51,6 +63,31 @@ class ReleaseRefusal(model_fresh_release.FreshRelease):
             if len(released_attempt(*state[:4])) != 2:
                 return "Ignored", state, ["Quiet"], []
         return super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
+
+
+def first_hold(state, target, height):
+    """Match the first NoReply to the live wait before any owner release."""
+    facts, store, job, decisions, index, slots, *_ = state
+    _, event, step, start, report, lost, _, _, late = job
+    count, key, saved, budget = index
+    if (target not in ([], step) or key != [step, start] or budget != [event, 1, 2, key, []]
+            or start in saved or lost > height):
+        return []
+    try:
+        head = model_allowance.lookup(index, slots, [])
+    except KeyError:
+        return None
+    if not head or not model_fresh_outcome.matches_hold(state, step):
+        return []
+    _, (fields, base, wait), _, _ = head[1][1]
+    priority, through, (client, _, called), recipe = fields
+    asked = through - model_clients.WINDOW
+    expected = "Spaced1" if asked < model_encoding.SWITCH else "Compact1"
+    if (recipe != expected or not asked <= called <= lost
+            or (priority not in (client, "Either") and called <= through)
+            or pending_query.read([facts, store, ["Question", event, step], decisions]) != [base, wait]):
+        return []
+    return ["Held", report, lost, ["Recorded", height, count, *head], late]
 
 
 def released_attempt(facts, store, job, decisions):

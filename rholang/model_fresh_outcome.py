@@ -77,7 +77,7 @@ class FreshOutcome(model_fresh_claim.FreshClaim):
 
 def matches_hold(state, step):
     """Check the private linked slot independently of the flattened runner reply."""
-    _, _, job, _, (count, head, deliveries, debit), slots, _ = state
+    _, _, job, _, (count, head, deliveries, debit), slots, *_ = state
     match slots.get(count):
         case [key, _, ["ModelReport", [[_, through, [client, start, _], recipe], _,
               ["AwaitAnswer", _, ["Context", _, ["Question", event, ask], _]]], report, at], [["NoReply"], spent]]:
@@ -115,16 +115,31 @@ def recorded(receipt, run, read, step):
 def recover(run, uri, buffer, original, reply, latest, provider, destination, outage):
     """Read the settled outcome before delivery, without the saved copy or either verdict."""
     match latest, provider, destination, outage:
-        case ({"read": read, "target": [str(step), str(start)] as key,
+        case ({"read": read, "target": key,
                "result": result, "inclusions": dict() as later},
               [exchange, *extra], [first, [taken, accepted] as second],
               {"stopped": stop, "restored": back, "observations": dict() as seen}):
-            require(step and start and step != start, "missing fresh Step or Start")
+            match key:
+                case [str(step), str(start)] if step and start and step != start:
+                    target = step
+                case []:
+                    target = []
+                case _:
+                    raise ValueError("missing fresh Step or Start")
         case _:
-            raise ValueError("need the Step and Start, earlier exchange and both deliveries")
+            raise ValueError("need a claim lookup, earlier exchange and both deliveries")
     prior, earlier, pause = model_fresh_reply.check_prefix(
         run, uri, buffer, original, reply, exchange, first, second, outage, read, later)
-    receipt = model_delivery_status.observation(result, run, uri, read, step, "ModelClaim")
+    receipt = model_delivery_status.observation(result, run, uri, read, target, "ModelClaim")
+    if target == []:
+        # The verified runner term omitted the Step. Only the live first
+        # hold on ReleaseRefusal can supply the missing key.
+        match receipt:
+            case {"details": [_, ["Held", _, _, ["Recorded", _, _, _,
+                  [str(step), _, [], [_, [_, 1, 2, [_, str(start)], []]]]], _]]}:
+                key = [step, start]
+            case _:
+                raise ValueError("missing first hold")
     current, fields, base, context, answer, body = recorded(receipt, run, read, step)
     require(current["key"] == key and current["spent"] == 1 and current["earlier"] == prior["targets"][1],
             "unrelated fresh outcome")
