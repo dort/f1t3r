@@ -76,6 +76,13 @@ POSITION_LOOKUP = TOKEN.findall("""
     } }
 """)
 
+# Reply counts cannot catch a negative slice start. Only the flat
+# DeliveryStatus copy knows the length of the expected suffix.
+CONFIRMATION_SLICE = TOKEN.findall("""
+    { if (past.length() > noted.length()) {
+        match past.slice(past.length() - (noted.length() + 1), past.length()) {
+""")
+
 # On the separate delivery copy the private Note check can only peek.
 # Entry takes both stores after the result, then compares that same snapshot.
 DELIVERY_PEEK = TOKEN.findall("{ for (@facts, @store, @job, @decisions <<- cell & @index <<- archive) {")
@@ -229,6 +236,12 @@ class Processes:
             self.signatures[name] = args
             bodies[name] = self.pos
         require("entry" in bodies and "govern" in bodies, "missing controller")
+        if "readDelivery" in bodies:
+            require(self.signatures.get("findConfirmation") == ["@past", "@noted", "@offer", "@winner", "out"],
+                    "unexpected confirmation parameters")
+            start = bodies["findConfirmation"]
+            require(self.tokens[start:start + len(CONFIRMATION_SLICE)] == CONFIRMATION_SLICE,
+                    "findConfirmation: expected a bounded suffix")
         if "checkDelivery" in bodies:
             start = bodies["checkDelivery"]
             require(self.tokens[start:start + len(DELIVERY_PEEK)] == DELIVERY_PEEK, "expected joint delivery peek")
@@ -374,7 +387,8 @@ class Processes:
             require(token != "entry" and len(args) == len(self.signatures.get(token, ("out",)))
                     and args[-1].startswith("*"), f"bad call to {token}")
             if token == self.name:
-                require(token in {"derive", "syntax", "selectIds", "expectedIds", "examine", "findConfirmation"}
+                linked = token == "findConfirmation" and "readDelivery" not in self.signatures
+                require((linked or token in {"derive", "syntax", "selectIds", "expectedIds", "examine"})
                         and any(a in ("tail", "prior") for a in args[:-1]), "unexpected recursion")
             else:
                 self.calls.add(self.name, token)

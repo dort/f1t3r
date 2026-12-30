@@ -57,24 +57,19 @@
     }
   } |
 
-  // A confirmation immediately precedes its own tool result in newest-first
-  // Past. Compare the entire remaining history at that position, even after
-  // another query has produced the same IDs under the same tool revision.
+  // Newest first. Take the one possible confirmation and the whole
+  // suffix from the tool result together. Later rows cannot move the
+  // confirmation relative to the end, even if the answer repeats.
   contract findConfirmation(@past, @noted, @offer, @winner, out) = {
-    match past {
-      [head ...tail] => {
-        if (tail.length() > noted.length()) { findConfirmation!(tail, noted, offer, winner, *out) }
-        else {
-          match head {
-            ["Did", "send.0", ["OwnerConfirmed", ["Accepted", "RUN_ID", sent, writer], hold, decision]] => {
-              if (tail == noted and sent == offer and writer == winner) {
-                out!(["OwnerConfirmed", winner, hold, decision])
-              } else { out!([]) }
-            }
-            _ => out!([])
-          }
+    if (past.length() > noted.length()) {
+      match past.slice(past.length() - (noted.length() + 1), past.length()) {
+        [["Did", "send.0", ["OwnerConfirmed",
+          ["Accepted", "RUN_ID", sent, writer], hold, decision]] ...tail] => {
+          if (tail == noted and sent == offer and writer == winner) {
+            out!(["OwnerConfirmed", winner, hold, decision])
+          } else { out!([]) }
         }
+        _ => out!([])
       }
-      _ => out!([])
-    }
+    } else { out!([]) }
   } |

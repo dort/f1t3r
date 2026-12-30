@@ -179,6 +179,99 @@ class StatusTests(StatusScenario, unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "all four reads empty"):
             status.recover(**unread)
 
+    def test_confirmation_position_requires_the_entire_original_suffix(self):
+        _, held, blocks, rows = self.interrupt(self.offered(), "accepted")
+        done = self.confirm(held, rows, blocks)
+        packed = model_flat.pack(done)
+        confirmation, *noted = packed[0][3][1]
+        expected = self.read_status(done)
+
+        def read(past):
+            packed[0][3][1] = past
+            return self.read_status(model_counted.convert(model_flat.restore(packed), expand=True))
+
+        # A newer copy with different writers cannot displace this one.
+        newer = deepcopy(confirmation)
+        newer[2][2:] = ["other-hold", "other-decision"]
+        for count in (1, 2, 128):
+            self.assertEqual(read([newer, *([["Rested"]] * (count - 1)), confirmation, *noted]), expected)
+        for past in ([], noted[1:], [confirmation, *noted[:-1]],
+                     [confirmation, ["Rested"], *noted], [confirmation, *noted[:-1], ["User", "different"]]):
+            with self.subTest(length=len(past)), self.assertRaisesRegex(ValueError, "no delivery status"):
+                status.recover(**read(past))
+
+    def buffered_hold(self, stop):
+        noted = self.offered()
+        head = status.recover(**self.read_status(noted, 1036))
+        target = [head["position"], *head["key"]]
+        _, held, blocks, rows = self.interrupt(noted, stop)
+        buffered, reply = self.apply(held, "agent", ["Buffer", "hold", "query.1"], "buffer", 1041)
+        saved = ["hold", "buffer", "query.1"]
+        self.assertEqual((reply["kind"], reply["details"]), ("Buffered", saved))
+        evidence = self.read_status(buffered, 1042, target)
+        proof = fresh(dict(evidence, inclusions=blocks), status.__name__)
+        self.assertEqual((proof["phase"], proof["destination"]), (["Held", "send", "hold"], "Unknown"))
+        self.refused(buffered, "agent", ["Resume", saved], 1043)
+        self.refused(buffered, "agent", ["Step"], 1043)
+        return buffered, blocks, rows, target, saved
+
+    def test_returning_helper_cannot_clear_a_hold_without_evidence(self):
+        buffered, blocks, rows, target, saved = self.buffered_hold("before")
+        self.assertEqual(rows, [])
+        self.refused(buffered, "owner", ["Confirm", "hold", rows], 1044)
+        offer = model_flat.pack(buffered[2][2][1])
+        self.refused(buffered, "helper", ["Start", offer], 1045)
+        self.refused(buffered, "agent", ["Resume", saved], 1046)
+        proof = status.recover(**self.read_status(buffered, 1047, target), inclusions=blocks)
+        self.assertEqual((proof["phase"], proof["destination"]), (["Held", "send", "hold"], "Unknown"))
+        self.assertEqual([r["status"] for r in helpers.read(self.log)], [402, 200])
+
+    def test_buffered_question_waits_for_helper_even_after_confirmation(self):
+        buffered, blocks, rows, target, saved = self.buffered_hold("accepted")
+        helper = Queue(self, model_flat.pack)
+        helper.stopped = True
+        command = ["Confirm", "hold", rows]
+        done, blocks["decision"] = self.submit(buffered, "owner", command, "decision", 1044, "block-only")
+        waiting, ask = self.apply(done, "agent", ["Step"], "after-confirm", 1045)
+        self.assertEqual(ask["kind"], "Ask")
+        original = model_flat.pack(done[0][3])[1]
+        self.assertEqual(ask["effect"][2][3], original)
+        proof = fresh(dict(self.read_status(waiting, 1046, target), inclusions=blocks, destination=rows),
+                      status.__name__)
+        self.assertEqual(proof["checked"], ["send", "hold", "decision"])
+        self.assertEqual(proof["phase"], ["OwnerConfirmed", "send", "hold", "decision"])
+        self.assertEqual(proof["destination"], "Accepted")
+
+        # The current question still needs Pause. Neither model client
+        # nor any other role can supply the missing helper's answer.
+        rest = ["Answer", ask["effect"][1], ["Rests"]]
+        term = model_counted.command_term(self.run_id, URI, rest)
+        self.assertEqual(helper.submit(waiting, "helper", rest, "pause", term, 1047, None), (waiting, None))
+        self.assertFalse(helper.accepted)
+        for role in model_clients.KEYS.keys() - {"helper"}:
+            self.refused(waiting, role, rest, 1048)
+        self.refused(waiting, "agent", ["Resume", saved], 1048)
+
+        helper.stopped = False
+        paused, result = helper.submit(waiting, "helper", rest, "pause", term, 1049, None)
+        pause = activation_race.agreed(result, model_clients.KEYS["helper"], term, self.run_id)
+        self.assertEqual(pause["kind"], "Pause")
+        heard, reply = self.apply(paused, "agent", ["Resume", saved], "resume", 1050)
+        self.assertEqual(reply["kind"], "Hear")
+        self.refused(heard, "agent", ["Resume", saved], 1051)
+        asked, reply = self.apply(heard, "agent", ["Step"], "next", 1052)
+        prompt = [["User", saved[2]], ["Rested"], *original]
+        self.assertEqual(reply["effect"][2][3], prompt)
+        answer = ["Answer", reply["effect"][1], ["Wants", "open_tasks"]]
+        later, note = self.apply(asked, "helper", answer, "local", 1053)
+        self.assertEqual((note["kind"], note["details"]), ("Note", [proof["repair"], proof["value"], []]))
+        final = self.pause(later, "last", 1054)
+        history = [["Rested"], ["Did", "open_tasks", proof["value"]], *prompt]
+        self.assertEqual(model_flat.pack(final[0][3])[1], history)
+        self.assertEqual(status.recover(**self.read_status(final, 1056, target),
+                                        destination=rows, inclusions=blocks), proof)
+        self.assertEqual([r["status"] for r in helpers.read(self.log)], [402, 200])
+
     def test_reject_crossed_evidence_and_inconsistent_memory(self):
         noted = self.offered()
         started, held, blocks, rows = self.interrupt(noted, "accepted")
@@ -228,9 +321,15 @@ class StatusTests(StatusScenario, unittest.TestCase):
         self.assertIn('if (actor == "runner")', route)
         self.assertIn('for (@facts, @store, @job, _ <<- cell & @index <<- archive)', route)
         self.assertEqual(route.count("readDelivery!(facts, store, job, index, target, height, *result)"), 1)
+        self.assertEqual(source.count("findConfirmation!("), 1)
+        self.assertIn("tail == noted and sent == offer and writer == winner", source)
         for old, new in (("lookupNote!(index, target, *loaded) |\n      for (@entry", "Nil |\n      for (@entry"),
                          ("phase!([\"Held\", winner, hold])", "Nil"),
-                         ("findConfirmation!(tail,", "findConfirmation!(past,")):
+                         ("findConfirmation(@past, @noted", "findConfirmation(@noted, @past"),
+                         ("past.length() > noted.length()", "past.length() < noted.length()"),
+                         ("(noted.length() + 1)", "noted.length()"),
+                         ('out!(["OwnerConfirmed", winner, hold, decision])',
+                          "findConfirmation!(tail, noted, offer, winner, *out)")):
             self.assertIn(old, source)
             with self.assertRaises(ValueError):
                 check_replies.check(source.replace(old, new))
