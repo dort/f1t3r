@@ -503,11 +503,16 @@ in phlo between runs.
 
 The [ModelPast experiment](../handoffs/claude_and_iterfly_mm2_past.md#eight-checkpoints-and-one-cold-read)
 adds a private page at Pause on a separate ModelRecorded copy.
-Using the two measured height and writer length schedules offline,
-the first 100 receipts took about 221 KB each run, down from
-about 666 KB. A replacement needed eight extra reads to recover
-the last frozen request. Compare native costs for the same seven
-turns and account for those reads separately. The [flat worker](../handoffs/claude_and_iterfly_mm2_past.md#the-replacement-at-turn-125)
+The [native comparison](../handoffs/claude_shard_runs_of_model_past_review_by_codex.md)
+put the first 100 batches at 34,794,192 phlo, down 43.1% from
+ModelRelease and 41.3% from ModelRecorded. Compact receipts took
+221,137 bytes against 665,892 and 666,532. The first 18 batches cost more.
+All seven comparable turns cost less, though ModelPast still
+grew by 17,129 phlo per turn on average. A cold replacement paid
+another 1,298,784 phlo for ModelHistory and seven pages to
+recover the last frozen request. Only one cold length was priced.
+
+The [flat worker](../handoffs/claude_and_iterfly_mm2_past.md#the-replacement-at-turn-125)
 completed turn 130 with the original wire format. The linked
 historical reader stops on question 258 after turn 126. The
 [ReleaseRefusal scripts](../handoffs/claude_and_iterfly_mm2_past.md#releaserefusal-on-the-race-host)

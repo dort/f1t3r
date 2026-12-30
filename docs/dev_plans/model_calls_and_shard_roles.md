@@ -523,6 +523,13 @@ precede the current head. The eight cold reads in the comparison
 recovered the same request as the original Start. Total storage,
 recovery reads and the delivery index still grow.
 
+On the [measured schedule](../handoffs/claude_shard_runs_of_model_past_review_by_codex.md)
+the eight reads cost 1,298,784 phlo including 226,318 to find the
+Note. The turn 8 saving against ModelRelease covers 3.80 such
+recoveries. Turns 2 through 8 rose by 102,772 phlo, including
+52,780 on delivery Started alone. The smaller live index below
+tests one possible source of that growth.
+
 On that copy a [worker with a byte limit](../handoffs/claude_and_iterfly_mm2_past.md#the-replacement-at-turn-125)
 checked the flat winning state and wrote the same nested request.
 It rebuilt turn 125 from 124 pages. A 65,536-byte reader stopped
@@ -1093,6 +1100,7 @@ Report successful continuation separately from safe holds.
 | f1t3r interrupted page recovery and local damage checks | `74bbfa279c0a9306c858a894eefb5c57750ee790` and `434cce82c474296e94910efa720b037a98a1b74e` |
 | f1t3r ModelPastResume replay and MM2 comparison with the original writes | `704c0cbbb6ec00d830d1b9fac28f69c21d369413` |
 | f1t3r ModelSends, missing archive control and 130-turn comparison | `db3bbc60c102046de5c635fd99ba70e50f6f6fd5`, `5870c6232bcb4d18e76d98b7bbafacc5753dc6f0` and `1f285eb07db234296bef978c2746aaa61357afab` |
+| f1t3r ModelPast shard report and independent 108-batch check | `0d37c962e156f77843079fc06b988cd5506a17f9` and `0bb65b7b6c4e6837e721054e50dcfb88ccee58c5` |
 | f1t3r saved return through fresh delivery | `babf3d48bca1bb1ff60bb7624fdc0821a893be40` |
 | f1t3r saved answer racing a fresh NoReply | `a826101b21072c0362b4e2f441a4b324c15476ff` |
 | f1t3r owner release and deliberate second Start | `9b33116ade09a18d83d51cdb09862ac023cf7e29` |

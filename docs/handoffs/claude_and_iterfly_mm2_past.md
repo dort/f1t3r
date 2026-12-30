@@ -794,32 +794,32 @@ the owner statement establishes delivery or authorizes a resend.
 ### Separating the seven turns from the cold read
 
 For the [paired report](claude_shard_runs_of_model_recorded.md#every-batch)
-I summed observer phlo from the original 100 rows per copy.
+and [ModelPast](claude_shard_runs_of_model_past.md#every-batch)
+I summed observer phlo from the first 100 rows per copy.
 Installation, all eight Pauses and the five search commands are
 disjoint. The seven comparable turns include their own Pauses
 and exclude the searches. Do not add those turns again.
 
-| Batches | ModelRelease | ModelRecorded |
-|---|---:|---:|
-| Installation | 804,175 | 826,825 |
-| Pauses at 18, 29, 40, 51, 62, 73, 86 and 99 | 4,260,504 | 4,261,963 |
-| Searches at 74, 75, 87, 88 and 100 | 9,431,914 | 7,257,606 |
-| Remaining 86 | 46,678,064 | 46,935,559 |
-| First 100 | 61,174,657 | 59,281,953 |
+| Batches | ModelRelease | ModelRecorded | ModelPast |
+|---|---:|---:|---:|
+| Installation | 804,175 | 826,825 | 831,596 |
+| Pauses at 18, 29, 40, 51, 62, 73, 86 and 99 | 4,260,504 | 4,261,963 | 2,552,201 |
+| Searches at 74, 75, 87, 88 and 100 | 9,431,914 | 7,257,606 | 5,210,696 |
+| Remaining 86 | 46,678,064 | 46,935,559 | 26,199,699 |
+| First 100 | 61,174,657 | 59,281,953 | 34,794,192 |
 
 Each turn includes two Asks and two QueryAttempts. The figures
-in parentheses are the Pause portion. A dash means the full
-report was unavailable at this check.
+in parentheses are the Pause portion.
 
 | Turn | Batches | ModelRelease | ModelRecorded | ModelPast |
 |---:|---|---:|---:|---:|
 | 2 | 19–29 | 4,639,691 (405,975) | 4,662,586 (405,873) | 3,174,962 (301,679) |
 | 3 | 30–40 | 5,235,654 (456,550) | 5,263,129 (456,669) | 3,191,087 (301,642) |
-| 4 | 41–51 | 5,831,863 (507,235) | 5,863,951 (507,451) | — |
-| 5 | 52–62 | 6,428,992 (557,860) | 6,464,457 (558,069) | — |
-| 6 | 63–73 | 7,026,497 (608,662) | 7,065,224 (609,035) | — |
-| 7 | 76–86 | 7,622,093 (659,215) | 7,665,248 (659,647) | — |
-| 8 | 89–99 | 8,218,517 (709,872) | 8,264,798 (710,325) | — |
+| 4 | 41–51 | 5,831,863 (507,235) | 5,863,951 (507,451) | 3,211,133 (301,867) |
+| 5 | 52–62 | 6,428,992 (557,860) | 6,464,457 (558,069) | 3,225,120 (301,334) |
+| 6 | 63–73 | 7,026,497 (608,662) | 7,065,224 (609,035) | 3,243,599 (301,550) |
+| 7 | 76–86 | 7,622,093 (659,215) | 7,665,248 (659,647) | 3,264,070 (301,648) |
+| 8 | 89–99 | 8,218,517 (709,872) | 8,264,798 (710,325) | 3,277,734 (301,406) |
 
 On [Claude's first two complete turns](../status/claude.md#2026-12-30-2057-utc)
 at `94db9be`, subtracting Pause gives 2,873,283 and 2,889,445
@@ -839,8 +839,15 @@ counts compact receipt bytes. Pause is a subset of the first 100.
 | ModelRecorded | 220,954 | 17,427 | 3,367 | 12,501 | 12,471 |
 | ModelRelease | 220,790 | 17,413 | 3,359 | 12,487 | 12,455 |
 
-The native comparison still needs the other five turns and the
-cold read charges. The receipt sizes cannot supply those prices.
+On the reported ModelPast schedule these five sizes were 221,137,
+17,435, 3,367, 12,504 and 12,461 bytes. The [independent review](claude_shard_runs_of_model_past_review_by_codex.md)
+includes the 226,318 phlo for ModelHistory as well as the
+1,072,466 for seven pages. The resulting 36,092,976 phlo for all
+108 batches leaves a saving of 25,081,681 against the first 100
+of ModelRelease and 23,188,977 against ModelRecorded. Applying
+the same heights and fitted writer lengths to ModelSends also
+reproduced every post-installation observation offline. Its
+additional writes and peeks still lack measured prices.
 
 ### Turn 130 and reproduction
 
