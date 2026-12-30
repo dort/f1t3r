@@ -1,0 +1,7 @@
+; A recovered page must connect the next question to the original Pause
+; and to the exact confirmation that preceded it. No effect follows.
+(exec 11 (, (Frozen $v $position $count $pause)
+            (Sealed $v $pause $position $count $prior $rows)
+            (Recorded $v $send $hold $decision)
+            (Page $v $position $count $pause $prior $rows $send $hold $decision))
+         (, (Action $v Recovered $pause $decision)))

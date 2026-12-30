@@ -64,6 +64,14 @@ def convert(term, *, expand=False):
 
 
 def command_term(run, uri, signal):
+    if signal[:1] == ["PastPage"]:
+        match signal:
+            case ["PastPage", ["Checkpoint", position, total, str(writer)]]:
+                require(type(position) is int and type(total) is int and 0 < position <= total < 2**63,
+                        "invalid Past position")
+                gslt.Call([writer]).term(run, uri)
+                return bound.invoke(uri, [run_id(run), signal])
+        raise ValueError("invalid Past cursor")
     if len(signal) == 2 and signal[0] == "ReleaseHistory" and signal[1] in ("Released", "Ask", "NoReply", "Noted"):
         return gslt.Call(signal).term(run, uri)
     if len(signal) == 4 and signal[:2] == ["ReleaseHistory", "Continue"]:

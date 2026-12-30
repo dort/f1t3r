@@ -43,7 +43,8 @@ STORE_WRITES = {
 NOTE = "@[*notes, pair]"
 NOTE_IO = {"writeNote": "!", "peekNote": "<<-"}
 CONFIRMATION = "@[*confirmations, note, winner]"
-PRIVATE = {NOTE, CONFIRMATION}
+PAGE = "@[*pages, position]"
+PRIVATE = {NOTE, CONFIRMATION, PAGE}
 INDEX_WRITES = {
     ("writeNote", "[pair,index.nth(1).set(pair.nth(0),[pair.nth(1),[]])]"),
     ("startDelivery", "index"),
@@ -57,7 +58,7 @@ POSITION_WRITES = {
     ("startDelivery", "index"),
     ("startDelivery", '[index.nth(0),index.nth(1),index.nth(2).set(step,["helper",identity,height]),index.nth(3)]'),
 }
-TOKEN = re.compile(r'"(?:\\.|[^"\\\n])*"|//[^\n]*|@\[\*notes, pair\]|@\[\*confirmations, note, winner\]|<<-|<-|=>|!=|\w+|\S')
+TOKEN = re.compile(r'"(?:\\.|[^"\\\n])*"|//[^\n]*|@\[\*notes, pair\]|@\[\*confirmations, note, winner\]|@\[\*pages, position\]|<<-|<-|=>|!=|\w+|\S')
 CLOSE = {"(": ")", "[": "]", "{": "}"}
 
 # A peek has no negative reply on an absent channel. Pin the small
@@ -122,6 +123,10 @@ def check_path(path, contract):
     sent, taken, reads, graph = {}, {}, set(), TopologicalSorter()
     note = NOTE_IO.get(contract)
     for channel, operation, count, waits in path:
+        if channel == PAGE:
+            require((contract, operation) in (("sealPast", "!"), ("readPage", "<<-"))
+                    and count == 1, "unexpected Past page operation")
+            continue
         if channel == CONFIRMATION:
             require((contract, operation) in (("saveConfirmation", "!"), ("readRecorded", "<<-"))
                     and count == 1, "unexpected confirmation operation")
@@ -265,6 +270,24 @@ class Processes:
             start = bodies["findConfirmation"]
             require(self.tokens[start:start + len(CONFIRMATION_SLICE)] == CONFIRMATION_SLICE,
                     "findConfirmation: expected a bounded suffix")
+        if "sealPast" in bodies or PAGE in self.tokens:
+            require("pages" in self.tokens[:self.tokens.index("in")]
+                    and {"pastInfo", "sealPast", "readPage"} <= bodies.keys()
+                    and self.tokens.count("sealPast") == self.tokens.count("readPage") == 3
+                    and self.tokens.count(PAGE) == 2, "unexpected Past page channels")
+            for name, token, pattern in (
+                ("entry", "sealPast", 'if (kind == "Pause") { sealPast!(after, *actual.toString(), *sealed) }'),
+                ("sealPast", PAGE, '''next!(info.nth(0) + 1, ["Checkpoint", info.nth(0) + 1, info.nth(1), writer])
+                    } | for (@position, @cursor <- next) {
+                    @[*pages, position]!([cursor, after.nth(3).nth(1)])'''),
+                ("readPage", PAGE, """selected!(target.nth(1)) | for (@position <- selected) {
+                    if (position > 0 and not (position > info.nth(0))) {
+                        for (@page <<- @[*pages, position]) {
+                            if (page.nth(0) == target) { out!(page) } else { out!([]) }"""),
+            ):
+                expected = TOKEN.findall(pattern)
+                start = self.tokens.index(token, bodies[name]) - expected.index(token)
+                require(self.tokens[start:start + len(expected)] == expected, f"unexpected {name} page guard")
         if "saveConfirmation" in bodies or CONFIRMATION in self.tokens:
             require("confirmations" in self.tokens[:self.tokens.index("in")]
                     and "confirmStep" in bodies and "priorDelivery" in bodies
@@ -349,7 +372,7 @@ class Processes:
         self.take()
         if token == "new":
             local = self.arguments("in")
-            reserved = set(names).union(STORES, self.signatures, SYSTEM, {"notes", "confirmations"})
+            reserved = set(names).union(STORES, self.signatures, SYSTEM, {"notes", "confirmations", "pages"})
             require(len(set(local)) == len(local) and not reserved.intersection(local),
                     "shadowed channel")
             # Sibling new scopes can use the same spelling for different channels.

@@ -26,7 +26,7 @@ COVERAGE_SCENARIOS = {"Coverage" + strategy: strategy for strategy in STRATEGIES
 PLAN_SCENARIOS = {**FORECAST_SCENARIOS, **BOUNDS_SCENARIOS, **ONE_PASS_SCENARIOS,
                   **RESUME_SCENARIOS, **QUOTE_SCENARIOS, **COVERAGE_SCENARIOS}
 ROW_SCENARIOS = (*ROW_LAYOUTS, "SlotAdmission", *PLAN_SCENARIOS)
-RELEASE_MODELS = ("ModelRelease", "ModelRecorded")
+RELEASE_MODELS = ("ModelRelease", "ModelRecorded", "ModelPast")
 SERIAL_MODELS = ("ModelAtAsk", "ModelOpen", "ModelPreferred", "ModelBuffered", *RELEASE_MODELS)
 MODEL_SCENARIOS = ("ModelWindow", *SERIAL_MODELS)
 SCENARIOS = ("Keep", "Activate", "Race", "PendingCall", *MODEL_SCENARIOS, *TRIAL_SCENARIOS, *DRAFT_SCENARIOS,
@@ -211,6 +211,9 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
         model_slots = scenario in SERIAL_MODELS
         if scenario == "ModelBuffered":
             from . import model_buffered_race as script
+            installation, seed = script.fixture(run, keys)
+        elif scenario == "ModelPast":
+            from . import model_past as script
             installation, seed = script.fixture(run, keys)
         elif scenario in RELEASE_MODELS:
             from . import model_release_race as script

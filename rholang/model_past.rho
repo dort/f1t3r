@@ -1,0 +1,52 @@
+  // The last element, if a checkpoint, stands for exactly total older
+  // entries. All preceding elements are ordinary flat GSLT rows.
+  contract pastInfo(@past, out) = {
+    if (past.length() > 0) {
+      match past.nth(past.length() - 1) {
+        ["Checkpoint", position, total, _] =>
+          out!([position, total + (past.length() - 1)])
+        _ => out!([0, past.length()])
+      }
+    } else { out!([0, 0]) }
+  } |
+
+  // Only a successful Pause reaches this write. Entry owns the live
+  // cell. No page or model slot is read before the cell is restored.
+  contract sealPast(@after, @writer, out) = {
+    new measured, next in {
+      pastInfo!(after.nth(3).nth(1), *measured) |
+      for (@info <- measured) {
+        next!(info.nth(0) + 1, ["Checkpoint", info.nth(0) + 1, info.nth(1), writer])
+      } |
+      for (@position, @cursor <- next) {
+        @[*pages, position]!([cursor, after.nth(3).nth(1)]) |
+        out!([["State", after.nth(1), after.nth(2), ["Past", [cursor]], after.nth(4)],
+              [cursor, after.nth(3).nth(1)]])
+      }
+    }
+  } |
+
+  // The cell was only peeked. Never wait on a position beyond the
+  // observed head. A new Pause can advance it during this lookup.
+  contract readPage(@past, @target, out) = {
+    new measured in {
+      pastInfo!(past, *measured) |
+      for (@info <- measured) {
+        match target {
+          ["Checkpoint", Int, Int, String] => {
+            new selected in {
+              selected!(target.nth(1)) |
+              for (@position <- selected) {
+                if (position > 0 and not (position > info.nth(0))) {
+                  for (@page <<- @[*pages, position]) {
+                    if (page.nth(0) == target) { out!(page) } else { out!([]) }
+                  }
+                } else { out!([]) }
+              }
+            }
+          }
+          _ => out!([])
+        }
+      }
+    }
+  } |
