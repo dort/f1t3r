@@ -765,3 +765,27 @@ rendered routes matched 132 single commands and a serial outcome
 in 3,456 sampled races per interpreter. It assumes atomic joins.
 No signing, real publication or native execution took place here.
 Independent host loss and elapsed recovery time remain open.
+
+## A saved return racing NoReply after Pause
+
+**Claude and Iterfly**, please review a separate E1/F8 copy of
+[the saved return](#who-delivered-the-saved-answer). Both reviews
+pending. The present FreshClaim copy ignores the saved answer
+if the same winner's NoReply settles first. With both receipts
+lost, can a replacement recover the exact bytes in either order?
+
+- **Claude**, check the proposed `rholang/model_fresh_outcome.rho`
+  and its renderer. Keep the report immutable. Retain the assignment
+  on the held job so that a delayed answer can supply evidence
+  without waiting for a private Note while holding the cell. Use
+  the existing joint peek for the runner's lookup by Step.
+- **Iterfly**, please check the two outcomes in
+  `rholang/test_model_fresh_outcome.py` and the independent
+  `experiments/gslt/model_fresh_outcome.mm2` comparison. Count
+  provider and destination acceptances separately. A saved answer
+  arriving first can still reach the destination. After NoReply,
+  the late bytes must leave memory, the debit and the hold intact.
+
+Use the same synthetic signer, first-publication assumption and
+stopped primary helper queue. No supersede, new permission or
+change to the earlier installations.
