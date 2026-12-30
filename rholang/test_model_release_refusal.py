@@ -25,6 +25,12 @@ def exchanges(snapshot):
     return [(at, {k: v for k, v in row.items() if k != "time"}) for at, row in snapshot["provider"]]
 
 
+def broken_reports(facts):
+    yield from broken_relay_evidence(facts)
+    # Agreement across histories alone would accept this pair.
+    yield [(*fact[:-1], "wrong-base") if fact[0] == "ReportBase" else fact for fact in facts], None
+
+
 class RefusalTests(SecondCall, unittest.TestCase):
     controller = model_release_refusal.ReleaseRefusal(A, 2000)
     refusal_read = ["ReleaseHistory", []]
@@ -372,7 +378,7 @@ class RefusalTests(SecondCall, unittest.TestCase):
                 cases.append((release_facts(config, data, proof, atoms) + extra, None))
                 row["body"] = saved
         counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_fresh_release.mm2", cases)
-        self.assertEqual(counts, dict(Delivered=12, Exhausted=12, withheld=12 * (100 + 112 + 4)))
+        self.assertEqual(counts, dict(Delivered=12, Exhausted=12, withheld=12 * (100 + 132 + 4)))
 
     def test_ordinary_readers_still_require_a_preceding_refusal(self):
         state, data = self.finish()
@@ -431,6 +437,47 @@ class RefusalTests(SecondCall, unittest.TestCase):
                         self.assertTrue(expected[1])
                         self.assertEqual(self.issue(changed, "runner", cmd, "archive", 1161)[3], expected)
 
+    def test_live_second_reports_require_the_adopted_base_and_valid_grant(self):
+        pinned = ["ReleaseHistory", TARGET]
+        for lost in (False, True):
+            state, _ = self.finish(lost=lost)
+            ticket = state[1][2][0]
+            signals = (self.held_read, pinned) if lost else (self.refusal_read,)
+            for signal in signals:
+                view = self.issue(state, "runner", signal, "read", 1154)[3][1]
+                self.assertEqual(view[-1][0], "Reported" if lost else "Refused")
+            for fault in ("missing", "mode", "writer", "both bases", "recipe", "preference", "resolved"):
+                with self.subTest(lost=lost, fault=fault):
+                    changed = deepcopy(state)
+                    decisions, index, slots = changed[3:6]
+                    fields = slots[5][2][1][0]
+                    if fault == "missing":
+                        del decisions[ticket]
+                    elif fault == "mode":
+                        decisions[ticket][0][3] = "Augment"
+                    elif fault == "writer":
+                        decisions[ticket][1] = "other"
+                    elif fault == "both bases":
+                        for position in (4, 5):
+                            slots[position][2][1][1] = "wrong-base"
+                    elif fault == "recipe":
+                        fields[3] = "Spaced1"
+                        if lost:
+                            changed[2][7][2] = fields[3]
+                    elif fault == "preference":
+                        # The peer may claim only after the last preferred height.
+                        self.assertNotEqual(fields[0], fields[2][0])
+                        fields[2][2] = fields[1]
+                    else:
+                        index[2]["last"] = index[2]["claim"]
+                    for signal in signals:
+                        self.assertEqual(self.issue(changed, "runner", signal, "bad", 1154),
+                                         ("ReleaseHistory", changed, ["Quiet"], ["bad", []]))
+                    if not lost and fault in ("missing", "mode", "writer"):
+                        # The explicit key after a 402 describes only the older release.
+                        archive = self.issue(changed, "runner", pinned, "old", 1155)[3][1]
+                        self.assertEqual(archive[-1], ["Archived"])
+
     def test_the_live_summary_both_slots_and_the_exact_decision_are_required(self):
         state, _ = self.finish()
         for position in (4, 5):
@@ -439,6 +486,10 @@ class RefusalTests(SecondCall, unittest.TestCase):
             self.assertIsNone(self.issue(partial, "runner", self.refusal_read, "waiting", 1160))
             other = ["ReleaseHistory", TARGET] if position == 5 else ["ModelHistory", []]
             self.assertTrue(self.issue(partial, "runner", other, "available", 1161)[3][1])
+            if position == 4:
+                # An impossible Start after its report already disqualifies the head.
+                partial[5][5][2][1][0][2][2] = 1150
+                self.assertEqual(self.issue(partial, "runner", self.refusal_read, "bad", 1162)[3], ["bad", []])
         for path, change in (((4, 3, 4, 0), 2), ((4, 3, 4, 1, 1), "missing"), ((4, 3, 4, 2, 2), 1148),
                              ((5, 5, 1, 1), "last"), ((5, 5, 2, 1, 1), "other"), ((5, 5, 2, 1, 2, 2, 3), ["Nil"]),
                              ((5, 5, 3, 0), ["NoReply"]), ((5, 5, 3, 1, 4), state[4][3][4]),
@@ -484,10 +535,8 @@ class RefusalTests(SecondCall, unittest.TestCase):
         join = " ".join(source.split("contract joinRefusal(", 1)[1].split("contract entry(", 1)[0].split())
         self.assertIn("origin == base and repair == store and event == input", join)
         self.assertIn('wait == ["AwaitAnswer", ["Number", (n + 1)], ["Context", store,', join)
-        held = source.split("contract readRelease(", 1)[1].split("contract refusedRelease(", 1)[0]
-        self.assertIn('["State", ["NoTurn"], counter, _, ["Model", ["Number", n]]]', held)
-        self.assertIn('counter == ["At", ["Number", (n + 1)]]', held)
-        for call in ("refusedRelease!(facts, store, job, index, height, journal.nth(2), *result)",
+        self.assertEqual(source.count("checkedReport!("), 2)
+        for call in ("refusedRelease!(facts, store, job, index, height, journal, *result)",
                      "readRelease!(facts, store, job, index, target, height, journal, *result)",
                      "checkedRelease!(facts, store, job, index, [count, old, first], height, journal, *out)",
                      "queryAttempt!(facts, store, job, journal.nth(0), *resumed)",
@@ -495,10 +544,19 @@ class RefusalTests(SecondCall, unittest.TestCase):
                      "checkedRelease!(facts, store, job, index, [count - 1, old, first], height, journal, *out)",
                      "resolvedNote!(facts, store, job, index, target, height, journal.nth(2), *checked)",
                      "lookupNote!(index, [], *head)",
-                     "resolvedNote!(facts, store, job, index, [count - 1, old, first], height, steps, *prior)"):
+                     "resolvedNote!(facts, store, job, index, [count - 1, old, first], height, journal.nth(2), *prior)",
+                     "checkedReport!(facts, store, journal.nth(0), index.nth(2), release, *out)",
+                     'queryAttempt!(before, store, ["Question", input, step], decisions, *checked)'):
             self.assertEqual(source.count(call), 1)
             with self.assertRaises(ValueError):
                 check_replies.check(source.replace(call, "Nil"))
+
+    def adoption_facts(self, state, store, at):
+        ticket, check, repair, choice, _ = store[2]
+        yield "Manifest", ticket, check, repair, choice
+        _, record = self.apply(state, "runner", ["Decision", ticket], "adoption", at)
+        command, writer, kind, (_, base), (_, active) = record["details"][2]
+        yield "Adoption", *command, writer, kind, base, active
 
     def store_facts(self, state, stores):
         """Read the uncompressed evidence independently of ReleaseHistory."""
@@ -508,13 +566,15 @@ class RefusalTests(SecondCall, unittest.TestCase):
         for target, read in ((TARGET, "first"), ([], "second")):
             receipt = self.history(state, target, read, 1154)["receipt"]
             step, (_, attempt, writer, _), _, _ = receipt["details"][1][-1]
-            fields, _, (_, _, context) = attempt
+            fields, base, (_, _, context) = attempt
             frozen = context[1]
+            yield "ReportBase", writer, base
             yield "FrozenStore", step, fields[2][1], writer, frozen[1], atom(frozen)
         _, receipt = self.apply(state, "runner", ["Inspect"], "live", 1155)
         facts, store, (job, event, step, start, writer, at, _) = receipt["state"]
         _, (_, (turn,)), _, _, (mode,) = facts
         yield "LiveStore", turn, mode, job, event, step, start, writer, str(at), store[1], atom(store)
+        yield from self.adoption_facts(state, store, 1156)
 
     @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN to check both calls")
     def test_mm2_needs_the_live_store_both_ends_of_the_refusal_and_both_logs(self):
@@ -525,11 +585,11 @@ class RefusalTests(SecondCall, unittest.TestCase):
             evidence = release_facts(config, data, proof, atoms)
             facts = [*evidence, *self.store_facts(state, stores)]
             cases.append((facts, ("Exhausted", "release", RETURN, "awake", "last", "second-report")))
-            cases.extend(broken_relay_evidence(facts))
+            cases.extend(broken_reports(facts))
             for _, changed in self.mixed_stores(state):
                 cases.append(([*evidence, *self.store_facts(changed, stores)], None))
         counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_fresh_release.mm2", cases)
-        self.assertEqual(counts, dict(Exhausted=24, withheld=24 * (112 + 3)))
+        self.assertEqual(counts, dict(Exhausted=24, withheld=24 * (132 + 1 + 3)))
 
     def discover_live(self, state, data, pinned, signal, read, at):
         """Compare the two snapshots after dropping the original key from the lookup."""
@@ -697,11 +757,7 @@ class RefusalTests(SecondCall, unittest.TestCase):
             _, (turn,), (_, counter), (_, past), (mode, number) = facts
             yield ("LiveAsk", turn, str(counter[1]), mode, str(number[1]), atom([store, past]),
                    job, event, step, *assignment(fields))
-            ticket, check, repair, choice, _ = store[2]
-            yield "Manifest", ticket, check, repair, choice
-            _, record = self.apply(state, "runner", ["Decision", ticket], "adoption", 1152)
-            command, writer, kind, (_, base), (_, active) = record["details"][2]
-            yield "Adoption", *command, writer, kind, base, active
+            yield from self.adoption_facts(state, store, 1152)
             if "last" in latest["inclusions"]:
                 observed = latest["inclusions"]["last"]["views"]["observer"]
                 yield "StartSubmission", roles[observed["signer"]], step, observed["deploy"]
@@ -860,7 +916,8 @@ class RefusalTests(SecondCall, unittest.TestCase):
             for key, read in ((target, "first"), ([], "last")):
                 record = self.history(state, key, read, 1154)["receipt"]
                 _, query, count, link, (_, report, _, (outcome, _)) = record["details"][1]
-                _, (fields, _, wait), writer, at = report
+                _, (fields, base, wait), writer, at = report
+                yield "ReportBase", writer, base
                 _, n, (_, store, (_, event, ask), past) = wait
                 client, start, _ = fields[2]
                 if include_requests:
@@ -877,12 +934,13 @@ class RefusalTests(SecondCall, unittest.TestCase):
             _, (turn,), (_, counter), (_, past), (mode, number) = facts
             yield ("LiveGap", turn, str(counter[1]), mode, str(number[1]), atom([store, past]),
                    job, event, step, start, assignment[0], writer, str(at), *outcome)
+            yield from self.adoption_facts(state, store, 1156)
 
         for config, first, second in product(claim_orders(), (None, 200, 402), (None, 200, 402)):
             state, data = self.lost_again(config, first, second)
             facts = [*gaps(state, data), ("CheckHold",)]
             cases.append((facts, ("Held", "release", "question", "claim", "missing", "awake", "last", "unknown")))
-            cases.extend(broken_relay_evidence(facts))
+            cases.extend(broken_reports(facts))
 
         for config, compact, reverse in product(claim_orders(), (False, True), (False, True)):
             data, state, arrivals = self.missing_again(config, compact)
@@ -905,6 +963,6 @@ class RefusalTests(SecondCall, unittest.TestCase):
                 facts.append(("Returned", row["request_deploy_id"], meta["start"], meta["assignment"][2][0],
                               str(row["status"]), atom(raw.hex()), atom(base64.b64decode(row["response_body"]).hex())))
             cases.append((facts, ("BothLate", "release", "missing", RETURN, "unknown", "second-late")))
-            cases.extend(broken_relay_evidence(facts))
+            cases.extend(broken_reports(facts))
         counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_fresh_release.mm2", cases)
-        self.assertEqual(counts, dict(Held=54, BothLate=24, withheld=54 * 84 + 24 * 129))
+        self.assertEqual(counts, dict(Held=54, BothLate=24, withheld=54 * 105 + 24 * 150))

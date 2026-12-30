@@ -104,6 +104,7 @@
 ; interval. Check both endpoints against the second client's report.
 ; Unlike an archived delivery, the refusal still occupies the job.
 ; A store atom includes the rows, which can change under one writer.
+; Both frozen bases must also agree with the active adoption.
 (exec 29 (, (Closed $v $event $old $start $report $decision $writer $repair)
             (Resume $v $event $old $start $report $decision $next)
             (Assigned $v $next $holder $grant $request)
@@ -112,6 +113,10 @@
             (Refusal $v $next $grant $holder $refused $at HTTP 402 $body)
             (FrozenStore $v $old $start $report $repair $store)
             (FrozenStore $v $next $grant $refused $repair $store)
+            (ReportBase $v $report $base)
+            (ReportBase $v $refused $base)
+            (Manifest $v $ticket $check $repair $mode)
+            (Adoption $v Decide $ticket $check $mode $repair Adopted $base $repair)
             (LiveStore $v Rest Ready Reported $event $next $grant $refused $at $repair $store)
             (Interval $v 1 $next $grant $refused $at $next $grant $refused $at))
          (, (Action $v Exhausted $decision $writer $next $grant $refused)))
@@ -146,6 +151,10 @@
             (LastDebit $v $event 2 2 $next $grant)
             (FirstGap $v 4 $event $old $start $client 12 $repair $context $report NoReply)
             (LastGap $v 5 $old $start $event $next $grant $holder 13 $repair $context $last $at NoReply)
+            (ReportBase $v $report $base)
+            (ReportBase $v $last $base)
+            (Manifest $v $ticket $check $repair $mode)
+            (Adoption $v Decide $ticket $check $mode $repair Adopted $base $repair)
             (SecondReport $v Reported $next $grant $holder $last $at)
             (LiveGap $v NoTurn 14 Model 13 $context Reported $event $next $grant $holder $last $at NoReply))
          (, (TwoGaps $v $decision $old $start $client $report $next $grant $holder $last)))

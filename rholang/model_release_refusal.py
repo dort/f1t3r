@@ -16,7 +16,7 @@ class ReleaseRefusal(model_fresh_release.FreshRelease):
         route = last_batch.reader_route(
             run, "ReleaseHistory", '["ReleaseHistory", []]',
             "@facts, @store, @job, @journal <<- cell & @index <<- archive",
-            "refusedRelease!(facts, store, job, index, height, journal.nth(2), *result)")
+            "refusedRelease!(facts, store, job, index, height, journal, *result)")
         generic = f'            ["{run}", ["ReleaseHistory", target]] =>'
         report = '                    [_, ["ReportModel", _, _, _, _, _, _]] =>'
         for old, new in (
@@ -29,7 +29,8 @@ class ReleaseRefusal(model_fresh_release.FreshRelease):
                       resumeRelease!(actor, signal, *actual.toString(), facts, store, job, decisions.nth(0), height, *result)
 ''' + report),
             ("resolvedNote, releasedDelivery,",
-             "resolvedNote, readRelease, priorRelease, checkedRelease, refusedRelease, joinRefusal, releasedDelivery,"),
+             "resolvedNote, readRelease, priorRelease, checkedRelease, checkedReport, "
+             "refusedRelease, joinRefusal, releasedDelivery,"),
             ("resolvedNote!(facts, store, job, index, target, height, journal.nth(2), *result)",
              "readRelease!(facts, store, job, index, target, height, journal, *result)"),
             ("  contract entry(", layer + "\n  contract entry("),
@@ -135,18 +136,31 @@ def read_release(state, run, target, height):
                     or details != [store[1], offer[7], prediction]):
                 return []
     elif release and release[-1][0] == "Reported":
-        _, _, (_, through, (_, start, called), _), _, _, lost, _ = release[-1]
-        number = facts[4][1]
-        if (facts[:3] != ["State", ["NoTurn"], ["At", ["Next", number]]] or start in saved
-                or not release[5][1] <= through - model_clients.WINDOW <= called <= lost <= height):
-            return []
+        return checked_report(facts, store, decisions, saved, release)
+    return release
+
+
+def checked_report(before, store, decisions, saved, release):
+    """Rebuild the successor under the live adoption, even if both reports agree."""
+    height, (_, old, _), _, _, entry, (_, closed, _), _, phase = release
+    _, base, (_, number, (_, _, (_, event, _), past)) = entry[1][1]
+    _, step, (priority, through, (client, start, called), recipe), _, _, at, *_ = phase
+    asked = through - model_clients.WINDOW
+    expected = "Spaced1" if asked < model_encoding.SWITCH else "Compact1"
+    if (step == old or start in saved or recipe != expected or not closed <= asked <= called <= at <= height
+            or (priority not in (client, "Either") and called <= through)):
+        return []
+    question = ["Question", event, step]
+    wait = ["AwaitAnswer", ["Next", number], ["Context", store, question, past]]
+    if pending_query.read([before, store, question, decisions]) != [base, wait]:
+        return []
     return release
 
 
 def refusal(state, run, height):
     """Compare the frozen reservation with the live summary after ReportModel."""
-    facts, store, job, _, index, slots, steps, trail = state
-    count, key, _, budget = index
+    facts, store, job, decisions, index, slots, steps, trail = state
+    count, key, saved, budget = index
     match job:
         case ["Reported", event, ask, start, report, at, body] if body == model_outage.REFUSED:
             endpoint = [key, report, at]
@@ -174,11 +188,13 @@ def refusal(state, run, height):
         return release
     _, origin, (_, number, (_, repair, (_, source, _), past)) = release[4][1][1]
     following = ["Next", number]
-    if (release[-1] != ["Archived"] or release[5][1] > asked or (origin, repair, source) != (base, store, event)
+    if (release[-1] != ["Archived"] or (origin, repair, source) != (base, store, event)
             or wait != ["AwaitAnswer", following, ["Context", store, ["Question", event, ask], past]]
             or facts != ["State", ["Turn", ["Rest"]], ["At", ["Next", following]], ["Past", past], ["Ready"]]):
         return []
-    return [*release[:-1], ["Refused", step, fields, debit, writer, when, outcome, budget[4]]]
+    before = ["State", ["NoTurn"], *facts[2:4], ["Model", following]]
+    phase = ["Refused", step, fields, debit, writer, when, outcome, budget[4]]
+    return checked_report(before, store, decisions, saved, [*release[:-1], phase])
 
 
 if __name__ == "__main__":

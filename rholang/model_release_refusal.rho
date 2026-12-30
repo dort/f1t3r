@@ -176,28 +176,46 @@
               }
             } else { out!([]) }
           }
-          [_, _, _, _, _, [_, closed, _], _,
-           ["Reported", _, [_, through, [_, start, called], _], _, _, lost, _]] => {
-            match facts {
-              ["State", ["NoTurn"], counter, _, ["Model", ["Number", n]]] => {
-                if (counter == ["At", ["Number", (n + 1)]] and not (index.nth(2).contains(start)) and
-                    not ((through - WINDOW) < closed) and not (called < (through - WINDOW)) and
-                    not (lost < called) and not (height < lost)) {
-                  out!(release)
-                } else { out!([]) }
-              }
-              _ => out!([])
-            }
-          }
+          [_, _, _, _, _, _, _, ["Reported" ...rest]] =>
+            checkedReport!(facts, store, journal.nth(0), index.nth(2), release, *out)
           _ => out!(release)
         }
       }
     }
   } |
 
+  // Both slots agree on the base and the successor context. Check that
+  // base independently against the adoption in the same peek. NoReply
+  // retains the Model wait. A 402 supplies a private copy from Rest.
+  contract checkedReport(@before, @store, @decisions, @saved, @release, out) = {
+    match release {
+      [height, [_, old, _], _, _,
+       [_, ["ModelReport", [_, base, ["AwaitAnswer", ["Number", n],
+         ["Context", _, ["Question", input, _], past]]], _, _], _, _],
+       [_, closed, _], _,
+       [_, step, [priority, through, [client, start, called], recipe], _, _, at ...tail]] => {
+        if (step != old and not (saved.contains(start)) and RECIPE_OK and
+            not ((through - WINDOW) < closed) and not (called < (through - WINDOW)) and
+            not (at < called) and not (height < at) and
+            (client == priority or priority == "Either" or called > through)) {
+          new checked in {
+            queryAttempt!(before, store, ["Question", input, step], decisions, *checked) |
+            for (@attempt <- checked) {
+              if (attempt == [[], base, ["AwaitAnswer", ["Number", (n + 1)],
+                              ["Context", store, ["Question", input, step], past]]]) {
+                out!(release)
+              } else { out!([]) }
+            }
+          }
+        } else { out!([]) }
+      }
+      _ => out!([])
+    }
+  } |
+
   // A second debit can be the first refusal. Compare the live
   // interval with the empty summary frozen at Start. No wake here.
-  contract refusedRelease(@facts, @store, @job, @index, @height, @steps, out) = {
+  contract refusedRelease(@facts, @store, @job, @index, @height, @journal, out) = {
     match [index, job] {
       [[count, key, _, budget], ["Reported", input, ask, start, report, at, REFUSAL]] => {
         if (count > 1 and key == [ask, start] and not (height < at) and
@@ -208,12 +226,13 @@
               match entry {
                 [[old, first], [step, ["ModelReport", [[priority, through, [client, winner, called], recipe],
                   base, wait], writer, when], [], [REFUSAL, debit]]] => {
+                  // Reject an impossible head before waiting on the older slot.
                   if (step == ask and winner == start and writer == report and when == at and
                       debit == [input, 2, 2, key, []] and not (at < called) and not (called < (through - WINDOW))) {
-                    resolvedNote!(facts, store, job, index, [count - 1, old, first], height, steps, *prior)
+                    resolvedNote!(facts, store, job, index, [count - 1, old, first], height, journal.nth(2), *prior)
                   } else { prior!([]) } |
                   for (@release <- prior) {
-                    joinRefusal!(facts, store, input, base, wait, through - WINDOW, release,
+                    joinRefusal!(facts, store, input, base, wait, journal.nth(0), index.nth(2), release,
                                  ["Refused", step, [priority, through, [client, winner, called], recipe],
                                   debit, writer, when, REFUSAL, budget.nth(4)], *out)
                   }
@@ -230,16 +249,18 @@
 
   // resolvedNote checked the first NoReply and exact owner decision
   // using the same cell and index. Return the shared context once.
-  contract joinRefusal(@facts, @store, @input, @base, @wait, @asked, @release, @phase, out) = {
+  contract joinRefusal(@facts, @store, @input, @base, @wait, @decisions, @saved, @release, @phase, out) = {
     match release {
       [height, target, count, previous, original, [owner, closed, command], late, ["Archived"]] => {
         match original {
           [_, ["ModelReport", [_, origin, ["AwaitAnswer", ["Number", n],
             ["Context", repair, ["Question", event, _], past]]], _, _], _, _] => {
-            if (origin == base and repair == store and event == input and not (asked < closed) and
+            if (origin == base and repair == store and event == input and
                 wait == ["AwaitAnswer", ["Number", (n + 1)], ["Context", store, ["Question", input, phase.nth(1)], past]] and
                 facts == ["State", ["Turn", ["Rest"]], ["At", ["Number", (n + 2)]], ["Past", past], ["Ready"]]) {
-              out!([height, target, count, previous, original, [owner, closed, command], late, phase])
+              checkedReport!(["State", ["NoTurn"], facts.nth(2), facts.nth(3), ["Model", ["Number", (n + 1)]]],
+                             store, decisions, saved,
+                             [height, target, count, previous, original, [owner, closed, command], late, phase], *out)
             } else { out!([]) }
           }
           _ => out!([])
