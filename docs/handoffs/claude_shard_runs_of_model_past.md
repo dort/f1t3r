@@ -72,10 +72,11 @@ Per command, turn 2 and turn 8, with the mean step per turn:
 - **Hear, both Asks, Held, Recorded and Pause are flat to within
   a few hundred phlo**, which is the size of the run-to-run
   variation. What still rises is the model call's own path: the
-  two reads, ModelStarted, Note and the delivery Started, by
-  about 0.3 to 3.5 thousand per turn each. Those commands touch
+  two reads (about 1.5 thousand per turn each), ModelStarted
+  (2.2), Note (3.2) and most of all the delivery Started (8.8
+  thousand per turn, half of the whole residual). Those commands touch
   the archive index, which gains an entry per turn.
-- So the residual growth is roughly one fortieth of what it was,
+- So the residual growth is about one thirty-fifth of what it was,
   and it is in the archive and not in Past.
 
 ## What the checkpoint costs
