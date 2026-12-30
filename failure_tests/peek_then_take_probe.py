@@ -52,7 +52,7 @@ def run(who, port, term):
         height = [b.blockNumber for b in c.show_blocks(80) if b.blockHash == block]
         time.sleep(4)
         data = c.get_data_at_deploy_id(i, block_hash=block)
-        return dict(height=height[0] if height else None, errored=e.errored, phlo=e.cost,
+        return dict(block=block[:16], height=height[0] if height else None, errored=e.errored, phlo=e.cost,
                     stored=sorted(str(par_value(p)) for p in data.par) if data is not None else [])
 
 
@@ -63,7 +63,11 @@ for number in range(rounds):
     with ThreadPoolExecutor(2) as pool:
         a = pool.submit(run, "A", 41411, A % (name, name))
         b = pool.submit(run, "B", b_port, B % name)
-        row = dict(round=number + 1, b_queue=1 if b_port == 41411 else 2, placed_at=placed["height"], A=a.result(), B=b.result())
+        row = dict(round=number + 1, b_queue=1 if b_port == 41411 else 2, placed_at=placed["height"], placed_block=placed["block"], A=a.result(), B=b.result())
+    if row["A"]["errored"] or row["B"]["errored"] or placed["errored"]:
+        row["reading"] = "a deploy errored; no reading"
+        print(json.dumps(row), flush=True)
+        continue
     between = row["A"]["stored"] == ["A peeked"] and row["B"]["stored"] == ["B took"]
     row["reading"] = ("B TOOK BETWEEN A's PEEK AND TAKE" if between else
                       "A ran whole, B found nothing" if row["A"]["stored"] == ["A peeked", "A took"] and not row["B"]["stored"] else
