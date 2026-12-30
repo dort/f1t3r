@@ -67,6 +67,9 @@ class TrialFixture:
             self.slots = {}
         return response
 
+    def deploy_id(self, number):
+        return f'{number:0128x}'
+
     def submit(self, batch, *, pending_queue=None):
         self.batch += 1
         count = len(batch)
@@ -78,7 +81,7 @@ class TrialFixture:
         for index in self.orders.get(self.batch, order):
             request = batch[index]
             queue, role = request['queue'], request['role']
-            deploy = f'{start+index+1:0128x}'
+            deploy = self.deploy_id(start + index + 1)
             if queue == pending_queue:
                 view = dict(state='DEPLOY_STATE_PENDING', deploy=deploy)
             else:

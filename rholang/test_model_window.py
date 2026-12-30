@@ -18,6 +18,9 @@ class WindowFixture(TrialFixture):
         self.source, self.state = fixture
         self.first, self.stride = first, stride
 
+    def height(self, request):
+        return self.first + self.stride * (self.batch - 1)
+
     def reply(self, request, deploy):
         term = request["term"]
         if self.batch == 1:
@@ -26,7 +29,7 @@ class WindowFixture(TrialFixture):
         (run, signal), _ = json.JSONDecoder().raw_decode(term.split("entry!(", 1)[1])
         assert run == RUN and term == model_counted.command_term(run, URI, signal)
         actor = {"agent": "agent", "runner": "runner", "helper": "clientA", "owner": "clientB"}[request["role"]]
-        at = self.first + self.stride * (self.batch - 1)
+        at = self.height(request)
         linked = model_counted.convert(signal, expand=True)
         kind, self.state, effect, details = window.MODEL.transition(
             self.state, actor, linked, deploy, run=run, preferred="clientA", height=at)
@@ -80,6 +83,71 @@ class WindowTests(unittest.TestCase):
                 self.assertEqual(host.state[2][0], "Offered")
                 self.assertEqual(host.state[0][3][1], ["Add", ["Did", "open_tasks", result["value"]],
                                                        ["Add", ["User", "query-send"], self.fixture[1][0][3][1]]])
+
+    def test_reported_heights_and_costs_include_both_settled_starts(self):
+        # This checks the public table against a synthetic replay. There
+        # are no host files, native identifiers or phlo measurements here.
+        report = Path(__file__).resolve().parents[1] / "docs/handoffs/claude_shard_runs_of_model_window.md"
+        rows = []
+        for line in report.read_text().splitlines():
+            fields = [f.strip() for f in line.strip("|").split("|")]
+            if len(fields) == 9 and fields[0].isdigit():
+                batch, queue, role, kind, first, carried, retry, phlo, size = fields
+                rows.append((int(batch), int(queue), role, kind, int(first), int(carried), retry,
+                             int(phlo.replace(",", "")), int(size.replace(",", ""))))
+        self.assertEqual(len(rows), 13)
+        heights = {(b, q): carried for b, q, _, _, _, carried, *_ in rows}
+
+        class Carried(WindowFixture):
+            def height(self, request):
+                return heights[self.batch, request["queue"]]
+
+            def deploy_id(self, number):
+                # One set of text lengths consistent with all 13 sizes.
+                width = 142 if number in (5, 6, 13) else 140
+                return f"{number:0{width}x}"
+
+        host = Carried(self.fixture)
+        result = host.run("ModelWindow")
+        self.assertEqual(host.replay(result, host.trace), result)
+        self.assertEqual((result["through"], result["queue"], result["spent"]), (83685, 1, 1))
+        self.assertEqual((heights[4, 1], heights[5, 1], heights[6, 1]), (83689, 83697, 83705))
+        carried = {deploy: height for deploy, _, height in result["heights"]}
+        prices = {}
+        for (b, q, role, kind, first, final, retry, price, size), entry in zip(rows, host.trace, strict=True):
+            slot = window.SLOTS.get(role, role)
+            self.assertEqual((entry["batch"], entry["queue"], entry["role"]), (b, q, slot))
+            reply = receipt(host.trace, b, q)
+            self.assertEqual((reply["kind"], len(json.dumps(reply, separators=(",", ":")))), (kind, size))
+            if b != 1:
+                self.assertEqual(carried[entry["raw"]["deploy"]], final)
+            if q == 2:
+                self.assertEqual((b, first, final, retry), (7, 83713, 83718, "rejected, carried again"))
+            else:
+                self.assertEqual((first, retry), (final, "no"))
+            prices[b, q] = price
+        claim = ["clientA", row(host.trace, 7, 1)["deploy"], 83713]
+        for queue in (1, 2):
+            self.assertEqual(receipt(host.trace, 7, queue)["state"][2][4], claim)
+        archived = receipt(host.trace, 12)["details"][1][4]
+        self.assertEqual(archived[1][1][2], claim)
+        self.assertEqual(archived[3][1][3], [row(host.trace, 3)["deploy"], claim[1]])
+        self.assertEqual(sum(prices.values()), 3135832)
+        self.assertEqual((prices[7, 1], prices[7, 2]), (218429, 186989))
+        self.assertEqual(prices[7, 1] + prices[8, 1], 401201)
+        self.assertEqual(sum(prices[b, 1] for b in (3, 5, 7, 8, 10)), 1379045)
+
+        # Four matching readers cannot reconcile the loser's deploy ID
+        # with the actual winner if either the retry or the archive changes.
+        for batch, queue, path in ((7, 2, ("state", 2, 4)), (12, 1, ("details", 1, 4, 1, 1, 2))):
+            altered = deepcopy(host.trace)
+            for view in row(altered, batch, queue)["views"].values():
+                record = view["receipts"][0]
+                for key in path:
+                    record = record[key]
+                record[1] = row(host.trace, 7, 2)["deploy"]
+            with self.assertRaises(ValueError):
+                host.replay(result, altered)
 
     def test_no_start_when_heights_do_not_advance(self):
         host = WindowFixture(self.fixture, stride=0)
