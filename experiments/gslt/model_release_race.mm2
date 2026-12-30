@@ -1,0 +1,25 @@
+; ModelRelease starts at positions 1 and 2. The first four facts come
+; from the original commands. The rest come from one history read.
+; This conclusion concerns a recorded release, never provider acceptance.
+(exec 11 (, (Grant $v 7 $input $step $first $repair $client $called)
+            (Report $v $step $first $client $report $lost NoReply)
+            (SupersedeModel $v 7 $input $step $repair $first $report owner $owner $closed)
+            (ResumeModel $v $input $step $first $report $owner $next)
+            (Target $v 1 $step $first)
+            (Gap $v $step $client $first $called $report $lost NoReply)
+            (Reservation $v $input 1 2 $step $first)
+            (Decision $v 7 $input $step $repair $first $report owner $owner $closed))
+         (, (Released $v $input $first $repair $owner $next)))
+
+; The second grant must belong to the wake that cited that decision.
+; Recorded identifies the owner's statement even with dispatch off.
+(exec 12 (, (Released $v $input $first $repair $owner $next)
+            (Grant $v 8 $input $next $second $repair $client $called)
+            (Note $v $repair $second $client $note $at A C)
+            (Started $v $send)
+            (Held $v $send $hold)
+            (Recorded $v $send $hold $confirmed)
+            (Reservation $v $input 2 2 $next $second)
+            (Archived $v $next $client $second $called $note $at $send $hold $confirmed)
+            (Offer $v $input $next 8 $repair $note A C))
+         (, (Action $v Matched $first $owner $second $note $confirmed)))
