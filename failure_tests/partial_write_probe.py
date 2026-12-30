@@ -6,11 +6,12 @@ Runs inside the if-iter image against the test shard:
         -v "$PWD/failure_tests:/tests:ro" -v "$PWD/../if/chain_llm:/if/chain_llm:ro" \\
         -v "$PWD/test_shard/upstream/docker:/upstream:ro" if-iter -B /tests/partial_write_probe.py
 
-With a key of its own it sends two writers. The control sends one value on each of two public names and
-has phlo to spare. The other sends a value on a third name, then one on a fourth, then loops until its
-phlo is gone. Four readers, each a deploy, then peek at one name each and store at their deploy ID the
-string "ran" and, if the name holds a value, that value. The question is what the third and fourth
-readers return.
+With a key of its own it sends two writers with the same chain of steps: send a value on a first public
+name; peek at it, then send a value on a second name; peek at that, then take a last step. The control's
+last step sends a third value. The other's last step starts a loop that runs until its phlo is gone.
+Readers, each a deploy, then peek at one name each and store at their deploy ID the string "ran" and, if
+the name holds a value, that value. Every observation is taken from the block that the deploy's finalized
+status names. The question is what the readers of the second writer's two names return.
 """
 import json, re, sys, time, uuid
 sys.path.insert(0, "/tests"); sys.path.insert(0, "/if")
@@ -39,40 +40,48 @@ def send(term, limit):
         return c.send_deploy(d)
 
 
-def entry(deploy_id, seconds):
-    """The deploy's entry in a finalized block, found by walking the observer's newest blocks."""
-    deadline = time.time() + seconds
-    while time.time() < deadline:
-        with records.connect("127.0.0.1:41451") as c:
-            final = c.last_finalized_block().blockInfo.blockNumber
-            for info in c.show_blocks(40):
-                if info.blockNumber > final:
-                    continue
+def verdict(deploy_id):
+    """The deploy's entry in the block that its finalized status names. If the node gives no finalized
+    status in time, the row says so and names any block entry found by scanning, which may be on a branch
+    that is not the final one. (Codex's review: the first version always scanned.)"""
+    with records.connect("127.0.0.1:41411") as c:
+        try:
+            block = records.wait_finalized(c, deploy_id, 240)
+        except Exception as error:
+            row = {"finalized status": f"none: {type(error).__name__}: {str(error)[:120]}"}
+            for info in c.show_blocks(60):
                 for e in c.show_block(info.blockHash).deploys:
                     if e.sig == deploy_id:
-                        return dict(height=info.blockNumber, block=info.blockHash, errored=e.errored,
-                                    system_error=e.systemDeployError, phlo=e.cost)
-        time.sleep(5)
-    return None
+                        row.setdefault("entries found by scanning", []).append(
+                            dict(height=info.blockNumber, block=info.blockHash[:16], errored=e.errored, phlo=e.cost))
+            return row
+        e = [e for e in c.show_block(block).deploys if e.sig == deploy_id][0]
+        height = [i.blockNumber for i in c.show_blocks(60) if i.blockHash == block]
+        return dict(block=block, height=height[0] if height else None, errored=e.errored,
+                    system_error=e.systemDeployError, phlo=e.cost)
 
 
-control = send("%s!(1) | %s!(2)" % (name("c1"), name("c2")), 2_000_000)
-print(json.dumps(dict(writer="control", **{k: v for k, v in (entry(control, 240) or {"not found": True}).items() if k != "block"})), flush=True)
+# Each step peeks at the value the previous step sent, so in both writers the first send must have
+# happened before the second, and the second before the last step. (Codex's review: in the first version
+# neither send had to precede the loop.) The control's last step sends a third value and stops.
+chain = "%s!(1) | for (@_ <<- %s) { %s!(2) | for (@_ <<- %s) { %s } }"
+control = send(chain % (name("c1"), name("c1"), name("c2"), name("c2"), name("c3") + "!(3)"), 2_000_000)
+print(json.dumps(dict(writer="control", **verdict(control))), flush=True)
 time.sleep(2)
-failing = send("new step, loop in { %s!(1) | step!(0) | for (_ <- step) { %s!(2) | loop!(0) } | "
-               "contract loop(@n) = { loop!(n + 1) } }" % (name("f1"), name("f2")), 200_000)
-print(json.dumps(dict(writer="runs out of phlo", **{k: v for k, v in (entry(failing, 240) or {"not found": True}).items() if k != "block"})), flush=True)
-for part in ("c1", "c2", "f1", "f2"):
+failing = send("new loop in { contract loop(@n) = { loop!(n + 1) } | %s }"
+               % (chain % (name("f1"), name("f1"), name("f2"), name("f2"), "loop!(0)")), 200_000)
+print(json.dumps(dict(writer="runs out of phlo", deploy=failing[:16], **verdict(failing))), flush=True)
+for part in ("c1", "c2", "c3", "f1", "f2"):
     time.sleep(2)
     i = send('new reply(`rho:system:deployId`) in { reply!("ran") | for (@v <<- %s) { reply!(v) } }' % name(part), 2_000_000)
-    found = entry(i, 240)
+    found = verdict(i)
     row = dict(reader=part)
-    if found is None:
-        row["not found"] = True
+    if "block" not in found:
+        row.update(found)
     else:
         time.sleep(4)
         with records.connect("127.0.0.1:41451") as c:
             data = c.get_data_at_deploy_id(i, block_hash=found["block"])
-        row.update(errored=found["errored"], phlo=found["phlo"],
+        row.update(block=found["block"][:16], height=found["height"], errored=found["errored"], phlo=found["phlo"],
                    stored=sorted(map(str, (par_value(p) for p in data.par))) if data is not None else None)
     print(json.dumps(row), flush=True)
