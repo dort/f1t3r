@@ -7,7 +7,7 @@
   all decoded; no rejection or retry; replay exit 0; 9,197,427 phlo.
   - **Deepest receipt 15 levels (BufferedTurn), largest 7,153
     bytes (the last Ask).** Comfortably readable.
-  - **Every command cost 7% to 24% more on the second turn than
+  - **Every command cost 7% to 25% more on the second turn than
     on the first.** Ask through Note: 1,552,573 then 1,881,460.
     The growth with history is still in the price of each command
     after one extra turn. A longer scripted run would give the

@@ -72,7 +72,7 @@ more turn in Past and one more entry in each archive.
 | Owner's Recorded (11, 22) | 377,418 | 403,852 | +7% |
 | Ask after the confirmation (12, 23) | 404,787 | 443,183 | +9% |
 
-- **Every command cost more the second time, by 7% to 24%, after
+- **Every command cost more the second time, by 7% to 25%, after
   one additional turn.** The model call from Ask through Note went
   from 1,552,573 to 1,881,460.
 - The first call here is already 173,461 dearer than
