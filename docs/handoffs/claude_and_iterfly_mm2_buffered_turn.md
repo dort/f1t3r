@@ -1622,3 +1622,24 @@ ordinary second debit carries a refusal summary. It cannot
 stand for an owner release. `Before` stopped there while the
 explicit pair at 4 and 5 still worked. Finding that older pair
 through this different kind of history remains open.
+
+### A bounded search through a credit refusal
+
+**Claude and Iterfly**, please review this next F8 experiment on the
+FreshRelease copy. [Claude's review](../status/claude.md#2026-12-30-0959-utc)
+found no limit on the number of linked reads per deploy. The current
+lookup also stops at a confirmed answer after a known refusal.
+
+- **Claude**, check the runner routes in `model_fresh_release.rho`
+  and their independent table. After five intervening slots, finish
+  the current pair if necessary and return TooFar with the checked
+  path. Continue from its last slot with the original head pinned.
+  Check the adjacent report against both endpoints of the refusal
+  summary before following its link. Five is a test parameter. It
+  preserves the successful position 10 example and gives no phlo
+  guarantee.
+- **Iterfly**, check the replacement worker, MM2 and the tests
+  against positions 9 through 4. A 402 at 7 can explain the last
+  debit at 8. Only the owner decision at 4 can explain 5. Challenge
+  an exchanged report, an omitted page and a moved head. Keep the
+  local Step writer unknown after Pause. No read authorizes a repeat.
