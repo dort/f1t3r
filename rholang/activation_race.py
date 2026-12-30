@@ -27,7 +27,8 @@ PLAN_SCENARIOS = {**FORECAST_SCENARIOS, **BOUNDS_SCENARIOS, **ONE_PASS_SCENARIOS
                   **RESUME_SCENARIOS, **QUOTE_SCENARIOS, **COVERAGE_SCENARIOS}
 ROW_SCENARIOS = (*ROW_LAYOUTS, "SlotAdmission", *PLAN_SCENARIOS)
 RELEASE_MODELS = ("ModelRelease", "ModelRecorded", "ModelPast")
-SERIAL_MODELS = ("ModelAtAsk", "ModelOpen", "ModelPreferred", "ModelBuffered", *RELEASE_MODELS)
+RESTART_MODELS = {"ModelRestart": "Refused", "ModelRestartHeld": "Reported", "ModelRestartNote": "Noted"}
+SERIAL_MODELS = ("ModelAtAsk", "ModelOpen", "ModelPreferred", "ModelBuffered", *RELEASE_MODELS, *RESTART_MODELS)
 MODEL_SCENARIOS = ("ModelWindow", *SERIAL_MODELS)
 SCENARIOS = ("Keep", "Activate", "Race", "PendingCall", *MODEL_SCENARIOS, *TRIAL_SCENARIOS, *DRAFT_SCENARIOS,
              *USE_SCENARIOS, *ROW_SCENARIOS)
@@ -212,6 +213,9 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
         if scenario == "ModelBuffered":
             from . import model_buffered_race as script
             installation, seed = script.fixture(run, keys)
+        elif scenario in RESTART_MODELS:
+            from . import model_restart as script
+            installation, seed = script.fixture(run, keys)
         elif scenario == "ModelPast":
             from . import model_past as script
             installation, seed = script.fixture(run, keys)
@@ -363,7 +367,9 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
         if model_slots:
             expected["slots"] = keys
         check_receipt(installed, expected)
-        if scenario == "ModelBuffered" or scenario in RELEASE_MODELS:
+        if scenario in RESTART_MODELS:
+            result = script.exercise(run, seed, batch, RESTART_MODELS[scenario])
+        elif scenario == "ModelBuffered" or scenario in RELEASE_MODELS:
             result = script.exercise(run, seed, batch)
         else:
             result = model_window.exercise(run, seed, batch, scenario)
