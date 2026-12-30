@@ -632,6 +632,13 @@ With the Note present, two competing Starts left one recorded
 writer. A fresh lookup identified that writer after loss of both
 receipts. Whether the helper sent the message remains unknown.
 
+In the [interrupted send comparison](../handoffs/claude_and_iterfly_mm2_delivery_status.md#one-read-across-a-delivery-hold)
+the same ModelClaim fit a Start, a hold and a confirmation.
+On a separate copy, one joined read distinguished all three
+and recovered the original confirmation after a later identical
+answer and rollback. Only a separate destination receipt could
+corroborate acceptance. The read grants no retry.
+
 **Next experiments.** Give each worker an empty local directory
 and its own route. Complete the remaining schedules offline, then
 repeat on an isolated shard with a counting fake. Keep live accounts out.
@@ -703,6 +710,7 @@ Report successful continuation separately from safe holds.
 | f1t3r linked claims across a second Start and outcome | `37748dbe7b7d584dad98a3e16a6345ddc42bc31b` |
 | f1t3r positional Note checks and finalized claim lookup | `418e734d8f90c73c724bb22d3d38846e8442abd7` |
 | f1t3r helper Start after a joint peek and private Note check | `8d3f39466ac250cf9a760a3cfd6d8604d8ede280` |
+| f1t3r indexed delivery status and independent destination check | `5b350f666269ca89cbb41fe7390fbff7d323fae0` |
 | Successor and refusal controls' fake provider | `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` |
 | Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |
 | Outage tests' fake provider and [release review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#lookup-repaired-and-a-separate-release-check) | `dort/if` `5768ddb1c24ada5989c14827cd6cc53595e9663b` |

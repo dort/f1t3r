@@ -255,6 +255,14 @@ finds the pair directly. Twelve offline NoReply reports split
 evenly between zero and one acceptance on the second question.
 Only the independent fake log could tell them apart.
 
+After the [helper checked the latest Note](../handoffs/claude_and_iterfly_mm2_delivery_peek.md#when-the-helper-waits),
+a [separate runner read](../handoffs/claude_and_iterfly_mm2_delivery_status.md#one-read-across-a-delivery-hold)
+recovered the delivery hold and later the owner's confirmation.
+A second question returned the same A and C. After rollback both
+confirmations still named their own writers. Stops before and
+after acceptance gave the same hold in six offline histories.
+Only the temporary destination could distinguish the two.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
