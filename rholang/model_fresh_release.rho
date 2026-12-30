@@ -209,22 +209,31 @@
     }
   } |
 
-  // Pin the head from ModelHistory. Each immutable slot supplies the
-  // preceding key. Only the position comes from the consecutive index.
-  contract releaseBefore(@facts, @store, @job, @index, @anchor, @height, @steps, out) = {
-    match index {
-      [count, [step, start], _, _] => {
+  // Pin the original head on every page. Continue repeats the boundary
+  // slot to obtain both its earlier key and the upper bound on send time.
+  // The worker binds that slot to the previous page's last checked row.
+  contract releaseBefore(@facts, @store, @job, @index, @anchor, @target, @again, @height, @steps, out) = {
+    match [index, target] {
+      [[count, [ask, grant], _, _], [Int, String, String]] => {
         new head in {
-          if (count > 2 and anchor == [count, step, start]) {
-            lookupNote!(index, [], *head)
+          if (anchor == [count, ask, grant] and target.nth(0) > 2 and
+              ((again and target.nth(0) < count) or (again == false and target == anchor))) {
+            lookupNote!(index, target, *head)
           } else { head!([]) } |
           for (@entry <- head) {
             match entry {
-              [[nextStep, grant], [writer, ["ModelNote", [_, _, [_, winner, called], _], _,
-                ["Context", _, ["Question", event, ask], _], _, _, at], _, [_, debit]]] => {
-                if (writer == step and ask == step and start == winner and not (height < at) and not (at < called) and
+              [[nextStep, first], [step, ["ModelNote", [_, _, [_, start, called], _], _,
+                ["Context", _, ["Question", event, writer], _], _, _, at], _, [_, debit]]] => {
+                if (writer == step and target.nth(2) == start and not (height < at) and not (at < called) and
                     debit == [event, 1, 2, [step, start], []]) {
-                  priorDelivery!(facts, store, job, index, count - 1, nextStep, grant, called, height, steps, [], *out)
+                  priorDelivery!(facts, store, job, index, target.nth(0) - 1, nextStep, first, called, height, steps, [], *out)
+                } else { out!([]) }
+              }
+              [[nextStep, first], [step, ["ModelReport", [[_, _, [_, start, called], _], _,
+                ["AwaitAnswer", _, ["Context", _, ["Question", event, writer], _]]], _, at], [], [REFUSAL, debit]]] => {
+                if (again and writer == step and target.nth(2) == start and not (height < at) and not (at < called) and
+                    debit == [event, 1, 2, [step, start], []]) {
+                  priorDelivery!(facts, store, job, index, target.nth(0) - 1, nextStep, first, called, height, steps, [], *out)
                 } else { out!([]) }
               }
               _ => out!([])
@@ -236,15 +245,51 @@
     }
   } |
 
-  // Each intervening input must have its own confirmed first debit.
-  // Stop at the first second debit, even if it has no owner release.
-  // Return the size of each frozen Past. Its rows are already in the head.
+  // The summary on a second debit must describe the actual adjacent
+  // refusal. Compare both contexts before sharing the answer's Past.
+  contract priorRefusal(@index, @target, @delivery, out) = {
+    new found in {
+      // An inconsistent summary can be rejected even if the slot is missing.
+      match [target, delivery.nth(4).nth(3).nth(1)] {
+        [[slot, step, start], [_, 2, 2, _, [1, [key, writer, when], last]]] => {
+          if (slot > 2 and key == [step, start] and last == [key, writer, when]) {
+            lookupNote!(index, target, *found)
+          } else { found!([]) }
+        }
+        _ => found!([])
+      } |
+      for (@entry <- found) {
+        match [entry, delivery.nth(4)] {
+          [[[earlier, prior], [old, ["ModelReport", [[priority, window, [client, first, called], recipe],
+            origin, ["AwaitAnswer", ["Number", n], context]], report, at], [], [REFUSAL, spent]]],
+           [step, ["ModelNote", [_, through, [_, start, nextCall], _], base,
+            ["Context", original, ["Question", input, _], past], offer, _, _], _, [_, debit]]] => {
+            if (first == target.nth(2) and origin == base and
+                context == ["Context", original, ["Question", input, old], past] and
+                offer.nth(4) == ["Number", (n + 1)] and spent == [input, 1, 2, [old, first], []] and
+                debit == [input, 2, 2, [step, start], [1, [[old, first], report, at], [[old, first], report, at]]] and
+                not (at < called) and not ((through - WINDOW) < (at + DELAY)) and not (nextCall < (through - WINDOW))) {
+              out!([target, [earlier, prior], [priority, window, [client, first, called], recipe],
+                    ["Number", n], report, at, REFUSAL, spent])
+            } else { out!([]) }
+          }
+          _ => out!([])
+        }
+      }
+    }
+  } |
+
+  // At most PAGE_SIZE intervening slots before starting another
+  // delivery. Finish an adjacent pair together, including at the limit.
   contract priorDelivery(@facts, @store, @job, @index, @position, @step, @start,
                          @until, @height, @steps, @path, out) = {
     new found in {
-      readDelivery!(facts, store, job, index, [position, step, start], height, *found) |
+      if (path.length() < PAGE_SIZE) {
+        readDelivery!(facts, store, job, index, [position, step, start], height, *found)
+      } else { found!(["TooFar"]) } |
       for (@delivery <- found) {
         match delivery {
+          ["TooFar"] => out!(["TooFar", height, path])
           [_, target, _, [old, first],
            [writer, ["ModelNote", [priority, through, [client, grant, called], recipe], base,
              ["Context", original, ["Question", input, ask], past], offer, prediction, noted],
@@ -262,12 +307,29 @@
                   }
                 }
               } else {
-                if (position > 2 and debit == [input, 1, 2, [step, start], []]) {
-                  priorDelivery!(facts, store, job, index, position - 1, old, first, called, height, steps,
-                    path ++ [[target, [old, first], [priority, through, [client, grant, called], recipe],
-                              base, original, input, past.length(), offer, prediction, noted,
-                              ["helper", send, sent], delivery.nth(4).nth(3), delivery.nth(5)]], *out)
-                } else { out!([]) }
+                new append in {
+                  append!([target, [old, first], [priority, through, [client, grant, called], recipe],
+                           base, original, input, past.length(), offer, prediction, noted,
+                           ["helper", send, sent], delivery.nth(4).nth(3), delivery.nth(5)]) |
+                  for (@row <- append) {
+                    if (position > 2 and debit == [input, 1, 2, [step, start], []]) {
+                      priorDelivery!(facts, store, job, index, position - 1, old, first, called, height, steps,
+                                     path ++ [row], *out)
+                    } else {
+                      new checked in {
+                        priorRefusal!(index, [position - 1, old, first], delivery, *checked) |
+                        for (@refusal <- checked) {
+                          match refusal {
+                            [_, [earlier, prior], [_, _, [_, _, began], _], _, _, _, _, _] =>
+                              priorDelivery!(facts, store, job, index, position - 2, earlier, prior, began,
+                                             height, steps, path ++ [row, refusal], *out)
+                            _ => out!([])
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
               }
             } else { out!([]) }
           }

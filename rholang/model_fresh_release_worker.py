@@ -4,6 +4,7 @@ import sys
 
 from . import (model_body, model_buffered_reply, model_clients, model_clients_worker, model_counted,
                model_delivery_status, model_encoding_worker, model_flat, model_fresh_claim, model_fresh_reply)
+from .model_fresh_release import PAGE_SIZE
 from .probe import require
 from .protocol import check_receipt
 
@@ -185,8 +186,8 @@ def successor(run, read, old, decision, phase, height):
     return actions, current, []
 
 
-def head_lookup(run, uri, head):
-    """The only command derived from the new input is a historical runner read."""
+def head_lookup(run, uri, head, pages=()):
+    """Derive each runner command from the head and every previous checked page."""
     match head:
         case {"read": read, "result": result} if len(head) == 2:
             receipt = model_delivery_status.observation(result, run, uri, read, [], "ModelHistory")
@@ -199,7 +200,28 @@ def head_lookup(run, uri, head):
     anchor = [proof["position"], *proof["key"]]
     # The receipt retains flat Past. The generic worker expands it for
     # the original request encoding, which is unnecessary for a suffix.
-    return ["ReleaseHistory", "Before", anchor], dict(proof, height=height, rows=entry[1][3][3])
+    command = ["ReleaseHistory", "Before", anchor]
+    writers = [read, proof["event"], *proof["key"], proof["note"], *proof["delivery"][1:2]]
+    newer = dict(proof, height=height, rows=entry[1][3][3], writers=writers, repairs=sorted(repair_writers(proof)))
+    require(isinstance(pages, (list, tuple)), "invalid history pages")
+    for page in pages:
+        match page:
+            case {"read": read, "result": result} if len(page) == 2:
+                receipt = model_delivery_status.observation(result, run, uri, read, command[1], command[0], *command[2:])
+            case _:
+                raise ValueError("need a complete page observation")
+        match receipt:
+            case {"details": [ref, ["TooFar", height, list() as path]]}:
+                require(receipt == dict(run=run, kind="ReleaseHistory", effect=["Quiet"], details=receipt["details"])
+                        and ref == read and type(height) is int and height >= newer["height"]
+                        and len(path) >= PAGE_SIZE, "wrong page receipt")
+            case _:
+                raise ValueError("missing continuation")
+        newer = follow_path(run, read, height, anchor[0], newer, path)
+        require(newer["position"] > 2, "no preceding pair")
+        newer["writers"].append(read)
+        command = ["ReleaseHistory", "Continue", anchor, [newer["position"], *newer["key"]]]
+    return command, newer
 
 
 def repair_writers(proof):
@@ -208,11 +230,11 @@ def repair_writers(proof):
     return {proof["base"], *active[:3], *fallback[:3]}
 
 
-def linked_pair(run, uri, head, latest):
-    """Authenticate both lookups before deriving either of the archived targets."""
-    (kind, mode, anchor), newer = head_lookup(run, uri, head)
+def linked_pair(run, uri, head, latest, pages=()):
+    """Authenticate the full path before deriving either of the archived targets."""
+    (kind, mode, anchor, *cursor), newer = head_lookup(run, uri, head, pages)
     read = latest["read"]
-    receipt = model_delivery_status.observation(latest["result"], run, uri, read, mode, kind, anchor)
+    receipt = model_delivery_status.observation(latest["result"], run, uri, read, mode, kind, anchor, *cursor)
     path = []
     match receipt:
         case {"details": [ref, ["Via", [_, *_] as path, pair]]}:
@@ -220,23 +242,35 @@ def linked_pair(run, uri, head, latest):
     match receipt:
         case {"details": [_, [height, [position, str(), str()] as target, count, _, _, _, _, _]]}:
             require(type(height) is int and height >= newer["height"] and type(count) is type(position) is int
-                    and count == newer["position"] == position + 2 + len(path), "changed history head")
+                    and count == anchor[0] and len(path) < PAGE_SIZE
+                    and newer["position"] == position + 2 + len(path), "changed history head")
         case _:
             raise ValueError("missing linked pair")
-    # Reserve the head and every intervening writer against all earlier
-    # submissions. Only the last checked link may name the delivery.
-    writers = [head["read"], newer["event"], *newer["key"], newer["note"], *newer["delivery"][1:2]]
-    repairs = repair_writers(newer)
-    for row in path:
-        newer, confirmation = preceding_note(run, read, height, count, newer, row)
+    return receipt, target, follow_path(run, read, height, count, newer, path)
+
+
+def follow_path(run, read, height, count, newer, path):
+    """Each delivery consumes one row plus its adjacent 402 if it used the last unit."""
+    writers, repairs = list(newer["writers"]), set(newer["repairs"])
+    offset = 0
+    while offset < len(path):
+        require(offset < PAGE_SIZE, "overlong history page")
+        newer, confirmation = preceding_note(run, read, height, count, newer, path[offset])
+        offset += 1
         repairs.update(repair_writers(newer))
         writers.extend([newer["event"], *newer["key"], newer["note"], *confirmation[1:]])
+        if newer["spent"] == 2:
+            require(offset < len(path), "missing adjacent refusal")
+            newer = preceding_refusal(run, read, height, count, newer, path[offset])
+            writers.extend([*newer["key"], newer["writer"]])
+            offset += 1
     require(repairs.isdisjoint([read, *writers]), "reused repair writer")
-    return receipt, target, dict(newer, writers=writers, repairs=sorted(repairs))
+    require(len(set(writers)) == len(writers) and read not in writers, "reused history writer")
+    return dict(newer, height=height, writers=writers, repairs=sorted(repairs))
 
 
 def preceding_note(run, read, height, count, newer, row):
-    """Rebuild a first debit from the suffix of the next question, newest first."""
+    """Rebuild a confirmed answer from the suffix of the next question, newest first."""
     match row:
         case [[_, str(step), str()] as key, link, fields, base, store, event, length, offer, prediction, at,
               ["helper", send, _] as delivery, result, ["OwnerConfirmed", sender, str(hold), str(owner)] as status]:
@@ -250,9 +284,24 @@ def preceding_note(run, read, height, count, newer, row):
     view = [height, key, count, link, [step, record, delivery, result]]
     receipt = dict(run=run, kind="ModelHistory", effect=["Quiet"], details=[read, view])
     proof = model_flat.recover(receipt=receipt, run=run, read=read, target=newer["earlier"])
-    require(proof["spent"] == 1, "cannot skip a second debit")
     check_confirmation(run, newer, offer, delivery, status, past)
     return dict(proof, rows=past), status
+
+
+def preceding_refusal(run, read, height, count, answer, row):
+    """The original request shares its store and Past with the next question only."""
+    match row:
+        case [[_, str(step), str()] as key, link, fields, number, writer, at, body, debit]:
+            context = ["Context", answer["context"][1], ["Question", answer["event"], step], answer["rows"]]
+            attempt = [fields, answer["base"], ["AwaitAnswer", number, context]]
+            entry = [step, ["ModelReport", attempt, writer, at], [], [body, debit]]
+        case _:
+            raise ValueError("missing refusal record")
+    receipt = dict(run=run, kind="ModelHistory", effect=["Quiet"], details=[read, [height, key, count, link, entry]])
+    first = model_flat.recover(receipt=receipt, run=run, read=read, target=answer["earlier"])
+    require(first["status"] == "Refused" and first["spent"] == 1 and first["number"] + 1 == answer["number"]
+            and answer["prior"][1] == [first["key"], first["writer"], first["at"]], "different first refusal")
+    return dict(first, rows=answer["rows"])
 
 
 def check_confirmation(run, newer, offer, delivery, status, past):
@@ -266,7 +315,8 @@ def check_confirmation(run, newer, offer, delivery, status, past):
     check_receipt({"suffix": newer["rows"][-len(suffix):]}, {"suffix": suffix})
 
 
-def recover(run, uri, buffer, original, reply, latest, provider, destination, outage, *, delivery=None, head=None):
+def recover(run, uri, buffer, original, reply, latest, provider, destination, outage, *, delivery=None, head=None,
+            pages=()):
     """The host can supply either, both or neither of the two fresh provider rows."""
     match latest, provider, destination, outage:
         case ({"read": read, "result": result, "inclusions": dict() as later},
@@ -276,10 +326,11 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
         case _:
             raise ValueError("need the pinned release and the two earlier deliveries")
     extra_reads = []
+    require(not pages or head is not None, "continuation without a pinned head")
     if head is not None:
         require(delivery is None and set(latest) == {"read", "result", "inclusions"},
                 "derive both targets from the linked reads")
-        receipt, target, newer = linked_pair(run, uri, head, latest)
+        receipt, target, newer = linked_pair(run, uri, head, latest, pages)
         paired = newer["earlier"]
         extra_reads = newer["writers"]
         require(set(newer["repairs"]).isdisjoint([original["read"], reply["read"], *seen]),
@@ -370,7 +421,7 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
 
 if __name__ == "__main__":
     payload = json.load(sys.stdin)
-    if set(payload) == {"run", "uri", "head"}:
+    if set(payload) in ({"run", "uri", "head"}, {"run", "uri", "head", "pages"}):
         print(json.dumps(head_lookup(**payload)[0]))
     else:
         print(json.dumps(recover(**payload)))

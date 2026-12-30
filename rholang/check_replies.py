@@ -387,10 +387,13 @@ class Processes:
             require(token != "entry" and len(args) == len(self.signatures.get(token, ("out",)))
                     and args[-1].startswith("*"), f"bad call to {token}")
             if token == self.name == "priorDelivery":
-                # lookupNote stops at position zero. The recursive read
-                # must follow the immediately preceding private key.
+                # Only a checked refusal can account for a second slot.
+                # Both branches must extend the bounded page by that distance.
                 require(self.signatures[token][4:7] == ["@position", "@step", "@start"]
-                        and args[4:7] == ["position-1", "old", "first"], "expected preceding delivery")
+                        and args[4:-1] in (
+                            ["position-1", "old", "first", "called", "height", "steps", "path++[row]"],
+                            ["position-2", "earlier", "prior", "began", "height", "steps", "path++[row,refusal]"]),
+                        "expected preceding delivery")
             elif token == self.name:
                 linked = token == "findConfirmation" and "readDelivery" not in self.signatures
                 require((linked or token in {"derive", "syntax", "selectIds", "expectedIds", "examine"})

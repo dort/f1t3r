@@ -1,9 +1,16 @@
 """F8 on a separate FreshOutcome copy. A release neither spends nor refunds a unit."""
+import json
 from pathlib import Path
 
 from . import (check_replies, flat_batch, last_batch, model_allowance, model_body, model_clients,
-               model_delivery_status, model_encoding, model_fresh_outcome, model_reopen)
+               model_delivery_status, model_encoding, model_fresh_outcome, model_outage, model_refusal, model_reopen)
 from .probe import require
+
+
+# Stop before starting another delivery. Its adjacent report, if any,
+# stays on the same page, so a page reads at most PAGE_SIZE + 1 slots
+# after the initial pin or the repeated boundary slot.
+PAGE_SIZE = 5
 
 
 class FreshRelease(model_fresh_outcome.FreshOutcome):
@@ -20,6 +27,9 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
         delayed = Path(__file__).with_name("model_delayed_answer.rho").read_text()
         save = delayed[delayed.index("  contract putResolution("):delayed.index("  // One snapshot")]
         layer = Path(__file__).with_suffix(".rho").read_text()
+        layer = (layer.replace("REFUSAL", json.dumps(model_outage.REFUSED))
+                 .replace("DELAY", str(model_refusal.DELAY)).replace("WINDOW", str(model_clients.WINDOW))
+                 .replace("PAGE_SIZE", str(PAGE_SIZE)))
 
         def reader(pattern, contract, arguments):
             return last_batch.reader_route(
@@ -29,13 +39,14 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
 
         # Match the literal Before tag before the general two-target arm.
         readers = (reader("target", "resolvedNote", "target")
-                   + reader('"Before", anchor', "releaseBefore", "anchor")
+                   + reader('"Before", anchor', "releaseBefore", "anchor, anchor, false")
+                   + reader('"Continue", anchor, cursor', "releaseBefore", "anchor, cursor, true")
                    + reader("target, nextNote", "releasedDelivery", "target, nextNote"))
         history = f'            ["{run}", ["ModelHistory", target]] =>'
         for old, new in (
             ("readOutcome, resolveStep,", "readOutcome, resolveStep, linkStep, putResolution, "
              "readSuccessor, reportedAgain, trackDelivery, afterDelivery, answeredAgain, releasePhase, "
-             "resolvedNote, releasedDelivery, releaseBefore, priorDelivery, archivedPair,"),
+             "resolvedNote, releasedDelivery, releaseBefore, priorDelivery, priorRefusal, archivedPair,"),
             ("[{}, []]) |", "[{}, [], []]) |"),
             ("new result, progress in {", "new result, progress, tracked in {"),
             ("for (@records <- updated; @trail <- progress) {",
@@ -56,10 +67,13 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
         # The inherited transition and its readers share the seven original fields.
         *base, steps, trail = state
         original = [*base, trail]
-        if len(signal) in (2, 3) and signal[0] == "ReleaseHistory":
+        continuing = len(signal) == 4 and signal[:2] == ["ReleaseHistory", "Continue"]
+        if continuing or (len(signal) in (2, 3) and signal[0] == "ReleaseHistory"):
             if actor != "runner":
                 return "Ignored", state, ["Quiet"], []
-            if len(signal) == 2:
+            if continuing:
+                view = before_head(original, run, signal[2], height, steps, cursor=signal[3])
+            elif len(signal) == 2:
                 view = snapshot(original, run, signal[1], height, steps)
             elif signal[1] == "Before":
                 view = before_head(original, run, signal[2], height, steps)
@@ -139,26 +153,41 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
         return super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
 
 
-def before_head(state, run, anchor, height, steps):
-    """Follow consecutive confirmed first debits to the nearest second debit."""
+def before_head(state, run, anchor, height, steps, *, cursor=None):
+    """Read one bounded page, repeating the previous page's last slot on continuation."""
     index, slots = state[4:6]
     count, key = index[:2]
-    if count < 3 or len(key) != 2 or anchor != [count, *key]:
+    if len(key) != 2 or anchor != [count, *key] or type(anchor[0]) is not int:
         return []
+    target = anchor if cursor is None else cursor
+    match target:
+        case [int(position), str(), str()] if type(position) is int and position > 2:
+            if cursor is not None and position >= count:
+                return []
+        case _:
+            return []
     try:
-        head = model_allowance.lookup(index, slots, [])
+        head = model_allowance.lookup(index, slots, target)
     except KeyError:
         return None
     match head:
         case [[step, start], [writer, ["ModelNote", [_, _, [_, winner, until], _], _,
               ["Context", _, ["Question", event, ask], _], _, _, at], _, [_, debit]]]:
-            if ([writer, winner] != key or ask != writer or not until <= at <= height
-                    or debit != [event, 1, 2, key, []]):
-                return []
+            pass
+        case [[step, start], [writer, ["ModelReport", [[_, _, [_, winner, until], _], _,
+              ["AwaitAnswer", _, ["Context", _, ["Question", event, ask], _]]], _, at],
+              [], [body, debit]]] if cursor is not None and body == model_outage.REFUSED:
+            pass
         case _:
             return []
+    if ([writer, winner] != target[1:] or ask != writer or not until <= at <= height
+            or debit != [event, 1, 2, target[1:], []]):
+        return []
     path = []
-    for position in range(count - 1, 1, -1):
+    position -= 1
+    while position > 1:
+        if len(path) >= PAGE_SIZE:
+            return ["TooFar", height, path]
         target = [position, step, start]
         delivery = model_delivery_status.snapshot(state[:6], run, target, height)
         match delivery:
@@ -178,11 +207,44 @@ def before_head(state, run, anchor, height, steps):
             release = snapshot(state, run, [position - 1, old, first], height, steps)
             pair = archived(release, delivery)
             return ["Via", path, pair] if path and pair else pair
-        if debit != [event, 1, 2, [step, start], []]:
-            return []
         path.append([target, link, fields, base, store, event, len(flat_batch.encode(past, counters=False)),
                      offer, prediction, noted, claim, result, status])
+        if debit != [event, 1, 2, [step, start], []]:
+            try:
+                refusal = prior_refusal(index, slots, position - 1, link, delivery)
+            except KeyError:
+                return None
+            if not refusal:
+                return []
+            path.append(refusal)
+            old, first = refusal[1]
+            called = refusal[2][2][2]
+            position -= 1
         step, start, until = old, first, called
+        position -= 1
+    return []
+
+
+def prior_refusal(index, slots, position, link, delivery):
+    """A summary is a claim about one adjacent immutable 402, never an owner release."""
+    ask, (_, fields, base, (_, store, (_, event, _), past), offer, _, _), _, (_, debit) = delivery[4]
+    match debit:
+        case [_, 2, 2, _, [1, [key, _, _] as first, last]] if position > 2 and key == link and first == last:
+            pass
+        case _:
+            return []
+    target = [position, *link]
+    match model_allowance.lookup(index, slots, target):
+        case [[_, _] as previous, [step, ["ModelReport", [[_, _, [_, start, called], _] as assignment,
+              origin, ["AwaitAnswer", n, context]], writer, at], [], [body, spent]]]:
+            endpoint = [link, writer, at]
+            asked = fields[1] - model_clients.WINDOW
+            if ([step, start] == link and body == model_outage.REFUSED and origin == base
+                    and context == ["Context", store, ["Question", event, step], past]
+                    and offer[4] == ["Next", n] and spent == [event, 1, 2, link, []]
+                    and debit == [event, 2, 2, [ask, fields[2][1]], [1, endpoint, endpoint]] and called <= at
+                    and at + model_refusal.DELAY <= asked <= fields[2][2]):
+                return [target, previous, assignment, n, writer, at, body, spent]
     return []
 
 
