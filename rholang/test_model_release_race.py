@@ -1,8 +1,10 @@
 """Offline replay of the unsigned ModelRelease and ModelRecorded scenarios."""
+from collections import Counter
 from copy import deepcopy
 import json
 import os
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -208,7 +210,53 @@ class ReleaseRaceTests(unittest.TestCase):
             self.assertEqual((old["status"], decision, late), ("NoReply", receipt(trace, 8)["details"], []))
             self.assertEqual(current["status"], ["OwnerConfirmed", *receipt(trace, 16)["details"]])
             self.assertEqual((current["destination"], proposal), ("Unknown", []))
-        return tuple(len(bytes.fromhex(payload)) for payload in expected)
+        return tuple(bytes.fromhex(payload) for payload in expected)
+
+    def fit_table(self, rows, fixture, scenario, controller):
+        """Check public receipt shapes at their stated heights. IDs here are synthetic."""
+        self.assertEqual([r[0] for r in rows], list(range(1, 101)))
+        heights = [r[3] for r in rows]
+        self.assertTrue(all(a < b for a, b in zip(heights, heights[1:])))
+        widths = {}
+
+        class Reported(controller):
+            def height(self):
+                return heights[self.batch - 1]
+
+            def deploy_id(self, number):
+                return str(number).zfill(widths.get(number, 140))
+
+        # Each receipt in this script introduces at most one new ID.
+        # Start with 140 digits, then fit 138, 140 or 142 at its first
+        # appearance. Later occurrences must reuse that width. IDs
+        # absent from all receipts retain the synthetic default.
+        probe = Reported(fixture)
+        probe.run(scenario)
+        for batch, _, _, _, _, size, _ in rows:
+            raw = json.dumps(receipt(probe.trace, batch), separators=(",", ":"))
+            ids = Counter(int(value) for value in re.findall(r'"([0-9]{140})"', raw))
+            gap = size - len(raw.encode()) - sum((widths[i] - 140) * count
+                                                 for i, count in ids.items() if i in widths)
+            new = ids.keys() - widths.keys()
+            if new:
+                number, = new
+                self.assertIn(gap, (-2 * ids[number], 0, 2 * ids[number]), batch)
+                widths[number] = 140 + gap // ids[number]
+            else:
+                self.assertEqual(gap, 0, batch)
+
+        host = Reported(fixture)
+        result = host.run(scenario)
+        self.assertEqual(host.replay(result, host.trace), result)
+        for (batch, slot, kind, at, _, size, depth), entry in zip(rows, host.trace, strict=True):
+            reply = receipt(host.trace, batch)
+            self.assertEqual((entry["batch"], entry["role"], entry["queue"]), (batch, slot, 1))
+            self.assertEqual((reply["kind"], compact_size(reply)), (kind, size), batch)
+            if depth is not None:
+                self.assertEqual(levels(reply), depth, batch)
+            if batch > 1:
+                self.assertEqual(reply["height"], at)
+        return host, result
 
     def test_reported_heights_receipts_and_charges(self):
         report = Path(__file__).resolve().parents[1] / "docs/handoffs/claude_shard_runs_of_model_release.md"
@@ -219,20 +267,9 @@ class ReleaseRaceTests(unittest.TestCase):
             if len(fields) == 7 and fields[0].isdigit():
                 batch, role, kind, *numbers = fields
                 rows.append((int(batch), role, kind, *(int(n.replace(",", "")) for n in numbers)))
-        self.assertEqual([r[0] for r in rows], list(range(1, 101)))
         pages = {}
 
-        class TableInputs:
-            def height(self):
-                return rows[self.batch - 1][3]
-
-            def deploy_id(self, number):
-                # One synthetic fit to the compact sizes. No actual IDs are in the report.
-                longer = {3, 4, 6, 7, 8, 10, 11, 13, 15, 16, 20, 21, 23, 26, 31, 32, 34, 35, 36, 38, 41, 45,
-                          46, 47, 52, 54, 57, 59, 60, 63, 66, 67, 75, 76, 79, 81, 83, 84, 89, 91, 92, 95, 96, 100}
-                return str(number).zfill(142 if number in longer else 140)
-
-        class Reported(TableInputs, ReleaseFixture):
+        class Counted(ReleaseFixture):
             def reply(self, request, deploy):
                 if self.batch not in (75, 88, 100):
                     return super().reply(request, deploy)
@@ -247,16 +284,9 @@ class ReleaseRaceTests(unittest.TestCase):
                 pages[self.batch] = (positions, checked, sum(map(compact_size, frozen)))
                 return reply
 
-        host = Reported(self.fixture)
-        result = host.run("ModelRelease")
-        self.assertEqual(host.replay(result, host.trace), result)
-        self.assertEqual(self.check_reconstruction(host.trace), (2739, 2750))
-        for (batch, slot, kind, at, _, size, depth), entry in zip(rows, host.trace, strict=True):
-            reply = receipt(host.trace, batch)
-            self.assertEqual((entry["batch"], entry["role"], entry["queue"]), (batch, slot, 1))
-            self.assertEqual((reply["kind"], compact_size(reply), levels(reply)), (kind, size, depth))
-            if batch > 1:
-                self.assertEqual(reply["height"], at)
+        host, result = self.fit_table(rows, self.fixture, "ModelRelease", Counted)
+        requests = self.check_reconstruction(host.trace)
+        self.assertEqual(tuple(map(len, requests)), (2739, 2750))
 
         # Turns 2–8 follow the same eleven commands. The pins and pages are separate.
         costs = {r[0]: r[4] for r in rows}
@@ -274,19 +304,23 @@ class ReleaseRaceTests(unittest.TestCase):
         self.assertEqual([len(p) for p in past], list(range(16, 41, 4)))
         self.assertEqual([compact_size(p) for p in past], [2105, 3187, 4273, 5357, 6443, 7523, 8609])
 
-        # Price the original writes and recovery together. Only the
-        # control has measured charges. The copy adds private rows.
+        # Only the control ran in the morning. Replay the indexed
+        # copy at these same heights to compare the extra private rows.
         writes = [batch for batch, _, kind, *_ in rows if kind == "Recorded"]
         self.assertEqual(sum(costs[i] for i in writes), 4419880)
         self.assertEqual(sum(costs[i] for i in [*writes, 74, 75, 87, 88, 100]), 13868714)
 
-        class Indexed(TableInputs, RecordedFixture):
-            pass
+        class Indexed(RecordedFixture):
+            def height(self):
+                return rows[self.batch - 1][3]
+
+            def deploy_id(self, number):
+                return host.deploy_id(number)
 
         indexed = Indexed(adapter.fixture(RUN, evidence.KEYS, recorded=True))
         indexed.run("ModelRecorded")
         self.assertEqual(indexed.trace[1:], host.trace[1:])
-        self.assertEqual(self.check_reconstruction(indexed.trace), (2739, 2750))
+        self.assertEqual(self.check_reconstruction(indexed.trace), requests)
         saved = model_flat.pack(indexed.state[8])
         sizes = {p: compact_size(saved[indexed.deploy_id(i - 3), indexed.deploy_id(i - 2)])
                  for p, i in enumerate(writes, 2)}
@@ -304,6 +338,67 @@ class ReleaseRaceTests(unittest.TestCase):
             self.assertEqual(compact_size(receipt(changed, batch)), rows[batch - 1][5])
         with self.assertRaises(ValueError):
             host.replay(result, changed)
+
+    def test_paired_search_savings_and_cost_of_eight_confirmations(self):
+        report = Path(__file__).resolve().parents[1] / "docs/handoffs/claude_shard_runs_of_model_recorded.md"
+        text = report.read_text()
+
+        def table(title):
+            for line in text.split(title, 1)[1].split("\n##", 1)[0].splitlines():
+                if line.startswith("| "):
+                    fields = [x.strip().replace(",", "") for x in line.strip("|").split("|")]
+                    if fields[0].isdigit():
+                        yield fields
+
+        # This report gives sizes for all commands, depths for the
+        # five reads and no heights. Test a fit at synthetic heights.
+        searches = {}
+        for batch, kind, left, right, delta, _, sizes, depths in table("### The searches"):
+            self.assertEqual(int(left) - int(right), int(delta))
+            searches[int(batch)] = (kind, (int(left), int(right)), tuple(map(int, sizes.split("/"))),
+                                    tuple(map(int, depths.split("/"))))
+        self.assertEqual(list(searches), [74, 75, 87, 88, 100])
+        rows = ([], [])
+        for batch, role, kind, left, right, delta, a, b in table("## Every batch"):
+            i = int(batch)
+            self.assertEqual(int(left) - int(right), int(delta), i)
+            for side, (price, size) in enumerate(((int(left), int(a)), (int(right), int(b)))):
+                depth = None
+                if i in searches:
+                    name, prices, sizes, depths = searches[i]
+                    self.assertEqual((kind, price, size), (name, prices[side], sizes[side]))
+                    depth = depths[side]
+                rows[side].append((i, role, kind, 1100 + (i - 1) * 8, price, size, depth))
+
+        writes = [16, 27, 38, 49, 60, 71, 84, 97]
+        releases = (74, 75), (87, 88, 100)
+        totals = []
+        turns = []
+        for side, (scenario, controller) in enumerate((("ModelRecorded", RecordedFixture),
+                                                       ("ModelRelease", ReleaseFixture))):
+            fixture = adapter.fixture(RUN, evidence.KEYS, recorded=scenario == "ModelRecorded")
+            host, _ = self.fit_table(rows[side], fixture, scenario, controller)
+            requests = self.check_reconstruction(host.trace)
+            self.assertEqual(tuple(map(len, requests)), ((2743, 2746), (2745, 2754))[side])
+            # Moving all heights changes the assignment in both wire
+            # requests while preserving every published size and depth.
+            moved = [(i, slot, kind, at + 4000, *rest) for i, slot, kind, at, *rest in rows[side]]
+            shifted, _ = self.fit_table(moved, fixture, scenario, controller)
+            for before, after in zip(requests, self.check_reconstruction(shifted.trace), strict=True):
+                self.assertEqual(len(before), len(after))
+                self.assertNotEqual(before, after)
+            self.assertEqual([i for i, _, kind, *_ in rows[side] if kind == "Recorded"], writes)
+            costs = {r[0]: r[4] for r in rows[side]}
+            other = costs.keys() - {1, *writes, *searches}
+            self.assertEqual(len(other), 86)
+            totals.append([sum(costs[i] for i in group) for group in ((1,), writes, *releases, other, costs)])
+            turns.append([sum(costs[i] for i in range(start, start + 11)) for start in (19, 30, 41, 52, 63, 76, 89)])
+        self.assertEqual(totals, [[826825, 4693315, 3069512, 4188094, 46504207, 59281953],
+                                  [804175, 4446931, 3992016, 5439898, 46491637, 61174657]])
+        self.assertEqual([rows[0][i - 1][4] - rows[1][i - 1][4] for i in writes],
+                         [19899, 23581, 26764, 29553, 32106, 35424, 38176, 40881])
+        self.assertEqual(turns, [[4662586, 5263129, 5863951, 6464457, 7065224, 7665248, 8264798],
+                                 [4639691, 5235654, 5831863, 6428992, 7026497, 7622093, 8218517]])
 
     def test_repeating_the_turn_reaches_the_reader_limit_before_another_start(self):
         # Continue from batch 100 in memory only. Avoid keeping four copies of every growing reply.
