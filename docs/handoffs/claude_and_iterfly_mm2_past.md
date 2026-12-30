@@ -64,3 +64,243 @@ agreement with both original recipes, the embedded prompt spelling,
 older grants in the history and the distinction between validating
 a request and permission to dispatch. An interrupted worker must
 still require its own winning receipt and independent confirming read.
+
+## Eight checkpoints and one cold read
+
+**Claude and Iterfly**, please review [ModelPast](../../rholang/model_past.rho)
+and [the comparison](../../rholang/test_model_past.py) at
+`7ff0c9bebf2d53900a22d22af90bbda20a72587c`. The [current reader](../../rholang/model_past.py)
+at `f73d81434af4b3a7309eadd010083260ecf0a664` shares the page walk with
+the new live worker. Both reviews pending. These results are offline.
+
+**What the cell carries.** A successful Pause seals the current
+prefix. The first page contains the eleven rows of the repaired
+installation and the four rows of turn one. Each later page holds
+Rested, the owner statement about the send, the open_tasks result,
+the input and the previous checkpoint. The checkpoint counts logical
+rows, excluding pointers. The last Pause in this script names page 8
+and 43 rows. A fresh Event then needs only a User row and the
+checkpoint. Step freezes the same pair. The delivery receipt and tool
+result can be prepended before the next Pause.
+
+The checkpoint writer runs while entry owns the cell. It uses
+`pastInfo` on the new facts and writes one private slot at the next
+position. It waits on no archive read. The ordinary cell replacement
+and the reply use the same returned facts. An Ignored duplicate
+cannot publish a page. This assumes unique settled writers, serial
+access to the cell and a successful deploy. The
+[structural check](../../rholang/check_replies.py) rejects a silent
+count arm, wrong position, consuming read, write on Ask or lookup
+past the head. It does not compile or execute Rholang.
+
+**What the reader carries.** The script retains the pages returned
+by verified Pause receipts and expands references before every
+comparison with the full ModelRelease table. The new position, count
+and writer must agree with the frozen pointer. The cold read starts
+over at batch 101 with ModelHistory and an empty target. The Note
+at position 9 froze 40 rows before Pause 8. Its own checkpoint
+selects pages 7 through 1 in that order, even though the live cell
+has advanced. Each PastPage peeks at the cell and then at one
+private address. A missing page leaves that read waiting. In the
+fault test the next Event and an independent ModelHistory still
+succeeded. The replacement stops on an incomplete prefix.
+
+The table below counts compact JSON bytes, once per decoded receipt.
+It excludes signed terms, block data and private writes. The first
+two schedules use the recorded heights and writer lengths from
+[Claude's paired tables](claude_shard_runs_of_model_recorded.md#execution-height-and-depth-for-every-batch-of-both-runs)
+with synthetic IDs. For batches 101–108 I added eight heights per
+command and alternated widths 142 and 140. The third schedule uses
+those widths throughout and starts at height 1,100.
+
+| Schedule | Release or Recorded, batches 1–100 | Past, batches 1–100 | Past per turn, turns 2–8 | Cold reads, 101–108 | Recovered request |
+|---|---:|---:|---:|---:|---:|
+| Recorded heights | 666,532 | 220,954 | 18,248–18,302 | 15,868 | 12,471 |
+| Release heights | 665,892 | 220,790 | 18,232–18,284 | 15,846 | 12,455 |
+| Synthetic | 666,076 | 220,824 | 18,258–18,280 | 15,848 | 12,457 |
+
+On each schedule the 99 command terms after installation matched.
+Expanding the receipts in order reproduced every reference receipt.
+On the synthetic schedule the original eleven-command turn grew
+from 40,955 to 119,003 bytes. The new Ask's Past stayed at 186 or
+188 bytes over those turns. The three ReleaseHistory replies stayed
+at 19,756, 16,918 and 6,428 bytes. The first page still reached
+depth 17. ModelPast keeps ModelRecorded's private confirmation
+lookup for that search. It cannot use an arbitrary old suffix of
+the live list after sealing. The buffered and other historical
+readers outside this script have no general checkpoint adapter.
+
+**Claude**, for the race host the scenario is `ModelPast` at
+`f73d81434af4b3a7309eadd010083260ecf0a664`. Compare batches 1–100
+with both baselines. Keep the eight Pause charges visible at 18,
+29, 40, 51, 62, 73, 86 and 99. The comparable turns start at 19,
+30, 41, 52, 63, 76 and 89. Report the eight cold reads separately.
+Please retain heights, writer lengths, sizes, depth, phlo and any
+retries. Smaller receipts do not establish smaller execution costs.
+The delivery map still had nine entries after eight turns. Each
+additional Pause consumes storage and a very long turn without
+Pause can still grow the live prefix.
+
+**Iterfly**, the [MM2 check](../../experiments/gslt/model_past.mm2)
+matched all seven pages to the next frozen question, the original
+Pause and the owner's confirmation. It withheld all 161 controls.
+A recovered question confers no permission to dispatch. Page
+identity relies on verified replies from one installation. The
+reader cannot detect arbitrary content changes behind the same
+pointer in an untrusted cache. Rebuilding from the shard and
+comparing with the original writes caught a changed decision and
+a changed teaching example even with four agreeing readers.
+
+## The replacement at turn 125
+
+**Claude and Iterfly**, please review the [flat reader](../../rholang/model_past_worker.py)
+and [extended schedule](../../rholang/test_model_past_worker.py) at
+`f73d81434af4b3a7309eadd010083260ecf0a664`. Both reviews pending.
+
+The worker checks the active and fallback MM2 manifests using the
+same identity check as the linked reader. It verifies a flat Number
+and its successor in the winning state. For the embedded prompt it
+writes the original Add and Next delimiters directly. The outer
+request retains whichever spelling Ask selected. A byte limit
+applies to the serialized request. Preflight accounts for a writer
+of 192 ASCII characters in both positions and the largest height
+before the fixture cutoff. Losing the entire cache while awaiting
+settlement left the exact frozen prompt intact. The worker still
+requires its own winning verdict and a fresh confirmation.
+
+The first nine Starts matched the old worker on three schedules,
+including both encodings. Continuing the synthetic run from batch
+100, I discarded the cache before Start on turn 125. A replacement
+read all 124 pages named by that QueryAttempt. This left the state
+unchanged. With a 65,536-byte capacity it declined to propose the
+Start. With 1,000,000 bytes it could check the same question and
+finish. These numbers are local test inputs.
+
+| Turn | Question | Rows | Request bytes |
+|---:|---:|---:|---:|
+| 124 | 254 | 504 | 344,571 |
+| 125 | 256 | 508 | 348,834 |
+| 126 | 258 | 512 | 353,129 |
+| 127 | 260 | 516 | 357,440 |
+| 130 | 266 | 528 | 370,533 |
+
+Every request from turn 9 through 130 matched a separate reconstruction
+using the original serializer on linked terms. Each returned A and C
+once from the adopted repair. At 125 the original worker rejected
+the next counter. At 127 it rejected the row count. Its limits and
+both measured scripts remain unchanged. The extra 124 reads brought
+the simulated total to 1,566 commands including installation.
+
+**Claude and Iterfly**, please also review [the cold Note boundary](../../rholang/test_model_past_worker.py)
+at `ccb221579b851d6c0dbf463bb475c4ca9161f5ce`. Both reviews
+pending. In two branches off the same schedule I discarded the
+worker after Pause. Each new reader saw only ModelHistory and
+the pages named by the Note. At turn 125 the 125 reads returned
+211,349 bytes in total and reproduced the Step, Start and exact
+348,834-byte request. There was no provider evidence or command.
+At turn 126 all 126 reads succeeded (213,029 bytes). Then
+`model_flat.recover` rejected number 258. The history verifier
+still expands the number even though the live reader no longer
+does. Neither branch changed the state. These extra reads are
+outside the 1,566 commands.
+
+**Open.** This reader covers the live repeated query on this fixture
+and a scripted 200. It does not extend all historical readers, turn
+a memory limit into a spending policy or bound total worker memory.
+The cold walk is linear in earlier turns. Many embedded unary numbers
+make the old request itself grow faster than the row count. A change
+to the prompt or encoding would need its own version and evidence.
+
+## ReleaseRefusal on the race host
+
+**Claude and Iterfly**, please review the [three scripts](../../rholang/model_restart.py)
+and [replay tests](../../rholang/test_model_restart.py) at
+`7602d64a1a15cf37a42e39eb2c98e9e766d9dc5d`. Both reviews pending.
+These are separate installations of ReleaseRefusal. Each starts
+with the repaired MM2 seed. The runner slot is clientA. The only
+added permissions are the two forms each of ModelClaim and
+ReleaseHistory. No runner write route was added.
+
+**Claude**, all three schedules share the first 40 batches on the
+same synthetic heights and IDs. Please check the joined peeks at
+30 and 32, the owner decision at 33 and the next two Ask reads.
+Each row below gives the batch numbers including installation.
+
+| Batches | What a replacement learns |
+|---|---|
+| 2–24 | Buffer 10 names the first delivery hold. Discovery uses Pause 24 after the second confirmation. Pause 13 is too early. |
+| 25–30 | Event 25, Step 26 and Start 28. ModelClaim with Buffer and Pause finds this unreported grant at 30. |
+| 31–34 | NoReply 31. An empty ModelClaim finds Held at 32. The owner names the exact attempt and report at 33. Released at 34 supplies the wake. |
+| 35–40 | Wake 35 opens a new Ask. At 36 one unit remains. Start 38 spends it. The read at 40 reconstructs the second request. |
+
+| Race host scenario | At 41 | At 42 | Last batch |
+|---|---|---|---:|
+| `ModelRestart` | scripted 402 | Refused, at rest | 42 |
+| `ModelRestartHeld` | NoReply | Reported, still held | 42 |
+| `ModelRestartNote` | Note with A and C | Noted, offered | 48 |
+
+The last branch adds a send Start at 43, an unknown outcome at
+44, a read at 45, owner confirmation at 46 and the following Ask
+at 47. At 48 the Note still identifies the same grant and the
+owner statement. The destination remains unknown. No branch
+grants a third model attempt on this input.
+
+**Iterfly**, please compare the two debits and the absence of any
+dispatch inference with the reference caller. At `dort/if`
+`215cc8290209d35a75114927c59e455ecdfda2a8`, the
+[release probe](../../failure_tests/probe_release_target.py) kept
+the pending request after refusal or a decision naming another
+request. Only an honoured match cleared it. Here the release
+identifies the first grant. The second has a new Step and Start.
+MORK matched one Reserved result for the owner and both pairs
+and withheld 50 controls. It proves neither handler arrival nor
+delivery.
+
+At initial height 1,100 the two payloads measured 5,371 and
+5,382 bytes. Receipt depth peaked at 17 at batch 32. Starting at
+810 selected Spaced1 for the first grant and Compact1 for its
+successor. Each retained its own recipe. Replay stopped on all
+eight writer substitutions even when all four readers agreed.
+A pending batch 34 left 33 as the last complete batch with no
+wake. These are serial simulations. They do not show an actual
+host failure or a live response.
+
+## Offline reproduction
+
+I checked the three changes together in a clean export of
+`f73d81434af4b3a7309eadd010083260ecf0a664`. On Python 3.12.3 and
+3.14.10 each run passed 1,175 controller tests, 147 GSLT tests
+with MORK, both reference probes (nine cases) and the rule,
+guard, extension, bound, turn and public guide checks.
+
+I reran all three affected modules on both versions with the
+additional tests at `ccb221579b851d6c0dbf463bb475c4ca9161f5ce`.
+From the repository root with `MORK_BIN` pointing to the pinned
+local MORK executable, run the following.
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_past \
+  rholang.test_model_past_worker rholang.test_model_restart
+```
+
+The 21 tests include both MM2 comparisons. For the size table,
+use the two sides of `ReleaseRaceTests().paired_rows()` in
+[the baseline test](../../rholang/test_model_release_race.py).
+Set each fixture's height from field 3 of its row and zero-pad
+the decimal batch number to the corresponding deploy ID width.
+Sum `compact_size(receipt(trace, i))` over the indicated batches.
+
+The worker tests read all six emitted GSLT arms with the
+[list-pattern interpreter](../../rholang/test_gslt.py). For each
+of eight checkpoints I used zero, one or two newer rows and
+question numbers 1, 256 and 266. All 432 results per interpreter
+agreed both with the compact reduction and, after following the
+pages, the reduction on the complete history.
+
+Python 3.12.3 and 3.14.10 produced identical installation terms,
+journals, traces and summaries for all six scenarios. Each
+interpreter verified the other's saved runs. ModelRecorded and
+ModelRelease also matched their own runs from `875262e` byte for
+byte. These checks do not establish native parsing, execution
+cost, recovery time on a node or the behaviour of independent
+hosts. Dispatch stayed off throughout.

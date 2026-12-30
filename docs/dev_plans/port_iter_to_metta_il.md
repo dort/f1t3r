@@ -501,6 +501,18 @@ and 96 to 140 added two bytes each to the terms at 70, 71 and 97.
 Thirty receipts changed size. This gives no minimum difference
 in phlo between runs.
 
+The [ModelPast experiment](../handoffs/claude_and_iterfly_mm2_past.md#eight-checkpoints-and-one-cold-read)
+adds a private page at Pause on a separate ModelRecorded copy.
+Using the two measured height and writer length schedules offline,
+the first 100 receipts took about 221 KB each run, down from
+about 666 KB. A replacement needed eight extra reads to recover
+the last frozen request. Compare native costs for the same seven
+turns and account for those reads separately. The [flat worker](../handoffs/claude_and_iterfly_mm2_past.md#the-replacement-at-turn-125)
+completed turn 130 with the original wire format. The historical
+reader still stops on question 258 after turn 126. The
+[ReleaseRefusal scripts](../handoffs/claude_and_iterfly_mm2_past.md#releaserefusal-on-the-race-host)
+exercise the restart reads separately with dispatch off.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

@@ -515,7 +515,31 @@ this boundary for this script. Other turn sequences consume the
 two limits at different rates. Neither limit measures what the
 shard can execute, decode or charge.
 
+The separate [ModelPast installation](../handoffs/claude_and_iterfly_mm2_past.md#eight-checkpoints-and-one-cold-read)
+seals a private page on each successful Pause. The next Ask
+carries the newer rows and the last checkpoint. A replacement
+follows the checkpoint frozen in its own question, which may
+precede the current head. The eight cold reads in the comparison
+recovered the same request as the original Start. Total storage,
+recovery reads and the delivery index still grow.
+
+On that copy a [worker with a byte limit](../handoffs/claude_and_iterfly_mm2_past.md#the-replacement-at-turn-125)
+checked the flat winning state and wrote the same nested request.
+It rebuilt turn 125 from 124 pages. A 65,536-byte reader stopped
+before Start. A 1,000,000-byte reader completed turn 130 offline.
+These are test capacities. They set no allowance and give no
+bound on shard cost. After Pause the existing historical reader
+recovered the Note at turn 125. At turn 126 it read all 125
+pages and then rejected question 258.
+
 ### Recovering the model claim
+
+The [ReleaseRefusal race scripts](../handoffs/claude_and_iterfly_mm2_past.md#releaserefusal-on-the-race-host)
+follow a separate copy from Buffer and Pause through the first
+unreported grant, NoReply, an exact owner release and a second
+grant. The three outcomes are a final refusal, another unresolved
+report and a Note followed by a delivery hold and owner confirmation.
+The wake leaves the second unit available until Start wins.
 
 In the [unreported handover](../handoffs/claude_and_iterfly_mm2_model_unreported.md#one-read-after-the-second-start)
 the runner used the live claim and allowance from one joint
@@ -1023,6 +1047,9 @@ Report successful continuation separately from safe holds.
 | f1t3r Pause writer and fresh reply during helper loss | `683f474c392ac8a13897a92b4123a7371d7fa9f6` |
 | f1t3r live claim after Pause and the two interruption points | `49942fe9bcae323b13e7c4c10971d2c2b980cfeb` |
 | f1t3r discovery of a first unreported grant by Buffer and Pause | `48e6cd21dc233905d879590ce9a1e7fa63e1b890` |
+| f1t3r ReleaseRefusal race scripts through three second outcomes | `7602d64a1a15cf37a42e39eb2c98e9e766d9dc5d` |
+| f1t3r ModelPast checkpoints and flat worker comparison | `7ff0c9bebf2d53900a22d22af90bbda20a72587c` and `f73d81434af4b3a7309eadd010083260ecf0a664` |
+| f1t3r emitted GSLT rules with checkpoints and cold Note recovery boundary | `ccb221579b851d6c0dbf463bb475c4ca9161f5ce` |
 | f1t3r saved return through fresh delivery | `babf3d48bca1bb1ff60bb7624fdc0821a893be40` |
 | f1t3r saved answer racing a fresh NoReply | `a826101b21072c0362b4e2f441a4b324c15476ff` |
 | f1t3r owner release and deliberate second Start | `9b33116ade09a18d83d51cdb09862ac023cf7e29` |
