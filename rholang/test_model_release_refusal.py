@@ -2,6 +2,7 @@
 import base64
 from copy import deepcopy
 from itertools import product
+import json
 import os
 from pathlib import Path
 import unittest
@@ -135,6 +136,53 @@ class RefusalTests(SecondCall, unittest.TestCase):
         for role in A, B, "owner", "agent", "helper":
             self.refused(state, role, self.refusal_read, 1160)
 
+    def test_rest_with_a_report_cannot_reopen_the_tool_decision(self):
+        state, _ = self.finish()
+        facts, store, job, decisions = state[:4]
+        self.assertEqual((facts[1], facts[4], job[0]), (["Turn", ["Rest"]], ["Ready"], "Reported"))
+        self.assertEqual(store, self.before[1])
+        rollback = ["Rollback", store[1]]
+        # Same repair with an empty job. The rollback command is valid.
+        self.assertEqual(self.issue(self.before, "owner", rollback, "undo", 1000)[0], "Restored")
+        record = decisions[store[2][0]]
+        self.assertEqual(record[0], ["Decide", *store[2][:2], "Replace"])
+        for role, command in (("owner", rollback), ("owner", ["Decide", "new", "check", "Replace"]),
+                              ("owner", [*record[0][:3], "Augment"]), ("agent", ["AddD", store[1]]),
+                              ("agent", ["Event", model_flat.pack(facts[2][1]), store[1], "query-send"]),
+                              ("runner", ["Refresh"])):
+            self.refused(state, role, command, 1200)
+        recalled = self.issue(state, "owner", record[0], "again", 1201)
+        self.assertEqual(recalled, ("Recalled", state, ["Quiet"], record))
+        _, _, _, (_, view) = self.issue(recalled[1], "runner", self.refusal_read, "check", 1202)
+        self.assertEqual(view[-1][0], "Refused")
+
+    def mixed_stores(self, state):
+        # AddD is possible before intake. Inject that store at just one
+        # site, keeping the revision, writer and both manifests identical.
+        kind, added, *_ = self.issue(self.before, "agent", ["AddD", state[1][1]], "extra", 1000)
+        self.assertEqual(kind, "Added")
+        self.assertEqual(added[1], [*state[1][:4], [*state[1][4], ["D", "open"]]])
+        yield "live", [state[0], added[1], *state[2:]]
+        for position in (4, 5):
+            # The reference can share the store object across all three sites.
+            slot = deepcopy(state[5][position])
+            _, _, report, _ = slot
+            _, _, (_, _, context) = report[1]
+            context[1] = added[1]
+            yield position, [*state[:5], {**state[5], position: slot}, *state[6:]]
+
+    def test_live_refusal_requires_the_whole_store_at_both_asks(self):
+        state, _ = self.finish()
+        for site, changed in self.mixed_stores(state):
+            with self.subTest(site=site):
+                self.assertEqual(self.issue(changed, "runner", self.refusal_read, "check", 1160),
+                                 ("ReleaseHistory", changed, ["Quiet"], ["check", []]))
+                if site == "live":
+                    for cmd in (["ReleaseHistory", TARGET], ["ModelHistory", []]):
+                        expected = self.issue(state, "runner", cmd, "archive", 1161)[3]
+                        self.assertTrue(expected[1])
+                        self.assertEqual(self.issue(changed, "runner", cmd, "archive", 1161)[3], expected)
+
     def test_the_live_summary_both_slots_and_the_exact_decision_are_required(self):
         state, _ = self.finish()
         for position in (4, 5):
@@ -185,6 +233,9 @@ class RefusalTests(SecondCall, unittest.TestCase):
     def test_rendered_read_precedes_the_generic_target_and_requires_both_peeks(self):
         source = self.controller.install(self.run_id, model_clients.KEYS, preferred=A)
         self.assertLess(source.index('["ReleaseHistory", []]'), source.index('["ReleaseHistory", target]'))
+        join = " ".join(source.split("contract joinRefusal(", 1)[1].split("contract entry(", 1)[0].split())
+        self.assertIn("origin == base and repair == store and event == input", join)
+        self.assertIn('wait == ["AwaitAnswer", ["Number", (n + 1)], ["Context", store,', join)
         for call in ("refusedRelease!(facts, store, job, index, height, journal.nth(2), *result)",
                      "lookupNote!(index, [], *head)",
                      "resolvedNote!(facts, store, job, index, [count - 1, old, first], height, steps, *prior)"):
@@ -192,14 +243,33 @@ class RefusalTests(SecondCall, unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_replies.check(source.replace(call, "Nil"))
 
+    def store_facts(self, state, stores):
+        """Read the uncompressed evidence independently of ReleaseHistory."""
+        def atom(store):
+            return stores.setdefault(json.dumps(store), f"store{len(stores)}")
+
+        for target, read in ((TARGET, "first"), ([], "second")):
+            receipt = self.history(state, target, read, 1154)["receipt"]
+            step, (_, attempt, writer, _), _, _ = receipt["details"][1][-1]
+            fields, _, (_, _, context) = attempt
+            frozen = context[1]
+            yield "FrozenStore", step, fields[2][1], writer, frozen[1], atom(frozen)
+        _, receipt = self.apply(state, "runner", ["Inspect"], "live", 1155)
+        facts, store, (job, event, step, start, writer, at, _) = receipt["state"]
+        _, (_, (turn,)), _, _, (mode,) = facts
+        yield "LiveStore", turn, mode, job, event, step, start, writer, str(at), store[1], atom(store)
+
     @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN to check both calls")
-    def test_mm2_needs_both_ends_of_the_one_refusal_and_both_logs(self):
-        cases, atoms = [], {}
+    def test_mm2_needs_the_live_store_both_ends_of_the_refusal_and_both_logs(self):
+        cases, atoms, stores = [], {}, {}
         for config, compact, earlier in product(claim_orders(), (False, True), (False, True)):
-            _, data = self.finish(config, compact, earlier)
+            state, data = self.finish(config, compact, earlier)
             proof = worker.recover(**data)
-            facts = release_facts(config, data, proof, atoms)
+            evidence = release_facts(config, data, proof, atoms)
+            facts = [*evidence, *self.store_facts(state, stores)]
             cases.append((facts, ("Exhausted", "release", RETURN, "awake", "last", "second-report")))
             cases.extend(broken_relay_evidence(facts))
+            for _, changed in self.mixed_stores(state):
+                cases.append(([*evidence, *self.store_facts(changed, stores)], None))
         counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_fresh_release.mm2", cases)
-        self.assertEqual(counts, dict(Exhausted=24, withheld=24 * 83))
+        self.assertEqual(counts, dict(Exhausted=24, withheld=24 * (106 + 3)))

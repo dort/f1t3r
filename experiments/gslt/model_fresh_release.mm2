@@ -101,11 +101,16 @@
          (, (Action $v $outcome $decision $writer $note $send $hold $confirmed)))
 ; The released NoReply spent a unit but did not enter the refusal
 ; interval. Check both endpoints against the second client's report.
+; Unlike an archived delivery, the refusal still occupies the job.
+; A store atom includes the rows, which can change under one writer.
 (exec 29 (, (Closed $v $event $old $start $report $decision $writer $repair)
             (Resume $v $event $old $start $report $decision $next)
             (Assigned $v $next $holder $grant $request)
             (LastDebit $v $event 2 2 $next $grant)
             (Returned $v $next $grant $holder 402 $request $body)
             (Refusal $v $next $grant $holder $refused $at HTTP 402 $body)
+            (FrozenStore $v $old $start $report $repair $store)
+            (FrozenStore $v $next $grant $refused $repair $store)
+            (LiveStore $v Rest Ready Reported $event $next $grant $refused $at $repair $store)
             (Interval $v 1 $next $grant $refused $at $next $grant $refused $at))
          (, (Action $v Exhausted $decision $writer $next $grant $refused)))
