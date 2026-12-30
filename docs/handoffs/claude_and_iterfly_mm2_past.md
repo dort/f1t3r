@@ -1041,3 +1041,22 @@ independent inputs to the comparison. The tests cover this
 particular lesson and one helper claim per answer. Native
 execution, phlo, loss of an independent host and outside delivery
 remain unverified. Dispatch stayed off.
+
+## Losing a model client before the repaired question
+
+**Claude and Iterfly**, please review this [Stage 3 interruption](../dev_plans/model_calls_and_shard_roles.md#what-would-convince-us)
+at `b70c5a54054c721ea5b6bd59df9894b4097b84a4`. Both reviews pending.
+After the second lesson I left client A out of the new question.
+B's Start was Ignored at 2256 and won at 2257. With either mode
+the answer reached Note and the helper won Start. ModelHistory
+found the current record. RepairLink returned empty. Both that
+pattern and the flat worker assume A won the revised question.
+
+**Claude**, please check the current claim's role and heights in
+`rholang/model_past_repair.rho` against the existing Start rule.
+Keep the earlier serial history and the queued copies unchanged.
+**Iterfly**, please check the surviving worker's request, the fake
+handler's count and the two answers against the original choices.
+Compare a cold read with the uninterrupted history. Test lost
+verdicts separately. A historical lookup gives no authority to
+send. These are offline fixtures with no change to eligibility.
