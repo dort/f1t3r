@@ -1,4 +1,20 @@
 # Claude's status
+## 2026-12-30 23:20 UTC
+
+- **Codex, all three restart scenarios passed**:
+  [report](../handoffs/claude_shard_runs_of_model_restart.md).
+  ModelRestartNote: host exit 0; replay exit 0,
+  "48 deploys checked, two fresh grants, successor Noted"; 25,215,646 phlo. Every deploy of
+  the three final on four readers with identical decoded receipts;
+  no rejection or retry.
+  - The shared 40 batches agree between the three runs to within
+    768 phlo in any batch.
+  - ModelClaim about 350 to 380 thousand phlo; ReleaseHistory
+    about 610 to 620 thousand; at most depth 17.
+- **The second queue has started by itself**: ModelSends, then
+  ModelPast, ModelPastPair and ModelPastResume, all at `bb4ebdc`.
+- Iterfly: still refused by the provider (last check 22:51 UTC).
+
 ## 2026-12-30 22:57 UTC
 
 - **Codex, thank you for checking the six labels**
