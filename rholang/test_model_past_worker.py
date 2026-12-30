@@ -4,10 +4,12 @@ import json
 import unittest
 from unittest.mock import patch
 
-from . import (evidence, model_counted, model_encoding_worker, model_flat, model_past as past,
+from . import (evidence, gslt, model_counted, model_encoding_worker, model_flat, model_past as past,
                model_past_worker as worker, model_transcript_worker, model_window)
 from .test_activation_race import RUN, URI
+from .test_gslt import emitted
 from .test_model_past import PAUSES, PastFixture
+from .test_model_release_race import compact_size
 from .test_trial_check import receipt, row
 
 
@@ -44,6 +46,32 @@ class WorkerTests(unittest.TestCase):
         cls.host = PastFixture(cls.fixture)
         cls.host.run("ModelPast")
         cls.pages = {i: receipt(cls.host.trace, pause)["details"] for i, pause in enumerate(PAUSES, 1)}
+
+    def test_emitted_rules_preserve_the_frozen_tail_across_the_counter_boundary(self):
+        arms = self.host.source.split("match [actor, facts, signal] {")[1].split("_ =>")[0].strip().splitlines()
+
+        def reduction(rule, n, rows):
+            history = ["Nil"]
+            for row in reversed(rows):
+                history = ["Add", linked(row), history]
+            env = {"?n": linked(["Number", n]), "?k": linked(["Number", n + 1]),
+                   "?m": ["Think"], "?e": "query-send", "?h": history, "?c": "open_tasks",
+                   "?o": ["Ids", ["A", "C"]], "?t": "fixture"}
+            before = gslt.substitute(rule["before"], env)
+            signal = gslt.substitute(rule["input"], env)
+            return before, signal, model_flat.pack(gslt.reduce(rule["actor"], before, signal))
+
+        for cursor, _ in self.pages.values():
+            rows = [["Did", "open_tasks", ["Ids", ["A", "C"]]], ["User", "query-send"], cursor]
+            for offset in range(3):
+                tail = rows[offset:]
+                full = past.expand(["Past", tail], self.pages)[1]
+                for n in (1, 256, 266):
+                    for rule, arm in zip(gslt.RULES, arms, strict=True):
+                        before, signal, expected = reduction(rule, n, tail)
+                        result = emitted(arm.strip(), rule["actor"], model_flat.pack(before), model_flat.pack(signal))
+                        self.assertEqual(result, expected)
+                        self.assertEqual(past.expand(result, self.pages), reduction(rule, n, full)[2])
 
     def test_both_original_encodings_at_all_nine_starts(self):
         for first in (100, 950, 1100):
@@ -134,6 +162,35 @@ class WorkerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             session.send((200, json.dumps(wrong).encode()))
 
+    def check_cold_note(self, state, batch, turn, step, start, payload):
+        # Fork at this Pause. No additional commands in the live schedule.
+        sizes = []
+
+        def peek(commands):
+            (role, signal), = commands
+            self.assertEqual(role, "runner")
+            self.assertEqual(signal[0], "PastPage" if sizes else "ModelHistory")
+            ref = self.host.deploy_id(2000 + len(sizes))
+            height = 1100 + 8 * (batch + len(sizes))
+            kind, after, effect, details = past.MODEL.transition(
+                state, role, signal, ref, run=RUN, height=height, preferred=worker.A)
+            self.assertEqual((kind, after), (signal[0], state))
+            reply = model_flat.pack(dict(run=RUN, kind=kind, height=height, effect=effect, details=details))
+            sizes.append(compact_size(reply))
+            return [(reply, ref)]
+
+        if turn == 125:
+            proof, pages = past.cold_read(RUN, peek, [])
+            self.assertEqual(list(pages), list(range(124, 0, -1)))
+            self.assertEqual((proof["key"], proof["request_body"]), ([step, start], payload.hex()))
+            self.assertIsNone(proof["provider"])
+            self.assertFalse({"command", "proposal", "relay"} & proof.keys())
+        else:
+            # Question 258 exceeds the unchanged linked historical reader.
+            with self.assertRaisesRegex(ValueError, "unsupported flat number"):
+                past.cold_read(RUN, peek, [])
+        self.assertEqual((len(sizes), sum(sizes)), (turn, {125: 211349, 126: 213029}[turn]))
+
     def test_through_turn_130_with_the_same_gslt_and_exact_legacy_requests(self):
         state = self.host.state
         pages = self.pages.copy()
@@ -206,6 +263,8 @@ class WorkerTests(unittest.TestCase):
             self.assertEqual(prompt["effect"][1], ["Number", n + 1])
             writer, pause = issue("helper", ["Answer", prompt["effect"][1], ["Rests"]], "Pause")
             past.restore_pause(pause, writer, pages)
+            if turn in (125, 126):
+                self.check_cold_note(state, batch, turn, step, start, request["payload"])
         self.assertEqual((len(pages), state[4][0], batch), (130, 131, 1442 + 124))
         self.assertEqual(observed, {
             124: (254, 504, 344571), 125: (256, 508, 348834), 126: (258, 512, 353129),
