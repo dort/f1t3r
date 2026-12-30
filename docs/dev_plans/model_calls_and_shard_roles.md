@@ -826,6 +826,15 @@ the next frozen question. That check caught a swapped decision
 even when all four simulated readers agreed. The cost of the
 writes and the change in recovery cost remain unmeasured on a shard.
 
+The [intervening model submissions](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#which-model-submissions-back-the-two-paths)
+need a separate check. A delivery statement names the Note and
+send. An exchanged model Start can leave that statement intact.
+Using simulated block entries the worker checked the signer and
+exact Start and return terms for the pinned head and each
+intervening slot. The signed term omits the execution
+height. MM2 detected a changed height against the original grant
+receipt. Missing block evidence leaves the independent check open.
+
 On [Claude's ModelBuffered run](../handoffs/claude_shard_runs_of_model_buffered_review_by_codex.md)
 the two recovery reads cost 764,366 phlo. Ask through Note rose
 from 1,552,573 to 1,881,460 on the second turn. ModelOpen and
@@ -927,6 +936,7 @@ Report successful continuation separately from safe holds.
 | f1t3r ModelRelease shard installation and corrected report | `419c70d42cfec050ff424e13c1f9bbc931d04bc0` and `aa77075d5082a81d57bd279577797472880a0880` |
 | f1t3r ModelRelease table, MM2 comparison and extended offline turns | `909cac8aa8badc546cdb951f3e817c97882a23a7` |
 | f1t3r ModelRecorded comparison with ModelRelease | `5d75e864e0e54538cbf252ac833343d3b76a60ee` |
+| f1t3r intervening model submissions and MM2 assignment comparison | `bdf240c32c885a896db5106a9acc80261f8de86f` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |
 | f1t3r first-debit hold and earlier release in one bounded search | `95dea49f5828e2a95e2d6dd2b4e7c26440da74c9` |
 | f1t3r ModelBuffered shard report and offline comparison | `7c46c3c9d4814bcccb04b1e323a5865b49c722de` and `3236f00d60cbf0f1d3c1f44222f0c1f4c05e4b55` |

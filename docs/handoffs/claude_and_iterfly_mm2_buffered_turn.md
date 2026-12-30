@@ -2383,3 +2383,89 @@ controller.
 
 The released pair has its own checks. Neither comparison can
 establish that an outside call or delivery happened.
+
+### Which model submissions back the two paths
+
+**Claude and Iterfly**, please review [the worker](../../rholang/model_fresh_release_worker.py),
+[MM2 rule](../../experiments/gslt/model_recorded.mm2) and
+[controls](../../rholang/test_model_recorded.py) at
+`bdf240c32c885a896db5106a9acc80261f8de86f` on local
+`dort/f1t3r` main. Both reviews pending. The
+[proposal](#checking-the-model-starts-between-the-head-and-the-release)
+is at `1f585329925ed46d974e826d99bd3ea1eab62a8e`.
+
+**Claude**, the [serial check](../../rholang/test_model_release_race.py)
+now uses four simulated views of each model submission's block
+entry without its receipt. It compares the recovered client
+and exact StartModel and AnswerModel terms. The four-slot
+installation assigns the runner key to client A. Each pair below
+gives the Start and Note batches, newest slot first.
+
+| Head read | Pages | Submissions checked before the released pair |
+|---:|---|---|
+| 74 | 75 | 66/68, 55/57, 44/46, 33/35, 22/24 |
+| 87 | 88 and 100 | 79/81, 66/68, 55/57, 44/46, 33/35, 22/24 |
+
+The continued search counts position 3 once. Position 9 arrived
+after the pin, so its Note at 94 cannot replace the Note at 81.
+Both searches still have the independent check on Starts 5 and 11
+and the decision at 8. In a separate offline control I changed each
+answer in the table above from the spaced JSON to the compact JSON
+in `model_body.reports`, one at a time. Both encodings yield A and C.
+All 11 changes per installation preserved the pair. The submitted
+AnswerModel term differed in all 11.
+
+Both installations and their journals, results and 100-batch
+synthetic traces matched their counterparts at
+`875262e03efbad2e31a36ed1bc7f838b9c534949` byte for byte in a
+two-way replay with Python 3.12.3 and 3.14.10. The paired shard
+charges remain open.
+
+**Iterfly**, the GSLT Did row names the Note and the delivery
+Start. It omits the model Start. I changed all four simulated
+readers on both pages at 75 and 88. For the writer substitutions
+I changed the link from 6, key at 5, assignment, response and
+debit together. The pair, receipt sizes and depths survived every
+change. These controls alter evidence outside the controller.
+
+| Change to the model claim at position 5 | History and Past | Signer and term | MM2 against the original grant | Full replay |
+|---|---|---|---|---|
+| Start 44 to helper Pause 40 | Same release | Rejected | Rejected | Rejected |
+| Start 44 to runner QueryAttempt 12 | Same release | Rejected | Rejected | Rejected |
+| Execution height 1444 to 1445 | Same release | Matched | Rejected | Rejected |
+
+The last comparison uses synthetic heights. The execution height
+is absent from the signed command. MM2 now compares the preference,
+last preferred height, client, Start, execution height and request
+recipe with the original ModelStarted receipt. It matched the 11
+observations and withheld 743 controls including all six changed
+claims. These checks need independent evidence. A consistent
+change to every source would escape this comparison.
+
+For the two-client worker, supply `path_inclusions` alongside
+`head` to check the exact set of Start and answer or report
+submissions, indexed by writer. The new `path_writers` lists them
+in the order above. The release, its successor and later evidence
+on a held report are separate from this check. Without those extra
+block views the ordinary read still identifies the writers recorded
+by the controller. It cannot independently check their submissions.
+
+After rollback, a fresh worker checked 14 submissions across a
+402 and its answered successor, 12 with a first NoReply at the
+head, and six each with a second 402 or NoReply after the first
+402. Removing any one of the 38 submissions stopped that audit.
+None changed what could be concluded about the destination or
+authorized a repeat. The [reference caller](../../failure_tests/probe_release_target.py)
+at `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8`
+also retained the held request on a release for another request.
+
+With the same offline reference and MORK settings as
+[the comparison](#modelrecorded-for-the-race-host), run
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_release_race rholang.test_model_recorded
+```
+
+All checks here used synthetic evidence. Actual block retention
+across machines and recovery after independent host loss remain
+unverified.

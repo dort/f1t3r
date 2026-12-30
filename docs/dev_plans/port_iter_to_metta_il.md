@@ -427,7 +427,9 @@ offline searches recovered the same two requests as ModelRelease.
 The worker still checks the frozen history. A confirmation alone
 neither establishes delivery nor wakes the agent. The 100 batches
 added eight writes at Recorded and eleven peeks on the three pages.
-The net phlo cost remains open.
+The [independent check](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#which-model-submissions-back-the-two-paths)
+caught a substituted model Start that preserved every delivery
+statement. The net phlo cost remains open.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
