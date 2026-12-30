@@ -83,10 +83,24 @@ def release_facts(config, data, proof, atoms, *, statement=None, lookup=None):
                   ("Confirm", "owner", *offered(claimed), reported, hold, confirmed)])
     if lookup is not None:
         head, = data["head"]["result"]["views"]["observer"]["receipts"]
-        _, _, position, previous, (ask, record, _, _) = head["details"][1]
-        _, _, (_, (_, _, sent, sender), held, decision) = record[3][3][-len(context[3]) - 2]
+        _, _, position, previous, (ask, record, _, (body, debit)) = head["details"][1]
+
+        def summary(reservation):
+            source, units, limit, pair, (n, left, right) = reservation
+            return ("Summary", source, str(units), str(limit), *pair, str(n),
+                    *left[0], left[1], str(left[2]), *right[0], right[1], str(right[2]))
+
+        if record[0] == "ModelReport":
+            fields, _, (_, _, current) = record[1]
+            facts.append(("Head402", str(position), ask, fields[2][1], *previous,
+                          *body[:2], str(debit[1]), str(debit[2]), *debit[3]))
+        else:
+            current = record[3]
+            facts.append(("Head", str(position), ask, record[1][2][1], *previous))
+            if debit[4]:
+                facts.append(summary(debit))
+        _, _, (_, (_, _, sent, sender), held, decision) = current[3][-len(context[3]) - 2]
         facts.extend([
-            ("Head", str(position), ask, record[1][2][1], *previous),
             ("InPast", *offered(sent), sender, held, decision),
             ("Before", str(lookup[2][0]), *lookup[2][1:], str(query[0]), *query[1:],
              str(count - len(path) - 1), following, claim, *steps[2:]),
@@ -98,13 +112,11 @@ def release_facts(config, data, proof, atoms, *, statement=None, lookup=None):
                               event, str(used), str(cap), *grant))
                 continue
             key, link, _, _, _, _, length, middle, _, _, _, (_, debit), status = item
-            _, _, (_, (_, _, row, writer), stop, confirmation) = record[3][3][-length - 2]
+            _, _, (_, (_, _, row, writer), stop, confirmation) = current[3][-length - 2]
             facts.extend([("Via", str(key[0]), *key[1:], *link, *offered(middle), *status[1:]),
                           ("Between", *offered(row), writer, stop, confirmation)])
             if debit[4]:
-                event, used, cap, grant, (n, left, right) = debit
-                facts.append(("Summary", event, str(used), str(cap), *grant, str(n),
-                              *left[0], left[1], str(left[2]), *right[0], right[1], str(right[2])))
+                facts.append(summary(debit))
         return facts
     if phase[0] == "Archived":
         earlier, later = data["latest"]["target"], data["latest"]["paired"]
@@ -396,8 +408,9 @@ class ReleaseTests(ReleaseScenario, unittest.TestCase):
                      'out!(["Released"])', 'out!(["Archived"])',
                      'out!([[writer, height]])',
                      'lookupNote!(index, target, *head)',
-                     'priorRefusal!(index, [position - 1, old, first], delivery, *checked)',
-                     'out!(["TooFar", height, path])',
+                     'priorRefusal!(index, [target.nth(0) - 1, nextStep, first], entry.nth(1), *checked)',
+                     'priorRefusal!(index, [position - 1, old, first], delivery.nth(4), *checked)',
+                     'out!(["TooFar", height, index.nth(0), path])',
                      'readDelivery!(facts, store, job, index, [position, step, start], height, *found)',
                      'resolvedNote!(facts, store, job, index, [position - 1, old, first], height, steps, *prior)',
                      'readDelivery!(facts, store, job, index, nextNote, height, *second)',
@@ -1153,15 +1166,17 @@ class ArchivedDelivery(ArchiveScenario, unittest.TestCase):
 
 
 class HeadScenario(ArchiveScenario):
-    def advance_head(self, state, offset=0, *, refused=False):
-        tag = "later" if not offset else f"later-{offset}"
-        at = 1840 + 24 * offset
+    def finish_head(self, state, tag, at):
         offer = model_flat.pack(state[2][1])
         started, _ = self.apply(state, "helper", ["Start", offer], tag + "-send", at)
         held, _ = self.apply(started, "owner", ["Unknown", offer, tag + "-send"], tag + "-hold", at + 1)
         statement = ["Accepted", self.run_id, offer, tag + "-send"]
         done, _ = self.apply(held, "owner", ["Confirm", tag + "-hold", [statement]], tag + "-owner", at + 2)
-        paused = self.pause(done, tag, at + 3)
+        return started, self.pause(done, tag, at + 3)
+
+    def advance_head(self, state, offset=0, *, refused=False):
+        at = 1840 + 24 * offset
+        started, paused = self.finish_head(state, "later" if not offset else f"later-{offset}", at)
         event = ["Event", model_flat.pack(paused[0][2][1]), "adoption", "query-send"]
         new = "another" if not offset else f"another-{offset}"
         heard, _ = self.apply(paused, "agent", event, new + "-input", at + 5)
@@ -1380,6 +1395,56 @@ class AcrossNotes(HeadScenario, unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "second debit needs the first refusal"):
             model_delivery_status.recover(**self.read_status(state, 1972, SUCCESSOR))
 
+    def test_find_the_release_while_refused_and_before_the_next_send(self):
+        for extra, positions in ((1, [6]), (2, [7, 6])):
+            state, data, command, explicit, _ = self.discover(extra=extra, refusal=True, isolated=True)
+            self.assertEqual(state[2][0], "Reported" if extra == 1 else "Offered")
+            self.assertEqual(command, ["ReleaseHistory", "Before", [6 + extra, *state[4][1]]])
+            tag, path, pair = self.issue(state, "runner", command, "linked", 1890)[3][1]
+            direct = self.issue(state, "runner", ["ReleaseHistory", TARGET, SUCCESSOR], "direct", 1890)
+            self.assertEqual((tag, [row[0][0] for row in path], pair), ("Via", positions, direct[3][1]))
+            audit = fresh(data, worker.__name__)
+            self.assertEqual(audit, worker.recover(**explicit))
+            self.assertEqual((audit["spent"], audit["proposal"], audit["successor"]["following"]), (2, [], None))
+            self.assertEqual(self.handler.served, 6 + extra)
+            self.refused(state, "agent", WAKE, 1891)
+            changed = deepcopy(state)
+            changed[5][7][3][0] = ["NoReply"]
+            self.assertEqual(self.issue(changed, "runner", command, "wrong", 1892)[3], ["wrong", []])
+            if extra == 1:
+                _, result = self.submit(changed, "runner", ["ModelHistory", []], "unknown", 1893)
+                with self.assertRaisesRegex(ValueError, "first-debit refusal"):
+                    worker.head_lookup(self.run_id, data["uri"], dict(read="unknown", result=result))
+
+    def test_second_debit_head_requires_the_private_report_and_both_endpoints(self):
+        state, data, command, _, _ = self.discover(extra=2, refusal=True)
+        partial = deepcopy(state)
+        del partial[5][7]
+        self.assertIsNone(self.issue(partial, "runner", command, "waiting", 1890))
+        self.assertTrue(self.issue(partial, "runner", ["ModelHistory", []], "head", 1891)[3][1])
+        for side in (1, 2):
+            split = deepcopy(partial)
+            split[5][8][3][1][4][side] = [state[5][7][0], "different", 1860]
+            self.assertEqual(self.issue(split, "runner", command, "split", 1892)[3], ["split", []])
+        for path, value in (((7, 0, 0), "new-step"), ((7, 0, 1), "new-start"), ((7, 2, 2), "wrong"),
+                            ((7, 2, 3), 1859), ((8, 3, 1, 4), []), ((8, 3, 0, 3), "last")):
+            changed = deepcopy(state)
+            part = changed[5]
+            for key in path[:-1]:
+                part = part[key]
+            part[path[-1]] = value
+            self.assertEqual(self.issue(changed, "runner", command, "bad", 1893)[3], ["bad", []])
+        for path, value in (((0, 4), "different"), ((0, 5), 1859), ((0, 6), ["NoReply"]),
+                            ((0, 0, 2), "other"), ((0, 1, 0), "other"), ((0, 3, 1), 0)):
+            changed = deepcopy(data)
+            for view in changed["latest"]["result"]["views"].values():
+                part = view["receipts"][0]["details"][1][1]
+                for key in path[:-1]:
+                    part = part[key]
+                part[path[-1]] = value
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                worker.recover(**changed)
+
     def test_an_intervening_402_and_its_answer_cannot_stand_for_a_release(self):
         newest, data, command, explicit, _ = self.discover(extra=3, refusal=True, isolated=True)
         self.assertEqual(command, ["ReleaseHistory", "Before", [9, *newest[4][1]]])
@@ -1458,35 +1523,79 @@ class AcrossNotes(HeadScenario, unittest.TestCase):
                                           (7, True, [12, 11, 10, 9, 8, 7])):
             state, data, command, explicit, _ = self.discover(extra=extra, refusal=refusal)
             page, = data["pages"]
-            tag, at, path = page["result"]["views"]["observer"]["receipts"][0]["details"][1]
+            tag, at, count, path = page["result"]["views"]["observer"]["receipts"][0]["details"][1]
             self.assertEqual((tag, [row[0][0] for row in path]), ("TooFar", positions))
-            self.assertEqual(command, ["ReleaseHistory", "Continue", [6 + extra, *state[4][1]], path[-1][0]])
+            self.assertEqual(count, 6 + extra)
+            self.assertEqual(command, ["ReleaseHistory", "Continue", count, path[-1][0]])
             self.assertEqual(worker.recover(**data), worker.recover(**explicit))
             self.refused(state, "helper", command, at + 1)
             # The first read cannot wait on a slot beyond the boundary.
             partial = deepcopy(state)
             del partial[5][positions[-1] - 1]
-            first = ["ReleaseHistory", "Before", command[2]]
+            first = ["ReleaseHistory", "Before", [count, *state[4][1]]]
             self.assertEqual(self.issue(partial, "runner", first, "page", at)[3][1][0], "TooFar")
             self.assertIsNone(self.issue(partial, "runner", command, "continue", at + 1))
-            for cursor in ([], command[2], [2, *command[3][1:]], [*command[3][:2], "other"]):
+            for cursor in ([], first[2], [2, *command[3][1:]], [*command[3][:2], "other"]):
                 self.assertEqual(self.issue(state, "runner", [*command[:3], cursor], "bad", at + 1)[3], ["bad", []])
         started, _, moved = self.advance_head(state, extra)
         self.assertTrue(self.issue(started, "runner", command, "same", 2040)[3][1])
-        self.assertEqual(self.issue(moved, "runner", command, "moved", 2040)[3], ["moved", []])
+        self.assertEqual(self.issue(moved, "runner", first, "moved", 2040)[3], ["moved", []])
+        _, result = self.submit(moved, "runner", command, "continued", 2040)
+        latest = dict(data["latest"], read="continued", result=result)
+        self.assertEqual(worker.recover(**dict(data, latest=latest)), worker.recover(**explicit))
         self.refused(moved, "agent", WAKE, 2041)
 
-    def test_restart_needs_each_page_in_order_under_the_original_pin(self):
+    def test_resume_between_new_notes_and_after_rollback(self):
+        state, data, _, explicit, _ = self.discover(extra=12, refusal=True, lost=True)
+        first, _ = data["pages"]
+        initial = dict(run=self.run_id, uri=data["uri"], head=data["head"], pages=[first])
+        command = fresh(initial, worker.__name__)
+        self.assertEqual(command, ["ReleaseHistory", "Continue", 18, [13, *state[5][13][0]]])
+        _, _, newer = self.advance_head(state, 12)
+        _, result = self.submit(newer, "runner", command, "another-page", 2149)
+        tag, _, count, path = result["views"]["observer"]["receipts"][0]["details"][1]
+        self.assertEqual((tag, count, path[-1][0][0]), ("TooFar", 19, 7))
+        initial["pages"].append(dict(read="another-page", result=result))
+        command = fresh(initial, worker.__name__)
+        self.assertEqual(command, ["ReleaseHistory", "Continue", 19, [7, *state[5][7][0]]])
+        self.assertEqual(self.issue(state, "runner", command, "behind", 2150)[3], ["behind", []])
+        _, _, later = self.advance_head(newer, 13)
+        _, paused = self.finish_head(later, "final", 2180)
+        rolled, result = self.apply(paused, "owner", ["Rollback", "adoption"], "back", 2185)
+        self.assertEqual((result["kind"], rolled[4:6], rolled[4][0]), ("Restored", paused[4:6], 20))
+        for current in (later, rolled):
+            _, result = self.submit(current, "runner", command, "after", 2186)
+            latest = dict(data["latest"], read="after", result=result)
+            moving = dict(data, pages=initial["pages"], latest=latest)
+            proof = fresh(moving, worker.__name__)
+            self.assertEqual(proof, worker.recover(**explicit))
+            self.assertEqual((proof["proposal"], proof["successor"]["destination"]), ([], "Unknown"))
+            for view in result["views"].values():
+                pair = view["receipts"][0]["details"][1][2]
+                self.assertEqual(pair[2], 20)
+                pair[2] = 18
+            with self.assertRaisesRegex(ValueError, "count decreased"):
+                worker.recover(**moving)
+        for floor in (7, 21, True, "19", [19, *newer[4][1]]):
+            bad = [*command[:2], floor, command[3]]
+            self.assertEqual(self.issue(rolled, "runner", bad, "bad", 2187)[3], ["bad", []])
+        partial = deepcopy(rolled)
+        del partial[5][7]
+        self.assertIsNone(self.issue(partial, "runner", command, "waiting", 2188))
+        self.assertTrue(self.issue(partial, "runner", ["ModelHistory", []], "head", 2189)[3][1])
+        self.refused(partial, "agent", WAKE, 2190)
+
+    def test_restart_needs_each_page_in_order_from_the_original_pin(self):
         state, data, command, explicit, _ = self.discover(extra=12, refusal=True, isolated=True, lost=True)
         first, second = data["pages"]
         proof = fresh(data, worker.__name__)
         self.assertEqual(proof, worker.recover(**explicit))
         self.assertEqual((proof["proposal"], proof["successor"]["destination"]), ([], "Unknown"))
-        self.assertEqual(command, ["ReleaseHistory", "Continue", [18, *state[4][1]], [7, *state[5][7][0]]])
+        self.assertEqual(command, ["ReleaseHistory", "Continue", 18, [7, *state[5][7][0]]])
         for pages in ([], [first], [second], [second, first], [first, first], [first, second, second]):
             with self.assertRaises(ValueError):
                 worker.recover(**dict(data, pages=pages))
-        # A real runner receipt under the same pin is insufficient if
+        # A real runner receipt under the same count is insufficient if
         # its cursor skipped the boundary established by the first page.
         wrong = [*command[:3], [9, *state[5][9][0]]]
         _, result = self.submit(state, "runner", wrong, "shorter", 2160)
@@ -1495,8 +1604,9 @@ class AcrossNotes(HeadScenario, unittest.TestCase):
         with self.assertRaises(ValueError):
             worker.recover(**dict(data, pages=[first], latest=latest))
         for index, path, value in (
-                (0, (1, 1), 1800), (0, (1, 2, -1, 1, 0), "wrong"), (1, (1, 2, -1, 4), "wrong"),
-                (1, (1, 2, 0, 0, 1), "wrong"), (1, (0,), "wrong")):
+                (0, (1, 1), 1800), (0, (1, 2), 19), (1, (1, 2), 17), (1, (1, 2), True),
+                (0, (1, 3, -1, 1, 0), "wrong"), (1, (1, 3, -1, 4), "wrong"),
+                (1, (1, 3, 0, 0, 1), "wrong"), (1, (0,), "wrong")):
             changed = deepcopy(data)
             for view in changed["pages"][index]["result"]["views"].values():
                 part = view["receipts"][0]["details"]
@@ -1588,3 +1698,8 @@ class AcrossNotes(HeadScenario, unittest.TestCase):
     @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN for the refusal comparison")
     def test_mm2_matches_the_actual_refusal_to_both_summary_endpoints(self):
         self.compare_linked_histories(3, "Across402", refusal=True)
+
+    @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN for the two earlier heads")
+    def test_mm2_follows_the_refusal_before_another_input(self):
+        for extra in (1, 2):
+            self.compare_linked_histories(extra, "Across402", refusal=True)

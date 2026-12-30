@@ -39,8 +39,8 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
 
         # Match the literal Before tag before the general two-target arm.
         readers = (reader("target", "resolvedNote", "target")
-                   + reader('"Before", anchor', "releaseBefore", "anchor, anchor, false")
-                   + reader('"Continue", anchor, cursor', "releaseBefore", "anchor, cursor, true")
+                   + reader('"Before", anchor', "releaseBefore", "anchor, 0, false")
+                   + reader('"Continue", minimum, cursor', "releaseBefore", "cursor, minimum, true")
                    + reader("target, nextNote", "releasedDelivery", "target, nextNote"))
         history = f'            ["{run}", ["ModelHistory", target]] =>'
         for old, new in (
@@ -72,7 +72,7 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
             if actor != "runner":
                 return "Ignored", state, ["Quiet"], []
             if continuing:
-                view = before_head(original, run, signal[2], height, steps, cursor=signal[3])
+                view = before_head(original, run, signal[3], height, steps, minimum=signal[2])
             elif len(signal) == 2:
                 view = snapshot(original, run, signal[1], height, steps)
             elif signal[1] == "Before":
@@ -153,41 +153,51 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
         return super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
 
 
-def before_head(state, run, anchor, height, steps, *, cursor=None):
-    """Read one bounded page, repeating the previous page's last slot on continuation."""
+def before_head(state, run, target, height, steps, *, minimum=None):
+    """Pin the first head, then reread the last slot under a nondecreasing count."""
     index, slots = state[4:6]
     count, key = index[:2]
-    if len(key) != 2 or anchor != [count, *key] or type(anchor[0]) is not int:
-        return []
-    target = anchor if cursor is None else cursor
     match target:
-        case [int(position), str(), str()] if type(position) is int and position > 2:
-            if cursor is not None and position >= count:
+        case [int(position), str(), str()] if type(position) is int and position > 2 and len(key) == 2:
+            if minimum is None:
+                if target != [count, *key]:
+                    return []
+            elif type(minimum) is not int or not position < minimum <= count:
                 return []
         case _:
             return []
+    path = []
     try:
         head = model_allowance.lookup(index, slots, target)
+        match head:
+            case [[step, start], [writer, ["ModelNote", [_, _, [_, winner, until], _], _,
+                  ["Context", _, ["Question", event, ask], _], _, _, at], _,
+                  [["HTTP", "200", _, sender, _, _], debit]]] if sender == winner:
+                answered = True
+            case [[step, start], [writer, ["ModelReport", [[_, _, [_, winner, until], _], _,
+                  ["AwaitAnswer", _, ["Context", _, ["Question", event, ask], _]]], _, at],
+                  [], [body, debit]]] if body == model_outage.REFUSED:
+                answered = False
+            case _:
+                return []
+        if [writer, winner] != target[1:] or ask != writer or not until <= at <= height:
+            return []
+        position -= 1
+        if debit != [event, 1, 2, target[1:], []]:
+            if minimum is not None or not answered:
+                return []
+            refusal = prior_refusal(index, slots, position, [step, start], head[1])
+            if not refusal:
+                return []
+            path.append(refusal)
+            step, start = refusal[1]
+            until = refusal[2][2][2]
+            position -= 1
     except KeyError:
         return None
-    match head:
-        case [[step, start], [writer, ["ModelNote", [_, _, [_, winner, until], _], _,
-              ["Context", _, ["Question", event, ask], _], _, _, at], _, [_, debit]]]:
-            pass
-        case [[step, start], [writer, ["ModelReport", [[_, _, [_, winner, until], _], _,
-              ["AwaitAnswer", _, ["Context", _, ["Question", event, ask], _]]], _, at],
-              [], [body, debit]]] if cursor is not None and body == model_outage.REFUSED:
-            pass
-        case _:
-            return []
-    if ([writer, winner] != target[1:] or ask != writer or not until <= at <= height
-            or debit != [event, 1, 2, target[1:], []]):
-        return []
-    path = []
-    position -= 1
     while position > 1:
         if len(path) >= PAGE_SIZE:
-            return ["TooFar", height, path]
+            return ["TooFar", height, count, path]
         target = [position, step, start]
         delivery = model_delivery_status.snapshot(state[:6], run, target, height)
         match delivery:
@@ -211,7 +221,7 @@ def before_head(state, run, anchor, height, steps, *, cursor=None):
                      offer, prediction, noted, claim, result, status])
         if debit != [event, 1, 2, [step, start], []]:
             try:
-                refusal = prior_refusal(index, slots, position - 1, link, delivery)
+                refusal = prior_refusal(index, slots, position - 1, link, delivery[4])
             except KeyError:
                 return None
             if not refusal:
@@ -225,9 +235,9 @@ def before_head(state, run, anchor, height, steps, *, cursor=None):
     return []
 
 
-def prior_refusal(index, slots, position, link, delivery):
+def prior_refusal(index, slots, position, link, answer):
     """A summary is a claim about one adjacent immutable 402, never an owner release."""
-    ask, (_, fields, base, (_, store, (_, event, _), past), offer, _, _), _, (_, debit) = delivery[4]
+    ask, (_, fields, base, (_, store, (_, event, _), past), offer, _, _), _, (_, debit) = answer
     match debit:
         case [_, 2, 2, _, [1, [key, _, _] as first, last]] if position > 2 and key == link and first == last:
             pass

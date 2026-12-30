@@ -194,15 +194,19 @@ def head_lookup(run, uri, head, pages=()):
         case _:
             raise ValueError("need the head observation")
     proof = model_flat.recover(receipt=receipt, run=run, read=read, target=[])
-    require(proof["position"] >= 3 and proof["status"] == "Answered" and proof["spent"] == 1,
-            "need a later first-debit Note")
-    height, _, _, _, entry = receipt["details"][1]
-    anchor = [proof["position"], *proof["key"]]
-    # The receipt retains flat Past. The generic worker expands it for
-    # the original request encoding, which is unnecessary for a suffix.
-    command = ["ReleaseHistory", "Before", anchor]
-    writers = [read, proof["event"], *proof["key"], proof["note"], *proof["delivery"][1:2]]
-    newer = dict(proof, height=height, rows=entry[1][3][3], writers=writers, repairs=sorted(repair_writers(proof)))
+    require(proof["position"] >= 3, "need an earlier pair")
+    height, _, count, _, entry = receipt["details"][1]
+    # Keep the flat suffix alongside the proof of the frozen wire request.
+    # A second-debit answer must be followed by its actual refusal in the
+    # first page. A NoReply can never substitute for a credit refusal.
+    if proof["status"] == "Answered":
+        rows = entry[1][3][3]
+    else:
+        require(proof["status"] == "Refused" and proof["spent"] == 1, "need a first-debit refusal")
+        rows = entry[1][1][2][2][3]
+    command = ["ReleaseHistory", "Before", [count, *proof["key"]]]
+    writers = [read, proof["event"], *proof["key"], proof["writer"], *entry[2][1:2]]
+    newer = dict(proof, height=height, rows=rows, writers=writers, repairs=sorted(repair_writers(proof)))
     require(isinstance(pages, (list, tuple)), "invalid history pages")
     for page in pages:
         match page:
@@ -211,17 +215,28 @@ def head_lookup(run, uri, head, pages=()):
             case _:
                 raise ValueError("need a complete page observation")
         match receipt:
-            case {"details": [ref, ["TooFar", height, list() as path]]}:
+            case {"details": [ref, ["TooFar", height, observed, list() as path]]}:
                 require(receipt == dict(run=run, kind="ReleaseHistory", effect=["Quiet"], details=receipt["details"])
                         and ref == read and type(height) is int and height >= newer["height"]
                         and len(path) >= PAGE_SIZE, "wrong page receipt")
+                count = page_count(command, observed)
             case _:
                 raise ValueError("missing continuation")
-        newer = follow_path(run, read, height, anchor[0], newer, path)
+        newer = follow_path(run, read, height, count, newer, path)
         require(newer["position"] > 2, "no preceding pair")
         newer["writers"].append(read)
-        command = ["ReleaseHistory", "Continue", anchor, [newer["position"], *newer["key"]]]
+        command = ["ReleaseHistory", "Continue", count, [newer["position"], *newer["key"]]]
     return command, newer
+
+
+def page_count(command, observed):
+    """Only the first read must still see the original head."""
+    require(type(observed) is int and 0 < observed < 2**63, "invalid history count")
+    if command[1] == "Before":
+        require(observed == command[2][0], "changed initial head")
+    else:
+        require(observed >= command[2], "history count decreased")
+    return observed
 
 
 def repair_writers(proof):
@@ -232,18 +247,19 @@ def repair_writers(proof):
 
 def linked_pair(run, uri, head, latest, pages=()):
     """Authenticate the full path before deriving either of the archived targets."""
-    (kind, mode, anchor, *cursor), newer = head_lookup(run, uri, head, pages)
+    command, newer = head_lookup(run, uri, head, pages)
     read = latest["read"]
-    receipt = model_delivery_status.observation(latest["result"], run, uri, read, mode, kind, anchor, *cursor)
+    receipt = model_delivery_status.observation(latest["result"], run, uri, read, command[1], command[0], *command[2:])
     path = []
     match receipt:
         case {"details": [ref, ["Via", [_, *_] as path, pair]]}:
             receipt = dict(receipt, details=[ref, pair])
     match receipt:
         case {"details": [_, [height, [position, str(), str()] as target, count, _, _, _, _, _]]}:
-            require(type(height) is int and height >= newer["height"] and type(count) is type(position) is int
-                    and count == anchor[0] and len(path) < PAGE_SIZE
-                    and newer["position"] == position + 2 + len(path), "changed history head")
+            require(type(height) is int and height >= newer["height"] and type(position) is int
+                    and len(path) < PAGE_SIZE
+                    and newer["position"] == position + 2 + len(path), "wrong history distance or height")
+            page_count(command, count)
         case _:
             raise ValueError("missing linked pair")
     return receipt, target, follow_path(run, read, height, count, newer, path)
@@ -253,17 +269,20 @@ def follow_path(run, read, height, count, newer, path):
     """Each delivery consumes one row plus its adjacent 402 if it used the last unit."""
     writers, repairs = list(newer["writers"]), set(newer["repairs"])
     offset = 0
-    while offset < len(path):
-        require(offset < PAGE_SIZE, "overlong history page")
-        newer, confirmation = preceding_note(run, read, height, count, newer, path[offset])
-        offset += 1
-        repairs.update(repair_writers(newer))
-        writers.extend([newer["event"], *newer["key"], newer["note"], *confirmation[1:]])
+    # The initial head can itself be the answer after a refusal.
+    while True:
         if newer["spent"] == 2:
             require(offset < len(path), "missing adjacent refusal")
             newer = preceding_refusal(run, read, height, count, newer, path[offset])
             writers.extend([*newer["key"], newer["writer"]])
             offset += 1
+        if offset == len(path):
+            break
+        require(offset < PAGE_SIZE, "overlong history page")
+        newer, confirmation = preceding_note(run, read, height, count, newer, path[offset])
+        offset += 1
+        repairs.update(repair_writers(newer))
+        writers.extend([newer["event"], *newer["key"], newer["note"], *confirmation[1:]])
     require(repairs.isdisjoint([read, *writers]), "reused repair writer")
     require(len(set(writers)) == len(writers) and read not in writers, "reused history writer")
     return dict(newer, height=height, writers=writers, repairs=sorted(repairs))

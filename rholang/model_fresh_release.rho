@@ -209,29 +209,48 @@
     }
   } |
 
-  // Pin the original head on every page. Continue repeats the boundary
-  // slot to obtain both its earlier key and the upper bound on send time.
-  // The worker binds that slot to the previous page's last checked row.
-  contract releaseBefore(@facts, @store, @job, @index, @anchor, @target, @again, @height, @steps, out) = {
-    match [index, target] {
-      [[count, [ask, grant], _, _], [Int, String, String]] => {
+  // The first peek binds the observed head. A continuation repeats
+  // the last immutable slot, even when new outcomes have accumulated.
+  // Never take the earlier key or the cutoff height from the caller.
+  contract releaseBefore(@facts, @store, @job, @index, @target, @minimum, @again, @height, @steps, out) = {
+    match [index, target, minimum] {
+      [[count, [ask, grant], _, _], [Int, String, String], Int] => {
         new head in {
-          if (anchor == [count, ask, grant] and target.nth(0) > 2 and
-              ((again and target.nth(0) < count) or (again == false and target == anchor))) {
+          if (target.nth(0) > 2 and
+              ((again and target.nth(0) < minimum and not (minimum > count)) or
+               (again == false and target == [count, ask, grant]))) {
             lookupNote!(index, target, *head)
           } else { head!([]) } |
           for (@entry <- head) {
             match entry {
               [[nextStep, first], [step, ["ModelNote", [_, _, [_, start, called], _], _,
-                ["Context", _, ["Question", event, writer], _], _, _, at], _, [_, debit]]] => {
-                if (writer == step and target.nth(2) == start and not (height < at) and not (at < called) and
-                    debit == [event, 1, 2, [step, start], []]) {
-                  priorDelivery!(facts, store, job, index, target.nth(0) - 1, nextStep, first, called, height, steps, [], *out)
+                ["Context", _, ["Question", event, writer], _], _, _, at], _,
+                [["HTTP", "200", _, winner, _, _], debit]]] => {
+                if (writer == step and target.nth(2) == start and start == winner and
+                    not (height < at) and not (at < called)) {
+                  if (debit == [event, 1, 2, [step, start], []]) {
+                    priorDelivery!(facts, store, job, index, target.nth(0) - 1, nextStep, first, called, height, steps, [], *out)
+                  } else {
+                    // A page never ends between a Note and its refusal.
+                    // Only the initial head can need an adjacent report.
+                    new checked in {
+                      if (again) { checked!([]) }
+                      else { priorRefusal!(index, [target.nth(0) - 1, nextStep, first], entry.nth(1), *checked) } |
+                      for (@refusal <- checked) {
+                        match refusal {
+                          [_, [earlier, prior], [_, _, [_, _, began], _], _, _, _, _, _] =>
+                            priorDelivery!(facts, store, job, index, target.nth(0) - 2, earlier, prior, began,
+                                           height, steps, [refusal], *out)
+                          _ => out!([])
+                        }
+                      }
+                    }
+                  }
                 } else { out!([]) }
               }
               [[nextStep, first], [step, ["ModelReport", [[_, _, [_, start, called], _], _,
                 ["AwaitAnswer", _, ["Context", _, ["Question", event, writer], _]]], _, at], [], [REFUSAL, debit]]] => {
-                if (again and writer == step and target.nth(2) == start and not (height < at) and not (at < called) and
+                if (writer == step and target.nth(2) == start and not (height < at) and not (at < called) and
                     debit == [event, 1, 2, [step, start], []]) {
                   priorDelivery!(facts, store, job, index, target.nth(0) - 1, nextStep, first, called, height, steps, [], *out)
                 } else { out!([]) }
@@ -247,10 +266,10 @@
 
   // The summary on a second debit must describe the actual adjacent
   // refusal. Compare both contexts before sharing the answer's Past.
-  contract priorRefusal(@index, @target, @delivery, out) = {
+  contract priorRefusal(@index, @target, @answer, out) = {
     new found in {
       // An inconsistent summary can be rejected even if the slot is missing.
-      match [target, delivery.nth(4).nth(3).nth(1)] {
+      match [target, answer.nth(3).nth(1)] {
         [[slot, step, start], [_, 2, 2, _, [1, [key, writer, when], last]]] => {
           if (slot > 2 and key == [step, start] and last == [key, writer, when]) {
             lookupNote!(index, target, *found)
@@ -259,7 +278,7 @@
         _ => found!([])
       } |
       for (@entry <- found) {
-        match [entry, delivery.nth(4)] {
+        match [entry, answer] {
           [[[earlier, prior], [old, ["ModelReport", [[priority, window, [client, first, called], recipe],
             origin, ["AwaitAnswer", ["Number", n], context]], report, at], [], [REFUSAL, spent]]],
            [step, ["ModelNote", [_, through, [_, start, nextCall], _], base,
@@ -289,7 +308,7 @@
       } else { found!(["TooFar"]) } |
       for (@delivery <- found) {
         match delivery {
-          ["TooFar"] => out!(["TooFar", height, path])
+          ["TooFar"] => out!(["TooFar", height, index.nth(0), path])
           [_, target, _, [old, first],
            [writer, ["ModelNote", [priority, through, [client, grant, called], recipe], base,
              ["Context", original, ["Question", input, ask], past], offer, prediction, noted],
@@ -317,7 +336,7 @@
                                      path ++ [row], *out)
                     } else {
                       new checked in {
-                        priorRefusal!(index, [position - 1, old, first], delivery, *checked) |
+                        priorRefusal!(index, [position - 1, old, first], delivery.nth(4), *checked) |
                         for (@refusal <- checked) {
                           match refusal {
                             [_, [earlier, prior], [_, _, [_, _, began], _], _, _, _, _, _] =>

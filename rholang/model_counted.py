@@ -65,10 +65,10 @@ def convert(term, *, expand=False):
 
 def command_term(run, uri, signal):
     if len(signal) == 4 and signal[:2] == ["ReleaseHistory", "Continue"]:
-        for target in signal[2:]:
-            require(target != [], "pin the head and continuation")
-            model_allowance_worker.history_term(run, uri, target, kind="ReleaseHistory")
-        require(2 < signal[3][0] < signal[2][0], "invalid continuation position")
+        minimum, cursor = signal[2:]
+        require(cursor != [], "pin the continuation")
+        model_allowance_worker.history_term(run, uri, cursor, kind="ReleaseHistory")
+        require(type(minimum) is int and 2 < cursor[0] < minimum < 2**63, "invalid continuation position")
         return bound.invoke(uri, [run_id(run), signal])
     if len(signal) == 3 and signal[0] == "ReleaseHistory":
         targets = signal[2:] if signal[1] == "Before" else signal[1:]
