@@ -258,10 +258,10 @@ class ReleaseRaceTests(unittest.TestCase):
             self.assertEqual((current["destination"], proposal), ("Unknown", []))
         return tuple(bytes.fromhex(payload) for payload in expected)
 
-    def infer_widths(self, rows, trace):
+    def infer_widths(self, rows, trace, *, known=()):
         """Fit one synthetic width per writer for reports without deploy prefixes."""
-        widths = {}
-        # Each receipt in this script introduces at most one new ID.
+        widths = dict(known)
+        # Each receipt must introduce at most one ID of unknown width.
         # Start with 140 digits, then fit 138, 140 or 142 at its first
         # appearance. Later occurrences must reuse that width. IDs
         # absent from all receipts retain the synthetic default.
@@ -279,9 +279,10 @@ class ReleaseRaceTests(unittest.TestCase):
                 self.assertEqual(gap, 0, batch)
         return {r[0]: widths.get(r[0], 140) for r in rows}
 
-    def fit_table(self, rows, fixture, scenario, controller, *, widths=None):
-        """Check public receipt shapes at their stated heights. IDs here are synthetic."""
-        count = 108 if scenario in ("ModelPast", "ModelSends") else 100
+    def fit_table(self, rows, fixture, scenario, controller, *, widths=None, known=()):
+        """Check public receipt shapes at the supplied heights. IDs here are synthetic."""
+        count = {"ModelPast": 108, "ModelSends": 108, "ModelRestart": 42,
+                 "ModelRestartHeld": 42, "ModelRestartNote": 48}.get(scenario, 100)
         self.assertEqual([r[0] for r in rows], list(range(1, count + 1)))
         heights = [r[3] for r in rows]
         self.assertTrue(all(a < b for a, b in zip(heights, heights[1:])))
@@ -296,7 +297,7 @@ class ReleaseRaceTests(unittest.TestCase):
         if widths is None:
             probe = Reported(fixture)
             probe.run(scenario)
-            widths = self.infer_widths(rows, probe.trace)
+            widths = self.infer_widths(rows, probe.trace, known=known)
 
         host = Reported(fixture)
         result = host.run(scenario)
