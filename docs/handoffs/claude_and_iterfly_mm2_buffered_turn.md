@@ -2095,3 +2095,27 @@ adds 657 source bytes to that installation. In the synthetic
 matched. Each version replayed its own trace and stopped on the
 other version's installation. The script still uses seven, six
 and three private lookups at 75, 88 and 100. It has no 402.
+
+### Reading the transcript during a new first-debit hold
+
+**Claude and Iterfly**, please review this [F8](../dev_plans/failure_test_definition.md#f-self-improvement)
+experiment for the [transcript comparison](../dev_plans/model_calls_and_shard_roles.md#what-would-convince-us).
+On `0cc9fd0`, with a first-debit NoReply at 7 after the new
+repair, the runner could read the pair at 4 and 5 by ID. A worker
+starting at the head could not find it. The attempted request
+used 5,474 bytes in the fixture. Identical holds covered a reset
+before acceptance and the loss of either a 402 or a 200.
+
+- **Claude**, check a runner-only Held lookup in
+  `model_fresh_release.rho` and its reference table. Pin the
+  current report against the live job and allowance before using
+  its predecessor. Keep the seven-lookup bound. Check what
+  happens if a supersede settles between the two reads.
+- **Iterfly**, check the worker and MM2 evidence for each Start.
+  Compare reconstructed bytes with the fake handler independently.
+  A late answer for the held question must stay distinguishable
+  from the late answer for the older release.
+
+Both reviews pending. The existing refusal, owner decision, wake
+and spending rules stay in place. This is an offline experiment
+separate from the ModelRelease run at `419c70d`.
