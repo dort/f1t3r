@@ -1,3 +1,56 @@
+  // The joint peek supplies both late slots. Discover the first
+  // key from the head only on a second NoReply after a release.
+  contract readRelease(@facts, @store, @job, @index, @target, @height, @steps, out) = {
+    match target {
+      "NoReply" => {
+        match [index, job] {
+          [[count, key, _, budget], ["Reported", input, step, start, _, _, ["NoReply"], _, _]] => {
+            if (count > 1 and key == [step, start] and budget == [input, 2, 2, key, []]) {
+              new current in {
+                lookupNote!(index, [], *current) |
+                for (@entry <- current) {
+                  match entry {
+                    [[old, first], _] =>
+                      checkedRelease!(facts, store, job, index, [count - 1, old, first], height, steps, *out)
+                    _ => out!([])
+                  }
+                }
+              }
+            } else { out!([]) }
+          }
+          _ => out!([])
+        }
+      }
+      _ => checkedRelease!(facts, store, job, index, target, height, steps, *out)
+    }
+  } |
+
+  // The same pinned reader checks both immutable reports, including
+  // a second peek at the head if the key had to be discovered.
+  contract checkedRelease(@facts, @store, @job, @index, @target, @height, @steps, out) = {
+    new checked in {
+      resolvedNote!(facts, store, job, index, target, height, steps, *checked) |
+      for (@release <- checked) {
+        match release {
+          [_, _, _, _, _, [_, closed, _], _,
+           ["Reported", _, [_, through, [_, start, called], _], _, _, lost, _]] => {
+            match facts {
+              ["State", ["NoTurn"], counter, _, ["Model", ["Number", n]]] => {
+                if (counter == ["At", ["Number", (n + 1)]] and not (index.nth(2).contains(start)) and
+                    not ((through - WINDOW) < closed) and not (called < (through - WINDOW)) and
+                    not (lost < called) and not (height < lost)) {
+                  out!(release)
+                } else { out!([]) }
+              }
+              _ => out!([])
+            }
+          }
+          _ => out!(release)
+        }
+      }
+    }
+  } |
+
   // A second debit can be the first refusal. Compare the live
   // interval with the empty summary frozen at Start. No wake here.
   contract refusedRelease(@facts, @store, @job, @index, @height, @steps, out) = {

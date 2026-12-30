@@ -64,6 +64,8 @@ def convert(term, *, expand=False):
 
 
 def command_term(run, uri, signal):
+    if signal == ["ReleaseHistory", "NoReply"]:
+        return gslt.Call(signal).term(run, uri)
     if len(signal) == 4 and signal[:2] == ["ReleaseHistory", "Continue"]:
         minimum, cursor = signal[2:]
         require(cursor != [], "pin the continuation")

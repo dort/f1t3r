@@ -528,8 +528,6 @@ class SecondCall(ReleaseScenario):
         data["provider"].append([216, helpers.read(self.log)[-1]])
         return claimed, request, second
 
-
-class TwoReports(SecondCall, unittest.TestCase):
     def missing_again(self, config=(A, A, False), compact=False, *, lost=False):
         data, claimed, log, request, first, (client, second, _) = self.second_call(config, compact, lost=lost)
         report = model_flat.report(**self.read_flat(claimed, client, "lost", 1146),
@@ -542,6 +540,8 @@ class TwoReports(SecondCall, unittest.TestCase):
         self.assertEqual(helpers.read(log), [row for _, row in data["destination"]])
         return data, again, [first, (client, second, "second-late")]
 
+
+class TwoReports(SecondCall, unittest.TestCase):
     def test_each_late_slot_stays_with_its_own_grant_after_both_reports(self):
         for config, compact, reverse in product(claim_orders(), (False, True), (False, True)):
             with self.subTest(config=config, compact=compact, reverse=reverse):

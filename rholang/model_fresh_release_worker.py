@@ -30,11 +30,12 @@ def released(receipt, run, read, target, *, paired=None):
         case _:
             raise ValueError("missing resolution")
     history = dict(receipt, kind="ModelHistory", details=[ref, [height, query, count, previous, entry]])
-    # Only the refusal copy derives the owner's target from the live report.
-    # An empty selector can never yield a Released phase or propose a wake.
-    if target == []:
-        require(paired is None and isinstance(phase, list) and phase[:1] == ["Refused"],
-                "expected a refusal after release")
+    # Each live selector requires its own second report. Neither can
+    # supply a Released phase or propose a wake.
+    if target in ([], "NoReply"):
+        expected_phase = "Reported" if target == "NoReply" else "Refused"
+        require(paired is None and isinstance(phase, list) and phase[:1] == [expected_phase],
+                "wrong live report after release")
         target = query
     else:
         require(isinstance(phase, list) and phase[:1] != ["Refused"], "expected a pinned release")
@@ -418,7 +419,8 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
                 "repair writer reused by an earlier turn")
     else:
         target, paired = latest.get("target"), latest.get("paired")
-        require(isinstance(target, list) and (len(target) == 3 or (not target and paired is None and delivery is None)),
+        require((isinstance(target, list) and len(target) == 3)
+                or (target in ([], "NoReply") and paired is None and delivery is None),
                 "missing release target")
         args = [] if paired is None else [paired]
         receipt = model_delivery_status.observation(result, run, uri, read, target, "ReleaseHistory", *args)

@@ -10,8 +10,8 @@ import unittest
 from unittest.mock import patch
 
 from experiments.gslt.check_row_evidence import compare_actions
-from . import (check_replies, helpers, model_body, model_clients, model_flat, model_fresh_release_worker as worker,
-               model_outage, model_release_refusal)
+from . import (check_replies, helpers, model_body, model_clients, model_counted, model_encoding_worker,
+               model_flat, model_fresh_release_worker as worker, model_outage, model_release_refusal)
 from .test_model_claim import claim_orders
 from .test_model_fresh_release import RETURN, TARGET, WAKE, SecondCall, debit_facts, release_facts
 from .test_model_refusal import ERROR
@@ -28,6 +28,7 @@ def exchanges(snapshot):
 class RefusalTests(SecondCall, unittest.TestCase):
     controller = model_release_refusal.ReleaseRefusal(A, 2000)
     refusal_read = ["ReleaseHistory", []]
+    held_read = ["ReleaseHistory", "NoReply"]
 
     def read_refusal(self, state, data, at):
         self.observe_pair(state, data, [data[k]["target"] for k in ("original", "reply")], at)
@@ -481,7 +482,14 @@ class RefusalTests(SecondCall, unittest.TestCase):
         join = " ".join(source.split("contract joinRefusal(", 1)[1].split("contract entry(", 1)[0].split())
         self.assertIn("origin == base and repair == store and event == input", join)
         self.assertIn('wait == ["AwaitAnswer", ["Number", (n + 1)], ["Context", store,', join)
+        held = source.split("contract readRelease(", 1)[1].split("contract refusedRelease(", 1)[0]
+        self.assertIn('["State", ["NoTurn"], counter, _, ["Model", ["Number", n]]]', held)
+        self.assertIn('counter == ["At", ["Number", (n + 1)]]', held)
         for call in ("refusedRelease!(facts, store, job, index, height, journal.nth(2), *result)",
+                     "readRelease!(facts, store, job, index, target, height, journal.nth(2), *result)",
+                     "lookupNote!(index, [], *current)",
+                     "checkedRelease!(facts, store, job, index, [count - 1, old, first], height, steps, *out)",
+                     "resolvedNote!(facts, store, job, index, target, height, steps, *checked)",
                      "lookupNote!(index, [], *head)",
                      "resolvedNote!(facts, store, job, index, [count - 1, old, first], height, steps, *prior)"):
             self.assertEqual(source.count(call), 1)
@@ -518,3 +526,197 @@ class RefusalTests(SecondCall, unittest.TestCase):
                 cases.append(([*evidence, *self.store_facts(changed, stores)], None))
         counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_fresh_release.mm2", cases)
         self.assertEqual(counts, dict(Exhausted=24, withheld=24 * (112 + 3)))
+
+    def read_held(self, state, data):
+        pinned = self.observe_release(state, data, 1150)
+        expected = worker.recover(**data)
+        same, result = self.submit(state, "runner", self.held_read, "discover", 1153)
+        self.assertEqual(state, same)
+        receipt, = result["views"]["observer"]["receipts"]
+        self.assertEqual(receipt["details"][1][1:], pinned["details"][1][1:])
+        data["latest"].update(read="discover", result=result, target="NoReply")
+        self.assertEqual((expected["phase"], expected["spent"], expected["proposal"]), ("Reported", 2, []))
+        self.assertEqual(worker.recover(**data), expected)
+        return expected
+
+    def lost_again(self, config, first, second):
+        claimed, data, _, requests = self.before_report(config, first, second)
+        client = claimed[2][4][0]
+        report = model_flat.report(**self.read_flat(claimed, client, "after-reset", 1149),
+                                   client=client, request=requests[1], status=None, data=None)
+        state, _ = self.issue_fresh(data, claimed, client, report, "unknown", 1150)
+        self.assertEqual(state[0], claimed[0])
+        self.read_held(state, data)
+        return state, data
+
+    def test_discover_both_reports_after_either_connection_resets(self):
+        for config in claim_orders():
+            baseline = None
+            for first, second in product((None, 200, 402), repeat=2):
+                with self.subTest(config=config, first=first, second=second):
+                    state, data = self.lost_again(config, first, second)
+                    proof = fresh(data, worker.__name__)
+                    for view, status in ((proof, first), (proof["successor"], second)):
+                        self.assertEqual((view["provider_status"], view["answer"], view["response"]),
+                                         (status, None, None))
+                    blind = worker.recover(**dict(data, provider=data["provider"][:1]))
+                    snapshot = state, data["latest"], blind
+                    if baseline is None:
+                        baseline = snapshot
+                    self.assertEqual(snapshot, baseline)
+                    self.assertEqual(self.issue(state, "runner", self.refusal_read, "wrong", 1154)[3], ["wrong", []])
+                    self.refused(state, "agent", WAKE, 1155)
+                    self.refused(state, "owner", ["Rollback", state[1][1]], 1155)
+                    for role in (A, B):
+                        with self.assertRaises(ValueError):
+                            next(model_flat.live_start(self.client_read(state, role, "restart-" + role, 1155)))
+
+    def test_discover_each_late_writer_without_supplying_the_release_key(self):
+        for config, compact, reverse in product(claim_orders(), (False, True), (False, True)):
+            with self.subTest(config=config, compact=compact, reverse=reverse):
+                data, state, arrivals = self.missing_again(config, compact)
+                if reverse:
+                    arrivals.reverse()
+                for i, (role, signal, writer) in enumerate(arrivals):
+                    state, _ = self.issue_fresh(data, state, role, signal, writer, 1148 + i)
+                    self.read_held(state, data)
+                    proof = fresh(data, worker.__name__)
+                    for view, ref in ((proof, RETURN), (proof["successor"], "second-late")):
+                        self.assertEqual(view["answer"], ref if writer == ref or i else None)
+                    self.refused(state, role, signal, 1154)
+                self.assertEqual((len(data["destination"]), self.handler.served), (2, 5))
+
+    def test_only_the_exact_live_second_hold_can_select_a_pair(self):
+        config = (A, A, False)
+        before, _, _, _ = self.before_report(config, None, 402)
+        held, *_ = self.held()
+        refused, _ = self.finish()
+        for other in (before, held, refused):
+            self.assertEqual(self.issue(other, "runner", self.held_read, "wrong", 1154)[3], ["wrong", []])
+        data, state, arrivals = self.missing_again()
+        self.read_held(state, data)
+        with self.assertRaisesRegex(ValueError, "second debit needs the first refusal"):
+            model_flat.recover(**self.history(state, [], "history", 1154))
+        for site, changed in self.mixed_stores(state):
+            with self.subTest(site=site):
+                self.assertEqual(self.issue(changed, "runner", self.held_read, "wrong", 1154)[3], ["wrong", []])
+        for role in ("agent", "owner", "helper", A, B):
+            self.refused(state, role, self.held_read, 1154)
+        for position in (4, 5):
+            partial = deepcopy(state)
+            del partial[5][position]
+            self.assertIsNone(self.issue(partial, "runner", self.held_read, "waiting", 1154))
+            for role, signal, writer in arrivals:
+                self.assertEqual(self.issue(partial, role, signal, writer, 1155)[0], "LateAnswer")
+        for path, value in (((0, 1), ["Turn", ["Rest"]]), ((0, 2), ["At", ["Zero"]]), ((0, 3, 1), ["Nil"]),
+                            ((2, 4), "missing"), ((2, 7, 0), A), ((4, 3, 1), 1), ((4, 3, 4), [1, [], []]),
+                            ((4, 2, "claim", 1, 2, 6), "unknown"), ((4, 2, "claim", 1, 1), 1137),
+                            ((5, 4, 3, 0), model_outage.REFUSED), ((5, 5, 1, 0), "awake"),
+                            ((5, 5, 2, 1, 0, 2, 2), 1150), ((5, 5, 2, 1, 2, 2, 3), ["Nil"])):
+            changed = deepcopy(state)
+            part = changed
+            for key in path[:-1]:
+                part = part[key]
+            part[path[-1]] = value
+            for signal in (self.held_read, ["ReleaseHistory", TARGET]):
+                with self.subTest(path=path, signal=signal):
+                    self.assertEqual(self.issue(changed, "runner", signal, "wrong", 1154)[3], ["wrong", []])
+
+    def test_second_hold_after_a_known_402_has_no_owner_release(self):
+        waiting, _, _ = self.fresh_question((A, A, False))
+        first, _, refusal = self.exchange(waiting, A, "claim", 1121, 402)
+        refused = self.lose_receipt(first, A, refusal, "credit", 1128)
+        wake = ["ResumeModel", "fresh", "question", "claim", "credit"]
+        asked, _ = self.apply(refused, "agent", wake, "awake", 1136)
+        second, _, missing = self.exchange(asked, B, "last", 1143, 402, lost=True)
+        held = self.lose_receipt(second, B, missing, "unknown", 1147)
+        ordinary = model_flat.recover(**self.history(held, [], "history", 1154))
+        self.assertEqual((ordinary["status"], ordinary["spent"], ordinary["prior"][0]), ("NoReply", 2, 1))
+        self.assertEqual(self.issue(held, "runner", self.held_read, "wrong", 1155)[3], ["wrong", []])
+
+    def test_discovery_cannot_substitute_a_different_read_or_publish_a_wake(self):
+        data, state, arrivals = self.missing_again()
+        for i, (role, signal, writer) in enumerate(arrivals):
+            state, _ = self.issue_fresh(data, state, role, signal, writer, 1148 + i)
+        self.read_held(state, data)
+        for target in (TARGET, [], "Held", None):
+            with self.subTest(target=target), self.assertRaises(ValueError):
+                worker.recover(**dict(data, latest=dict(data["latest"], target=target)))
+        for path, value in (((1, 1), "awake"), ((2,), 6), ((7,), ["Released"]), ((7, 4), "missing"),
+                            ((7, 6, 0), RETURN), ((7, 6, 2), arrivals[0][1][-1])):
+            changed = deepcopy(data)
+            for view in changed["latest"]["result"]["views"].values():
+                part = view["receipts"][0]["details"][1]
+                for index in path[:-1]:
+                    part = part[index]
+                part[path[-1]] = value
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                worker.recover(**changed)
+
+    @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN to compare both NoReply records")
+    def test_mm2_checks_the_two_reports_independently_of_late_bytes(self):
+        cases, atoms = [], {}
+
+        def atom(value):
+            return atoms.setdefault(json.dumps(value), f"value{len(atoms)}")
+
+        def gaps(state, data, *, include_requests=False):
+            receipt, = data["latest"]["result"]["views"]["observer"]["receipts"]
+            _, target, _, _, entry, decision, _, phase = receipt["details"][1]
+            yield from debit_facts(entry, decision, phase)
+            tag, step, (_, _, (holder, start, _), _), _, writer, at, _ = phase
+            yield "SecondReport", tag, step, start, holder, writer, str(at)
+
+            # Project the two uncompressed histories and the live state
+            # separately. Keep actual Step IDs out of the shared context.
+            for key, read in ((target, "first"), ([], "last")):
+                record = self.history(state, key, read, 1154)["receipt"]
+                _, query, count, link, (_, report, _, (outcome, _)) = record["details"][1]
+                _, (fields, _, wait), writer, at = report
+                _, n, (_, store, (_, event, ask), past) = wait
+                client, start, _ = fields[2]
+                if include_requests:
+                    original = model_counted.convert(model_flat.restore(wait), expand=True)
+                    request = model_encoding_worker.reconstruct(self.run_id, original, fields[:3], fields[3])
+                    yield "Assigned", ask, client, start, atom(request["payload"].hex())
+                frozen = (event, ask, start, client, str(n[1]), store[1], atom([store, past]), writer)
+                if key:
+                    yield "FirstGap", str(query[0]), *frozen, *outcome
+                else:
+                    yield "LastGap", str(count), *link, *frozen, str(at), *outcome
+            _, live = self.apply(state, "runner", ["Inspect"], "live", 1155)
+            facts, store, (job, event, step, start, writer, at, outcome, assignment, _) = live["state"]
+            _, (turn,), (_, counter), (_, past), (mode, number) = facts
+            yield ("LiveGap", turn, str(counter[1]), mode, str(number[1]), atom([store, past]),
+                   job, event, step, start, assignment[0], writer, str(at), *outcome)
+
+        for config, first, second in product(claim_orders(), (None, 200, 402), (None, 200, 402)):
+            state, data = self.lost_again(config, first, second)
+            facts = [*gaps(state, data), ("CheckHold",)]
+            cases.append((facts, ("Held", "release", "question", "claim", "missing", "awake", "last", "unknown")))
+            cases.extend(broken_relay_evidence(facts))
+
+        for config, compact, reverse in product(claim_orders(), (False, True), (False, True)):
+            data, state, arrivals = self.missing_again(config, compact)
+            if reverse:
+                arrivals.reverse()
+            for i, (role, signal, writer) in enumerate(arrivals):
+                state, _ = self.issue_fresh(data, state, role, signal, writer, 1148 + i)
+            self.read_held(state, data)
+            facts = list(gaps(state, data, include_requests=True))
+            receipt, = data["latest"]["result"]["views"]["observer"]["receipts"]
+            _, (_, old, first), _, _, _, _, late, phase = receipt["details"][1]
+            for step, start, (writer, _, body) in ((old, first, late), (phase[1], phase[2][2][1], phase[-1])):
+                facts.append(("LateAt", step, start, writer, atom(model_body.response_bytes(body).hex())))
+            for client, signal, writer in arrivals:
+                facts.append(("Submitted", signal[3], signal[5], client, writer,
+                              atom(model_body.response_bytes(signal[-1]).hex())))
+            for _, row in data["provider"][1:]:
+                raw = base64.b64decode(row["body"])
+                meta = json.loads(raw)["metadata"]
+                facts.append(("Returned", row["request_deploy_id"], meta["start"], meta["assignment"][2][0],
+                              str(row["status"]), atom(raw.hex()), atom(base64.b64decode(row["response_body"]).hex())))
+            cases.append((facts, ("BothLate", "release", "missing", RETURN, "unknown", "second-late")))
+            cases.extend(broken_relay_evidence(facts))
+        counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_fresh_release.mm2", cases)
+        self.assertEqual(counts, dict(Held=54, BothLate=24, withheld=54 * 84 + 24 * 129))

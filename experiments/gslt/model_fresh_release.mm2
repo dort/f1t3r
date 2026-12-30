@@ -136,3 +136,30 @@
             (Response $v $start $code $body)
             (Arrival $v $step $number $request $code $body))
          (, (Action $v Observed $step $start $number $code)))
+; The last debit followed an owner decision, with no 402 at either
+; position. Compare both private records with the live GSLT hold.
+; The two frozen contexts exclude the Step and include store and Past.
+(exec 34 (, (Report $v $client $event $old $start $repair 12 $report NoReply)
+            (FirstDebit $v $event 1 2 $old $start)
+            (Owner $v $decision owner 12 $event $old $repair $start $report)
+            (Resume $v $event $old $start $report $decision $next)
+            (LastDebit $v $event 2 2 $next $grant)
+            (FirstGap $v 4 $event $old $start $client 12 $repair $context $report NoReply)
+            (LastGap $v 5 $old $start $event $next $grant $holder 13 $repair $context $last $at NoReply)
+            (SecondReport $v Reported $next $grant $holder $last $at)
+            (LiveGap $v NoTurn 14 Model 13 $context Reported $event $next $grant $holder $last $at NoReply))
+         (, (TwoGaps $v $decision $old $start $client $report $next $grant $holder $last)))
+(exec 35 (, (TwoGaps $v $decision $old $start $client $report $next $grant $holder $last)
+            (CheckHold $v))
+         (, (Action $v Held $decision $old $start $report $next $grant $last)))
+; A late copy needs its own submission and a matching wire exchange.
+; Two corroborated copies leave both reports in place.
+(exec 36 (, (LateAt $v $step $start $writer $body)
+            (Submitted $v $step $start $client $writer $body)
+            (Assigned $v $step $client $start $request)
+            (Returned $v $step $start $client 200 $request $body))
+         (, (SavedAt $v $step $start $client $writer)))
+(exec 37 (, (TwoGaps $v $decision $old $start $client $report $next $grant $holder $last)
+            (SavedAt $v $old $start $client $firstWriter)
+            (SavedAt $v $next $grant $holder $secondWriter))
+         (, (Action $v BothLate $decision $report $firstWriter $last $secondWriter)))

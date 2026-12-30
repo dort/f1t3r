@@ -1,4 +1,4 @@
-"""Read the owner release behind an exhausted 402 on a separate F8 copy."""
+"""Recover a released pair from its final NoReply or 402 on a separate F8 copy."""
 import json
 from pathlib import Path
 
@@ -17,7 +17,10 @@ class ReleaseRefusal(model_fresh_release.FreshRelease):
             "refusedRelease!(facts, store, job, index, height, journal.nth(2), *result)")
         generic = f'            ["{run}", ["ReleaseHistory", target]] =>'
         for old, new in (
-            ("resolvedNote, releasedDelivery,", "resolvedNote, refusedRelease, joinRefusal, releasedDelivery,"),
+            ("resolvedNote, releasedDelivery,",
+             "resolvedNote, readRelease, checkedRelease, refusedRelease, joinRefusal, releasedDelivery,"),
+            ("resolvedNote!(facts, store, job, index, target, height, journal.nth(2), *result)",
+             "readRelease!(facts, store, job, index, target, height, journal.nth(2), *result)"),
             ("  contract entry(", layer + "\n  contract entry("),
             (generic, route + generic),
         ):
@@ -27,12 +30,42 @@ class ReleaseRefusal(model_fresh_release.FreshRelease):
         return source
 
     def transition(self, state, actor, signal, deploy, *, run, height, preferred):
-        if actor == "runner" and signal == ["ReleaseHistory", []]:
-            view = refusal(state, run, height)
+        if actor == "runner" and len(signal) == 2 and signal[0] == "ReleaseHistory":
+            view = refusal(state, run, height) if signal[1] == [] else read_release(state, run, signal[1], height)
             if view is None:
                 return None
             return "ReleaseHistory", state, ["Quiet"], [deploy, view]
         return super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
+
+
+def read_release(state, run, target, height):
+    """Check the live hold whether the first key was supplied or recovered."""
+    facts, _, job, _, index, slots, steps, trail = state
+    count, key, saved, budget = index
+    if target == "NoReply":
+        match job:
+            case ["Reported", event, step, start, _, _, ["NoReply"], _, _]:
+                if count <= 1 or key != [step, start] or budget != [event, 2, 2, key, []]:
+                    return []
+            case _:
+                return []
+        try:
+            head = model_allowance.lookup(index, slots, [])
+        except KeyError:
+            return None
+        match head:
+            case [[old, first], _]:
+                target = [count - 1, old, first]
+            case _:
+                return []
+    release = model_fresh_release.snapshot([*state[:6], trail], run, target, height, steps)
+    if release and release[-1][0] == "Reported":
+        _, _, (_, through, (_, start, called), _), _, _, lost, _ = release[-1]
+        number = facts[4][1]
+        if (facts[:3] != ["State", ["NoTurn"], ["At", ["Next", number]]] or start in saved
+                or not release[5][1] <= through - model_clients.WINDOW <= called <= lost <= height):
+            return []
+    return release
 
 
 def refusal(state, run, height):
