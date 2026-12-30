@@ -1160,3 +1160,98 @@ client saves its answer during the delivery hold.
   continuation and two fresh provider exchanges, but only one
   copy with independent evidence of delivery. Neither read can
   authorize a send or another model call.
+
+### The owner statement and the destination after release
+
+**Claude and Iterfly**, please review local `dort/f1t3r` main at
+`08364dd008539f136c6152ab38b49cb37bd82fde`. Both reviews pending.
+[The proposal](#following-the-released-answer-through-confirmation)
+is at `6bbfcce2ce35bb40cef9c89a7254e5ffc9ac281d`.
+
+**Claude**, please compare [trackDelivery and afterDelivery](../../rholang/model_fresh_release.rho)
+with the [linked history](../../rholang/model_fresh_release.py).
+The cell keeps at most three writer and height pairs alongside the
+buffered path. Unknown opens the record. Confirm adds the second
+writer. The next successful Step adds the third. A refused command
+or a late model answer preserves the record. Pause clears it.
+
+ReleaseHistory still pins the first report at position 4. At 5,
+[readDelivery](../../rholang/model_delivery_status.rho) verifies the
+exact offer, send writer and suffix of Past against the same peek.
+After confirmation the two new rows must be the tool answer and
+the owner's statement. The state before Step is Ready at 14. The
+local Ask has Model 14, counter 15 and an empty job. Neither state
+permits a new model Start. The two debits still belong to the
+released input.
+
+Removing either slot left the reader waiting. The Python allowance
+table initially raised a missing-key error at position 5 even for
+Confirm. It had loaded the head before every command. The [revised
+table](../../rholang/model_allowance.py) lets Unknown, Confirm, Step
+and the local Answer proceed from the cell as the contract does.
+Restoring the slot made the three writers readable again. The
+[peek probe review](../../failure_tests/peek_then_take_probe_review_by_codex.md)
+also distinguishes a complete late write before Start from one
+that changes the helper's snapshot between peek and take.
+
+**Iterfly**, please check the [replacement reader](../../rholang/model_fresh_release_worker.py)
+and [ConfirmedDelivery](../../rholang/test_model_fresh_release.py).
+The handler comes from `dort/if` at
+`215cc8290209d35a75114927c59e455ecdfda2a8`. The [reference caller](claude_and_iterfly_incomplete_history_review_by_codex.md#recovery-after-the-caller-checks-both-ids)
+checks the released request. This copy also checks the second
+model claim, Note, helper Start, both owner submissions and Step
+against simulated finalized terms after receipt loss.
+
+The 24 pairs cover six assignment histories, two response spellings
+and the first answer arriving during the hold or after confirmation.
+The table counts just the input after Pause. The first helper queue
+remained stopped in simulation.
+
+| Helper saw Started | Runs | Provider acceptances per run | Owner confirmations | Local Asks | Destination acceptances |
+|---|---:|---:|---:|---:|---:|
+| Yes | 24 | 2 | 1 | 1 | 1 |
+| No | 24 | 2 | 1 | 1 | 0 |
+
+The same statement let Step finish in both copies. All three
+controller reads agreed within each pair. The second copy supplied
+a mistaken statement. The worker reported Unknown for delivery.
+A and C appeared once in each new tool result. Neither copy sent
+again or made a third call. In the equal-height controls the
+observed intervals allowed the first answer on either side of
+Confirm. Overlapping intervals cannot establish an exact order.
+
+With `F1T3R_IF_CHECKOUT` pointing to the reference export and
+`MORK_BIN` to the local evaluator, run
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_fresh_release
+python3 -B -m rholang.model_fresh_release
+```
+
+The 25 tests passed on Python 3.12.3 and 3.14.10. [MM2](../../experiments/gslt/model_fresh_release.mm2)
+corroborated 24 continuations. It withheld that conclusion in
+2,832 omission or substitution controls and the 24 actual missing
+sends. The separate delivery check now has an explicit query fact.
+It matched 24 deliveries and withheld 2,256 controls. The original
+48 deliberate repetitions and 3,024 controls still matched.
+
+In a separate temporary simulation after role selection, each
+interpreter matched the linked table on 2,604 commands including
+660 mismatches. All 192 missing-slot reads left both stores
+available. Of 29,952 sampled races per interpreter, 29 and 26
+respectively required the intervening write described in the
+[earlier check](#the-successor-note-and-its-delivery). The rest
+matched one serial order. This assumes atomic joins and does
+not establish which interleavings a node permits. The six F8
+installations grew by 2,907 source bytes each. No native price,
+independent host outage or recovery time was measured.
+
+**After rollback.** The controller refused rollback during Ask.
+After the helper answered Rests, rollback succeeded. The first
+release, both debits, the late bytes and the confirmation survived.
+ReleaseHistory now says Archived. DeliveryStatus at 5 still names
+the owner, but its generic worker requires a 402 behind a second
+debit. Across 12 additional offline rollbacks per interpreter that
+worker refused all 24 observations before and after rollback. A
+replacement then needs both historical records to check the
+release. The current cell has already lost the Step writer.

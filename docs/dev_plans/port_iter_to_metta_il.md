@@ -347,6 +347,14 @@ spent two units. Only the helper that received its winning Start
 verdict delivered. A later head can still leave the first report
 marked Archived during an active turn.
 
+Through [the next local Ask](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-owner-statement-and-the-destination-after-release),
+the same release read now identifies the delivery hold, the
+owner's confirmation and the winning Step. In 24 offline pairs
+the same statement let both copies continue. Only one
+copy in each pair had delivered the reply. Both units stayed
+spent. After Pause and rollback the confirmation survived in
+Past, but the live record of the Step writer had cleared.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

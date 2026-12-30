@@ -714,6 +714,15 @@ Ignored and the offer stayed open. When Start won, losing its
 verdict gave the same controller reads as a successful delivery.
 Only the independent destination log distinguished the two.
 
+In [the confirmation comparison](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-owner-statement-and-the-destination-after-release)
+the first late answer could arrive during the delivery hold.
+A replacement linked both attempts, the owner's statement and
+the next local Ask to the original release. A mistaken statement
+allowed the same progress with no send. The worker kept delivery
+unknown without an independent record. After Pause the separate
+delivery read still found the statement. Its worker expects a
+first refusal and cannot yet validate this released pair.
+
 On [Claude's ModelBuffered run](../handoffs/claude_shard_runs_of_model_buffered_review_by_codex.md)
 the two recovery reads cost 764,366 phlo. Ask through Note rose
 from 1,552,573 to 1,881,460 on the second turn. ModelOpen and
