@@ -386,7 +386,12 @@ class Processes:
         if token in self.signatures or token in SYSTEM:
             require(token != "entry" and len(args) == len(self.signatures.get(token, ("out",)))
                     and args[-1].startswith("*"), f"bad call to {token}")
-            if token == self.name:
+            if token == self.name == "priorDelivery":
+                # lookupNote stops at position zero. The recursive read
+                # must follow the immediately preceding private key.
+                require(self.signatures[token][4:7] == ["@position", "@step", "@start"]
+                        and args[4:7] == ["position-1", "old", "first"], "expected preceding delivery")
+            elif token == self.name:
                 linked = token == "findConfirmation" and "readDelivery" not in self.signatures
                 require((linked or token in {"derive", "syntax", "selectIds", "expectedIds", "examine"})
                         and any(a in ("tail", "prior") for a in args[:-1]), "unexpected recursion")

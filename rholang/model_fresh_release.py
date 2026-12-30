@@ -1,7 +1,7 @@
 """F8 on a separate FreshOutcome copy. A release neither spends nor refunds a unit."""
 from pathlib import Path
 
-from . import (check_replies, last_batch, model_allowance, model_body, model_clients,
+from . import (check_replies, flat_batch, last_batch, model_allowance, model_body, model_clients,
                model_delivery_status, model_encoding, model_fresh_outcome, model_reopen)
 from .probe import require
 
@@ -35,7 +35,7 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
         for old, new in (
             ("readOutcome, resolveStep,", "readOutcome, resolveStep, linkStep, putResolution, "
              "readSuccessor, reportedAgain, trackDelivery, afterDelivery, answeredAgain, releasePhase, "
-             "resolvedNote, releasedDelivery, releaseBefore, archivedPair,"),
+             "resolvedNote, releasedDelivery, releaseBefore, priorDelivery, archivedPair,"),
             ("[{}, []]) |", "[{}, [], []]) |"),
             ("new result, progress in {", "new result, progress, tracked in {"),
             ("for (@records <- updated; @trail <- progress) {",
@@ -140,7 +140,7 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
 
 
 def before_head(state, run, anchor, height, steps):
-    """Follow exactly two links from a pinned first debit on the later input."""
+    """Follow consecutive confirmed first debits to the nearest second debit."""
     index, slots = state[4:6]
     count, key = index[:2]
     if count < 3 or len(key) != 2 or anchor != [count, *key]:
@@ -150,19 +150,39 @@ def before_head(state, run, anchor, height, steps):
     except KeyError:
         return None
     match head:
-        case [[step, start], [writer, ["ModelNote", [_, _, [_, winner, _], _], _,
+        case [[step, start], [writer, ["ModelNote", [_, _, [_, winner, until], _], _,
               ["Context", _, ["Question", event, ask], _], _, _, at], _, [_, debit]]]:
-            if [writer, winner] != key or ask != writer or at > height or debit != [event, 1, 2, key, []]:
+            if ([writer, winner] != key or ask != writer or not until <= at <= height
+                    or debit != [event, 1, 2, key, []]):
                 return []
         case _:
             return []
-    delivery = model_delivery_status.snapshot(state[:6], run, [count - 1, step, start], height)
-    match delivery:
-        case [_, _, _, [old, first], _, ["OwnerConfirmed", _, _, _]]:
-            release = snapshot(state, run, [count - 2, old, first], height, steps)
-            return archived(release, delivery)
-        case None:
-            return None
+    path = []
+    for position in range(count - 1, 1, -1):
+        target = [position, step, start]
+        delivery = model_delivery_status.snapshot(state[:6], run, target, height)
+        match delivery:
+            case [_, _, _, [old, first] as link,
+                  [writer, ["ModelNote", [_, _, [_, grant, called], _] as fields, base,
+                   ["Context", store, ["Question", event, ask], past], offer, prediction, noted],
+                   ["helper", send, sent] as claim, [["HTTP", "200", _, winner, _, _], debit] as result],
+                  ["OwnerConfirmed", sender, _, _] as status]:
+                if not (step == writer == ask and start == grant == winner and send == sender
+                        and called <= noted <= sent <= until):
+                    return []
+            case None:
+                return None
+            case _:
+                return []
+        if debit == [event, 2, 2, [step, start], []]:
+            release = snapshot(state, run, [position - 1, old, first], height, steps)
+            pair = archived(release, delivery)
+            return ["Via", path, pair] if path and pair else pair
+        if debit != [event, 1, 2, [step, start], []]:
+            return []
+        path.append([target, link, fields, base, store, event, len(flat_batch.encode(past, counters=False)),
+                     offer, prediction, noted, claim, result, status])
+        step, start, until = old, first, called
     return []
 
 

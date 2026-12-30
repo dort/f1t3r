@@ -214,29 +214,18 @@
   contract releaseBefore(@facts, @store, @job, @index, @anchor, @height, @steps, out) = {
     match index {
       [count, [step, start], _, _] => {
-        new head, found in {
+        new head in {
           if (count > 2 and anchor == [count, step, start]) {
             lookupNote!(index, [], *head)
           } else { head!([]) } |
           for (@entry <- head) {
             match entry {
-              [[nextStep, grant], [writer, ["ModelNote", [_, _, [_, winner, _], _], _,
+              [[nextStep, grant], [writer, ["ModelNote", [_, _, [_, winner, called], _], _,
                 ["Context", _, ["Question", event, ask], _], _, _, at], _, [_, debit]]] => {
-                if (writer == step and ask == step and start == winner and not (height < at) and
+                if (writer == step and ask == step and start == winner and not (height < at) and not (at < called) and
                     debit == [event, 1, 2, [step, start], []]) {
-                  readDelivery!(facts, store, job, index, [count - 1, nextStep, grant], height, *found)
-                } else { found!([]) }
-              }
-              _ => found!([])
-            }
-          } |
-          for (@delivery <- found) {
-            match delivery {
-              [_, _, _, [old, first], _, ["OwnerConfirmed", _, _, _]] => {
-                new prior in {
-                  resolvedNote!(facts, store, job, index, [count - 2, old, first], height, steps, *prior) |
-                  for (@release <- prior) { archivedPair!(release, delivery, *out) }
-                }
+                  priorDelivery!(facts, store, job, index, count - 1, nextStep, grant, called, height, steps, [], *out)
+                } else { out!([]) }
               }
               _ => out!([])
             }
@@ -244,6 +233,47 @@
         }
       }
       _ => out!([])
+    }
+  } |
+
+  // Each intervening input must have its own confirmed first debit.
+  // Stop at the first second debit, even if it has no owner release.
+  // Return the size of each frozen Past. Its rows are already in the head.
+  contract priorDelivery(@facts, @store, @job, @index, @position, @step, @start,
+                         @until, @height, @steps, @path, out) = {
+    new found in {
+      readDelivery!(facts, store, job, index, [position, step, start], height, *found) |
+      for (@delivery <- found) {
+        match delivery {
+          [_, target, _, [old, first],
+           [writer, ["ModelNote", [priority, through, [client, grant, called], recipe], base,
+             ["Context", original, ["Question", input, ask], past], offer, prediction, noted],
+            ["helper", send, sent], [["HTTP", "200", _, winner, _, _], debit]],
+           ["OwnerConfirmed", sender, _, _]] => {
+            if (step == writer and step == ask and start == grant and start == winner and
+                send == sender and not (noted < called) and not (sent < noted) and not (until < sent)) {
+              if (debit == [input, 2, 2, [step, start], []]) {
+                new prior, checked in {
+                  resolvedNote!(facts, store, job, index, [position - 1, old, first], height, steps, *prior) |
+                  for (@release <- prior) { archivedPair!(release, delivery, *checked) } |
+                  for (@pair <- checked) {
+                    if (pair == [] or path == []) { out!(pair) }
+                    else { out!(["Via", path, pair]) }
+                  }
+                }
+              } else {
+                if (position > 2 and debit == [input, 1, 2, [step, start], []]) {
+                  priorDelivery!(facts, store, job, index, position - 1, old, first, called, height, steps,
+                    path ++ [[target, [old, first], [priority, through, [client, grant, called], recipe],
+                              base, original, input, past.length(), offer, prediction, noted,
+                              ["helper", send, sent], delivery.nth(4).nth(3), delivery.nth(5)]], *out)
+                } else { out!([]) }
+              }
+            } else { out!([]) }
+          }
+          _ => out!([])
+        }
+      }
     }
   } |
 

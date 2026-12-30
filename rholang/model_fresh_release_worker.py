@@ -202,22 +202,63 @@ def head_lookup(run, uri, head):
     return ["ReleaseHistory", "Before", anchor], dict(proof, height=height, rows=entry[1][3][3])
 
 
+def repair_writers(proof):
+    """The same repair can serve many Notes. Its writers cannot also submit turn commands."""
+    _, _, active, fallback, _ = proof["context"][1]
+    return {proof["base"], *active[:3], *fallback[:3]}
+
+
 def linked_pair(run, uri, head, latest):
     """Authenticate both lookups before deriving either of the archived targets."""
     (kind, mode, anchor), newer = head_lookup(run, uri, head)
-    receipt = model_delivery_status.observation(latest["result"], run, uri, latest["read"], mode, kind, anchor)
+    read = latest["read"]
+    receipt = model_delivery_status.observation(latest["result"], run, uri, read, mode, kind, anchor)
+    path = []
+    match receipt:
+        case {"details": [ref, ["Via", [_, *_] as path, pair]]}:
+            receipt = dict(receipt, details=[ref, pair])
     match receipt:
         case {"details": [_, [height, [position, str(), str()] as target, count, _, _, _, _, _]]}:
             require(type(height) is int and height >= newer["height"] and type(count) is type(position) is int
-                    and count == newer["position"] == position + 2, "changed history head")
+                    and count == newer["position"] == position + 2 + len(path), "changed history head")
         case _:
             raise ValueError("missing linked pair")
-    return receipt, target, newer
+    # Reserve the head and every intervening writer against all earlier
+    # submissions. Only the last checked link may name the delivery.
+    writers = [head["read"], newer["event"], *newer["key"], newer["note"], *newer["delivery"][1:2]]
+    repairs = repair_writers(newer)
+    for row in path:
+        newer, confirmation = preceding_note(run, read, height, count, newer, row)
+        repairs.update(repair_writers(newer))
+        writers.extend([newer["event"], *newer["key"], newer["note"], *confirmation[1:]])
+    require(repairs.isdisjoint([read, *writers]), "reused repair writer")
+    return receipt, target, dict(newer, writers=writers, repairs=sorted(repairs))
 
 
-def check_head(run, newer, phase, past):
+def preceding_note(run, read, height, count, newer, row):
+    """Rebuild a first debit from the suffix of the next question, newest first."""
+    match row:
+        case [[_, str(step), str()] as key, link, fields, base, store, event, length, offer, prediction, at,
+              ["helper", send, _] as delivery, result, ["OwnerConfirmed", sender, str(hold), str(owner)] as status]:
+            require(type(length) is int and 0 <= length <= len(newer["rows"]) - 2 and sender == send
+                    and hold and owner, "invalid intervening confirmation")
+        case _:
+            raise ValueError("missing intervening delivery")
+    past = newer["rows"][len(newer["rows"]) - length:]
+    context = ["Context", store, ["Question", event, step], past]
+    record = ["ModelNote", fields, base, context, offer, prediction, at]
+    view = [height, key, count, link, [step, record, delivery, result]]
+    receipt = dict(run=run, kind="ModelHistory", effect=["Quiet"], details=[read, view])
+    proof = model_flat.recover(receipt=receipt, run=run, read=read, target=newer["earlier"])
+    require(proof["spent"] == 1, "cannot skip a second debit")
+    check_confirmation(run, newer, offer, delivery, status, past)
+    return dict(proof, rows=past), status
+
+
+def check_confirmation(run, newer, offer, delivery, status, past):
     """The new question must already contain this exact answer and owner statement."""
-    offer, (_, send, at), (_, _, hold, owner) = phase[4], phase[8], phase[9]
+    _, send, at = delivery
+    _, _, hold, owner = status
     require(at <= newer["through"] - model_clients.WINDOW and offer[4][1] < newer["number"],
             "head predates the confirmed answer")
     statement = ["OwnerConfirmed", ["Accepted", run, offer, send], hold, owner]
@@ -240,9 +281,9 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
                 "derive both targets from the linked reads")
         receipt, target, newer = linked_pair(run, uri, head, latest)
         paired = newer["earlier"]
-        # Reserve the head's distinct writers against both the earlier
-        # buffered turn and the released attempts, including their reads.
-        extra_reads = [head["read"], newer["event"], *newer["key"], newer["note"], *newer["delivery"][1:2]]
+        extra_reads = newer["writers"]
+        require(set(newer["repairs"]).isdisjoint([original["read"], reply["read"], *seen]),
+                "repair writer reused by an earlier turn")
     else:
         target, paired = latest.get("target"), latest.get("paired")
         require(isinstance(target, list) and len(target) == 3, "missing release target")
@@ -269,7 +310,7 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
         note_read = delivery["read"]
     actions, current, proposal = successor(run, note_read, old, decision, phase, height)
     if head is not None:
-        check_head(run, newer, phase, context[3])
+        check_confirmation(run, newer, phase[4], phase[8], phase[9], context[3])
     owner, closed, command = decision
     actions.insert(0, (closed, (owner, "owner", command)))
     writer, body = None, None

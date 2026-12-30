@@ -55,3 +55,12 @@
             (InPast $v $event $next $n $repair $note A C $send $hold $confirmed)
             (Before $v 6 $ask $claim 4 $old $start 5 $next $grant $hold $confirmed))
          (, (Action $v Linked $decision $writer $note $send $hold $confirmed)))
+; Position 7 names 6. The confirmed A and D at 6 names 5.
+; Neither the later statement nor the earlier one supplies Accepted.
+(exec 20 (, (Confirmed $v $event $old $start $next $grant $n $repair $decision $writer $note $send $hold $confirmed)
+            (Head $v 7 $ask $claim $step $winner)
+            (Via $v 6 $step $winner $next $grant $input $step $m $revision $answer A D $sent $held $owner)
+            (Between $v $input $step $m $revision $answer A D $sent $held $owner)
+            (InPast $v $event $next $n $repair $note A C $send $hold $confirmed)
+            (Before $v 7 $ask $claim 4 $old $start 5 $next $grant $hold $confirmed))
+         (, (Action $v Traced $decision $writer $note $send $hold $confirmed)))
