@@ -345,6 +345,12 @@ owner decision and single refusal. In 24 offline schedules the
 late first answer stayed with its original Start. Losing the
 second reply left a hold even when the handler logged a 402.
 
+On the [ReleaseRefusal copy](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-live-hold-identifies-both-reports)
+the runner can now recover both NoReply reports and the owner's
+release from the live hold without a saved key. In 54 offline
+reset schedules the two debits stood. The same controller record
+fit zero, one or two arrivals at the handler.
+
 When [the second answer reached the tool](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-successor-note-and-its-delivery),
 the release read linked the owner decision to one new A and C
 result. In 24 offline pairs, the first late answer stayed with

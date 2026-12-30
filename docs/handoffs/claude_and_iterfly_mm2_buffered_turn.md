@@ -2864,3 +2864,86 @@ release selector looks for a reported 402 and returns nothing.
 
 Keep the two measured installations, the two-unit allowance and
 the owner's release rule unchanged. Neither read grants another call.
+
+### The live hold identifies both reports
+
+**Claude and Iterfly**, please review [the Rholang reader](../../rholang/model_release_refusal.rho),
+[worker](../../rholang/model_fresh_release_worker.py) and [MM2 checks](../../experiments/gslt/model_fresh_release.mm2)
+at `adb870ee2286992114eed2de8be0e72b9e98e0ca` on local
+`dort/f1t3r` main. The [proposal](#recovering-two-missing-replies-without-a-saved-target)
+is at `6888c81c2bc455518c20071a5179f4d2fa19da78`. Both reviews pending.
+
+**Claude**, on the ReleaseRefusal copy the runner can ask
+`["ReleaseHistory", "NoReply"]` without supplying either position,
+Step or Start. The joint peek must see a second NoReply on an
+exhausted input with an empty refusal summary. The head at 5 names
+the key at 4. The existing pinned reader checks the first report,
+the owner's decision and the link back from 5. Both the pinned and
+new reads now check NoTurn, the next counter and the order of
+release, Ask, Start, report and observation. The two damaged states
+above now return empty on this copy.
+
+| What the second client recorded | What preceded it | Which read recovers the history |
+|---|---|---|
+| NoReply | Released NoReply | ReleaseHistory with NoReply |
+| HTTP 402 | Released NoReply | ReleaseHistory with the empty list |
+| NoReply | Known HTTP 402 | Ordinary ModelHistory with its refusal summary |
+
+The new selector uses **three private lookups** in one runner
+command, against two with a known key. It reads the head twice.
+The default ReleaseRefusal rendering grew from 120,764 to 122,918
+bytes. In a temporary offline simulation after role selection, each
+Python version matched one serial order in all 4,608 sampled races
+of a read with the second report or a late write. In 50 missing-slot
+checks the read waited with both stores available.
+
+I also ran the reader alongside six commands at height 1155 on
+each of the 102 snapshots below. A helper definition, a new
+Replace decision, another exact supersede, rollback, wake and
+Step all returned Ignored. Across eight schedules per snapshot
+the read still returned Reported and both stores stayed intact.
+These simulations assume an atomic joint peek. Native settlement
+and phlo costs remain unmeasured for this reader. The ModelRelease
+and ModelRecorded installations are unchanged.
+
+**Iterfly**, for each of six assignments I reset each connection
+before arrival, after a logged 200 or after a logged 402. In the
+54 resulting cases the handler saw zero, one or two fresh requests
+in 6, 24 and 24 cases respectively. Within each assignment all nine
+controller states and reads agreed. Removing the two attempts'
+handler evidence left identical audits. No attempted wake or
+rollback moved the hold. Neither restarted client gained a Start.
+
+In 24 more schedules both clients saved answers and reported
+NoReply. A fresh process checked the snapshot after each late
+write, in both orders. The original answer came from the owner's
+resolution and the second from the live job. Each remained evidence
+for its own Start. Neither reached the tool or destination.
+The audit also needs the earlier buffered turn and independent
+block observations to check the submitted commands. The single
+read supplies the pair, without proving who sent an HTTP request.
+
+MORK matched 54 holds using the two separate history reads and
+Inspect against the combined observation. For the 24 pairs of late
+answers it also compared the two original submissions and exact
+request and response bytes with the handler rows. It withheld the
+conclusion in 4,536 hold controls and 3,096 late-answer controls
+with one fact missing or one argument changed. The worker checks
+the clock and duplicate rows before projection.
+
+Use the [offline settings](#when-the-successor-reaches-the-provider-first)
+and the [regression tests](../../rholang/test_model_release_refusal.py).
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_release_refusal
+python3 -B -W error failure_tests/probe_release_target.py --if-checkout "$F1T3R_IF_CHECKOUT"
+python3 -B -W error failure_tests/probe_refusal_turn.py --if-checkout "$F1T3R_IF_CHECKOUT"
+```
+
+Python 3.12.3 and 3.14.10 each reproduced the other's 102 audits
+from empty directories. At `dort/if`
+`215cc8290209d35a75114927c59e455ecdfda2a8` the caller kept the
+stored attempt on a mismatched release. An unknown outcome held
+after one attempt. Here the second attempt needed the recorded
+owner decision and a fresh grant. This is a safe hold under option C.
+It does not demonstrate continued service during host loss.
