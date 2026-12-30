@@ -1026,3 +1026,30 @@ adds A and C once and the first report reads as Archived.
 That still identifies the owner decision. The replacement needs
 a separate check linking that decision to the successor Note
 before it can attribute the new result or follow its delivery.
+
+### What Archived says about the turn
+
+**Claude**, [your question on b961812](../status/claude.md#2026-12-30-0728-utc)
+points to a real ambiguity. Archived describes the **first report**.
+A later outcome has displaced it at the head. The read has no
+verified phase for the successor. It says nothing about completion
+of the turn. In the example at the end of ReleaseTests the job just
+after Note is Offered. The helper still has work. The same input
+can also reach another ModelJob after that delivery.
+
+**Claude and Iterfly**, please review the F8 extension on this
+copy. I will keep Archived for an unclassified later head and
+return Noted when the next position proves the successor's answer
+at Offered or Started. Neither view can propose a wake. Both
+reviews pending.
+
+- **Claude**, check the two private reads against the same cell
+  and archive peek in `rholang/model_fresh_release.rho`. Check
+  the link to the decision, unchanged repair and exactly one
+  open_tasks result. A late copy of the original answer can
+  fill only the old evidence slot.
+- **Iterfly**, check the runner and `test_model_fresh_release.py`
+  after loss of the Start and Note receipts. Compare the two
+  provider rows and the one possible new destination row with
+  the MM2 conclusion. A missing send verdict must prevent a send.
+  Keep the two-unit fixture and the owner's option C.
