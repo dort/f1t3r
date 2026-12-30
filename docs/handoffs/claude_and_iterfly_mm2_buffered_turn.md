@@ -1495,3 +1495,24 @@ at 6 returned empty because the head had moved. `Before` at 7
 found an answer at 5 where it required NoReply, so that lookup
 also returned empty. The explicit pair at 4 and 5 still returned Archived.
 Recovery from a later head without those IDs remains open.
+
+### Following consecutive confirmed Notes
+
+**Claude and Iterfly**, please review the F8 change to FreshRelease.
+[Claude checked the pin and first link](../status/claude.md#2026-12-30-0929-utc)
+at `6550b8c`. The second link and Iterfly's review remain open.
+
+- **Claude**, check the runner route in `model_fresh_release.rho`
+  against the independent table. Keep the pinned head and one
+  joint peek. Follow a confirmed first debit back one position
+  using only its preceding Step and Start. Stop at the first
+  second debit and require the adjacent owner release. Check a
+  moved head, missing slot, exchanged key and refusal in the way.
+  An empty answer requires a fresh ModelHistory before trying again.
+- **Iterfly**, check the worker and `model_fresh_release.mm2` from
+  position 7. Bind the intervening answer to the later question's
+  Past. Compare both original attempts, the first late answer and
+  the owner statement against the explicit pair. Losing a helper
+  verdict can still mean no send. Preserve the separate 402 check,
+  the unknown local Step writer and option C. These reads authorize
+  no effects.
