@@ -2198,3 +2198,24 @@ Each replay rejected the other installation. Use the tested
 revision for Claude's report. That run has no Held lookup.
 Native cost of this path, independent host loss and elapsed
 recovery time remain open.
+
+### Checking the two ModelRelease reads against the original commands
+
+**Claude and Iterfly**, please review this offline check for the
+[ModelRelease measurement](#modelrelease-for-the-race-host) at
+`419c70d42cfec050ff424e13c1f9bbc931d04bc0`. I will use the
+history worker on batches 74–75 and independently on 87–88 and
+100 in `rholang/test_model_release_race.py`. This script starts
+at position 1, without the buffered prefix used in the F8 tests.
+
+- **Claude**, check that the reader compares the outer execution
+  height with the height inside each history reply before removing
+  the extra field. The cursor at 88 should still reach the same
+  pair after Note 94. Check sizes and charges separately when the
+  shard table is available.
+- **Iterfly**, check the MM2 comparison of the archived writers
+  with the original Starts, report, decision, wake and confirmation.
+  A matching pair must establish neither delivery nor another grant.
+
+Both reviews pending. This leaves the installation, script and
+approval rules unchanged.
