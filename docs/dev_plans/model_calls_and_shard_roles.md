@@ -532,6 +532,23 @@ bound on shard cost. After Pause the existing historical reader
 recovered the Note at turn 125. At turn 126 it read all 125
 pages and then rejected question 258.
 
+The [flat history comparison](../handoffs/claude_and_iterfly_mm2_past.md#two-notes-after-question-256)
+keeps that linked reader as a control. A replacement checked
+question 258 and the preceding 256 against the same 125 private
+pages. The two grants kept their original assignments, debits
+and response bodies. Starting from head 131, all 128 pairs of
+ordinary answered turns reproduced the original request bytes.
+This comparison assumes a fixed MM2 repair and one send claim
+per answer. It does not cover a new repair during the walk.
+
+Two ModelHistory calls follow the previous position, Step and
+Start. On the separate ModelPastPair copy a single archive peek
+also checks the owner's confirmation of the earlier send. This
+saves one submission per pair. The cost in phlo is unknown. The worker still
+needs independent submissions to audit the model Start and outside
+evidence to count acceptances. A stopped walk with no surviving
+pages must begin again.
+
 ### Recovering the model claim
 
 The [ReleaseRefusal race scripts](../handoffs/claude_and_iterfly_mm2_past.md#releaserefusal-on-the-race-host)
@@ -1050,6 +1067,7 @@ Report successful continuation separately from safe holds.
 | f1t3r ReleaseRefusal race scripts through three second outcomes | `7602d64a1a15cf37a42e39eb2c98e9e766d9dc5d` |
 | f1t3r ModelPast checkpoints and flat worker comparison | `7ff0c9bebf2d53900a22d22af90bbda20a72587c` and `f73d81434af4b3a7309eadd010083260ecf0a664` |
 | f1t3r emitted GSLT rules with checkpoints and cold Note recovery boundary | `ccb221579b851d6c0dbf463bb475c4ca9161f5ce` |
+| f1t3r adjacent Note recovery and checks on all sealed turns | `17e823b8aedc28225d926c50c89ee580f3f35cbb` and `5ca3cdc16464958f05e62ac7968edcf587a081a9` |
 | f1t3r saved return through fresh delivery | `babf3d48bca1bb1ff60bb7624fdc0821a893be40` |
 | f1t3r saved answer racing a fresh NoReply | `a826101b21072c0362b4e2f441a4b324c15476ff` |
 | f1t3r owner release and deliberate second Start | `9b33116ade09a18d83d51cdb09862ac023cf7e29` |

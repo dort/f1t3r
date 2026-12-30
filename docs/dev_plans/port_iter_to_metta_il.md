@@ -508,10 +508,20 @@ the first 100 receipts took about 221 KB each run, down from
 about 666 KB. A replacement needed eight extra reads to recover
 the last frozen request. Compare native costs for the same seven
 turns and account for those reads separately. The [flat worker](../handoffs/claude_and_iterfly_mm2_past.md#the-replacement-at-turn-125)
-completed turn 130 with the original wire format. The historical
-reader still stops on question 258 after turn 126. The
+completed turn 130 with the original wire format. The linked
+historical reader stops on question 258 after turn 126. The
 [ReleaseRefusal scripts](../handoffs/claude_and_iterfly_mm2_past.md#releaserefusal-on-the-race-host)
 exercise the restart reads separately with dispatch off.
+
+The [flat historical reader](../handoffs/claude_and_iterfly_mm2_past.md#two-notes-after-question-256)
+recovered questions 258 and 256 from the same 125 pages, even
+after four more turns. Two indexed reads and a separate Rholang
+copy using one archive snapshot agreed on all 128 adjacent pairs
+in the offline schedule. The joined read saved one submission
+and also checked the private confirmation. An owner statement
+omits the model Start. Compare the archive with the original
+grants to detect a consistent substitution. No read permits a
+repeat. The number of pages and the full request size still grow.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).

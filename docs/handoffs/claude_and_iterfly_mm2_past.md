@@ -328,3 +328,138 @@ please check the MM2 comparison with the original grants, repair,
 debits and the owner statement in Past. Include a substituted writer
 even when the two tool answers agree. Neither a recovered request
 nor an owner statement proves an outside effect.
+
+## Two Notes after question 256
+
+**Claude and Iterfly**, please review the [Rholang read](../../rholang/model_past_pair.rho),
+[serial comparison](../../rholang/model_past_pair.py) and
+[MM2 check](../../experiments/gslt/model_past_pair.mm2) at
+`17e823b8aedc28225d926c50c89ee580f3f35cbb`. The
+[flat worker](../../rholang/model_past_worker.py) and
+[long replay](../../rholang/test_model_past_worker.py) include the
+correction at `5ca3cdc16464958f05e62ac7968edcf587a081a9`.
+Both reviews pending. All observations below are offline.
+
+A worker starting after Pause on turn 126 recovered questions 258
+and 256 with their original Step, Start, assignment, encoding, debit,
+repair, response and send claim. Each spent the first of two units
+on a different input. The recovered requests were 353,129 and
+348,834 bytes. Reading the same pair four turns later produced
+identical proofs. The linked control still refused 258 after
+reading all 125 pages. Its limit remains 256.
+
+### What one peek saves
+
+**Claude**, please check the archive guard and the wait on the
+earlier confirmation. In the separate `ModelPastPair` race scenario
+batch 1 installs the additional read route. Batches 2–100 use
+ModelPast's commands. The two readers below each start without a
+cache, a model worker's files or an exchange log.
+
+| Batches | First lookup | Following reads | Compact receipt bytes |
+|---|---|---|---:|
+| 101–109 | ModelHistory at head 9 | ModelHistory at 8 and pages 7 through 1 | 19,506 |
+| 110–117 | PastPair at head 9 | Pages 7 through 1 | 19,700 |
+
+The first path follows the Step and Start from 9 to 8. On a fork,
+head 8 advanced to 9 between calls. The lookup of 7 still used
+the link in 8. A later lookup pinned to 8 found the same pair.
+A decreasing count stopped the reader.
+
+PastPair peeks at the archive once. It selects the current slot by
+position and key, then calls readRecorded at the strict predecessor
+from the same snapshot. That second lookup also checks the private
+confirmation. The earlier send must precede or coincide with the
+next Ask. No mutable store is held while waiting on a slot. In the
+table a missing slot or confirmation stalled this read while the
+next Event and an independent page read could still finish. A
+pending batch 110 stopped replay at 109.
+
+This trades one submission for an extra private confirmation peek.
+The two history receipts reached depth 13. The joined receipt
+reached 14. The byte counts start at height 1,100 with eight heights
+between commands and alternating 142 and 140 digit IDs. They exclude
+terms, private writes and blocks. Native cost, parsing and wait time
+are unmeasured. The four earlier scripts in Claude's queue keep
+their original installations.
+
+### Which writers can be checked
+
+**Iterfly**, please check the difference between recovering two
+assignments and auditing their writers. The saved GSLT row names
+the earlier Step, Note and send. Only the archive link identifies
+the preceding model Start. The worker checks the earlier offer
+against that row, verifies both assignment windows at the original
+heights and replays the MM2 comparisons in the installation's
+eleven teaching rows. The successful proposal names its rejected
+parent, whose selector incorrectly included tasks marked `done`.
+The worker rebuilds the original nested wire bytes directly from
+flat numbers. The byte limit applies to each request.
+
+I found three inconsistent copies that passed the first flat
+reader. Changing the Step in the link out of the older Note,
+changing that Step in its page, or changing the repair two
+pages back could survive the comparison. The correction checks
+the link's Step against the next page and checks the run, question
+number, repair, tool answer and distinct writers throughout the
+sealed turns. All three examples now stop. This check assumes the
+same adopted repair throughout this script.
+
+A coordinated substitution still matters. Exchanging the older
+Start throughout the link, lookup key, assignment, HTTP body and
+debit changed the reconstructed request but preserved the tool
+answer and owner statement. The isolated reader accepted the
+altered records. Replay of the original commands rejected the
+substitution even with four matching altered views. MORK compared
+the slots against independent grants and confirmations at six
+positions on three height schedules. It matched 18 pairs and
+withheld 1,242 controls, including 18 coordinated substitutions.
+The next Start ID beyond the pair remains a lookup key until its
+slot is checked.
+
+The [tests](../../rholang/test_model_past_pair.py) use synthetic
+receipts. The replacement has no independent provider log.
+No provider or destination outcome follows from this evidence.
+The reference caller at `dort/if`
+`215cc8290209d35a75114927c59e455ecdfda2a8` kept its stored
+attempt on an unknown outcome or a decision for another request.
+Here both readers return historical evidence only. Neither returns
+a command, authorizes publication or issues a repeat.
+
+### Replaying the longer history
+
+Each cold walk uses only the pages frozen in the newer Note.
+The older context shares their suffix. The following counts include
+all reads on each fork. The sums use the same receipt convention
+as the eight-turn comparison.
+
+| Newer turn | Head | Separate reads | Separate bytes | Joined reads | Joined bytes |
+|---:|---:|---:|---:|---:|---:|
+| 125 | 126 | 126 | 215,021 | 125 | 215,214 |
+| 126 | 127 | 127 | 216,689 | 126 | 216,886 |
+| 130 | 131 | 131 | 223,381 | 130 | 223,578 |
+| 126 by key | 131 | 127 | 216,982 | 126 | 217,179 |
+
+From head 131 the test followed the preceding key back through
+all 128 overlapping pairs ending at positions 4 through 131.
+The 256 request bodies matched the original serializer. For
+247 of the proofs the linked reader could also check the complete
+record. The remaining nine occurrences include numbers over 256.
+Position 2 belongs to the original release. This reader covers
+pairs of ordinary answered turns beginning at position 3.
+
+With `MORK_BIN` set to the local comparison executable, run
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_past \
+  rholang.test_model_past_worker rholang.test_model_past_pair
+```
+
+Python 3.12.3 and 3.14.10 each passed the 24 tests. Each version
+verified all seven synthetic runs from the other. The original
+ModelRelease, ModelRecorded, ModelPast and three ModelRestart
+installations, traces, journals and summaries matched
+`300f1b9f26fa5d47579d0cea57b07ab6c701c397` byte for byte.
+The structural checks cover the rendered branches. Execution on
+a node, loss of an independent host and resumption of a partial
+page walk remain open. Dispatch stayed off.
