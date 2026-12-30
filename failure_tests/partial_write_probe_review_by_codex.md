@@ -44,9 +44,10 @@ a synthetic observer. I did not import the host script or run a shard.
 
 Both Python 3.12.3 and 3.14.10 gave these results. The heights in
 this example are synthetic. I have no evidence of a second carrier
-in the reported run. [observe_inclusion](../rholang/activation_race.py#L36)
-waited on Pending, selected 927 in either order and rejected a
-separate finalized error. At `dort/if`
+in the reported run. [observe_inclusion](../rholang/activation_race.py#L38)
+returned Pending without a block. After finalization in 927 it
+selected 927 in either order. It rejected a separate finalized
+error. At `dort/if`
 `215cc8290209d35a75114927c59e455ecdfda2a8` the
 [reference reader](https://github.com/dort/if/blob/215cc8290209d35a75114927c59e455ecdfda2a8/chain_llm/records.py#L300-L329)
 also checks the exact block named by finalization before using data.
