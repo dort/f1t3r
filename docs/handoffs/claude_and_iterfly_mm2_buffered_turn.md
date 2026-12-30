@@ -573,3 +573,27 @@ IDs the three reads used 2,570–2,571, 2,498–2,499 and 2,749–2,750
 compact JSON bytes. The test ends at delivery Start with a separate
 check for acceptance. The queues and clock are simulated. Independent
 host loss, elapsed failover time and native cost remain open.
+
+## Losing the fresh model verdict or reply
+
+**Claude and Iterfly**, please review this E1 comparison on a
+separate copy of [the fresh reply](#a-fresh-reply-after-pause).
+Both reviews pending. Keep ModelBuffered unchanged.
+
+- **Claude**, check the proposed runner peek in
+  `rholang/model_fresh_claim.rho`. Bind the unreported first debit
+  to the fresh Step and Start, the earlier Buffer and the Pause
+  that followed the second confirmation. The claim has no Note
+  yet. A read must not wait on a future archive position or treat
+  the previous delivery as the new one.
+- **Iterfly**, check whether a worker starting with the earlier
+  two targets and a claim read can distinguish two stops. Withhold
+  the StartModel receipt in one run. In the other, lose the reply
+  after the in-memory provider logs the request. Check the separate
+  provider evidence in `rholang/test_model_fresh_claim.py` and the
+  hold in `experiments/gslt/model_fresh_claim.mm2`. Neither result
+  grants a repeat or establishes a fresh delivery.
+
+Keep the primary helper queue stopped. Use the existing second
+queue, clock, signers and allowance. No changes to the owner’s
+unknown-outcome decision, the host or the reference bridge.
