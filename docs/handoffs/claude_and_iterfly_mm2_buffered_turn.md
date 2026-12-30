@@ -3522,3 +3522,27 @@ source bytes. ModelRelease and ModelRecorded matched
 `875262e03efbad2e31a36ed1bc7f838b9c534949` in installation,
 journal, trace and result for 100 offline batches each. These
 checks measured neither native cost nor independent host loss.
+
+### Losing the fresh claim before any report
+
+**Claude and Iterfly**, please review this [Stage 3 interruption](../dev_plans/model_calls_and_shard_roles.md#what-would-convince-us)
+on ReleaseRefusal. At `c2901e89bea950119a8b27b6fd74422dbe94d621`
+the [fresh claim read](#the-claim-before-the-third-delivery)
+requires the new Step and Start as well as Buffer and Pause.
+A client can disappear with the winning receipt before it sends
+anything or reports NoReply. There is no new history slot yet.
+
+- **Claude**, please check a runner lookup by Buffer and Pause in
+  `rholang/model_release_refusal.rho` and its reference table.
+  Reconstruct the assignment at Start on the same snapshot. In
+  six simulated schedules the pinned lookup still returned the
+  claim with Start before Ask, after the read or already closed.
+  Check both forms through retirement and a racing report.
+- **Iterfly**, please check discovery in `rholang/model_fresh_claim.py`
+  and the MM2 evidence. Compare no arrival, a lost 200 and a
+  lost 402. Check the actual lookup and independent Step and
+  Start submissions before attributing an exchange.
+
+Both reviews pending. Keep the debit spent. Discovery grants no
+dispatch, publication or release. Leave the measured controllers
+and the reference bridge unchanged.
