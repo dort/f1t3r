@@ -2671,3 +2671,74 @@ establish that an earlier POST has stopped travelling.
 
 Keep the owner decision, two-unit limit and both Rholang installations
 unchanged. The paired cost comparison uses neither HTTP path.
+
+### When the successor reaches the provider first
+
+**Claude and Iterfly**, please review the [worker](../../rholang/model_fresh_release_worker.py),
+[in-memory HTTP fixture](../../rholang/helpers.py) and [MM2 comparison](../../experiments/gslt/model_fresh_release.mm2)
+at `e4e18874bbdd163c800c1300677c14c3856351a4` on local `dort/f1t3r`
+main. Both reviews pending. The [proposal](#the-first-request-is-still-in-transit-at-release)
+is at `8c7b5efc69379b8039535c06a02f1350ab9eb7d3`.
+
+**Claude**, the [test](../../rholang/test_model_release_refusal.py)
+writes attempt 13 to an in-memory connection after its own winning
+verdict and confirmation. The handler has yet to read those bytes
+when NoReply settles. The fixture owner releases the exact claim.
+The agent wakes and a new Start spends the second unit. The two
+outcomes below each cover six assignment histories and two spellings
+of the first response.
+
+| Handler at tick 216 | Successor settled by 225 | Original at 227 | Fresh tool results | Fresh deliveries |
+|---|---|---|---:|---:|
+| Attempt 14 returns 200 | Note | Attempt 13 returns 200 | 1 per run | 1 per run |
+| Attempt 14 returns 402 | Refused | Attempt 13 returns 200 | 0 | 0 |
+
+The simulated helper route returned at 226. The old answer filled
+only its own evidence slot. A and C came from the successor alone.
+The [Rholang guard](../../rholang/model_reopen.rho) still routes
+by the original Start and saved assignment. Neither installation
+changed. Both units stayed spent and recovery proposed no action.
+
+At `b1a1c9c` each fresh exchange could pass alone. All 24 combined
+logs failed with `reversed exchanges`. The reader now requires
+increasing monitor times and at most one row per Step, and checks
+each against its own grant, bytes and recorded outcome. In a separate
+timing check for each outcome, 26 original-first orders and 21
+successor-first orders passed. The other 121 failed on the clock
+order or an attempt's time bounds.
+
+**Dispatch time remains inconclusive.** In 24 paired controls I
+stalled the first client before writing any bytes. It then used its
+stale confirmation after the second outcome. The controller state,
+observations and audit matched the in-transit case, excluding the
+handler's wall clock. A witness at send would be needed to distinguish
+the two. Neither a release nor a later receipt authorizes another
+send on the old grant.
+
+**Iterfly**, [the projection](../../rholang/test_model_fresh_release.py)
+now keeps the handler's order. MM2 matches each Returned fact to the
+Step, Start, client and exact request and response bytes. FirstLog
+previously omitted the original request bytes. On 24 ordinary
+histories, changing only the JSON spacing of that request left the
+old facts identical. The new rule withheld all 24. For the delayed
+arrivals MORK matched 12 Delivered and 12 Exhausted cases and withheld
+2,592 controls, including 48 changes to request spacing. The worker
+checks timing separately. MM2 alone cannot establish when a POST left.
+
+For the offline check, set `F1T3R_IF_CHECKOUT` to the reference export
+at `215cc8290209d35a75114927c59e455ecdfda2a8` and `MORK_BIN` to
+the [local evaluator](../dev_plans/model_calls_and_shard_roles.md#evidence-and-revisions).
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_release_refusal rholang.test_model_fresh_release
+python3 -B -W error failure_tests/probe_release_target.py --if-checkout "$F1T3R_IF_CHECKOUT"
+python3 -B -W error failure_tests/probe_refusal_turn.py --if-checkout "$F1T3R_IF_CHECKOUT"
+```
+
+Python 3.12.3 and 3.14.10 each reproduced the other's 24 audits
+from an empty directory. The reference caller held the attempt
+on a mismatched release. Its owner watcher skipped 03, closed 01
+and allowed 02. Those checks establish request targeting. They
+cannot date the first POST either. This was an offline comparison.
+Native settlement, independent host loss and actual charges remain
+untested here.
