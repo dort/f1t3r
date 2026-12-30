@@ -1,4 +1,4 @@
-"""Audit the released question through a second NoReply or Note. No signer or dispatch."""
+"""Audit the released question through NoReply or a confirmed delivery and local Ask."""
 import json
 import sys
 
@@ -46,7 +46,7 @@ def released(receipt, run, read, target):
 
 def check_note(run, read, old, phase, height, context, current):
     """Check the compressed Note with the existing program, response and delivery validators."""
-    _, step, fields, _, offer, prediction, at, body, delivery = phase
+    _, step, fields, _, offer, prediction, at, body, delivery, _ = phase
     require(isinstance(offer, list) and offer[4:5] == [["Number", current["number"]]],
             "wrong successor number")
     # successor checked the debit against the release. The generic
@@ -62,6 +62,31 @@ def check_note(run, read, old, phase, height, context, current):
     return proof
 
 
+def continuation(run, offer, delivery, steps, height):
+    """Rebuild the exact owner submissions. A statement cannot supply a destination row."""
+    require(isinstance(steps, list) and len(steps) <= 3 and (delivery or not steps),
+            "invalid delivery path")
+    if not delivery:
+        return ["Offered"], [], []
+    _, send, sent = delivery
+    writers, times = [send], [sent]
+    for pair in steps:
+        match pair:
+            case [str(writer), at] if writer and type(at) is int and times[-1] <= at <= height:
+                writers.append(writer)
+                times.append(at)
+            case _:
+                raise ValueError("invalid delivery writer or height")
+    phase = "Started" if not steps else "Held" if len(steps) == 1 else "OwnerConfirmed"
+    status = [phase, *writers[:3]]
+    commands, _ = model_delivery_status.delivery_terms(run, offer, status)
+    following = []
+    if len(steps) == 3:
+        commands.append((writers[3], "agent", ["Step"]))
+        following = ["Ask", ["Number", offer[4][1] + 1], *steps[2]]
+    return status, following, list(zip(times, commands, strict=True))
+
+
 def successor(run, read, old, decision, phase, height):
     """Rebuild the later request from the unchanged Past and repair checked in Rholang."""
     owner, closed, _ = decision
@@ -71,7 +96,7 @@ def successor(run, read, old, decision, phase, height):
             return [], None, wake
         case (["Ask", str(step), fields, debit]
               | ["Reported", str(step), fields, debit, _, _, _]
-              | ["Noted", str(step), fields, debit, _, _, _, _, _]) if step:
+              | ["Noted", str(step), fields, debit, _, _, _, _, _, _]) if step:
             assignment, recipe = model_encoding_worker.assignment(fields)
             _, through, claim = assignment
             start = model_clients_worker.check_assignment(*assignment, height)
@@ -107,14 +132,14 @@ def successor(run, read, old, decision, phase, height):
         current.update(report=report, answer=writer, response=model_body.response_bytes(body).hex() if body else None)
     elif phase[0] == "Noted":
         proof = check_note(run, read, old, phase, height, context, current)
-        offer, _, noted, body, delivery = phase[4:]
+        offer, _, noted, body, delivery, steps = phase[4:]
         answer = ["AnswerModel", *refs, start, ["Wants", "open_tasks"], body]
         actions.append((noted, (proof["note"], client, answer)))
-        if delivery:
-            role, send, sent = delivery
-            actions.append((sent, (send, role, ["Start", offer])))
+        status, following, path = continuation(run, offer, delivery, steps, height)
+        actions.extend(path)
         current.update(answer=proof["note"], response=proof["client_response"]["body"],
-                       value=proof["value"], delivery=delivery, destination="Unknown")
+                       value=proof["value"], delivery=delivery, status=status, following=following,
+                       destination="Unknown")
     return actions, current, []
 
 
@@ -145,9 +170,20 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
     if late:
         writer, at, body = late
         answer = ["AnswerModel", *refs, start, ["Wants", "open_tasks"], body]
-        actions.append((at, (writer, old["client"], answer)))
-    # The late write can straddle the owner, the wake or the new claim.
-    commands.extend(action for _, action in sorted(actions, key=lambda item: item[0]))
+        # A late write can straddle any transition, even during Held.
+        # Preserve causal order among the other commands at equal heights.
+        position = len(actions)
+        for i, (when, (other, _, _)) in enumerate(actions):
+            if when == at:
+                match seen.get(writer), seen.get(other):
+                    case [_, _, int(end)], [_, int(begin), _] if end < begin:
+                        position = i
+                        break
+            elif when > at:
+                position = i
+                break
+        actions.insert(position, (at, (writer, old["client"], answer)))
+    commands.extend(action for _, action in actions)
     writers, timing = model_fresh_reply.check_writers(run, uri, original, reply, prior, later, commands, outage)
 
     rows = {ask: []}
@@ -173,7 +209,7 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
                     "different second response bytes")
     if more:
         match phase, more:
-            case (["Noted", _, _, _, offer, _, _, _, ["helper", send, _]],
+            case (["Noted", _, _, _, offer, _, _, _, ["helper", send, _], _],
                   [[at, row]]) if type(at) is int and at >= seen[send][2]:
                 check_receipt({"row": row}, {"row": ["Accepted", run, offer, send]})
                 current["destination"] = model_buffered_reply.window(at, stop, back)

@@ -67,29 +67,83 @@
     }
   } |
 
-  // readDelivery uses the caller's snapshot to check the current offer,
-  // its one new Past row and any helper Start. Only return the changing
-  // parts of the Note once the two frozen contexts have been compared.
+  // The latest delivery hold, its confirmation and the first local Step
+  // have independent writers. A late model answer changes only the archive.
+  contract trackDelivery(@steps, @kind, @writer, @height, out) = {
+    match [kind, steps] {
+      ["Held", _] => out!([[writer, height]])
+      ["Recorded", [_]] => out!(steps ++ [[writer, height]])
+      ["Ask", [_, _]] => out!(steps ++ [[writer, height]])
+      ["LateAnswer", _] => out!(steps)
+      ["Ignored", _] => out!(steps)
+      ["Recalled", _] => out!(steps)
+      _ => out!([])
+    }
+  } |
+
+  // readDelivery already checked the exact offer and the entire suffix
+  // starting at its tool result. Allow no intervening or newer Past row.
+  contract afterDelivery(@facts, @job, @status, @steps, @delivery, @past, @n, @noted, @height, out) = {
+    new ready in {
+      ready!([facts.nth(1), facts.nth(2), facts.nth(4)] ==
+             [["Turn", ["Think"]], ["At", ["Number", (n + 2)]], ["Ready"]]) |
+      for (@before <- ready) {
+        match [status, steps, delivery] {
+          [["Offered"], [], []] =>
+            out!(before)
+          [["Started", _], [], ["helper", _, sent]] =>
+            out!(before and not (sent < noted) and not (height < sent))
+          [["Held", _, hold], [[writer, at]], ["helper", _, sent]] =>
+            out!(job.nth(0) == "Held" and hold == writer and before and
+                 not (sent < noted) and not (at < sent) and not (height < at))
+          [["OwnerConfirmed", _, hold, owner], [[first, at], [second, confirmed] ...rest], ["helper", _, sent]] => {
+            if (job == [] and hold == first and owner == second and not (sent < noted) and not (at < sent) and
+                not (confirmed < at) and not (height < confirmed) and
+                facts.nth(3).nth(1).length() == (past.length() + 2)) {
+              match rest {
+                [] => out!(before)
+                [[_, asked]] =>
+                  out!(not (asked < confirmed) and not (height < asked) and
+                       [facts.nth(1), facts.nth(2), facts.nth(4)] ==
+                       [["NoTurn"], ["At", ["Number", (n + 3)]], ["Model", ["Number", (n + 2)]]])
+                _ => out!(false)
+              }
+            } else { out!(false) }
+          }
+          _ => out!(false)
+        }
+      }
+    }
+  } |
+
+  // Both private reads use the same joint peek. Return the changing
+  // parts of the Note only after comparing the two frozen contexts.
   contract answeredAgain(@facts, @store, @job, @index, @previous, @input, @base, @original,
-                         @past, @n, @height, out) = {
+                         @past, @n, @height, @steps, out) = {
     new found in {
       readDelivery!(facts, store, job, index, [], height, *found) |
       for (@view <- found) {
         match view {
           [_, _, _, link, [step, ["ModelNote", [priority, through, [client, start, called], recipe],
             origin, context, ["send.0", "fixture", event, ask, number, repair, writer, value],
-            prediction, noted], delivery, [["HTTP", "200", prefix, winner, first, tail], debit]], _] => {
+            prediction, noted], delivery, [["HTTP", "200", prefix, winner, first, tail], debit]], status] => {
             if (link == previous and origin == base and store == original and
                 context == ["Context", original, ["Question", input, step], past] and
                 event == input and ask == step and number == ["Number", (n + 1)] and
                 repair == store.nth(1) and start == winner and index.nth(1) == [step, start] and
                 debit == [input, 2, 2, [step, start], []] and debit == index.nth(3) and
-                facts == ["State", ["Turn", ["Think"]], ["At", ["Number", (n + 2)]],
-                          ["Past", ([["Did", "open_tasks", value]] ++ past)], ["Ready"]] and
+                facts.nth(0) == "State" and facts.nth(3).nth(0) == "Past" and
                 not (noted < called) and not (height < noted)) {
-              out!(["Noted", step, [priority, through, [client, start, called], recipe], debit,
-                    ["send.0", "fixture", event, ask, number, repair, writer, value], prediction,
-                    noted, ["HTTP", "200", prefix, winner, first, tail], delivery])
+              new checked in {
+                afterDelivery!(facts, job, status, steps, delivery, past, n, noted, height, *checked) |
+                for (@valid <- checked) {
+                  if (valid) {
+                    out!(["Noted", step, [priority, through, [client, start, called], recipe], debit,
+                          ["send.0", "fixture", event, ask, number, repair, writer, value], prediction,
+                          noted, ["HTTP", "200", prefix, winner, first, tail], delivery, steps])
+                  } else { out!([]) }
+                }
+              }
             } else { out!([]) }
           }
           _ => out!([])
@@ -101,7 +155,7 @@
   // Only an exact match at distance zero can propose a wake. Archived
   // means a later head without a classified successor, even mid-turn.
   contract releasePhase(@facts, @store, @job, @index, @distance, @base, @original, @past,
-                        @n, @key, @input, @report, @owner, @height, out) = {
+                        @n, @key, @input, @report, @owner, @height, @steps, out) = {
     match [distance, job] {
       [0, ["Released", _, _, _, _, _]] => {
         if (index.nth(1) == key and store == original and
@@ -124,17 +178,28 @@
           reportedAgain!(index, job, key, input, base, store, past, n, *out)
         } else { out!([]) }
       }
-      [1, ["Offered", _]] =>
-        answeredAgain!(facts, store, job, index, key, input, base, original, past, n, height, *out)
-      [1, ["Started", _, _]] =>
-        answeredAgain!(facts, store, job, index, key, input, base, original, past, n, height, *out)
-      _ => out!(["Archived"])
+      _ => {
+        new live in {
+          match [distance, job] {
+            [1, ["Offered", _]] => live!(true)
+            [1, ["Started", _, _]] => live!(true)
+            [1, ["Held", _, _, _]] => live!(true)
+            [1, []] => live!(steps != [])
+            _ => live!(false)
+          } |
+          for (@check <- live) {
+            if (check) {
+              answeredAgain!(facts, store, job, index, key, input, base, original, past, n, height, steps, *out)
+            } else { out!(["Archived"]) }
+          }
+        }
+      }
     }
   } |
 
   // The job, allowance, decision and both late slots share one joint
   // peek. A later head cannot license a wake.
-  contract resolvedNote(@facts, @store, @job, @index, @target, @height, out) = {
+  contract resolvedNote(@facts, @store, @job, @index, @target, @height, @steps, out) = {
     new found in {
       lookupNote!(index, target, *found) |
       for (@entry <- found) {
@@ -151,7 +216,7 @@
                       assignment == [client, through, recipe] and not (at < lost) and not (height < at)) {
                     new phase in {
                       releasePhase!(facts, store, job, index, index.nth(0) - position, base,
-                                    original, past, n, [ask, start], input, report, owner, height, *phase) |
+                                    original, past, n, [ask, start], input, report, owner, height, steps, *phase) |
                       for (@current <- phase) {
                         if (current == []) { out!([]) }
                         else {

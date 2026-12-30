@@ -90,7 +90,10 @@ class Allowance:
         # The model's adapter gives the existing Note and delivery checks
         # the same snapshot as the positional peek in the contract.
         current, entries = {}, {}
-        if head:
+        # The delivery hold, confirmation and local GSLT transitions
+        # need only the live cell. They can finish even if a concurrent
+        # history reader is waiting for the private slot at the head.
+        if head and signal[:1] not in (["Unknown"], ["Confirm"], ["Step"], ["Answer"]):
             step, start = head
             current[step] = [start, deliveries.get(step, [])]
             entries[step, start] = slots[count][1:]

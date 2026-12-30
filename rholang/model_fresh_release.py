@@ -2,11 +2,16 @@
 from pathlib import Path
 
 from . import (check_replies, last_batch, model_allowance, model_body, model_clients,
-               model_encoding, model_fresh_outcome, model_reopen)
+               model_delivery_status, model_encoding, model_fresh_outcome, model_reopen)
 from .probe import require
 
 
 class FreshRelease(model_fresh_outcome.FreshOutcome):
+    @staticmethod
+    def initial():
+        *state, trail = model_fresh_outcome.FreshOutcome.initial()
+        return [*state, [], trail]
+
     def install(self, run, keys, *, preferred):
         source = super().install(run, keys, preferred=preferred)
         # The original guard also occurs in resolveStep on this copy.
@@ -17,12 +22,18 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
         layer = Path(__file__).with_suffix(".rho").read_text()
         reader = last_batch.reader_route(
             run, "ReleaseHistory", '["ReleaseHistory", target]',
-            "@facts, @store, @job, _ <<- cell & @index <<- archive",
-            "resolvedNote!(facts, store, job, index, target, height, *result)")
+            "@facts, @store, @job, @journal <<- cell & @index <<- archive",
+            "resolvedNote!(facts, store, job, index, target, height, journal.nth(2), *result)")
         history = f'            ["{run}", ["ModelHistory", target]] =>'
         for old, new in (
             ("readOutcome, resolveStep,", "readOutcome, resolveStep, linkStep, putResolution, "
-             "readSuccessor, reportedAgain, answeredAgain, releasePhase, resolvedNote,"),
+             "readSuccessor, reportedAgain, trackDelivery, afterDelivery, answeredAgain, releasePhase, resolvedNote,"),
+            ("[{}, []]) |", "[{}, [], []]) |"),
+            ("new result, progress in {", "new result, progress, tracked in {"),
+            ("for (@records <- updated; @trail <- progress) {",
+             """trackDelivery!(decisions.nth(2), kind, *actual.toString(), height, *tracked) |
+                    for (@records <- updated; @trail <- progress; @steps <- tracked) {"""),
+            ("[records, trail])", "[records, trail, steps])"),
             ("resolveStep!(actor, signal, identity, facts, store, job, height, *out)\n",
              "linkStep!(actor, signal, identity, facts, store, job, height, *out)\n" + wake),
             ("  contract entry(", save + routes + "\n" + layer + "\n  contract entry("),
@@ -34,6 +45,32 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
         return source
 
     def transition(self, state, actor, signal, deploy, *, run, height, preferred):
+        # The inherited transition and its readers share the seven original fields.
+        *base, steps, trail = state
+        original = [*base, trail]
+        if len(signal) == 2 and signal[0] == "ReleaseHistory":
+            if actor != "runner":
+                return "Ignored", state, ["Quiet"], []
+            view = snapshot(original, run, signal[1], height, steps)
+            if view is None:
+                return None
+            return "ReleaseHistory", state, ["Quiet"], [deploy, view]
+        result = self.advance(original, actor, signal, deploy, run=run, height=height, preferred=preferred)
+        if result is None:
+            return None
+        kind, after, effect, details = result
+        # Only changes to the live GSLT facts, job or store advance or
+        # displace the delivery path. The old late slot is independent.
+        if after[:3] != state[:3]:
+            if kind == "Held":
+                steps = [[deploy, height]]
+            elif (kind, len(steps)) in (("Recorded", 1), ("Ask", 2)):
+                steps = [*steps, [deploy, height]]
+            else:
+                steps = []
+        return kind, [*after[:-1], steps, after[-1]], effect, details
+
+    def advance(self, state, actor, signal, deploy, *, run, height, preferred):
         facts, store, job, decisions, index, slots, trail = state
         count, head, evidence, budget = index
         ignored = "Ignored", state, ["Quiet"], []
@@ -43,13 +80,6 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
             return kind, [after, store, waiting, decisions, updated, slots, trail], ["Quiet"], details
 
         match signal:
-            case ["ReleaseHistory", target]:
-                if actor != "runner":
-                    return ignored
-                view = snapshot(state, target, height)
-                if view is None:
-                    return None
-                return "ReleaseHistory", state, ["Quiet"], [deploy, view]
             case ["AnswerModel", _, _, _, _, str(start), _, body] if start in evidence:
                 match evidence[start]:
                     case ["Superseded", [_, closed, command] as decision, [], [client, through, recipe] as assignment]:
@@ -94,38 +124,50 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
         return super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
 
 
-def answered(state, previous, event, base, original, past, n, height):
-    """Link the next private Note to the release while its delivery is live."""
-    facts, store, job, _, index, slots, _ = state
-    try:
-        found = model_allowance.lookup(index, slots, [])
-    except KeyError:
-        return None
-    match found:
-        case [link, [step, ["ModelNote", [_, _, [_, start, called], _] as fields,
+def answered(state, run, previous, event, base, original, past, n, height, steps):
+    """Link the next private Note to the release through the first local Ask."""
+    facts, store, job, _, index, _, _ = state
+    view = model_delivery_status.snapshot(state[:6], run, [], height)
+    if not view:
+        return view
+    match view:
+        case [_, _, _, link, [step, ["ModelNote", [_, _, [_, start, called], _] as fields,
               origin, context, ["send.0", "fixture", _, _, _, _, _, value] as offer,
-              prediction, noted], delivery, [["HTTP", "200", _, winner, _, _] as body, debit]]]:
+              prediction, noted], delivery, [["HTTP", "200", _, winner, _, _] as body, debit]], status]:
             key = [step, start]
             expected = ["Context", original, ["Question", event, step], past]
-            after = ["State", ["Turn", ["Think"]], ["At", ["Next", ["Next", n]]],
-                     ["Past", ["Add", ["Did", "open_tasks", value], past]], ["Ready"]]
+            number = ["Next", ["Next", n]]
+            history = ["Add", ["Did", "open_tasks", value], past]
             if not (link == previous and origin == base and store == original and context == expected
                     and offer[2:6] == [event, step, ["Next", n], store[1]] and start == winner
                     and index[1] == key and debit == index[3] == [event, 2, 2, key, []]
-                    and facts == after and called <= noted <= height):
+                    and called <= noted <= height):
                 return []
-            if delivery == []:
-                expected_job = ["Offered", offer]
-            elif len(delivery) == 3 and delivery[0] == "helper":
-                expected_job = ["Started", offer, delivery[1]]
+            match status, steps:
+                case (["Offered"] | ["Started", _]), []:
+                    pass
+                case ["Held", _, hold], [[writer, _]] if hold == writer and job[0] == "Held":
+                    pass
+                case ["OwnerConfirmed", send, hold, decision], [[first, _], [second, _], *rest]:
+                    if job or (hold, decision) != (first, second) or len(rest) > 1:
+                        return []
+                    statement = ["OwnerConfirmed", ["Accepted", run, offer, send], hold, decision]
+                    history = ["Add", ["Did", "send.0", statement], history]
+                case _:
+                    return []
+            times = [noted, *delivery[2:], *(at for _, at in steps), height]
+            if times != sorted(times):
+                return []
+            if len(steps) == 3:
+                after = ["State", ["NoTurn"], ["At", ["Next", number]], ["Past", history], ["Model", number]]
             else:
-                return []
-            if job == expected_job:
-                return ["Noted", step, fields, debit, offer, prediction, noted, body, delivery]
+                after = ["State", ["Turn", ["Think"]], ["At", number], ["Past", history], ["Ready"]]
+            if facts == after:
+                return ["Noted", step, fields, debit, offer, prediction, noted, body, delivery, steps]
     return []
 
 
-def snapshot(state, target, height):
+def snapshot(state, run, target, height, steps):
     """Use the immutable report to reconstruct the only acceptable owner target."""
     facts, store, job, _, index, slots, _ = state
     count, head, evidence, budget = index
@@ -161,8 +203,8 @@ def snapshot(state, target, height):
         if prior != target[1:] or budget != [event, 2, 2, key, []] or origin != base or wait != expected:
             return []
         phase = ["Reported", key[0], fields, budget, writer, lost, job[-1]]
-    elif target[0] + 1 == count and job[:1] in (["Offered"], ["Started"]):
-        phase = answered(state, target[1:], event, base, original, past, n, height)
+    elif target[0] + 1 == count and (job[:1] in (["Offered"], ["Started"], ["Held"]) or not job and steps):
+        phase = answered(state, run, target[1:], event, base, original, past, n, height, steps)
         if not phase:
             return phase
     elif target[0] < count:

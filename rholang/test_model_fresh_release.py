@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from experiments.gslt.check_row_evidence import compare_actions
-from . import (check_replies, helpers, model_body, model_clients, model_delivery, model_flat,
+from . import (check_replies, helpers, model_body, model_clients, model_delivery, model_delivery_status, model_flat,
                model_fresh_release, model_fresh_release_worker as worker, model_fresh_relay)
 from .test_model_claim import claim_orders
 from .test_model_fresh_claim import InterruptedClaim
@@ -24,8 +24,8 @@ TARGET = [4, "question", "claim"]
 WAKE = ["ResumeModel", "fresh", "question", "claim", "missing", "release"]
 
 
-def release_facts(config, data, proof, atoms):
-    """Intern complete byte strings so the two MM2 comparisons share equality tests."""
+def release_facts(config, data, proof, atoms, *, statement=None):
+    """Keep an owner statement separate from an independent destination record."""
     def atom(raw):
         return atoms.setdefault(raw, f"bytes{len(atoms)}")
 
@@ -61,18 +61,33 @@ def release_facts(config, data, proof, atoms):
     def offered(row):
         return (*row[2:4], str(row[4][1]), *row[5:7], *row[7][1])
 
-    offer, _, _, body, (helper, send, _) = phase[4:]
-    _, _, row, accepted = data["destination"][-1][1]
+    offer, _, _, body, (helper, send, _), steps = phase[4:]
+    facts.extend([
+        ("Returned", *logged, atom(base64.b64decode(second["response_body"]))),
+        ("Note", old, start, following, claim, holder, offer[6], atom(model_body.response_bytes(body))),
+        ("Offer", *offered(offer)),
+        ("Start", helper, successor["answer"], send),
+    ])
+    for _, (_, _, row, accepted) in data["destination"][2:]:
+        facts.append(("Accepted", *offered(row), accepted))
+    if statement is None:
+        return [*facts, ("CheckDelivery",)]
+    _, _, claimed, reported = statement
+    _, _, hold, confirmed = successor["status"]
     return [*facts,
-            ("Returned", *logged, atom(base64.b64decode(second["response_body"]))),
-            ("Note", old, start, following, claim, holder, offer[6], atom(model_body.response_bytes(body))),
-            ("Offer", *offered(offer)),
-            ("Start", helper, successor["answer"], send),
-            ("Accepted", *offered(row), accepted)]
+            ("Unknown", "owner", offer[6], send, hold),
+            ("Confirm", "owner", *offered(claimed), reported, hold, confirmed),
+            ("Following", *(writer for writer, _ in steps)),
+            ("Included", "agent", "Step", data["latest"]["inclusions"]["following"]["deploy"])]
 
 
 class ReleaseScenario(RelayScenario, InterruptedClaim):
     controller = model_fresh_release.FreshRelease(A, 2000)
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.before = [*cls.before[:6], [], cls.before[-1]]
 
     def held(self, config=(A, A, False), compact=False):
         state, log, _, data = self.stop(config, compact)
@@ -347,6 +362,8 @@ class ReleaseTests(ReleaseScenario, unittest.TestCase):
         self.assertEqual(source.count('signal == ["AnswerModel",'), 6)
         for call in ('out!(["Ask", step, [priority, through, claim, recipe], budget])',
                      'out!(["Released"])', 'out!(["Archived"])',
+                     'out!([[writer, height]])',
+                     'trackDelivery!(decisions.nth(2), kind, *actual.toString(), height, *tracked)',
                      'readDelivery!(facts, store, job, index, [], height, *found)'):
             self.assertEqual(source.count(call), 1)
             with self.assertRaises(ValueError):
@@ -579,9 +596,17 @@ class SuccessorNote(SecondCall, unittest.TestCase):
         peek, _ = self.issue_fresh(data, claimed, *second, 1147)
         current, _ = self.issue_fresh(data, peek, *first, 1148)
         signal = ["Start", peek[2][1]]
-        result = model_delivery.delivery(peek[:-1], current[:-1], "helper", signal, "stale",
+        result = model_delivery.delivery(peek[:6], current[:6], "helper", signal, "stale",
                                          run=self.run_id, height=1148, preferred=A)
-        self.assertEqual(result, ("Ignored", current[:-1], ["Quiet"], []))
+        self.assertEqual(result, ("Ignored", current[:6], ["Quiet"], []))
+        # A complete late write before the peek already appears in both
+        # snapshots. Both serial orders allow Start, even at one height.
+        start = ["Start", model_flat.pack(signal[1])]
+        after, left = self.apply(current, "helper", start, "sent", 1148)
+        started, right = self.apply(peek, "helper", start, "sent", 1148)
+        before, _ = self.apply(started, *first, 1148)
+        self.assertEqual((left["kind"], right["kind"]), ("Started", "Started"))
+        self.assertEqual(after, before)
         self.observe_release(current, data, 1149)
         proof = worker.recover(**data)
         self.assertEqual((proof["answer"], proof["successor"]["delivery"]), (RETURN, []))
@@ -637,7 +662,7 @@ class SuccessorNote(SecondCall, unittest.TestCase):
             with self.assertRaises(ValueError):
                 worker.recover(**dict(data, destination=rows))
 
-    def test_archived_during_a_live_ask_does_not_mean_the_turn_finished(self):
+    def test_the_local_ask_is_identifiable_until_pause(self):
         data, sent = self.finish()
         row = data["destination"][-1][1]
         held, _ = self.apply(sent, "owner", ["Unknown", row[2], "sent"], "hold-fresh", 1161)
@@ -646,11 +671,16 @@ class SuccessorNote(SecondCall, unittest.TestCase):
         self.assertEqual((result["kind"], result["state"][0][4], asked[2]), ("Ask", ["Model", ["Number", 14]], []))
         self.assertEqual(asked[4][3], sent[4][3])
         receipt = self.observe_release(asked, data, 1164)
+        _, _, _, phase = worker.released(receipt, self.run_id, data["latest"]["read"], TARGET)
+        self.assertEqual(phase[-1], [["hold-fresh", 1161], ["confirmed", 1162], ["following", 1163]])
+        self.refused(asked, "agent", WAKE, 1167)
+        rested, _ = self.apply(asked, "helper", ["Answer", ["Number", 14], ["Rests"]], "pause-fresh", 1168)
+        receipt = self.observe_release(rested, data, 1169)
         old, decision, late, phase = worker.released(receipt, self.run_id, data["latest"]["read"], TARGET)
         self.assertEqual((old["key"], decision[0], late[0], phase), (TARGET[1:], "release", RETURN, ["Archived"]))
         with self.assertRaisesRegex(ValueError, "current release"):
             worker.recover(**data)
-        self.refused(asked, "agent", WAKE, 1167)
+        self.refused(rested, "agent", WAKE, 1172)
         self.assertEqual(self.handler.served, 5)
 
     @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN to compare the delivery evidence")
@@ -664,3 +694,202 @@ class SuccessorNote(SecondCall, unittest.TestCase):
             cases.extend(broken_relay_evidence(facts))
         counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_fresh_release.mm2", cases)
         self.assertEqual(counts, dict(Delivered=24, withheld=24 * sum(map(len, facts))))
+
+
+class ConfirmedDelivery(SecondCall, unittest.TestCase):
+    def through_ask(self, config=(A, A, False), compact=False, during=True, *, lost=False, same_height=False):
+        data, claimed, log, _, first, second = self.second_call(config, compact)
+        data["outage"]["restored"] = 300
+        offered, _ = self.issue_fresh(data, claimed, *second, 1147)
+        offer = model_flat.pack(offered[2][1])
+        sent, verdict = self.issue_fresh(data, offered, "helper", ["Start", offer], "sent", 1148, verdict=not lost)
+        # Construct the owner's statement independently, even when the
+        # original helper never saw Started and made no delivery.
+        statement = ["Accepted", self.run_id, offer, "sent"]
+        if verdict:
+            self.assertEqual((verdict["kind"], verdict["details"]), ("Started", ["sent"]))
+            helpers.append(log, statement)
+            data["destination"].append([236, helpers.read(log)[-1]])
+        unknown = ["Unknown", offer, "sent"]
+        confirm = ["Confirm", "hold-fresh", [statement]]
+        held, _ = self.issue_fresh(data, sent, "owner", unknown, "hold-fresh", 1149)
+        self.refused(held, "agent", ["Step"], 1150)
+        self.refused(held, "owner", ["Confirm", "new-hold", [statement]], 1150)
+        self.refused(held, "owner", ["Confirm", "hold-fresh", [data["destination"][1][1]]], 1150)
+        self.refused(held, "helper", confirm, 1150)
+        self.observe_release(held, data, 1150)
+        prior = worker.recover(**data)
+        self.assertIsNone(prior["answer"])
+        self.assertEqual(prior["successor"]["status"], ["Held", "sent", "hold-fresh"])
+        self.assertEqual(prior["successor"]["following"], [])
+        state = held
+        owner = ("owner", confirm, "confirmed")
+        for i, command in enumerate((first, owner) if during else (owner, first)):
+            at = 1153 if same_height else 1153 + 4 * i
+            state, _ = self.issue_fresh(data, state, *command, at)
+            if not same_height or i:
+                self.observe_release(state, data, at + 1)
+                current = worker.recover(**data)
+                self.assertEqual(current["answer"], RETURN if i or during else None)
+                self.assertEqual(current["successor"]["following"], [])
+                expected = (["OwnerConfirmed", "sent", "hold-fresh", "confirmed"]
+                            if i or not during else prior["successor"]["status"])
+                self.assertEqual(current["successor"]["status"], expected)
+                self.assertEqual((current["decision"], current["proposal"]), (prior["decision"], []))
+        self.assertEqual(model_flat.pack(state[0][3])[1],
+                         [["Did", "send.0", ["OwnerConfirmed", statement, "hold-fresh", "confirmed"]],
+                          ["Did", "open_tasks", ["Ids", ["A", "C"]]], *model_flat.pack(claimed[0][3])[1]])
+        asked, _ = self.issue_fresh(data, state, "agent", ["Step"], "following", 1161)
+        self.assertEqual(asked[0][3], state[0][3])
+        self.assertEqual((model_flat.pack(asked[0][4]), asked[2]), (["Model", ["Number", 14]], []))
+        self.assertEqual(asked[4][3], ["fresh", 2, 2, ["awake", "last"], []])
+        self.assertEqual((asked[5], asked[7]), (sent[5], sent[7]))
+        self.observe_release(asked, data, 1162)
+        for role, cmd in (("helper", ["Start", offer]), ("owner", unknown), ("owner", confirm),
+                          ("agent", WAKE), ("agent", ["Step"]), first[:2], second[:2]):
+            self.refused(asked, role, cmd, 1165)
+        for role in (A, B):
+            with self.assertRaises(ValueError):
+                next(model_flat.live_start(self.client_read(asked, role, "restart-" + role, 1165)))
+        self.assertEqual(self.handler.served, 5)
+        self.assertEqual([row["request_deploy_id"] for row in helpers.read(self.log)[3:]], ["question", "awake"])
+        self.assertEqual(helpers.read(log), [row for _, row in data["destination"]])
+        self.assertEqual(len(data["destination"]), 2 if lost else 3)
+        self.assertTrue(self.primary.stopped)
+        self.assertEqual(self.primary.accepted, [])
+        self.assertEqual(self.alternate.accepted.count(("helper", "sent")), 1)
+        return data, asked, statement
+
+    def test_owner_statement_and_local_step_cannot_prove_delivery(self):
+        for config, compact, during in product(claim_orders(), (False, True), (False, True)):
+            with self.subTest(config=config, compact=compact, during=during):
+                data, asked, statement = self.through_ask(config, compact, during)
+                missed, other, claim = self.through_ask(config, compact, during, lost=True)
+                self.assertEqual((asked, statement), (other, claim))
+                for k in ("original", "reply", "latest", "outage"):
+                    self.assertEqual(missed[k], data[k])
+                self.assertEqual(missed["destination"], data["destination"][:2])
+                proof = fresh(data, worker.__name__)
+                later = proof["successor"]
+                self.assertEqual((proof["spent"], proof["proposal"], proof["answer"]), (2, [], RETURN))
+                self.assertEqual((proof["decision"][0], later["answer"]), ("release", "second-note"))
+                self.assertEqual(later["status"], ["OwnerConfirmed", "sent", "hold-fresh", "confirmed"])
+                self.assertEqual(later["following"], ["Ask", ["Number", 14], "following", 1161])
+                self.assertEqual([proof["provider"], later["provider"], later["destination"]], ["During"] * 3)
+                self.assertEqual(proof["timing"], ["During"] * 14)
+                self.assertEqual(proof["writers"][-4:], ["hold-fresh", RETURN, "confirmed", "following"] if during
+                                 else ["hold-fresh", "confirmed", RETURN, "following"])
+                self.assertEqual(fresh(missed, worker.__name__), dict(proof, successor=dict(later, destination="Unknown")))
+
+    def test_equal_heights_allow_the_late_answer_on_either_side_of_confirmation(self):
+        for during in (False, True):
+            data, _, _ = self.through_ask(during=during, same_height=True)
+            proof = worker.recover(**data)
+            self.assertEqual(proof["writers"].index(RETURN) < proof["writers"].index("confirmed"), during)
+            self.assertEqual(proof["successor"]["status"][0], "OwnerConfirmed")
+
+    def test_after_rollback_the_confirmation_survives_but_the_step_is_gone(self):
+        for lost in (True, False):
+            data, asked, statement = self.through_ask(lost=lost)
+            proof = worker.recover(**data)
+            rollback = ["Rollback", asked[1][1]]
+            self.refused(asked, "owner", rollback, 1165)
+            rested, _ = self.apply(asked, "helper", ["Answer", ["Number", 14], ["Rests"]], "paused", 1166)
+            rolled, reply = self.apply(rested, "owner", rollback, "restored", 1167)
+            self.assertEqual((reply["kind"], rolled[1][1], rolled[6]), ("Restored", "restored", []))
+            self.assertEqual(rolled[0], rested[0])
+            self.assertEqual(rolled[4:6], asked[4:6])
+            self.refused(rolled, "agent", WAKE, 1168)
+            self.refused(rolled, "helper", ["Start", statement[2]], 1168)
+            _, receipt = self.apply(rolled, "runner", ["ReleaseHistory", TARGET], "after", 1168)
+            _, decision, late, phase = worker.released(receipt, self.run_id, "after", TARGET)
+            self.assertEqual((decision, late[0], phase), (proof["decision"], RETURN, ["Archived"]))
+            view = self.read_status(rolled, 1169, [5, "awake", "last"])
+            receipt = model_delivery_status.observation(view["result"], self.run_id, view["uri"],
+                                                        view["read"], view["target"], "DeliveryStatus")
+            self.assertEqual(receipt["details"][1][-1], proof["successor"]["status"])
+            # The 402 reader cannot certify a second debit following a release.
+            with self.assertRaisesRegex(ValueError, "first refusal"):
+                model_delivery_status.recover(**view)
+
+    def test_a_missing_note_stalls_only_the_reader_during_confirmation(self):
+        data, claimed, _, _, first, second = self.second_call((A, A, False), False)
+        offered, _ = self.issue_fresh(data, claimed, *second, 1147)
+        offer = model_flat.pack(offered[2][1])
+        started, _ = self.issue_fresh(data, offered, "helper", ["Start", offer], "sent", 1148)
+        statement = ["Accepted", self.run_id, offer, "sent"]
+        for pos in (4, 5):
+            partial = deepcopy(started)
+            saved = partial[5].pop(pos)
+            for i, command in enumerate((
+                    ("owner", ["Unknown", offer, "sent"], "hold-fresh"), first,
+                    ("owner", ["Confirm", "hold-fresh", [statement]], "confirmed"),
+                    ("agent", ["Step"], "following"))):
+                partial, _ = self.apply(partial, *command, 1150 + i)
+                self.assertIsNone(self.issue(partial, "runner", ["ReleaseHistory", TARGET], "read", 1154))
+                self.assertNotIn(pos, partial[5])
+                self.assertEqual(partial[4][3], started[4][3])
+            restored = deepcopy(partial)
+            restored[5][pos] = saved
+            _, reply = self.apply(restored, "runner", ["ReleaseHistory", TARGET], "restored", 1155)
+            _, _, late, phase = worker.released(reply, self.run_id, "restored", TARGET)
+            self.assertEqual(late[0], RETURN)
+            self.assertEqual(phase[-1], [["hold-fresh", 1150], ["confirmed", 1152], ["following", 1153]])
+            rested, _ = self.apply(partial, "helper", ["Answer", ["Number", 14], ["Rests"]], "pause", 1156)
+            self.assertNotIn(pos, rested[5])
+            self.assertEqual(rested[6], [])
+
+    def test_confirmation_must_immediately_follow_its_own_tool_result(self):
+        _, asked, _ = self.through_ask()
+        query = ["ReleaseHistory", TARGET]
+        for pos in (4, 5):
+            partial = deepcopy(asked)
+            del partial[5][pos]
+            self.assertIsNone(self.issue(partial, "runner", query, "read", 1165))
+        for path, value in (
+                ((0, 3, 1, 1, 2, 1, 1), "other-run"), ((0, 3, 1, 1, 2, 1, 3), "new-send"),
+                ((0, 3, 1, 1, 2, 1, 2, 6), "new-note"), ((0, 3, 1, 1, 2, 2), "new-hold"),
+                ((0, 3, 1, 1, 2, 3), "decision"), ((0, 3, 1, 2, 1, 2), ["Ids", ["A"]]),
+                ((0, 3, 1, 2), asked[0][3][1]), ((0, 3, 1), ["Add", ["Rested"], asked[0][3][1]]),
+                ((0, 2), ["At", ["Zero"]]), ((0, 4), ["Ready"]), ((4, 3, 1), 1), ((4, 2, "awake", 2), 1146),
+                ((6, 0, 1), 1147), ((6, 1, 1), 1148), ((6, 2, 1), 1166), ((6,), asked[6][:2])):
+            changed = deepcopy(asked)
+            changed[path[0]] = deepcopy(changed[path[0]])
+            part = changed
+            for key in path[:-1]:
+                part = part[key]
+            part[path[-1]] = value
+            with self.subTest(path=path):
+                self.assertEqual(self.issue(changed, "runner", query, "read", 1165)[3], ["read", []])
+
+    def test_a_relabelled_command_cannot_identify_the_continuation(self):
+        data, _, _ = self.through_ask()
+        for i, field, value in ((0, 0, "new-hold"), (1, 0, "release"), (2, 0, "left"),
+                                (0, 1, 1147), (1, 1, True), (2, 1, 1156), (2, 1, 1165)):
+            changed = deepcopy(data)
+            for view in changed["latest"]["result"]["views"].values():
+                view["receipts"][0]["details"][1][7][9][i][field] = value
+            with self.subTest(i=i, field=field), self.assertRaises(ValueError):
+                worker.recover(**changed)
+        for writer in ("hold-fresh", "confirmed", "following"):
+            changed = deepcopy(data)
+            for view in changed["latest"]["inclusions"][writer]["views"].values():
+                view["term_sha256"] = "wrong"
+            with self.subTest(writer=writer), self.assertRaises(ValueError):
+                worker.recover(**changed)
+
+    @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN for independent confirmation checks")
+    def test_mm2_requires_destination_and_confirmation_for_the_same_release(self):
+        cases, atoms = [], {}
+        for config, compact, during in product(claim_orders(), (False, True), (False, True)):
+            data, _, statement = self.through_ask(config, compact, during)
+            facts = release_facts(config, data, worker.recover(**data), atoms, statement=statement)
+            cases.append((facts, ("Corroborated", "release", RETURN, "second-note", "sent",
+                                  "hold-fresh", "confirmed", "following")))
+            cases.extend(broken_relay_evidence(facts))
+            missed, _, statement = self.through_ask(config, compact, during, lost=True)
+            absent = release_facts(config, missed, worker.recover(**missed), atoms, statement=statement)
+            self.assertEqual(absent, [fact for fact in facts if fact[0] != "Accepted"])
+            cases.append((absent, None))
+        counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_fresh_release.mm2", cases)
+        self.assertEqual(counts, dict(Corroborated=24, withheld=24 * (1 + sum(map(len, facts)))))

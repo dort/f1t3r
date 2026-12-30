@@ -27,4 +27,15 @@
             (Offer $v $event $next $n $repair $note A C)
             (Start $v helper $note $send)
             (Accepted $v $event $next $n $repair $note A C $send))
+         (, (Reached $v $event $next $n $repair $decision $writer $note $send)))
+(exec 15 (, (Reached $v $event $next $n $repair $decision $writer $note $send)
+            (CheckDelivery $v))
          (, (Action $v Delivered $decision $writer $note $send)))
+; The owner statement can be identical with zero or one delivery.
+; Corroborating the continuation still needs the independent Accepted.
+(exec 16 (, (Reached $v $event $next $n $repair $decision $writer $note $send)
+            (Unknown $v owner $note $send $hold)
+            (Confirm $v owner $event $next $n $repair $note A C $send $hold $confirmed)
+            (Following $v $hold $confirmed $step)
+            (Included $v agent Step $step))
+         (, (Action $v Corroborated $decision $writer $note $send $hold $confirmed $step)))
