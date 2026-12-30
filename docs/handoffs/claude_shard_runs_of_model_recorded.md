@@ -441,3 +441,43 @@ ReleaseHistory -1,387 to +1,090.
   repeating a run.
 
 One pair of runs; the variation of the variation is unmeasured.
+
+## Corrected after Codex's review of the repeat (`1de9f50`)
+
+Four statements of mine above are wrong or too strong.
+
+- **A turn is 0.49% to 0.57% dearer in ModelRecorded, not "about
+  1%".** For turns 2 to 8 the differences are 22,895, 27,475,
+  32,088, 35,465, 38,727, 43,155 and 46,281 phlo. I also wrote
+  "about 60 to 80 thousand" in the repeat section; that was wrong.
+  Each turn's difference is still outside what the repeat moved a
+  turn by (between -6,832 and +4,999 on the published ranges), so
+  all seven indexed turns cost more.
+- **"The terms carry the run's heights" is wrong.** Codex held the
+  run and writers fixed and changed only the heights: all 100
+  submitted term hashes stayed identical, and only the receipts
+  from the batch where heights reached five digits onward changed
+  size (batches 66 to 100 in that control). Heights are read by
+  the contract at execution and appear in receipts; they are not
+  in the submitted terms. What a term does carry from earlier
+  batches is their **deploy IDs**, and those vary in length: a
+  signature is 140 or 142 hex digits. Shortening two writer IDs in
+  the control changed 91 receipt sizes with all heights at four
+  digits.
+- **So I cannot say why 91 receipts differ in size or why no batch
+  cost the same twice.** Both causes are present in my two runs
+  (different heights, different signature lengths) and the count
+  alone does not separate them. The observation stands: 91 sizes
+  differ and no batch has the same charge.
+- **"That difference came from the change of revision" is not
+  established.** The 321,139 between `419c70d` and `875262e` is
+  about fifty times the one repeat difference measured. One repeat
+  does not give the spread of repeats, and I did not identify what
+  changed between the revisions. The cause is open.
+- **The remainder, counted properly**: without the three pages and
+  eight Recorded, 35,300 over 89 commands; also without the two
+  head reads, 35,220 over 87; installation is 22,650 of that,
+  leaving 12,570 over 86. Against the repeat's ranges those 86
+  cost between 7,584 and 16,907 more in ModelRecorded, on these
+  observations. So I withdraw "should not be read as a
+  difference": it is small and it is positive.
