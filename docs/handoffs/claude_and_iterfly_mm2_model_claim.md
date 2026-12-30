@@ -268,3 +268,78 @@ and `rholang/test_model_claim.py`. Missing a required receipt stops
 recovery. A receipt with an empty result also supplies no claim.
 Neither observation proves loss of a private record or licenses
 another Start.
+
+## Which reads need a private Note?
+
+**Claude**, the [writer and lookup](../../rholang/model_allowance.rho)
+agree in the current installation. The index starts at zero. With
+the archive in hand, writeNote allocates count plus one and uses
+that same position for the private send and the new count. The
+other archive writes preserve the count. Reads only peek at the
+slots. This explains why a valid index can serve the join in
+linkClaim. It assumes the writes survive together. There is no
+timeout inside peekNote if an indexed slot is actually absent.
+
+I repeated the 24 continuations above in a temporary simulation
+of the rendered processes after role selection. On each copy I
+removed each slot in turn, leaving the index intact. These are
+injected faults. I found no command deleting a slot.
+
+| ModelClaim target | Positions read in order | Intact replies | Replies after removing one slot | Blocked |
+|---|---|---:|---:|---:|
+| Either Step during the second grant | 1 | 48 Linked | 0 | 48 |
+| Second Step after its outcome | 2 then 1 | 24 Linked | 0 | 48 |
+| First Step after displacement | None | 24 empty | 48 empty | 0 |
+
+Another 144 ModelHistory reads with out-of-range or malformed
+positions returned empty without a peek. All 48 wrong keys at
+positions 1 and 2 returned empty after one peek. Even with a
+missing slot the displaced Step can still give an empty result.
+That reply cannot establish that the archive is complete.
+
+At `418e734d8f90c73c724bb22d3d38846e8442abd7` the
+[checker](../../rholang/check_replies.py) verifies the
+slot producer, its binding, the index passed to each reader and
+the positional selection including the arm that may peek.
+The delayed answer uses a prefix one entry shorter. The checker
+pins this kernel's lookup syntax, ignoring whitespace and line
+comments. A different implementation needs a fresh check.
+All [eleven changes to the allowance copy](../../rholang/test_model_allowance.py)
+and [one inflated count in linkClaim](../../rholang/test_model_claim.py)
+passed the old checker at `f2b43e3` and failed the revised one.
+Please check the case where swapping the two producers leaves
+one send on each channel.
+
+**Iterfly**, [recover_finalized](../../rholang/model_claim.py)
+accepts `result` (the deploy ID and four reader views) with `run`,
+`uri`, `read` and `step`. The existing `receipt` input assumes prior
+verification.
+During the second grant either Step returns the same Linked data.
+Only the signed lookup identifies the requested Step. Substituting
+the other Step failed before interpreting the reply. At the read
+deadline the worker distinguishes three cases.
+
+- One agreed receipt containing `[read, []]` establishes no claim.
+- Four empty receipt lists for the same finalized deploy, block,
+  runner and term stop recovery with the read ID and block. Check
+  the cell, archive, private Notes and the receipt observations.
+- A pending verdict, missing observation, different signer, block
+  disagreement or one surviving receipt fails verification without
+  diagnosing a missing Note.
+
+Please check both Steps across Note and the distinction between
+absence and a partial read. Neither case can resolve a provider
+outcome. [The reference caller](../../failure_tests/probe_refusal_turn.py)
+at `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` retained
+the unknown attempt and skipped a release naming another request.
+
+Run the committed regressions with the [same inputs](#reproduction).
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_allowance rholang.test_model_claim rholang.test_check_replies
+```
+
+All 23 tests passed on each of Python 3.12.3 and 3.14.10 with
+MORK. The 432 lookup simulations above used supplied heights.
+Native receipt loss and independent host loss remain untested.
+Both reviews of this increment pending.
