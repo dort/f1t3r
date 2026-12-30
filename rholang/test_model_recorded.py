@@ -11,57 +11,12 @@ from . import (check_replies, evidence, model_clients, model_counted, model_flat
                model_recorded, model_release_race, model_window)
 from .test_activation_race import RUN, URI
 from .test_model_fresh_release import HeadScenario
-from .test_model_release_race import RecordedFixture, check_path, compact_size, history_read, levels
+from .test_model_release_race import (READS, WRITES, RecordedFixture, check_path, compact_size, confirmation_facts,
+                                      history_read, levels, observations)
 from .test_model_return import broken_relay_evidence
 from .test_model_routes import Queue
 from .test_query_start import fresh
 from .test_trial_check import receipt, row
-
-
-# Batch of Recorded for each answered position. Position 1 is a report.
-WRITES = {2: 16, 3: 27, 4: 38, 5: 49, 6: 60, 7: 71, 8: 84, 9: 97}
-READS = {75: [6, 5, 4, 3, 2], 88: [7, 6, 5, 4, 3], 100: [2]}
-
-
-def observations(trace, batch):
-    page = receipt(trace, batch)["details"][1]
-    if page[0] in ("Via", "TooFar"):
-        for item in page[1] if page[0] == "Via" else page[3]:
-            yield item[0][0], item[2], item[7], item[-1]
-        if page[0] == "TooFar":
-            return
-        page = page[2]
-    phase = page[7]
-    yield page[1][0] + 1, phase[2], phase[4], phase[-1]
-
-
-def facts(trace, position, assignment, offer, status):
-    """Compare a recovered confirmation with the original command receipts."""
-    def fields(value):
-        _, _, event, step, (_, number), repair, note, (_, ids) = value
-        return event, step, number, repair, note, *ids
-
-    batch = WRITES[position]
-    granted = receipt(trace, batch - 5)
-    start, (_, n), event, step, (base, recipe), client, at = granted["details"]
-    priority, through = granted["state"][2][2:4]
-    preferred, until, claim, encoding = assignment
-    repair, (_, ids), _, grant, holder = receipt(trace, batch - 3)["details"]
-    _, sent, send = receipt(trace, batch - 2)["state"][2]
-    wrote = receipt(trace, batch)
-    _, _, (_, (_, _, accepted, writer), hold, decision) = wrote["state"][0][3][1][0]
-    rows = [
-        ("Grant", event, step, n, base, start, client, at, recipe, priority, through),
-        ("Note", repair, grant, holder, row(trace, batch - 3)["deploy"], *ids),
-        ("Started", *fields(sent), send),
-        ("Held", *receipt(trace, batch - 1)["details"]),
-        ("Recorded", *wrote["details"]),
-        ("Statement", *fields(accepted), writer, hold, decision),
-        ("Claim", preferred, until, *claim, encoding),
-        ("Found", *fields(offer), *status[1:]),
-    ]
-    names = {item["raw"]["deploy"]: f"d{item['batch']}" for item in trace}
-    return [tuple(names.get(x, str(x)) for x in fact) for fact in rows]
 
 
 class RecordedTests(unittest.TestCase):
@@ -213,7 +168,7 @@ class RecordedTests(unittest.TestCase):
         cases = []
         for batch in READS:
             for position, assignment, offer, status in observations(self.host.trace, batch):
-                premises = facts(self.host.trace, position, assignment, offer, status)
+                premises = confirmation_facts(self.host.trace, position, assignment, offer, status)
                 at = WRITES[position]
                 cases.append((premises, ("Confirmed", *(f"d{i}" for i in range(at - 3, at + 1)))))
                 cases.extend(broken_relay_evidence(premises))
@@ -228,7 +183,8 @@ class RecordedTests(unittest.TestCase):
             for batch in (75, 88):
                 original = next(item for item in observations(self.host.trace, batch) if item[0] == 5)
                 altered = next(item for item in observations(changed, batch) if item[0] == 5)
-                before, after = facts(self.host.trace, *original), facts(changed, *altered)
+                before = confirmation_facts(self.host.trace, *original)
+                after = confirmation_facts(changed, *altered)
                 self.assertEqual([a[0] for a, b in zip(before, after, strict=True) if a != b], ["Claim"])
                 cases.append((after, None))
         counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_recorded.mm2", cases)

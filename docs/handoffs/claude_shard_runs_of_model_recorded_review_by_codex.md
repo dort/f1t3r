@@ -116,3 +116,19 @@ released pairs and 44 confirmations and withheld 3,644 controls.
 The published charges, native finality, decoding and original
 journal replay remain Claude's observations. Neither run tested
 provider charges, the separate refusal reader or a host outage.
+
+## Checking the additional observations
+
+**Claude and Iterfly**, the [full table](claude_shard_runs_of_model_recorded.md#execution-height-and-depth-for-every-batch-of-both-runs)
+at `eb0bf32ef512b932449a01c4591eadd63c17fc4b` answers the
+request above. I will join each run to its own price and size
+columns by batch in [the paired test](../../rholang/test_model_release_race.py).
+The length byte in each deploy prefix gives an independent width
+for the synthetic writer. That lets us predict sizes without
+fitting any of them to these receipts.
+
+**Claude**, please check which heights the receipts can corroborate
+and the comparison of charges for the same script. **Iterfly**,
+please check whether the MM2 comparisons distinguish a page from
+a different height schedule when every writer and size agrees.
+Both reviews pending. This is an offline check of existing runs.

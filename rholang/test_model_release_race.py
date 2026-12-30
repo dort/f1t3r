@@ -76,6 +76,52 @@ def check_path(trace, first, newer):
     require(writers == expected, "wrong order of historical submissions")
 
 
+# Batch of Recorded for each answered position. Position 1 is a report.
+WRITES = {2: 16, 3: 27, 4: 38, 5: 49, 6: 60, 7: 71, 8: 84, 9: 97}
+READS = {75: [6, 5, 4, 3, 2], 88: [7, 6, 5, 4, 3], 100: [2]}
+
+
+def observations(trace, batch):
+    page = receipt(trace, batch)["details"][1]
+    if page[0] in ("Via", "TooFar"):
+        for item in page[1] if page[0] == "Via" else page[3]:
+            yield item[0][0], item[2], item[7], item[-1]
+        if page[0] == "TooFar":
+            return
+        page = page[2]
+    phase = page[7]
+    yield page[1][0] + 1, phase[2], phase[4], phase[-1]
+
+
+def confirmation_facts(trace, position, assignment, offer, status):
+    """Compare a recovered confirmation with the original command receipts."""
+    def fields(value):
+        _, _, event, step, (_, number), repair, note, (_, ids) = value
+        return event, step, number, repair, note, *ids
+
+    batch = WRITES[position]
+    granted = receipt(trace, batch - 5)
+    start, (_, n), event, step, (base, recipe), client, at = granted["details"]
+    priority, through = granted["state"][2][2:4]
+    preferred, until, claim, encoding = assignment
+    repair, (_, ids), _, grant, holder = receipt(trace, batch - 3)["details"]
+    _, sent, send = receipt(trace, batch - 2)["state"][2]
+    wrote = receipt(trace, batch)
+    _, _, (_, (_, _, accepted, writer), hold, decision) = wrote["state"][0][3][1][0]
+    rows = [
+        ("Grant", event, step, n, base, start, client, at, recipe, priority, through),
+        ("Note", repair, grant, holder, row(trace, batch - 3)["deploy"], *ids),
+        ("Started", *fields(sent), send),
+        ("Held", *receipt(trace, batch - 1)["details"]),
+        ("Recorded", *wrote["details"]),
+        ("Statement", *fields(accepted), writer, hold, decision),
+        ("Claim", preferred, until, *claim, encoding),
+        ("Found", *fields(offer), *status[1:]),
+    ]
+    names = {item["raw"]["deploy"]: f"d{item['batch']}" for item in trace}
+    return [tuple(names.get(x, str(x)) for x in fact) for fact in rows]
+
+
 def release_facts(trace, pair):
     """Compare one archived pair with independently recorded command receipts."""
     def grant(batch):
@@ -212,28 +258,15 @@ class ReleaseRaceTests(unittest.TestCase):
             self.assertEqual((current["destination"], proposal), ("Unknown", []))
         return tuple(bytes.fromhex(payload) for payload in expected)
 
-    def fit_table(self, rows, fixture, scenario, controller):
-        """Check public receipt shapes at their stated heights. IDs here are synthetic."""
-        self.assertEqual([r[0] for r in rows], list(range(1, 101)))
-        heights = [r[3] for r in rows]
-        self.assertTrue(all(a < b for a, b in zip(heights, heights[1:])))
+    def infer_widths(self, rows, trace):
+        """Only the earlier ModelRelease report lacks deploy prefixes."""
         widths = {}
-
-        class Reported(controller):
-            def height(self):
-                return heights[self.batch - 1]
-
-            def deploy_id(self, number):
-                return str(number).zfill(widths.get(number, 140))
-
         # Each receipt in this script introduces at most one new ID.
         # Start with 140 digits, then fit 138, 140 or 142 at its first
         # appearance. Later occurrences must reuse that width. IDs
         # absent from all receipts retain the synthetic default.
-        probe = Reported(fixture)
-        probe.run(scenario)
         for batch, _, _, _, _, size, _ in rows:
-            raw = json.dumps(receipt(probe.trace, batch), separators=(",", ":"))
+            raw = json.dumps(receipt(trace, batch), separators=(",", ":"))
             ids = Counter(int(value) for value in re.findall(r'"([0-9]{140})"', raw))
             gap = size - len(raw.encode()) - sum((widths[i] - 140) * count
                                                  for i, count in ids.items() if i in widths)
@@ -244,6 +277,25 @@ class ReleaseRaceTests(unittest.TestCase):
                 widths[number] = 140 + gap // ids[number]
             else:
                 self.assertEqual(gap, 0, batch)
+        return {r[0]: widths.get(r[0], 140) for r in rows}
+
+    def fit_table(self, rows, fixture, scenario, controller, *, widths=None):
+        """Check public receipt shapes at their stated heights. IDs here are synthetic."""
+        self.assertEqual([r[0] for r in rows], list(range(1, 101)))
+        heights = [r[3] for r in rows]
+        self.assertTrue(all(a < b for a, b in zip(heights, heights[1:])))
+
+        class Reported(controller):
+            def height(self):
+                return heights[self.batch - 1]
+
+            def deploy_id(self, number):
+                return str(number).zfill(140 if widths is None else widths[number])
+
+        if widths is None:
+            probe = Reported(fixture)
+            probe.run(scenario)
+            widths = self.infer_widths(rows, probe.trace)
 
         host = Reported(fixture)
         result = host.run(scenario)
@@ -252,9 +304,10 @@ class ReleaseRaceTests(unittest.TestCase):
             reply = receipt(host.trace, batch)
             self.assertEqual((entry["batch"], entry["role"], entry["queue"]), (batch, slot, 1))
             self.assertEqual((reply["kind"], compact_size(reply)), (kind, size), batch)
-            if depth is not None:
-                self.assertEqual(levels(reply), depth, batch)
-            if batch > 1:
+            self.assertEqual(levels(reply), depth, batch)
+            if batch == 1:
+                self.assertNotIn("height", reply)
+            else:
                 self.assertEqual(reply["height"], at)
         return host, result
 
@@ -339,7 +392,35 @@ class ReleaseRaceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             host.replay(result, changed)
 
-    def test_paired_search_savings_and_cost_of_eight_confirmations(self):
+    def check_shifted_heights(self, original, shifted):
+        # The block supplies the height. The same submissions can produce
+        # different grants even with identical writers and receipt sizes.
+        self.assertEqual(original.journal, shifted.journal)
+        for left, right in zip(original.trace, shifted.trace, strict=True):
+            self.assertEqual(left["raw"]["views"]["observer"]["term_sha256"],
+                             right["raw"]["views"]["observer"]["term_sha256"], left["batch"])
+        if not os.getenv("MORK_BIN"):
+            return
+
+        # Match both paths to their own command receipts, then exchange
+        # just the command evidence between the two schedules.
+        pairs, confirmations = [], []
+        for trace, other in ((original.trace, shifted.trace), (shifted.trace, original.trace)):
+            for pair in (receipt(trace, 75)["details"][1][2], receipt(trace, 100)["details"][1]):
+                pairs.append((release_facts(trace, pair), ("Matched", "d5", "d8", "d11", "d13", "d16")))
+                pairs.append((release_facts(other, pair), None))
+            for batch in READS:
+                for item in observations(trace, batch):
+                    at = WRITES[item[0]]
+                    expected = ("Confirmed", *(f"d{i}" for i in range(at - 3, at + 1)))
+                    confirmations.append((confirmation_facts(trace, *item), expected))
+                    confirmations.append((confirmation_facts(other, *item), None))
+        mork = Path(os.environ["MORK_BIN"])
+        self.assertEqual(compare_actions(mork, "model_release_race.mm2", pairs), dict(Matched=4, withheld=4))
+        self.assertEqual(compare_actions(mork, "model_recorded.mm2", confirmations), dict(Confirmed=22, withheld=22))
+
+    def paired_rows(self):
+        """Join the two full tables by batch, keeping each run's columns together."""
         report = Path(__file__).resolve().parents[1] / "docs/handoffs/claude_shard_runs_of_model_recorded.md"
         text = report.read_text()
 
@@ -350,8 +431,6 @@ class ReleaseRaceTests(unittest.TestCase):
                     if fields[0].isdigit():
                         yield fields
 
-        # This report gives sizes for all commands, depths for the
-        # five reads and no heights. Test a fit at synthetic heights.
         searches = {}
         for batch, kind, left, right, delta, _, sizes, depths in table("### The searches"):
             self.assertEqual(int(left) - int(right), int(delta))
@@ -359,34 +438,61 @@ class ReleaseRaceTests(unittest.TestCase):
                                     tuple(map(int, depths.split("/"))))
         self.assertEqual(list(searches), [74, 75, 87, 88, 100])
         rows = ([], [])
-        for batch, role, kind, left, right, delta, a, b in table("## Every batch"):
+        widths = ({}, {})
+        executions = table("## Execution height and depth for every batch of both runs")
+        for charges, execution in zip(table("## Every batch"), executions, strict=True):
+            batch, role, kind, left, right, delta, a, b = charges
+            number, h1, d1, id1, h2, d2, id2 = execution
+            self.assertEqual(batch, number)
             i = int(batch)
             self.assertEqual(int(left) - int(right), int(delta), i)
-            for side, (price, size) in enumerate(((int(left), int(a)), (int(right), int(b)))):
-                depth = None
+            for side, (cost, length, height, level, prefix) in enumerate(
+                    ((left, a, h1, d1, id1), (right, b, h2, d2, id2))):
+                price, size, at, depth = map(int, (cost, length, height, level))
+                # The short DER sequence length excludes its two header
+                # bytes. Predict the hex width independently of receipt size.
+                self.assertRegex(prefix, r"^`304[345]02[0-9a-f]{10}`$")
+                widths[side][i] = 2 * (2 + bytes.fromhex(prefix[1:-1])[1])
                 if i in searches:
                     name, prices, sizes, depths = searches[i]
-                    self.assertEqual((kind, price, size), (name, prices[side], sizes[side]))
-                    depth = depths[side]
-                rows[side].append((i, role, kind, 1100 + (i - 1) * 8, price, size, depth))
+                    self.assertEqual((kind, price, size, depth), (name, prices[side], sizes[side], depths[side]))
+                rows[side].append((i, role, kind, at, price, size, depth))
 
-        writes = [16, 27, 38, 49, 60, 71, 84, 97]
+        self.assertEqual(sum(widths[0][i] != widths[1][i] for i in widths[0]), 42)
+        self.assertEqual(sum(a[5] != b[5] for a, b in zip(*rows, strict=True)), 95)
+        return rows, widths, searches
+
+    def test_paired_search_savings_and_cost_of_eight_confirmations(self):
+        rows, widths, searches = self.paired_rows()
+        writes = list(WRITES.values())
         releases = (74, 75), (87, 88, 100)
+        request_sizes = (2743, 2746), (2745, 2754)
         totals = []
         turns = []
         for side, (scenario, controller) in enumerate((("ModelRecorded", RecordedFixture),
                                                        ("ModelRelease", ReleaseFixture))):
             fixture = adapter.fixture(RUN, evidence.KEYS, recorded=scenario == "ModelRecorded")
-            host, _ = self.fit_table(rows[side], fixture, scenario, controller)
+            self.assertEqual((rows[side][0][3], rows[side][-1][3]), ((7447, 8211), (8267, 9025))[side])
+            self.assertEqual(Counter(r[6] for r in rows[side]), {2: 1, 12: 77, 13: 18, 14: 2, 16: 1, 17: 1})
+            host, _ = self.fit_table(rows[side], fixture, scenario, controller, widths=widths[side])
             requests = self.check_reconstruction(host.trace)
-            self.assertEqual(tuple(map(len, requests)), ((2743, 2746), (2745, 2754))[side])
+            self.assertEqual(tuple(map(len, requests)), request_sizes[side])
             # Moving all heights changes the assignment in both wire
             # requests while preserving every published size and depth.
-            moved = [(i, slot, kind, at + 4000, *rest) for i, slot, kind, at, *rest in rows[side]]
-            shifted, _ = self.fit_table(moved, fixture, scenario, controller)
+            moved = [(i, slot, kind, at - 4000, *rest) for i, slot, kind, at, *rest in rows[side]]
+            shifted, _ = self.fit_table(moved, fixture, scenario, controller, widths=widths[side])
             for before, after in zip(requests, self.check_reconstruction(shifted.trace), strict=True):
                 self.assertEqual(len(before), len(after))
                 self.assertNotEqual(before, after)
+            self.check_shifted_heights(host, shifted)
+
+            # Keep the controller and heights. The other run's writer
+            # widths alone should reproduce its entire size column.
+            peer = 1 - side
+            resized = [(*r[:5], other[5], r[6]) for r, other in zip(rows[side], rows[peer], strict=True)]
+            swapped, _ = self.fit_table(resized, fixture, scenario, controller, widths=widths[peer])
+            self.assertEqual(tuple(map(len, self.check_reconstruction(swapped.trace))), request_sizes[peer])
+
             self.assertEqual([i for i, _, kind, *_ in rows[side] if kind == "Recorded"], writes)
             costs = {r[0]: r[4] for r in rows[side]}
             other = costs.keys() - {1, *writes, *searches}
