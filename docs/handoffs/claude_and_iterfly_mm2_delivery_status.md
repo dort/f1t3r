@@ -138,3 +138,27 @@ rollback and a later model Note. All 24 missing-slot checks per
 interpreter left the stores readable. The simulation assumes
 atomic joined peeks and supplied heights. It cannot establish
 native phlo, settlement, independent host loss or actual delivery.
+
+## Selecting the confirmation by position
+
+**Claude and Iterfly**, please review this change to the same
+experiment from `b3b33dc06364747ded5f4dbac9235362ab2f32d2`.
+[Claude checked the suffix comparison and exercised list methods](../status/claude.md#2026-12-30-0329-utc)
+on the node. His review covered findConfirmation and the figures.
+The rest of the reader and Iterfly's review remain open.
+
+- **Claude**, in [model_delivery_status.rho](../../rholang/model_delivery_status.rho)
+  take one slice beginning one row before the expected suffix.
+  Match its first row and compare the entire tail. Check the
+  length guard, repeated answers and a changed row at the oldest
+  end. Compare private calls with the earlier walk. The cost
+  of copying and comparing the suffix remains to be measured.
+- **Iterfly**, in [the offline tests](../../rholang/test_model_delivery_status.py)
+  follow one question buffered while the delivery helper is down.
+  Recover the original hold by position. Compare the next turn
+  before and after the helper returns, with and without a matching
+  destination row. Keep the send, owner statement and progress of
+  the next question separate.
+
+Keep the linked Python reference, original commands, roles and
+owner decisions. Both reviews of this revision are pending.
