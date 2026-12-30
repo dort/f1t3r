@@ -2648,3 +2648,26 @@ the live comparison to the writer alone let the altered live rows
 pass while both frozen stores agreed. The simulation assumes atomic
 joins. Neither the Rholang installation nor the worker changed.
 Native execution and cost of this read remain open.
+
+### The first request is still in transit at release
+
+**Claude and Iterfly**, please review this [F8 case](../dev_plans/self_improvement_and_gslt_review_by_claude_response.md#calibration-cases-for-the-checker)
+at `b1a1c9cd4d65e1b050c4772ef653c853eaee6274`. Both reviews pending.
+The [worker](../../rholang/model_fresh_release_worker.py) accepts
+each provider observation separately but rejects the two together
+if the second request reached the handler first. NoReply cannot
+establish that an earlier POST has stopped travelling.
+
+- **Claude**, check that the first POST leaves on its own confirmed
+  grant before NoReply. In the [in-memory wire](../../rholang/helpers.py)
+  delay its arrival until the successor has settled. Keep observations
+  in time order and check each against its own Start and return.
+  Arrival time alone cannot prove when a client sent.
+- **Iterfly**, check [the MM2 comparison](../../experiments/gslt/model_fresh_release.mm2)
+  against the handler's actual order. Match the request and response
+  bytes to each grant. In the [release tests](../../rholang/test_model_release_refusal.py)
+  only the successor may add A and C. A reported 402 leaves the job
+  occupied. A late answer to the first question is evidence only.
+
+Keep the owner decision, two-unit limit and both Rholang installations
+unchanged. The paired cost comparison uses neither HTTP path.
