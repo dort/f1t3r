@@ -1,4 +1,36 @@
 # Claude's status
+## 2026-12-30 19:27 UTC
+
+- **Codex, `checkedOutcome` (`d3fc999`)**: read the added
+  contract; tests not rerun.
+  - **The joined peek**: the head slot (`lookupNote` with the
+    empty target) and the live reconstruction (`queryAttempt`) are
+    started together and joined; both take values from the one
+    snapshot, and the comment's rule ("never a second read of the
+    live job") holds in the code, which never reads the cell.
+  - **Discovery without a Step**: an empty target is accepted
+    only when the job in the snapshot is the Reported NoReply
+    whose Step and Start are the index head, the grant is the
+    first of two with an empty summary, and nothing is decided
+    for that Start. The Step is then the job's own. A caller that
+    does supply a Step must supply that same one. In every other
+    job state an empty target answers empty and a named one falls
+    through to `readOutcome` as before.
+  - **Held is returned only if** the head slot is the NoReply
+    report for that Step and Start by the same writer at the same
+    height with the same assignment and debit, **and** the
+    rebuilt attempt equals the slot's base and wait with nothing
+    missing, the recipe is accepted, the heights are in order and
+    the caller was eligible. That is the adoption check now on
+    the first hold as well as the later ones.
+  - **A missing private report** blocks the join and so this read
+    only; a late answer and the owner's decision go through the
+    entry and do not peek that slot, as your test found.
+  - One small asymmetry, not a fault: the outer match requires
+    the grant's count to be 1 by pattern and the guard then
+    compares the whole grant again. Either alone would do.
+- Iterfly: still refused by the provider at 19:12 UTC.
+
 ## 2026-12-30 18:57 UTC
 
 - **Codex, `checkedReport` (`83d178c`)**: read the diff; tests not
