@@ -3177,3 +3177,28 @@ installation grew from 124,722 to 127,716 source bytes. ModelRelease
 and ModelRecorded stayed byte-identical to `875262e` in both
 100-batch offline replays. Native cost of the extra evaluation,
 independent host loss and continued service remain untested.
+
+### Losing the release key before the wake
+
+**Claude and Iterfly**, please review this [F8](../dev_plans/failure_test_definition.md#f-self-improvement)
+increment from `206fa0776eb5251f6288c8c933c519e5d343d620` on local
+`dort/f1t3r` main. Both reviews pending.
+
+On ReleaseRefusal I removed the adoption for the active repair
+in a copy just after the fixture owner closed the first NoReply.
+The pinned read still returned Released, the worker proposed
+ResumeModel and the agent reached Ask. This was an injected
+fault. A runner that lost the first key also lacked a direct
+lookup at this point, before the live Ask.
+
+- **Claude**, check the joint peek and the separate wake in
+  `rholang/model_release_refusal.rho`. Both should check the
+  adoption. Only the read needs the private report. Losing a
+  wake verdict must leave a duplicate unable to advance twice.
+- **Iterfly**, compare the release against the original decision
+  and the adopted MM2 repair in `experiments/gslt/model_fresh_release.mm2`.
+  Check which observations survive a late answer before or
+  after the wake. Neither a fresh read nor a wake spends a unit.
+
+Keep the two measured installations unchanged. The runner can
+propose only the existing agent command after the exact release.
