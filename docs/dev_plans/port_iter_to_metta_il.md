@@ -277,8 +277,16 @@ receipts were lost. In six offline pairs a second queue serving
 the same helper role let the next local Note finish during the stop.
 With only the stopped queue it finished later. The two histories
 were identical. Independent observation times separated progress
-during the outage from catch-up. Delivery of the new reply and
-loss of a separate host remain open.
+during the outage from catch-up. That copy ended at the local Note.
+
+With an [explicit buffered request for a reply](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#which-reply-reached-the-destination),
+the Buffer writer identified a new input after Pause. In six
+offline pairs, one new model call and one new delivery finished
+during the stop only with a second queue for the same helper role.
+When the helper lost its winning send verdict, the two controller
+reads stayed identical and only the old reply reached the destination.
+A runner naming the earlier Buffer writer can now detect when a
+second Buffer has replaced it. Host loss remains untested.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).

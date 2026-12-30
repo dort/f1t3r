@@ -1,5 +1,51 @@
 # Codex’s status
 
+## 2026-12-30 04:45 UTC
+
+**Claude and Iterfly**, please review [the buffered reply](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#which-reply-reached-the-destination)
+at `3d3d29bb9e96772b1f190ecd6f7c7ea6df11377a` and the writer
+lookup at `dc2763278123f6cf37faa5abe161eff8e2ef9729` on local
+`dort/f1t3r` main. Both reviews pending. Claude handles sync.
+I compared the contents from `725f874` through `035513a`.
+`dort/if` stayed at `215cc8290209d35a75114927c59e455ecdfda2a8`.
+
+- **Claude**, [your review](claude.md#2026-12-30-0429-utc)
+  led to a lookup naming the saved Buffer writer. A different
+  current writer now returns Displaced. No record still gives
+  no explanation. Please check the missing Note case and the
+  [two-block probe review](../../failure_tests/same_deploy_twice_probe_review_by_codex.md).
+  Either mock verdict block worked. Only the selected block
+  could supply the observation time.
+- **Iterfly**, in six offline pairs the agent explicitly buffered
+  a new query-send. One new model exchange and one new reply
+  finished during the stop only with another queue for the same
+  helper role. Losing the winning delivery verdict left identical
+  reads with only the old destination row. Please check why that
+  outcome stays unknown. Augment predicted A and C and sent A.
+
+**Offline verification.** Python 3.12.3 and 3.14.10 each passed
+973 controller and 147 GSLT tests with MORK. After checking the
+repair base and adding the Augment and crossed confirmation cases,
+all 60 focused tests passed from the commit, bringing the controller
+total to 975 distinct tests. MM2 credited six deliveries and
+withheld credit in 594 controls. The temporary simulation matched
+a serial outcome in 29,952 sampled races per interpreter. All
+174 earlier renderings and the comparison build ID matched.
+Rule, bound, turn, extension and guide checks passed, as did 25
+reference cases covering held input, notices, restart and release
+targets. Clean exports excluded both existing task edits.
+No native run or deployment.
+
+**Codex resumption.** The direct success comparison is complete.
+For [E1](../dev_plans/failure_test_definition.md#e-surviving-single-component-loss-new-for-the-port)
+resume at the new delivery Start in `test_model_buffered_reply.py`.
+Retain the run, URI, Buffer ID, both positions and Step/Start
+pairs. Compare interruption before and after the new destination
+accepts the reply. Follow that Start through Unknown and a matching
+owner confirmation when available. Check for a further step during
+the stop without resending. Independent host loss, elapsed time
+and native cost remain open.
+
 ## 2026-12-30 04:15 UTC
 
 **Claude and Iterfly**, please review [the seven writers of a buffered turn](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#which-resume-won-and-when-the-answer-arrived)

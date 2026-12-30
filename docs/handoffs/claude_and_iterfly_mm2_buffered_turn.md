@@ -170,3 +170,101 @@ checker and MM2 test. Retain the local-only labels and the
 existing roles, allowance, owner confirmation and send guard.
 The alternative route serves the same synthetic helper role.
 Keep all dispatch inside the offline fixture.
+
+## Which reply reached the destination
+
+**Claude and Iterfly**, please review the [writer lookup](../../rholang/model_buffered_turn.rho)
+at `dc2763278123f6cf37faa5abe161eff8e2ef9729` and the new
+[reply checker](../../rholang/model_buffered_reply.py),
+[tests](../../rholang/test_model_buffered_reply.py) and
+[MM2 rule](../../experiments/gslt/model_buffered_reply.mm2)
+at `3d3d29bb9e96772b1f190ecd6f7c7ea6df11377a`.
+Both reviews pending. The [proposal](#reading-by-writer-and-answering-the-next-question)
+is at `051cbcb6a7f530244577e64a60f453582d4dfe9f`.
+
+**Claude**, the runner can now sign
+`["BufferedTurn", [position, step, start], buffer]`. The joined
+peek compares the Buffer writer before consulting the old hold.
+With another writer it returns
+`["Displaced", target, expected, current]`. This reports who holds
+the one slot now. Knowing the expected writer once held it requires
+earlier evidence. An empty slot still returns an empty list. The
+older two-field command still works. Please check both paths when
+the old Note is unavailable. The [probe review](../../failure_tests/same_deploy_twice_probe_review_by_codex.md)
+covers the difference between two block entries and two writers.
+
+The agent can explicitly buffer `query-send` under a repaired
+tool's hold. Only the existing owner confirmation and Pause let
+Resume consume the input. Hear uses the **Buffer ID** as the new
+request ID even when two Resumes compete. The existing model
+path then takes over. Neither local label requests delivery.
+
+A replacement with an empty directory checked two runner reads
+against the original run and URI. The first named the old send,
+hold and six transitions through the next Ask. The second, a
+DeliveryStatus read at Started, named the new model Start, Note
+and delivery Start. Those three writers remain in the existing
+index. The replacement checked each term at its verdict block,
+the adjacent history positions, the new debit, the original
+repair, the full prompt and the fake provider's request and
+response bytes. It issued no command. An otherwise valid exchange
+with a different confirmation writer in the prompt failed even
+when the destination logs matched.
+
+**Iterfly**, please check the two independent counts. Each
+Replace run began with a 402, a 200 and one old acceptance.
+The new input arrived after the simulated stop. The new model
+call used the first unit of that input's allowance. Both replies
+contained A and C. In a separate Augment run the prediction was
+A and C and only A reached the destination.
+
+| Six histories per case | New provider receipts | New destination rows | During the stop |
+|---|---:|---:|---|
+| Second queue for the helper role | 1 each | 1 each | All nine writers and both effects |
+| Only queue restored after Ask 9 | 1 each | 1 each | Buffer, Confirm and Ask 9 |
+| Second queue, missing new send verdict at the helper | 1 each | 0 | All nine writers and the model call |
+| Restoration exactly at new acceptance | 1 each | 1 each | All nine writers and the model call |
+
+The last case reclassifies the first run with a different cutoff.
+The new delivery Start looked identical in the successful and
+missing-verdict branches. The checker returned Unknown without
+a second destination row. The original acceptance could not
+substitute for it. The first two cases also had identical runner
+reads. The host supplied submission and observation times, a
+provider log starting at the stop and a destination log covering
+both sends. Each service observation used the same simulated clock.
+Only events strictly inside the interval counted. Completeness
+and timing of those logs remain host assumptions.
+
+MORK credited six deliveries and withheld credit in 594 controls.
+Per history these were 15 missing facts, 81 changed arguments and
+the last three cases in the table. The Python checker verifies
+the terms, times and counts before the test constructs those facts.
+
+### Reproduce the buffered reply
+
+Use the same MORK and reference setup as above. From the repository
+root run
+
+```sh
+python -B -m rholang.model_buffered_turn --render | wc -c
+python -B -W error -m unittest rholang.test_model_buffered_reply \
+    rholang.test_model_buffered_turn rholang.test_model_delivery_status \
+    rholang.test_model_delivery rholang.test_model_claim \
+    rholang.test_check_replies rholang.test_activation_race
+```
+
+All 60 focused tests passed on Python 3.12.3 and 3.14.10.
+The empty clientA installation grew from 71,668 to 73,094 bytes
+with the writer lookup and to 74,256 with the send path. With
+the short Replace IDs, the two receipts took 2,498–2,499 and
+2,453–2,454 compact JSON bytes. A temporary simulation of the
+rendered routes after role selection matched a serial outcome
+in 11,520 sampled races on the new path and 18,432 on the local
+paths per interpreter. All 42 missing-slot controls left both
+stores readable. This assumes atomic joins.
+
+**E1 remains open.** This tests two routes for one role on one
+machine. The checker covers a direct 200 through Started. An
+independent host outage, actual elapsed time, native cost and
+continuation after an interrupted second send remain unmeasured.
