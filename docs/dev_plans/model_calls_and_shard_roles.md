@@ -781,7 +781,21 @@ history head stays put.
 The [ModelRelease script](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#modelrelease-for-the-race-host)
 exercises a full seven-lookup page and a continuation after a
 further Note. Synthetic replay covered 100 serial batches with
-dispatch off. Native phlo and receipt readability remain open.
+dispatch off. All 100 receipts were readable in [Claude's serial
+shard run](../handoffs/claude_shard_runs_of_model_release.md).
+The seven, six and three lookups cost 3,698,715, 3,985,888 and
+1,154,153 phlo respectively. The first two pages each checked
+five delivery confirmations. Their different paths and history
+sizes leave the price of comparing one more row open.
+
+In the [independent replay](../handoffs/claude_shard_runs_of_model_release_review_by_codex.md)
+the original and continued reads reconstructed the same two
+requests. Neither established delivery. The measured cost grew
+by an average of 597,115 phlo per turn across six intervals.
+Extending the script offline reached 508 rows and question 256
+at turn 125. The reader stopped before a new Start. Any change
+to Past storage must also account for the cost of rebuilding
+the frozen request and the reader's capacity to check it.
 
 On [Claude's ModelBuffered run](../handoffs/claude_shard_runs_of_model_buffered_review_by_codex.md)
 the two recovery reads cost 764,366 phlo. Ask through Note rose
@@ -881,6 +895,8 @@ Report successful continuation separately from safe holds.
 | f1t3r bounded release lookup across a confirmed answer after a 402 | `eca044f1e0153e563c71b01bda404718debc6ed4` |
 | f1t3r release from a first 402 or its answered successor and continuation during new turns | `108a9c98d744bf12849f5859871e1474248602f3` |
 | f1t3r ModelRelease serial scenario with dispatch off | `da51915ebc3323f90eb904fdd03ce4a786fd2e5e` |
+| f1t3r ModelRelease shard installation and corrected report | `419c70d42cfec050ff424e13c1f9bbc931d04bc0` and `aa77075d5082a81d57bd279577797472880a0880` |
+| f1t3r ModelRelease table, MM2 comparison and extended offline turns | `909cac8aa8badc546cdb951f3e817c97882a23a7` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |
 | f1t3r first-debit hold and earlier release in one bounded search | `95dea49f5828e2a95e2d6dd2b4e7c26440da74c9` |
 | f1t3r ModelBuffered shard report and offline comparison | `7c46c3c9d4814bcccb04b1e323a5865b49c722de` and `3236f00d60cbf0f1d3c1f44222f0c1f4c05e4b55` |

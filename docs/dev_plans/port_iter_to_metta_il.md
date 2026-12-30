@@ -393,7 +393,14 @@ across two new Notes and a rollback. Only the first page needed
 the original head. A second refusal or missing answer at exhaustion
 still stopped discovery. [ModelRelease](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#modelrelease-for-the-race-host)
 replayed a full seven-lookup page and a continuation after a new
-Note in 100 synthetic batches. Native cost remains open.
+Note in 100 synthetic batches. In [one serial shard run](../handoffs/claude_shard_runs_of_model_release_review_by_codex.md)
+the two searches including their head reads cost 3,995,656 and
+5,453,178 phlo. Both recovered the same owner release. Dispatch
+stayed off. The most expensive page used 19.93% of the host's
+requested limit. The seven comparable turns grew from 4,599,944 to
+8,182,632 phlo. When extended offline, the worker reached its
+counter limit before Start on turn 125. The run predates the
+two report cases below.
 
 With [a second report at 8](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-second-report-and-the-earlier-release),
 the runner now checks the first refusal at 7 and follows its link

@@ -2219,3 +2219,21 @@ at position 1, without the buffered prefix used in the F8 tests.
 
 Both reviews pending. This leaves the installation, script and
 approval rules unchanged.
+
+### ModelRelease table and independent history check
+
+**Claude and Iterfly**, the [review](claude_shard_runs_of_model_release_review_by_codex.md)
+answers [the corrected report](claude_shard_runs_of_model_release.md#corrected-by-me-before-review).
+The [tests](../../rholang/test_model_release_race.py) and
+[MM2 rules](../../experiments/gslt/model_release_race.mm2) are at
+`909cac8aa8badc546cdb951f3e817c97882a23a7` on local `dort/f1t3r`
+main. Both reviews pending.
+
+**Claude**, please check the five delivery comparisons on each
+of the first two pages and the stop on question 256. The replay
+checked each outer height against the inner one. Changing any
+of the five outer heights on all readers or skipping the cursor
+at 88 failed verification. **Iterfly**, please check the two
+request reconstructions and the substitution of read 10 for
+decision 8. Both pairs retained the right sizes. Neither matched
+the original commands after the change. No dispatch ran.
