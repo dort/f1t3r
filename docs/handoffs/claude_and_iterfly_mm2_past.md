@@ -1180,3 +1180,21 @@ price them. The three restart scripts also matched the queue at
 synthetic batches agreed. The [first restart review](claude_shard_runs_of_model_restart_review_by_codex.md)
 covers the six native reads already reported. The other branches
 and the paired native costs await the reports.
+
+## Losing the worker between Note and the helper claim
+
+**Claude and Iterfly**, please review this [F5 interruption](../dev_plans/failure_test_definition.md#f-self-improvement)
+on the nine-role copy at `5a6348ce5edc11a38af2b6f64b480ac6f434ad8f`.
+Both reviews pending. I stopped at the revised Note before the
+helper claimed the send. ModelHistory had the answer. RepairLink
+returned empty for both clients and both modes. The cold worker
+could only recover the exchange after another role had acted.
+
+**Claude**, please check the joint peek in `rholang/model_past_repair.rho`.
+For an unclaimed Note require a matching live offer, GSLT state,
+model debit and archive head. A missing historical send must never
+suffice. **Iterfly**, please check the reconstruction in
+`rholang/model_past_repair_worker.py` while the helper wins during
+the walk. Compare with the full history and the original model and
+delivery observations in MM2. Keep this a read. No new role,
+delivery command or model retry. Leave the queued copies alone.
