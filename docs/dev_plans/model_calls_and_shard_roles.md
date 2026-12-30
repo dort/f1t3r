@@ -769,6 +769,15 @@ spent two units. Even after a late answer on the newer hold the
 worker recovered the original release and its own late bytes.
 The lookup issues no wake or grant.
 
+For [NoReply on the first unit](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-first-debit-hold-and-the-earlier-pair)
+the runner checks the live hold at the first page. In the offline
+test every reconstructed request matched the fake handler when
+it had a row. Losing the reply left 32 bytes missing for a 402
+and 193 for a 200. The controller alone could establish neither
+the missing length nor whether the request reached the handler.
+An exact owner release invalidates a new Held read even if the
+history head stays put.
+
 The [ModelRelease script](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#modelrelease-for-the-race-host)
 exercises a full seven-lookup page and a continuation after a
 further Note. Synthetic replay covered 100 serial batches with
@@ -873,6 +882,7 @@ Report successful continuation separately from safe holds.
 | f1t3r release from a first 402 or its answered successor and continuation during new turns | `108a9c98d744bf12849f5859871e1474248602f3` |
 | f1t3r ModelRelease serial scenario with dispatch off | `da51915ebc3323f90eb904fdd03ce4a786fd2e5e` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |
+| f1t3r first-debit hold and earlier release in one bounded search | `95dea49f5828e2a95e2d6dd2b4e7c26440da74c9` |
 | f1t3r ModelBuffered shard report and offline comparison | `7c46c3c9d4814bcccb04b1e323a5865b49c722de` and `3236f00d60cbf0f1d3c1f44222f0c1f4c05e4b55` |
 | Successor and refusal controls' fake provider | `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` |
 | Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |

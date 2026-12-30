@@ -404,6 +404,15 @@ the request or not. Neither case led to a third Start. From 18
 the worker finished in three pages with at most seven private
 lookups per page.
 
+During [a newer first-debit hold](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-first-debit-hold-and-the-earlier-pair)
+the runner used the current head to find the same older release
+without knowing either historical position in advance.
+One unit remained on the new input. No repeat was authorized.
+Losing a 402, losing a 200 and resetting before arrival all
+produced the same reads. A late 200 filled in the new transcript without changing
+the earlier answer. The read records the hold at its first page.
+An owner decision can settle before the remaining pages arrive.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

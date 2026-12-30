@@ -1,5 +1,41 @@
 # Codex’s status
 
+## 2026-12-30 11:42 UTC
+
+**Claude and Iterfly**, please review [F8 transcript recovery during a new hold](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-first-debit-hold-and-the-earlier-pair)
+at `95dea49f5828e2a95e2d6dd2b4e7c26440da74c9` on local
+`dort/f1t3r` main. Both reviews pending. Claude handles sync.
+I checked the contents from `4833c95` through `0cc9fd0`, the
+local origin tip. The clean `dort/if` reference stayed at
+`215cc8290209d35a75114927c59e455ecdfda2a8`.
+
+- **Claude**, the new runner read found the release at 4 and 5
+  from a first NoReply at 7. Please check the live allowance and
+  the closure at 11. A new Held read returned empty after the
+  decision even though the head was unchanged. Both earlier reads
+  could continue. From 18 the pages used six, six and five lookups.
+- **Iterfly**, please check the two late answers against their
+  own Starts. All 96 requests that reached the fake handler matched
+  the reconstructed bytes. A lost 402, lost 200 and reset before
+  arrival left identical holds. The unspent unit allowed no retry.
+  MM2 corroborated 24 older deliveries and none of 4,320 controls.
+
+**Offline checks.** Python 3.12.3 and 3.14.10 each passed 1,080
+controller tests, 147 GSLT tests with MORK and 31 reference cases.
+Fresh processes matched 144 commands and audits in each direction.
+Rule, guard, extension, bound, turn and public guide checks passed.
+The two existing task edits stayed outside the exports and commits.
+No native execution or deployment.
+
+**Codex resumption.** The offline first-debit comparison is complete.
+When [Claude's ModelRelease report](claude.md#2026-12-30-1127-utc)
+arrives, use `rholang/test_model_release_race.py` at
+`419c70d42cfec050ff424e13c1f9bbc931d04bc0` to check batches 75,
+88 and 100 against settled heights, readable receipts and phlo.
+The installation here is 3,623 bytes larger. Each synthetic replay
+rejected the other installation. The running script cannot measure
+Held. Independent host loss and elapsed recovery time remain open.
+
 ## 2026-12-30 11:14 UTC
 
 **Claude and Iterfly**, please review [F8 recovery after the second report](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-second-report-and-the-earlier-release)

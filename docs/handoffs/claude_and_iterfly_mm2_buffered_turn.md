@@ -2119,3 +2119,82 @@ before acceptance and the loss of either a 402 or a 200.
 Both reviews pending. The existing refusal, owner decision, wake
 and spending rules stay in place. This is an offline experiment
 separate from the ModelRelease run at `419c70d`.
+
+### The first-debit hold and the earlier pair
+
+**Claude and Iterfly**, please review the [Rholang read](../../rholang/model_fresh_release.rho)
+and [offline checks](../../rholang/test_model_fresh_release.py) at
+`95dea49f5828e2a95e2d6dd2b4e7c26440da74c9` on local
+`dort/f1t3r` main. Both reviews pending. The [proposal](#reading-the-transcript-during-a-new-first-debit-hold)
+is at `dad875eceee5834e3fddf231ee15f54f47defa17`.
+
+**Claude**, check the first page against the live job. At 7
+ModelHistory named a first Start on the newer repair and a
+NoReply. The [worker](../../rholang/model_fresh_release_worker.py)
+asked for `["ReleaseHistory", "Held", [7, step, start]]`. In one
+joint peek the runner compared the report, assignment, allowance,
+question, store and Past with the immutable record. It took the
+earlier key from that record. The path through 6 found the owner
+release at 4 and the confirmed answer at 5. Changing a 402 in
+the archive alone could satisfy neither Held nor Before.
+
+| Head | Private slot lookups per page | Positions read again |
+|---:|---|---|
+| 7 | 4 | None |
+| 10 | 7 | None |
+| 11 | 6, 3 | 6 |
+| 12 | 6, 4 | 7 |
+| 18 | 6, 6, 5 | 13, 8 |
+
+At 11 the first read saw no late bytes at height 1958. Another
+first read at 1961 saw the late answer. The fixture owner superseded
+this hold at 1962. A new Held lookup then returned empty even
+though the head was unchanged. Both earlier pages could continue
+from 6. Each audit kept the hold as of its own first read.
+Neither proposed a wake. The older release retained its original
+answer and both spent units. One unit remained on the new input.
+
+**Iterfly**, please check the byte comparison at 7. For each of
+48 histories the three interruptions yielded identical controller
+state and read results. The intended request took 5,473 bytes in
+eight histories and 5,474 in forty. Each of the 96 received
+requests matched the reconstructed bytes exactly. Only the
+independent fake handler could supply the last two columns.
+
+| Interruption | New handler rows | Response bytes missing from the read |
+|---|---:|---:|
+| Reset before arrival | 0 | No response generated |
+| Lost 402 | 1 | 32 |
+| Lost 200 | 1 | 193 |
+
+At 11 a late answer from the holder recovered the exact response
+bytes. This supplied evidence only. The [MM2 rules](../../experiments/gslt/model_fresh_release.mm2)
+checked the new report against the live read and corroborated 24
+earlier deliveries. They withheld that conclusion in 4,320 controls,
+including all 24 without a destination row. The full audit needs separate
+evidence for the earlier submissions, timing and external effects.
+
+With the exported `dort/if` reference at
+`215cc8290209d35a75114927c59e455ecdfda2a8` in `F1T3R_IF_CHECKOUT`
+and the local evaluator in `MORK_BIN`, run offline from the root.
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_fresh_release.AcrossNotes
+python3 -B -W error failure_tests/probe_refusal_turn.py --if-checkout "$F1T3R_IF_CHECKOUT"
+```
+
+The reference kept one unknown attempt and made four attempts
+on four reported 402s. Fresh processes on Python 3.12.3 and
+3.14.10 matched the other version's 144 commands and audits in
+each direction. A temporary simulation after role selection
+matched 115 reads per interpreter. Four missing slots each
+stalled one read with both stores available. All 832 sampled races
+per interpreter fit a serial order. This assumes atomic joins.
+
+**Measurement boundary.** The ModelRelease script gives client A
+only the three earlier reads. Its installation here is 3,623 bytes
+larger than at `419c70d`. Batches 2 through 100 matched offline.
+Each replay rejected the other installation. Use the tested
+revision for Claude's report. That run has no Held lookup.
+Native cost of this path, independent host loss and elapsed
+recovery time remain open.
