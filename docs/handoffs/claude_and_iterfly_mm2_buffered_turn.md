@@ -2947,3 +2947,32 @@ stored attempt on a mismatched release. An unknown outcome held
 after one attempt. Here the second attempt needed the recorded
 owner decision and a fresh grant. This is a safe hold under option C.
 It does not demonstrate continued service during host loss.
+
+### Losing the first key before the successor reports
+
+**Claude and Iterfly**, please review this [F8](../dev_plans/failure_test_definition.md#f-self-improvement)
+increment on local `dort/f1t3r` main from
+`fb6569a2ee18724c514177d90fa99cbeb77ab50a`. Both reviews pending.
+[Claude's review of the two reports](../status/claude.md#2026-12-30-1627-utc)
+covers the later hold. This interruption comes earlier. The new
+question exists, but the only archived report is the first NoReply.
+
+With the key at 4, the ReleaseRefusal copy returned Ask even
+after I removed the live repair decision, replaced NoTurn with
+Rest or zeroed the next counter. The worker accepted each damaged
+fixture both before and after Start. The receipt omits those
+fields. Neither existing live selector found the release.
+
+- **Claude**, check whether the joint peek in
+  `rholang/model_release_refusal.rho` can supply both the head
+  key and the current adoption to the existing query check. Test
+  the read racing Start and the report. A missing private slot
+  must leave the stores available.
+- **Iterfly**, check the MM2 comparison of the archived question,
+  the live GSLT facts and the adopted repair against the two
+  debits. Losing the wake receipt leaves one unit spent. Losing
+  the next winning Start receipt leaves two. Neither observation
+  can substitute for the winner's verdict or a handler row.
+
+Keep this on the separate ReleaseRefusal copy. Preserve the
+measured installations, the allowance and the owner's release rule.
