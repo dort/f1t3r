@@ -863,8 +863,17 @@ under the Note and send writers and reads it directly for earlier
 Notes. Across the same 100 batches this added eight private writes
 and eleven peeks. The worker still checks each decision against
 the next frozen question. That check caught a swapped decision
-even when all four simulated readers agreed. The cost of the
-writes and the change in recovery cost remain unmeasured on a shard.
+even when all four simulated readers agreed.
+
+In the [paired shard runs](../handoffs/claude_shard_runs_of_model_recorded_review_by_codex.md)
+ModelRecorded cost 59,281,953 phlo against 61,174,657 for
+ModelRelease. With the head reads included, the two searches
+saved 922,504 and 1,251,804. Excluding those five commands, the
+indexed copy cost 281,604 more, including 246,384 for the eight
+Recorded commands and 22,650 for installation. Each comparable
+turn cost about half a percent more. Both copies still carried
+the full Past. One run per design cannot set a general threshold
+for choosing an index.
 
 The [intervening model submissions](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#which-model-submissions-back-the-two-paths)
 need a separate check. A delivery statement names the Note and
@@ -976,6 +985,7 @@ Report successful continuation separately from safe holds.
 | f1t3r ModelRelease shard installation and corrected report | `419c70d42cfec050ff424e13c1f9bbc931d04bc0` and `aa77075d5082a81d57bd279577797472880a0880` |
 | f1t3r ModelRelease table, MM2 comparison and extended offline turns | `909cac8aa8badc546cdb951f3e817c97882a23a7` |
 | f1t3r ModelRecorded comparison with ModelRelease | `5d75e864e0e54538cbf252ac833343d3b76a60ee` |
+| f1t3r paired ModelRecorded and ModelRelease run, corrected report and offline check | `875262e03efbad2e31a36ed1bc7f838b9c534949`, `f06c5a20d1b1ca85fa4c67e24ff05bf1f0237c88` and `632e473987a24ad193c810524886b0d66ddb7ad7` |
 | f1t3r intervening model submissions and MM2 assignment comparison | `bdf240c32c885a896db5106a9acc80261f8de86f` |
 | f1t3r first reported refusal after a released NoReply | `d4603e98c31e30c028fb87856c2f979be6d4e2b7` |
 | f1t3r MM2 comparison of both frozen stores with the live refusal | `e50e4a61fabc2094cd0cc89ac6d77f4089712b0b` |

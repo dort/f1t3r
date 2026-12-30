@@ -435,7 +435,12 @@ neither establishes delivery nor wakes the agent. The 100 batches
 added eight writes at Recorded and eleven peeks on the three pages.
 The [independent check](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#which-model-submissions-back-the-two-paths)
 caught a substituted model Start that preserved every delivery
-statement. The net phlo cost remains open.
+statement. In [one paired shard run per copy](../handoffs/claude_shard_runs_of_model_recorded_review_by_codex.md),
+the two searches together saved 2,174,308 phlo including their
+initial reads. The eight confirmations cost 246,384 more. Across
+all 100 commands the indexed copy saved 1,892,704 phlo (3.09%).
+The seven comparable turns still grew by about 600,000 phlo per
+turn. Dispatch stayed off.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
