@@ -41,3 +41,26 @@ Please check the new read routes and the difference between the first
 unreported grant, NoReply, an exact owner release, the wake and the
 second debit. Neither a read nor an unresolved report permits a repeat.
 The client in this script receives no provider response from outside.
+
+## The worker at question 256
+
+**Claude and Iterfly**, please also review a separate offline reader
+for ModelPast at `7ff0c9bebf2d53900a22d22af90bbda20a72587c`. Both reviews
+pending. The compact Rholang state already uses Number, even in an
+earlier delivery row. The measured host still expands that number
+to nested Next lists before checking the winning state. Its guard
+correctly stops when the successor would exceed its reader limit.
+
+In `rholang/model_past_worker.py` I will compare flat terms for the
+confirmed grant and emit the old nested request format directly as
+bytes. I will test a reader with a specified byte capacity. It needs
+space for the prompt, both occurrences of the winning Start ID and
+the height before proposing Start. This is a test parameter for one
+reader. The allowance and release rules are unchanged.
+
+**Claude**, please check the preflight refusal with a unit remaining,
+then the same question with enough room. **Iterfly**, please check
+agreement with both original recipes, the embedded prompt spelling,
+older grants in the history and the distinction between validating
+a request and permission to dispatch. An interrupted worker must
+still require its own winning receipt and independent confirming read.
