@@ -473,6 +473,14 @@ the indexed copy saved 1,898,938 phlo. Each of the seven comparable
 turns still cost more. The receipt sizes alone cannot tell us how
 much of the variation came from execution heights or writer IDs.
 
+For cost forecasts, record the lengths of the deploy IDs that
+later commands name. The [ModelRelease table](../handoffs/claude_shard_runs_of_model_recorded.md#execution-height-and-depth-for-every-batch-of-both-runs)
+includes IDs of 138, 140 and 142 hex digits. In an offline replay
+at the same heights, extending just the two 138-digit IDs at 69
+and 96 to 140 added two bytes each to the terms at 70, 71 and 97.
+Thirty receipts changed size. This gives no minimum difference
+in phlo between runs.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

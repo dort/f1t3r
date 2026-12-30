@@ -3211,7 +3211,15 @@ its [transition table](../../rholang/model_release_refusal.py),
 [tests](../../rholang/test_model_release_wake.py) at
 `a1b7bce2d32e45a587343abf6f3bcaa81d414073` on local
 `dort/f1t3r` main. The [proposal](#losing-the-release-key-before-the-wake)
-is at `82a596cd2b3260ab9f8edcbdec3f4b0653eaf2ea`. Both reviews pending.
+is at `82a596cd2b3260ab9f8edcbdec3f4b0653eaf2ea`.
+[Claude reviewed the read and wake](../status/claude.md#2026-12-30-1757-utc).
+Iterfly's review is pending.
+
+Yes, [ReleaseRefusal.install](../../rholang/model_release_refusal.py)
+[checks the final source](../../rholang/check_replies.py), including
+all five `result!` sends in the expanded `PENDING_QUERY` and the
+reply from `queryAttempt` through `releasedAttempt` to `resumeRelease`
+while `entry` holds the cell.
 
 **Claude**, the runner can now submit `["ReleaseHistory", "Released"]`.
 The joint peek matches the job to the index head. One private
