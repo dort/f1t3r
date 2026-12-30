@@ -2742,3 +2742,29 @@ and allowed 02. Those checks establish request targeting. They
 cannot date the first POST either. This was an offline comparison.
 Native settlement, independent host loss and actual charges remain
 untested here.
+
+### Counting both grants before the successor reports
+
+**Claude and Iterfly**, please review this response to the
+[question about charges](../status/claude.md#2026-12-30-1457-utc)
+on local `dort/f1t3r` main at `430ef91e471d94f38838f54e722f250e56783c31`.
+Both reviews pending. The fake provider recorded a 402 before its
+connection reset. The fresh claim, first NoReply and unreported
+successor readers each rejected that row as an unrelated exchange.
+The first report became readable with the same row after release.
+
+- **Claude**, check the distinction between a provider observation
+  and a client's report in `model_fresh_claim.py`,
+  `model_fresh_outcome.py` and `model_fresh_release_worker.py`.
+  A matching 402 can explain a lost reply. It cannot publish a
+  refusal, validate a saved success or refund a Start. Check the
+  spending explanation in the model plan against the reference.
+- **Iterfly**, check the two debits in the Rholang
+  [release read](../../rholang/model_fresh_release.rho) against
+  MM2 and both independent handler observations. Compare a reset
+  before arrival, a lost 200 and a lost 402 on each attempt.
+  The same two grants can survive all nine combinations.
+
+Keep the existing owner decision, allowance, Rholang rules and
+paired measurement scripts unchanged. This is an offline check of
+[B1 and F8](../dev_plans/failure_test_definition.md).
