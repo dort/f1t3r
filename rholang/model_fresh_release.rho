@@ -67,9 +67,41 @@
     }
   } |
 
-  // Only an exact match at distance zero can propose a wake.
+  // readDelivery uses the caller's snapshot to check the current offer,
+  // its one new Past row and any helper Start. Only return the changing
+  // parts of the Note once the two frozen contexts have been compared.
+  contract answeredAgain(@facts, @store, @job, @index, @previous, @input, @base, @original,
+                         @past, @n, @height, out) = {
+    new found in {
+      readDelivery!(facts, store, job, index, [], height, *found) |
+      for (@view <- found) {
+        match view {
+          [_, _, _, link, [step, ["ModelNote", [priority, through, [client, start, called], recipe],
+            origin, context, ["send.0", "fixture", event, ask, number, repair, writer, value],
+            prediction, noted], delivery, [["HTTP", "200", prefix, winner, first, tail], debit]], _] => {
+            if (link == previous and origin == base and store == original and
+                context == ["Context", original, ["Question", input, step], past] and
+                event == input and ask == step and number == ["Number", (n + 1)] and
+                repair == store.nth(1) and start == winner and index.nth(1) == [step, start] and
+                debit == [input, 2, 2, [step, start], []] and debit == index.nth(3) and
+                facts == ["State", ["Turn", ["Think"]], ["At", ["Number", (n + 2)]],
+                          ["Past", ([["Did", "open_tasks", value]] ++ past)], ["Ready"]] and
+                not (noted < called) and not (height < noted)) {
+              out!(["Noted", step, [priority, through, [client, start, called], recipe], debit,
+                    ["send.0", "fixture", event, ask, number, repair, writer, value], prediction,
+                    noted, ["HTTP", "200", prefix, winner, first, tail], delivery])
+            } else { out!([]) }
+          }
+          _ => out!([])
+        }
+      }
+    }
+  } |
+
+  // Only an exact match at distance zero can propose a wake. Archived
+  // means a later head without a classified successor, even mid-turn.
   contract releasePhase(@facts, @store, @job, @index, @distance, @base, @original, @past,
-                        @n, @key, @input, @report, @owner, out) = {
+                        @n, @key, @input, @report, @owner, @height, out) = {
     match [distance, job] {
       [0, ["Released", _, _, _, _, _]] => {
         if (index.nth(1) == key and store == original and
@@ -92,6 +124,10 @@
           reportedAgain!(index, job, key, input, base, store, past, n, *out)
         } else { out!([]) }
       }
+      [1, ["Offered", _]] =>
+        answeredAgain!(facts, store, job, index, key, input, base, original, past, n, height, *out)
+      [1, ["Started", _, _]] =>
+        answeredAgain!(facts, store, job, index, key, input, base, original, past, n, height, *out)
       _ => out!(["Archived"])
     }
   } |
@@ -115,7 +151,7 @@
                       assignment == [client, through, recipe] and not (at < lost) and not (height < at)) {
                     new phase in {
                       releasePhase!(facts, store, job, index, index.nth(0) - position, base,
-                                    original, past, n, [ask, start], input, report, owner, *phase) |
+                                    original, past, n, [ask, start], input, report, owner, height, *phase) |
                       for (@current <- phase) {
                         if (current == []) { out!([]) }
                         else {

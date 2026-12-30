@@ -1,9 +1,9 @@
-"""Audit the released fresh question through a second NoReply. No signer or dispatch."""
+"""Audit the released question through a second NoReply or Note. No signer or dispatch."""
 import json
 import sys
 
-from . import (model_body, model_clients, model_clients_worker, model_counted, model_delivery_status,
-               model_encoding_worker, model_flat, model_fresh_claim, model_fresh_reply)
+from . import (model_body, model_buffered_reply, model_clients, model_clients_worker, model_counted,
+               model_delivery_status, model_encoding_worker, model_flat, model_fresh_claim, model_fresh_reply)
 from .probe import require
 from .protocol import check_receipt
 
@@ -39,19 +39,39 @@ def released(receipt, run, read, target):
     if phase == ["Archived"]:
         require(old["position"] < count, "head marked archived")
     else:
-        require(isinstance(phase, list) and count == old["position"] + int(phase[:1] == ["Reported"]),
+        require(isinstance(phase, list) and phase and count == old["position"] + int(phase[0] in ("Reported", "Noted")),
                 "wrong release position")
     return old, decision, late, phase
 
 
-def successor(run, old, decision, phase, height):
+def check_note(run, read, old, phase, height, context, current):
+    """Check the compressed Note with the existing program, response and delivery validators."""
+    _, step, fields, _, offer, prediction, at, body, delivery = phase
+    require(isinstance(offer, list) and offer[4:5] == [["Number", current["number"]]],
+            "wrong successor number")
+    # successor checked the debit against the release. The generic
+    # two-debit reader requires a 402. Reuse the underlying Note check.
+    position = old["position"] + 1
+    target = [position, *current["key"]]
+    record = ["ModelNote", fields, old["base"], context, offer, prediction, at]
+    entry = [step, record, delivery, body]
+    receipt = dict(run=run, kind="ModelHistory", effect=["Quiet"],
+                   details=[read, [height, target, position, old["key"], entry]])
+    proof = model_counted.recover(receipt=receipt, run=run, read=read, target=target)
+    require(proof["request_body"] == current["request_body"], "wrong successor question")
+    return proof
+
+
+def successor(run, read, old, decision, phase, height):
     """Rebuild the later request from the unchanged Past and repair checked in Rholang."""
     owner, closed, _ = decision
     wake = ["ResumeModel", old["event"], *old["key"], old["writer"], owner]
     match phase:
         case ["Released"]:
             return [], None, wake
-        case ["Ask", str(step), fields, debit] | ["Reported", str(step), fields, debit, _, _, _] if step:
+        case (["Ask", str(step), fields, debit]
+              | ["Reported", str(step), fields, debit, _, _, _]
+              | ["Noted", str(step), fields, debit, _, _, _, _, _]) if step:
             assignment, recipe = model_encoding_worker.assignment(fields)
             _, through, claim = assignment
             start = model_clients_worker.check_assignment(*assignment, height)
@@ -85,6 +105,16 @@ def successor(run, old, decision, phase, height):
             answer = ["AnswerModel", *refs, start, ["Wants", "open_tasks"], body]
             actions.append((late[1], (writer, client, answer)))
         current.update(report=report, answer=writer, response=model_body.response_bytes(body).hex() if body else None)
+    elif phase[0] == "Noted":
+        proof = check_note(run, read, old, phase, height, context, current)
+        offer, _, noted, body, delivery = phase[4:]
+        answer = ["AnswerModel", *refs, start, ["Wants", "open_tasks"], body]
+        actions.append((noted, (proof["note"], client, answer)))
+        if delivery:
+            role, send, sent = delivery
+            actions.append((sent, (send, role, ["Start", offer])))
+        current.update(answer=proof["note"], response=proof["client_response"]["body"],
+                       value=proof["value"], delivery=delivery, destination="Unknown")
     return actions, current, []
 
 
@@ -93,7 +123,7 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
     match latest, provider, destination, outage:
         case ({"read": read, "target": [_, str(ask), str(start)] as target,
                "result": result, "inclusions": dict() as later},
-              [exchange, *extra], [first, [taken, accepted] as second],
+              [exchange, *extra], [first, [taken, accepted] as second, *more],
               {"stopped": stop, "restored": back, "observations": dict() as seen}):
             require(read not in later, "reused release read")
         case _:
@@ -108,7 +138,7 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
     commands, refs = model_fresh_reply.check_question(
         prior, earlier, pause, accepted, old, ask, fields, base, context)
     commands.append((old["writer"], old["client"], ["ReportModel", *refs, start, ["NoReply"]]))
-    actions, current, proposal = successor(run, old, decision, phase, height)
+    actions, current, proposal = successor(run, read, old, decision, phase, height)
     owner, closed, command = decision
     actions.insert(0, (closed, (owner, "owner", command)))
     writer, body = None, None
@@ -140,7 +170,15 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
             run, current, rows[current["key"][0]], taken, seen, stop, back, answer=current.get("answer"))
         if current.get("answer"):
             require(current["response"] in [model_body.response_bytes(r).hex() for r in reports],
-                    "different second late bytes")
+                    "different second response bytes")
+    if more:
+        match phase, more:
+            case (["Noted", _, _, _, offer, _, _, _, ["helper", send, _]],
+                  [[at, row]]) if type(at) is int and at >= seen[send][2]:
+                check_receipt({"row": row}, {"row": ["Accepted", run, offer, send]})
+                current["destination"] = model_buffered_reply.window(at, stop, back)
+            case _:
+                raise ValueError("need one acceptance after the successor delivery Start")
     return dict(prior=prior, pause=pause, key=old["key"], event=old["event"], report=old["writer"],
                 client=old["client"], answer=writer, response=model_body.response_bytes(body).hex() if body else None,
                 decision=decision, phase=phase[0], proposal=proposal, writers=writers, timing=timing,

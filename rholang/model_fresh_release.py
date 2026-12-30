@@ -22,7 +22,7 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
         history = f'            ["{run}", ["ModelHistory", target]] =>'
         for old, new in (
             ("readOutcome, resolveStep,", "readOutcome, resolveStep, linkStep, putResolution, "
-             "readSuccessor, reportedAgain, releasePhase, resolvedNote,"),
+             "readSuccessor, reportedAgain, answeredAgain, releasePhase, resolvedNote,"),
             ("resolveStep!(actor, signal, identity, facts, store, job, height, *out)\n",
              "linkStep!(actor, signal, identity, facts, store, job, height, *out)\n" + wake),
             ("  contract entry(", save + routes + "\n" + layer + "\n  contract entry("),
@@ -94,6 +94,37 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
         return super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
 
 
+def answered(state, previous, event, base, original, past, n, height):
+    """Link the next private Note to the release while its delivery is live."""
+    facts, store, job, _, index, slots, _ = state
+    try:
+        found = model_allowance.lookup(index, slots, [])
+    except KeyError:
+        return None
+    match found:
+        case [link, [step, ["ModelNote", [_, _, [_, start, called], _] as fields,
+              origin, context, ["send.0", "fixture", _, _, _, _, _, value] as offer,
+              prediction, noted], delivery, [["HTTP", "200", _, winner, _, _] as body, debit]]]:
+            key = [step, start]
+            expected = ["Context", original, ["Question", event, step], past]
+            after = ["State", ["Turn", ["Think"]], ["At", ["Next", ["Next", n]]],
+                     ["Past", ["Add", ["Did", "open_tasks", value], past]], ["Ready"]]
+            if not (link == previous and origin == base and store == original and context == expected
+                    and offer[2:6] == [event, step, ["Next", n], store[1]] and start == winner
+                    and index[1] == key and debit == index[3] == [event, 2, 2, key, []]
+                    and facts == after and called <= noted <= height):
+                return []
+            if delivery == []:
+                expected_job = ["Offered", offer]
+            elif len(delivery) == 3 and delivery[0] == "helper":
+                expected_job = ["Started", offer, delivery[1]]
+            else:
+                return []
+            if job == expected_job:
+                return ["Noted", step, fields, debit, offer, prediction, noted, body, delivery]
+    return []
+
+
 def snapshot(state, target, height):
     """Use the immutable report to reconstruct the only acceptable owner target."""
     facts, store, job, _, index, slots, _ = state
@@ -130,6 +161,10 @@ def snapshot(state, target, height):
         if prior != target[1:] or budget != [event, 2, 2, key, []] or origin != base or wait != expected:
             return []
         phase = ["Reported", key[0], fields, budget, writer, lost, job[-1]]
+    elif target[0] + 1 == count and job[:1] in (["Offered"], ["Started"]):
+        phase = answered(state, target[1:], event, base, original, past, n, height)
+        if not phase:
+            return phase
     elif target[0] < count:
         phase = ["Archived"]
     elif head != target[1:] or store != original or facts[3] != ["Past", past]:
