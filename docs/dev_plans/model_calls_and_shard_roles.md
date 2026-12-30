@@ -673,6 +673,14 @@ both arrived afterwards. A lost send verdict left the last
 delivery unknown. The [ModelBuffered measurement](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#modelbuffered-for-the-race-host)
 ends one Step before Pause and uses scripted service results.
 
+[With a fresh Start but no outcome](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-claim-before-the-third-delivery),
+a joint peek at the cell and index recovered the winning claim
+even when the earlier private Notes were missing in simulation.
+Reconstructing both earlier deliveries still required those Notes.
+In six offline pairs the same unreported claim survived zero or
+one fresh provider acceptance. Neither client repeated the request
+after restart. A matching provider row confirmed acceptance alone.
+
 **Next experiments.** Give each worker an empty local directory
 and its own route. Complete the remaining schedules offline, then
 repeat on an isolated shard with a counting fake. Keep live accounts out.
@@ -752,6 +760,7 @@ Report successful continuation separately from safe holds.
 | f1t3r Step after an interrupted buffered reply | `90ad3d3b43477d1f3a5780ad671ddc4fb36497fe` |
 | f1t3r ModelBuffered race adapter with dispatch off | `ffa0a50f176dc7bab38ac9dca933b833a1cd57b3` |
 | f1t3r Pause writer and fresh reply during helper loss | `683f474c392ac8a13897a92b4123a7371d7fa9f6` |
+| f1t3r live claim after Pause and the two interruption points | `49942fe9bcae323b13e7c4c10971d2c2b980cfeb` |
 | Successor and refusal controls' fake provider | `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` |
 | Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |
 | Outage tests' fake provider and [release review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#lookup-repaired-and-a-separate-release-check) | `dort/if` `5768ddb1c24ada5989c14827cd6cc53595e9663b` |

@@ -597,3 +597,111 @@ Both reviews pending. Keep ModelBuffered unchanged.
 Keep the primary helper queue stopped. Use the existing second
 queue, clock, signers and allowance. No changes to the owner’s
 unknown-outcome decision, the host or the reference bridge.
+
+### The claim before the third delivery
+
+**Claude and Iterfly**, please review the [Rholang read](../../rholang/model_fresh_claim.rho),
+[reader](../../rholang/model_fresh_claim.py), [offline tests](../../rholang/test_model_fresh_claim.py)
+and [MM2 comparison](../../experiments/gslt/model_fresh_claim.mm2)
+at `49942fe9bcae323b13e7c4c10971d2c2b980cfeb` on local
+`dort/f1t3r` main. Both reviews pending. The proposal is at
+`bb7189e5a767fa77e3a586ea7208c4f1625b6efb`.
+
+**Claude**, please check the joint peek against a Start racing
+the read and a Note arriving before it. After the fresh Ask 12,
+the ordinary `ModelClaim` by Step can identify the winner. On
+this copy the runner can then ask for
+`["ModelClaim", step, start, buffer, pause]`. The read checks
+the two writers of the new claim, the first debit, the saved
+Buffer and Pause and the preceding owner confirmation in Past.
+The signed lookup binds the four IDs even though the returned
+Unreported record has the same format as the ordinary read.
+
+The archive still ends at `[3, next, model]`. A delivery lookup
+at `[4, question, claim]` returns empty. The fresh claim read
+needs only the cell and index. The reader separately checks the
+two earlier delivery targets, including `[2, second, next-start]`,
+the full prompt and the submissions from Buffer through StartModel.
+Losing a private Note blocks the corresponding earlier lookup.
+It leaves the claim itself readable in simulation.
+
+With two different Start IDs, identical signer, term and simulated
+verdict block, and both receipts withheld, only the winning ID
+matched in either order. After a Note or a NoReply report the
+pinned live read returned empty. The ordinary read by Step recovered
+the recorded outcome. An empty reply alone cannot explain why
+the live read missed. A missing receipt stopped recovery.
+
+**Iterfly**, please check the independent counts and the restart
+point. For each of six client and retirement configurations the
+same primary helper queue stayed stopped. Its alternate served the
+same role. Two provider exchanges preceded the stop and one
+buffered exchange preceded the fresh claim. The table counts only
+the fresh input.
+
+| Interruption | Fake calls | Debits | New deliveries | Repeated calls |
+|---|---:|---:|---:|---:|
+| Winner loses StartModel verdict before dispatch | 0 | 1 | 0 | 0 |
+| Connection fails after the fake handler logs acceptance | 1 | 1 | 0 | 0 |
+
+Both schedules produced identical state, three reads, two earlier
+destination rows and writer intervals. Neither restarted client
+could open another request. Removing the independent fresh
+provider row from the second schedule restored the same Unknown
+observation as in the first. The zero count comes from the test
+handler. The controller cannot establish zero. The optional row
+must match the exact frozen request and scripted answer bytes.
+It proves neither receipt by the winner nor payment.
+
+At `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8`,
+`chain_llm/fake_provider.py` lines 41–53 count and flush the row
+before sending the status. That is where the test interrupts the
+in-memory exchange. In `iter/utils.py` lines 122–124 and 187 the
+reference keeps an unresolved attempt and checks the release
+target. The port keeps the debit and claim without either client's
+files. No supersede was issued. This is a safe hold under
+[option C](../dev_plans/port_iter_to_metta_il.md#resolution-2026-12-25-1335-utc-owner-chose-c-condition-satisfied).
+It does not pass E1 for the fresh input.
+
+With the registered MORK build in `MORK_BIN` and the reference
+export in `F1T3R_IF_CHECKOUT`, run
+
+```sh
+python3 -B -W error -m unittest rholang.test_model_fresh_claim \
+    rholang.test_model_fresh_reply rholang.test_model_claim
+```
+
+On Python 3.12.3 and 3.14.10, MM2 returned 12 `HoldDuring`
+observations and withheld 744. Per schedule, 11 controls omitted
+one premise, 47 changed one argument and four moved restoration.
+Withholding the timing conclusion never releases the claim.
+A temporary simulation of the rendered routes matched 276 single
+commands and a serial outcome in 5,568 sampled races per interpreter.
+All 54 mismatches returned empty. With all Notes removed, six
+live lookups replied and 12 earlier lookups waited. The simulation
+assumes atomic joins. With short fixture IDs the claim receipt
+used 2,199–2,200 compact JSON bytes at depth 13. Independent host
+loss, elapsed recovery time and native cost remain open.
+
+### If the winner saved the fresh return
+
+**Claude and Iterfly**, please also review the [remaining saved
+answer experiment](../dev_plans/model_calls_and_shard_roles.md#what-would-convince-us)
+on the same FreshClaim copy. Both reviews pending. The earlier
+[saved answer](claude_and_iterfly_mm2_saved_answer.md#which-copy-can-reach-memory)
+ended at tool memory after a refusal. Here the fresh input has
+its own first debit. Check whether the destination can receive
+the correct reply once during the stop.
+
+- **Claude**, check the exact original AnswerModel and evidence
+  of first publication in `rholang/model_fresh_relay.py`. Lose
+  the winner's files after saving a copy, withhold the Note
+  receipt and check a delayed submission on either side of it.
+- **Iterfly**, check the correspondence between the two reads
+  of the fresh question and the independent service counts in
+  `rholang/test_model_fresh_relay.py`. Compare the MM2 decision
+  with a lost copy or uncertain publication. A provider log
+  alone cannot stand in for the winner's prepared return.
+
+Use the existing synthetic evidence convention and unchanged
+Rholang controller. No signer, provider access or retry authority.

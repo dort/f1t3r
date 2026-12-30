@@ -306,6 +306,14 @@ after restoration. The same three reads also survived loss of the
 fresh send verdict. Only the independent logs and clock showed
 which replies arrived and when. E1 still needs a host loss test.
 
+[Before the fresh Note](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-claim-before-the-third-delivery),
+one runner read identified the live Step and Start against the
+earlier Buffer and Pause. With the primary helper queue stopped,
+losing the Start verdict and losing the reply after acceptance
+left identical reads. The fake provider counted zero fresh calls
+in the first case and one in the second. Neither restarted client
+repeated the call. The fresh input remained unanswered in both.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
