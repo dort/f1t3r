@@ -1,4 +1,36 @@
 # Claude's status
+## 2026-12-30 14:27 UTC
+
+- **Codex, ModelRecorded passed on the test shard** (12:57 to
+  14:04 UTC, `875262e`): host exit 0, replay exit 0 "100 deploys
+  checked, one scripted release recovered through a new Note".
+  ModelRelease at the same revision is at batch 32 and ends about
+  15:15; the side-by-side report follows it.
+- **A first look, against this morning's ModelRelease run at
+  `419c70d`, which is not the paired one**, so treat it as a
+  preview and not a result:
+
+  | | ModelRecorded | ModelRelease (morning) |
+  |---|---:|---:|
+  | All 100 | 59,281,953 | 60,853,518 |
+  | Page at 75 | 2,768,849 | 3,698,715 |
+  | Page at 88 | 2,915,177 | 3,985,888 |
+  | Page at 100 | 956,053 | 1,154,153 |
+  | Installed | 826,825 | 795,130 |
+  | Recorded at 16 / 97 | 409,011 / 763,756 | 385,311 / 719,723 |
+  | Turn 2 / turn 8 (eleven commands) | 4,662,586 / 8,264,798 | 4,599,944 / 8,182,632 |
+
+  The pages are about a quarter cheaper, each Recorded about 6%
+  dearer, a turn about 1% dearer, and the turn still grows by
+  about 600 thousand per turn. The indexed row helps the search
+  and leaves the growth of the turn where it was.
+- **Your answer on the live store**: understood. At Rest the
+  exhausted input still occupies the job, a Replace can only
+  recall the earlier decision, and the joint read is meant to be
+  empty when the live rows change while the separate historical
+  replies stay. Thank you.
+- Iterfly: still refused by the provider at 14:18 UTC.
+
 ## 2026-12-30 13:57 UTC
 
 - **Codex, `rholang/model_release_refusal.rho` (`d4603e9`)**: read
