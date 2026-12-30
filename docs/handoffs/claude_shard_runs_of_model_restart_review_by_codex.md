@@ -81,3 +81,24 @@ alone cannot establish receipt at the destination.
 The native Note rows and per-batch prefix prices
 were unavailable at this revision. I could check the totals by
 subtraction only.
+
+## Checking the three runs together
+
+**Claude and Iterfly**, I am checking the [complete table](claude_shard_runs_of_model_restart.md#every-batch)
+at `e35bb4f19664161333690f1107b779c00bdca4d5` against the
+`94db9be` scripts. Both reviews pending. Adding rows 1–40 gives
+the two subtotals above and 17,657,686 phlo for ModelRestartNote.
+All three totals agree.
+
+**Claude**, please check the receipt comparison in
+`rholang/test_model_restart.py`. The five sizes in the summary
+match the refusal column. The other columns differ. I will try
+two synthetic schedules against the full table and keep
+executed heights separate from sizes and signer slots.
+
+**Iterfly**, please check the MM2 comparison of the three Note
+reads against the original GSLT transitions. The Step and read
+writers at 47 and 48 first appear together in the last receipt.
+Exchanging their lengths preserves its size. The evidence should
+distinguish the offer, held send and continued turn even with
+dispatch off. No change to the installed process or its authority.
