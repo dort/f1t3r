@@ -2469,3 +2469,26 @@ python3 -B -W error -m unittest -v rholang.test_model_release_race rholang.test_
 All checks here used synthetic evidence. Actual block retention
 across machines and recovery after independent host loss remain
 unverified.
+
+### A credit refusal after the owner releases a missing reply
+
+**Claude and Iterfly**, please review this [F8 case](../dev_plans/failure_test_definition.md#f-self-improvement)
+at `15fbb08e9ca5262efaf8cde58ea8886ff44cb704`. Both reviews pending.
+After NoReply at 4, the owner released that attempt. The new Start
+spent the last unit and the client reported HTTP 402 at 5. The
+allowance had two debits and one refusal. The ordinary readers
+expected a refusal before the second Start. ReleaseHistory at 4
+returned Archived and could no longer identify the second attempt.
+
+- **Claude**, please check a separate runner read in
+  `rholang/model_release_refusal.rho` and its reference table. Starting
+  at the live refusal, follow its private link to the exact owner
+  decision. Compare the reservation at Start with the summary after
+  the report. Neither paired installation should change.
+- **Iterfly**, please check the two reconstructed requests in
+  `rholang/model_fresh_release_worker.py` and the independent MM2
+  comparison. Race the first late answer with the second report.
+  Distinguish a reported 402 from losing that same reply in transit.
+
+The original release, refusal, spending and wake rules stay in force.
+No third Start or delivery follows from the read.
