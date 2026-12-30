@@ -261,6 +261,27 @@ class RepairTests(unittest.TestCase):
                 after = worker.recover(RUN, Reads(batch.state), [], capacity=65536, target=pin)
                 self.assertEqual(after, (dict(before, delivery=["helper", "won", at]), *self.original))
 
+    def test_restarting_a_stopped_walk_refreshes_the_offer_before_reusing_pages(self):
+        for mode, client in product(("Augment", "Replace"), model_clients.CLIENTS):
+            noted, full = self.change(mode, client=client, before_send=True)
+            before = self.whole_history(full, [])
+            signal = ["Start", model_flat.pack(noted[2][1])]
+            for stop in (10, 9, 8):
+                walk = {}
+                first = Reads(noted, 2300, stop)
+                with self.assertRaises(InterruptedError):
+                    worker.recover(RUN, first, [], capacity=65536, walk=walk)
+                self.assertEqual(first.receipts[0]["details"][1][-1], ["Offered", signal[1]])
+                self.assertEqual(len(walk["pages"]), 7)
+                at = first.start + len(first.commands)
+                kind, claimed, *_ = issue(repair.MODEL, noted, "helper", signal, "won", at)
+                self.assertEqual(kind, "Started")
+                fresh = Reads(claimed, at + 1)
+                result = worker.recover(RUN, fresh, [], capacity=65536, walk=json.loads(json.dumps(walk)))
+                self.assertEqual(result, (dict(before, delivery=["helper", "won", at]), *self.original))
+                self.assertEqual(fresh.commands[:2], [["RepairLink", []], ["PastPair", before["earlier"]]])
+                self.assertEqual([cmd[1][1] for cmd in fresh.commands[2:]], [10, 9, 8])
+
     def test_an_empty_send_slot_requires_the_live_offer_and_exact_gslt_state(self):
         claimed, _ = self.change(client="clientB")
         noted = self.steps["answer"]
@@ -714,10 +735,19 @@ class RepairTests(unittest.TestCase):
             facts, expected = self.comparison(state, batch.receipts)
             cases.append((facts, expected))
             cases.extend(broken_relay_evidence(facts))
-            # The same Note and model grant are present on both sides
-            # of Start. Only the original job can catch a swapped phase.
-            other = ("Started", "another") if before else ("Offered", "Empty")
-            cases.append(([(f[:-2] + other) if f[0] == "ReadJob" else f for f in facts], None))
+            # Exchange the whole valid reply with the other side of Start.
+            # A replacement relying on that snapshot alone accepts it.
+            # MM2 still has the independent job at the intended cut.
+            if before:
+                signal = ["Start", model_flat.pack(state[2][1])]
+                kind, other, *_ = issue(repair.MODEL, state, "helper", signal, "send", 2400)
+                self.assertEqual(kind, "Started")
+            else:
+                other = self.steps["answer"]
+            swapped = Reads(other)
+            observed, *_ = worker.recover(RUN, swapped, [], capacity=65536, walk=self.interrupt())
+            self.assertEqual(bool(observed["delivery"]), before)
+            cases.append((self.comparison(state, swapped.receipts)[0], None))
             # Change the new adoption or winning Start everywhere in
             # recovery, leaving the actual question and Note untouched.
             for i in (3, 7):
