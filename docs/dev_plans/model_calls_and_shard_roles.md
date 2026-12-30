@@ -482,10 +482,29 @@ an unclaimed reservation ended when the preferred client retired.
 The peer became eligible at the new Ask at 1027 instead of 1032.
 An earlier grant stayed with the original signer. Flattening Past
 then reduced the deepest measured peer read from 26 to 16 lists.
-The [offline reader](../handoffs/claude_and_iterfly_mm2_model_debits.md#depth-of-the-peer-read)
-still restores the old request format and stops before proposing
-a Start with more than 512 history entries. The shard limits on
-these particular receipts are unknown.
+
+### How long the model worker can keep taking turns
+
+The worker restores the old request format before it proposes
+Start. Two independent limits apply even with units left.
+
+| What the worker checks | Last value it can accept |
+|---|---|
+| [Rows in the frozen Past](../../rholang/model_flat.py) | [512 at Start](../handoffs/claude_and_iterfly_mm2_model_debits.md#depth-of-the-peer-read) |
+| [Question number](../../rholang/model_counted.py) | 256 to read, 255 to start because the winning receipt includes the next number |
+
+In the [offline extension of ModelRelease](../handoffs/claude_shard_runs_of_model_release_review_by_codex.md#how-far-the-turn-comparison-goes),
+the agent completed turn 124. Each turn after the first used two
+Asks, one for the model and one answered locally with Rests.
+On turn 125 the model Ask had 508 rows and number 256. The worker
+read QueryAttempt and stopped before Start because it could not
+check 257. The question stayed open. No unit was spent. The
+[regression test](../../rholang/test_model_release_race.py) pins
+this boundary for this script. Other turn sequences consume the
+two limits at different rates. Neither limit measures what the
+shard can execute, decode or charge.
+
+### Recovering the model claim
 
 In the [unreported handover](../handoffs/claude_and_iterfly_mm2_model_unreported.md#one-read-after-the-second-start)
 the runner used the live claim and allowance from one joint

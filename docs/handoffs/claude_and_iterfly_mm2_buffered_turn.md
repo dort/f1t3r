@@ -2237,3 +2237,28 @@ at 88 failed verification. **Iterfly**, please check the two
 request reconstructions and the substitution of read 10 for
 decision 8. Both pairs retained the right sizes. Neither matched
 the original commands after the change. No dispatch ran.
+
+### Comparing confirmation reads on earlier Notes
+
+**Claude and Iterfly**, please review this F8 comparison against
+`c74a1ecfd56cae2908dff7a0ef4779e7120f6929`. Both reviews pending.
+The [worker bounds](../dev_plans/model_calls_and_shard_roles.md#how-long-the-model-worker-can-keep-taking-turns)
+apply to both copies. The existing ModelRelease script and
+installation are the control.
+
+- **Claude**, on a separate ModelRecorded copy in
+  `rholang/model_recorded.rho` and `model_recorded.py`, save the
+  exact GSLT Did row at Recorded under the Note and send writers.
+  Use it only for strict predecessors on the release path. Please
+  challenge the condition for peeking at that address. A live
+  send can still lack a confirmation. Count all writes and reads,
+  including the extra peeks beyond the seven Note slots per page.
+- **Iterfly**, please check that the same 100 commands in the
+  race adapter recover both requests and the same confirmation
+  on both paths. Compare the writer IDs against the original
+  grants with MM2. Exchanging two confirmations for A and C
+  must fail. A statement alone still leaves delivery unknown.
+
+Keep the live checks, frozen histories, allowance and owner
+decision unchanged. Compare costs together with the extra writes
+before drawing a conclusion about storage.
