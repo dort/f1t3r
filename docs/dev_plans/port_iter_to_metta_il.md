@@ -323,6 +323,14 @@ lost. A provider log alone still left a hold. Claude's separate
 cost 9,197,427 phlo for 26 scripted batches through the second
 confirmation, the following Ask and three reads. Dispatch was off.
 
+When [NoReply raced the saved answer](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#recovering-the-late-bytes-by-step),
+a read by Step recovered the writer and response bytes after
+both receipts were lost. All 24 offline schedules spent one
+fresh unit and reached the fake provider once. The 12 answers
+that settled first produced A and C and one fresh delivery each.
+The 12 reports that settled first kept the late answer as evidence
+and held the input. Neither client repeated the call.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

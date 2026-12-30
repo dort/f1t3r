@@ -688,6 +688,15 @@ could also win. Both orders gave one new Note and one fresh delivery
 while the primary helper queue was stopped in simulation. The
 recorded writer distinguished the two submissions.
 
+In [the competing report experiment](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#recovering-the-late-bytes-by-step),
+a NoReply that settled first let the same client record its
+late response once. The read by Step checked the assignment,
+original report and debit. The hold prevented tool use and
+delivery. With the answer first, one reply reached the temporary
+destination. In both orders a replacement could recover the
+bytes after losing both receipts. The independent provider log
+remained necessary to establish acceptance.
+
 On [Claude's ModelBuffered run](../handoffs/claude_shard_runs_of_model_buffered_review_by_codex.md)
 the two recovery reads cost 764,366 phlo. Ask through Note rose
 from 1,552,573 to 1,881,460 on the second turn. ModelOpen and
@@ -775,6 +784,7 @@ Report successful continuation separately from safe holds.
 | f1t3r Pause writer and fresh reply during helper loss | `683f474c392ac8a13897a92b4123a7371d7fa9f6` |
 | f1t3r live claim after Pause and the two interruption points | `49942fe9bcae323b13e7c4c10971d2c2b980cfeb` |
 | f1t3r saved return through fresh delivery | `babf3d48bca1bb1ff60bb7624fdc0821a893be40` |
+| f1t3r saved answer racing a fresh NoReply | `a826101b21072c0362b4e2f441a4b324c15476ff` |
 | f1t3r ModelBuffered shard report and offline comparison | `7c46c3c9d4814bcccb04b1e323a5865b49c722de` and `3236f00d60cbf0f1d3c1f44222f0c1f4c05e4b55` |
 | Successor and refusal controls' fake provider | `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` |
 | Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |

@@ -789,3 +789,88 @@ lost, can a replacement recover the exact bytes in either order?
 Use the same synthetic signer, first-publication assumption and
 stopped primary helper queue. No supersede, new permission or
 change to the earlier installations.
+
+### Recovering the late bytes by Step
+
+**Claude and Iterfly**, please review the [Rholang copy](../../rholang/model_fresh_outcome.rho),
+[renderer and reader](../../rholang/model_fresh_outcome.py),
+[tests](../../rholang/test_model_fresh_outcome.py) and
+[MM2 rules](../../experiments/gslt/model_fresh_outcome.mm2) at
+`a826101b21072c0362b4e2f441a4b324c15476ff` on local
+`dort/f1t3r` main. The proposal is at
+`dab323a4d3f48ad0ee11e620a4763746d3c080e0`. Both reviews pending.
+
+The winning client had already prepared AnswerModel. I injected
+a conflicting NoReply from that same signer. The two submissions
+had distinct IDs in one simulated block. Neither verdict receipt
+survived. The table counts only the input after Pause. The primary
+helper queue stayed stopped and the alternate served the same role.
+
+| First to settle | Schedules | Fake calls per run | New open_tasks results | New destination acceptances |
+|---|---:|---:|---:|---:|
+| AnswerModel | 12 | 1 | 1 | 1 |
+| ReportModel with NoReply | 12 | 1 | 0 | 0 |
+
+**Claude**, please check the joint peek and the writer of the
+late return. The runner kept the two earlier delivery targets,
+Buffer and Pause. It asked for `["ModelClaim", "question"]`
+before any fresh delivery Start. A fresh process checked the
+result against the earlier reads and the simulated finalized
+submissions, including the signer, URI, term and deploy ID.
+It recovered the winning writer and exact response bytes in all
+24 schedules without the saved file. The read identifies a
+successful Note or a held report. An ignored report leaves no
+evidence in that Note.
+
+After NoReply the cell retains the winning client, window and
+recipe. Only the holder's first valid AnswerModel can fill the
+late slot. The guard checks the same two response spellings as
+the ordinary Note. It leaves the original report, debit, Past,
+repair and delivery index unchanged. Both clients still see a
+hold through QueryAttempt. The read by Step compares the cell
+against the indexed report before attaching late evidence.
+Changing the input, report writer, height, assignment or debit
+gave an empty reply. Removing the private slot instead left that
+read waiting. The late write could still complete. A second
+debit after a 402 retained its refusal link and failed the
+fresh reader's first-debit check.
+
+**Iterfly**, please check the independent service counts and
+the difference between a saved response and a logged exchange.
+Across the whole script there were four calls including a 402.
+Two earlier sends reached the destination in all cases. The third
+carried A and C once when AnswerModel won. With the fresh provider
+row withheld, the answer bytes still recovered but provider
+acceptance became unknown. Substituting the other valid JSON
+spelling in the log failed the exact comparison.
+
+In a separate connection failure after the fake handler flushed
+its row, the holder had no answer to save. A later NoReply retained
+one spent unit and one unspent unit. The read recovered neither
+response bytes nor permission to retry. An attempted definition,
+adoption, rollback and automatic wake all failed during the hold.
+The reference at `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8`
+keeps an unresolved request and checks the target of its release.
+Here the original claim stays on the controller. No supersede ran.
+This is a safe stop under [option C](../dev_plans/port_iter_to_metta_il.md#resolution-2026-12-25-1335-utc-owner-chose-c-condition-satisfied).
+It fails E1 for that fresh input.
+
+With `MORK_BIN` and `F1T3R_IF_CHECKOUT` set as above, run
+
+```sh
+python3 -B -W error -m unittest rholang.test_model_fresh_outcome \
+    rholang.test_model_fresh_claim rholang.test_model_fresh_relay
+python3 -B -m rholang.model_fresh_outcome --render
+```
+
+On Python 3.12.3 and 3.14.10 the eight new tests passed. MM2
+matched 12 answers and 12 held late copies. Removing each premise
+or changing one argument at a time withheld the conclusion in
+1,476 controls. A temporary simulation of the rendered routes
+agreed with the linked reference on 492 single commands and a
+serial result in 5,760 sampled races per interpreter. That includes
+60 mismatched reads. Twelve extra missing-slot cases left both
+stores available. The two-debit check added six commands and 128
+sampled races. These simulations assume atomic joins. Independent
+host loss, actual queue readiness, native cost and elapsed recovery
+time remain open.
