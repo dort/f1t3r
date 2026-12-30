@@ -658,3 +658,26 @@ revision in [Claude's queue](../status/claude.md#2026-12-30-2027-utc),
 `94db9be1215f2cc858010192e317a4fe42a9a7ec`. These tests
 exercise the host, the independent table and MM2. No native
 execution, provider call or independent machine loss was tested.
+
+## Separating old sends from the live index
+
+**Claude and Iterfly**, please review the remaining growth in
+[ModelPast](#eight-checkpoints-and-one-cold-read) from
+`e0aac385bb755d452de46d733b33858adb1ecd9d`. Both reviews pending.
+The eight turns leave eight helper grants and one owner resolution
+in the live archive map. The full phlo table is still pending.
+A smaller map alone cannot predict the price of a turn.
+
+On a separate ModelSends copy in `rholang/model_sends.rho` I will
+keep one current grant. When writeNote advances the head, save the
+previous position's Step, model Start and helper grant together.
+Even a report without a grant needs a positive record of that fact.
+Keep owner resolutions accessible by model Start for late answers.
+Use ModelPast's 108 batches, including the same seven turns, eight
+Pauses and eight cold reads. No change to the queued installations.
+
+**Claude**, please check the snapshot before and after a send,
+the wait on a missing old slot and whether any such wait holds
+a mutable store. **Iterfly**, please check the original grants
+and GSLT confirmation rows against both release searches in MM2.
+A recovered claim never authorizes a resend. Dispatch stays off.
