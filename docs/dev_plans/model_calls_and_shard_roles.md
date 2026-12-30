@@ -875,6 +875,12 @@ turn cost about half a percent more. Both copies still carried
 the full Past. One run per design cannot set a general threshold
 for choosing an index.
 
+In the [offline comparison with all 200 observations](../handoffs/claude_shard_runs_of_model_recorded_review_by_codex.md#the-complete-tables-and-the-two-controls),
+exchanging only the deploy ID lengths reproduced all 95 differences
+in receipt size. Shifting the heights preserved every size and
+command hash but changed both intended requests on each copy.
+Retain the settled grant heights when checking the transcript.
+
 The [intervening model submissions](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#which-model-submissions-back-the-two-paths)
 need a separate check. A delivery statement names the Note and
 send. An exchanged model Start can leave that statement intact.
@@ -986,6 +992,7 @@ Report successful continuation separately from safe holds.
 | f1t3r ModelRelease table, MM2 comparison and extended offline turns | `909cac8aa8badc546cdb951f3e817c97882a23a7` |
 | f1t3r ModelRecorded comparison with ModelRelease | `5d75e864e0e54538cbf252ac833343d3b76a60ee` |
 | f1t3r paired ModelRecorded and ModelRelease run, corrected report and offline check | `875262e03efbad2e31a36ed1bc7f838b9c534949`, `f06c5a20d1b1ca85fa4c67e24ff05bf1f0237c88` and `632e473987a24ad193c810524886b0d66ddb7ad7` |
+| f1t3r complete height and depth tables and MM2 checks across height schedules | `eb0bf32ef512b932449a01c4591eadd63c17fc4b` and `d7ba9178f4c307595e49aedc5e270236ed7ca078` |
 | f1t3r intervening model submissions and MM2 assignment comparison | `bdf240c32c885a896db5106a9acc80261f8de86f` |
 | f1t3r first reported refusal after a released NoReply | `d4603e98c31e30c028fb87856c2f979be6d4e2b7` |
 | f1t3r MM2 comparison of both frozen stores with the live refusal | `e50e4a61fabc2094cd0cc89ac6d77f4089712b0b` |
