@@ -13,8 +13,9 @@ from .test_trial_collection import TrialFixture
 
 
 class WindowFixture(TrialFixture):
-    def __init__(self, fixture, *, reverse=False, first=1008, stride=1):
+    def __init__(self, fixture, *, reverse=False, first=1008, stride=1, scenario="ModelWindow"):
         super().__init__(reverse=reverse)
+        self.controller, self.preferred = window.settings(scenario)
         self.source, self.state = fixture
         self.first, self.stride = first, stride
 
@@ -31,8 +32,8 @@ class WindowFixture(TrialFixture):
         actor = {"agent": "agent", "runner": "runner", "helper": "clientA", "owner": "clientB"}[request["role"]]
         at = self.height(request)
         linked = model_counted.convert(signal, expand=True)
-        kind, self.state, effect, details = window.MODEL.transition(
-            self.state, actor, linked, deploy, run=run, preferred="clientA", height=at)
+        kind, self.state, effect, details = self.controller.transition(
+            self.state, actor, linked, deploy, run=run, preferred=self.preferred, height=at)
         reply = dict(run=run, kind=kind, effect=effect, details=details)
         if signal[0] not in ("QueryAttempt", "ModelHistory"):
             reply.update(state=self.state[:3], height=at)

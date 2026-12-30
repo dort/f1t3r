@@ -1,10 +1,10 @@
-"""Unsigned two-client Start race on a repaired MM2 query. No dispatch."""
+"""Unsigned race and serial comparisons on the same repaired MM2 query. No dispatch."""
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from . import (bound, check_replies, evidence, gslt_probe, helpers, model_clients, model_counted,
-               model_flat, model_transcript_worker, task_decision)
+from . import (bound, check_replies, evidence, gslt_probe, helpers, model_assignment, model_clients,
+               model_counted, model_flat, model_transcript_worker, task_decision)
 from .deploy import digest
 from .probe import require
 from .protocol import check_receipt, run_id
@@ -39,8 +39,16 @@ def repaired(run):
     raise ValueError("no repaired query fixture")
 
 
-def fixture(run, keys):
-    source = MODEL.install(run, model_clients.KEYS, preferred=A)
+def settings(scenario):
+    if scenario == "ModelAtAsk":
+        return model_assignment.AtAsk(A, MODEL.cutoff), A
+    require(scenario in ("ModelWindow", "ModelPreferred", "ModelOpen"), "unknown assignment scenario")
+    return MODEL, "Either" if scenario == "ModelOpen" else A
+
+
+def fixture(run, keys, scenario="ModelWindow"):
+    controller, preferred = settings(scenario)
+    source = controller.install(run, model_clients.KEYS, preferred=preferred)
     for role, key in model_clients.KEYS.items():
         arm = f'            "{key}" => role!("{role}")\n'
         require(source.count(arm) == source.count(key) == 1, "unexpected signer route")
@@ -57,13 +65,14 @@ def fixture(run, keys):
     def cell(state):
         return "  cell!(" + ", ".join(map(json.dumps, model_flat.pack(state[:4]))) + ") |"
 
-    initial = cell(MODEL.initial())
+    initial = cell(controller.initial())
     require(source.count(initial) == 1, "unexpected initial cell")
     seed = repaired(run)
     return source.replace(initial, cell(seed)), seed
 
 
-def exercise(run, seed, batch):
+def exercise(run, seed, batch, scenario="ModelWindow"):
+    controller, preferred = settings(scenario)
     state, last = seed, 0
     heights = []
 
@@ -79,9 +88,9 @@ def exercise(run, seed, batch):
                 pass
             case _:
                 raise ValueError("missing execution height")
-        require(type(height) is int and last <= height < MODEL.cutoff, "invalid execution height")
-        kind, after, effect, details = MODEL.transition(
-            state, actor, model_counted.convert(command, expand=True), deploy, run=run, height=height, preferred=A)
+        require(type(height) is int and last <= height < controller.cutoff, "invalid execution height")
+        kind, after, effect, details = controller.transition(
+            state, actor, model_counted.convert(command, expand=True), deploy, run=run, height=height, preferred=preferred)
         require(kind == expected and effect == ["Quiet"], f"unexpected reference transition {kind}")
         want = dict(run=run, kind=kind, effect=effect, details=details)
         if kind not in ("QueryAttempt", "ModelHistory"):
@@ -104,6 +113,50 @@ def exercise(run, seed, batch):
     asked, step = issue("agent", ["Step"], "Ask")
     through = asked["state"][2][3]
     require(through == last + model_clients.WINDOW, "wrong preference window")
+    racing = scenario == "ModelWindow"
+    if scenario == "ModelAtAsk":
+        # One assigned recipient in the timing baseline. No Start and no
+        # inferred client submission. Check the read against the actual Ask.
+        winner, index = A, 0
+        after = read(A)
+        claim = controller.confirm(asked, step, after)
+        writer, request_body = claim["key"][1], claim["request_body"]
+    else:
+        if racing:
+            index, session, won, writer = compete(through, read, batch, accept)
+        else:
+            index = 0
+            session = model_flat.live_start(read(A))
+            won, writer = issue(A, next(session), "ModelStarted")
+        winner = model_clients.CLIENTS[index]
+        after = read(winner)
+        ordinary = {k: v for k, v in won.items() if k != "height"}
+        request = session.send((writer, ordinary, after))
+        session.close()
+        request_body = request["payload"].hex()
+
+    data = json.dumps(model_transcript_worker.response(writer)).encode()
+    answer = model_flat.answer(receipt=after["receipt"], run=run, read=after["read"], client=winner,
+                               status=200, data=data)
+    if racing:
+        issue(model_clients.CLIENTS[1 - index], answer, "Ignored")
+    _, note = issue(winner, answer, "Note")
+    if racing:
+        issue(winner, answer, "Ignored")
+    history, lookup = issue("runner", ["ModelHistory", []], "ModelHistory")
+    proof = model_flat.recover(receipt=history, run=run, read=lookup, target=[])
+    require(proof["key"] == [step, writer] and proof["client"] == winner and proof["note"] == note
+            and proof["spent"] == 1 and proof["value"] == ["Ids", ["A", "C"]] and proof["delivery"] == []
+            and proof["request_body"] == request_body and proof["client_response"]["body"] == data.hex()
+            and proof["provider"] is None, "history disagrees with the scripted exchange")
+    result = dict(winner=winner, queue=index + 1, through=through, heights=heights, note=note,
+                  value=proof["value"], spent=proof["spent"], recipe=proof["recipe"])
+    if scenario == "ModelAtAsk":
+        return dict(result, step=step, grant=writer)
+    return dict(result, start=writer)
+
+
+def compete(through, read, batch, accept):
     read("runner")
     sessions = {A: model_flat.live_start(read(A))}
     start = next(sessions[A])
@@ -111,7 +164,7 @@ def exercise(run, seed, batch):
     # Start on B's behalf before B itself sees an eligible open question.
     for _ in range(model_clients.WINDOW + 1):
         before = read(B)
-        if last > through:
+        if before["receipt"]["details"][1] > through:
             break
     else:
         raise ValueError("window still open at the last probe")
@@ -126,24 +179,4 @@ def exercise(run, seed, batch):
     won, writer = accept(winner, start, pair[index], "ModelStarted")
     accept(loser, start, pair[1 - index], "Ignored")
     sessions[loser].close()
-
-    # Only the winner sees the confirmation. Generate bytes for comparison
-    # with history, without invoking any outside provider or delivery.
-    after = read(winner)
-    ordinary = {k: v for k, v in won.items() if k != "height"}
-    request = sessions[winner].send((writer, ordinary, after))
-    sessions[winner].close()
-    data = json.dumps(model_transcript_worker.response(writer)).encode()
-    answer = model_flat.answer(receipt=after["receipt"], run=run, read=after["read"], client=winner,
-                               status=200, data=data)
-    issue(loser, answer, "Ignored")
-    _, note = issue(winner, answer, "Note")
-    issue(winner, answer, "Ignored")
-    history, lookup = issue("runner", ["ModelHistory", []], "ModelHistory")
-    proof = model_flat.recover(receipt=history, run=run, read=lookup, target=[])
-    require(proof["key"] == [step, writer] and proof["client"] == winner and proof["note"] == note
-            and proof["spent"] == 1 and proof["value"] == ["Ids", ["A", "C"]] and proof["delivery"] == []
-            and proof["request_body"] == request["payload"].hex() and proof["client_response"]["body"] == data.hex()
-            and proof["provider"] is None, "history disagrees with the scripted exchange")
-    return dict(winner=winner, queue=index + 1, through=through, heights=heights, start=writer, note=note,
-                value=proof["value"], spent=proof["spent"], recipe=proof["recipe"])
+    return index, sessions[winner], won, writer

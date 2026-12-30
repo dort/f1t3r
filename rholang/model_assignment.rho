@@ -1,0 +1,26 @@
+  // The agent's Ask is the sole writer. The grant label names a part
+  // of that deploy. It is never a second deploy or a client signature.
+  // Entry still owns cell, including the original job on a refused wake.
+  contract govern(@actor, @signal, @identity, @facts, @store, @job, @height, out) = {
+    new proposed in {
+      liveStep!(actor, signal, identity, facts, store, job, height, *proposed) |
+      for (@kind, @after, @chosen, @waiting, @effect, @details <- proposed) {
+        match [kind, waiting] {
+          ["Ask", ["ModelJob", ["Question", input, ask], "HOLDER", through, [], recipe]] => {
+            if (actor == "agent" and ask == identity and height < CUTOFF) {
+              new label in {
+                label!("ask." ++ identity) |
+                for (@grant <- label) {
+                  reserveModel!(input, ask, facts, store, job,
+                                ["ModelJob", waiting.nth(1), "HOLDER", through, ["HOLDER", grant, height], recipe],
+                                [grant, details], after, *out)
+                }
+              }
+            } else { decline!(facts, store, job, *out) }
+          }
+          ["Ask", ["ModelJob" ...other]] => decline!(facts, store, job, *out)
+          _ => out!(kind, after, chosen, waiting, effect, details)
+        }
+      }
+    }
+  } |

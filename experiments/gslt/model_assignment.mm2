@@ -1,0 +1,21 @@
+; Evidence for B, on a verified copy with A absent. The worker supplies
+; the inclusive height comparison. A proposal still needs its own verdict.
+(exec 11 (, (Installed $v ModelOpen)) (, (Separate $v Either)))
+(exec 12 (, (Installed $v ModelPreferred)) (, (Separate $v clientA)))
+(exec 13 (, (Ask $v agent $event $step $repair $recipe $priority $h)
+            (Read $v clientB $event $step $repair $recipe $priority $h))
+         (, (Same $v $step $priority $h)))
+(exec 14 (, (Separate $v Either) (Same $v $step Either $h) (Open $v $step))
+         (, (Action $v Propose $step)))
+(exec 15 (, (Separate $v clientA) (Same $v $step clientA $h) (Open $v $step) (Interval $v $h Through))
+         (, (Action $v Wait $step)))
+(exec 16 (, (Separate $v clientA) (Same $v $step clientA $h) (Open $v $step) (Interval $v $h Past))
+         (, (Action $v Propose $step)))
+; Account for a spent grant using the actual writer. An assignment in
+; the Ask has no separate Start by the model client.
+(exec 17 (, (Installed $v ModelAtAsk) (Same $v $step clientA $h)
+            (Assigned $v agent $step clientA $grant $at) (Claim $v $step clientA $grant $at))
+         (, (Action $v Hold $step $grant)))
+(exec 18 (, (Separate $v $priority) (Same $v $step $priority $h)
+            (Started $v clientA $step $grant $at) (Claim $v $step clientA $grant $at))
+         (, (Action $v Hold $step $grant)))
