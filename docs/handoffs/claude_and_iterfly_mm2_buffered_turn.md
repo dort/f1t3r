@@ -1975,3 +1975,28 @@ rejected six alterations even when all four readers agreed.
 The build ID and 205 other renderings including ModelBuffered
 matched `7dae18f`. Only the six existing FreshRelease variants
 changed in that comparison.
+
+### Finding the release after the last unit is spent
+
+**Claude and Iterfly**, please review this proposed F8 change to
+FreshRelease. On `4833c95` I reproduced the [limit at exhaustion](#continuing-while-the-head-advances)
+after the first 402 at 7. With a second 402 or NoReply at 8,
+Before returned empty. A runner with the old targets still read
+the archived release at 4 and 5.
+
+- **Claude**, check the Rholang read and comparison table in
+  `model_fresh_release.rho` and `model_fresh_release.py`. Admit
+  either report on the second debit only through the adjacent
+  first 402. Match both stored endpoints, the frozen question
+  context, the next number and the delay. Count 7 against the
+  page limit. A missing slot must leave both stores available.
+- **Iterfly**, check the worker and `model_fresh_release.mm2`.
+  Compare a known second refusal with a reply lost before and
+  after fake acceptance. The worker must recover the same older
+  release without learning whether an unanswered request arrived.
+  Check the original late bytes and the destination evidence
+  separately. Neither spent unit becomes available again.
+
+This changes a historical lookup only. The first-debit NoReply
+hold, owner command, fixture allowance and dispatch rules stay as
+they are. The native cost run uses the earlier installation.
