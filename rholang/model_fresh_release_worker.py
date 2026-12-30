@@ -1,4 +1,4 @@
-"""Audit the released question through NoReply or a confirmed delivery and local Ask."""
+"""Audit a released question through NoReply, delivery or rollback. No dispatch."""
 import json
 import sys
 
@@ -18,7 +18,7 @@ def late_copy(late, start, lost, height):
     raise ValueError("malformed late answer")
 
 
-def released(receipt, run, read, target):
+def released(receipt, run, read, target, *, paired=None):
     """The resolution must name precisely the immutable first debit."""
     match receipt:
         case {"details": [ref, [height, query, count, previous,
@@ -36,12 +36,47 @@ def released(receipt, run, read, target):
                 start, old["writer"], "owner"]
     check_receipt({"command": command}, {"command": expected})
     late_copy(late, start, old["at"], height)
-    if phase == ["Archived"]:
+    if paired is not None:
+        check_pair(old, paired, phase)
+        require(old["position"] < count, "missing successor position")
+    elif phase == ["Archived"]:
         require(old["position"] < count, "head marked archived")
     else:
-        require(isinstance(phase, list) and phase and count == old["position"] + int(phase[0] in ("Reported", "Noted")),
+        require(isinstance(phase, list) and phase and phase[0] in ("Released", "Ask", "Reported", "Noted")
+                and count == old["position"] + int(phase[0] in ("Reported", "Noted")),
                 "wrong release position")
     return old, decision, late, phase
+
+
+def check_pair(old, target, phase):
+    match phase:
+        case ["Archived", step, [_, _, [_, start, _], _], _, _, _, _, _, ["helper", send, _],
+              ["OwnerConfirmed", winner, str(hold), str(owner)]]:
+            require(send == winner and hold and owner, "unrelated archived confirmation")
+            check_receipt({"target": target}, {"target": [old["position"] + 1, step, start]})
+        case _:
+            raise ValueError("missing archived confirmation")
+
+
+def separate_note(run, uri, old, original, release_height, delivery):
+    """The first read already counted the Note. Either read can come first."""
+    read, target = delivery["read"], delivery["target"]
+    receipt = model_delivery_status.observation(delivery["result"], run, uri, read, target, "DeliveryStatus")
+    match receipt:
+        case {"details": [ref, [height, query, count, previous,
+              [step, ["ModelNote", fields, base, context, offer, prediction, at], claim, [body, debit]], status]]}:
+            require(ref == read and receipt == dict(run=run, kind="DeliveryStatus", effect=["Quiet"],
+                                                    details=receipt["details"]), "wrong historical delivery read")
+            require(type(count) is int and count > old["position"], "missing delivery position")
+            require(type(at) is int and at <= release_height, "release read predates its successor Note")
+        case _:
+            raise ValueError("missing delivery record")
+    expected = ["Context", original[1], ["Question", old["event"], step], original[3]]
+    check_receipt(dict(query=query, previous=previous, base=base, context=context),
+                  dict(query=target, previous=old["key"], base=old["base"], context=expected))
+    phase = ["Archived", step, fields, debit, offer, prediction, at, body, claim, status]
+    check_pair(old, target, phase)
+    return height, phase
 
 
 def check_note(run, read, old, phase, height, context, current):
@@ -96,7 +131,7 @@ def successor(run, read, old, decision, phase, height):
             return [], None, wake
         case (["Ask", str(step), fields, debit]
               | ["Reported", str(step), fields, debit, _, _, _]
-              | ["Noted", str(step), fields, debit, _, _, _, _, _, _]) if step:
+              | ["Noted" | "Archived", str(step), fields, debit, _, _, _, _, _, _]) if step:
             assignment, recipe = model_encoding_worker.assignment(fields)
             _, through, claim = assignment
             start = model_clients_worker.check_assignment(*assignment, height)
@@ -130,20 +165,27 @@ def successor(run, read, old, decision, phase, height):
             answer = ["AnswerModel", *refs, start, ["Wants", "open_tasks"], body]
             actions.append((late[1], (writer, client, answer)))
         current.update(report=report, answer=writer, response=model_body.response_bytes(body).hex() if body else None)
-    elif phase[0] == "Noted":
+    elif phase[0] in ("Noted", "Archived"):
         proof = check_note(run, read, old, phase, height, context, current)
         offer, _, noted, body, delivery, steps = phase[4:]
         answer = ["AnswerModel", *refs, start, ["Wants", "open_tasks"], body]
         actions.append((noted, (proof["note"], client, answer)))
-        status, following, path = continuation(run, offer, delivery, steps, height)
-        actions.extend(path)
+        if phase[0] == "Archived":
+            # Past preserves the owner IDs, but neither their heights
+            # nor the following Step writer. Verify the actual terms.
+            status, following = steps, None
+            terms, _ = model_delivery_status.delivery_terms(run, offer, status)
+            actions.extend(zip((delivery[2], None, None), terms, strict=True))
+        else:
+            status, following, path = continuation(run, offer, delivery, steps, height)
+            actions.extend(path)
         current.update(answer=proof["note"], response=proof["client_response"]["body"],
                        value=proof["value"], delivery=delivery, status=status, following=following,
                        destination="Unknown")
     return actions, current, []
 
 
-def recover(run, uri, buffer, original, reply, latest, provider, destination, outage):
+def recover(run, uri, buffer, original, reply, latest, provider, destination, outage, *, delivery=None):
     """The host can supply either, both or neither of the two fresh provider rows."""
     match latest, provider, destination, outage:
         case ({"read": read, "target": [_, str(ask), str(start)] as target,
@@ -153,17 +195,29 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
             require(read not in later, "reused release read")
         case _:
             raise ValueError("need the pinned release and the two earlier deliveries")
+    paired = latest.get("paired")
+    extra_reads = []
+    if delivery is not None:
+        require(paired is None and isinstance(delivery, dict) and set(delivery) == {"result", "read", "target"},
+                "need one separate delivery read")
+        extra_reads.append(delivery["read"])
     prior, earlier, pause = model_fresh_reply.check_prefix(
-        run, uri, buffer, original, reply, exchange, first, second, outage, read, later)
-    receipt = model_delivery_status.observation(result, run, uri, read, target, "ReleaseHistory")
-    old, decision, late, phase = released(receipt, run, read, target)
+        run, uri, buffer, original, reply, exchange, first, second, outage, read, later, extra_reads=extra_reads)
+    args = [] if paired is None else [paired]
+    receipt = model_delivery_status.observation(result, run, uri, read, target, "ReleaseHistory", *args)
+    old, decision, late, phase = released(receipt, run, read, target, paired=paired)
     require(old["earlier"] == prior["targets"][1], "wrong predecessor")
     height, _, _, _, entry, *_ = receipt["details"][1]
     fields, base, (_, _, context) = entry[1][1]
     commands, refs = model_fresh_reply.check_question(
         prior, earlier, pause, accepted, old, ask, fields, base, context)
     commands.append((old["writer"], old["client"], ["ReportModel", *refs, start, ["NoReply"]]))
-    actions, current, proposal = successor(run, read, old, decision, phase, height)
+    note_read = read
+    if delivery is not None:
+        require(phase == ["Archived"], "expected an archived first report")
+        height, phase = separate_note(run, uri, old, context, height, delivery)
+        note_read = delivery["read"]
+    actions, current, proposal = successor(run, note_read, old, decision, phase, height)
     owner, closed, command = decision
     actions.insert(0, (closed, (owner, "owner", command)))
     writer, body = None, None
@@ -174,7 +228,7 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
         # Preserve causal order among the other commands at equal heights.
         position = len(actions)
         for i, (when, (other, _, _)) in enumerate(actions):
-            if when == at:
+            if when is None or when == at:
                 match seen.get(writer), seen.get(other):
                     case [_, _, int(end)], [_, int(begin), _] if end < begin:
                         position = i
@@ -209,7 +263,7 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
                     "different second response bytes")
     if more:
         match phase, more:
-            case (["Noted", _, _, _, offer, _, _, _, ["helper", send, _], _],
+            case (["Noted" | "Archived", _, _, _, offer, _, _, _, ["helper", send, _], _],
                   [[at, row]]) if type(at) is int and at >= seen[send][2]:
                 check_receipt({"row": row}, {"row": ["Accepted", run, offer, send]})
                 current["destination"] = model_buffered_reply.window(at, stop, back)

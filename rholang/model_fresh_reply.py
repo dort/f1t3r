@@ -37,12 +37,13 @@ class FreshReply(model_following.Following):
         return result
 
 
-def check_prefix(run, uri, buffer, original, reply, exchange, first, second, outage, read, later):
+def check_prefix(run, uri, buffer, original, reply, exchange, first, second, outage, read, later, *, extra_reads=()):
     """Verify the two earlier deliveries and reserve the fresh writers against every earlier ID."""
     seen = outage["observations"]
     prefix = dict(outage, observations={k: v for k, v in seen.items() if k not in later})
     prior, earlier, pause = buffered.check_pair(
-        run, uri, buffer, original, reply, [exchange], [first, second], prefix, next_writers=[read, *later])
+        run, uri, buffer, original, reply, [exchange], [first, second], prefix,
+        next_writers=[read, *extra_reads, *later])
     require(prior["following"] and prior["phase"][0] == "OwnerConfirmed", "missing continued Ask")
     return prior, earlier, pause
 

@@ -197,6 +197,40 @@
     }
   } |
 
+  // After Pause only the statement in Past survives. Both private lookups
+  // use the same peek. Compare the frozen repair, never today's store.
+  contract releasedDelivery(@facts, @store, @job, @index, @target, @nextNote, @height, @steps, out) = {
+    new first, second in {
+      resolvedNote!(facts, store, job, index, target, height, steps, *first) |
+      readDelivery!(facts, store, job, index, nextNote, height, *second) |
+      for (@release <- first; @delivery <- second) {
+        match [release, delivery] {
+          [[_, [position, ask, original], count, previous,
+            [_, ["ModelReport", [_, base, ["AwaitAnswer", ["Number", n],
+              ["Context", repair, ["Question", input, _], past]]], _, _], _, _],
+            decision, late, ["Archived"]],
+           [_, [slot, step, grant], _, link,
+            [writer, ["ModelNote", [priority, through, [client, start, called], recipe], origin, context,
+              ["send.0", "fixture", event, question, number, revision, note, value], prediction, noted],
+             ["helper", send, sent], [["HTTP", "200", prefix, winner, head, tail], debit]],
+            ["OwnerConfirmed", sender, hold, confirmed]]] => {
+            if (slot == (position + 1) and link == [ask, original] and step == writer and grant == start and
+                start == winner and base == origin and context == ["Context", repair, ["Question", input, step], past] and
+                event == input and question == step and number == ["Number", (n + 1)] and revision == repair.nth(1) and
+                debit == [input, 2, 2, [step, start], []] and send == sender and
+                not (noted < called) and not (sent < noted) and not (height < sent)) {
+              out!([height, target, count, previous, release.nth(4), decision, late,
+                    ["Archived", step, [priority, through, [client, start, called], recipe], debit,
+                     ["send.0", "fixture", event, question, number, revision, note, value], prediction, noted,
+                     ["HTTP", "200", prefix, winner, head, tail], ["helper", send, sent], delivery.nth(5)]])
+            } else { out!([]) }
+          }
+          _ => out!([])
+        }
+      }
+    }
+  } |
+
   // The job, allowance, decision and both late slots share one joint
   // peek. A later head cannot license a wake.
   contract resolvedNote(@facts, @store, @job, @index, @target, @height, @steps, out) = {

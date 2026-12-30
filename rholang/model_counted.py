@@ -64,6 +64,11 @@ def convert(term, *, expand=False):
 
 
 def command_term(run, uri, signal):
+    if len(signal) == 3 and signal[0] == "ReleaseHistory":
+        for target in signal[1:]:
+            require(target != [], "pin both historical positions")
+            model_allowance_worker.history_term(run, uri, target, kind="ReleaseHistory")
+        return bound.invoke(uri, [run_id(run), signal])
     if len(signal) == 3 and signal[0] == "BufferedTurn":
         require(isinstance(signal[2], str), "expected a Buffer writer")
         gslt.Call([signal[2]]).term(run, uri)

@@ -24,10 +24,15 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
             run, "ReleaseHistory", '["ReleaseHistory", target]',
             "@facts, @store, @job, @journal <<- cell & @index <<- archive",
             "resolvedNote!(facts, store, job, index, target, height, journal.nth(2), *result)")
+        paired = last_batch.reader_route(
+            run, "ReleaseHistory", '["ReleaseHistory", target, nextNote]',
+            "@facts, @store, @job, @journal <<- cell & @index <<- archive",
+            "releasedDelivery!(facts, store, job, index, target, nextNote, height, journal.nth(2), *result)")
         history = f'            ["{run}", ["ModelHistory", target]] =>'
         for old, new in (
             ("readOutcome, resolveStep,", "readOutcome, resolveStep, linkStep, putResolution, "
-             "readSuccessor, reportedAgain, trackDelivery, afterDelivery, answeredAgain, releasePhase, resolvedNote,"),
+             "readSuccessor, reportedAgain, trackDelivery, afterDelivery, answeredAgain, releasePhase, "
+             "resolvedNote, releasedDelivery,"),
             ("[{}, []]) |", "[{}, [], []]) |"),
             ("new result, progress in {", "new result, progress, tracked in {"),
             ("for (@records <- updated; @trail <- progress) {",
@@ -37,7 +42,7 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
             ("resolveStep!(actor, signal, identity, facts, store, job, height, *out)\n",
              "linkStep!(actor, signal, identity, facts, store, job, height, *out)\n" + wake),
             ("  contract entry(", save + routes + "\n" + layer + "\n  contract entry("),
-            (history, reader + history),
+            (history, reader + paired + history),
         ):
             require(source.count(old) == 1, f"unexpected held job route near {old}")
             source = source.replace(old, new)
@@ -48,10 +53,13 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
         # The inherited transition and its readers share the seven original fields.
         *base, steps, trail = state
         original = [*base, trail]
-        if len(signal) == 2 and signal[0] == "ReleaseHistory":
+        if len(signal) in (2, 3) and signal[0] == "ReleaseHistory":
             if actor != "runner":
                 return "Ignored", state, ["Quiet"], []
             view = snapshot(original, run, signal[1], height, steps)
+            if len(signal) == 3:
+                delivery = model_delivery_status.snapshot(base, run, signal[2], height)
+                view = archived(view, delivery)
             if view is None:
                 return None
             return "ReleaseHistory", state, ["Quiet"], [deploy, view]
@@ -122,6 +130,27 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
                                           ["ModelClaim"], ["BufferedTurn"], ["DeliveryStatus"])):
                     return ignored
         return super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
+
+
+def archived(release, delivery):
+    """Both private lookups use the same index. The live repair can have changed."""
+    if release is None or delivery is None:
+        return None
+    match release, delivery:
+        case ([height, [position, ask, first], _, _, entry, _, _, ["Archived"]],
+              [_, [slot, step, grant], _, previous,
+               [writer, ["ModelNote", [_, _, [_, start, called], _] as fields, base, context,
+                         ["send.0", "fixture", _, _, _, _, _, _] as offer, prediction, noted],
+                ["helper", send, sent] as claim, [["HTTP", "200", _, winner, _, _] as body, debit]],
+               ["OwnerConfirmed", sender, _, _] as status]):
+            _, origin, (_, n, (_, store, (_, event, _), past)) = entry[1][1]
+            if (slot == position + 1 and previous == [ask, first] and writer == step and grant == start == winner
+                    and base == origin and context == ["Context", store, ["Question", event, step], past]
+                    and offer[2:6] == [event, step, ["Next", n], store[1]] and send == sender
+                    and debit == [event, 2, 2, [step, start], []] and called <= noted <= sent <= height):
+                phase = ["Archived", step, fields, debit, offer, prediction, noted, body, claim, status]
+                return [*release[:-1], phase]
+    return []
 
 
 def answered(state, run, previous, event, base, original, past, n, height, steps):
