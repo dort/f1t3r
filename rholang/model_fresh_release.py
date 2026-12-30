@@ -171,20 +171,23 @@ def before_head(state, run, target, height, steps, *, minimum=None):
         head = model_allowance.lookup(index, slots, target)
         match head:
             case [[step, start], [writer, ["ModelNote", [_, _, [_, winner, until], _], _,
-                  ["Context", _, ["Question", event, ask], _], _, _, at], _,
+                  ["Context", _, ["Question", event, ask], _], [_, _, _, _, _, _, _, _], _, at], _,
                   [["HTTP", "200", _, sender, _, _], debit]]] if sender == winner:
-                answered = True
+                first_allowed = True
             case [[step, start], [writer, ["ModelReport", [[_, _, [_, winner, until], _], _,
                   ["AwaitAnswer", _, ["Context", _, ["Question", event, ask], _]]], _, at],
-                  [], [body, debit]]] if body == model_outage.REFUSED:
-                answered = False
+                  [], [body, debit]]] if body in (model_outage.REFUSED, ["NoReply"]):
+                first_allowed = body == model_outage.REFUSED
             case _:
                 return []
         if [writer, winner] != target[1:] or ask != writer or not until <= at <= height:
             return []
         position -= 1
-        if debit != [event, 1, 2, target[1:], []]:
-            if minimum is not None or not answered:
+        if debit == [event, 1, 2, target[1:], []]:
+            if not first_allowed:
+                return []
+        else:
+            if minimum is not None:
                 return []
             refusal = prior_refusal(index, slots, position, [step, start], head[1])
             if not refusal:
@@ -235,9 +238,15 @@ def before_head(state, run, target, height, steps, *, minimum=None):
     return []
 
 
-def prior_refusal(index, slots, position, link, answer):
-    """A summary is a claim about one adjacent immutable 402, never an owner release."""
-    ask, (_, fields, base, (_, store, (_, event, _), past), offer, _, _), _, (_, debit) = answer
+def prior_refusal(index, slots, position, link, outcome):
+    """Use the debit frozen at Start, before a second 402 could extend the live summary."""
+    ask, record, _, (_, debit) = outcome
+    match record:
+        case (["ModelNote", fields, base, context, [_, _, _, _, number, _, _, _], _, _]
+              | ["ModelReport", [fields, base, ["AwaitAnswer", number, context]], _, _]):
+            _, store, (_, event, _), past = context
+        case _:
+            return []
     match debit:
         case [_, 2, 2, _, [1, [key, _, _] as first, last]] if position > 2 and key == link and first == last:
             pass
@@ -251,7 +260,7 @@ def prior_refusal(index, slots, position, link, answer):
             asked = fields[1] - model_clients.WINDOW
             if ([step, start] == link and body == model_outage.REFUSED and origin == base
                     and context == ["Context", store, ["Question", event, step], past]
-                    and offer[4] == ["Next", n] and spent == [event, 1, 2, link, []]
+                    and number == ["Next", n] and spent == [event, 1, 2, link, []]
                     and debit == [event, 2, 2, [ask, fields[2][1]], [1, endpoint, endpoint]] and called <= at
                     and at + model_refusal.DELAY <= asked <= fields[2][2]):
                 return [target, previous, assignment, n, writer, at, body, spent]

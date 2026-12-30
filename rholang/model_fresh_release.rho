@@ -215,7 +215,7 @@
   contract releaseBefore(@facts, @store, @job, @index, @target, @minimum, @again, @height, @steps, out) = {
     match [index, target, minimum] {
       [[count, [ask, grant], _, _], [Int, String, String], Int] => {
-        new head in {
+        new head, checked in {
           if (target.nth(0) > 2 and
               ((again and target.nth(0) < minimum and not (minimum > count)) or
                (again == false and target == [count, ask, grant]))) {
@@ -223,38 +223,50 @@
           } else { head!([]) } |
           for (@entry <- head) {
             match entry {
-              [[nextStep, first], [step, ["ModelNote", [_, _, [_, start, called], _], _,
-                ["Context", _, ["Question", event, writer], _], _, _, at], _,
+              [[nextStep, first], [step, ["ModelNote", [_, through, [_, start, called], _], base,
+                ["Context", original, ["Question", event, writer], past], [_, _, _, _, number, _, _, _], _, at], _,
                 [["HTTP", "200", _, winner, _, _], debit]]] => {
                 if (writer == step and target.nth(2) == start and start == winner and
                     not (height < at) and not (at < called)) {
                   if (debit == [event, 1, 2, [step, start], []]) {
-                    priorDelivery!(facts, store, job, index, target.nth(0) - 1, nextStep, first, called, height, steps, [], *out)
+                    checked!([nextStep, first, called])
                   } else {
-                    // A page never ends between a Note and its refusal.
-                    // Only the initial head can need an adjacent report.
-                    new checked in {
-                      if (again) { checked!([]) }
-                      else { priorRefusal!(index, [target.nth(0) - 1, nextStep, first], entry.nth(1), *checked) } |
-                      for (@refusal <- checked) {
-                        match refusal {
-                          [_, [earlier, prior], [_, _, [_, _, began], _], _, _, _, _, _] =>
-                            priorDelivery!(facts, store, job, index, target.nth(0) - 2, earlier, prior, began,
-                                           height, steps, [refusal], *out)
-                          _ => out!([])
-                        }
-                      }
+                    if (again) { checked!([]) }
+                    else {
+                      priorRefusal!(index, [target.nth(0) - 1, nextStep, first], debit,
+                                    [step, start, through, called, base, original, event, past, number], *checked)
                     }
                   }
-                } else { out!([]) }
+                } else { checked!([]) }
               }
-              [[nextStep, first], [step, ["ModelReport", [[_, _, [_, start, called], _], _,
-                ["AwaitAnswer", _, ["Context", _, ["Question", event, writer], _]]], _, at], [], [REFUSAL, debit]]] => {
+              [[nextStep, first], [step, ["ModelReport", [[_, through, [_, start, called], _], base,
+                ["AwaitAnswer", number, ["Context", original, ["Question", event, writer], past]]],
+                _, at], [], [body, debit]]] => {
                 if (writer == step and target.nth(2) == start and not (height < at) and not (at < called) and
-                    debit == [event, 1, 2, [step, start], []]) {
-                  priorDelivery!(facts, store, job, index, target.nth(0) - 1, nextStep, first, called, height, steps, [], *out)
-                } else { out!([]) }
+                    (body == REFUSAL or body == ["NoReply"])) {
+                  // NoReply never stands for the first refusal. On the last
+                  // unit only the adjacent 402 can take us back another slot.
+                  if (body == REFUSAL and debit == [event, 1, 2, [step, start], []]) {
+                    checked!([nextStep, first, called])
+                  } else {
+                    if (again) { checked!([]) }
+                    else {
+                      priorRefusal!(index, [target.nth(0) - 1, nextStep, first], debit,
+                                    [step, start, through, called, base, original, event, past, number], *checked)
+                    }
+                  }
+                } else { checked!([]) }
               }
+              _ => checked!([])
+            }
+          } |
+          // A page never ends between a second debit and its refusal.
+          for (@link <- checked) {
+            match link {
+              [nextStep, first, called] =>
+                priorDelivery!(facts, store, job, index, target.nth(0) - 1, nextStep, first, called, height, steps, [], *out)
+              [_, [earlier, prior], [_, _, [_, _, began], _], _, _, _, _, _] =>
+                priorDelivery!(facts, store, job, index, target.nth(0) - 2, earlier, prior, began, height, steps, [link], *out)
               _ => out!([])
             }
           }
@@ -264,12 +276,12 @@
     }
   } |
 
-  // The summary on a second debit must describe the actual adjacent
-  // refusal. Compare both contexts before sharing the answer's Past.
-  contract priorRefusal(@index, @target, @answer, out) = {
+  // Use the debit frozen at Start, before a second 402 could extend
+  // the live summary. The later Note or report shares the first Past.
+  contract priorRefusal(@index, @target, @debit, @later, out) = {
     new found in {
       // An inconsistent summary can be rejected even if the slot is missing.
-      match [target, answer.nth(3).nth(1)] {
+      match [target, debit] {
         [[slot, step, start], [_, 2, 2, _, [1, [key, writer, when], last]]] => {
           if (slot > 2 and key == [step, start] and last == [key, writer, when]) {
             lookupNote!(index, target, *found)
@@ -278,14 +290,13 @@
         _ => found!([])
       } |
       for (@entry <- found) {
-        match [entry, answer] {
+        match [entry, later] {
           [[[earlier, prior], [old, ["ModelReport", [[priority, window, [client, first, called], recipe],
             origin, ["AwaitAnswer", ["Number", n], context]], report, at], [], [REFUSAL, spent]]],
-           [step, ["ModelNote", [_, through, [_, start, nextCall], _], base,
-            ["Context", original, ["Question", input, _], past], offer, _, _], _, [_, debit]]] => {
+           [step, start, through, nextCall, base, original, input, past, number]] => {
             if (first == target.nth(2) and origin == base and
                 context == ["Context", original, ["Question", input, old], past] and
-                offer.nth(4) == ["Number", (n + 1)] and spent == [input, 1, 2, [old, first], []] and
+                number == ["Number", (n + 1)] and spent == [input, 1, 2, [old, first], []] and
                 debit == [input, 2, 2, [step, start], [1, [[old, first], report, at], [[old, first], report, at]]] and
                 not (at < called) and not ((through - WINDOW) < (at + DELAY)) and not (nextCall < (through - WINDOW))) {
               out!([target, [earlier, prior], [priority, window, [client, first, called], recipe],
@@ -336,7 +347,8 @@
                                      path ++ [row], *out)
                     } else {
                       new checked in {
-                        priorRefusal!(index, [position - 1, old, first], delivery.nth(4), *checked) |
+                        priorRefusal!(index, [position - 1, old, first], debit,
+                                      [step, start, through, called, base, original, input, past, offer.nth(4)], *checked) |
                         for (@refusal <- checked) {
                           match refusal {
                             [_, [earlier, prior], [_, _, [_, _, began], _], _, _, _, _, _] =>

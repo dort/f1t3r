@@ -197,12 +197,13 @@ def head_lookup(run, uri, head, pages=()):
     require(proof["position"] >= 3, "need an earlier pair")
     height, _, count, _, entry = receipt["details"][1]
     # Keep the flat suffix alongside the proof of the frozen wire request.
-    # A second-debit answer must be followed by its actual refusal in the
-    # first page. A NoReply can never substitute for a credit refusal.
+    # A second debit has a verified summary. follow_path still requires
+    # the actual first 402, even when the second outcome is unknown.
     if proof["status"] == "Answered":
         rows = entry[1][3][3]
     else:
-        require(proof["status"] == "Refused" and proof["spent"] == 1, "need a first-debit refusal")
+        require(proof["status"] == "Refused" or (proof["status"] == "NoReply" and proof["spent"] == 2),
+                "need a first-debit refusal before NoReply")
         rows = entry[1][1][2][2][3]
     command = ["ReleaseHistory", "Before", [count, *proof["key"]]]
     writers = [read, proof["event"], *proof["key"], proof["writer"], *entry[2][1:2]]
@@ -269,7 +270,7 @@ def follow_path(run, read, height, count, newer, path):
     """Each delivery consumes one row plus its adjacent 402 if it used the last unit."""
     writers, repairs = list(newer["writers"]), set(newer["repairs"])
     offset = 0
-    # The initial head can itself be the answer after a refusal.
+    # The initial head can itself be the Note or report after a refusal.
     while True:
         if newer["spent"] == 2:
             require(offset < len(path), "missing adjacent refusal")
