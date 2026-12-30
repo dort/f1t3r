@@ -23,6 +23,11 @@ def fixture(run, keys, controller, patterns, *, install=None):
         source = source.replace(guard, guard.replace('"runner"', f'"{A}"'))
     require(source.count('"uri": uri') == 1, "unexpected installation receipt")
     source = source.replace('"uri": uri', '"uri": uri' + model_window.slot_field(keys))
+    return seeded_copy(source, run, controller)
+
+
+def seeded_copy(source, run, controller):
+    """Install the same Replace lesson with either four slots or the original distinct roles."""
     # The receipt and the reader's nested copy use the execution height.
     source = source.replace('reply!({"run":', 'reply!({"height": height, "run":')
     check_replies.check(source)

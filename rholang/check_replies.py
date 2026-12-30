@@ -205,7 +205,8 @@ class Processes:
                       else ["pair", "delivery"])
             require(self.name == "lookupNote" and args[:-1] == params, "unindexed Note peek")
         elif channel == "readRecorded":
-            target = {"priorDelivery": "[position,step,start]", "pastPair": "[position-1,old,grant]"}
+            target = {"priorDelivery": "[position,step,start]", "pastPair": "[position-1,old,grant]",
+                      "repairLink": "[position-1,old,grant]"}
             require(self.name in target and args == ["index", target[self.name], "height", "*found"],
                     "unexpected historical confirmation lookup")
         elif channel in self.signatures:
@@ -332,7 +333,7 @@ class Processes:
                     and self.signatures.get("saveConfirmation") == ["@note", "@winner", "@row", "out"]
                     and self.signatures.get("readRecorded") == ["@index", "@target", "@height", "out"]
                     and self.tokens.count("saveConfirmation") == 3
-                    and self.tokens.count("readRecorded") == 3 + int("pastPair" in bodies)
+                    and self.tokens.count("readRecorded") == 3 + len({"pastPair", "repairLink"} & bodies.keys())
                     and self.tokens.count(CONFIRMATION) == 2, "unexpected confirmation channels")
             start = bodies["saveConfirmation"]
             writer = TOKEN.findall("{ @[*confirmations, note, winner]!(row) | out!(true) }")
@@ -356,6 +357,28 @@ class Processes:
                 expected = TOKEN.findall(pattern)
                 start = self.tokens.index(token, bodies[name]) - expected.index(token)
                 require(self.tokens[start:start + len(expected)] == expected, f"unexpected {name} pair lookup")
+        if "repairLink" in bodies:
+            require("pastPair" in bodies and self.tokens.count("repairLink") == 3, "unexpected repair channels")
+            for name, token, pattern in (
+                ("entry", "repairLink", """for (@actor <- role) { if (actor == "runner") {
+                    for (_, _, _, @journal <<- cell & @index <<- archive) {
+                    new result in { repairLink!(index, journal.nth(0), target, height, *result)"""),
+                ("repairLink", "lookupNote", """match target {
+                    [] => selected!(index.nth(0), index.nth(1))
+                    [Int, String, String] => selected!(target.nth(0), [target.nth(1), target.nth(2)])
+                    _ => selected!(0, []) } |
+                    lookupNote!(index, target, *loaded) |
+                    for (@position, @key <- selected; @current <- loaded)"""),
+                ("repairLink", "readRecorded", """readRecorded!(index, [position - 1, old, grant], height, *found) |
+                    for (@prior <- found) { match prior { [_, _, _, [_, _], [before,"""),
+                ("repairLink", "out", """if (decisions.get(first) == [["Decide", first, checked, "Replace"], previous,
+                    "Adopted", [1, origin], [2, previous]] and decisions.get(ticket) == [["Decide", ticket, test, mode],
+                    repair, "Adopted", [3, restored], [4, repair]]) {
+                    out!([height, index.nth(0), current, confirmation, decisions.get(first), decisions.get(ticket), target])"""),
+            ):
+                expected = TOKEN.findall(pattern)
+                start = self.tokens.index(token, bodies[name]) - expected.index(token)
+                require(self.tokens[start:start + len(expected)] == expected, f"unexpected {name} repair lookup")
         if "checkDelivery" in bodies:
             start = bodies["checkDelivery"]
             require(self.tokens[start:start + len(DELIVERY_PEEK)] == DELIVERY_PEEK, "expected joint delivery peek")

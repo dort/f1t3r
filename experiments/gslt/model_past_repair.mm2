@@ -1,0 +1,25 @@
+; Compare each recovered Note with its own winning question, the offer
+; it produced, the stored owner choice and its separate first debit.
+(exec 11 (, (Original $v $side $step $start $base $ticket $check $owner $mode $root $answer $shadow)
+            (Slot $v $side $step $start $base $ticket $check $owner $mode $root $answer $shadow)
+            (Adopted $v $side $ticket $check $owner $mode $base)
+            (Debit $v $side 1 2 $step $start))
+         (, (BoundNote $v $side $step $start $ticket $check $mode $root $answer $shadow)))
+
+; Each of the three intervening pages must be the one written at Pause.
+(exec 12 (, (Sealed $v $part $cursor $rows $next)
+            (Reread $v $part $cursor $rows $next))
+         (, (Link $v $part $cursor $next)))
+
+; Follow the model pointer and the longer page path independently.
+; The selected MM2 trial binds both the answer and the Augment prediction.
+(exec 13 (, (BoundNote $v Before $old $grant $first $tested Replace $tail $prior Empty)
+            (BoundNote $v After $ask $start $ticket $check $mode $root $value $prediction)
+            (Previous $v $ask $start $old $grant)
+            (Compared $v $ticket $check $mode $value $prediction)
+            (Confirmed $v $old $prior $send $hold $decision)
+            (Recorded $v $send $hold $decision)
+            (Link $v Lesson $root $query)
+            (Link $v Query $query $delivery)
+            (Link $v Delivery $delivery $tail))
+         (, (Action $v Recovered $old $grant $ask $start $mode)))

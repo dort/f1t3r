@@ -91,7 +91,7 @@ def command_term(run, uri, signal):
         gslt.Call([signal[2]]).term(run, uri)
         model_allowance_worker.history_term(run, uri, signal[1], kind=signal[0])
         return bound.invoke(uri, [run_id(run), signal])
-    if len(signal) == 2 and signal[0] in ("ModelHistory", "ReleaseHistory", "DeliveryStatus", "BufferedTurn", "PastPair"):
+    if len(signal) == 2 and signal[0] in model_allowance_worker.HISTORY_KINDS:
         return model_allowance_worker.history_term(run, uri, signal[1], kind=signal[0])
     gslt.Call(convert(signal, expand=True)).term(run, uri)
     return bound.invoke(uri, [run_id(run), signal])

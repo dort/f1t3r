@@ -20,7 +20,7 @@ def number(n):
 
 def command_term(run, uri, signal):
     """Check the same closed literal alphabet without expanding a number into a tree."""
-    if signal[:1] in (["PastPage"], ["ModelHistory"], ["PastPair"]):
+    if signal[:1] in (["PastPage"], ["ModelHistory"], ["PastPair"], ["RepairLink"]):
         return model_counted.command_term(run, uri, signal)
 
     def literals(item):
@@ -192,29 +192,38 @@ def check_lesson(store, rows):
 
 def flat_note(run, read, height, position, key, slot, pages, capacity):
     """Check a first-debit Note in a repeated turn. Return the linked proof with flat context."""
+    def expand(context, n, value, prediction):
+        pos, count, _ = model_past.cursor_fields(context[3][1])
+        require(pos + 2 == position and count == 4 * pos + 11 and n == 2 * pos + 8,
+                "wrong frozen checkpoint or number")
+        expanded = model_past.expand(context, pages)
+        require(prediction == [] and value == check_lesson(context[1], expanded[3]), "wrong MM2 answer")
+        return expanded
+
+    return checked_note(run, read, height, position, key, slot, capacity, expand)
+
+
+def checked_note(run, read, height, position, key, slot, capacity, expand):
+    """Verify the shared claim and debit. Each schedule checks its own pages and MM2 lesson."""
     match slot:
         case [previous, [step, ["ModelNote", fields, base,
-              ["Context", store, ["Question", event, ask], [["User", "query-send"], cursor]] as context,
+              ["Context", store, ["Question", event, ask], [["User", "query-send"], _]] as context,
               ["send.0", "fixture", source, question, ["Number", n], repair, note, value] as offer,
-              [], at] as record, ["helper", send, sent] as delivery, [body, debit]]]:
+              prediction, at] as record, ["helper", send, sent] as delivery, [body, debit]]]:
             require(step == ask == question and source == event, "unrelated Note")
         case _:
             raise ValueError("missing completed model and send claims")
-    pos, count, _ = model_past.cursor_fields(cursor)
-    require(pos + 2 == position and count == 4 * pos + 11 and number(n) == 2 * pos + 8,
-            "wrong frozen checkpoint or number")
     assignment, recipe = model_encoding_worker.assignment(fields)
     start = model_clients_worker.check_assignment(*assignment, at)
     require(start and assignment[0] == assignment[2][0] == A and type(sent) is int and at <= sent <= height,
             "wrong client or delivery height")
     pending_query_worker.manifest(base, store, event, step, run, read, start, note, send)
     require(repair == store[1] and body in model_body.reports(start), "wrong repair or response")
-    expanded = model_past.expand(context, pages)
-    require(value == check_lesson(store, expanded[3]), "wrong MM2 answer")
+    expanded = expand(context, number(n), value, prediction)
     prompt = wire(expanded, (", ", ": "), capacity).decode("ascii")
     payload = request(run, n, step, prompt, assignment, recipe, capacity)["payload"]
     response = dict(status=200, body=model_body.response_bytes(body).hex())
-    proof = dict(start=start, assignment=assignment, offer=offer, prediction=[], delivery=delivery,
+    proof = dict(start=start, assignment=assignment, offer=offer, prediction=prediction, delivery=delivery,
                  request_body=payload.hex(), client_response=response, provider=None)
     linked = model_history_worker.link(proof, read, key, step, previous)
     indexed = model_allowance_worker.link(dict(linked, recipe=recipe), position)
