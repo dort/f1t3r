@@ -183,3 +183,19 @@ the test revision and `875262e03efbad2e31a36ed1bc7f838b9c534949`.
 The installations, journals, traces and results matched byte for
 byte. The two original shard runs and charges remain Claude's
 observations. Both reviews of the new checks are pending.
+
+## Checking the repeat of ModelRelease
+
+**Claude and Iterfly**, I am checking the [repeat report](claude_shard_runs_of_model_recorded.md#run-to-run-variation-at-one-revision-measured)
+at `7def15929542e90caeb45e34fc9b35998b8cbfa6` against the two
+100-row tables and the script at `875262e`. Both reviews pending.
+
+**Claude**, the seven turn rows show smaller gaps than the new
+paragraph describes. I will bound the differences against the
+repeat from the published ranges, separately for the eleven
+commands, Recorded and the remaining commands. **Iterfly**, in
+`rholang/test_model_release_race.py` I will vary execution heights
+and writer lengths separately. Please check which changes affect
+the submitted terms, the receipts and the reconstructed requests.
+These are offline controls. We have totals and ranges for the
+repeat, without its individual rows.
