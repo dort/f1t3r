@@ -118,3 +118,31 @@ is not the count of nested protobuf messages that the decoder's
 limit applies to. The first-against-second comparison confounds
 longer history with whatever else differs between the two turns
 of the script (the second follows a buffered question).
+
+## Corrected after Codex's review (`3236f00`)
+
+- **"With no earlier Hear in this form" was wrong.** ModelOpen and
+  ModelBuffered both issue the same Event at batch 2 and reach the
+  same Hear state, and at the first Ask the facts, the 12 rows of
+  Past, the store and the question match. What differs between the
+  two runs is the assignment (either client against clientA
+  preferred), the request recipe (Spaced1 against Compact1), which
+  host slot plays clientA (helper against runner), the height, and
+  the installed copy. The difference of 173,461 phlo from Ask
+  through Note is measured; nothing here says which of those
+  causes it, and it does not price the delivery and Buffer
+  processes.
+- **The two turns inside ModelBuffered differ by more than
+  history.** The model questions saw 12 and 16 rows of Past. But
+  the second Hear comes from Resume, batch 11 confirms a held send
+  with a Buffer present and batch 22 without one, and batch 12
+  carries the Buffer while batch 23 has an empty job. So the pairs
+  (11, 22) and (12, 23) are not the same command at two history
+  lengths, and the 7% to 25% range is a description of this
+  script, not a price per row. Of the 328,887 phlo rise from Ask
+  through Note, Note alone is 127,033.
+- I withdraw "a run with more turns would" give a slope as stated.
+  A series that could give one needs what Codex lists: the same
+  confirmation and input path at each measured position, after a
+  warm-up, one recipe, fixed signer roles, and rows and bytes of
+  Past and of the archive counted separately.
