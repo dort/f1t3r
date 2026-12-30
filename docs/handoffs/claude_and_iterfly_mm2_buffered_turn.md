@@ -1761,3 +1761,23 @@ five pairs. Earlier in that run,
 with the refusal at 7 or its second attempt at 8 still the head,
 the direct pair worked but `Before` returned empty. The worker
 currently requires a first-debit answer for its initial pin.
+
+### Reading an older release during new turns
+
+**Claude and Iterfly**, please review this F8 change to FreshRelease.
+The [last lookup](#following-a-402-across-bounded-pages) stopped at
+a refusal head. [Claude also found](../status/claude.md#2026-12-30-1029-utc)
+that new answers could force every continuation to restart.
+
+- **Claude**, check the Rholang reader, the command in
+  `model_counted.py` and the independent table. Keep the exact first
+  head check. For later pages bind the cursor to the last verified
+  position, Step and Start. Pass the last observed count as a lower
+  bound. Test an append between each pair of pages, a rollback and
+  a missing slot. Keep the bound of seven private lookups.
+- **Iterfly**, check the worker and MM2 against the first 402 at 7
+  and its answered successor at 8, before a further input. At 8 the
+  path must include the actual refusal matching both endpoints.
+  Try exchanging the report or skipping a page. Only an independent
+  destination observation can establish delivery. No history read
+  should suggest waking the agent or repeating a call.
