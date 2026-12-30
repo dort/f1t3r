@@ -50,19 +50,24 @@ class Script:
     def issue(self, actor, signal, expected):
         slot = SLOTS[A if actor == "runner" else actor]
         (receipt, writer), = self.batch([(slot, signal)])
+        self.verify(actor, signal, receipt, writer, expected)
+        return {k: v for k, v in receipt.items() if k != "height"}, writer
+
+    def verify(self, actor, signal, receipt, writer, expected=None):
+        """Check the actual wire reply even when another script drives the commands."""
         at = receipt.get("height")
         last = self.heights[-1][2] if self.heights else 0
         require(type(at) is int and last <= at < self.controller.cutoff, "invalid execution height")
         kind, after, effect, details = self.controller.transition(
             self.state, actor, model_counted.convert(signal, expand=True), writer, run=self.run, height=at, preferred=A)
-        require(kind == expected, f"unexpected reference transition {kind} for {expected}")
+        if expected is not None:
+            require(kind == expected, f"unexpected reference transition {kind} for {expected}")
         want = dict(run=self.run, kind=kind, height=at, effect=effect, details=details)
         if kind not in (*self.reads, "QueryAttempt"):
             want.update(state=after[:3])
         check_receipt(receipt, model_flat.pack(want))
         self.state = after
         self.heights.append([writer, kind, at])
-        return {k: v for k, v in receipt.items() if k != "height"}, writer
 
     def attempt(self):
         reply, read = self.issue(A, ["QueryAttempt"], "QueryAttempt")

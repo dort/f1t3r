@@ -1,0 +1,17 @@
+; The original Start, frozen context and accepted offer are independent
+; inputs. Compare both slots, even when the repair returns the same IDs.
+(exec 11 (, (Original $v $side $event $ask $start $fields $context $offer)
+            (Slot $v $side $event $ask $start $fields $context $offer)
+            (Debit $v $side $event 1 2 $ask $start))
+         (, (CheckedNote $v $side $ask $start $offer)))
+
+; The owner statement in the page names the older offer and send. Only
+; the older grant and the link from the newer slot supply the model Start.
+(exec 12 (, (CheckedNote $v Prior $old $grant $sent)
+            (CheckedNote $v Current $step $start $offer)
+            (Previous $v $step $start $old $grant)
+            (Recorded $v $send $hold $owner)
+            (ReadBack $v $send $hold $owner)
+            (FrozenAt $v $step $checkpoint)
+            (Page $v $checkpoint $sent $send $hold $owner))
+         (, (Action $v Recovered $old $grant $step $start)))

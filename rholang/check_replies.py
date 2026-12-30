@@ -194,7 +194,8 @@ class Processes:
                       else ["pair", "delivery"])
             require(self.name == "lookupNote" and args[:-1] == params, "unindexed Note peek")
         elif channel == "readRecorded":
-            require(self.name == "priorDelivery" and args == ["index", "[position,step,start]", "height", "*found"],
+            target = {"priorDelivery": "[position,step,start]", "pastPair": "[position-1,old,grant]"}
+            require(self.name in target and args == ["index", target[self.name], "height", "*found"],
                     "unexpected historical confirmation lookup")
         elif channel in self.signatures:
             for param, value in zip(self.signatures[channel], args):
@@ -293,7 +294,8 @@ class Processes:
                     and "confirmStep" in bodies and "priorDelivery" in bodies
                     and self.signatures.get("saveConfirmation") == ["@note", "@winner", "@row", "out"]
                     and self.signatures.get("readRecorded") == ["@index", "@target", "@height", "out"]
-                    and self.tokens.count("saveConfirmation") == self.tokens.count("readRecorded") == 3
+                    and self.tokens.count("saveConfirmation") == 3
+                    and self.tokens.count("readRecorded") == 3 + int("pastPair" in bodies)
                     and self.tokens.count(CONFIRMATION) == 2, "unexpected confirmation channels")
             start = bodies["saveConfirmation"]
             writer = TOKEN.findall("{ @[*confirmations, note, winner]!(row) | out!(true) }")
@@ -304,6 +306,19 @@ class Processes:
                 require(self.tokens[start:start + len(pattern)] == pattern, f"unexpected {name} confirmation guard")
             start = self.tokens.index("if", self.tokens.index(CONFIRMATION, bodies["readRecorded"]))
             require(self.tokens[start:start + len(MATCH_ROW)] == MATCH_ROW, "expected the same offer and send writer")
+        if "pastPair" in bodies:
+            require({"readRecorded", "sealPast"} <= bodies.keys() and self.tokens.count("pastPair") == 3,
+                    "unexpected Past pair channels")
+            for name, token, pattern in (
+                ("entry", "pastPair", "for (@index <<- archive) { new result in { pastPair!(index, target, height, *result)"),
+                ("pastPair", "lookupNote", """if (position > 3 and not (position > index.nth(0))) {
+                    new loaded in { lookupNote!(index, target, *loaded)"""),
+                ("pastPair", "readRecorded", """debit == [event, 1, 2, key, []]) { new found in {
+                    readRecorded!(index, [position - 1, old, grant], height, *found)"""),
+            ):
+                expected = TOKEN.findall(pattern)
+                start = self.tokens.index(token, bodies[name]) - expected.index(token)
+                require(self.tokens[start:start + len(expected)] == expected, f"unexpected {name} pair lookup")
         if "checkDelivery" in bodies:
             start = bodies["checkDelivery"]
             require(self.tokens[start:start + len(DELIVERY_PEEK)] == DELIVERY_PEEK, "expected joint delivery peek")

@@ -1,0 +1,269 @@
+"""Recover one pair from verified reads alone. Audit against the original writes separately."""
+from copy import deepcopy
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from experiments.gslt.check_row_evidence import compare_actions
+from . import (activation_race, activation_replay, check_replies, evidence, model_clients, model_flat,
+               model_past_pair as pair, model_past_worker as worker, model_window)
+from .test_activation_race import RUN, URI
+from .test_model_past import PastFixture
+from .test_model_release_race import WRITES, compact_size, levels
+from .test_model_return import broken_relay_evidence
+from .test_trial_check import receipt, row
+
+
+class PairFixture(PastFixture):
+    model = pair.MODEL
+    reads = pair.READS
+
+    def reply(self, request, deploy):
+        result = super().reply(request, deploy)
+        if self.batch == 86:
+            self.earlier = self.state
+        return result
+
+
+def observe(state, signal, batch=200, role="runner"):
+    writer = f"peek-{batch}"
+    height = 2000 + batch
+    kind, after, effect, details = pair.MODEL.transition(
+        state, role, signal, writer, run=RUN, height=height, preferred=worker.A)
+    if after != state:
+        raise AssertionError("read changed the controller")
+    return model_flat.pack(dict(run=RUN, kind=kind, height=height, effect=effect, details=details)), writer
+
+
+def restart(trace, *, capacity=65536, joined=True):
+    """Withhold every command and receipt before the selected cold walk."""
+    batches = iter(range(110, 118) if joined else range(101, 110))
+
+    def peek(commands):
+        i = next(batches)
+        return [(receipt(trace, i), row(trace, i)["deploy"])]
+
+    return worker.cold_notes(RUN, peek, [], capacity=capacity, joined=joined)
+
+
+class PairTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.fixture = pair.fixture(RUN, evidence.KEYS)
+        cls.enterClassContext(patch.object(model_window, "repaired", return_value=cls.fixture[1][:6]))
+        cls.host = PairFixture(cls.fixture)
+        cls.result = cls.host.run("ModelPastPair")
+
+    def test_two_cold_walks_from_the_same_eight_turns(self):
+        trace = self.host.trace
+        self.assertEqual(self.result["observations"], 117)
+        self.assertEqual(self.host.replay(self.result, trace), self.result)
+        self.assertEqual(self.result["request_bytes"], [12457, 11002])
+        self.assertEqual(self.result["grants"], [[self.host.deploy_id(i) for i in grant]
+                                                 for grant in ((90, 92), (77, 79))])
+        self.assertEqual(restart(trace[100:109], joined=False), restart(trace[109:]))
+        self.assertEqual([sum(compact_size(receipt(trace, i)) for i in group)
+                          for group in (range(101, 110), range(110, 118))], [19506, 19700])
+        self.assertEqual([levels(receipt(trace, i)) for i in (101, 102, 110)], [13, 13, 14])
+        for joined in (False, True):
+            with self.assertRaisesRegex(ValueError, "exceeds reader capacity"):
+                restart(trace, capacity=12456, joined=joined)
+            self.assertEqual(restart(trace, capacity=12457, joined=joined), restart(trace))
+
+    def test_same_pair_as_the_head_advances(self):
+        old, new = self.host.earlier, self.host.state
+        key = [8, *old[4][1]]
+        self.assertEqual((old[4][0], new[4][0]), (8, 9))
+
+        def recover(first, later, target, joined):
+            seen = []
+
+            def peek(commands):
+                (role, signal), = commands
+                self.assertEqual(role, "runner")
+                self.assertIn(signal[0], pair.READS)
+                worker.command_term(RUN, URI, signal)
+                seen.append(signal)
+                return [observe(first if len(seen) == 1 else later, signal, len(seen))]
+
+            result = worker.cold_notes(RUN, peek, [], capacity=65536, target=target, joined=joined)
+            if not joined:
+                self.assertEqual(seen[1], ["ModelHistory", [7, *old[5][7][0]]])
+            return result
+
+        control = recover(old, old, [], False)
+        for joined in (False, True):
+            self.assertEqual(recover(old, new, [], joined), control)
+            self.assertEqual(recover(new, new, key, joined), control)
+        with self.assertRaisesRegex(ValueError, "backwards"):
+            recover(new, old, key, False)
+
+    def test_only_the_read_route_and_indexed_peeks(self):
+        source = pair.MODEL.install(RUN, model_clients.KEYS, preferred=worker.A)
+        guard = self.host.source.split('["PastPair", target]] => {')[1].split("new result")[0]
+        self.assertIn('if (actor == "clientA")', guard)
+        self.assertIn("for (@index <<- archive)", guard)
+        self.assertNotIn("cell", guard)
+        for before, after in (
+            ("position > 3 and not (position > index.nth(0))", "position > 2"),
+            ("[position - 1, old, grant]", "[position, old, grant]"),
+            ("debit == [event, 1, 2, key, []]", "debit != []"),
+            ("pastPair!(index, target, height, *result)", "Nil"),
+            ("out!([height, target, index.nth(0), current, prior])", "Nil"),
+        ):
+            self.assertEqual(source.count(before), 1)
+            with self.subTest(before=before), self.assertRaises(ValueError):
+                check_replies.check(source.replace(before, after))
+
+    def test_bad_key_and_missing_slot_never_publish_a_pair_or_take_the_cell(self):
+        state = self.host.state
+        signal = ["PastPair", []]
+        for role in ("helper", "owner", "agent"):
+            self.assertEqual(observe(state, signal, role=role)[0]["kind"], "Ignored")
+        for target in ([3, *state[5][3][0]], [8, *state[4][1]], [10, *state[4][1]], [9, "other", "writer"]):
+            self.assertEqual(observe(state, ["PastPair", target])[0]["details"][1], [])
+        for index, key in ((5, 8), (5, 9), (-2, (self.host.deploy_id(81), self.host.deploy_id(82)))):
+            bad = [*state]
+            bad[index] = bad[index].copy()
+            del bad[index][key]
+            self.assertIsNone(pair.MODEL.transition(bad, "runner", signal, "read", run=RUN,
+                                                   height=2100, preferred=worker.A))
+            self.assertEqual(observe(bad, ["PastPage", state[-1][8][0]])[0]["kind"], "PastPage")
+            event = ["Event", state[0][2][1], state[1][1], "query-send"]
+            self.assertEqual(pair.MODEL.transition(bad, "agent", event, "event", run=RUN,
+                                                  height=2101, preferred=worker.A)[0], "Hear")
+
+    def test_flat_reader_checks_links_debits_heights_and_the_original_lesson(self):
+        # Entries 0 and 1 are the newer and the preceding slot. The script
+        # deliberately gives them identical repair versions and tool results.
+        for joined in (False, True):
+            for i in (0, 1):
+                for path, value in (
+                    ((1, 1, 0), "Either"), ((1, 1, 2, 0), "clientB"), ((1, 1, 2, 1), "wrong"),
+                    ((1, 1, 2, 2), True), ((1, 1, 3), "Spaced1"), ((1, 2), "other"),
+                    ((1, 3, 1, 2, 2), "wrong"), ((1, 3, 3, 1, 3), "other"), ((1, 4, 4, 1), 258),
+                    ((1, 4, 7, 1, 1), "D"), ((1, 6), 1), ((2, 2), 1), ((3, 0, 3), "other"),
+                    ((3, 1, 0), "other"), ((3, 1, 1), True), ((3, 1, 2), 3), ((3, 1, 3, 1), "other"),
+                ):
+                    trace = deepcopy(self.host.trace[109:] if joined else self.host.trace[100:109])
+                    view = receipt(trace, 110 if joined else 101 + i)["details"][1]
+                    item = (view[3][1] if i == 0 else view[4][4]) if joined else view[4]
+                    for field in path[:-1]:
+                        item = item[field]
+                    item[path[-1]] = value
+                    with self.subTest(joined=joined, slot=i, path=path), self.assertRaises(ValueError):
+                        restart(trace, joined=joined)
+            for path in ((-10, 2, 1), (-9, 2, 5, 1), (-2, 2, 2)):
+                trace = deepcopy(self.host.trace[109:] if joined else self.host.trace[100:109])
+                item = receipt(trace, 117 if joined else 109)["details"][1][1]
+                for field in path[:-1]:
+                    item = item[field]
+                item[path[-1]] = "different"
+                with self.subTest(joined=joined, lesson=path), self.assertRaises(ValueError):
+                    restart(trace, joined=joined)
+
+    def test_the_confirmation_cannot_supply_the_missing_model_start(self):
+        trace = deepcopy(self.host.trace[109:])
+        prior = receipt(trace, 110)["details"][1][4]
+        prior[4][1][4][6] = "other-Note"
+        with self.assertRaises(ValueError):
+            restart(trace)
+        trace = deepcopy(self.host.trace[109:])
+        receipt(trace, 110)["details"][1][4][5][-1] = "other-owner"
+        with self.assertRaises(ValueError):
+            restart(trace)
+        trace = deepcopy(self.host.trace[109:])
+        receipt(trace, 110)["details"][1][3][0][1] = "other-Start"
+        with self.assertRaises(ValueError):
+            restart(trace)
+
+    def test_consistent_substitution_needs_the_independent_writes(self):
+        trace = deepcopy(self.host.trace)
+        for view in row(trace, 110)["views"].values():
+            newer, prior = view["receipts"][0]["details"][1][3:]
+            entry = prior[4]
+            newer[0][1] = prior[1][2] = entry[1][1][2][1] = entry[3][0][3] = entry[3][1][3][1] = "other-Start"
+        original, changed = (restart(source)[1] for source in (self.host.trace, trace))
+        self.assertNotEqual(changed["request_body"], original["request_body"])
+        self.assertEqual(changed["value"], original["value"])
+        with self.assertRaisesRegex(ValueError, "unexpected deploy receipt"):
+            self.host.replay(self.result, trace)
+
+    def test_pending_joined_read_stops_before_the_second_page_walk(self):
+        host = PairFixture(self.fixture)
+
+        def submit(commands):
+            return host.submit(commands, pending_queue=1 if host.batch == 109 else None)
+
+        with self.assertRaisesRegex(ValueError, "DEPLOY_STATE_PENDING"):
+            activation_race.exercise(RUN, evidence.KEYS, "ModelPastPair", submit)
+        self.assertEqual(host.batch, 110)
+        with TemporaryDirectory() as tmp:
+            host.save(Path(tmp), host.trace, scenario="ModelPastPair", refused="pending")
+            stopped = activation_replay.diagnose(Path(tmp))
+            self.assertEqual(stopped["last_complete_batch"], 109)
+            self.assertNotIn("grants", stopped)
+
+    @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN to compare both Notes with their grants")
+    def test_mm2_checks_both_grants_and_the_prior_confirmation(self):
+        cases = []
+        for first in (100, 810, 1100):
+            host = self.host if first == 1100 else PairFixture(self.fixture, first)
+            if host is not self.host:
+                host.run("ModelPastPair")
+            for position in range(4, 10):
+                key = host.state[5][position][0]
+                reply, _ = observe(host.state, ["PastPair", [position, *key]])
+                facts, expected = comparison(host.trace, position, reply)
+                cases.append((facts, expected))
+                cases.extend(broken_relay_evidence(facts))
+                # Change the link, slot, and debit together. The earlier
+                # submission is independent and still names the real Start.
+                original = expected[2]
+                changed = [tuple("other" if x == original else x for x in fact)
+                           if fact[0] != "Original" else fact for fact in facts]
+                cases.append((changed, None))
+        counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_past_pair.mm2", cases)
+        self.assertEqual(counts, {"Recovered": 18, "withheld": 18 * 69})
+
+
+def comparison(trace, position, observation):
+    """Intern compound terms so equality covers every field, including the MM2 manifests."""
+    atoms = {}
+
+    def atom(value):
+        return atoms.setdefault(json.dumps(value), f"x{len(atoms)}")
+
+    def original(side, batch):
+        started = receipt(trace, batch - 5)
+        start, _, event, step, _, _, _ = started["details"]
+        fields = started["state"][2][2:]
+        _, base, wait = receipt(trace, batch - 4)["details"][2]
+        offer = receipt(trace, batch - 3)["state"][2][1]
+        return ("Original", side, *map(atom, (event, step, start, fields, [base, wait[2]], offer)))
+
+    def slot(side, entry):
+        step, (_, fields, base, context, offer, _, _), _, (_, debit) = entry
+        event, spent, cap, key, _ = debit
+        return [
+            ("Slot", side, *map(atom, (context[2][1], step, fields[2][1], fields, [base, context], offer))),
+            ("Debit", side, atom(event), str(spent), str(cap), *map(atom, key)),
+        ]
+
+    _, _, _, (link, current), prior = observation["details"][1]
+    earlier, later = WRITES[position - 1], WRITES[position]
+    older, newer = original("Prior", earlier), original("Current", later)
+    cursor, page = receipt(trace, earlier + 2)["details"]
+    _, _, (_, (_, _, offer, send), hold, owner) = page[1]
+    facts = [
+        older, newer, *slot("Prior", prior[4]), *slot("Current", current),
+        ("Previous", *map(atom, (current[0], current[1][1][2][1], *link))),
+        ("Recorded", *map(atom, receipt(trace, earlier)["details"])),
+        ("ReadBack", *map(atom, prior[5][1:])),
+        ("FrozenAt", atom(current[0]), atom(current[1][3][3][-1])),
+        ("Page", *map(atom, (cursor, offer, send, hold, owner))),
+    ]
+    return facts, ("Recovered", *older[3:5], *newer[3:5])

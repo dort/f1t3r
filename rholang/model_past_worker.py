@@ -3,8 +3,9 @@ from copy import deepcopy
 import json
 import re
 
-from . import (bound, gslt, model_body, model_clients_worker, model_counted, model_encoding_worker,
-               model_past, model_window, pending_query_worker)
+from . import (bound, gslt, model_allowance_worker, model_body, model_clients, model_clients_worker,
+               model_counted, model_debits_worker, model_encoding_worker, model_history_worker,
+               model_past, model_window, pending_query_worker, task_tool)
 from .probe import require
 from .protocol import check_receipt, run_id
 
@@ -19,7 +20,7 @@ def number(n):
 
 def command_term(run, uri, signal):
     """Check the same closed literal alphabet without expanding a number into a tree."""
-    if signal[:1] == ["PastPage"]:
+    if signal[:1] in (["PastPage"], ["ModelHistory"], ["PastPair"]):
         return model_counted.command_term(run, uri, signal)
 
     def literals(item):
@@ -157,3 +158,144 @@ def live_start(before, pages, *, capacity):
     answer = model_body.pack(own, data)
     require(answer in model_body.reports(own), "wrong fixture response")
     yield ["AnswerModel", *signal[1:], own, ["Wants", "open_tasks"], answer]
+
+
+def check_lesson(store, rows):
+    """This serial copy starts with the first Replace lesson, still visible on page one."""
+    match store, rows[-11:]:
+        case ([2, _, [ticket, check, _, "Replace", draft], [original, tested, _, "Extend", first], data],
+              [["Rested"], revised, ["Did", "propose", ["Revise", str(failed), _, [], rejected, witness]],
+               ["User", "include-waiting"], ["Rested"], _, _, _, ["Rested"], initial, ["User", "create"]]):
+            pass
+        case _:
+            raise ValueError("expected the installed repair")
+    require(data == [["A", "open"], ["B", "done"], ["C", "waiting"]], "different task rows")
+
+    def compare(proposal, current, sample):
+        match proposal:
+            case ["open_tasks", "NoArgs", "Ids", program] if task_tool.legal(program):
+                return task_tool.examine(program, current, sample)
+            case _:
+                raise ValueError("invalid task program")
+
+    # Revise carries the failed proposal's ticket into the next comparison.
+    require(failed and witness == ["Witness", "done", "No", "Yes"]
+            and witness == compare(rejected, store[3], data), "wrong counterexample")
+    for saved, ref, test, parent, proposal, report in (
+        (initial, original, tested, [], first, compare(first, [], data[:2])),
+        (revised, ticket, check, failed, draft, compare(draft, store[3], data)),
+    ):
+        expected = ["Compared", ref, test, parent, proposal, report]
+        require(report[0] != "Witness" and saved == ["Did", "propose", expected], "different MM2 lesson")
+    return task_tool.select(draft[3], data)
+
+
+def flat_note(run, read, height, position, key, slot, pages, capacity):
+    """Check a first-debit Note in a repeated turn. Return the linked proof with flat context."""
+    match slot:
+        case [previous, [step, ["ModelNote", fields, base,
+              ["Context", store, ["Question", event, ask], [["User", "query-send"], cursor]] as context,
+              ["send.0", "fixture", source, question, ["Number", n], repair, note, value] as offer,
+              [], at] as record, ["helper", send, sent] as delivery, [body, debit]]]:
+            require(step == ask == question and source == event, "unrelated Note")
+        case _:
+            raise ValueError("missing completed model and send claims")
+    pos, count, _ = model_past.cursor_fields(cursor)
+    require(pos + 2 == position and count == 4 * pos + 11 and number(n) == 2 * pos + 8,
+            "wrong frozen checkpoint or number")
+    assignment, recipe = model_encoding_worker.assignment(fields)
+    start = model_clients_worker.check_assignment(*assignment, at)
+    require(start and assignment[0] == assignment[2][0] == A and type(sent) is int and at <= sent <= height,
+            "wrong client or delivery height")
+    pending_query_worker.manifest(base, store, event, step, run, read, start, note, send)
+    require(repair == store[1] and body in model_body.reports(start), "wrong repair or response")
+    expanded = model_past.expand(context, pages)
+    require(value == check_lesson(store, expanded[3]), "wrong MM2 answer")
+    prompt = wire(expanded, (", ", ": "), capacity).decode("ascii")
+    payload = request(run, n, step, prompt, assignment, recipe, capacity)["payload"]
+    response = dict(status=200, body=model_body.response_bytes(body).hex())
+    proof = dict(start=start, assignment=assignment, offer=offer, prediction=[], delivery=delivery,
+                 request_body=payload.hex(), client_response=response, provider=None)
+    linked = model_history_worker.link(proof, read, key, step, previous)
+    indexed = model_allowance_worker.link(dict(linked, recipe=recipe), position)
+    result = model_debits_worker.with_debit(indexed, record, debit, read, 2)
+    require(result["spent"] == 1, "expected a fresh input")
+    return dict(result, context=expanded)
+
+
+def cold_notes(run, batch, heights, *, capacity, target=None, joined=False):
+    """Recover adjacent ordinary Notes, newest first. All inputs are settled runner reads."""
+    run_id(run)
+    require(type(capacity) is int and capacity > 0, "invalid byte capacity")
+    begin = len(heights)
+    read = model_past.verified_reader(batch, heights)
+
+    def lookup(kind, pin):
+        reply, writer = read([kind, pin])
+        match reply:
+            case {"details": [_, [at, _, count, first, second]]}:
+                require(type(count) is int and 4 <= count < 2**63, "expected two checkpointed Notes")
+            case _:
+                raise ValueError("missing Past history")
+        check_receipt(reply, dict(run=run, kind=kind, effect=["Quiet"],
+                                  details=[writer, [heights[-1][2], pin, count, first, second]]))
+        return writer, at, count, first, second
+
+    target = [] if target is None else target
+    match target:
+        case []:
+            key = []
+        case [int(position), str(step), str(start)] if (type(position) is int and 4 <= position < 2**63
+                                                        and step and start and step != start):
+            key = [step, start]
+        case _:
+            raise ValueError("invalid Note position")
+    if joined:
+        ref, at, count, newer, recorded = lookup("PastPair", target)
+    else:
+        ref, at, count, previous, entry = lookup("ModelHistory", target)
+        newer = [previous, entry]
+    position = target[0] if target else count
+    require(position <= count, "position beyond the Note archive")
+    match newer:
+        case [[str(old), str(grant)], [_, ["ModelNote", _, _, ["Context", _, _, [_, cursor]], _, _, _], _, _]]:
+            require(old and grant and old != grant, "invalid previous key")
+        case _:
+            raise ValueError("missing checkpointed Note")
+    pin = [position - 1, old, grant]
+    if joined:
+        match recorded:
+            case [_, _, _, previous, entry, phase]:
+                check_receipt({"record": recorded}, {"record": [at, pin, count, previous, entry, phase]})
+                other, observed = ref, at
+            case _:
+                raise ValueError("missing preceding confirmation")
+    else:
+        other, observed, latest, previous, entry = lookup("ModelHistory", pin)
+        require(latest >= count, "archive moved backwards")
+    pages = model_past.load_pages(run, cursor, ref, read)
+    current = flat_note(run, ref, at, position, key, newer, pages, capacity)
+    prior = flat_note(run, other, observed, position - 1, pin[1:], [previous, entry], pages, capacity)
+
+    # The prompt names the older Step and Note but omits the model Start.
+    # Check that Start in its slot and the send against the newer Ask.
+    _, send, sent = prior["delivery"]
+    require(sent <= current["through"] - model_clients.WINDOW, "older send after next Ask")
+    page = pages[position - 2][1]
+    match page[1]:
+        case ["Did", "send.0", ["OwnerConfirmed", accepted, hold, decision]]:
+            check_receipt({"accepted": accepted}, {"accepted": ["Accepted", run, entry[1][4], send]})
+        case _:
+            raise ValueError("missing confirmation in Past")
+    if joined:
+        require(phase == ["OwnerConfirmed", send, hold, decision], "different recorded confirmation")
+    require(page[2] == ["Did", "open_tasks", prior["value"]] and page[4:] == entry[1][3][3][1:]
+            and current["context"][1] == prior["context"][1] and current["base"] == prior["base"],
+            "different frozen history or repair")
+    observations = [writer for writer, _, _ in heights[begin:]]
+    pauses = [marker[3] for marker, _ in pages.values()]
+    pending_query_worker.manifest(current["base"], current["context"][1], current["event"], current["key"][0],
+                                  run, ref, current["key"][1], current["note"], current["delivery"][1],
+                                  prior["event"], *prior["key"], prior["note"], *prior["previous"],
+                                  send, hold, decision, *observations[1:], *pauses)
+    return current, prior

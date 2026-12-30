@@ -4,8 +4,8 @@ import json
 import unittest
 from unittest.mock import patch
 
-from . import (evidence, gslt, model_counted, model_encoding_worker, model_flat, model_past as past,
-               model_past_worker as worker, model_transcript_worker, model_window)
+from . import (evidence, flat_batch, gslt, model_counted, model_encoding_worker, model_flat, model_past as past,
+               model_past_pair, model_past_worker as worker, model_transcript_worker, model_window)
 from .test_activation_race import RUN, URI
 from .test_gslt import emitted
 from .test_model_past import PAUSES, PastFixture
@@ -162,40 +162,64 @@ class WorkerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             session.send((200, json.dumps(wrong).encode()))
 
-    def check_cold_note(self, state, batch, turn, step, start, payload):
+    def check_cold_note(self, state, batch, turn, grants, *, target=None):
         # Fork at this Pause. No additional commands in the live schedule.
-        sizes = []
+        sizes, commands_seen = [], []
 
         def peek(commands):
             (role, signal), = commands
             self.assertEqual(role, "runner")
-            self.assertEqual(signal[0], "PastPage" if sizes else "ModelHistory")
+            self.assertIn(signal[0], ("ModelHistory", "PastPair", "PastPage"))
+            commands_seen.append(signal)
+            worker.command_term(RUN, URI, signal)
             ref = self.host.deploy_id(2000 + len(sizes))
             height = 1100 + 8 * (batch + len(sizes))
-            kind, after, effect, details = past.MODEL.transition(
+            controller = model_past_pair.MODEL if signal[0] == "PastPair" else past.MODEL
+            kind, after, effect, details = controller.transition(
                 state, role, signal, ref, run=RUN, height=height, preferred=worker.A)
             self.assertEqual((kind, after), (signal[0], state))
             reply = model_flat.pack(dict(run=RUN, kind=kind, height=height, effect=effect, details=details))
             sizes.append(compact_size(reply))
             return [(reply, ref)]
 
-        if turn == 125:
+        if turn == 125 and not target:
             proof, pages = past.cold_read(RUN, peek, [])
             self.assertEqual(list(pages), list(range(124, 0, -1)))
-            self.assertEqual((proof["key"], proof["request_body"]), ([step, start], payload.hex()))
-            self.assertIsNone(proof["provider"])
-            self.assertFalse({"command", "proposal", "relay"} & proof.keys())
-        else:
+            self.assertEqual((len(sizes), sum(sizes)), (125, 211349))
+        elif turn == 126 and not target:
             # Question 258 exceeds the unchanged linked historical reader.
             with self.assertRaisesRegex(ValueError, "unsupported flat number"):
                 past.cold_read(RUN, peek, [])
-        self.assertEqual((len(sizes), sum(sizes)), (turn, {125: 211349, 126: 213029}[turn]))
+            self.assertEqual((len(sizes), sum(sizes)), (126, 213029))
+
+        def recover(joined):
+            sizes.clear()
+            commands_seen.clear()
+            with patch.object(model_counted, "original", side_effect=AssertionError("expanded a flat receipt")):
+                pair = worker.cold_notes(RUN, peek, [], capacity=1_000_000, target=target, joined=joined)
+            queries = [["PastPair", target or []]] if joined else [
+                ["ModelHistory", target or []], ["ModelHistory", [turn, *grants[turn - 1]["key"]]]]
+            self.assertEqual(commands_seen[:len(queries)], queries)
+            self.assertEqual([cursor[1] for kind, cursor in commands_seen[len(queries):] if kind == "PastPage"],
+                             list(range(turn - 1, 0, -1)))
+            self.assertEqual(len(sizes), turn + int(not joined))
+            return pair
+
+        separate = recover(False)
+        self.assertEqual(recover(True), separate)
+        for i, actual in zip((turn, turn - 1), separate, strict=True):
+            self.assertEqual(actual, grants[i])
+            self.assertIsNone(actual["provider"])
+            self.assertFalse({"command", "proposal", "relay"} & actual.keys())
+        if turn == 125 and not target:
+            self.assertEqual(separate[0], flat_batch.encode(proof, counters=False))
+        return separate
 
     def test_through_turn_130_with_the_same_gslt_and_exact_legacy_requests(self):
         state = self.host.state
         pages = self.pages.copy()
         batch = 100
-        observed = {}
+        observed, grants = {}, {}
 
         def issue(actor, signal, expected):
             nonlocal state, batch
@@ -251,20 +275,38 @@ class WorkerTests(unittest.TestCase):
             self.assertEqual(request, model_encoding_worker.reconstruct(RUN, linked(wait), fields[:3], fields[3]))
             if turn in (124, 125, 126, 127, 130):
                 observed[turn] = n, len(wait[2][3]), len(request["payload"])
-            answer = live.send((200, json.dumps(model_transcript_worker.response(start)).encode()))
+            body = json.dumps(model_transcript_worker.response(start)).encode()
+            answer = live.send((200, body))
             live.close()
-            _, noted = issue(worker.A, answer, "Note")
+            note, noted = issue(worker.A, answer, "Note")
             offer = noted["state"][2][1]
             self.assertEqual((offer[2], offer[7]), (event, ["Ids", ["A", "C"]]))
             send, _ = issue("helper", ["Start", offer], "Started")
+            if turn >= 123:
+                priority, through, (client, winner, started), recipe = fields
+                sent = 1100 + 8 * (batch - 1)
+                grants[turn] = dict(key=[step, winner], note=note, writer=note, position=turn + 1,
+                                    client=client, priority=priority, through=through, started=started, at=sent - 8,
+                                    delivery=["helper", send, sent], recipe=recipe, event=event, number=n,
+                                    request_body=request["payload"].hex(), client_response=dict(status=200, body=body.hex()),
+                                    repair=offer[5], base=after["receipt"]["details"][2][1], context=wait[2],
+                                    value=offer[7], prediction=[], spent=1, cap=2, prior=[], status="Answered", provider=None)
+                if turn > 123:
+                    previous = grants[turn - 1]["key"]
+                    grants[turn].update(previous=previous, earlier=[turn, *previous])
             held, _ = issue("owner", ["Unknown", offer, send], "Held")
             issue("owner", ["Confirm", held, [["Accepted", RUN, offer, send]]], "Recorded")
             _, prompt = issue("agent", ["Step"], "Ask")
             self.assertEqual(prompt["effect"][1], ["Number", n + 1])
             writer, pause = issue("helper", ["Answer", prompt["effect"][1], ["Rests"]], "Pause")
             past.restore_pause(pause, writer, pages)
-            if turn in (125, 126):
-                self.check_cold_note(state, batch, turn, step, start, request["payload"])
+            if turn in (125, 126, 130):
+                recovered = self.check_cold_note(state, batch, turn, grants)
+                if turn == 126:
+                    original = recovered
+                if turn == 130:
+                    target = [127, *grants[126]["key"]]
+                    self.assertEqual(self.check_cold_note(state, batch, 126, grants, target=target), original)
         self.assertEqual((len(pages), state[4][0], batch), (130, 131, 1442 + 124))
         self.assertEqual(observed, {
             124: (254, 504, 344571), 125: (256, 508, 348834), 126: (258, 512, 353129),

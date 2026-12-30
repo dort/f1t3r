@@ -17,6 +17,11 @@ def history(receipt, run, read, target, records=None, *, limit=Debits.controller
             raise ValueError("missing archived debit")
     proof = model_counted.recover(receipt=dict(receipt, details=[ref, view]), run=run, read=read,
                                   target=target, records=records)
+    return with_debit(proof, record, debit, read, limit)
+
+
+def with_debit(proof, record, debit, read, limit):
+    """Attach the Start snapshot to an already verified linked or flat outcome."""
     # Both record forms have passed their own writer, context, program,
     # assignment, response and (if supplied) independent exchange checks.
     if "note" in proof:
@@ -28,7 +33,7 @@ def history(receipt, run, read, target, records=None, *, limit=Debits.controller
     priority, through, (_, _, started), _ = fields
     event, spent, cap, _, prior = check_debit(
         debit, read, writer, proof["repair"], limit=limit, position=proof["position"], key=proof["key"],
-        source=context[2][1], previous=previous, through=through)
+        source=context[2][1], previous=proof["previous"], through=through)
     return dict(proof, event=event, spent=spent, cap=cap, prior=prior, status=status, writer=writer,
                 started=started, at=at, number=number[1], priority=priority, through=through,
                 base=base, context=context)

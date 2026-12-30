@@ -92,13 +92,12 @@ def info(history):
 
 MODEL = Past(model_release_race.A, model_release_race.MODEL.cutoff)
 READS = (*model_release_race.READS, "PastPage")
+PATTERNS = ('["ModelHistory", target]', '["ReleaseHistory", "Before", anchor]',
+            '["ReleaseHistory", "Continue", minimum, cursor]', '["PastPage", target]')
 
 
 def fixture(run, keys):
-    return model_serial.fixture(run, keys, model_release_race.MODEL, (
-        '["ModelHistory", target]', '["ReleaseHistory", "Before", anchor]',
-        '["ReleaseHistory", "Continue", minimum, cursor]', '["PastPage", target]',
-    ), install=MODEL.install)
+    return model_serial.fixture(run, keys, model_release_race.MODEL, PATTERNS, install=MODEL.install)
 
 
 def cursor_fields(cursor):
@@ -186,16 +185,21 @@ def load_pages(run, cursor, reader, read):
     return pages
 
 
-def cold_read(run, batch, heights):
-    """Follow the latest verified Note. No seed, cache, earlier verdict or client log."""
+def verified_reader(batch, heights):
+    """Keep the execution heights from the verified four-slot replies."""
     def read(signal):
         (reply, writer), = batch([("runner", signal)])
         at = reply.get("height")
-        require(type(at) is int and (not heights or heights[-1][2] <= at) and at < MODEL.cutoff,
+        require(type(at) is int and (heights[-1][2] if heights else 0) <= at < MODEL.cutoff,
                 "invalid Past read height")
         heights.append([writer, signal[0], at])
         return {k: v for k, v in reply.items() if k != "height"}, writer
+    return read
 
+
+def cold_read(run, batch, heights):
+    """Follow the latest verified Note. No seed, cache, earlier verdict or client log."""
+    read = verified_reader(batch, heights)
     note, reader = read(["ModelHistory", []])
     match note:
         case {"details": [_, [observed, [], _, _, [_, ["ModelNote", _, _, ["Context", _, _, [_, cursor]],
@@ -208,7 +212,7 @@ def cold_read(run, batch, heights):
     return proof, pages
 
 
-def exercise(run, seed, batch):
+def turns(run, seed, batch):
     # Same 100 commands and reference table as ModelRelease. Project the
     # smaller replies back to full terms before every reference comparison.
     pages = {}
@@ -232,7 +236,11 @@ def exercise(run, seed, batch):
             last[:] = [last[-1], writer, {k: v for k, v in restored.items() if k != "height"}]
         return [(restored, writer)]
 
-    result = model_release_race.exercise(run, seed, warm)
+    return model_release_race.exercise(run, seed, warm), pages, last
+
+
+def exercise(run, seed, batch):
+    result, pages, last = turns(run, seed, batch)
     proof, cold = cold_read(run, batch, result["heights"])
     # Only the first seven pages belong to the ninth Note. The eighth
     # Pause is later. Compare the fetched contents with the original writes.

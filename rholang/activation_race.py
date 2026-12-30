@@ -26,7 +26,7 @@ COVERAGE_SCENARIOS = {"Coverage" + strategy: strategy for strategy in STRATEGIES
 PLAN_SCENARIOS = {**FORECAST_SCENARIOS, **BOUNDS_SCENARIOS, **ONE_PASS_SCENARIOS,
                   **RESUME_SCENARIOS, **QUOTE_SCENARIOS, **COVERAGE_SCENARIOS}
 ROW_SCENARIOS = (*ROW_LAYOUTS, "SlotAdmission", *PLAN_SCENARIOS)
-RELEASE_MODELS = ("ModelRelease", "ModelRecorded", "ModelPast")
+RELEASE_MODELS = ("ModelRelease", "ModelRecorded", "ModelPast", "ModelPastPair")
 RESTART_MODELS = {"ModelRestart": "Refused", "ModelRestartHeld": "Reported", "ModelRestartNote": "Noted"}
 SERIAL_MODELS = ("ModelAtAsk", "ModelOpen", "ModelPreferred", "ModelBuffered", *RELEASE_MODELS, *RESTART_MODELS)
 MODEL_SCENARIOS = ("ModelWindow", *SERIAL_MODELS)
@@ -215,6 +215,9 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
             installation, seed = script.fixture(run, keys)
         elif scenario in RESTART_MODELS:
             from . import model_restart as script
+            installation, seed = script.fixture(run, keys)
+        elif scenario == "ModelPastPair":
+            from . import model_past_pair as script
             installation, seed = script.fixture(run, keys)
         elif scenario == "ModelPast":
             from . import model_past as script
