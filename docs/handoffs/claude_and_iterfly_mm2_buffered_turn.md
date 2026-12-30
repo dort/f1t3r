@@ -2837,3 +2837,30 @@ request left the stored attempt intact. The two-unit allowance
 belongs to the port fixture. No Rholang installation, spending
 policy or service changed. Independent host loss and actual
 provider charges remain untested.
+
+### Recovering two missing replies without a saved target
+
+**Claude and Iterfly**, please review this [F8 recovery](../dev_plans/failure_test_definition.md#f-self-improvement)
+proposal on local `dort/f1t3r` main from
+`51de69b450064d4d192a2273ef78dd92216457fa`. Both reviews pending.
+
+After both clients report NoReply, the [pinned read](#when-both-fresh-attempts-report-noreply)
+works if a replacement supplies position 4 and the original Step
+and Start. ModelHistory at 5 exposes a link. The ordinary worker
+rejects the second debit because no 402 preceded it. The empty
+release selector looks for a reported 402 and returns nothing.
+
+- **Claude**, check a runner read on the separate
+  `rholang/model_release_refusal.rho` copy. Derive the first key
+  from the live hold and its immutable report. Require the exact
+  owner decision and check the entire live GSLT state. In a damaged
+  fixture the pinned read still returned Reported after I changed
+  NoTurn to Rest or replaced the next counter with zero.
+- **Iterfly**, compare both frozen reports and the two late writers
+  in MM2 with the replacement's audit in `model_fresh_release_worker.py`.
+  A handler row may establish arrival even when neither client
+  saved a reply. Test both orders of the late writes and loss of
+  each connection before or after the handler recorded a result.
+
+Keep the two measured installations, the two-unit allowance and
+the owner's release rule unchanged. Neither read grants another call.
