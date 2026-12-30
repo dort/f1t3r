@@ -1,3 +1,39 @@
+  // A winning Start can outlive both clients without a Note or report.
+  // The earlier Buffer and Pause identify the turn. Rebuild the open
+  // assignment at Start, before applying the original fresh claim read.
+  contract checkedFresh(@facts, @store, @job, @journal, @index, @target, @buffer, @pause, @height, out) = {
+    match [job, journal.nth(1), index] {
+      [["ModelJob", ["Question", _, step], priority, through, [client, start, called], recipe],
+       [_, _, ["Ask", send, _, _, _, followed, ["Pause", _, paused]]],
+       [count, [old, _], saved, _]] => {
+        if ((target == [] or target == [step, start]) and count > 0 and
+            saved.contains(old) and not (saved.contains(start)) and not (saved.contains(step)) and
+            not (paused < followed) and not ((through - WINDOW) < paused) and
+            not (called < (through - WINDOW)) and not (height < called) and
+            (client == "clientA" or client == "clientB") and (client != "RETIRING" or called < CUTOFF) and
+            (priority == client or priority == "Either" or called > through)) {
+          match saved.get(old) {
+            ["helper", sent, at] => {
+              if (sent == send and not (followed < at)) {
+                new opened, selected in {
+                  freezeRequest!(job.nth(1), through - WINDOW, *opened) |
+                  for (@question <- opened) { availableJob!(question, called, *selected) } |
+                  for (@assignment <- selected) {
+                    if (assignment == ["ModelJob", job.nth(1), priority, through, [], recipe]) {
+                      readFresh!(facts, store, job, journal, index, step, start, buffer, pause, height, *out)
+                    } else { out!([]) }
+                  }
+                }
+              } else { out!([]) }
+            }
+            _ => out!([])
+          }
+        } else { out!([]) }
+      }
+      _ => out!([])
+    }
+  } |
+
   // Before release the first NoReply is still the head. An empty
   // ModelClaim target discovers its Step. A pinned read must agree.
   // Both use the same joint peek, never a second read of the live job.

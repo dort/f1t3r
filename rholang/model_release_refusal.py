@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-from . import (check_replies, last_batch, model_allowance, model_clients, model_encoding,
+from . import (check_replies, last_batch, model_allowance, model_clients, model_encoding, model_fresh_claim,
                model_fresh_outcome, model_fresh_release, model_outage, pending_query, task_send)
 from .probe import require
 
@@ -13,6 +13,12 @@ class ReleaseRefusal(model_fresh_release.FreshRelease):
         layer = Path(__file__).with_suffix(".rho").read_text()
         layer = layer.replace("REFUSAL", json.dumps(model_outage.REFUSED)).replace("WINDOW", str(model_clients.WINDOW))
         layer = layer.replace("RECIPE_OK", model_encoding.recipe_guard())
+        layer = layer.replace("RETIRING", self.client).replace("CUTOFF", str(self.cutoff))
+        fresh = last_batch.reader_route(
+            run, "ModelClaim", '["ModelClaim", buffer, pause]',
+            "@facts, @store, @job, @journal <<- cell & @index <<- archive",
+            "checkedFresh!(facts, store, job, journal, index, [], buffer, pause, height, *result)")
+        pinned = f'            ["{run}", ["ModelClaim", step, start, buffer, pause]] =>'
         route = last_batch.reader_route(
             run, "ReleaseHistory", '["ReleaseHistory", []]',
             "@facts, @store, @job, @journal <<- cell & @index <<- archive",
@@ -20,7 +26,10 @@ class ReleaseRefusal(model_fresh_release.FreshRelease):
         generic = f'            ["{run}", ["ReleaseHistory", target]] =>'
         report = '                    [_, ["ReportModel", _, _, _, _, _, _]] =>'
         for old, new in (
-            ("readFresh, readOutcome,", "readFresh, checkedOutcome, readOutcome,"),
+            ("readFresh, readOutcome,", "readFresh, checkedFresh, checkedOutcome, readOutcome,"),
+            (pinned, fresh + pinned),
+            ("readFresh!(facts, store, job, journal, index, step, start, buffer, pause, height, *result)",
+             "checkedFresh!(facts, store, job, journal, index, [step, start], buffer, pause, height, *result)"),
             ("readOutcome!(facts, store, job, decisions.nth(0), index, target, height, *result)",
              "checkedOutcome!(facts, store, job, decisions.nth(0), index, target, height, *result)"),
             ("liveStep, wakeStep,", "liveStep, releasedAttempt, resumeRelease, wakeStep,"),
@@ -45,6 +54,11 @@ class ReleaseRefusal(model_fresh_release.FreshRelease):
         return source
 
     def transition(self, state, actor, signal, deploy, *, run, height, preferred):
+        if len(signal) in (3, 5) and signal[0] == "ModelClaim":
+            if actor != "runner":
+                return "Ignored", state, ["Quiet"], []
+            view = self.fresh_claim(state, run, signal[1:-2], *signal[-2:], height, preferred)
+            return "ModelClaim", state, ["Quiet"], [deploy, view]
         if actor == "runner" and len(signal) == 2 and signal[0] == "ModelClaim":
             match state[2], state[4][3]:
                 case ["Reported", _, _, _, _, _, ["NoReply"], _, _], [_, 1, _, _, _]:
@@ -63,6 +77,31 @@ class ReleaseRefusal(model_fresh_release.FreshRelease):
             if len(released_attempt(*state[:4])) != 2:
                 return "Ignored", state, ["Quiet"], []
         return super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
+
+    def fresh_claim(self, state, run, target, buffer, pause, height, preferred):
+        """Reconstruct eligibility at the winning height, even after retirement."""
+        *base, _, trail = state
+        match state[2], trail, state[4]:
+            case (["ModelJob", ["Question", _, step], priority, through, [client, start, called], recipe],
+                  [_, _, ["Ask", send, _, _, _, followed, ["Pause", _, paused]]],
+                  [count, [old, _], saved, _]):
+                match saved.get(old):
+                    case ["helper", sent, at] if sent == send and at <= followed:
+                        pass
+                    case _:
+                        return []
+            case _:
+                return []
+        asked = through - model_clients.WINDOW
+        expected = "Spaced1" if asked < model_encoding.SWITCH else "Compact1"
+        if preferred == self.client and called >= self.cutoff and through >= self.cutoff:
+            preferred = "Either"
+        if (target not in ([], [step, start]) or count <= 0 or start in saved or step in saved
+                or not followed <= paused <= asked <= called <= height or recipe != expected
+                or client not in model_clients.CLIENTS or (client == self.client and called >= self.cutoff)
+                or priority != preferred or (priority not in (client, "Either") and called <= through)):
+            return []
+        return model_fresh_claim.snapshot([*base, trail], run, step, start, buffer, pause, height)
 
 
 def first_hold(state, target, height):

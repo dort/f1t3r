@@ -13,3 +13,18 @@
             (Spend $v $event $step $start 1 2)
             (Live $v $client $event $step $start Unreported))
          (, (Action $v HoldDuring $buffer $pause $event $step $start)))
+
+; Buffer and Pause are the only lookup arguments. Match the resulting
+; first debit to the earlier send, the two submissions, the live Model
+; wait and the decision that installed the repair. No handler premise.
+(exec 12 (, (ByPause $v $buffer $pause)
+            (ContinuedAt $v $buffer $old $send $pause)
+            (PriorDelivery $v 3 $old $prior $send)
+            (FirstClaim $v Unreported 3 $old $prior $event $step $start 1 2)
+            (Waiting $v 12 $event $step $client $start $assignment $repair $base $context)
+            (Live $v NoTurn 13 Model 12 $context ModelJob $event $step $client $start $assignment)
+            (Manifest $v $ticket $check $repair $mode)
+            (Adoption $v Decide $ticket $check $mode $repair Adopted $base $repair)
+            (StepSubmission $v agent $step)
+            (StartSubmission $v $client $step $start))
+         (, (Action $v Unreported $step $client $start)))

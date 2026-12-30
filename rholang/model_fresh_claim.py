@@ -67,29 +67,37 @@ def snapshot(state, run, step, start, buffer, pause, height):
 
 def recover(run, uri, buffer, original, reply, latest, provider, destination, outage):
     """An independent fake-provider row can establish acceptance. Its absence proves nothing."""
-    proof, _, _ = check_live(run, uri, buffer, original, reply, latest, provider, destination, outage)
+    proof, _, _ = check_live(run, uri, buffer, original, reply, latest, provider, destination, outage,
+                             allow_discovery=True)
     return proof
 
 
-def check_live(run, uri, buffer, original, reply, latest, provider, destination, outage, *, reserved=()):
+def check_live(run, uri, buffer, original, reply, latest, provider, destination, outage, *,
+               reserved=(), allow_discovery=False):
     """Also return the checked request IDs and allowed response spellings for a separate copy check."""
     match latest, provider, destination, outage:
-        case ({"read": read, "target": [str(step), str(start)] as key,
+        case ({"read": read, "target": list() as target,
                "result": result, "inclusions": dict() as later},
               [exchange, *extra], [first, [taken, accepted] as second],
               {"stopped": stop, "restored": back, "observations": dict() as seen}):
-            require(step and start and step != start, "missing fresh Step or Start")
+            if target or not allow_discovery:
+                require(len(target) == 2 and all(isinstance(x, str) and x for x in target)
+                        and target[0] != target[1], "missing fresh Step or Start")
         case _:
-            raise ValueError("need the live key, earlier exchange and both destination rows")
+            raise ValueError("need a claim lookup, earlier exchange and both destination rows")
     require(set(reserved).isdisjoint([read, *later]), "reused fresh writer")
     prior, earlier, pause = fresh.check_prefix(
         run, uri, buffer, original, reply, exchange, first, second, outage, read, [*later, *reserved])
-    receipt = status.observation(result, run, uri, read, step, "ModelClaim", start, buffer, pause[1])
+    # Bind the lookup before taking either ID from the result. A relay
+    # still requires the separate, fully pinned observation.
+    lookup = [*target, buffer, pause[1]]
+    receipt = status.observation(result, run, uri, read, lookup[0], "ModelClaim", *lookup[1:])
     match receipt:
-        case {"details": [_, ["Unreported", _, count, previous, _,
+        case {"details": [_, ["Unreported", _, count, previous, [_, 1, 2, [str(step), str(start)], []],
                               [fields, origin, ["AwaitAnswer", _, context]]]]}:
+            key = [step, start]
             current = model_claim.recover(receipt, run, read, step)
-            require(current["key"] == key and current["spent"] == 1
+            require(target in ([], key) and current["key"] == key and current["spent"] == 1
                     and [count, *previous] == prior["targets"][1], "unrelated fresh claim")
         case _:
             raise ValueError("missing live claim")
