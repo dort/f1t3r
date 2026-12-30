@@ -21,9 +21,11 @@ from .test_task_package import control
 class Queue:
     """Admission, execution and delivery of a verdict are distinct."""
 
-    def __init__(self, test):
+    def __init__(self, test, decode=deepcopy):
         self.test = test
+        self.decode = decode
         self.accepted = []
+        self.pending = {}
         self.stopped = False
 
     def submit(self, state, client, signal, writer, term, height, fault):
@@ -35,10 +37,20 @@ class Queue:
         self.accepted.append((client, writer))
         if fault == "ack":
             return state, dict(deploy=writer)  # admission only
+        if fault == "carrier":
+            self.pending[writer] = client, deepcopy(signal), term
+        return self._execute(state, client, signal, writer, term, height, fault)
 
+    def carry(self, state, writer, height):
+        """Retry the same admitted command after the first carrier was discarded."""
+        client, signal, term = self.pending.pop(writer)
+        return self._execute(state, client, signal, writer, term, height, None)
+
+    def _execute(self, state, client, signal, writer, term, height, fault):
         kind, after, effect, details = self.test.issue(state, client, signal, writer, height)
         receipt = dict(kind=kind, run=self.test.run_id, effect=effect, details=details)
-        if kind not in ("QueryAttempt", "ModelTranscript", "ModelHistory", "ModelCapture", "ReleaseHistory"):
+        if kind not in ("QueryAttempt", "ModelTranscript", "ModelHistory", "ModelCapture", "ReleaseHistory",
+                        "ModelClaim"):
             receipt["state"] = after[:3]
         if fault == "lost":
             return after, None
@@ -58,7 +70,7 @@ class Queue:
             views = {name: race.observe_inclusion(node, writer, {1: status}) for name in race.READERS}
             node.get_data_at_deploy_id.assert_not_called()
             return after, dict(deploy=writer, views=views)
-        views = {name: race.observe(node, writer, {1: status}, deepcopy) for name in race.READERS}
+        views = {name: race.observe(node, writer, {1: status}, self.decode) for name in race.READERS}
         if fault == "carrier":
             self.test.assertEqual(kind, {"StartModel": "ModelStarted", "BeginBody": "Captured"}[signal[0]])
             node.show_block.assert_not_called()

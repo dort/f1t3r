@@ -1,0 +1,7 @@
+; The four readers agree on each Included signer and the exact Start term.
+; An ignored rival can have the same term. Select by the runner's claim
+; and matching debit, never by a carrier, admission or missing verdict.
+(exec 11 (, (Included $v $client $start $n $input $ask $repair $recipe)
+            (Claim $v $client $start $n $input $ask $repair $recipe)
+            (Debit $v $input $ask $start))
+         (, (Action $v Attributed $ask $client $start)))

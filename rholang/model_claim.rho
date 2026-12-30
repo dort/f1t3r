@@ -1,0 +1,47 @@
+  // Entry peeked cell and archive together. A Note or Report consumes
+  // the live job and saves the debit with the outcome. A subsequent
+  // Start can already have changed the live debit at this same head.
+  contract readClaim(@facts, @store, @job, @decisions, @index, @target, @height, out) = {
+    new archived in {
+      match index.nth(1) {
+        [step, _] => archived!(step == target)
+        _ => archived!(false)
+      } |
+      for (@saved <- archived) {
+        if (saved) {
+          new found in {
+            lookupNote!(index, [], *found) |
+            for (@entry <- found) {
+              match entry {
+                [previous, [ask, _, _, _]] => {
+                  if (ask == target) {
+                    out!(["Recorded", height, index.nth(0), previous, entry.nth(1)])
+                  } else { out!([]) }
+                }
+                _ => out!([])
+              }
+            }
+          }
+        } else {
+          match [job, index.nth(3)] {
+            [["ModelJob", ["Question", input, ask], _, _, [_, start, _], _],
+             [event, _, _, grant, _]] => {
+              if (ask == target and event == input and grant == [ask, start]) {
+                new live in {
+                  queryAttempt!(facts, store, job, decisions, *live) |
+                  for (@record <- live) {
+                    match record {
+                      [_, _, _] =>
+                        out!(["Unreported", height, index.nth(0), index.nth(1), index.nth(3), record])
+                      _ => out!([])
+                    }
+                  }
+                }
+              } else { out!([]) }
+            }
+            _ => out!([])
+          }
+        }
+      }
+    }
+  } |
