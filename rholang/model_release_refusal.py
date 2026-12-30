@@ -1,8 +1,9 @@
-"""Recover a released pair from its final NoReply or 402 on a separate F8 copy."""
+"""Recover a released pair from a live Ask, NoReply or 402 on a separate F8 copy."""
 import json
 from pathlib import Path
 
-from . import check_replies, last_batch, model_allowance, model_clients, model_fresh_release, model_outage
+from . import (check_replies, last_batch, model_allowance, model_clients, model_encoding,
+               model_fresh_release, model_outage, pending_query)
 from .probe import require
 
 
@@ -11,6 +12,7 @@ class ReleaseRefusal(model_fresh_release.FreshRelease):
         source = super().install(run, keys, preferred=preferred)
         layer = Path(__file__).with_suffix(".rho").read_text()
         layer = layer.replace("REFUSAL", json.dumps(model_outage.REFUSED)).replace("WINDOW", str(model_clients.WINDOW))
+        layer = layer.replace("RECIPE_OK", model_encoding.recipe_guard())
         route = last_batch.reader_route(
             run, "ReleaseHistory", '["ReleaseHistory", []]',
             "@facts, @store, @job, @journal <<- cell & @index <<- archive",
@@ -20,7 +22,7 @@ class ReleaseRefusal(model_fresh_release.FreshRelease):
             ("resolvedNote, releasedDelivery,",
              "resolvedNote, readRelease, checkedRelease, refusedRelease, joinRefusal, releasedDelivery,"),
             ("resolvedNote!(facts, store, job, index, target, height, journal.nth(2), *result)",
-             "readRelease!(facts, store, job, index, target, height, journal.nth(2), *result)"),
+             "readRelease!(facts, store, job, index, target, height, journal, *result)"),
             ("  contract entry(", layer + "\n  contract entry("),
             (generic, route + generic),
         ):
@@ -39,10 +41,16 @@ class ReleaseRefusal(model_fresh_release.FreshRelease):
 
 
 def read_release(state, run, target, height):
-    """Check the live hold whether the first key was supplied or recovered."""
-    facts, _, job, _, index, slots, steps, trail = state
+    """Check the live state whether the first key was supplied or recovered."""
+    facts, store, job, decisions, index, slots, steps, trail = state
     count, key, saved, budget = index
-    if target == "NoReply":
+    if target == "Ask":
+        match key, job:
+            case [old, first], ["ModelJob", ["Question", _, _], _, _, _, _] if first in saved:
+                target = [count, old, first]
+            case _:
+                return []
+    elif target == "NoReply":
         match job:
             case ["Reported", event, step, start, _, _, ["NoReply"], _, _]:
                 if count <= 1 or key != [step, start] or budget != [event, 2, 2, key, []]:
@@ -59,7 +67,21 @@ def read_release(state, run, target, height):
             case _:
                 return []
     release = model_fresh_release.snapshot([*state[:6], trail], run, target, height, steps)
-    if release and release[-1][0] == "Reported":
+    if release and release[-1][0] == "Ask":
+        _, (_, (_, base, _), _, _), _, _ = release[4]
+        _, step, (priority, through, claim, recipe), _ = release[-1]
+        current = pending_query.read([facts, store, job[1], decisions])
+        asked = through - model_clients.WINDOW
+        expected = "Spaced1" if asked < model_encoding.SWITCH else "Compact1"
+        if (len(current) != 2 or current[0] != base or step == target[1]
+                or not release[5][1] <= asked <= height or recipe != expected):
+            return []
+        if claim:
+            client, start, called = claim
+            if (start in saved or not asked <= called <= height
+                    or (priority not in (client, "Either") and called <= through)):
+                return []
+    elif release and release[-1][0] == "Reported":
         _, _, (_, through, (_, start, called), _), _, _, lost, _ = release[-1]
         number = facts[4][1]
         if (facts[:3] != ["State", ["NoTurn"], ["At", ["Next", number]]] or start in saved

@@ -1,7 +1,17 @@
-  // The joint peek supplies both late slots. Discover the first
-  // key from the head only on a second NoReply after a release.
-  contract readRelease(@facts, @store, @job, @index, @target, @height, @steps, out) = {
+  // Until the successor reports, the head is the original NoReply.
+  // A second NoReply moves the head, so follow its link instead.
+  contract readRelease(@facts, @store, @job, @index, @target, @height, @journal, out) = {
     match target {
+      "Ask" => {
+        match [index, job] {
+          [[count, [old, first], saved, _], ["ModelJob", ["Question", _, _], _, _, _, _]] => {
+            if (saved.contains(first)) {
+              checkedRelease!(facts, store, job, index, [count, old, first], height, journal, *out)
+            } else { out!([]) }
+          }
+          _ => out!([])
+        }
+      }
       "NoReply" => {
         match [index, job] {
           [[count, key, _, budget], ["Reported", input, step, start, _, _, ["NoReply"], _, _]] => {
@@ -11,7 +21,7 @@
                 for (@entry <- current) {
                   match entry {
                     [[old, first], _] =>
-                      checkedRelease!(facts, store, job, index, [count - 1, old, first], height, steps, *out)
+                      checkedRelease!(facts, store, job, index, [count - 1, old, first], height, journal, *out)
                     _ => out!([])
                   }
                 }
@@ -21,17 +31,44 @@
           _ => out!([])
         }
       }
-      _ => checkedRelease!(facts, store, job, index, target, height, steps, *out)
+      _ => checkedRelease!(facts, store, job, index, target, height, journal, *out)
     }
   } |
 
-  // The same pinned reader checks both immutable reports, including
-  // a second peek at the head if the key had to be discovered.
-  contract checkedRelease(@facts, @store, @job, @index, @target, @height, @steps, out) = {
+  // Both selectors and explicit keys use the same joint snapshot.
+  contract checkedRelease(@facts, @store, @job, @index, @target, @height, @journal, out) = {
     new checked in {
-      resolvedNote!(facts, store, job, index, target, height, steps, *checked) |
+      resolvedNote!(facts, store, job, index, target, height, journal.nth(2), *checked) |
       for (@release <- checked) {
         match release {
+          [_, [_, old, _], _, _, [_, ["ModelReport", [_, base, _], _, _], _, _], [_, closed, _], _,
+           ["Ask", step, [priority, through, claim, recipe], _]] => {
+            // releasePhase compared the store, Past and question number.
+            // Check the live GSLT turn and adoption against the frozen base.
+            new resumed in {
+              queryAttempt!(facts, store, job, journal.nth(0), *resumed) |
+              for (@current <- resumed) {
+                match current {
+                  [_, origin, _] => {
+                    if (origin == base and step != old and not ((through - WINDOW) < closed) and
+                        not (height < (through - WINDOW)) and RECIPE_OK) {
+                      match claim {
+                        [] => out!(release)
+                        [client, start, called] => {
+                          if (not (index.nth(2).contains(start)) and not (called < (through - WINDOW)) and
+                              not (height < called) and (client == priority or priority == "Either" or called > through)) {
+                            out!(release)
+                          } else { out!([]) }
+                        }
+                        _ => out!([])
+                      }
+                    } else { out!([]) }
+                  }
+                  _ => out!([])
+                }
+              }
+            }
+          }
           [_, _, _, _, _, [_, closed, _], _,
            ["Reported", _, [_, through, [_, start, called], _], _, _, lost, _]] => {
             match facts {

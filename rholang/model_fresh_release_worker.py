@@ -10,6 +10,18 @@ from .probe import require
 from .protocol import check_receipt
 
 
+def live_phase(target):
+    """Each selector requires a specific observation. None can propose a wake."""
+    match target:
+        case []:
+            return "Refused"
+        case "NoReply":
+            return "Reported"
+        case "Ask":
+            return "Ask"
+    return None
+
+
 def late_copy(late, start, lost, height):
     match late:
         case []:
@@ -30,12 +42,10 @@ def released(receipt, run, read, target, *, paired=None):
         case _:
             raise ValueError("missing resolution")
     history = dict(receipt, kind="ModelHistory", details=[ref, [height, query, count, previous, entry]])
-    # Each live selector requires its own second report. Neither can
-    # supply a Released phase or propose a wake.
-    if target in ([], "NoReply"):
-        expected_phase = "Reported" if target == "NoReply" else "Refused"
+    expected_phase = live_phase(target)
+    if expected_phase:
         require(paired is None and isinstance(phase, list) and phase[:1] == [expected_phase],
-                "wrong live report after release")
+                "wrong live phase after release")
         target = query
     else:
         require(isinstance(phase, list) and phase[:1] != ["Refused"], "expected a pinned release")
@@ -420,7 +430,7 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
     else:
         target, paired = latest.get("target"), latest.get("paired")
         require((isinstance(target, list) and len(target) == 3)
-                or (target in ([], "NoReply") and paired is None and delivery is None),
+                or (live_phase(target) and paired is None and delivery is None),
                 "missing release target")
         args = [] if paired is None else [paired]
         receipt = model_delivery_status.observation(result, run, uri, read, target, "ReleaseHistory", *args)

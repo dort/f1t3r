@@ -163,3 +163,23 @@
             (SavedAt $v $old $start $client $firstWriter)
             (SavedAt $v $next $grant $holder $secondWriter))
          (, (Action $v BothLate $decision $report $firstWriter $last $secondWriter)))
+; Before the second outcome, position 4 still holds the first report.
+; Check the repair and the live question against that frozen context.
+; Free is explicit in both reads. A missing claim fact cannot imply it.
+(exec 38 (, (Report $v $client $event $old $start $repair 12 $report NoReply)
+            (FirstDebit $v $event 1 2 $old $start)
+            (Owner $v $decision owner 12 $event $old $repair $start $report)
+            (Resume $v $event $old $start $report $decision $next)
+            (FirstGap $v 4 $event $old $start $client 12 $repair $context $report NoReply)
+            (Manifest $v $ticket $check $repair $mode)
+            (Adoption $v Decide $ticket $check $mode $repair Adopted $base $repair)
+            (LiveAsk $v NoTurn 14 Model 13 $context ModelJob $event $next $fields $holder $grant)
+            (AtHead $v 4 $old $start 4 Ask $next $base $fields $holder $grant))
+         (, (SecondAsk $v $decision $event $old $start $next $holder $grant)))
+(exec 39 (, (SecondAsk $v $decision $event $old $start $next Free Free)
+            (LastDebit $v $event 1 2 $old $start))
+         (, (Action $v OpenAfterRelease $decision $next)))
+(exec 40 (, (SecondAsk $v $decision $event $old $start $next $holder $grant)
+            (LastDebit $v $event 2 2 $next $grant)
+            (StartSubmission $v $holder $next $grant))
+         (, (Action $v ClaimedAfterRelease $decision $next $holder $grant)))
