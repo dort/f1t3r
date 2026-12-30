@@ -22,7 +22,7 @@ from .test_query_start import fresh
 RETURN = "fresh-note"
 
 
-class RelayTests(FreshScenario, unittest.TestCase):
+class RelayScenario(FreshScenario):
     controller = claim.FreshClaim(A, 2000)
 
     def stop(self, config=(A, A, False), compact=False):
@@ -63,6 +63,8 @@ class RelayTests(FreshScenario, unittest.TestCase):
         self.assertEqual(item["term"], model_counted.command_term(run, URI, cmd))
         return item["signer"], cmd, item["deploy"]
 
+
+class RelayTests(RelayScenario, unittest.TestCase):
     def test_only_the_original_ready_copy_and_exact_exchange_qualify(self):
         for compact in (False, True):
             _, _, _, data = self.stop(compact=compact)

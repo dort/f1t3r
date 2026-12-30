@@ -1,0 +1,19 @@
+; One verified read per view. Compare exact request and response byte labels
+; with the independent handler row and the preserved submission. Neither
+; observation gives a replacement permission to call the model or send.
+(exec 11 (, (Continued $v $buffer $old $prior $pause)
+            (Following $v $buffer $pause $event $step)
+            (Link $v $old $prior $step $start)
+            (Spend $v $event $step $start 1 2)
+            (Assigned $v $client $event $step $start $repair $recipe $n $request)
+            (Logged $v $step $start $client $request 200 $body)
+            (Copy $v $client $event $step $start $repair $recipe $n $writer $body))
+         (, (Matched $v $client $event $step $start $repair $n $writer $body)))
+(exec 12 (, (Matched $v $client $event $step $start $repair $n $writer $body)
+            (Note $v $step $start $client $writer $body)
+            (Offered $v $event $step $n $repair $writer A C))
+         (, (Action $v Answered $writer)))
+(exec 13 (, (Matched $v $client $event $step $start $repair $n $writer $body)
+            (Report $v $client $event $step $start $repair $n $report NoReply)
+            (Held $v $step $start $report $writer $body))
+         (, (Action $v NoReply $report $writer)))

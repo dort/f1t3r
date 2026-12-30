@@ -16,7 +16,7 @@ from .test_model_routes import A, B
 from .test_query_start import fresh
 
 
-class ClaimTests(FreshScenario, unittest.TestCase):
+class InterruptedClaim(FreshScenario):
     controller = reader.FreshClaim(A, 2000)
     query = ["ModelClaim", "question", "claim", "buffer", "rest"]
 
@@ -73,6 +73,8 @@ class ClaimTests(FreshScenario, unittest.TestCase):
         data["provider"] = [[at, row] for at, row in zip((88, 178), records[2:])]
         return data, claimed
 
+
+class ClaimTests(InterruptedClaim, unittest.TestCase):
     def test_same_claim_after_lost_verdict_or_lost_reply(self):
         for config in claim_orders():
             with self.subTest(config=config):

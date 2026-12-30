@@ -15,6 +15,16 @@ def recipe_guard():
                  (recipe == "Compact1" and not (through < {boundary})))'''
 
 
+def answer_guard(source):
+    """Reuse the installed predicate for evidence that must never run the tool."""
+    guard = "actor == client and " + recipe_guard() + ' and (signal == ["AnswerModel",'
+    require(source.count(guard) == 1, "missing versioned answer guard")
+    start = source.index(guard)
+    valid = source[start:source.index(") {", start)]
+    require(valid.count('signal == ["AnswerModel",') == 2, "expected both response spellings")
+    return valid
+
+
 def install(run, keys, *, preferred):
     source = model_index.install(run, keys, preferred=preferred)
     layer = Path(__file__).with_suffix(".rho").read_text()

@@ -95,6 +95,16 @@ def check_live(run, uri, buffer, original, reply, latest, provider, destination,
             raise ValueError("missing live claim")
     commands, refs = fresh.check_question(prior, earlier, pause, accepted, current, step, fields, origin, context)
     writers, timing = fresh.check_writers(run, uri, original, reply, prior, later, commands, outage)
+    observed, reports = check_exchange(run, current, extra, taken, seen, stop, back)
+    proof = dict(prior=prior, pause=pause, event=current["event"], key=key, writers=writers,
+                 client=current["client"], timing=timing, status=current["status"], spent=current["spent"],
+                 provider=observed)
+    return proof, refs, reports
+
+
+def check_exchange(run, current, extra, taken, seen, stop, back, *, answer=None):
+    """Corroborate the original bytes independently of the client's report."""
+    step, start = current["key"]
     reports = model_body.reports(start)
     observed = "Unknown"
     if extra:
@@ -104,14 +114,12 @@ def check_live(run, uri, buffer, original, reply, latest, provider, destination,
                                 payload=bytes.fromhex(current["request_body"]))
                 reports = [report for report in reports if query_start_worker.matches_bytes(
                     [row], expected, model_body.response_bytes(report), status=200)]
-                require(len(reports) == 1, "unrelated fresh exchange")
+                require(len(reports) == 1 and (answer is None or at <= seen[answer][1]),
+                        "unrelated fresh exchange")
                 observed = buffered.window(at, stop, back)
             case _:
                 raise ValueError("need at most one fresh exchange after Start")
-    proof = dict(prior=prior, pause=pause, event=current["event"], key=key, writers=writers,
-                 client=current["client"], timing=timing, status=current["status"], spent=current["spent"],
-                 provider=observed)
-    return proof, refs, reports
+    return observed, reports
 
 
 if __name__ == "__main__":

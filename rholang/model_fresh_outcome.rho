@@ -1,0 +1,54 @@
+  // The winning NoReply kept the model assignment on the held job.
+  // Entry owns cell. No private lookup or tool call on this path.
+  contract resolveStep(@actor, @signal, @identity, @facts, @store, @job, @height, out) = {
+    match [job, facts.nth(4)] {
+      [["Reported", input, ask, winner, report, lost, ["NoReply"],
+        [client, through, recipe], []], ["Model", n]] => {
+        if (not (height < lost) and (VALID_ANSWER)) {
+          new saved in {
+            saved!([identity, height, signal.nth(7)]) |
+            for (@late <- saved) {
+              out!("LateAnswer", facts, store,
+                   ["Reported", input, ask, winner, report, lost, ["NoReply"],
+                    [client, through, recipe], late], ["Quiet"], late)
+            }
+          }
+        } else { decline!(facts, store, job, *out) }
+      }
+      _ => decline!(facts, store, job, *out)
+    }
+  } |
+
+  // Both arguments came from the same peek. Never attach the late
+  // bytes to an empty lookup, a different Step or a different report.
+  contract readOutcome(@facts, @store, @job, @decisions, @index, @target, @height, out) = {
+    new found in {
+      readClaim!(facts, store, job, decisions, index, target, height, *found) |
+      for (@view <- found) {
+        match job {
+          ["Reported", input, ask, start, report, lost, ["NoReply"], assignment, late] => {
+            new current in {
+              match view {
+                ["Linked", head, _] => current!(head)
+                _ => current!(view)
+              } |
+              for (@head <- current) {
+                match head {
+                  ["Recorded", _, _, _, [step, ["ModelReport", [[_, through, [client, winner, _], recipe],
+                    _, ["AwaitAnswer", _, ["Context", _, question, _]]], writer, at], [], [["NoReply"], debit]]] => {
+                    if (target == ask and step == ask and winner == start and
+                        question == ["Question", input, ask] and assignment == [client, through, recipe] and
+                        writer == report and at == lost and index.nth(1) == [ask, start] and debit == index.nth(3)) {
+                      out!(["Held", report, lost, view, late])
+                    } else { out!([]) }
+                  }
+                  _ => out!([])
+                }
+              }
+            }
+          }
+          _ => out!(view)
+        }
+      }
+    }
+  } |

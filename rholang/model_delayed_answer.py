@@ -9,13 +9,7 @@ from .probe import require
 class DelayedAnswer(model_saved_answer.SavedAnswer):
     def install(self, run, keys, *, preferred):
         source = super().install(run, keys, preferred=preferred)
-        # The closed branch must validate the identical bytes without
-        # evaluating the tool. Share the complete installed predicate.
-        guard = "actor == client and " + model_encoding.recipe_guard() + ' and (signal == ["AnswerModel",'
-        require(source.count(guard) == 1, "missing versioned answer guard")
-        start = source.index(guard)
-        valid = source[start:source.index(") {", start)]
-        require(valid.count('signal == ["AnswerModel",') == 2, "expected both response spellings")
+        valid = model_encoding.answer_guard(source)
         layer = Path(__file__).with_suffix(".rho").read_text()
         source, layer, closed = self.disposition(source, layer, valid)
         held = '      ["Reported", input, ask, start, _, _, _] => {'
