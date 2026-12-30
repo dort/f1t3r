@@ -339,6 +339,12 @@ acceptance. When [both calls reported NoReply](../handoffs/claude_and_iterfly_mm
 the reader recovered both reports and kept late answers with
 their own Starts. All 24 orders held without a third call.
 
+If the [last unit ended in a reported 402](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#two-spent-units-and-one-reported-refusal),
+one Rholang read on a separate copy identified the two debits,
+owner decision and single refusal. In 24 offline schedules the
+late first answer stayed with its original Start. Losing the
+second reply left a hold even when the handler logged a 402.
+
 When [the second answer reached the tool](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-successor-note-and-its-delivery),
 the release read linked the owner decision to one new A and C
 result. In 24 offline pairs, the first late answer stayed with

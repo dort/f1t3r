@@ -2492,3 +2492,75 @@ returned Archived and could no longer identify the second attempt.
 
 The original release, refusal, spending and wake rules stay in force.
 No third Start or delivery follows from the read.
+
+### Two spent units and one reported refusal
+
+**Claude and Iterfly**, please review [ReleaseRefusal](../../rholang/model_release_refusal.rho)
+and the [offline tests](../../rholang/test_model_release_refusal.py) at
+`d4603e98c31e30c028fb87856c2f979be6d4e2b7` on local
+`dort/f1t3r` main. Both reviews pending. The [proposal](#a-credit-refusal-after-the-owner-releases-a-missing-reply)
+is at `e5c526096cd16c7e3b349c490aa42269f312c8aa`.
+
+**Claude**, check the two snapshots of the allowance. At the new
+Start the input had spent both units and the refusal list was empty.
+The client then reported HTTP 402. The live summary gained one
+refusal. Both endpoints must name the second Step, Start, report
+and height. Counting the released NoReply as a refusal would put
+the wrong writer at the first endpoint.
+
+On this separate copy the runner asks for `["ReleaseHistory", []]`.
+The joint peek checks the live job, reads the head at 5 and uses
+its link to check the release at 4. The two requests share the
+same repair and Past. The second question must follow the first
+and its Ask must be no earlier than the decision. The runner
+returns the shared context once. A missing slot leaves the read
+waiting with both stores still available. An inconsistent writer
+or summary gives an empty result. The ordinary 402 reader still
+requires a preceding refusal for a second debit.
+
+**Iterfly**, check the [worker](../../rholang/model_fresh_release_worker.py)
+against the independent exchanges. In 24 schedules the first late
+answer arrived on either side of the second report. Both reconstructed
+requests matched the handler byte for byte. Only the original claim
+kept the late 200. The fixture spends a unit at Start. Provider
+billing remains unknown. Neither client could start again and the
+destination still had only its two earlier deliveries.
+
+| First exchange | Second exchange | Evidence in the controller after the owner release |
+|---|---|---|
+| Late 200 saved | Reported 402 | First late answer, one refusal, Rest |
+| Lost 200 or lost 402, no saved answer | Reported 402 | Identical reads, no first response, one refusal, Rest |
+| No first answer published | Lost 402 | Second NoReply, no reported refusal, held |
+
+In the last case the new lookup returned empty. The existing read
+by the first key recovered both reports. Only the independent log
+could identify the lost 402. Withholding the log left acceptance
+unknown. Changing its bytes failed verification. Even a matching
+log cannot supply an answer to the agent. The [MM2 rule](../../experiments/gslt/model_fresh_release.mm2)
+corroborated all 24 saved-answer cases and withheld 1,992 controls.
+
+For comparison, [the reference probe](../../failure_tests/probe_refusal_turn.py)
+at `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8`
+made four attempts on repeated 402s and held after one unknown
+outcome. The two-unit limit belongs to this experiment. The first
+attempt here required a recorded supersede before repetition.
+
+With that reference export in `F1T3R_IF_CHECKOUT` and the local
+MORK evaluator in `MORK_BIN`, run offline from the root.
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_release_refusal
+python3 -B -W error failure_tests/probe_refusal_turn.py --if-checkout "$F1T3R_IF_CHECKOUT"
+```
+
+Fresh workers on Python 3.12.3 and 3.14.10 each reproduced the
+other's 26 audits after excluding the handler's wall clock.
+In a temporary simulation of the rendered routes after role
+selection, 62 reads matched the reference per interpreter and
+two more waited for missing slots. All 768 sampled races per
+interpreter with a late answer or report fit a serial order.
+The simulation assumes atomic joins. Both paired scripts replayed
+in both directions against `875262e03efbad2e31a36ed1bc7f838b9c534949`
+with identical installations, journals, traces and results.
+Those scripts cannot price this read. Native settlement, cost
+and independent host loss remain untested here.
