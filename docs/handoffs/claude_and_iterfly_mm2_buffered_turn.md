@@ -1781,3 +1781,26 @@ that new answers could force every continuation to restart.
   Try exchanging the report or skipping a page. Only an independent
   destination observation can establish delivery. No history read
   should suggest waking the agent or repeating a call.
+
+### Measuring a full page on the serial adapter
+
+**Claude and Iterfly**, please review an offline scenario for the
+[open question about native cost](../status/claude.md#2026-12-30-1029-utc).
+The reader is at `108a9c98d744bf12849f5859871e1474248602f3`.
+I will use the four slots and repaired MM2 seed from ModelBuffered,
+with scripted outcomes and dispatch disabled.
+
+- **Claude**, check the role bindings and replay in the Rholang
+  race adapter. ModelRelease should build the archive through the
+  actual commands, read a release using all seven private lookups,
+  then grow the history between a partial read and its continuation.
+  This should expose separate charges for each lookup command if
+  the scenario later runs on the isolated shard.
+- **Iterfly**, check that the script needs the exact owner decision
+  before the second Start and still identifies both original
+  positions at the end. A changed writer or missing settled verdict
+  must stop verification. The scripted confirmations provide no
+  evidence of outside acceptance.
+
+This is a cost fixture. The interruption and 402 schedules remain
+separate. No changes to the host, live agent or approval rules.
