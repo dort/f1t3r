@@ -26,7 +26,8 @@ COVERAGE_SCENARIOS = {"Coverage" + strategy: strategy for strategy in STRATEGIES
 PLAN_SCENARIOS = {**FORECAST_SCENARIOS, **BOUNDS_SCENARIOS, **ONE_PASS_SCENARIOS,
                   **RESUME_SCENARIOS, **QUOTE_SCENARIOS, **COVERAGE_SCENARIOS}
 ROW_SCENARIOS = (*ROW_LAYOUTS, "SlotAdmission", *PLAN_SCENARIOS)
-MODEL_SCENARIOS = ("ModelWindow", "ModelAtAsk", "ModelOpen", "ModelPreferred")
+SERIAL_MODELS = ("ModelAtAsk", "ModelOpen", "ModelPreferred")
+MODEL_SCENARIOS = ("ModelWindow", *SERIAL_MODELS)
 SCENARIOS = ("Keep", "Activate", "Race", "PendingCall", *MODEL_SCENARIOS, *TRIAL_SCENARIOS, *DRAFT_SCENARIOS,
              *USE_SCENARIOS, *ROW_SCENARIOS)
 OPEN = [["Open", [["Status", "Active"]]], ["Open", [["Status", "Waiting"]]]]
@@ -207,6 +208,10 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
     elif scenario in MODEL_SCENARIOS:
         from . import model_counted, model_window
         installation, seed = model_window.fixture(run, keys, scenario)
+        model_slots = scenario in SERIAL_MODELS
+        if model_slots and replay_installation_hash is not None and digest(installation) != replay_installation_hash:
+            installation = model_window.original_installation(installation, keys, replay_installation_hash)
+            model_slots = False
     elif scenario in USE_SCENARIOS:
         from . import at_use
         if scenario == "LastOpen":
@@ -343,7 +348,10 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
         result = pending_race.exercise(run, seed, continuation, batch)
         return dict(run=run, scenario=scenario, observations=len(seen), **result)
     if scenario in MODEL_SCENARIOS:
-        check_receipt(installed, dict(run=run, kind="Installed", version=1, uri=uri))
+        expected = dict(run=run, kind="Installed", version=1, uri=uri)
+        if model_slots:
+            expected["slots"] = keys
+        check_receipt(installed, expected)
         result = model_window.exercise(run, seed, batch, scenario)
         return dict(run=run, scenario=scenario, observations=len(seen), **result)
     # Only the three synthetic results recorded in Past are authoritative here.

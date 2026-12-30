@@ -26,7 +26,8 @@ class WindowFixture(TrialFixture):
         term = request["term"]
         if self.batch == 1:
             assert term == self.source
-            return dict(run=RUN, kind="Installed", uri=URI, version=1)
+            literal = term.split("installed!(", 1)[1].split(")", 1)[0]
+            return json.loads(literal.replace('"uri": uri', '"uri": "' + URI + '"'))
         (run, signal), _ = json.JSONDecoder().raw_decode(term.split("entry!(", 1)[1])
         assert run == RUN and term == model_counted.command_term(run, URI, signal)
         actor = {"agent": "agent", "runner": "runner", "helper": "clientA", "owner": "clientB"}[request["role"]]

@@ -3,13 +3,15 @@ from copy import deepcopy
 from itertools import product
 import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
 from experiments.gslt.check_row_evidence import compare_actions
-from . import (activation_race, check_replies, evidence, flat_batch, helpers, model_assignment,
+from . import (activation_race, activation_replay, check_replies, evidence, flat_batch, helpers, model_assignment,
                model_claim_worker, model_clients, model_counted, model_encoding_worker,
                model_flat, model_refusal, model_transcript_worker, model_window as window)
+from .deploy import digest
 from .test_activation_race import RUN
 from .test_model_debits import DebitScenario
 from .test_model_refusal import ERROR
@@ -73,19 +75,46 @@ class Assignments(DebitScenario, unittest.TestCase):
                 self.assertEqual(receipt(host.trace, 3)["state"][2][4], [])
         self.assertEqual(self.handler.served, 0)
 
+    def test_stopped_before_the_runner_ever_submitted(self):
+        for mode in SERIAL:
+            for batch in range(2, 7 if mode == DIRECT else 9):
+                stopped = WindowFixture(self.fixtures[mode], scenario=mode)
+
+                def submit(commands):
+                    return stopped.submit(commands, pending_queue=1 if stopped.batch + 1 == batch else None)
+
+                with self.assertRaisesRegex(ValueError, "DEPLOY_STATE_PENDING"):
+                    activation_race.exercise(RUN, evidence.KEYS, mode, submit)
+                self.assertEqual(stopped.batch, batch)
+                with TemporaryDirectory() as tmp:
+                    path = Path(tmp)
+                    stopped.save(path, stopped.trace, scenario=mode, refused="pending")
+                    result = activation_replay.diagnose(path)
+                    self.assertEqual((result["last_complete_batch"], result["status"]), (batch - 1, "incomplete"))
+                    self.assertNotIn("winner", result)
+                    if batch == 3:
+                        for reader in stopped.trace[0]["raw"]["views"].values():
+                            reader["receipts"][0]["slots"]["runner"] = "04" + "9" * 128
+                        stopped.save(path, stopped.trace, scenario=mode, refused="pending")
+                        with self.assertRaisesRegex(ValueError, "signed term"):
+                            activation_replay.diagnose(path)
+
+    def test_the_first_serial_terms_still_replay(self):
+        for mode in SERIAL:
+            source, seed = self.fixtures[mode]
+            original = source.replace(window.slot_field(evidence.KEYS), "")
+            host = WindowFixture((original, seed), scenario=mode)
+            report = activation_race.exercise(RUN, evidence.KEYS, mode, host.submit,
+                                              replay_installation_hash=digest(original))
+            self.assertEqual(host.replay(report, host.trace), report)
+            self.assertNotIn("slots", receipt(host.trace, 1))
+            with self.assertRaisesRegex(ValueError, "signed term"):
+                window.original_installation(source, evidence.KEYS, digest(original + " "))
+
     def test_assigned_receipt_and_confirmation_are_both_required(self):
         fixture = self.fixtures[DIRECT]
         host = WindowFixture(fixture, scenario=DIRECT)
         report = host.run(DIRECT)
-        for batch in (3, 4):
-            stopped = WindowFixture(fixture, scenario=DIRECT)
-
-            def submit(commands):
-                return stopped.submit(commands, pending_queue=1 if stopped.batch + 1 == batch else None)
-
-            with self.assertRaisesRegex(ValueError, "DEPLOY_STATE_PENDING"):
-                activation_race.exercise(RUN, evidence.KEYS, DIRECT, submit)
-            self.assertEqual(stopped.batch, batch)
         for batch, path, value in (
             (3, ("state", 2, 4, 1), report["step"]), (3, ("state", 2, 4, 0), B),
             (4, ("details", 2, 0, 2, 2), 1011), (4, ("details", 2, 0, 3), "Compact1"),

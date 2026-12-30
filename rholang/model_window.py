@@ -46,6 +46,20 @@ def settings(scenario):
     return MODEL, "Either" if scenario == "ModelOpen" else A
 
 
+def slot_field(keys):
+    # Same public identities as the four role arms, in host slot order
+    # independent of the order in which signers first appear in the trace.
+    return ', "slots": ' + json.dumps(keys, sort_keys=True)
+
+
+def original_installation(source, keys, recorded_hash):
+    """Only a matching signed term can select the earlier serial receipt."""
+    field = slot_field(keys)
+    previous = source.replace(field, "")
+    require(source.count(field) == 1 and digest(previous) == recorded_hash, "unknown signed term for model copy")
+    return previous
+
+
 def fixture(run, keys, scenario="ModelWindow"):
     controller, preferred = settings(scenario)
     source = controller.install(run, model_clients.KEYS, preferred=preferred)
@@ -60,6 +74,12 @@ def fixture(run, keys, scenario="ModelWindow"):
     reply = '"kind": kind, "state": [after, chosen, waiting]'
     require(source.count(reply) == 1, "unexpected command reply")
     source = source.replace(reply, '"height": height, ' + reply)
+    if scenario != "ModelWindow":
+        # The runner first submits at the very end. A stopped run still
+        # needs all four public identities to recheck the installation.
+        uri = '"uri": uri'
+        require(source.count(uri) == 1, "unexpected installation receipt")
+        source = source.replace(uri, uri + slot_field(keys))
     check_replies.check(source)
 
     def cell(state):

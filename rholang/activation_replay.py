@@ -204,6 +204,14 @@ def _replay(directory, *, stopped):
 
     first = trace[0]["raw"]["views"]["observer"]
     installation = first["receipts"][0]
+    if stopped and outcome["scenario"] in activation_race.SERIAL_MODELS and "slots" in installation:
+        # The last reader may never have submitted. Recover its public
+        # identity from Installed, then check the complete rendered term
+        # and receipt against all four readers before accepting the prefix.
+        slots = installation["slots"]
+        require(isinstance(slots, dict) and all(isinstance(v, str) for v in slots.values())
+                and all(slots.get(role) == signer for role, signer in keys.items()), "inconsistent model slots")
+        keys = slots
     run = installation["run"] if stopped else outcome["result"]["run"]
     records = iter(trace)
     number = 0
