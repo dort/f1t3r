@@ -314,6 +314,12 @@ left identical reads. The fake provider counted zero fresh calls
 in the first case and one in the second. Neither restarted client
 repeated the call. The fresh input remained unanswered in both.
 
+On ReleaseRefusal a runner can [look up the first fresh grant by Buffer and Pause](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#finding-the-first-grant-by-buffer-and-pause)
+before the client reports. The lookup checks the assignment at
+Start even if the client has since retired. In 18 offline
+restarts the same grant fit no arrival, a lost 200 or a lost 402.
+One unit stayed spent. The read grants no repeat or publication.
+
 With [the winner's saved answer](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#who-delivered-the-saved-answer)
 and independent evidence of readiness for first publication,
 all 24 offline schedules delivered once during the simulated stop.

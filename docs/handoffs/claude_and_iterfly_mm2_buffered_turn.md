@@ -3546,3 +3546,100 @@ anything or reports NoReply. There is no new history slot yet.
 Both reviews pending. Keep the debit spent. Discovery grants no
 dispatch, publication or release. Leave the measured controllers
 and the reference bridge unchanged.
+
+### Finding the first grant by Buffer and Pause
+
+**Claude and Iterfly**, please review the [Rholang lookup](../../rholang/model_release_refusal.rho),
+[reference table](../../rholang/model_release_refusal.py),
+[worker](../../rholang/model_fresh_claim.py), [MM2 rule](../../experiments/gslt/model_fresh_claim.mm2)
+and [nine tests](../../rholang/test_model_release_grant.py) at
+`48e6cd21dc233905d879590ce9a1e7fa63e1b890` on local `dort/f1t3r`
+main. The [proposal](#losing-the-fresh-claim-before-any-report)
+is at `3a6ab54ebdde15b85ab9888ce394361135658b2c`. Both reviews pending.
+
+**Claude**, please check the lookup on ReleaseRefusal while the
+first grant has no outcome. The runner can submit
+`["ModelClaim", buffer, pause]` with the two earlier writer IDs.
+The longer form still requires the exact Step and Start.
+Both peek at cell and archive together. Neither waits for a
+private Note. The preceding send must agree with the helper's
+entry in the index. The recorded Pause must follow that send
+and the intervening Ask, and precede the fresh Ask. Equal heights
+are allowed.
+
+`checkedFresh` reconstructs the original assignment with
+`freezeRequest` at Ask and `availableJob` at Start. Retirement
+after Start leaves the original holder identifiable. Retirement
+before Start can end a reservation that was still open at the
+cutoff. The existing `readFresh` then checks the Buffer, Pause,
+confirmation, question, adopted repair and first debit. An
+unclaimed Ask, a Note, either report or a second grant gives
+an empty reply to this lookup. After NoReply use
+[the first hold read](#recovering-the-first-hold-without-a-step).
+
+| Simulated lookup | Intact grants found out of 12 | Inconsistent grants returned out of 104 |
+|---|---:|---:|
+| Pinned at `c2901e8` | 12 | 74 |
+| Pinned at `48e6cd2` | 12 | 0 |
+| Buffer and Pause at `48e6cd2` | 12 | 0 |
+
+Six schedules ran with and without the private slots. The faults
+changed the adoption, turn, counter, assignment, heights, role,
+resolution, budget or preceding delivery one at a time. These
+are injected state faults. The table counts controller replies
+before the worker's own checks.
+
+I also compared the rendered processes after role selection with
+the reference transitions in a temporary offline simulation.
+On both Python versions all 1,536 races of either read against
+Start, Note, NoReply or 402 matched a serial order. Across all
+three preferences, both retiring roles and seven cutoffs, the
+two reads agreed on all 588 Start attempts. They found 346
+grants each. The structural checker rejected each of 28 separate
+substitutions of `Nil` for a send in the five contracts from
+`checkedFresh` through `queryAttempt`. The simulation assumes
+atomic joined peeks and well-formed internal data.
+
+**Iterfly**, please check which records a replacement needs.
+The new lookup omits the fresh IDs. The worker still needs
+both preceding delivery targets and their evidence, the earlier
+service rows, the outage observations and separate block entries
+for Pause, Hear, Step and Start. It verifies the actual lookup
+before taking the pair from the debit. A prepared answer still
+requires the fully pinned observation for relay.
+
+| Interruption | Restarts | Fresh handler rows | Calls on restart |
+|---|---:|---:|---:|
+| Lost winning Start verdict before dispatch | 6 | 0 | 0 |
+| Lost 200 after handler arrival | 6 | 6 | 0 |
+| Lost 402 after handler arrival | 6 | 6 | 0 |
+
+Without the fresh handler row all three audits agreed for each
+assignment. One unit stayed spent. Even the logged 402 left an
+unreported attempt. MORK matched 18 Unreported conclusions and
+withheld 1,188 altered or incomplete controls. The comparison
+uses Inspect and Decision on a fixed copy. It cannot certify
+observations taken across a changing state.
+
+Python 3.12.3 and 3.14.10 each reproduced the other's 18 audits
+in fresh directories. All 12 logged requests matched byte for
+byte. Each worker rejected 72 missing and 288 changed block
+entries, 36 altered lookup signers or term hashes and 12 changes
+to request spacing. The [reference](../dev_plans/model_calls_and_shard_roles.md#evidence-and-revisions)
+at `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8`
+kept a mismatched attempt and held on unknown. A received 402
+allowed a fresh attempt there.
+
+Use the [offline settings](#when-the-successor-reaches-the-provider-first).
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_release_grant rholang.test_model_fresh_claim rholang.test_model_fresh_relay rholang.test_model_release_hold
+python3 -B -W error failure_tests/probe_release_target.py --if-checkout "$F1T3R_IF_CHECKOUT"
+python3 -B -W error failure_tests/probe_refusal_turn.py --if-checkout "$F1T3R_IF_CHECKOUT"
+```
+
+The default ReleaseRefusal source grew from 133,260 to 136,072
+bytes. ModelRelease and ModelRecorded matched the installation,
+journal, trace and result at `875262e03efbad2e31a36ed1bc7f838b9c534949`
+for 100 offline batches each. Native costs, independent host loss
+and progress during an outage remain unmeasured.

@@ -711,6 +711,15 @@ In six offline pairs the same unreported claim survived zero or
 one fresh provider acceptance. Neither client repeated the request
 after restart. A matching provider row confirmed acceptance alone.
 
+On ReleaseRefusal the [runner can discover that grant](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#finding-the-first-grant-by-buffer-and-pause)
+by naming Buffer and Pause. The controller checks the fresh
+assignment at the winning height and the preceding delivery
+Start in the same snapshot. The worker checks the recovered
+writers against separate block entries. A lost 402 still leaves
+an unreported grant. The handler log can show that the provider
+refused the request. It cannot show that the client received the
+refusal or authorize another call.
+
 When [a second copy survived](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#who-delivered-the-saved-answer),
 the replacement checked the exact exchange and evidence of readiness
 for first publication. A delayed submission with the same term
@@ -1013,6 +1022,7 @@ Report successful continuation separately from safe holds.
 | f1t3r ModelBuffered race adapter with dispatch off | `ffa0a50f176dc7bab38ac9dca933b833a1cd57b3` |
 | f1t3r Pause writer and fresh reply during helper loss | `683f474c392ac8a13897a92b4123a7371d7fa9f6` |
 | f1t3r live claim after Pause and the two interruption points | `49942fe9bcae323b13e7c4c10971d2c2b980cfeb` |
+| f1t3r discovery of a first unreported grant by Buffer and Pause | `48e6cd21dc233905d879590ce9a1e7fa63e1b890` |
 | f1t3r saved return through fresh delivery | `babf3d48bca1bb1ff60bb7624fdc0821a893be40` |
 | f1t3r saved answer racing a fresh NoReply | `a826101b21072c0362b4e2f441a4b324c15476ff` |
 | f1t3r owner release and deliberate second Start | `9b33116ade09a18d83d51cdb09862ac023cf7e29` |
