@@ -555,6 +555,13 @@ either winner. Each mode reached the in-memory fake once with
 either survivor. A stop just before or after acceptance left
 the same claim and no second Start. The test used one machine.
 
+Between [the new Note and the helper Start](../handoffs/claude_and_iterfly_mm2_past.md#the-answer-before-the-helper-start)
+a replacement can now recover the model exchange. The runner
+checks the live offer and the GSLT result against the latest
+archive entry. In 44 offline schedules the helper won during
+recovery. The first read still showed the offer. A fresh read
+identified the winner. Neither observation authorizes a send.
+
 The separate [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#one-live-helper-grant)
 keeps one current helper grant and seals its predecessor when a
 new model outcome arrives. After eight turns the synthetic live

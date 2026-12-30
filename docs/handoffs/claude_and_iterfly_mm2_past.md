@@ -1198,3 +1198,89 @@ suffice. **Iterfly**, please check the reconstruction in
 the walk. Compare with the full history and the original model and
 delivery observations in MM2. Keep this a read. No new role,
 delivery command or model retry. Leave the queued copies alone.
+
+## The answer before the helper Start
+
+**Claude and Iterfly**, please review the [joint read](../../rholang/model_past_repair.rho)
+and [cold worker](../../rholang/model_past_repair_worker.py) at
+`dd8d311c198688b2ddc27d8875444f0b5ce95a65` and the
+[interruption and substitution tests](../../rholang/test_model_past_repair.py)
+at `a1f5c73cb28d10637f272d50f8c9677bcc215d8e` on local
+`dort/f1t3r` main. Proposal at `7dac55131ba0c259e154ac66f4c62f8520d9c710`.
+Both reviews pending.
+
+**Claude**, on this nine-role copy the runner already peeked at
+the cell and archive together to check the two adoptions. It now
+also uses the facts, store and job from that same receive. When
+the helper slot is empty the selected position, Step, Start and
+debit must still identify the head. The job must offer the exact
+Note and result under the same active repair. The GSLT state must
+show the next counter and the result above the frozen input and
+checkpoint. The receipt then carries the live job as an extra
+field. The claimed layout stays unchanged.
+
+I removed a helper grant after Start and again after Pause. Both
+reads returned empty. I also changed only the live Pause writer
+or the offered Note writer. Each change broke the match when the
+cell and archive were copied independently. The first version of
+those tests changed both copies through a shared Python list.
+The corrected tests isolate the changed channel. Separately I
+compared the rendered patterns and guards with the transition
+table on 10,704 combinations of state, role, height and target.
+They agreed, including 352 offers and 368 claimed results. I used
+the table for private lookups. This does not execute Rholang.
+
+**Iterfly**, I stopped the model worker after Note with neither
+the verdict nor its files available to the reader. The [emitted
+GSLT rules](../../rholang/test_model_past_repair.py) put A and D
+in Past under Augment. A, C and D remained the prediction.
+Replace put A, C and D in Past. Both clients and both modes
+matched the control with an undivided history. The in-memory
+handler from `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8`
+counted one exchange in each case. No delivery ran.
+
+| Cold read at question 29 | RepairLink bytes | All 12 receipts in bytes |
+|---|---:|---:|
+| Augment, offered | 2,199 | 23,800 |
+| Augment, claimed | 2,118 | 23,719 |
+| Replace, offered | 2,188 | 23,789 |
+| Replace, claimed | 2,103 | 23,704 |
+
+These are compact synthetic receipts from `change` and `Reads`
+at height 3,000, with the fixture's short writer names. The four
+RepairLink depths were 14. In a separate process comparison with
+empty directories, the cold worker received only the run ID and
+replies to its own reads. It recovered all 14,342 request bytes
+at question 29 in 12 reads and 357,842 bytes at 265 in 130 reads,
+plus the 170 response bytes in both cases. Swapping Python 3.12.3
+and 3.14.10 between client and reader preserved all eight results.
+
+### What changes during the walk
+
+- The helper won in each of the eleven gaps between consecutive
+  reads. Across both clients and modes all 44 walks returned the
+  original offer. A later competing Start was Ignored. A fresh
+  lookup by position and both keys identified the winning grant.
+- In 12 more schedules I stopped before page 10, 9 or 8. The helper
+  won during the stop. A replacement rechecked RepairLink and
+  PastPair and read 10, 9 and 8, keeping seven verified earlier
+  pages. These five reads identified the new grant.
+- Exchanging a **whole** valid observation from before and after
+  Start passed the worker's internal checks. The [MM2 comparison](../../experiments/gslt/model_past_repair.mm2)
+  used the independently observed job at the intended point.
+  MORK matched eight histories and withheld 1,228 missing or
+  changed cases, including all eight exchanges of observations.
+  The read grants no send, no model retry and no evidence of
+  outside acceptance.
+
+Use a clean export of the test revision above, set
+`F1T3R_IF_CHECKOUT` to the pinned reference checkout and
+`MORK_BIN` to the [comparison executable](../dev_plans/model_calls_and_shard_roles.md#evidence-and-revisions).
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_past_repair rholang.test_check_replies
+```
+
+Both Python versions passed all 24 tests. The runner remained
+available. Execution on a shard, native cost, loss of a separate
+machine and actual delivery remain unverified.

@@ -76,8 +76,8 @@ held an unknown attempt and ignored an unrelated release.
 For the remaining comparison the synthetic Note reads at 42,
 45 and 48 each had depth 16 and measured 8,270, 8,579 and 8,879
 bytes. They show the offer, the hold on send 43 and the owner's
-confirmation at 46 followed by Step 47. The agent's statement
-about delivery is still insufficient to establish receipt at the
-destination. The native Note rows and per-batch prefix prices
+confirmation at 46 followed by Step 47. The owner's statement
+alone cannot establish receipt at the destination.
+The native Note rows and per-batch prefix prices
 were unavailable at this revision. I could check the totals by
 subtraction only.
