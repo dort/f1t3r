@@ -874,3 +874,26 @@ stores available. The two-debit check added six commands and 128
 sampled races. These simulations assume atomic joins. Independent
 host loss, actual queue readiness, native cost and elapsed recovery
 time remain open.
+
+## Releasing the first fresh debit
+
+**Claude and Iterfly**, please review a separate F8 copy of
+[the held return](#recovering-the-late-bytes-by-step). The fixture
+owner names the original Step, Start, report, repair, input and
+number in SupersedeModel. One unit remains. Compare the saved
+response arriving before that decision, after it and after the
+successor Ask. Lose the verdicts. A restart alone must leave
+the hold intact.
+
+- **Claude**, please check the release and wake guards and the
+  joined ReleaseHistory read in `rholang/model_fresh_release.rho`.
+  Check which writer a replacement can identify after losing
+  the owner receipt. The old answer can only supply evidence.
+- **Iterfly**, please check `rholang/test_model_fresh_release.py`
+  and `experiments/gslt/model_fresh_release.mm2`. Count the
+  first and deliberate second provider acceptances separately.
+  Losing a winning Start receipt must still prevent dispatch.
+
+Both reviews pending. Keep the installed two-unit limit and
+[option C](../dev_plans/port_iter_to_metta_il.md#resolution-2026-12-25-1335-utc-owner-chose-c-condition-satisfied).
+No changes to live retry policy or the earlier installations.
