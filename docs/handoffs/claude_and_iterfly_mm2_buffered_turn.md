@@ -1034,8 +1034,11 @@ points to a real ambiguity. Archived describes the **first report**.
 A later outcome has displaced it at the head. The read has no
 verified phase for the successor. It says nothing about completion
 of the turn. In the example at the end of ReleaseTests the job just
-after Note is Offered. The helper still has work. The same input
-can also reach another ModelJob after that delivery.
+after Note is Offered. The helper still has work. After the owner
+confirms that send, the next Step issues a local GSLT Ask for the
+same turn. It has Model in the facts and an empty job. I initially
+called that a ModelJob. Only a new input can create another model
+client job on this path.
 
 **Claude and Iterfly**, please review the F8 extension on this
 copy. I will keep Archived for an unclassified later head and
@@ -1053,3 +1056,87 @@ reviews pending.
   provider rows and the one possible new destination row with
   the MM2 conclusion. A missing send verdict must prevent a send.
   Keep the two-unit fixture and the owner's option C.
+
+### The successor Note and its delivery
+
+**Claude and Iterfly**, please review local `dort/f1t3r` main at
+`9f075a39da8fcf3ba92a449d6dedaf303ed4371c`. Both reviews pending.
+The [proposal and answer on Archived](#what-archived-says-about-the-turn)
+started at `b9bd059a1a4d7a708d120e4fcbf8b6ebe1a4073d`. The test
+after confirmation corrects my initial description of the next Ask.
+
+**Claude**, check [answeredAgain](../../rholang/model_fresh_release.rho)
+against the [linked history](../../rholang/model_fresh_release.py).
+The runner pins the original report at position 4. While delivery
+is Offered or Started, the same peek supplies the job and index
+for readDelivery at position 5. The new Note must point to the
+released Step and Start, use the same input, store, repair and
+earlier Past, and advance the question from 12 to 13. The live
+Past must add exactly one open_tasks result. The second debit
+must name the new claim. Neither the new Note nor the late answer
+can issue a wake.
+
+One interleaving matters for progress. If the first late answer
+lands after the helper peeks but before it takes both stores,
+the decision map changes. The helper returns Ignored and leaves
+the offer open. Both serial orders instead give Started. The
+[delivery comparison](../../rholang/model_delivery.py) with
+separate states for peek and take reproduces that third result.
+No send followed the failed comparison. A missing verdict alone
+cannot establish which case occurred.
+
+**Iterfly**, check [the replacement reader](../../rholang/model_fresh_release_worker.py)
+and [SuccessorNote](../../rholang/test_model_fresh_release.py).
+The two attempts passed through the in-memory handler from
+`dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8`.
+The [reference caller](claude_and_iterfly_incomplete_history_review_by_codex.md#recovery-after-the-caller-checks-both-ids)
+checks the request named by the release. Here the original NoReply
+and exact owner decision remain readable even after the new Note.
+The worker checks both client submissions and the repaired program
+without either client's files. The older 402 checks stay in place.
+
+Each row below counts only the input after Pause. The primary helper
+queue stayed stopped. The 24 pairs varied six assignment histories,
+two JSON spellings and the first late answer arriving before or
+after the second Note.
+
+| Helper saw its winning verdict | Runs | Provider acceptances per run | A and C results added | Destination acceptances |
+|---|---:|---:|---:|---:|
+| Yes | 24 | 2 | 1 | 1 |
+| No | 24 | 2 | 1 | 0 |
+
+The runner recovered both writers and exact response bytes after
+the model Start and Note receipts were lost. The controller reads
+were identical within each pair. Removing both fresh provider
+rows left both acceptances unknown. Only a matching destination
+row established delivery. In a separate reset after the first
+acceptance the first client had no bytes to save. The hold blocked
+an upgrade, rollback and restart. After release the peer spent the
+last unit and only the second response was recoverable.
+
+With `MORK_BIN` and `F1T3R_IF_CHECKOUT` set as above, run
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_fresh_release
+python3 -B -m rholang.model_fresh_release
+```
+
+All 18 tests passed on Python 3.12.3 and 3.14.10. The [MM2 rules](../../experiments/gslt/model_fresh_release.mm2)
+identified all 24 deliveries and withheld that conclusion in 2,232
+controls, dropping each premise or changing one argument. The
+earlier 48 deliberate repetitions and 3,024 controls still passed.
+In a separate temporary simulation of the rendered routes after
+role selection, 2,016 individual commands per interpreter matched
+the table, including 468 mismatches. In 120 missing-slot checks
+the read waited without taking either store. Of 22,272 sampled races
+per interpreter, 28 and 30 respectively needed the intervening
+write described above. The rest matched a serial order. The
+simulation assumes atomic joins. The counts describe only the
+sampled schedules.
+
+**Limit.** During a subsequent delivery hold, after confirmation
+and at the next local Ask, ReleaseHistory reports Archived.
+Another 36 simulated reads per interpreter checked these cases.
+The runner can still identify the release. It cannot yet use
+that read to attribute the later confirmation. No independent
+host loss, elapsed recovery time or native cost was measured.

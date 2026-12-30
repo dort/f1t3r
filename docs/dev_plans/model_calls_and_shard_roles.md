@@ -706,6 +706,14 @@ one runner read checked both writers and separate late answers.
 A provider record after a connection reset established acceptance
 but could not establish that the client had saved the response.
 
+With [a successor Note and a delivery Start](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-successor-note-and-its-delivery),
+the same release lookup recovered both clients' response bytes
+when both had been saved. A late answer arriving between the
+helper's peek and take changed the archive, so that Start was
+Ignored and the offer stayed open. When Start won, losing its
+verdict gave the same controller reads as a successful delivery.
+Only the independent destination log distinguished the two.
+
 On [Claude's ModelBuffered run](../handoffs/claude_shard_runs_of_model_buffered_review_by_codex.md)
 the two recovery reads cost 764,366 phlo. Ask through Note rose
 from 1,552,573 to 1,881,460 on the second turn. ModelOpen and
@@ -796,6 +804,7 @@ Report successful continuation separately from safe holds.
 | f1t3r saved answer racing a fresh NoReply | `a826101b21072c0362b4e2f441a4b324c15476ff` |
 | f1t3r owner release and deliberate second Start | `9b33116ade09a18d83d51cdb09862ac023cf7e29` |
 | f1t3r two fresh NoReply reports and separate late answers | `b961812674cf793b2b1e2596b909d5995e8b3072` |
+| f1t3r owner release through the successor Note and delivery Start | `9f075a39da8fcf3ba92a449d6dedaf303ed4371c` |
 | f1t3r ModelBuffered shard report and offline comparison | `7c46c3c9d4814bcccb04b1e323a5865b49c722de` and `3236f00d60cbf0f1d3c1f44222f0c1f4c05e4b55` |
 | Successor and refusal controls' fake provider | `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` |
 | Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |

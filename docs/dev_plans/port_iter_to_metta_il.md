@@ -339,6 +339,14 @@ acceptance. When [both calls reported NoReply](../handoffs/claude_and_iterfly_mm
 the reader recovered both reports and kept late answers with
 their own Starts. All 24 orders held without a third call.
 
+When [the second answer reached the tool](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-successor-note-and-its-delivery),
+the release read linked the owner decision to one new A and C
+result. In 24 offline pairs, the first late answer stayed with
+the old Start on either side of the second Note. Both copies
+spent two units. Only the helper that received its winning Start
+verdict delivered. A later head can still leave the first report
+marked Archived during an active turn.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
