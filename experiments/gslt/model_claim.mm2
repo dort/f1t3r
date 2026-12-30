@@ -5,3 +5,12 @@
             (Claim $v $client $start $n $input $ask $repair $recipe)
             (Debit $v $input $ask $start))
          (, (Action $v Attributed $ask $client $start)))
+
+; One verified Linked observation. The refusal and its summary must
+; name the same writer. A hold applies even if the same client won twice.
+(exec 12 (, (First $v $event $old $initial $writer $at $repair Refused)
+            (Spend $v $event $old $initial 1 2)
+            (Prior $v $event $ask $start $old $initial $writer $at)
+            (Spend $v $event $ask $start 2 2)
+            (Live $v $event $ask $start $repair Unreported))
+         (, (Action $v Hold $old $ask $start)))

@@ -19,6 +19,13 @@ from .test_model_routes import A, B, Queue
 from .test_query_start import fresh
 
 
+def claim_orders():
+    for first, second in product((A, B), repeat=2):
+        yield first, second, False
+        if first != second:
+            yield first, second, True
+
+
 class Client:
     """A live session with a private journal and one simulated queue."""
 
@@ -197,10 +204,16 @@ class ClaimRace(DebitScenario, unittest.TestCase):
         due = 1018 + model_refusal.DELAY
         wake = ["ResumeModel", "input", STEP, "start", "refusal"]
         second, _ = self.apply(stopped, "agent", wake, "second", due)
+        stale = self.observe(second, due + 1)
+        self.assertEqual(self.observe(second, due + 1, "second")["receipt"]["details"][1], [])
         claimed, _, answer = self.exchange(second, B, "other", due + 6, 200)
         old = fresh(self.observe(claimed, due + 8), model_claim.__name__)
         pending = self.observe(claimed, due + 9, "second")
         new = fresh(pending, model_claim.__name__)
+        self.assertEqual(old.pop("successor"), new)
+        self.assertEqual(fresh(stale, model_claim.__name__), old)
+        self.assertEqual(self.observe(claimed, due + 9)["receipt"]["details"][1], pending["receipt"]["details"][1])
+        self.assertEqual(self.observe(claimed, due + 9, "unknown")["receipt"]["details"][1], [])
         self.assertEqual((old["spent"], old["status"], old["writer"]), (1, "Refused", "refusal"))
         self.assertEqual((new["spent"], new["status"], new["prior"][1][0]), (2, "Unreported", old["key"]))
         final = self.lose_receipt(claimed, B, answer, NOTE, due + 10)
@@ -217,12 +230,89 @@ class ClaimRace(DebitScenario, unittest.TestCase):
                 writers.append(saved["note"])
             for writer in writers:
                 changed = deepcopy(payload)
-                record = changed["receipt"]["details"][1][4]
+                record = changed["receipt"]["details"][1][1][4]
                 debit = record if payload is pending else record[3][1]
                 for endpoint in debit[4][1:]:
                     endpoint[1] = writer
                 with self.assertRaisesRegex(ValueError, "reused debit writer"):
                     model_claim.recover(**changed)
+            changed = deepcopy(payload)
+            _, observation, _ = changed["receipt"]["details"][1]
+            debit = observation[4] if payload is pending else observation[4][3][1]
+            for endpoint in debit[4][1:]:
+                endpoint[1] = "unseen"
+            with self.assertRaisesRegex(ValueError, "inconsistent first refusal"):
+                model_claim.recover(**changed)
+            changed["receipt"]["details"][1] = observation
+            with self.assertRaisesRegex(ValueError, "missing first refusal"):
+                model_claim.recover(**changed)
+
+    def resume(self, first, *, retire=False):
+        self.provider()
+        self.controller = model_claim.Claims(first, 1019 if retire else 2000)
+        claimed, _, report = self.exchange(self.question(1010), first, "start", 1016, 402)
+        stopped = self.lose_receipt(claimed, first, report, "refusal", 1018)
+        wake = ["ResumeModel", "input", STEP, "start", "refusal"]
+        asked, _ = self.apply(stopped, "agent", wake, "second", 1018 + model_refusal.DELAY)
+        return asked
+
+    def test_both_steps_identify_one_unreported_grant_even_if_the_holder_changes(self):
+        for first, second, retire in claim_orders():
+            observations = []
+            for code, lost, outcome in ((None, True, "NoReply"), (200, True, "NoReply"),
+                                         (402, False, "Refused"), (200, False, "Answered")):
+                asked = self.resume(first, retire=retire)
+                live, start, cmd = self.exchange(asked, second, "other", 1032, code, lost)
+                payload = self.observe(live, 1034)
+                observations.append(payload)
+                previous = fresh(payload, model_claim.__name__)
+                current = previous["successor"]
+                self.assertEqual((previous["status"], previous["spent"], previous["client"], previous["recipe"]),
+                                 ("Refused", 1, first, "Spaced1"))
+                self.assertEqual((current["status"], current["spent"], current["client"], current["recipe"]),
+                                 ("Unreported", 2, second, "Compact1"))
+                self.assertEqual(current, model_claim.recover(**self.observe(live, 1034, "second")))
+                self.assertEqual(current["key"], ["second", "other"])
+                self.assertEqual(current["prior"][1], [previous["key"], "refusal", 1018])
+                self.assertIsNone(current["provider"])
+                self.assertFalse({"command", "offer", "relay"} & (previous.keys() | current.keys()))
+                rows = helpers.read(self.log)
+                self.assertEqual(len(rows), 1 + int(code is not None))
+                for row, proof in zip(rows, (previous, current)[:len(rows)], strict=True):
+                    self.assertEqual(base64.b64decode(row["body"]).hex(), proof["request_body"])
+                for role in (A, B):
+                    self.refused(live, role, start, 1035)
+                recorded = self.lose_receipt(live, second, cmd, NOTE, 1036)
+                self.assertEqual(self.observe(recorded, 1037)["receipt"]["details"][1], [])
+                saved = self.observe(recorded, 1037, "second")
+                proof = model_claim.recover(**saved)
+                self.assertEqual((proof["status"], proof["spent"], proof["request_body"]),
+                                 (outcome, 2, current["request_body"]))
+                with self.assertRaisesRegex(ValueError, "wrong Step"):
+                    model_claim.recover(**dict(saved, step=STEP))
+            self.assertEqual(observations, observations[:1] * 4)
+
+    def test_refusal_evidence_cannot_be_taken_from_another_question(self):
+        session, _, live, _ = self.start(self.resume(A), B, "other", 1032)
+        session.close()
+        for path, value in (
+            ((2, 1, 1), "other-base"), ((2, 1, 2, 1), ["Zero"]),
+            ((2, 1, 2, 2, 1, 1), "other-repair"), ((2, 1, 2, 2, 2, 1), "other-input"),
+            ((2, 1, 2, 2, 3), ["Nil"]), ((2, 2), "unseen"), ((3, 0), ["NoReply"]),
+        ):
+            altered = deepcopy(live)
+            item = altered[5][1]
+            for index in path[:-1]:
+                item = item[index]
+            item[path[-1]] = value
+            for target in (STEP, "second"):
+                self.assertEqual(self.observe(altered, 1034, target)["receipt"]["details"][1], [])
+        for index, wrong in enumerate((["old", "older"], "other-step", [], ["Number", 0],
+                                       "unseen", 1017, ["NoReply"], [])):
+            altered = self.observe(live, 1034)
+            altered["receipt"]["details"][1][2][index] = wrong
+            with self.subTest(index=index), self.assertRaises(ValueError):
+                model_claim.recover(**altered)
 
     def test_no_reply_is_a_recorded_hold_even_after_the_restart(self):
         reports = []
@@ -287,10 +377,35 @@ class ClaimRace(DebitScenario, unittest.TestCase):
         self.assertNotIn("archive!", body)
         self.assertNotIn("cell!", body)
         self.assertEqual(body.count("lookupNote!(index, [], *found)"), 1)
-        for old, new in (("archived!(false)", "Nil"), ("queryAttempt!(facts, store, job, decisions, *live)", "Nil"),
-                         ("lookupNote!(index, [], *found)", "Nil")):
+        for old in ("archived!(false, false)", "queryAttempt!(facts, store, job, decisions, *live)",
+                    "lookupNote!(index, [], *found)", "lookupNote!(index, [position, old, start], *found)",
+                    "question!([])"):
+            self.assertIn(old, body)
             with self.assertRaises(ValueError):
-                check_replies.check(source.replace(body, body.replace(old, new)))
+                check_replies.check(source.replace(body, body.replace(old, "Nil")))
+
+    @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN to compare linked claims")
+    def test_mm2_requires_the_actual_report_writer_for_a_hold(self):
+        cases = []
+        for first, second, retire in claim_orders():
+            session, _, live, _ = self.start(self.resume(first, retire=retire), second, "second-start", 1032)
+            session.close()
+            payload = self.observe(live, 1034)
+            previous = model_claim.recover(**payload)
+            current = previous["successor"]
+            _, pending, archived = payload["receipt"]["details"][1]
+            event, used, limit, key, (_, (prior, writer, at), _) = pending[4]
+            source, spent, cap, old, _ = archived[-1]
+            facts = [("First", previous["event"], *previous["key"], archived[4], str(archived[5]),
+                      previous["repair"], previous["status"]),
+                     ("Spend", source, *old, str(spent), str(cap)),
+                     ("Prior", event, *key, *prior, writer, str(at)),
+                     ("Spend", event, *key, str(used), str(limit)),
+                     ("Live", current["event"], *current["key"], current["repair"], current["status"])]
+            cases.append((facts, ("Hold", STEP, "second", "second-start")))
+            cases.extend(broken_relay_evidence(facts))
+        counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_claim.mm2", cases)
+        self.assertEqual(counts, dict(Hold=6, withheld=204))
 
     @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN to compare attribution")
     def test_mm2_matches_the_same_winning_term_before_and_after_note(self):

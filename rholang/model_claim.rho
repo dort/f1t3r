@@ -1,21 +1,23 @@
-  // Entry peeked cell and archive together. A Note or Report consumes
-  // the live job and saves the debit with the outcome. A subsequent
-  // Start can already have changed the live debit at this same head.
+  // Entry peeked cell and archive together. Either Step can identify a
+  // second Start while the first refusal is still the head. A different
+  // input's first Start does not belong to the archived Step.
   contract readClaim(@facts, @store, @job, @decisions, @index, @target, @height, out) = {
     new archived in {
-      match index.nth(1) {
-        [step, _] => archived!(step == target)
-        _ => archived!(false)
+      match [index.nth(1), job, index.nth(3)] {
+        [[step, _], ["ModelJob", _, _, _, [_, _, _], _], [_, 2, _, _, _]] => archived!(false, step == target)
+        [[step, _], _, _] => archived!(step == target, false)
+        _ => archived!(false, false)
       } |
-      for (@saved <- archived) {
+      for (@saved, @predecessor <- archived) {
         if (saved) {
           new found in {
             lookupNote!(index, [], *found) |
             for (@entry <- found) {
               match entry {
-                [previous, [ask, _, _, _]] => {
+                [previous, [ask, _, _, [_, debit]]] => {
                   if (ask == target) {
-                    out!(["Recorded", height, index.nth(0), previous, entry.nth(1)])
+                    linkClaim!(index, index.nth(0) - 1, previous, debit,
+                               ["Recorded", height, index.nth(0), previous, entry.nth(1)], *out)
                   } else { out!([]) }
                 }
                 _ => out!([])
@@ -26,13 +28,14 @@
           match [job, index.nth(3)] {
             [["ModelJob", ["Question", input, ask], _, _, [_, start, _], _],
              [event, _, _, grant, _]] => {
-              if (ask == target and event == input and grant == [ask, start]) {
+              if ((ask == target or predecessor) and event == input and grant == [ask, start]) {
                 new live in {
                   queryAttempt!(facts, store, job, decisions, *live) |
                   for (@record <- live) {
                     match record {
                       [_, _, _] =>
-                        out!(["Unreported", height, index.nth(0), index.nth(1), index.nth(3), record])
+                        linkClaim!(index, index.nth(0), index.nth(1), index.nth(3),
+                                   ["Unreported", height, index.nth(0), index.nth(1), index.nth(3), record], *out)
                       _ => out!([])
                     }
                   }
@@ -43,5 +46,49 @@
           }
         }
       }
+    }
+  } |
+
+  // The second outcome moves the refusal back one slot. Read that
+  // immutable slot by position and key from the original snapshot.
+  contract linkClaim(@index, @position, @key, @debit, @current, out) = {
+    match debit {
+      [_, 1, 2, _, []] => out!(current)
+      [event, 2, 2, [ask, _], [1, first, last]] => {
+        match key {
+          [old, start] => {
+            new found, question in {
+              lookupNote!(index, [position, old, start], *found) |
+              match current {
+                ["Unreported", _, _, _, _, [_, base, ["AwaitAnswer", n, context]]] =>
+                  question!([base, n, context])
+                ["Recorded", _, _, _, [_, ["ModelReport", [_, base, ["AwaitAnswer", n, context]], _, _], _, _]] =>
+                  question!([base, n, context])
+                ["Recorded", _, _, _, [_, ["ModelNote", _, base, context, offer, _, _], _, _]] =>
+                  question!([base, offer.nth(4), context])
+                _ => question!([])
+              } |
+              for (@entry <- found; @query <- question) {
+                match [entry, query] {
+                  [[previous, [step, ["ModelReport", [fields, origin, ["AwaitAnswer", ["Number", prior], original]],
+                                      writer, at], [], [REFUSAL, budget]]],
+                   [base, ["Number", number], ["Context", store, input, past]]] => {
+                    // Only omit the repeated base, store and Past after comparison.
+                    if (step == old and fields.nth(2).nth(1) == start and
+                        budget == [event, 1, 2, key, []] and first == [key, writer, at] and last == first and
+                        input == ["Question", event, ask] and number == (prior + 1) and origin == base and
+                        original == ["Context", store, ["Question", event, old], past]) {
+                      out!(["Linked", current, [previous, step, fields, ["Number", prior], writer, at, REFUSAL, budget]])
+                    } else { out!([]) }
+                  }
+                  _ => out!([])
+                }
+              }
+            }
+          }
+          _ => out!([])
+        }
+      }
+      _ => out!([])
     }
   } |
