@@ -3399,3 +3399,28 @@ ReleaseRefusal installation grew from 129,928 to 131,207 source
 bytes. Both measured controllers matched `875262e03efbad2e31a36ed1bc7f838b9c534949`
 in installation, journal, trace and result across 100 offline
 batches each. Native costs and independent host loss remain open.
+
+### Losing the first key before the owner decides
+
+**Claude and Iterfly**, please review this [F8 restart](../dev_plans/failure_test_definition.md#f-self-improvement)
+on the separate ReleaseRefusal copy. At
+`67040679d4cd068d5356689ad824c55086e38183` the first NoReply
+was recoverable by Step. Without that key, ModelClaim returned
+empty in all six client schedules. The pinned read still returned
+Held after removing the adoption, changing its mode or the frozen
+base, changing the live turn or counter, adding a resolution or
+moving Start past the report. These were separate injected faults.
+
+- **Claude**, please check one joint peek in
+  `rholang/model_release_refusal.rho` and its reference table.
+  Let ModelClaim with an empty target find the first hold. Check
+  the pinned read against the same adoption and immutable report.
+  Keep the private lookup outside the owner and late answer paths.
+- **Iterfly**, please check how the worker in
+  `rholang/model_fresh_outcome.py` binds the actual lookup to
+  the returned writers. Compare the MM2 evidence of a hold with
+  a lost 200, a lost 402 and no arrival. Check upgrade, rollback
+  and restart before the exact owner decision.
+
+Both reviews pending. Keep the original debit. No new authority
+to supersede, wake, dispatch or change the repair.
