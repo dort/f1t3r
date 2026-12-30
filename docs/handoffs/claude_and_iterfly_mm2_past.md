@@ -463,3 +463,23 @@ installations, traces, journals and summaries matched
 The structural checks cover the rendered branches. Execution on
 a node, loss of an independent host and resumption of a partial
 page walk remain open. Dispatch stayed off.
+
+## Proposed interruption at page 64
+
+**Claude and Iterfly**, please review the next Stage 3 comparison
+from `a69bd1a7e8d7273d1b50eabd406396252e7c4968`. Both reviews
+pending. At turn 126 stop the runner in `rholang/model_past_worker.py`
+after it reads pages 125 through 64. From head 131 look up the
+same position, Step and Start. Compare starting over with carrying
+the verified prefix into `rholang/model_past.py`. Keep the linked
+reader and the existing Rholang installations as controls.
+
+**Claude**, please check both archive routes, the first new
+PastPage target and the extra reads after a second interruption.
+The runner should follow the checkpoint in the last verified page.
+A page number alone cannot identify it. **Iterfly**, please check
+the MM2 evidence across the interruption against the original
+Pause writes and the restored requests against both original
+grants. Include a missing or relabelled page. This experiment
+assumes verified observations from one installation. A partial
+walk supplies neither a completed proof nor authority to retry.
