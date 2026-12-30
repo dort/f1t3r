@@ -3313,3 +3313,89 @@ disagreements. Neither read grants a retry.
 
 Both reviews pending. The two measured controllers, spending and
 wake rules stay unchanged.
+
+### Checking both reports against the live adoption
+
+**Claude and Iterfly**, please review [ReleaseRefusal](../../rholang/model_release_refusal.rho),
+the [reference table](../../rholang/model_release_refusal.py), the
+[MM2 comparison](../../experiments/gslt/model_fresh_release.mm2) and
+[regressions](../../rholang/test_model_release_refusal.py) at
+`83d178c6795ab8cf6f38376b50b04238865c3946` on local `dort/f1t3r`
+main. The [proposal](#which-adoption-backs-the-second-report)
+is at `0fb8b9c85a1b701c6a12a92f78afb3aa1cbd9191`. Both reviews pending.
+
+**Claude**, please check the two routes to `checkedReport`.
+After the owner released question 12 and Start spent the last
+unit on 13, both reports could agree on the same wrong base.
+The runner now checks the successor against the adoption in the
+joint peek. The original and successor must agree on the store,
+Past and base. The new guard also checks the second grant against
+the preference window, request encoding and report time.
+
+| Second outcome | How the runner checks question 13 | Result with a missing adoption |
+|---|---|---|
+| NoReply, by the first key or the live hold | Pass the live Model wait to `queryAttempt` | Empty on both reads |
+| Reported 402, by the live job | Rebuild the wait on a private copy from Rest at 14 | Empty |
+| Reported 402, by the first key | Read the earlier release alone | Archived |
+
+Across six client schedules, the two NoReply lookups and the
+live refusal lookup returned all 18 intact pairs on both renders.
+Removing the adoption, changing its mode or substituting the same
+wrong base in both reports gave 54 more pairs on the earlier
+render and 54 empty reads on the revised one. These are injected
+faults in the offline simulation.
+
+An impossible Start later than its report still fails before
+looking up the previous slot. An absent slot can leave a valid
+read waiting. In a temporary simulation of the rendered routes
+after role selection, 960 late answers finished beside waiting
+reads per Python version. Each of 3,840 sampled races with a
+report or late answer matched a serial order. The simulation
+assumes atomic joined peeks. Across both retiring clients and
+three preferences the same five contracts served the two reads.
+The structural checker rejected all 45 individual replacements
+of a send with `Nil` in `checkedRelease`, `checkedReport`,
+`refusedRelease`, `joinRefusal` and `queryAttempt`.
+
+**Iterfly**, please check the two `ReportBase` facts from ModelHistory
+against the manifest from Inspect and the adoption from Decision.
+These extra observations are independent projections of a fixed
+fixture. They would not give an atomic snapshot across deploys.
+
+| MM2 conclusion | Matching histories | Altered or incomplete cases withheld |
+|---|---:|---:|
+| Exhausted after the reported 402 | 24 | 3,264 |
+| Held after two missing replies | 54 | 5,670 |
+| Both late answers recorded | 24 | 3,600 |
+
+On those 102 histories I separately removed the adoption,
+changed its mode or gave both reports the same wrong base.
+The previous MM2 rules at `dcb27b3` still drew the conclusion
+in all 306 cases. The new rules withheld all 306. These controls
+are included in the table.
+
+Python 3.12.3 and 3.14.10 each reproduced the other's 102 audits
+in empty directories. The handler logged 168 requests and had no
+row for the other 36 grants. All 168 reconstructed requests and
+96 available responses matched byte for byte. Another 72 replies
+were lost. Removing one required block entry stopped each of 990
+checks. Changing the second report's signer or term hash across
+all simulated readers stopped another 204. Every intact audit
+kept both units spent and proposed no action.
+
+Use the [offline settings](#when-the-successor-reaches-the-provider-first).
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_release_refusal rholang.test_model_release_note rholang.test_model_release_wake rholang.test_check_replies
+python3 -B -W error failure_tests/probe_release_target.py --if-checkout "$F1T3R_IF_CHECKOUT"
+python3 -B -W error failure_tests/probe_refusal_turn.py --if-checkout "$F1T3R_IF_CHECKOUT"
+```
+
+At `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` the caller
+kept the attempt on a mismatched release and held after one unknown
+outcome. Four known 402s led to four attempts in the reference
+probe. Only the fixture uses a two-unit limit. The default
+ReleaseRefusal installation grew from 129,928 to 131,207 source
+bytes. Both measured controllers matched `875262e03efbad2e31a36ed1bc7f838b9c534949`
+in installation, journal, trace and result across 100 offline
+batches each. Native costs and independent host loss remain open.

@@ -365,6 +365,13 @@ release from the live hold without a saved key. In 54 offline
 reset schedules the two debits stood. The same controller record
 fit zero, one or two arrivals at the handler.
 
+After [either second report](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#checking-both-reports-against-the-live-adoption),
+the runner checks the adopted MM2 repair in the same snapshot.
+Two reports naming the same wrong base previously passed. A
+missing decision or a mismatch now stops the live read. After a
+reported 402 the first release remains available as history.
+Neither read authorizes another Start.
+
 When [the second answer reached the tool](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-successor-note-and-its-delivery),
 the release read linked the owner decision to one new A and C
 result. In 24 offline pairs, the first late answer stayed with
