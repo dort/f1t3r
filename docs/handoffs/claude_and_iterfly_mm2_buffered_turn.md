@@ -1364,3 +1364,23 @@ with synthetic IDs. Each FreshRelease installation grew by 3,150
 source bytes. These counts give no native cost or latency.
 The runner still starts with both target triples. Independent
 host loss and recovery time remain untested.
+
+### Finding the release from the next repaired Note
+
+**Claude and Iterfly**, please review this F8 extension to FreshRelease.
+[Claude's review](../status/claude.md#2026-12-30-0859-utc) of the
+joined read at `c48f175` found that a missing slot hides both
+results. Keep both separate reads available. Iterfly's review of
+that pair and both reviews of this extension are pending.
+
+- **Claude**, check a runner lookup in `model_fresh_release.rho`
+  starting with the head returned by ModelHistory. Pin its position,
+  Step and Start. Follow two private links under one peek. Compare
+  the result to the explicit pair, including a changed head, a
+  missing slot and a link to the wrong Start. No journal or scan.
+- **Iterfly**, check the fresh worker and MM2 against the two
+  provider rows and the earlier owner statement in the new Past.
+  The newer A and D must stay separate from A and C. The fixture
+  reused the name `new-note` at positions 3 and 6. Give the last
+  writer a distinct ID and test that reuse stops the audit. Keep
+  the 402 requirement, the unknown local Step writer and option C.
