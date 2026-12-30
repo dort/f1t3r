@@ -166,6 +166,26 @@ def restore_pause(receipt, writer, pages):
     raise ValueError("missing new Past page")
 
 
+def load_pages(run, cursor, reader, read):
+    """From a verified question or Note, request exactly the pages it names."""
+    pages, used = {}, {reader}
+    require(cursor, "missing Past checkpoint")
+    while cursor:
+        pos, _, writer = cursor_fields(cursor)
+        reply, ref = read(["PastPage", cursor])
+        require(writer != ref and writer not in used and ref not in used, "reused Past writer")
+        used.update((writer, ref))
+        match reply:
+            case {"details": [_, [_, list() as rows]]}:
+                page = [cursor, rows]
+                check_receipt(reply, dict(run=run, kind="PastPage", effect=["Quiet"], details=[ref, page]))
+            case _:
+                raise ValueError("missing Past page")
+        pages[pos] = page
+        cursor = predecessor(cursor, rows)
+    return pages
+
+
 def cold_read(run, batch, heights):
     """Follow the latest verified Note. No seed, cache, earlier verdict or client log."""
     def read(signal):
@@ -183,21 +203,7 @@ def cold_read(run, batch, heights):
             require(type(observed) is int and observed == heights[-1][2], "different Note heights")
         case _:
             raise ValueError("missing checkpointed Note")
-    pages, used = {}, {reader}
-    require(cursor, "missing Note checkpoint")
-    while cursor:
-        pos, _, writer = cursor_fields(cursor)
-        reply, ref = read(["PastPage", cursor])
-        require(writer != ref and writer not in used and ref not in used, "reused Past writer")
-        used.update((writer, ref))
-        match reply:
-            case {"details": [_, [_, list() as rows]]}:
-                page = [cursor, rows]
-                check_receipt(reply, dict(run=run, kind="PastPage", effect=["Quiet"], details=[ref, page]))
-            case _:
-                raise ValueError("missing Past page")
-        pages[pos] = page
-        cursor = predecessor(cursor, rows)
+    pages = load_pages(run, cursor, reader, read)
     proof = model_flat.recover(receipt=expand(note, pages), run=run, read=reader, target=[])
     return proof, pages
 

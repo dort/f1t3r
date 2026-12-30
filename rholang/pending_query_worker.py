@@ -21,6 +21,16 @@ def package(base, wait, run, read, *writers):
             pass
         case _:
             raise ValueError("no outstanding query established")
+    files = manifest(base, store, event, step, run, read, *writers)
+    while isinstance(n, list) and len(n) == 2 and n[0] == "Next":
+        n = n[1]
+    if n != ["Zero"]:
+        raise ValueError("invalid question number")
+    return dict(wait=wait, **files)
+
+
+def manifest(base, store, event, step, run, read, *writers):
+    """Check both MM2 files and writer identities independently of counter representation."""
     match store:
         case [revision, writer, [ticket, check, owner, mode, draft],
               [_, _, origin, "Extend", _] as fallback, _]:
@@ -34,11 +44,7 @@ def package(base, wait, run, read, *writers):
         ids.append(base)
     if not all(isinstance(i, str) and i for i in ids) or len(set(ids)) != len(ids):
         raise ValueError("missing or repeated writer")
-    while isinstance(n, list) and len(n) == 2 and n[0] == "Next":
-        n = n[1]
-    if n != ["Zero"]:
-        raise ValueError("invalid question number")
-    return dict(wait=wait, candidate=[run, [base, ticket, check], draft], rollback=[run, fallback])
+    return dict(candidate=[run, [base, ticket, check], draft], rollback=[run, fallback])
 
 
 if __name__ == "__main__":
