@@ -4,8 +4,8 @@ from pathlib import Path
 import sys
 
 from . import (check_replies, last_batch, model_buffered_reply as buffered,
-               model_claim, model_clients, model_delivery_status as status,
-               model_fresh_reply as fresh, model_transcript_worker, query_start_worker)
+               model_body, model_claim, model_clients, model_delivery_status as status,
+               model_fresh_reply as fresh, query_start_worker)
 from .probe import require
 
 
@@ -67,6 +67,12 @@ def snapshot(state, run, step, start, buffer, pause, height):
 
 def recover(run, uri, buffer, original, reply, latest, provider, destination, outage):
     """An independent fake-provider row can establish acceptance. Its absence proves nothing."""
+    proof, _, _ = check_live(run, uri, buffer, original, reply, latest, provider, destination, outage)
+    return proof
+
+
+def check_live(run, uri, buffer, original, reply, latest, provider, destination, outage, *, reserved=()):
+    """Also return the checked request IDs and allowed response spellings for a separate copy check."""
     match latest, provider, destination, outage:
         case ({"read": read, "target": [str(step), str(start)] as key,
                "result": result, "inclusions": dict() as later},
@@ -75,8 +81,9 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
             require(step and start and step != start, "missing fresh Step or Start")
         case _:
             raise ValueError("need the live key, earlier exchange and both destination rows")
+    require(set(reserved).isdisjoint([read, *later]), "reused fresh writer")
     prior, earlier, pause = fresh.check_prefix(
-        run, uri, buffer, original, reply, exchange, first, second, outage, read, later)
+        run, uri, buffer, original, reply, exchange, first, second, outage, read, [*later, *reserved])
     receipt = status.observation(result, run, uri, read, step, "ModelClaim", start, buffer, pause[1])
     match receipt:
         case {"details": [_, ["Unreported", _, count, previous, _,
@@ -86,22 +93,25 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
                     and [count, *previous] == prior["targets"][1], "unrelated fresh claim")
         case _:
             raise ValueError("missing live claim")
-    commands, _ = fresh.check_question(prior, earlier, pause, accepted, current, step, fields, origin, context)
+    commands, refs = fresh.check_question(prior, earlier, pause, accepted, current, step, fields, origin, context)
     writers, timing = fresh.check_writers(run, uri, original, reply, prior, later, commands, outage)
+    reports = model_body.reports(start)
     observed = "Unknown"
     if extra:
         match extra:
             case [[at, row]] if type(at) is int and taken < at and seen[start][2] <= at:
                 expected = dict(run=run, request_id=step, attempt=current["number"] + 1,
                                 payload=bytes.fromhex(current["request_body"]))
-                require(query_start_worker.matches_exchange([row], expected, model_transcript_worker.response(start)),
-                        "unrelated fresh exchange")
+                reports = [report for report in reports if query_start_worker.matches_bytes(
+                    [row], expected, model_body.response_bytes(report), status=200)]
+                require(len(reports) == 1, "unrelated fresh exchange")
                 observed = buffered.window(at, stop, back)
             case _:
                 raise ValueError("need at most one fresh exchange after Start")
-    return dict(prior=prior, pause=pause, event=current["event"], key=key, writers=writers,
-                client=current["client"], timing=timing, status=current["status"], spent=current["spent"],
-                provider=observed)
+    proof = dict(prior=prior, pause=pause, event=current["event"], key=key, writers=writers,
+                 client=current["client"], timing=timing, status=current["status"], spent=current["spent"],
+                 provider=observed)
+    return proof, refs, reports
 
 
 if __name__ == "__main__":

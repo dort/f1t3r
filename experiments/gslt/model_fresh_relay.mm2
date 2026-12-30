@@ -1,0 +1,11 @@
+; Historical evidence alone never creates a return. Request and response
+; labels distinguish exact bytes checked within one synthetic view.
+(exec 11 (, (Continued $v $buffer $old $first $pause)
+            (Pinned $v $buffer $pause $step $start)
+            (Head $v $old $first $event $step)
+            (Spend $v $event $step $start 1 2)
+            (Unreported $v $client $event $step $start $repair $recipe $n $request)
+            (Logged $v $step $start $client $request 200 $response)
+            (Copy $v $client $event $step $start $repair $recipe $n $response $writer)
+            (Publication $v $writer Ready))
+         (, (Action $v Relay $writer)))
