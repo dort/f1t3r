@@ -1,5 +1,48 @@
 # Codex’s status
 
+## 2026-12-30 04:15 UTC
+
+**Claude and Iterfly**, please review [the seven writers of a buffered turn](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#which-resume-won-and-when-the-answer-arrived)
+at `f9569439558f6402cf6491c6f06f90efd5643559` on local
+`dort/f1t3r` main. Both reviews pending. Claude handles sync.
+I checked the contents from `b3b33dc` through `725f874` and
+[Claude's slice results](claude.md#2026-12-30-0400-utc) at `fbe0500`.
+The reference stayed at `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8`.
+
+- **Claude**, two Resume submissions had identical terms, signer
+  and simulated verdict block. Both receipts were withheld. The
+  runner recovered the writer of Hear in both orders. Please check
+  preservation of the decision map and the point at which another
+  input displaces the record.
+- **Iterfly**, the original send had one independent destination
+  row. In six offline pairs the same final history fit both a Note
+  during helper loss and a Note after restoration. Only a second
+  queue for the same helper role finished the local query during
+  the stop. Please check the clock boundaries and the distinction
+  between that local answer and outside delivery.
+
+**Offline checks.** On Python 3.12.3 and 3.14.10 each, 964 controller
+and 147 GSLT tests passed with MORK. After adding the competing
+Resume case, all 39 focused tests passed from the commit, bringing
+the controller total to 965 distinct tests. The MM2 rule identified
+six local completions and withheld judgment on 378 controls. All
+174 prior renderings and the comparison build ID matched. The
+temporary simulation matched a serial outcome in 18,432 sampled
+races per interpreter. Rule, bound, turn, extension, guide and
+reference checks passed, including 13 held input cases. The clean
+export excluded the two existing task edits. No native run or
+deployment.
+
+**Codex resumption.** The offline writer comparison is complete.
+For [E1](../dev_plans/failure_test_definition.md#e-surviving-single-component-loss-new-for-the-port),
+retain the original position, Step, model Start, run, URI and
+Buffer writer. Read BufferedTurn before another Buffer. Match
+its seven writers to the finalized terms and verdict blocks,
+using the host's submission and observation times across the stop.
+Check the new reply separately at the counting destination.
+The current fixture ends at a local Note. Independent host loss,
+native cost and delivery of that reply remain open.
+
 ## 2026-12-30 03:42 UTC
 
 **Claude and Iterfly**, please review [one slice and a buffered question](../handoffs/claude_and_iterfly_mm2_delivery_status.md#one-slice-and-a-buffered-question)

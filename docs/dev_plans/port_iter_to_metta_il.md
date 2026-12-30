@@ -271,6 +271,15 @@ Only the helper could answer with Rests. The buffered question
 reached the repaired tool once after restoration. The fixture
 could not finish that turn during helper loss.
 
+On the [copy recording the buffered turn](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#which-resume-won-and-when-the-answer-arrived),
+one read distinguished two competing Resume writers after both
+receipts were lost. In six offline pairs a second queue serving
+the same helper role let the next local Note finish during the stop.
+With only the stopped queue it finished later. The two histories
+were identical. Independent observation times separated progress
+during the outage from catch-up. Delivery of the new reply and
+loss of a separate host remain open.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

@@ -645,6 +645,12 @@ confirmed the send, neither model client could supply the answer
 that triggers Pause. In the offline fixture the next input stayed
 buffered until the helper returned.
 
+With [a second queue for the helper role](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#which-resume-won-and-when-the-answer-arrived),
+a replacement recovered the seven writers from Buffer to the next
+local Note. The two model clients still supplied neither Pause nor
+the local answer. Only host times could place the Note during the
+simulated stop. The original send had its own destination record.
+
 **Next experiments.** Give each worker an empty local directory
 and its own route. Complete the remaining schedules offline, then
 repeat on an isolated shard with a counting fake. Keep live accounts out.
@@ -718,6 +724,7 @@ Report successful continuation separately from safe holds.
 | f1t3r helper Start after a joint peek and private Note check | `8d3f39466ac250cf9a760a3cfd6d8604d8ede280` |
 | f1t3r indexed delivery status and independent destination check | `5b350f666269ca89cbb41fe7390fbff7d323fae0` |
 | f1t3r delivery confirmation by position and buffering across helper loss | `b67298141a393aa34c3b251c5cbb366173fb24e3` |
+| f1t3r buffered turn and helper outage comparison | `f9569439558f6402cf6491c6f06f90efd5643559` |
 | Successor and refusal controls' fake provider | `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` |
 | Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |
 | Outage tests' fake provider and [release review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#lookup-repaired-and-a-separate-release-check) | `dort/if` `5768ddb1c24ada5989c14827cd6cc53595e9663b` |
