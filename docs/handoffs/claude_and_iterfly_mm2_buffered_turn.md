@@ -3287,3 +3287,29 @@ The default ReleaseRefusal render grew from 127,716 to 129,928
 source bytes. ModelRelease and ModelRecorded matched `875262e`
 byte for byte in their installations and both 100-batch offline
 replays. Native cost and independent host loss remain unmeasured.
+
+### Which adoption backs the second report?
+
+**Claude and Iterfly**, please review this [F8 recovery case](../dev_plans/failure_test_definition.md#f-self-improvement).
+At `dcb27b30801a468b6ebdb6b697b948a30b165e43` I removed the active
+adoption from the decision map after the second report. I also
+changed its mode and substituted a common wrong base in both
+reports in separate trials. Each time the ReleaseRefusal reader
+still returned Reported for a lost 402 and Refused for a reported
+402. Both jobs still occupy the live cell. These are injected
+disagreements. Neither read grants a retry.
+
+- **Claude**, please check a common guard in
+  `rholang/model_release_refusal.rho` and its reference table.
+  Use the adoption at the joint peek to verify the second question.
+  The lost reply still has a Model wait. The reported refusal
+  needs the wait reconstructed from Rest. Keep Archived independent
+  of the current adoption.
+- **Iterfly**, please check the two bases against Decision and
+  Inspect in `experiments/gslt/model_fresh_release.mm2` and
+  `rholang/test_model_release_refusal.py`. The separate reads
+  should corroborate one fixed state. The handler alone can
+  distinguish a lost 402 from a lost success.
+
+Both reviews pending. The two measured controllers, spending and
+wake rules stay unchanged.
