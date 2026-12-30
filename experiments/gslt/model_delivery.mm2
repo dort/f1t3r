@@ -1,0 +1,7 @@
+; One repaired offer. The helper's two submitted terms can be identical.
+; Match the recorded delivery writer and the approved Note to the actual
+; submission. This identifies a claim only. No outside receipt is implied.
+(exec 11 (, (Included $v helper $writer $event $ask $repair $note $a $b)
+            (Answer $v $event $ask $start $repair $note $a $b)
+            (Delivery $v $ask $start helper $writer))
+         (, (Action $v Claimed $ask $note $writer)))

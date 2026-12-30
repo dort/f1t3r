@@ -1,0 +1,76 @@
+  // This private check can wait for the immutable Note. Neither mutable
+  // channel is taken. A stale offer or a different role needs no lookup.
+  contract checkDelivery(@actor, @offer, @identity, @height, out) = {
+    for (@facts, @store, @job, @decisions <<- cell & @index <<- archive) {
+      new result, checked in {
+        if (actor == "helper" and job == ["Offered", offer]) {
+          govern!(actor, ["Start", offer], identity, facts, store, job, height, *result)
+        } else { decline!(facts, store, job, *result) } |
+        for (@kind, @after, @chosen, @waiting, @effect, @details <- result) {
+          match [kind, store.nth(3)] {
+            ["Started", [_, _, _, "Extend", _]] => {
+              new loaded in {
+                lookupNote!(index, [], *loaded) |
+                for (@entry <- loaded) {
+                  match entry {
+                    [_, [step, ["ModelNote", [_, _, [_, start, _], _], _, ["Context", original, _, past],
+                                ["send.0", "fixture", input, ask, _, _, _, value], _, noted], [],
+                         [["HTTP", "200", _, writer, _, _], [event, spent, cap, grant, prior]]]] => {
+                      if (index.nth(1) == [step, start] and writer == start and grant == [step, start] and
+                          event == input and index.nth(3) == [event, spent, cap, grant, prior] and
+                          offer == entry.nth(1).nth(1).nth(4) and step == ask and original == store and
+                          facts.nth(3) == ["Past", ([["Did", "open_tasks", value]] ++ past)] and
+                          not (height < noted)) {
+                        checked!(true, step)
+                      } else { checked!(false, []) }
+                    }
+                    _ => checked!(false, [])
+                  }
+                }
+              }
+            }
+            ["Started", []] => checked!(true, [])
+            _ => checked!(false, [])
+          } |
+          for (@valid, @key <- checked) {
+            if (valid) { out!([[facts, store, job, decisions, index], waiting, key, identity]) }
+            else { out!([facts, store, job]) }
+          }
+        }
+      }
+    }
+  } |
+
+            ["RUN_ID", ["Start", offer]] => {
+              for (@actor <- role) {
+                new prepared in {
+                  checkDelivery!(actor, offer, *actual.toString(), height, *prepared) |
+                  for (@proof <- prepared) {
+                    match proof {
+                      [snapshot, waiting, step, identity] => {
+                        // One consuming join. From here to both replacements
+                        // there are no private calls or further receives.
+                        for (@facts, @store, @job, @decisions <- cell & @index <- archive) {
+                          if (snapshot == [facts, store, job, decisions, index]) {
+                            if (step == []) { archive!(index) }
+                            else {
+                              archive!([index.nth(0), index.nth(1),
+                                        index.nth(2).set(step, ["helper", identity, height]), index.nth(3)])
+                            } |
+                            cell!(facts, store, waiting, decisions) |
+                            reply!({"run": "RUN_ID", "kind": "Started", "state": [facts, store, waiting],
+                                    "effect": ["Quiet"], "details": [identity]})
+                          } else {
+                            archive!(index) | cell!(facts, store, job, decisions) |
+                            reply!({"run": "RUN_ID", "kind": "Ignored", "state": [facts, store, job],
+                                    "effect": ["Quiet"], "details": []})
+                          }
+                        }
+                      }
+                      _ => reply!({"run": "RUN_ID", "kind": "Ignored", "state": proof,
+                                   "effect": ["Quiet"], "details": []})
+                    }
+                  }
+                }
+              }
+            }

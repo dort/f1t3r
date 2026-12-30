@@ -70,7 +70,7 @@ class Client:
         return request, after["receipt"]
 
 
-class ClaimRace(DebitScenario, unittest.TestCase):
+class ClaimScenario(DebitScenario):
     controller = model_claim.Claims(A, 2000)
     client = model_flat
     run_id = RUN
@@ -97,6 +97,17 @@ class ClaimRace(DebitScenario, unittest.TestCase):
         self.assertEqual(receipt["kind"], "ModelClaim")
         return dict(receipt=receipt, read=read, run=RUN, step=step)
 
+    def resume(self, first, *, retire=False):
+        self.provider()
+        self.controller = type(self.controller)(first, 1019 if retire else 2000)
+        claimed, _, report = self.exchange(self.question(1010), first, "start", 1016, 402)
+        stopped = self.lose_receipt(claimed, first, report, "refusal", 1018)
+        wake = ["ResumeModel", "input", STEP, "start", "refusal"]
+        asked, _ = self.apply(stopped, "agent", wake, "second", 1018 + model_refusal.DELAY)
+        return asked
+
+
+class ClaimRace(ClaimScenario, unittest.TestCase):
     def race(self, pair, height, stop, early):
         """Lose the rival's first carrier. The two clients share no journal or completion barrier."""
         self.provider()
@@ -246,15 +257,6 @@ class ClaimRace(DebitScenario, unittest.TestCase):
             changed["receipt"]["details"][1] = observation
             with self.assertRaisesRegex(ValueError, "missing first refusal"):
                 model_claim.recover(**changed)
-
-    def resume(self, first, *, retire=False):
-        self.provider()
-        self.controller = model_claim.Claims(first, 1019 if retire else 2000)
-        claimed, _, report = self.exchange(self.question(1010), first, "start", 1016, 402)
-        stopped = self.lose_receipt(claimed, first, report, "refusal", 1018)
-        wake = ["ResumeModel", "input", STEP, "start", "refusal"]
-        asked, _ = self.apply(stopped, "agent", wake, "second", 1018 + model_refusal.DELAY)
-        return asked
 
     def test_both_steps_identify_one_unreported_grant_even_if_the_holder_changes(self):
         for first, second, retire in claim_orders():

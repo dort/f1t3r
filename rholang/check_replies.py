@@ -76,6 +76,19 @@ POSITION_LOOKUP = TOKEN.findall("""
     } }
 """)
 
+# On the separate delivery copy the private Note check can only peek.
+# Entry takes both stores after the result, then compares that same snapshot.
+DELIVERY_PEEK = TOKEN.findall("{ for (@facts, @store, @job, @decisions <<- cell & @index <<- archive) {")
+DELIVERY_COMMIT = TOKEN.findall("""
+    prepared in {
+    checkDelivery!(actor, offer, *actual.toString(), height, *prepared) |
+    for (@proof <- prepared) {
+        match proof {
+            [snapshot, waiting, step, identity] => {
+                for (@facts, @store, @job, @decisions <- cell & @index <- archive) {
+                    if (snapshot == [facts, store, job, decisions, index]) {
+""")
+
 
 def width(contract):
     return 6 if contract in SIX else 3 if contract == "invokeTask" else 1
@@ -92,7 +105,10 @@ def check_path(path, contract):
             continue
         if channel in STORES:
             require(count == STORES[channel], f"wrong arity on {channel}")
-            require(channel != "cell" or contract == "entry", "only entry may touch cell")
+            if contract == "checkDelivery":
+                require(operation == "<<-", "delivery preparation may only peek")
+            else:
+                require(channel != "cell" or contract == "entry", "only entry may touch cell")
             if operation != "!":
                 require(channel not in reads, f"second read of {channel}")
                 reads.add(channel)
@@ -122,10 +138,14 @@ class Processes:
         self.calls = TopologicalSorter()
         self.auth = {"*actual==*reply", "pk.bytesToHex()", "envelope"}
 
-    def check_values(self, channel, args):
+    def check_values(self, channel, args, *, delivery):
         """Check the fields used by matches without defaults, under the original bindings."""
         if channel == "cell" and len(args) == STORES["cell"]:
-            require(args[1] == "chosen", "unexpected successor store")
+            if delivery:
+                require(args in (["facts", "store", "waiting", "decisions"], ["facts", "store", "job", "decisions"]),
+                        "unexpected delivery store")
+            else:
+                require(args[1] == "chosen", "unexpected successor store")
         elif channel == "archive" and "writeNote" in self.signatures:
             value, writes = args[0], INDEX_WRITES
             if "reserveModel" in self.signatures:
@@ -136,7 +156,7 @@ class Processes:
                     # the head or reclaim a unit from the allowance.
                     writes = {("putResolution",
                                "[index.nth(0),index.nth(1),index.nth(2).set(start,outcome),index.nth(3)]")}
-            require((self.name, value) in writes, "unexpected Note index write")
+            require(("startDelivery" if delivery else self.name, value) in writes, "unexpected Note index write")
         elif channel == "peekNote":
             params = (["[position]", "key", "index.nth(2)"] if "reserveModel" in self.signatures
                       else ["pair", "delivery"])
@@ -209,6 +229,15 @@ class Processes:
             self.signatures[name] = args
             bodies[name] = self.pos
         require("entry" in bodies and "govern" in bodies, "missing controller")
+        if "checkDelivery" in bodies:
+            start = bodies["checkDelivery"]
+            require(self.tokens[start:start + len(DELIVERY_PEEK)] == DELIVERY_PEEK, "expected joint delivery peek")
+            start = self.tokens.index("prepared", bodies["entry"])
+            # The private name is fresh in this route. Verify its producer
+            # and the only continuation allowed to consume the two stores.
+            require(self.tokens[start:start + len(DELIVERY_COMMIT)] == DELIVERY_COMMIT,
+                    "expected checked delivery join")
+            self.delivery_join = start + DELIVERY_COMMIT.index("for", DELIVERY_COMMIT.index("match"))
         first = self.tokens.index("contract")
         if NOTE in self.tokens:
             require("notes" in self.tokens[:self.tokens.index("in")] and NOTE_IO.keys() <= bodies.keys(),
@@ -258,6 +287,11 @@ class Processes:
 
     def process(self, waits, names):
         token = self.tokens[self.pos]
+        delivery = (self.name == "entry" and "checkDelivery" in self.signatures
+                    and names.get("prepared") in waits)
+        if delivery:
+            require(self.pos == self.delivery_join or token in ("match", "{", "if", "cell", "archive", "reply"),
+                    "unexpected delivery wait or call")
         if token == "{":
             return self.block(waits, names)
         self.take()
@@ -352,7 +386,7 @@ class Processes:
             # Also check indirect producers. Redirecting summarize's
             # one-value reply here would preserve both local arities.
             require(token == "slot" and args == ["[index.nth(0)+1]"], "nonconsecutive Note slot")
-        self.check_values(token, args)
+        self.check_values(token, args, delivery=delivery)
         return {((names.get(target, target), "!", count, waits),)}
 
 
