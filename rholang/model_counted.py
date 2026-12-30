@@ -71,7 +71,7 @@ def command_term(run, uri, signal):
         require(type(minimum) is int and 2 < cursor[0] < minimum < 2**63, "invalid continuation position")
         return bound.invoke(uri, [run_id(run), signal])
     if len(signal) == 3 and signal[0] == "ReleaseHistory":
-        targets = signal[2:] if signal[1] == "Before" else signal[1:]
+        targets = signal[2:] if signal[1] in ("Before", "Held") else signal[1:]
         for target in targets:
             require(target != [], "pin the historical position")
             model_allowance_worker.history_term(run, uri, target, kind="ReleaseHistory")

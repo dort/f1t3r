@@ -71,7 +71,7 @@
             (Between $v $input $step $m $revision $answer A D $sent $held $owner)
             (Summary $v $input 2 2 $step $winner 1 $prior $first $report $at $prior $first $report $at)
             (Refused $v 7 $prior $first $earlier $grant $report $at HTTP 402 $input 1 2 $prior $first))
-         (, (AcrossRefusal $v 9 $ask $claim $earlier $grant Across402)))
+         (, (PriorDelivery $v 9 $ask $claim $earlier $grant Across402)))
 ; At 8 the reservation predates the outcome. NoReply says nothing
 ; about acceptance. Only the actual first 402 can supply the link to 6.
 (exec 22 (, (LastUnit $v 8 $step $winner $prior $first $input ModelNote HTTP 200))
@@ -83,12 +83,17 @@
 (exec 25 (, (AtLimit $v $step $winner $prior $first $input $outcome)
             (Summary $v $input 2 2 $step $winner 1 $prior $first $report $at $prior $first $report $at)
             (Refused $v 7 $prior $first $earlier $grant $report $at HTTP 402 $input 1 2 $prior $first))
-         (, (AcrossRefusal $v 8 $step $winner $earlier $grant $outcome)))
+         (, (PriorDelivery $v 8 $step $winner $earlier $grant $outcome)))
 ; At 7 the first debit is itself the refusal, with no successor yet.
 (exec 26 (, (Head402 $v 7 $ask $claim $step $winner HTTP 402 1 2 $ask $claim))
-         (, (AcrossRefusal $v 7 $ask $claim $step $winner Across402)))
-(exec 27 (, (Confirmed $v $event $old $start $next $grant $n $repair $decision $writer $note $send $hold $confirmed)
-            (AcrossRefusal $v $position $ask $claim $step $winner $outcome)
+         (, (PriorDelivery $v 7 $ask $claim $step $winner Across402)))
+; A missing reply on the first unit cannot supply a refusal.
+; The live hold must still identify the very same report at the peek.
+(exec 27 (, (HeadGap $v 7 $ask $claim $step $winner $writer $at NoReply 1 2 $ask $claim)
+            (HeldAt $v 7 $ask $claim $writer $at))
+         (, (PriorDelivery $v 7 $ask $claim $step $winner DuringHold)))
+(exec 28 (, (Confirmed $v $event $old $start $next $grant $n $repair $decision $writer $note $send $hold $confirmed)
+            (PriorDelivery $v $position $ask $claim $step $winner $outcome)
             (Via $v 6 $step $winner $next $grant $input $step $m $revision $answer A D $sent $held $owner)
             (Between $v $input $step $m $revision $answer A D $sent $held $owner)
             (InPast $v $event $next $n $repair $note A C $send $hold $confirmed)

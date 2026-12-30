@@ -37,16 +37,17 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
                 "@facts, @store, @job, @journal <<- cell & @index <<- archive",
                 f"{contract}!(facts, store, job, index, {arguments}, height, journal.nth(2), *result)")
 
-        # Match the literal Before tag before the general two-target arm.
+        # Match the literal tags before the general two-target arm.
         readers = (reader("target", "resolvedNote", "target")
                    + reader('"Before", anchor', "releaseBefore", "anchor, 0, false")
+                   + reader('"Held", anchor', "heldBefore", "anchor")
                    + reader('"Continue", minimum, cursor', "releaseBefore", "cursor, minimum, true")
                    + reader("target, nextNote", "releasedDelivery", "target, nextNote"))
         history = f'            ["{run}", ["ModelHistory", target]] =>'
         for old, new in (
             ("readOutcome, resolveStep,", "readOutcome, resolveStep, linkStep, putResolution, "
              "readSuccessor, reportedAgain, trackDelivery, afterDelivery, answeredAgain, releasePhase, "
-             "resolvedNote, releasedDelivery, releaseBefore, priorDelivery, priorRefusal, archivedPair,"),
+             "resolvedNote, releasedDelivery, releaseBefore, heldBefore, priorDelivery, priorRefusal, archivedPair,"),
             ("[{}, []]) |", "[{}, [], []]) |"),
             ("new result, progress in {", "new result, progress, tracked in {"),
             ("for (@records <- updated; @trail <- progress) {",
@@ -77,6 +78,8 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
                 view = snapshot(original, run, signal[1], height, steps)
             elif signal[1] == "Before":
                 view = before_head(original, run, signal[2], height, steps)
+            elif signal[1] == "Held":
+                view = held_before(original, run, signal[2], height, steps)
             else:
                 view = snapshot(original, run, signal[1], height, steps)
                 delivery = model_delivery_status.snapshot(base, run, signal[2], height)
@@ -153,6 +156,29 @@ class FreshRelease(model_fresh_outcome.FreshOutcome):
         return super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
 
 
+def held_before(state, run, target, height, steps):
+    """A live first-debit hold can anchor a search without serving as a refusal."""
+    facts, store, job, _, (count, key, saved, budget), slots, _ = state
+    match job:
+        case ["Reported", event, ask, start, report, at, ["NoReply"], _, late]:
+            if (count <= 2 or target != [count, ask, start] or key != [ask, start] or start in saved
+                    or budget != [event, 1, 2, key, []] or at > height):
+                return []
+        case _:
+            return []
+    if count not in slots:
+        return None
+    if not model_fresh_outcome.matches_hold(state, ask):
+        return []
+    _, previous, (_, (fields, _, (_, number, context)), _, _), _ = slots[count]
+    called = fields[2][2]
+    if (len(previous) != 2 or called > at or context[1] != store
+            or facts != ["State", ["NoTurn"], ["At", ["Next", number]], ["Past", context[3]], ["Model", number]]):
+        return []
+    page = prior_delivery(state, run, count - 1, *previous, called, height, steps, [])
+    return ["Held", report, at, late, page] if page else page
+
+
 def before_head(state, run, target, height, steps, *, minimum=None):
     """Pin the first head, then reread the last slot under a nondecreasing count."""
     index, slots = state[4:6]
@@ -198,6 +224,12 @@ def before_head(state, run, target, height, steps, *, minimum=None):
             position -= 1
     except KeyError:
         return None
+    return prior_delivery(state, run, position, step, start, until, height, steps, path)
+
+
+def prior_delivery(state, run, position, step, start, until, height, steps, path):
+    index, slots = state[4:6]
+    count = index[0]
     while position > 1:
         if len(path) >= PAGE_SIZE:
             return ["TooFar", height, count, path]

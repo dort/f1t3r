@@ -209,6 +209,45 @@
     }
   } |
 
+  // A first NoReply is neither a 402 nor permission to spend the
+  // remaining unit. Check the live hold and snapshot its own late
+  // slot before following the immutable link to the preceding input.
+  contract heldBefore(@facts, @store, @job, @index, @target, @height, @steps, out) = {
+    match [index, job] {
+      [[count, key, saved, budget],
+       ["Reported", input, ask, start, report, lost, ["NoReply"], assignment, late]] => {
+        if (count > 2 and target == [count, ask, start] and key == [ask, start] and
+            budget == [input, 1, 2, key, []] and not (saved.contains(start)) and not (height < lost)) {
+          new found in {
+            lookupNote!(index, target, *found) |
+            for (@entry <- found) {
+              match entry {
+                [[old, first], [step, ["ModelReport", [[_, through, [client, winner, called], recipe],
+                  _, ["AwaitAnswer", ["Number", n], ["Context", original, question, past]]],
+                  writer, at], [], [["NoReply"], spent]]] => {
+                  if (step == ask and winner == start and writer == report and at == lost and
+                      not (at < called) and assignment == [client, through, recipe] and spent == budget and
+                      question == ["Question", input, ask] and original == store and
+                      facts == ["State", ["NoTurn"], ["At", ["Number", (n + 1)]], ["Past", past], ["Model", ["Number", n]]]) {
+                    new page in {
+                      priorDelivery!(facts, store, job, index, count - 1, old, first, called, height, steps, [], *page) |
+                      for (@result <- page) {
+                        if (result == []) { out!([]) }
+                        else { out!(["Held", report, lost, late, result]) }
+                      }
+                    }
+                  } else { out!([]) }
+                }
+                _ => out!([])
+              }
+            }
+          }
+        } else { out!([]) }
+      }
+      _ => out!([])
+    }
+  } |
+
   // The first peek binds the observed head. A continuation repeats
   // the last immutable slot, even when new outcomes have accumulated.
   // Never take the earlier key or the cutoff height from the caller.

@@ -202,17 +202,17 @@ def head_lookup(run, uri, head, pages=()):
     if proof["status"] == "Answered":
         rows = entry[1][3][3]
     else:
-        require(proof["status"] == "Refused" or (proof["status"] == "NoReply" and proof["spent"] == 2),
-                "need a first-debit refusal before NoReply")
+        require(proof["status"] in ("Refused", "NoReply"), "unknown report")
         rows = entry[1][1][2][2][3]
-    command = ["ReleaseHistory", "Before", [count, *proof["key"]]]
+    held = proof["status"] == "NoReply" and proof["spent"] == 1
+    command = ["ReleaseHistory", "Held" if held else "Before", [count, *proof["key"]]]
     writers = [read, proof["event"], *proof["key"], proof["writer"], *entry[2][1:2]]
     newer = dict(proof, height=height, rows=rows, writers=writers, repairs=sorted(repair_writers(proof)))
     require(isinstance(pages, (list, tuple)), "invalid history pages")
     for page in pages:
         match page:
             case {"read": read, "result": result} if len(page) == 2:
-                receipt = model_delivery_status.observation(result, run, uri, read, command[1], command[0], *command[2:])
+                receipt, late = read_page(result, run, uri, read, command, newer)
             case _:
                 raise ValueError("need a complete page observation")
         match receipt:
@@ -223,17 +223,29 @@ def head_lookup(run, uri, head, pages=()):
                 count = page_count(command, observed)
             case _:
                 raise ValueError("missing continuation")
-        newer = follow_path(run, read, height, count, newer, path)
+        newer = follow_path(run, read, height, count, newer, path, late)
         require(newer["position"] > 2, "no preceding pair")
         newer["writers"].append(read)
         command = ["ReleaseHistory", "Continue", count, [newer["position"], *newer["key"]]]
     return command, newer
 
 
+def read_page(result, run, uri, read, command, newer):
+    receipt = model_delivery_status.observation(result, run, uri, read, command[1], command[0], *command[2:])
+    if command[1] != "Held":
+        return receipt, None
+    match receipt:
+        case {"details": [ref, ["Held", report, at, list() as late, page]]}:
+            require(report == newer["writer"] and type(at) is int and at == newer["at"],
+                    "different held report")
+            return dict(receipt, details=[ref, page]), late
+    raise ValueError("missing first-debit hold")
+
+
 def page_count(command, observed):
     """Only the first read must still see the original head."""
     require(type(observed) is int and 0 < observed < 2**63, "invalid history count")
-    if command[1] == "Before":
+    if command[1] in ("Before", "Held"):
         require(observed == command[2][0], "changed initial head")
     else:
         require(observed >= command[2], "history count decreased")
@@ -250,7 +262,7 @@ def linked_pair(run, uri, head, latest, pages=()):
     """Authenticate the full path before deriving either of the archived targets."""
     command, newer = head_lookup(run, uri, head, pages)
     read = latest["read"]
-    receipt = model_delivery_status.observation(latest["result"], run, uri, read, command[1], command[0], *command[2:])
+    receipt, late = read_page(latest["result"], run, uri, read, command, newer)
     path = []
     match receipt:
         case {"details": [ref, ["Via", [_, *_] as path, pair]]}:
@@ -263,12 +275,22 @@ def linked_pair(run, uri, head, latest, pages=()):
             page_count(command, count)
         case _:
             raise ValueError("missing linked pair")
-    return receipt, target, follow_path(run, read, height, count, newer, path)
+    return receipt, target, follow_path(run, read, height, count, newer, path, late)
 
 
-def follow_path(run, read, height, count, newer, path):
+def follow_path(run, read, height, count, newer, path, late):
     """Each delivery consumes one row plus its adjacent 402 if it used the last unit."""
     writers, repairs = list(newer["writers"]), set(newer["repairs"])
+    # Only the first page observed this live hold. Later pages can
+    # settle after a late answer or an owner decision changed the job.
+    held = newer.get("held")
+    if late is not None:
+        writer, body = late_copy(late, newer["key"][1], newer["at"], height)
+        if writer:
+            writers.append(writer)
+        held = dict(read=read, height=height, key=newer["key"], client=newer["client"], event=newer["event"],
+                    report=newer["writer"], spent=newer["spent"], request_body=newer["request_body"],
+                    answer=writer, response=model_body.response_bytes(body).hex() if body else None, provider=None)
     offset = 0
     # The initial head can itself be the Note or report after a refusal.
     while True:
@@ -286,7 +308,7 @@ def follow_path(run, read, height, count, newer, path):
         writers.extend([newer["event"], *newer["key"], newer["note"], *confirmation[1:]])
     require(repairs.isdisjoint([read, *writers]), "reused repair writer")
     require(len(set(writers)) == len(writers) and read not in writers, "reused history writer")
-    return dict(newer, height=height, writers=writers, repairs=sorted(repairs))
+    return dict(newer, height=height, writers=writers, repairs=sorted(repairs), held=held)
 
 
 def preceding_note(run, read, height, count, newer, row):
@@ -433,10 +455,13 @@ def recover(run, uri, buffer, original, reply, latest, provider, destination, ou
                 current["destination"] = model_buffered_reply.window(at, stop, back)
             case _:
                 raise ValueError("need one acceptance after the successor delivery Start")
-    return dict(prior=prior, pause=pause, key=old["key"], event=old["event"], report=old["writer"],
-                client=old["client"], answer=writer, response=model_body.response_bytes(body).hex() if body else None,
-                decision=decision, phase=phase[0], proposal=proposal, writers=writers, timing=timing,
-                spent=2 if current else 1, provider=observed, successor=current)
+    audit = dict(prior=prior, pause=pause, key=old["key"], event=old["event"], report=old["writer"],
+                 client=old["client"], answer=writer, response=model_body.response_bytes(body).hex() if body else None,
+                 decision=decision, phase=phase[0], proposal=proposal, writers=writers, timing=timing,
+                 spent=2 if current else 1, provider=observed, successor=current)
+    if head is not None and newer["held"] is not None:
+        audit["held"] = newer["held"]
+    return audit
 
 
 if __name__ == "__main__":
