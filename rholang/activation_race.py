@@ -26,7 +26,7 @@ COVERAGE_SCENARIOS = {"Coverage" + strategy: strategy for strategy in STRATEGIES
 PLAN_SCENARIOS = {**FORECAST_SCENARIOS, **BOUNDS_SCENARIOS, **ONE_PASS_SCENARIOS,
                   **RESUME_SCENARIOS, **QUOTE_SCENARIOS, **COVERAGE_SCENARIOS}
 ROW_SCENARIOS = (*ROW_LAYOUTS, "SlotAdmission", *PLAN_SCENARIOS)
-SERIAL_MODELS = ("ModelAtAsk", "ModelOpen", "ModelPreferred")
+SERIAL_MODELS = ("ModelAtAsk", "ModelOpen", "ModelPreferred", "ModelBuffered")
 MODEL_SCENARIOS = ("ModelWindow", *SERIAL_MODELS)
 SCENARIOS = ("Keep", "Activate", "Race", "PendingCall", *MODEL_SCENARIOS, *TRIAL_SCENARIOS, *DRAFT_SCENARIOS,
              *USE_SCENARIOS, *ROW_SCENARIOS)
@@ -207,11 +207,15 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
         installation, seed, continuation = pending_race.fixture(run, keys)
     elif scenario in MODEL_SCENARIOS:
         from . import model_counted, model_window
-        installation, seed = model_window.fixture(run, keys, scenario)
         model_slots = scenario in SERIAL_MODELS
-        if model_slots and replay_installation_hash is not None and digest(installation) != replay_installation_hash:
-            installation = model_window.original_installation(installation, keys, replay_installation_hash)
-            model_slots = False
+        if scenario == "ModelBuffered":
+            from . import model_buffered_race
+            installation, seed = model_buffered_race.fixture(run, keys)
+        else:
+            installation, seed = model_window.fixture(run, keys, scenario)
+            if model_slots and replay_installation_hash is not None and digest(installation) != replay_installation_hash:
+                installation = model_window.original_installation(installation, keys, replay_installation_hash)
+                model_slots = False
     elif scenario in USE_SCENARIOS:
         from . import at_use
         if scenario == "LastOpen":
@@ -352,7 +356,10 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
         if model_slots:
             expected["slots"] = keys
         check_receipt(installed, expected)
-        result = model_window.exercise(run, seed, batch, scenario)
+        if scenario == "ModelBuffered":
+            result = model_buffered_race.exercise(run, seed, batch)
+        else:
+            result = model_window.exercise(run, seed, batch, scenario)
         return dict(run=run, scenario=scenario, observations=len(seen), **result)
     # Only the three synthetic results recorded in Past are authoritative here.
     ledger = learn_probe.Ledger()

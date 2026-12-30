@@ -293,6 +293,8 @@ if __name__ == "__main__":
     elif checked["scenario"] == "PendingCall":
         print(f"{checked['observations']} deploys checked, question {checked['question']} completed once "
               f"through queue {checked['queue']}, repair awaiting the owner")
+    elif checked["scenario"] == "ModelBuffered":
+        print(f"{checked['observations']} deploys checked, two scripted confirmations and the following Ask")
     elif checked["scenario"] in activation_race.USE_SCENARIOS:
         print(f"{checked['observations']} deploys checked, Open augmented and three tool results compared")
     elif checked["scenario"] in activation_race.DRAFT_SCENARIOS:

@@ -60,15 +60,22 @@ def original_installation(source, keys, recorded_hash):
     return previous
 
 
-def fixture(run, keys, scenario="ModelWindow"):
-    controller, preferred = settings(scenario)
-    source = controller.install(run, model_clients.KEYS, preferred=preferred)
+def bind_slots(source, run, keys, slots):
+    """Bind one actor per host slot and remove all unused fixture roles."""
+    require(len(slots) == len(keys) and set(slots.values()) == set(keys)
+            and slots.keys() <= model_clients.KEYS.keys(), "invalid model slots")
     for role, key in model_clients.KEYS.items():
         arm = f'            "{key}" => role!("{role}")\n'
         require(source.count(arm) == source.count(key) == 1, "unexpected signer route")
-        slot = SLOTS.get(role)
+        slot = slots.get(role)
         source = source.replace(arm, arm.replace(key, slot.upper() + "_PK") if slot else "")
-    source = bound.bind_signers(source, run, keys, runner=True)
+    return bound.bind_signers(source, run, keys, runner=True)
+
+
+def fixture(run, keys, scenario="ModelWindow"):
+    controller, preferred = settings(scenario)
+    source = controller.install(run, model_clients.KEYS, preferred=preferred)
+    source = bind_slots(source, run, keys, SLOTS)
     # Expose the same block channel observation even for an Ignored Start.
     # Neither the caller nor the host can put a height in the command.
     reply = '"kind": kind, "state": [after, chosen, waiting]'
