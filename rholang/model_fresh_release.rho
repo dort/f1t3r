@@ -1,0 +1,100 @@
+  // The NoReply transition wrote the immutable report before publishing
+  // this job. Entry owns cell. Neither closure nor a late write needs to
+  // wait for a private Note while holding it.
+  contract linkStep(@actor, @signal, @identity, @facts, @store, @job, @height, out) = {
+    match [actor, job, facts.nth(4)] {
+      ["owner", ["Reported", input, ask, start, report, lost, ["NoReply"], assignment, late],
+       ["Model", n]] => {
+        for (@index <<- archive) {
+          if (signal == ["SupersedeModel", n, input, ask, store.nth(1), start, report, "owner"] and
+              not (height < lost) and index.nth(1) == [ask, start] and
+              index.nth(3) == [input, 1, 2, [ask, start], []] and not (index.nth(2).contains(start))) {
+            putResolution!(start, ["Superseded", [identity, height, signal], late, assignment],
+                           "Superseded", ["State", ["Turn", ["Rest"]], facts.nth(2), facts.nth(3), ["Ready"]],
+                           store, ["Released", input, ask, start, report, identity], [identity, height, signal], *out)
+          } else { decline!(facts, store, job, *out) }
+        }
+      }
+      _ => resolveStep!(actor, signal, identity, facts, store, job, height, *out)
+    }
+  } |
+
+  // ResumeModel does not debit the allowance. Only the successor
+  // Start can change the grant while this NoReply is still the head.
+  contract readSuccessor(@input, @debit, @budget, @job, out) = {
+    match job {
+      ["ModelJob", ["Question", event, step], priority, through, claim, recipe] => {
+        new expected in {
+          match claim {
+            [] => expected!(debit)
+            [_, winner, _] => expected!([input, 2, 2, [step, winner], []])
+            _ => expected!([])
+          } |
+          for (@spent <- expected) {
+            if (event == input and spent != [] and spent == budget) {
+              out!(["Ask", step, [priority, through, claim, recipe], budget])
+            } else { out!([]) }
+          }
+        }
+      }
+      _ => out!([])
+    }
+  } |
+
+  // The runner pins the report by position and both writers. Inspect the
+  // live job only if this is still the head. A later head cannot license a
+  // wake. The job, allowance, decision and late slot share one joint peek.
+  contract resolvedNote(@facts, @store, @job, @index, @target, @height, out) = {
+    new found in {
+      lookupNote!(index, target, *found) |
+      for (@entry <- found) {
+        match [target, entry] {
+          [[position, step, key], [previous, [ask, ["ModelReport",
+            [[_, through, [client, start, _], recipe], _, ["AwaitAnswer", ["Number", n],
+              ["Context", original, ["Question", input, question], past]]], report, lost],
+            [], [["NoReply"], debit]]]] => {
+            if (key == start and step == ask and question == ask and
+                debit == [input, 1, 2, [ask, start], []] and index.nth(2).contains(start)) {
+              match index.nth(2).get(start) {
+                ["Superseded", [owner, at, command], late, assignment] => {
+                  if (command == ["SupersedeModel", ["Number", n], input, ask, original.nth(1), start, report, "owner"] and
+                      assignment == [client, through, recipe] and not (at < lost) and not (height < at)) {
+                    new phase in {
+                      if (position < index.nth(0)) { phase!(["Archived"]) }
+                      else {
+                        if (index.nth(1) == [ask, start] and store == original and facts.nth(3) == ["Past", past]) {
+                          match job {
+                            ["ModelJob" ...rest] => {
+                              if (facts.nth(4) == ["Model", ["Number", (n + 1)]]) {
+                                readSuccessor!(input, debit, index.nth(3), job, *phase)
+                              } else { phase!([]) }
+                            }
+                            _ => {
+                              if (job == ["Released", input, ask, start, report, owner] and
+                                  facts.nth(1) == ["Turn", ["Rest"]] and facts.nth(4) == ["Ready"] and
+                                  facts.nth(2) == ["At", ["Number", (n + 1)]] and index.nth(3) == debit) {
+                                phase!(["Released"])
+                              } else { phase!([]) }
+                            }
+                          }
+                        } else { phase!([]) }
+                      } |
+                      for (@current <- phase) {
+                        if (current == []) { out!([]) }
+                        else {
+                          out!([height, target, index.nth(0), previous, entry.nth(1),
+                                [owner, at, command], late, current])
+                        }
+                      }
+                    }
+                  } else { out!([]) }
+                }
+                _ => out!([])
+              }
+            } else { out!([]) }
+          }
+          _ => out!([])
+        }
+      }
+    }
+  } |

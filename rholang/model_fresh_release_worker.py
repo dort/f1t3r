@@ -1,0 +1,127 @@
+"""Audit the released fresh question before its successor reports. No signer or dispatch."""
+import json
+import sys
+
+from . import (model_body, model_clients, model_clients_worker, model_counted, model_delivery_status,
+               model_encoding_worker, model_flat, model_fresh_claim, model_fresh_reply)
+from .probe import require
+from .protocol import check_receipt
+
+
+def released(receipt, run, read, target):
+    """The resolution must name precisely the immutable first debit."""
+    match receipt:
+        case {"details": [ref, [height, query, count, previous,
+              [_, ["ModelReport", _, _, _], [], _] as entry, [str(owner), closed, command] as decision, late, phase]]}:
+            require(receipt == dict(run=run, kind="ReleaseHistory", effect=["Quiet"], details=receipt["details"])
+                    and ref == read and owner and type(closed) is int, "wrong release observation")
+        case _:
+            raise ValueError("missing resolution")
+    history = dict(receipt, kind="ModelHistory", details=[ref, [height, query, count, previous, entry]])
+    old = model_flat.recover(receipt=history, run=run, read=read, target=target)
+    require(target and old["spent"] == 1 and old["status"] == "NoReply" and old["at"] <= closed <= height,
+            "wrong report for release")
+    ask, start = old["key"]
+    expected = ["SupersedeModel", ["Number", old["number"]], old["event"], ask, old["repair"],
+                start, old["writer"], "owner"]
+    check_receipt({"command": command}, {"command": expected})
+    match late:
+        case []:
+            pass
+        case [str(writer), at, body] if writer and type(at) is int:
+            require(old["at"] <= at <= height and body in model_body.reports(start), "wrong late answer")
+        case _:
+            raise ValueError("malformed late answer")
+    require((phase == ["Archived"]) == (old["position"] < count), "wrong release position")
+    return old, decision, late, phase
+
+
+def successor(run, old, decision, phase, height):
+    """Rebuild the later request from the unchanged Past and repair checked in Rholang."""
+    owner, closed, _ = decision
+    wake = ["ResumeModel", old["event"], *old["key"], old["writer"], owner]
+    match phase:
+        case ["Released"]:
+            return [], None, wake
+        case ["Ask", str(step), fields, debit] if step:
+            assignment, recipe = model_encoding_worker.assignment(fields)
+            _, through, claim = assignment
+            start = model_clients_worker.check_assignment(*assignment, height)
+            asked = through - model_clients.WINDOW
+            require(closed <= asked, "Ask before owner release")
+        case _:
+            raise ValueError("need a current release or the following Ask")
+    key = [step, start] if start else old["key"]
+    check_receipt({"debit": debit}, {"debit": [old["event"], 2 if start else 1, 2, key, []]})
+    actions = [(asked, (step, "agent", wake))]
+    if not start:
+        return actions, None, []
+    client, _, at = claim
+    number = old["number"] + 1
+    n = ["Number", number]
+    event = old["event"]
+    actions.append((at, (start, client, ["StartModel", n, event, step, [old["repair"], recipe]])))
+    context = ["Context", old["context"][1], ["Question", event, step], old["context"][3]]
+    wait = model_counted.convert(["AwaitAnswer", n, context], expand=True)
+    request = model_encoding_worker.reconstruct(run, wait, assignment, recipe)
+    return actions, dict(key=key, client=client, number=number, request_body=request["payload"].hex()), []
+
+
+def recover(run, uri, buffer, original, reply, latest, provider, destination, outage):
+    """The host can supply either, both or neither of the two fresh provider rows."""
+    match latest, provider, destination, outage:
+        case ({"read": read, "target": [_, str(ask), str(start)] as target,
+               "result": result, "inclusions": dict() as later},
+              [exchange, *extra], [first, [taken, accepted] as second],
+              {"stopped": stop, "restored": back, "observations": dict() as seen}):
+            require(read not in later, "reused release read")
+        case _:
+            raise ValueError("need the pinned release and the two earlier deliveries")
+    prior, earlier, pause = model_fresh_reply.check_prefix(
+        run, uri, buffer, original, reply, exchange, first, second, outage, read, later)
+    receipt = model_delivery_status.observation(result, run, uri, read, target, "ReleaseHistory")
+    old, decision, late, phase = released(receipt, run, read, target)
+    require(old["earlier"] == prior["targets"][1], "wrong predecessor")
+    height, _, _, _, entry, *_ = receipt["details"][1]
+    fields, base, (_, _, context) = entry[1][1]
+    commands, refs = model_fresh_reply.check_question(
+        prior, earlier, pause, accepted, old, ask, fields, base, context)
+    commands.append((old["writer"], old["client"], ["ReportModel", *refs, start, ["NoReply"]]))
+    actions, current, proposal = successor(run, old, decision, phase, height)
+    owner, closed, command = decision
+    actions.insert(0, (closed, (owner, "owner", command)))
+    writer, body = None, None
+    if late:
+        writer, at, body = late
+        answer = ["AnswerModel", *refs, start, ["Wants", "open_tasks"], body]
+        actions.append((at, (writer, old["client"], answer)))
+    # The late write can straddle the owner, the wake or the new claim.
+    commands.extend(action for _, action in sorted(actions, key=lambda item: item[0]))
+    writers, timing = model_fresh_reply.check_writers(run, uri, original, reply, prior, later, commands, outage)
+
+    rows = {ask: []}
+    if current:
+        rows[current["key"][0]] = []
+    previous = taken
+    for observation in extra:
+        match observation:
+            case [at, {"request_deploy_id": str(step)}] if type(at) is int and at > previous and step in rows:
+                rows[step].append(observation)
+                previous = at
+            case _:
+                raise ValueError("unrelated or out of order provider row")
+    require(extra == [row for group in rows.values() for row in group], "reversed exchanges")
+    observed, reports = model_fresh_claim.check_exchange(
+        run, old, rows[ask], taken, seen, stop, back, answer=writer)
+    require(body is None or body in reports, "different late bytes")
+    if current:
+        current["provider"], _ = model_fresh_claim.check_exchange(
+            run, current, rows[current["key"][0]], taken, seen, stop, back)
+    return dict(prior=prior, pause=pause, key=old["key"], event=old["event"], report=old["writer"],
+                client=old["client"], answer=writer, response=model_body.response_bytes(body).hex() if body else None,
+                decision=decision, phase=phase[0], proposal=proposal, writers=writers, timing=timing,
+                spent=2 if current else 1, provider=observed, successor=current)
+
+
+if __name__ == "__main__":
+    print(json.dumps(recover(**json.load(sys.stdin))))

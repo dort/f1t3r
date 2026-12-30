@@ -5,17 +5,33 @@ from . import model_allowance, model_body, model_clients, model_delayed_answer
 from .probe import require
 
 
+def routes(source, valid, limit, *, first=False):
+    """Use the assignment at closure, even after another repair or Ask."""
+    extra = Path(__file__).with_suffix(".rho").read_text()
+    if first:
+        # FreshOutcome kept the client, window and recipe on the job.
+        # The original Start is bound by the decision and the map key.
+        assignment, same = "[client, through, recipe]", "signal.nth(5) == start"
+        valid = valid.replace("winner", "start")
+        late = "[identity, height, signal.nth(7)]"
+    else:
+        assignment, same = "[_, through, [client, winner, _], recipe]", "winner == start"
+        late = "[identity, height, actor, signal]"
+    extra = extra.replace("ASSIGNMENT", assignment).replace("SAME_START", same).replace("LATE_RETURN", late)
+    extra = extra.replace("VALID_ANSWER", valid.replace("store.nth(1)", "repair"))
+    extra = extra.replace("SPENT", "1" if first else "2").replace("PRIOR", "[]" if first else "_")
+    extra = extra.replace("LIMIT", str(limit))
+    require(source.count("  contract govern(") == source.count("modelStep, reserveModel,") == 1,
+            "unexpected allowance routes")
+    source = source.replace("  contract govern(", "  contract liveStep(")
+    source = source.replace("modelStep, reserveModel,", "modelStep, liveStep, wakeStep, reserveModel,")
+    route = '      ["Released" ...rest] => wakeStep!(actor, signal, identity, facts, store, job, height, *out)\n'
+    return source, extra, route
+
+
 class Reopen(model_delayed_answer.DelayedAnswer):
     def disposition(self, source, layer, valid):
-        # Reuse the complete guard for a delayed answer against the repair
-        # at closure. After a wake the live job no longer names that repair.
-        extra = Path(__file__).with_suffix(".rho").read_text()
-        extra = extra.replace("VALID_ANSWER", valid.replace("store.nth(1)", "repair"))
-        extra = extra.replace("LIMIT", str(self.controller.limit))
-        require(source.count("  contract govern(") == source.count("modelStep, reserveModel,") == 1,
-                "unexpected allowance routes")
-        source = source.replace("  contract govern(", "  contract liveStep(")
-        source = source.replace("modelStep, reserveModel,", "modelStep, liveStep, wakeStep, reserveModel,")
+        source, extra, route = routes(source, valid, self.controller.limit)
 
         # Replace the old job-local late slot with the indexed one above.
         begin = layer.index('        } else {\n          match job {\n            ["ModelClosed"')
@@ -30,7 +46,6 @@ class Reopen(model_delayed_answer.DelayedAnswer):
         ):
             require(layer.count(old) == 1, f"unexpected resolution near {old}")
             layer = layer.replace(old, new)
-        route = '      ["Released" ...rest] => wakeStep!(actor, signal, identity, facts, store, job, height, *out)\n'
         return source, layer.replace("PEER", self.peer) + "\n" + extra, route
 
     def transition(self, state, actor, signal, deploy, *, run, height, preferred):

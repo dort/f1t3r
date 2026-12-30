@@ -1,0 +1,139 @@
+"""F8 on a separate FreshOutcome copy. A release neither spends nor refunds a unit."""
+from pathlib import Path
+
+from . import (check_replies, last_batch, model_allowance, model_body, model_clients,
+               model_encoding, model_fresh_outcome, model_reopen)
+from .probe import require
+
+
+class FreshRelease(model_fresh_outcome.FreshOutcome):
+    def install(self, run, keys, *, preferred):
+        source = super().install(run, keys, preferred=preferred)
+        # The original guard also occurs in resolveStep on this copy.
+        valid = model_encoding.answer_guard(source[:source.index("  contract resolveStep(")])
+        source, routes, wake = model_reopen.routes(source, valid, self.controller.limit, first=True)
+        delayed = Path(__file__).with_name("model_delayed_answer.rho").read_text()
+        save = delayed[delayed.index("  contract putResolution("):delayed.index("  // One snapshot")]
+        layer = Path(__file__).with_suffix(".rho").read_text()
+        reader = last_batch.reader_route(
+            run, "ReleaseHistory", '["ReleaseHistory", target]',
+            "@facts, @store, @job, _ <<- cell & @index <<- archive",
+            "resolvedNote!(facts, store, job, index, target, height, *result)")
+        history = f'            ["{run}", ["ModelHistory", target]] =>'
+        for old, new in (
+            ("readOutcome, resolveStep,", "readOutcome, resolveStep, linkStep, putResolution, readSuccessor, resolvedNote,"),
+            ("resolveStep!(actor, signal, identity, facts, store, job, height, *out)\n",
+             "linkStep!(actor, signal, identity, facts, store, job, height, *out)\n" + wake),
+            ("  contract entry(", save + routes + "\n" + layer + "\n  contract entry("),
+            (history, reader + history),
+        ):
+            require(source.count(old) == 1, f"unexpected held job route near {old}")
+            source = source.replace(old, new)
+        check_replies.check(source)
+        return source
+
+    def transition(self, state, actor, signal, deploy, *, run, height, preferred):
+        facts, store, job, decisions, index, slots, trail = state
+        count, head, evidence, budget = index
+        ignored = "Ignored", state, ["Quiet"], []
+
+        def save(start, resolution, kind, after, waiting, details):
+            updated = [count, head, {**evidence, start: resolution}, budget]
+            return kind, [after, store, waiting, decisions, updated, slots, trail], ["Quiet"], details
+
+        match signal:
+            case ["ReleaseHistory", target]:
+                if actor != "runner":
+                    return ignored
+                view = snapshot(state, target, height)
+                if view is None:
+                    return None
+                return "ReleaseHistory", state, ["Quiet"], [deploy, view]
+            case ["AnswerModel", _, _, _, _, str(start), _, body] if start in evidence:
+                match evidence[start]:
+                    case ["Superseded", [_, closed, command] as decision, [], [client, through, recipe] as assignment]:
+                        _, n, event, ask, repair, winner, _, _ = command
+                        expected = "Spaced1" if through - model_clients.WINDOW < model_encoding.SWITCH else "Compact1"
+                        if (client == actor and winner == start and closed <= height and recipe == expected
+                                and signal[:-1] == ["AnswerModel", n, event, ask, [repair, recipe], start,
+                                                   ["Wants", "open_tasks"]] and body in model_body.reports(start)):
+                            late = [deploy, height, body]
+                            return save(start, ["Superseded", decision, late, assignment],
+                                        "LateAnswer", facts, job, late)
+                return ignored
+
+        match job:
+            case ["Reported", event, ask, start, report, lost, ["NoReply"], assignment, late] if actor == "owner":
+                if (facts[4][:1] == ["Model"] and height >= lost and start not in evidence
+                        and head == [ask, start] and budget == [event, 1, 2, head, []]
+                        and signal == ["SupersedeModel", facts[4][1], event, ask, store[1], start, report, "owner"]):
+                    decision = [deploy, height, signal]
+                    rest = ["State", ["Turn", ["Rest"]], *facts[2:4], ["Ready"]]
+                    released = ["Released", event, ask, start, report, deploy]
+                    return save(start, ["Superseded", decision, late, assignment], "Superseded", rest, released, decision)
+            case ["Released", event, ask, start, report, owner]:
+                if actor == "agent" and signal == ["ResumeModel", *job[1:]]:
+                    match evidence.get(start):
+                        case ["Superseded", [writer, at, cmd], _, _]:
+                            if (writer == owner and height >= at and head == [ask, start]
+                                    and budget == [event, 1, 2, head, []] and facts[1] == ["Turn", ["Rest"]]
+                                    and facts[4] == ["Ready"] and facts[2] == ["At", ["Next", cmd[1]]]
+                                    and cmd == ["SupersedeModel", cmd[1], event, ask, store[1], start, report, "owner"]):
+                                awake = ["State", ["Turn", ["Think"]], *facts[2:]]
+                                resumed = [awake, store, ["Request", event], *state[3:]]
+                                return super().transition(resumed, actor, ["Step"], deploy, run=run,
+                                                          height=height, preferred=preferred)
+                    return ignored
+                recall = (actor == "owner" and len(signal) == 4 and signal[0] == "Decide"
+                          and isinstance(signal[1], str) and signal[1] in decisions)
+                if not (recall or signal in (["Inspect"], ["Refresh"], ["QueryAttempt"])
+                        or signal[:1] in (["Decision"], ["ModelTranscript"], ["ModelHistory"],
+                                          ["ModelClaim"], ["BufferedTurn"], ["DeliveryStatus"])):
+                    return ignored
+        return super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
+
+
+def snapshot(state, target, height):
+    """Use the immutable report to reconstruct the only acceptable owner target."""
+    facts, store, job, _, index, slots, _ = state
+    count, head, evidence, budget = index
+    if not target:
+        return []
+    try:
+        found = model_allowance.lookup(index, slots, target)
+    except KeyError:
+        return None
+    match found:
+        case [previous, [step, ["ModelReport", [[_, through, [client, start, _], recipe], _,
+              ["AwaitAnswer", n, ["Context", original, ["Question", event, ask], past]]], report, lost],
+              [], [["NoReply"], debit]] as entry]:
+            if (target[1:] != [ask, start] or step != ask or debit != [event, 1, 2, [ask, start], []]):
+                return []
+        case _:
+            return []
+    match evidence.get(start):
+        case ["Superseded", [owner, at, command] as decision, late, assignment]:
+            if (not lost <= at <= height or assignment != [client, through, recipe]
+                    or command != ["SupersedeModel", n, event, ask, original[1], start, report, "owner"]):
+                return []
+        case _:
+            return []
+    if target[0] < count:
+        phase = ["Archived"]
+    elif head != target[1:] or store != original or facts[3] != ["Past", past]:
+        return []
+    elif (job == ["Released", event, ask, start, report, owner] and budget == debit
+          and facts == ["State", ["Turn", ["Rest"]], ["At", ["Next", n]], facts[3], ["Ready"]]):
+        phase = ["Released"]
+    elif (job[:1] == ["ModelJob"] and job[1][:2] == ["Question", event] and facts[4] == ["Model", ["Next", n]]):
+        step, claim = job[1][2], job[4]
+        if budget != ([event, 2, 2, [step, claim[1]], []] if claim else debit):
+            return []
+        phase = ["Ask", step, job[2:], budget]
+    else:
+        return []
+    return [height, target, count, previous, entry, decision, late, phase]
+
+
+if __name__ == "__main__":
+    print(FreshRelease("clientA", 1019).install("0" * 32, model_clients.KEYS, preferred="clientA"), end="")

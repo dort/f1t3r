@@ -7,11 +7,11 @@
           if (index.nth(2).contains(signal.nth(5))) {
             match index.nth(2).get(signal.nth(5)) {
               ["Superseded", [_, closed, ["SupersedeModel", n, input, ask, repair, start, _, "owner"]],
-               [], [_, through, [client, winner, _], recipe]] => {
-                if (winner == start and not (height < closed) and (VALID_ANSWER)) {
+               [], ASSIGNMENT] => {
+                if (SAME_START and not (height < closed) and (VALID_ANSWER)) {
                   putResolution!(start, ["Superseded", index.nth(2).get(start).nth(1),
-                                         [identity, height, actor, signal], index.nth(2).get(start).nth(3)],
-                                 "LateAnswer", facts, store, job, [identity, height, actor, signal], *out)
+                                         LATE_RETURN, index.nth(2).get(start).nth(3)],
+                                 "LateAnswer", facts, store, job, LATE_RETURN, *out)
                 } else { decline!(facts, store, job, *out) }
               }
               _ => decline!(facts, store, job, *out)
@@ -28,7 +28,7 @@
   contract wakeStep(@actor, @signal, @identity, @facts, @store, @job, @height, out) = {
     for (@index <<- archive) {
       match [job, index.nth(3)] {
-        [["Released", input, ask, start, report, decision], [event, 2, LIMIT, grant, _]] => {
+        [["Released", input, ask, start, report, decision], [event, SPENT, LIMIT, grant, PRIOR]] => {
           if (event == input and grant == [ask, start] and index.nth(1) == grant and
               index.nth(2).contains(start) and index.nth(3).nth(1) < index.nth(3).nth(2)) {
             match index.nth(2).get(start) {

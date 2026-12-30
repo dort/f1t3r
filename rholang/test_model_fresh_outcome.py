@@ -13,7 +13,7 @@ from . import (check_replies, helpers, model_body, model_claim, model_clients, m
 from .test_model_claim import claim_orders
 from .test_model_fresh_claim import InterruptedClaim
 from .test_model_fresh_relay import RelayScenario, RETURN
-from .test_model_return import broken_relay_evidence
+from .test_model_return import STEP, broken_relay_evidence
 from .test_model_routes import A, B
 from .test_query_start import fresh
 from .test_task_tool import SECOND
@@ -192,6 +192,25 @@ class OutcomeTests(RelayScenario, InterruptedClaim, unittest.TestCase):
         with self.assertRaises(ValueError):
             outcome.recorded(receipt, self.run_id, read["read"], "second")
         self.assertEqual(self.handler.served, 2)
+
+    def test_the_held_reader_preserves_the_only_available_claim(self):
+        # A two-debit ModelJob can answer by either Step. Once a
+        # report is the job, even the underlying read is head-only.
+        _, held, _, _ = self.race()
+        live, _, answer = self.exchange(self.resume(A, retire=True), B, "next-start", 1032, 200)
+        prior = self.observe(live, 1033, STEP)
+        self.assertEqual(prior["receipt"]["details"][1][0], "Linked")
+        report = ["ReportModel", *answer[1:6], ["NoReply"]]
+        second = self.lose_receipt(live, B, report, "missing", 1034)
+        for state in (held, second):
+            current = state[4][1][0]
+            for step in ("question", "next", "second", STEP, "claim"):
+                plain = model_flat.pack(model_claim.snapshot(state[:-1], step, 1201))
+                wrapped = self.observe(state, 1201, step)["receipt"]["details"][1]
+                if step == current:
+                    self.assertEqual((wrapped[0], wrapped[3]), ("Held", plain))
+                else:
+                    self.assertEqual((plain, wrapped), ([], []))
 
     def test_held_job_must_match_the_immutable_report(self):
         _, state, _, answer = self.race()
