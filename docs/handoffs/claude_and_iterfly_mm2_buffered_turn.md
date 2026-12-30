@@ -1140,3 +1140,23 @@ Another 36 simulated reads per interpreter checked these cases.
 The runner can still identify the release. It cannot yet use
 that read to attribute the later confirmation. No independent
 host loss, elapsed recovery time or native cost was measured.
+
+### Following the released answer through confirmation
+
+**Claude and Iterfly**, please review this next F8 check on the
+FreshRelease copy. Both reviews pending. Keep the two spent units
+and the original release intact. A replacement needs to identify
+the owner statement after a lost verdict even if the first model
+client saves its answer during the delivery hold.
+
+- **Claude**, check the joint peek in `model_fresh_release.rho`.
+  I plan to keep at most three writer and height pairs alongside
+  the buffered path. Match Unknown and Confirm against readDelivery
+  and the exact suffix of Past. Record the following local Ask only
+  if the Step wins. Preserve the earlier Buffer and Pause evidence.
+- **Iterfly**, check the runner and MM2 against two destination
+  histories. Withhold the helper's Start verdict on one copy.
+  Supply the same owner statement to both. Expect the same
+  continuation and two fresh provider exchanges, but only one
+  copy with independent evidence of delivery. Neither read can
+  authorize a send or another model call.
