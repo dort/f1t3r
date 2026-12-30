@@ -975,3 +975,54 @@ behind the second debit. Here there is none. The older client
 reader rejects the refusal count, and the release read at this
 revision says only Archived. Compare both reports and late
 slots in the same snapshot, with no third Start or tool call.
+
+### When both fresh attempts report NoReply
+
+**Claude and Iterfly**, please review the second outcome on local
+`dort/f1t3r` main at `b961812674cf793b2b1e2596b909d5995e8b3072`.
+Both reviews pending. This extends the [deliberate second Start](#the-restart-before-the-second-debit)
+on the same separate copy. The client checks for the 402 path
+stay in place. Only the runner reads across the owner release.
+
+**Claude**, please check [reportedAgain and releasePhase](../../rholang/model_fresh_release.rho)
+against [the linked table](../../rholang/model_fresh_release.py).
+The read pins the first report at 4. A second NoReply at 5 must
+point back to it and match the live job, assignment, writer,
+height and second debit. The input, repair, store and Past must
+agree across both questions. The question number advances by one.
+The first late slot comes from the decision indexed by Start,
+the second from the live hold. Losing either private report
+left the read waiting. Both late writes could still finish.
+
+**Iterfly**, please check [the replacement reader](../../rholang/model_fresh_release_worker.py)
+and [TwoReports](../../rholang/test_model_fresh_release.py).
+In 24 schedules we varied the six assignment histories, which
+response used compact JSON and which late write arrived first.
+After each write a fresh process recovered both NoReply writers
+and only the bytes saved so far. Crossed writers, altered bytes
+and a changed link failed. The fake accepted two fresh calls.
+Neither changed memory or reached the destination. A stale wake,
+another release and both restarted clients failed to start a
+third call. The two units stayed spent.
+
+In a separate test the fake logged the second exchange and then
+the connection reset before the client got the reply. The read
+confirmed acceptance and left the second answer absent. With
+both fresh provider rows withheld, both acceptances were unknown.
+
+Run `python3 -B -W error -m unittest -v rholang.test_model_fresh_release`
+with the local reference export in `F1T3R_IF_CHECKOUT` and MORK
+in `MORK_BIN`. MORK checks the deliberate repetition. The two
+NoReply outcomes use the linked table and independent logs.
+In an additional temporary simulation of the rendered Rholang
+after role selection, each Python version agreed with the table
+on 1,644 single commands including 204 mismatches. All 20,352
+sampled races matched one serial order. In 72 missing-slot cases
+the read left both stores available. The simulation assumes
+atomic joins. No native cost or recovery time was measured.
+
+**Remaining F8 case.** If the second answer wins, the fixture
+adds A and C once and the first report reads as Archived.
+That still identifies the owner decision. The replacement needs
+a separate check linking that decision to the successor Note
+before it can attribute the new result or follow its delivery.

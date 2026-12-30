@@ -331,6 +331,14 @@ that settled first produced A and C and one fresh delivery each.
 The 12 reports that settled first kept the late answer as evidence
 and held the input. Neither client repeated the call.
 
+On a separate F8 copy the [fixture owner's exact release](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-restart-before-the-second-debit)
+left one unit. In 48 offline schedules an agent wake and a new
+confirmed Start led to a deliberate second acceptance. Losing
+the winning Start verdict left both units spent with only one
+acceptance. When [both calls reported NoReply](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#when-both-fresh-attempts-report-noreply),
+the reader recovered both reports and kept late answers with
+their own Starts. All 24 orders held without a third call.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
