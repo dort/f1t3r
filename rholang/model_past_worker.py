@@ -103,13 +103,29 @@ def request(run, n, step, prompt, assignment, recipe, capacity):
 
 
 def live_start(before, pages, *, capacity):
-    """Require verified pages, the original win and a new read, all for one immutable question."""
+    """The four-slot serial fixture permits only A and one four-row page per turn."""
+    def expand(run, read, observed, opened):
+        _, _, (_, (_, n), context) = opened
+        tail = context[3][1:]
+        if n in (7, 8):
+            require(len(tail) == 11, "missing initial history")
+        else:
+            require(len(tail) == 1, "expected the previous Pause")
+            pos, count, _ = model_past.cursor_fields(tail[0])
+            require(n == 2 * pos + 8 and count == 4 * pos + 11, "unrelated Pause")
+        return model_past.expand(context, pages), observed
+
+    return checked_start(before, expand, clients=(A,), capacity=capacity)
+
+
+def checked_start(before, expand, *, clients, capacity):
+    """Require the fixture's verified pages, the original win and a new read for one question."""
     match deepcopy(before):
         case {"run": run, "read": read, "client": client, "records": [],
               "receipt": {"details": [ref, observed, [fields, base, ["AwaitAnswer", ["Number", n],
                   ["Context", store, ["Question", event, step] as question,
-                   [["User", "query-send"], *tail] as past] as context]] as opened]} as receipt}:
-            require(client == A and read == ref, "wrong reader or client")
+                   [["User", "query-send"], *_] as past]]] as opened]} as receipt}:
+            require(client in clients and read == ref, "wrong reader or client")
         case _:
             raise ValueError("missing open question")
     check_receipt(receipt, dict(run=run_id(run), kind="QueryAttempt", effect=["Quiet"], details=[read, observed, opened]))
@@ -117,42 +133,36 @@ def live_start(before, pages, *, capacity):
     number(n + 1)
     assignment, recipe = model_encoding_worker.assignment(fields)
     priority, through, _ = assignment
-    require(not model_clients_worker.check_assignment(*assignment, observed) and priority == A and observed < CUTOFF,
+    require(not model_clients_worker.check_assignment(*assignment, observed) and priority == A and observed < CUTOFF
+            and (client == priority or observed > through),
             "no open priority grant")
     pending_query_worker.manifest(base, store, event, step, run, read)
-    # Only this script starts at seven, releases its first question
-    # once and then consumes two numbers per four-row turn.
-    if n in (7, 8):
-        require(len(tail) == 11, "missing initial history")
-    else:
-        require(len(tail) == 1, "expected the previous Pause")
-        pos, count, _ = model_past.cursor_fields(tail[0])
-        require(n == 2 * pos + 8 and count == 4 * pos + 11, "unrelated Pause")
+    expanded, ready = expand(run, read, observed, opened)
     # Freeze the verified prompt before yielding. Losing or changing a
     # cached page while awaiting settlement cannot change the request.
-    prompt = wire(model_past.expand(context, pages), (", ", ": "), capacity).decode("ascii")
+    prompt = wire(expanded, (", ", ": "), capacity).decode("ascii")
     # The closed command alphabet accepts at most 192 unescaped ASCII
     # characters per writer. The lookup and winning height are below CUTOFF.
-    request(run, n, step, prompt, [priority, through, [A, "f" * 192, CUTOFF - 1]], recipe, capacity)
+    request(run, n, step, prompt, [priority, through, [client, "f" * 192, CUTOFF - 1]], recipe, capacity)
     signal = ["StartModel", ["Number", n], event, step, [store[1], recipe]]
     own, won, after = yield deepcopy(signal)
     require(isinstance(own, str) and re.fullmatch(r"[A-Za-z0-9. _-]{1,192}", own), "invalid Start writer")
     match after:
         case {"run": session, "read": other, "client": reader, "records": [],
               "receipt": {"details": [_, height, [[_, _, [_, _, at], _], _, _]]} as confirmed}:
-            require(session == run and reader == A and read not in (own, other)
-                    and type(at) is int and type(height) is int and observed <= at <= height < CUTOFF,
+            require(session == run and reader == client and read not in (own, other)
+                    and type(at) is int and type(height) is int and observed <= ready <= at <= height < CUTOFF,
                     "unconfirmed grant")
         case _:
             raise ValueError("missing confirmation")
     pending_query_worker.manifest(base, store, event, step, run, other, own)
-    confirmed_fields = [priority, through, [A, own, at], recipe]
+    confirmed_fields = [priority, through, [client, own, at], recipe]
     check_receipt(confirmed, dict(run=run, kind="QueryAttempt", effect=["Quiet"],
                                   details=[other, height, [confirmed_fields, base, opened[2]]]))
     facts = ["State", ["NoTurn"], ["At", ["Number", n + 1]], ["Past", past], ["Model", ["Number", n]]]
     check_receipt(won, dict(run=run, kind="ModelStarted", effect=["Quiet"],
                             state=[facts, store, ["ModelJob", question, *confirmed_fields]],
-                            details=[own, *signal[1:], A, at]))
+                            details=[own, *signal[1:], client, at]))
     status, data = yield request(run, n, step, prompt, confirmed_fields[:3], recipe, capacity)
     require(type(status) is int and status == 200, "expected a scripted success")
     answer = model_body.pack(own, data)
@@ -203,7 +213,7 @@ def flat_note(run, read, height, position, key, slot, pages, capacity):
     return checked_note(run, read, height, position, key, slot, capacity, expand)
 
 
-def checked_note(run, read, height, position, key, slot, capacity, expand):
+def checked_note(run, read, height, position, key, slot, capacity, expand, *, clients=(A,)):
     """Verify the shared claim and debit. Each schedule checks its own pages and MM2 lesson."""
     match slot:
         case [previous, [step, ["ModelNote", fields, base,
@@ -215,7 +225,7 @@ def checked_note(run, read, height, position, key, slot, capacity, expand):
             raise ValueError("missing completed model and send claims")
     assignment, recipe = model_encoding_worker.assignment(fields)
     start = model_clients_worker.check_assignment(*assignment, at)
-    require(start and assignment[0] == assignment[2][0] == A and type(sent) is int and at <= sent <= height,
+    require(start and assignment[0] == A and assignment[2][0] in clients and type(sent) is int and at <= sent <= height,
             "wrong client or delivery height")
     pending_query_worker.manifest(base, store, event, step, run, read, start, note, send)
     require(repair == store[1] and body in model_body.reports(start), "wrong repair or response")

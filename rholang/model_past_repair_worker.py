@@ -1,4 +1,4 @@
-"""Read an interrupted pair and the next repair. No authority to send or repeat."""
+"""Check the new question after a repair, or read the finished history without a grant."""
 from . import model_clients, model_past, model_past_worker as worker, task_tool
 from .probe import require
 from .protocol import check_receipt, run_id
@@ -32,7 +32,7 @@ def recover(run, batch, heights, *, capacity, walk=None, target=None):
     reply, ref = read(["RepairLink", target])
     match reply:
         case {"details": [_, [at, count, [[str(step), str(start)], _] as current,
-                              ["OwnerConfirmed", send, hold, owner], first, second, _] as link]}:
+                              ["OwnerConfirmed", send, _, _] as confirmation, first, second, _] as link]}:
             require(type(count) is int and 4 < count < 2**63 and type(at) is int and at == heights[-1][2],
                     "invalid repair head")
         case _:
@@ -48,12 +48,55 @@ def recover(run, batch, heights, *, capacity, walk=None, target=None):
     require(saved["head"] >= count and old["delivery"][1] == send, "different preceding grant")
     original = old["context"][1]
     check_receipt({"first": first}, {"first": decision(original, old["base"])})
+    writers = [ref]
+
+    def expand(context, n, value, prediction):
+        return expand_lesson(run, read, saved, old, writers, context, n,
+                             confirmation=confirmation, outcome=(value, prediction))
+
+    new = worker.checked_note(run, ref, at, position, key, current, capacity, expand, clients=model_clients.CLIENTS)
+    store = new["context"][1]
+    check_receipt({"second": second}, {"second": decision(store, new["base"])})
+    require(old["delivery"][2] <= new["through"] - model_clients.WINDOW, "send after the next Ask")
+    writers.extend([new["base"], *store[2][:3], new["event"], *new["key"], new["note"], new["delivery"][1]])
+    check_writers(run, saved, old, earlier, writers)
+    return new, old, earlier
+
+
+def live_start(before, batch, *, capacity):
+    """Start only from an open QueryAttempt. Fetch the earlier pair and lesson from scratch."""
+    def expand(run, ref, observed, opened):
+        (_, through, _, _), base, (_, (_, n), context) = opened
+        _, store, (_, event, step), rows = context
+        require(len(rows) == 2, "expected one lesson checkpoint")
+        heights = [[ref, "QueryAttempt", observed]]
+        saved = {}
+        old, earlier = worker.cold_notes(run, batch, heights, capacity=capacity, joined=True, walk=saved)
+        require(old["delivery"][2] <= through - model_clients.WINDOW, "send after the next Ask")
+        writers = [ref, base, *store[2][:3], event, step]
+        read = model_past.verified_reader(batch, heights)
+        expanded = expand_lesson(run, read, saved, old, writers, context, n)
+        check_writers(run, saved, old, earlier, writers)
+        return expanded, heights[-1][2]
+
+    return worker.checked_start(before, expand, clients=model_clients.CLIENTS, capacity=capacity)
+
+
+def check_writers(run, saved, old, earlier, writers):
+    # The Extend manifest is shared by both repairs, so count it only once.
+    pages = {}
+    for reader, receipt, _ in saved["pages"]:
+        cursor, rows = receipt["details"][1]
+        pages[cursor[1]] = [cursor, rows]
+        writers.append(reader)
+    worker.check_turns(run, pages, old, earlier, [*saved["lookups"], *writers])
+
+
+def expand_lesson(run, read, saved, old, writers, context, n, *, confirmation=None, outcome=None):
+    """Verify the three pages between the earlier frozen request and the revised question."""
+    original = old["context"][1]
     _, (_, (_, _, _, old_context, offer, _, _), _, _) = saved["slots"][0]
     last = old_context[3][-1]
-    # The Note omits its own confirmation. Check that next page against
-    # both the historical offer and the independently recorded statement.
-    confirmed = ["Did", "send.0", ["OwnerConfirmed", ["Accepted", run, offer, send], hold, owner]]
-    writers = [ref, hold, owner]
 
     def page(cursor, length):
         pos, total, writer = model_past.cursor_fields(cursor)
@@ -68,47 +111,43 @@ def recover(run, batch, heights, *, capacity, walk=None, target=None):
         writers.extend((reader, writer))
         return rows[:-1], rows[-1]
 
-    def expand(context, n, value, prediction):
-        _, store, _, (user, cursor) = context
-        match store:
-            case [4, _, [ticket, test, _, mode, ["open_tasks", "NoArgs", "Ids", program]], fallback, data]:
-                require(mode in ("Augment", "Replace") and task_tool.legal(program)
-                        and fallback == original[3] and data == original[4] + [["D", "open"]]
-                        and n == old["number"] + 7, "unexpected repair or question")
-            case _:
-                raise ValueError("missing second repair")
-        lesson, previous = page(cursor, 4)
-        local, prior = page(previous, 3)
-        delivery, tail = page(prior, 4)
-        check_receipt({"tail": tail, "rows": delivery}, {"tail": last, "rows": [
-            ["Rested"], confirmed, ["Did", "open_tasks", old["value"]], ["User", "query-send"]]})
-        match lesson:
-            case [["Rested"], result, ["Did", "propose", ["Revise", failed, checked, [],
-                  ["open_tasks", "NoArgs", "Ids", rejected], witness]], ["User", "include-waiting"]]:
-                writers.extend((failed, checked))
-            case _:
-                raise ValueError("missing second lesson")
-        require(task_tool.legal(rejected) and witness == ["Witness", "done", "No", "Yes"]
-                and witness == task_tool.examine(rejected, fallback, data), "wrong second counterexample")
-        report = task_tool.examine(program, fallback, data)
-        require(report[0] != "Witness" and result == ["Did", "propose",
-                ["Compared", ticket, test, failed, store[2][4], report]], "different second comparison")
-        require(local == [["Rested"], ["Did", "open_tasks", report[0][1]], ["User", "query"]],
-                "different rollback query")
-        require([mode, value, prediction] in report, "different selected answer or prediction")
-        return [*context[:3], [user, *lesson, *local, *delivery, *old["context"][3][1:]]]
-
-    new = worker.checked_note(run, ref, at, position, key, current, capacity, expand)
-    store = new["context"][1]
-    check_receipt({"second": second}, {"second": decision(store, new["base"])})
-    require(old["delivery"][2] <= new["through"] - model_clients.WINDOW, "send after the next Ask")
-    # Include the new readers and authors in the earlier uniqueness check.
-    # The Extend manifest is shared by both repairs, so count it only once.
-    writers.extend([new["base"], *store[2][:3], new["event"], *new["key"], new["note"], new["delivery"][1]])
-    pages = {}
-    for reader, receipt, _ in saved["pages"]:
-        cursor, rows = receipt["details"][1]
-        pages[cursor[1]] = [cursor, rows]
-        writers.append(reader)
-    worker.check_turns(run, pages, old, earlier, [*saved["lookups"], *writers])
-    return new, old, earlier
+    _, store, _, (user, cursor) = context
+    match store:
+        case [4, _, [ticket, test, _, mode, ["open_tasks", "NoArgs", "Ids", program]], fallback, data]:
+            require(mode in ("Augment", "Replace") and task_tool.legal(program)
+                    and fallback == original[3] and data == original[4] + [["D", "open"]]
+                    and n == old["number"] + 7, "unexpected repair or question")
+        case _:
+            raise ValueError("missing second repair")
+    lesson, previous = page(cursor, 4)
+    local, prior = page(previous, 3)
+    delivery, tail = page(prior, 4)
+    # Before Start use the statement on the delivery page. After Note,
+    # RepairLink also supplies the private confirmation for comparison.
+    match delivery[1]:
+        case ["Did", "send.0", ["OwnerConfirmed", _, hold, owner]]:
+            writers.extend((hold, owner))
+        case _:
+            raise ValueError("missing previous confirmation")
+    send = old["delivery"][1]
+    if confirmation is not None:
+        check_receipt({"statement": confirmation}, {"statement": ["OwnerConfirmed", send, hold, owner]})
+    confirmed = ["Did", "send.0", ["OwnerConfirmed", ["Accepted", run, offer, send], hold, owner]]
+    check_receipt({"tail": tail, "rows": delivery}, {"tail": last, "rows": [
+        ["Rested"], confirmed, ["Did", "open_tasks", old["value"]], ["User", "query-send"]]})
+    match lesson:
+        case [["Rested"], result, ["Did", "propose", ["Revise", failed, checked, [],
+              ["open_tasks", "NoArgs", "Ids", rejected], witness]], ["User", "include-waiting"]]:
+            writers.extend((failed, checked))
+        case _:
+            raise ValueError("missing second lesson")
+    require(task_tool.legal(rejected) and witness == ["Witness", "done", "No", "Yes"]
+            and witness == task_tool.examine(rejected, fallback, data), "wrong second counterexample")
+    report = task_tool.examine(program, fallback, data)
+    require(report[0] != "Witness" and result == ["Did", "propose",
+            ["Compared", ticket, test, failed, store[2][4], report]], "different second comparison")
+    require(local == [["Rested"], ["Did", "open_tasks", report[0][1]], ["User", "query"]],
+            "different rollback query")
+    if outcome is not None:
+        require([mode, *outcome] in report, "different selected answer or prediction")
+    return [*context[:3], [user, *lesson, *local, *delivery, *old["context"][3][1:]]]

@@ -49,12 +49,14 @@ class Repair(model_past_pair.PastPair):
         except KeyError:
             return None
         match model_flat.pack(current):
-            case [[old, grant], [step, ["ModelNote", ["clientA", through, ["clientA", start, _], _], base,
+            case [[old, grant], [step, ["ModelNote", ["clientA", through, [client, start, started], _], base,
                   ["Context", [4, repair, [ticket, check, owner, mode, _], fallback, rows],
                    ["Question", event, ask], [["User", "query-send"], ["Checkpoint", page, total, _]]],
-                  ["send.0", "fixture", source, query, ["Number", n], active, _, _], _, _],
-                  ["helper", _, _], [["HTTP", "200", _, writer, _, _], debit]]]:
+                  ["send.0", "fixture", source, query, ["Number", n], active, _, _], _, noted],
+                  ["helper", _, claimed], [["HTTP", "200", _, writer, _, _], debit]]]:
                 if not (position > 4 and key == [step, start] and step == ask == query and event == source
+                        and (client == "clientA" or client == "clientB" and started > through)
+                        and through - model_clients.WINDOW <= started <= noted <= claimed <= height
                         and repair == active == owner and start == writer and debit == [event, 1, 2, key, []]
                         and mode in ("Augment", "Replace") and ticket in decisions):
                     return []

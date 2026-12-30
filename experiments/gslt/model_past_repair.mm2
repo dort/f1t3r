@@ -1,7 +1,9 @@
 ; Compare each recovered Note with its own winning question, the offer
 ; it produced, the stored owner choice and its separate first debit.
-(exec 11 (, (Original $v $side $step $start $base $ticket $check $owner $mode $root $answer $shadow)
-            (Slot $v $side $step $start $base $ticket $check $owner $mode $root $answer $shadow)
+; The preferred client need not have won. Match the actual role and
+; execution height to the original observation on each side.
+(exec 11 (, (Original $v $side $step $start $base $ticket $check $owner $mode $root $answer $shadow $client $at)
+            (Slot $v $side $step $start $base $ticket $check $owner $mode $root $answer $shadow $client $at)
             (Adopted $v $side $ticket $check $owner $mode $base)
             (Debit $v $side 1 2 $step $start))
          (, (BoundNote $v $side $step $start $ticket $check $mode $root $answer $shadow)))

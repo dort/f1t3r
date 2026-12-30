@@ -369,6 +369,9 @@ class Processes:
                     _ => selected!(0, []) } |
                     lookupNote!(index, target, *loaded) |
                     for (@position, @key <- selected; @current <- loaded)"""),
+                ("repairLink", "started", """["clientA", through, [client, start, started], _], restored"""),
+                ("repairLink", "if", """if (position > 4 and key == [step, start] and step == ask and step == ref and
+                    (client == "clientA" or (client == "clientB" and started > through)) and"""),
                 ("repairLink", "readRecorded", """readRecorded!(index, [position - 1, old, grant], height, *found) |
                     for (@prior <- found) { match prior { [_, _, _, [_, _], [before,"""),
                 ("repairLink", "out", """if (decisions.get(first) == [["Decide", first, checked, "Replace"], previous,

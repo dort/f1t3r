@@ -11,12 +11,17 @@
       lookupNote!(index, target, *loaded) |
       for (@position, @key <- selected; @current <- loaded) {
         match current {
-          [[old, grant], [step, ["ModelNote", ["clientA", through, ["clientA", start, _], _], restored,
+          [[old, grant], [step, ["ModelNote", ["clientA", through, [client, start, started], _], restored,
             ["Context", [4, repair, [ticket, test, owner, mode, _], fallback, rows],
              ["Question", event, ask], [["User", "query-send"], ["Checkpoint", page, total, _]]],
-            ["send.0", "fixture", input, ref, ["Number", n], active, _, _], _, _],
-            ["helper", _, _], [["HTTP", "200", _, writer, _, _], debit]]] => {
+            ["send.0", "fixture", input, ref, ["Number", n], active, _, _], _, noted],
+            ["helper", _, claimed], [["HTTP", "200", _, writer, _, _], debit]]] => {
+            // A retains priority through the last reserved height. Either
+            // client can win later. Only the recorded winner owns this Note.
             if (position > 4 and key == [step, start] and step == ask and step == ref and
+                (client == "clientA" or (client == "clientB" and started > through)) and
+                not ((through - WINDOW) > started) and not (started > noted) and
+                not (noted > claimed) and not (claimed > height) and
                 event == input and active == repair and repair == owner and start == writer and
                 debit == [event, 1, 2, [step, start], []] and (mode == "Augment" or mode == "Replace") and
                 decisions.contains(ticket)) {
