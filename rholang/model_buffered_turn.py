@@ -124,7 +124,8 @@ def recover(result, run, uri, read, target, buffer, inclusions, *, destination=N
     return evidence
 
 
-def verify(result, run, uri, read, target, buffer, inclusions, destination, pinned):
+def verify(result, run, uri, read, target, buffer, inclusions, destination, pinned, *,
+           confirmation=None, other_writers=()):
     """Retain the checked original context for comparison with a later model question."""
     require(type(pinned) is bool and isinstance(buffer, str) and buffer, "missing Buffer writer")
     expected = [buffer] if pinned else []
@@ -173,9 +174,19 @@ def verify(result, run, uri, read, target, buffer, inclusions, destination, pinn
     extra = [(identity, role, signal) for identity, (role, signal) in zip(ids[:1] + ids[2:], commands)]
     require(isinstance(inclusions, dict), "need the original submissions")
     delivery = dict(receipt, kind="DeliveryStatus", details=[read, view])
-    proof = status.check_status(delivery, run, uri, read, target, destination, inclusions, additional=extra)
+    proof = status.check_status(delivery, run, uri, read, target, destination, inclusions,
+                                additional=extra, other_writers=other_writers)
     # No change to the active tool or its rows is possible on this path.
     expected = [repair, value, shadow] if len(rows) == len(PATH) else []
+    # On the Following copy only, the paired delivery read supplies the
+    # exact confirmation. The caller still has to check the Step's term.
+    if event == "query-send" and len(rows) == 6 and confirmation is not None and outcome != []:
+        match outcome:
+            case ["Ask", _, _, _, str(follow), at] if follow and type(at) is int:
+                require(previous <= at <= observed, "inconsistent following Ask height")
+                expected = ["Ask", *confirmation, follow, at]
+            case _:
+                raise ValueError("invalid following Ask")
     check_receipt({"result": outcome}, {"result": expected})
     return dict(delivery=proof, saved=saved, steps=rows, result=outcome), view
 

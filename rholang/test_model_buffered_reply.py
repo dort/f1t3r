@@ -17,8 +17,12 @@ from .test_query_start import fresh
 from .test_task_package import control
 
 
-class BufferedReply(TurnScenario, unittest.TestCase):
-    def scenario(self, config=(A, B, False), *, peer=True, lose=False, noted=None, decision="owner"):
+class ReplyScenario(TurnScenario):
+    def scenario(self, *args, **kwargs):
+        return self.start_reply(*args, **kwargs)[0]
+
+    def start_reply(self, config=(A, B, False), *, peer=True, lose=False, noted=None, decision="owner",
+                    before_acceptance=False):
         if noted is None:
             noted = self.offered(*config)
         old = model_delivery_status.recover(**self.read_status(noted, 1036))
@@ -86,7 +90,8 @@ class BufferedReply(TurnScenario, unittest.TestCase):
             _, current = self.apply(sent, "runner", ["Inspect"], "inspect-new", 1058)
             self.assertEqual(current["state"], receipt["state"])
             self.assertEqual(current["state"][2], ["Started", offer, "new-send"])
-            helpers.append(log, ["Accepted", self.run_id, offer, "new-send"])
+            if not before_acceptance:
+                helpers.append(log, ["Accepted", self.run_id, offer, "new-send"])
         self.assertEqual(primary.stopped, peer)
         self.assertEqual((primary if peer else alternate).accepted, [])
         self.assertEqual((alternate if peer else primary).accepted, [("helper", "pause"), ("helper", "new-send")])
@@ -103,11 +108,14 @@ class BufferedReply(TurnScenario, unittest.TestCase):
         records = helpers.read(self.log)[offset:]
         self.assertEqual(len(records), 1)
         accepted = helpers.read(log)
-        self.assertEqual(len(accepted), 1 if lose else 2)
-        return dict(run=self.run_id, uri=URI, buffer="buffer", original=original, reply=recent,
-                    provider=[[88, records[0]]], destination=[[at, row] for at, row in zip((5, 107), accepted)],
-                    outage=dict(stopped=10, restored=112 if peer else 48, observations=clocks))
+        self.assertEqual(len(accepted), 1 if lose or before_acceptance else 2)
+        payload = dict(run=self.run_id, uri=URI, buffer="buffer", original=original, reply=recent,
+                       provider=[[88, records[0]]], destination=[[at, row] for at, row in zip((5, 107), accepted)],
+                       outage=dict(stopped=10, restored=112 if peer else 48, observations=clocks))
+        return payload, sent, log
 
+
+class BufferedReply(ReplyScenario, unittest.TestCase):
     def test_replacement_distinguishes_delivery_from_catch_up(self):
         for config in claim_orders():
             with self.subTest(config=config):

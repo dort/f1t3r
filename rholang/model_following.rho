@@ -1,0 +1,21 @@
+  // The first Ask after Confirm is an ordinary GSLT Step. It has no
+  // ModelJob of its own. Keep its writer in the unused result slot of
+  // this query-send only. Start and delivery evidence stay in the index.
+  contract trackFollowing(@prior, @kind, @writer, @height, @details, @after, out) = {
+    match [kind, prior] {
+      ["Ask", [[_, input, "query-send"], [_, _, _, _, _, ["Ask", ask, _]], []]] => {
+        match after {
+          ["State", ["NoTurn"], _, ["Past",
+           [["Did", "send.0", ["OwnerConfirmed", ["Accepted", "RUN_ID",
+              ["send.0", "fixture", event, step, ["Number", n], _, _, _], send], hold, decision]] ...tail]],
+           ["Model", ["Number", nextNumber]]] => {
+            if (event == input and step == ask and nextNumber == (n + 1)) {
+              out!([prior.nth(0), prior.nth(1), ["Ask", send, hold, decision, writer, height]])
+            } else { out!(prior) }
+          }
+          _ => out!(prior)
+        }
+      }
+      _ => trackBuffer!(prior, kind, writer, height, details, *out)
+    }
+  } |

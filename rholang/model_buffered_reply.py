@@ -15,15 +15,17 @@ def window(when, stop, back):
 
 
 def recover(run, uri, buffer, original, reply, provider, destination, outage):
-    """Check the direct success path. No worker journal, dispatch, or retry command.
+    """Follow the new delivery Start, including a later hold or confirmation.
 
     The host supplies the complete provider log since the stop, the destination
     log for both sends, and the time of each acceptance on the host clock.
+    The result gives no authority to dispatch or retry.
     """
     match original, reply:
         case ({"result": before, "read": first, "target": source, "inclusions": prior},
               {"result": after, "read": second, "target": target, "inclusions": later}):
             require(source and first != second, "need distinct reads and the original position")
+            require(isinstance(later, dict), "missing reply submissions")
         case _:
             raise ValueError("missing runner evidence")
     match provider, destination:
@@ -32,7 +34,21 @@ def recover(run, uri, buffer, original, reply, provider, destination, outage):
         case _:
             raise ValueError("need the original send and exactly one new exchange")
 
-    opening, view = turn.verify(before, run, uri, first, source, buffer, prior, [old], True)
+    receipt = status.observation(after, run, uri, second, target, "DeliveryStatus")
+    match receipt:
+        case {"details": [_, [_, _, _, previous, [step,
+              ["ModelNote", [_, through, [client, start, _], recipe], base, context, offer, _, _],
+              ["helper", send, sent], [body, [_, spent, _, _, _]]], _]]}:
+            pass
+        case _:
+            raise ValueError("no delivery Start for the new reply")
+    result = status.check_status(receipt, run, uri, second, target, None, None, records=[record])
+    phase = result["phase"]
+    if phase[0] != "Started":
+        require(target, "pin the interrupted reply by position, Step and model Start")
+    confirmation = phase[1:] if phase[0] == "OwnerConfirmed" else None
+    opening, view = turn.verify(before, run, uri, first, source, buffer, prior, [old], True,
+                               confirmation=confirmation, other_writers=[second, *later])
     delivery, steps = opening["delivery"], opening["steps"]
     require(opening["saved"][2] == "query-send" and len(steps) == 6, "missing buffered model Ask")
     _, _, hold, owner = delivery["phase"]
@@ -41,15 +57,6 @@ def recover(run, uri, buffer, original, reply, provider, destination, outage):
     expected_past = [["User", "query-send"], ["Rested"], ["Did", "send.0", ["OwnerConfirmed", old, hold, owner]],
                      ["Did", "open_tasks", delivery["value"]], *old_context[3]]
 
-    receipt = status.observation(after, run, uri, second, target, "DeliveryStatus")
-    match receipt:
-        case {"details": [_, [_, _, _, previous, [step,
-              ["ModelNote", [_, through, [client, start, _], recipe], base, context, offer, _, _],
-              ["helper", send, _], [body, [_, spent, _, _, _]]], ["Started", _]]]}:
-            pass
-        case _:
-            raise ValueError("no delivery Start for the new reply")
-    result = status.check_status(receipt, run, uri, second, target, None, None, records=[record])
     require(previous == delivery["key"] and result["position"] == delivery["position"] + 1
             and spent == 1 and step == ask and through == height + model_clients.WINDOW
             and result["number"] == delivery["number"] + 2, "unrelated model question")
@@ -59,12 +66,15 @@ def recover(run, uri, buffer, original, reply, provider, destination, outage):
                   {"base": old_base, "context": ["Context", old_context[1], ["Question", buffer, ask], expected_past]})
     note = result["note"]
     refs = [offer[4], buffer, ask, [result["repair"], recipe]]
+    sends, accepted = status.delivery_terms(run, offer, phase)
     commands = [(start, client, ["StartModel", *refs]),
-                (note, client, ["AnswerModel", *refs, start, ["Wants", "open_tasks"], body]),
-                (send, "helper", ["Start", offer])]
+                (note, client, ["AnswerModel", *refs, start, ["Wants", "open_tasks"], body]), *sends]
+    following = opening["result"]
+    if following:
+        require(following[-1] >= sent, "following Ask before delivery Start")
+        commands.append((following[-2], "agent", ["Step"]))
     checked = model_delayed_answer_worker.check_terms(run, uri, later, commands)
-    require(set(prior).isdisjoint(checked) and first not in later and second not in prior
-            and set(checked).isdisjoint([delivery["note"], delivery["event"]]), "reused writer")
+    require(len(set(checked)) == len(checked), "reused writer")
     ordered = [row[1] for row in steps] + checked
     windows = turn.timing(outage, {**prior, **later}, ordered)
     seen = outage["observations"]
@@ -74,11 +84,14 @@ def recover(run, uri, buffer, original, reply, provider, destination, outage):
     if more:
         match more:
             case [[at, row]] if type(at) is int and at >= seen[send][2]:
-                check_receipt({"row": row}, {"row": ["Accepted", run, offer, send]})
+                check_receipt({"rows": [row]}, {"rows": accepted})
+                if confirmation:
+                    require(at <= seen[phase[3]][1], "destination evidence after Confirm submission")
                 received = window(at, stop, back)
             case _:
                 raise ValueError("need one acceptance after the send verdict")
-    return dict(buffer=buffer, writers=ordered, client=client, value=result["value"], timing=windows,
+    return dict(buffer=buffer, targets=[source, [result["position"], *result["key"]]], phase=phase,
+                following=following, writers=ordered, client=client, value=result["value"], timing=windows,
                 provider=window(called, stop, back), destination=received)
 
 

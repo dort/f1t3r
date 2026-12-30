@@ -1,0 +1,16 @@
+; One verified pair of positional reads per view. Opening needs all
+; six writers during the outage. Only the destination log supplies
+; Received. A successful further Step is neither a grant nor a call.
+(exec 11 (, (During $v Opening $buffer $ask)
+            (Question $v $buffer $ask $client $model $note $send)
+            (During $v $client StartModel $ask $model)
+            (During $v Provider $ask $model)
+            (During $v $client Note $model $note)
+            (During $v helper Start $note $send)
+            (During $v Received $buffer $ask $note $send)
+            (During $v owner Unknown $send $hold)
+            (During $v owner Confirm $hold $decision)
+            (Past $v $send $hold $decision)
+            (Following $v $send $hold $decision $writer)
+            (During $v agent Step $writer))
+         (, (Action $v ContinuedDuring $buffer $model $send $writer)))

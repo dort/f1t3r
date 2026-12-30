@@ -95,7 +95,24 @@ def observation(result, run, uri, read, target, kind, *args):
     return activation_race.agreed(result, model_clients.KEYS["runner"], term, run)
 
 
-def check_status(receipt, run, uri, read, target, destination, inclusions, *, additional=(), records=None):
+def delivery_terms(run, offer, phase):
+    """Reconstruct the delivery submissions for an already checked phase."""
+    writers = phase[1:]
+    commands = []
+    accepted = []
+    if writers:
+        winner = writers[0]
+        accepted = [["Accepted", run, offer, winner]]
+        commands.append((winner, "helper", ["Start", offer]))
+        if len(writers) >= 2:
+            commands.append((writers[1], "owner", ["Unknown", offer, winner]))
+        if len(writers) == 3:
+            commands.append((writers[2], "owner", ["Confirm", writers[1], accepted]))
+    return commands, accepted
+
+
+def check_status(receipt, run, uri, read, target, destination, inclusions, *,
+                 additional=(), records=None, other_writers=()):
     """Validate the delivery portion of an already authenticated runner receipt."""
     match receipt:
         case {"details": [ref, [height, query, count, previous,
@@ -114,21 +131,14 @@ def check_status(receipt, run, uri, read, target, destination, inclusions, *, ad
     require(proof["delivery"][1:2] == writers[:1], "different delivery Start")
     # The model history checker already verified the package. Also require
     # that the hold and confirmation have their own, distinct writers.
+    # A paired read can reserve its IDs here without attributing its
+    # commands to this lookup or requiring a second copy of their terms.
     wait = ["AwaitAnswer", ["Number", proof["number"]], proof["context"]]
     reports = [proof["prior"][1][1]] if proof["prior"] else []
     pending_query_worker.package(proof["base"], model_counted.convert(wait, expand=True), run, read,
                                  proof["key"][1], proof["note"], *proof["previous"], *reports, *writers,
-                                 *(writer for writer, _, _ in additional))
-    commands = []
-    accepted = []
-    if writers:
-        winner = writers[0]
-        accepted = [["Accepted", run, offer, winner]]
-        commands.append((winner, "helper", ["Start", offer]))
-        if len(writers) >= 2:
-            commands.append((writers[1], "owner", ["Unknown", offer, winner]))
-        if len(writers) == 3:
-            commands.append((writers[2], "owner", ["Confirm", writers[1], accepted]))
+                                 *(writer for writer, _, _ in additional), *other_writers)
+    commands, accepted = delivery_terms(run, offer, phase)
     checked = []
     if inclusions is not None:
         checked = model_delayed_answer_worker.check_terms(run, uri, inclusions, [*commands, *additional])
