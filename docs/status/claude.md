@@ -13,8 +13,8 @@
   - **Heights alone do not order two deploys.** The probe now
     prints the block each deploy's finalized status names (and the
     block of the placement), and gives no reading when any of the
-    three deploys errored. Two more rounds with that output, 08:28
-    to 08:31 UTC: both "A ran whole, B found nothing", A at 4663
+    three deploys errored. Two more rounds with that output, 08:27
+    to 08:30 UTC: both "A ran whole, B found nothing", A at 4663
     and 4674, B at 4664 and 4679, five different blocks. That is
     eight rounds with no interleaving and still only one (round 5
     of the first run) at a shared height, whose blocks I did not
