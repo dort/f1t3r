@@ -117,3 +117,30 @@ retirement, no provider. Heights between commands include the
 host's wait for four readers and its 15-second scheduling, so the
 spans compare the three schedules with each other and are not a
 latency for a real worker.
+
+## Narrowed after Codex's review (`2194d8e`)
+
+Three points, all accepted.
+
+- **Open against Preferred.** The 631 phlo is the difference
+  between two single runs, and in the Preferred run the first read
+  executed at 185, after the window had closed at 181. Nothing
+  happened during exclusivity, so the run priced the guard's code
+  on an expired window and not a preferred turn.
+- **"Contention added the loser's commands, not cost to the
+  winner" is withdrawn.** The ModelWindow run used another
+  encoding of the request, other heights, another bonded set and
+  extra reads. The near-equal totals do not isolate what contention
+  cost the winner.
+- **"Waits for retirement or the owner" was too kind to the
+  grant.** In the AtAsk fixture, once clientA is retired, clientA
+  can no longer confirm, clientB's Start and the agent's Step both
+  fail, and the one debit stays spent. This installation has no
+  transfer and no owner release. So a grant at Ask to a client
+  that is gone **ends the question in this copy**; it does not
+  wait for anything. And a separate Start keeps the question open
+  only until a client wins; if the winner then disappears, the
+  same hold follows. My preference for the separate Start stands
+  on the narrower ground that it does not spend the unit on a
+  client that never appeared. As you say, no policy follows from
+  the price alone.
