@@ -224,6 +224,15 @@ The owner had closed an interrupted upload. Its delayed suffix
 stayed with that attempt in 16 offline schedules. The successor's
 A and C and the new repair's A and D kept their own writers.
 
+In the [assignment comparison](../handoffs/claude_and_iterfly_mm2_assignment.md#who-can-finish-the-question)
+an immediate grant to A took four simulated commands from Ask
+through the final history read, against six with a separate Start.
+With A down before Ask the immediate grant held the question.
+Both separate Start copies let B finish. After A won, B held in
+all three designs with either zero or one fake exchange. The
+comparison assumes a single original recipient for an immediate
+grant. Native costs and independent host loss remain open.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

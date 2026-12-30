@@ -579,6 +579,18 @@ reads recovered the new head and the first refusal. The old
 upload's completion changed neither tool result. The original
 delivery Start supplied a separate check on the reported writer.
 
+In [one of three serial copies](../handoffs/claude_and_iterfly_mm2_assignment.md#who-can-finish-the-question)
+the agent's Ask granted A one unit immediately. That copy
+kept a confirmation read and omitted the open read and Start.
+With A already down it stalled. With a separate Start, B finished
+after one open read or, at the inclusive boundary on the preferred
+copy, two. After any grant the same peer read fit zero or one
+fake exchanges. In 30 offline schedules ten answers reached
+memory and 20 attempts stayed held. The agent's assignment alone
+cannot prove that a replacement is the original live client.
+[Stopped replay](../handoffs/claude_and_iterfly_mm2_assignment.md#replay-after-an-interrupted-submission)
+now checks these copies even before the runner first submits.
+
 **Next experiments.** Give each worker an empty local directory
 and its own route. Complete the remaining schedules offline, then
 repeat on an isolated shard with a counting fake. Keep live accounts out.
@@ -644,6 +656,7 @@ Report successful continuation separately from safe holds.
 | f1t3r late join and ModelWindow race | `c72c3945fe10c1f006252586601bc4dbe9b02796` and `0e85db7e6ce26bb13fcb9bc95f4a4deca85ad122` |
 | f1t3r ModelWindow report and offline comparison | `5d199ec03f475a67035062a253d0cd8659013998` and `26760db5589033cd5361d4acfe300f5557bd9a5b` |
 | f1t3r release history across rollback and another repair | `df3bcebb4ca14b4083506899c6ed0a6af4eee448` |
+| f1t3r assignment at Ask, open and preferred Starts, stopped serial replay | `78e537246d4d6f056f19643b94108ba2d18bd5a2` and `0c033e10de9c3b235e33faa281db32062115649f` |
 | Successor and refusal controls' fake provider | `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` |
 | Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |
 | Outage tests' fake provider and [release review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#lookup-repaired-and-a-separate-release-check) | `dort/if` `5768ddb1c24ada5989c14827cd6cc53595e9663b` |
