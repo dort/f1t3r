@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from experiments.gslt.check_row_evidence import compare_actions
 from . import (check_replies, evidence, model_clients, model_counted, model_flat, model_past as past,
-               model_release_race, model_window)
+               model_release_race, model_sends, model_window, test_model_release_race as release)
 from .test_activation_race import RUN, URI
 from .test_model_release_race import RecordedFixture, ReleaseFixture, compact_size
 from .test_model_return import broken_relay_evidence
@@ -53,26 +53,116 @@ class PastTests(unittest.TestCase):
             full.run("ModelRelease")
             host = PastFixture(self.fixture, first)
             host.run("ModelPast")
-            self.assertEqual(host.journal[2:200], full.journal[2:])
-            pages = {}
-            for batch in range(2, 101):
-                reply = receipt(host.trace, batch)
-                self.assertEqual(row(host.trace, batch)["views"]["observer"]["term_sha256"],
-                                 row(full.trace, batch)["views"]["observer"]["term_sha256"])
-                if batch in PAUSES:
-                    reply = past.restore_pause(reply, host.deploy_id(batch), pages)
-                self.assertEqual(past.expand(reply, pages), receipt(full.trace, batch), batch)
-                if batch >= 18 and "state" in reply:
-                    rows = reply["state"][0][3][1]
-                    self.assertLessEqual(len(rows), 4)
-                    self.assertEqual(rows[-1], pages[len(pages)][0])
-            self.assertEqual(len(pages), 8)
+            self.check_full(host, full)
             # Count JSON receipt bytes only. These are not phlo or block sizes.
             def totals(trace):
                 return [sum(compact_size(receipt(trace, i)) for i in range(end - 10, end + 1))
                         for end in PAUSES[1:]]
             self.assertLess(max(totals(host.trace)), min(totals(full.trace)))
             self.assertLess(max(totals(host.trace)) - min(totals(host.trace)), 100)
+
+    def check_full(self, host, full):
+        self.assertEqual(host.journal[2:200], full.journal[2:])
+        pages = {}
+        for batch in range(2, 101):
+            reply = receipt(host.trace, batch)
+            self.assertEqual(row(host.trace, batch)["views"]["observer"]["term_sha256"],
+                             row(full.trace, batch)["views"]["observer"]["term_sha256"])
+            if batch in PAUSES:
+                reply = past.restore_pause(reply, host.deploy_id(batch), pages)
+            self.assertEqual(past.expand(reply, pages), receipt(full.trace, batch), batch)
+            if batch >= 18 and "state" in reply:
+                rows = reply["state"][0][3][1]
+                self.assertLessEqual(len(rows), 4)
+                self.assertEqual(rows[-1], pages[len(pages)][0])
+        self.assertEqual(len(pages), 8)
+
+    def reported(self):
+        report = Path(__file__).resolve().parents[1] / "docs/handoffs/claude_shard_runs_of_model_past.md"
+        table = report.read_text().split("## Every batch", 1)[1].split("\n## ", 1)[0]
+        (recorded, original), _, _ = release.ReleaseRaceTests().paired_rows()
+        rows = []
+        for line in table.splitlines():
+            fields = [x.strip().replace(",", "") for x in line.strip("|").split("|")]
+            if not fields[0].isdigit():
+                continue
+            number, slot, kind, at, price, control, size, old_size, depth = fields
+            i = int(number)
+            if i <= 100:
+                batch, role, tag, _, cost, length, _ = original[i - 1]
+                self.assertEqual((i, slot, kind, int(control), int(old_size)), (batch, role, tag, cost, length))
+                self.assertEqual(recorded[i - 1][:3], (i, slot, kind))
+            else:
+                self.assertEqual((control, old_size), ("", ""))
+            rows.append((i, slot, kind, int(at), int(price), int(size), int(depth)))
+        self.assertEqual([r[0] for r in rows], list(range(1, 109)))
+        return rows, original, recorded
+
+    def test_reported_turns_searches_and_complete_cold_recovery(self):
+        rows, original, recorded = self.reported()
+        groups = ((1,), PAUSES, (74, 75), (87, 88, 100))
+        rest = set(range(1, 101)).difference(*groups)
+        self.assertEqual(len(rest), 86)
+        costs = {r[0]: r[4] for r in rows}
+        self.assertEqual([sum(costs[i] for i in group) for group in (*groups, rest)],
+                         [831596, 2552201, 2244697, 2965999, 26199699])
+        self.assertEqual([sum(rows[i - 1][5] for i in group)
+                          for group in (range(1, 101), PAUSES, (101,), range(102, 109))],
+                         [221137, 17435, 3367, 12504])
+        self.assertEqual([costs[i] for i in PAUSES], [441075, 301679, 301642, 301867, 301334, 301550, 301648, 301406])
+        self.assertEqual([rows[i - 1][5] - original[i - 1][5] for i in (75, 88, 100)], [18, 48, -22])
+        self.assertEqual([original[i - 1][4] for i in (29, 99)], [405975, 709872])
+        turns = [[costs[i] for i in range(end - 10, end + 1)] for end in PAUSES[1:]]
+        self.assertEqual(list(map(sum, turns)), [3174962, 3191087, 3211133, 3225120, 3243599, 3264070, 3277734])
+        self.assertEqual([last - first for first, last in zip(turns[0], turns[-1], strict=True)],
+                         [163, -207, 9032, 13203, 8973, 19397, 52780, -232, -18, -46, -273])
+        pages = sum(costs[i] for i in range(102, 109))
+        cold = costs[101] + pages
+        self.assertEqual((costs[101], pages, cold, sum(costs.values())), (226318, 1072466, 1298784, 36092976))
+        self.assertEqual(sum(costs.values()) - cold, 34794192)
+        for baseline, total, saving in ((original, 26380465, 4940783), (recorded, 24487761, 4987064)):
+            gaps = {r[0]: r[4] - costs[r[0]] for r in baseline}
+            self.assertEqual(sum(gaps.values()), total)
+            self.assertEqual(sum(gaps[i] for i in range(89, 100)), saving)
+            self.assertEqual((saving // pages, saving // cold), (4, 3))
+            cumulative = 0
+            for i in range(1, 101):
+                cumulative += gaps[i]
+                self.assertEqual(cumulative > 0, i >= 20, i)
+
+    def test_reported_heights_fit_all_receipts_and_the_frozen_request(self):
+        rows, _, _ = self.reported()
+        host, result = release.ReleaseRaceTests().fit_table(rows, self.fixture, "ModelPast", PastFixture)
+        self.assertEqual((result["pages"], result["request_bytes"]), (7, 12461))
+        proof, pages = self.restart(host.trace[100:])
+        self.assertEqual((proof["position"], list(pages)), (9, list(range(7, 0, -1))))
+        self.assertEqual(proof["key"], [host.deploy_id(i) for i in (90, 92)])
+        self.assertEqual(len(bytes.fromhex(proof["request_body"])), 12461)
+        for pos, page in pages.items():
+            self.assertEqual(page, receipt(host.trace, PAUSES[pos - 1])["details"])
+        if os.getenv("MORK_BIN"):
+            self.check_mm2(host)
+
+        # Replay the same schedule on each other layout. Their original
+        # shard runs have different writers and heights. No phlo is inferred.
+        for scenario, controller in (("ModelRelease", ReleaseFixture), ("ModelRecorded", RecordedFixture),
+                                     ("ModelSends", PastFixture)):
+            class Scheduled(controller):
+                def height(self):
+                    return rows[self.batch - 1][3]
+
+                def deploy_id(self, number):
+                    return host.deploy_id(number)
+
+            if scenario == "ModelSends":
+                peer = Scheduled(model_sends.fixture(RUN, evidence.KEYS))
+                peer.model = model_sends.MODEL
+                peer.run(scenario)
+                self.assertEqual(host.trace[1:], peer.trace[1:])
+            else:
+                peer = Scheduled(model_release_race.fixture(RUN, evidence.KEYS, recorded=scenario == "ModelRecorded"))
+                peer.run(scenario)
+                self.check_full(host, peer)
 
     def issue(self, state, actor, signal):
         return past.MODEL.transition(state, actor, model_counted.convert(signal, expand=True), "read",
@@ -168,7 +258,10 @@ class PastTests(unittest.TestCase):
 
     @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN to match the seven pages")
     def test_mm2_binds_each_frozen_checkpoint_to_its_pause_and_confirmation(self):
-        trace = self.host.trace
+        self.check_mm2(self.host)
+
+    def check_mm2(self, host):
+        trace = host.trace
         cases, atoms = [], {}
 
         def atom(value):
@@ -180,7 +273,7 @@ class PastTests(unittest.TestCase):
             (_, *key), page = receipt(trace, 109 - position)["details"][1]
             _, _, (_, (_, _, _, send), hold, decision) = page[1]
             saved = receipt(trace, pause - 2)["details"]
-            writer = self.host.deploy_id(pause)
+            writer = host.deploy_id(pause)
             facts = [
                 ("Frozen", *map(atom, frozen)),
                 ("Sealed", *map(atom, (writer, slot, count, stored[-1], stored))),

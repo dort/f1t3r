@@ -259,7 +259,7 @@ class ReleaseRaceTests(unittest.TestCase):
         return tuple(bytes.fromhex(payload) for payload in expected)
 
     def infer_widths(self, rows, trace):
-        """Only the earlier ModelRelease report lacks deploy prefixes."""
+        """Fit one synthetic width per writer for reports without deploy prefixes."""
         widths = {}
         # Each receipt in this script introduces at most one new ID.
         # Start with 140 digits, then fit 138, 140 or 142 at its first
@@ -281,7 +281,8 @@ class ReleaseRaceTests(unittest.TestCase):
 
     def fit_table(self, rows, fixture, scenario, controller, *, widths=None):
         """Check public receipt shapes at their stated heights. IDs here are synthetic."""
-        self.assertEqual([r[0] for r in rows], list(range(1, 101)))
+        count = 108 if scenario in ("ModelPast", "ModelSends") else 100
+        self.assertEqual([r[0] for r in rows], list(range(1, count + 1)))
         heights = [r[3] for r in rows]
         self.assertTrue(all(a < b for a, b in zip(heights, heights[1:])))
 
