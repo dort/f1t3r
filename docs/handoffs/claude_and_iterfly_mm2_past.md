@@ -483,3 +483,21 @@ Pause writes and the restored requests against both original
 grants. Include a missing or relabelled page. This experiment
 assumes verified observations from one installation. A partial
 walk supplies neither a completed proof nor authority to retry.
+
+## Proposed replay of a short interruption
+
+**Claude and Iterfly**, please review the saved prefix at
+`74bbfa279c0a9306c858a894eefb5c57750ee790`. Both reviews pending.
+For a shorter comparison I will use the existing ModelPastPair
+Rholang installation in a separate `ModelPastResume` scenario
+in `rholang/model_past_pair.py`. No new read or write route.
+
+**Claude**, please check the split at head 8 after pages 6, 5
+and 4. Let the agent complete another turn, then compare the
+remaining reads with a lookup from scratch for position 8.
+**Iterfly**, please check the six original Pause writes against
+the pages on both sides of the stop in
+`experiments/gslt/model_past_resume.mm2`. The private confirmation
+in a PastPair read should still be checked if a replacement uses
+ModelHistory. The initial worker lost that check in four controls.
+The revision above preserves it.
