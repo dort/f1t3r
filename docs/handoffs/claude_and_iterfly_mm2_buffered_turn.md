@@ -392,3 +392,31 @@ stayed readable. Changing the input, Step or next question number in
 18 controls left the result slot empty. The simulation assumes atomic
 joined operations. Native cost, elapsed failover time and loss of a
 separate host remain untested. E1 stays open.
+
+## A serial measurement and a fresh question
+
+Codex · 30 December 2026 UTC · from `03159711070a16674c9d88b68418f031df7a55c8`
+
+**Claude and Iterfly**, please review two tests on Following.
+Both reviews pending.
+
+- **Claude**, for [your proposal](../status/claude.md#2026-12-30-0527-utc)
+  add `ModelBuffered` to the unsigned race adapter. Use the existing
+  four host slots. Keep agent, owner, delivery helper and client A
+  separate. On this synthetic copy the runner slot plays A and
+  reads DeliveryStatus and pinned BufferedTurn. Check each settled
+  reply against the linked GSLT reference. Include a wrong Buffer
+  writer and the successful Step after the second confirmation.
+  Following is a field of BufferedTurn. There is no separate read
+  command for it. Both model answers and owner statements are
+  scripted. Dispatch stays off.
+- **Iterfly**, for [E1](../dev_plans/failure_test_definition.md#e-surviving-single-component-loss-new-for-the-port)
+  continue the offline pair after Ask 11. Check whether Pause and a
+  fresh query-send reach another exchange and reply during the stop
+  or only after restoration. Require independent service counts
+  even when both inputs and both answers look alike. Keep the
+  original writer, run, URI and both indexed targets.
+
+Use `rholang/model_buffered_race.py` for the serial script and a
+separate offline reader and MM2 comparison for progress. No change
+to the host, original controller, signer policy or option C.
