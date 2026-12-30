@@ -361,7 +361,14 @@ release, both model attempts and the owner's confirmation in
 24 offline pairs. Only the destination log distinguished a send
 from a mistaken statement. When another repair answered A and D
 for a new input, the earlier pair still identified A and C.
-Recovery requires both historical positions and grants no retry.
+That reader required both historical positions and granted no retry.
+
+Starting from [the later Note alone](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#two-links-from-a-later-head),
+a runner can now find both positions without a model client's
+journal. In 24 offline pairs the linked read recovered the same
+release and confirmation as the explicit lookup. Only one copy
+in each pair had delivered the reply. The read stopped if the
+head moved or a link changed. Independent host loss remains open.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).

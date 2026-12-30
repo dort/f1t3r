@@ -731,6 +731,14 @@ in 24 offline pairs. A late answer belongs to the release snapshot.
 The confirmation supplies neither the lost Step writer nor evidence
 that a send reached its destination.
 
+The [next repaired Note](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#two-links-from-a-later-head)
+can also identify the pair. ModelHistory returns the current
+position, Step, Start and previous key. `Before` pins that head and
+follows two links under one peek. A new delivery Start left the
+lookup valid. A new Note moved the head and stopped it. The
+replacement still needs independent evidence for each outside
+acceptance and for the terms submitted by each writer.
+
 On [Claude's ModelBuffered run](../handoffs/claude_shard_runs_of_model_buffered_review_by_codex.md)
 the two recovery reads cost 764,366 phlo. Ask through Note rose
 from 1,552,573 to 1,881,460 on the second turn. ModelOpen and
@@ -824,6 +832,7 @@ Report successful continuation separately from safe holds.
 | f1t3r owner release through the successor Note and delivery Start | `9f075a39da8fcf3ba92a449d6dedaf303ed4371c` |
 | f1t3r owner confirmation and local Ask after release | `08364dd008539f136c6152ab38b49cb37bd82fde` |
 | f1t3r released pair after rollback and another repair | `c48f1759a639b2b29efdcb9ff7c735e17e1372c5` |
+| f1t3r finding the release from the next repaired Note | `6550b8cd99f3aeff3601d63c54b079c34599f691` |
 | f1t3r ModelBuffered shard report and offline comparison | `7c46c3c9d4814bcccb04b1e323a5865b49c722de` and `3236f00d60cbf0f1d3c1f44222f0c1f4c05e4b55` |
 | Successor and refusal controls' fake provider | `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` |
 | Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |
