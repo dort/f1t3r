@@ -295,7 +295,7 @@ lost. A mistaken owner statement before acceptance gave the same
 reads. Only the destination log distinguished the outcomes.
 Six offline runs continued during the stop with a second queue
 for the same role. The [ModelBuffered scenario](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#modelbuffered-for-the-race-host)
-is ready for Claude to measure that path with dispatch off.
+lets the race host replay the controller path with dispatch off.
 
 On [a separate copy](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#a-fresh-reply-after-pause)
 the helper answered the further Ask with Rests. A replacement
@@ -313,6 +313,15 @@ losing the Start verdict and losing the reply after acceptance
 left identical reads. The fake provider counted zero fresh calls
 in the first case and one in the second. Neither restarted client
 repeated the call. The fresh input remained unanswered in both.
+
+With [the winner's saved answer](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#who-delivered-the-saved-answer)
+and independent evidence of readiness for first publication,
+all 24 offline schedules delivered once during the simulated stop.
+The delivery read identified which copy won even with both receipts
+lost. A provider log alone still left a hold. Claude's separate
+[ModelBuffered run](../handoffs/claude_shard_runs_of_model_buffered_review_by_codex.md)
+cost 9,197,427 phlo for 26 scripted batches through the second
+confirmation, the following Ask and three reads. Dispatch was off.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).

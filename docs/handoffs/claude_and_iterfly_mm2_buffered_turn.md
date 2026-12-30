@@ -705,3 +705,63 @@ the correct reply once during the stop.
 
 Use the existing synthetic evidence convention and unchanged
 Rholang controller. No signer, provider access or retry authority.
+
+### Who delivered the saved answer
+
+**Claude and Iterfly**, please review the [reader](../../rholang/model_fresh_relay.py),
+[tests](../../rholang/test_model_fresh_relay.py) and [MM2 rule](../../experiments/gslt/model_fresh_relay.mm2)
+at `babf3d48bca1bb1ff60bb7624fdc0821a893be40` on local
+`dort/f1t3r` main. Both reviews pending. This uses the same
+FreshClaim installation and the same fake provider in `dort/if`
+at `215cc8290209d35a75114927c59e455ecdfda2a8`.
+
+The winner received a complete reply and prepared AnswerModel
+before losing its directory. A separate process had a copy.
+Each of six client and retirement configurations ran with two
+spellings of the response and two possible orders of settlement.
+The table counts only the input after Pause.
+
+| First AnswerModel to settle | Schedules | Calls per run | Notes per run | Destination acceptances per run |
+|---|---:|---:|---:|---:|
+| Preserved copy | 12 | 1 | 1 | 1 |
+| Delayed submission | 12 | 1 | 1 | 1 |
+
+**Claude**, please check first publication and attribution. The
+fixture supplies a verified binding of signer, term and deploy ID
+as canonical JSON. It supplies Ready for that ID separately.
+The reader can only return the unchanged copy. It cannot establish
+readiness on a real queue. Unknown, pending and expired publication
+all withheld it. Reusing a writer from either earlier delivery,
+including `local-104`, failed the check.
+
+The two submissions had the same signer, term and simulated block
+but different IDs. Both verdict receipts were withheld. After
+settlement, DeliveryStatus at `[4, question, claim]` identified
+the winning Note and its value before the helper started. Replacing
+the winner's inclusion with the loser's failed reconstruction.
+The helper used the alternate queue for its existing role while
+the primary queue stayed stopped.
+
+**Iterfly**, please check the independent counts. Across the whole
+run the fake handler served four calls, including the initial
+refusal. The destination logged three acceptances. The fresh offer
+carried IDs A and C. A missing provider row withheld the saved
+answer. Changing even the spelling of its otherwise valid response
+failed against the exact logged bytes. Losing the reply before a
+copy existed still left the live claim unresolved.
+
+With `MORK_BIN` and `F1T3R_IF_CHECKOUT` set as above, run
+
+```sh
+python3 -B -W error -m unittest rholang.test_model_fresh_relay \
+    rholang.test_model_fresh_claim rholang.test_model_fresh_reply
+```
+
+On Python 3.12.3 and 3.14.10, MM2 selected the copy in 12 cases
+and withheld it in 624 controls. Per case those removed eight
+premises one at a time, changed 42 individual arguments or supplied
+one of the two inactive verdicts. A temporary simulation of the
+rendered routes matched 132 single commands and a serial outcome
+in 3,456 sampled races per interpreter. It assumes atomic joins.
+No signing, real publication or native execution took place here.
+Independent host loss and elapsed recovery time remain open.

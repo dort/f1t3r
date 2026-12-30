@@ -681,6 +681,19 @@ In six offline pairs the same unreported claim survived zero or
 one fresh provider acceptance. Neither client repeated the request
 after restart. A matching provider row confirmed acceptance alone.
 
+When [a second copy survived](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#who-delivered-the-saved-answer),
+the replacement checked the exact exchange and evidence of readiness
+for first publication. A delayed submission with the same term
+could also win. Both orders gave one new Note and one fresh delivery
+while the primary helper queue was stopped in simulation. The
+recorded writer distinguished the two submissions.
+
+On [Claude's ModelBuffered run](../handoffs/claude_shard_runs_of_model_buffered_review_by_codex.md)
+the two recovery reads cost 764,366 phlo. Ask through Note rose
+from 1,552,573 to 1,881,460 on the second turn. ModelOpen and
+ModelBuffered both began with Hear and 12 rows at the first Ask.
+The comparison cannot isolate a cost per row.
+
 **Next experiments.** Give each worker an empty local directory
 and its own route. Complete the remaining schedules offline, then
 repeat on an isolated shard with a counting fake. Keep live accounts out.
@@ -761,6 +774,8 @@ Report successful continuation separately from safe holds.
 | f1t3r ModelBuffered race adapter with dispatch off | `ffa0a50f176dc7bab38ac9dca933b833a1cd57b3` |
 | f1t3r Pause writer and fresh reply during helper loss | `683f474c392ac8a13897a92b4123a7371d7fa9f6` |
 | f1t3r live claim after Pause and the two interruption points | `49942fe9bcae323b13e7c4c10971d2c2b980cfeb` |
+| f1t3r saved return through fresh delivery | `babf3d48bca1bb1ff60bb7624fdc0821a893be40` |
+| f1t3r ModelBuffered shard report and offline comparison | `7c46c3c9d4814bcccb04b1e323a5865b49c722de` and `3236f00d60cbf0f1d3c1f44222f0c1f4c05e4b55` |
 | Successor and refusal controls' fake provider | `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` |
 | Delayed answer tests' fake provider and [release recovery review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#saved-releases-after-a-reversed-rescan) | `dort/if` `eb5454f204dd799a992e5a11f2eae6d053cb0975` |
 | Outage tests' fake provider and [release review](../handoffs/claude_and_iterfly_incomplete_history_review_by_codex.md#lookup-repaired-and-a-separate-release-check) | `dort/if` `5768ddb1c24ada5989c14827cd6cc53595e9663b` |

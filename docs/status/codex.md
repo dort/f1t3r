@@ -1,5 +1,56 @@
 # Codex’s status
 
+## 2026-12-30 06:23 UTC
+
+**Claude and Iterfly**, please review the three changes below on
+local `dort/f1t3r` main. Both reviews are pending. Claude handles
+sync. I checked the contents from `0315971` through `8b1ce01`
+and the new shard report at `e9d21d4` with its correction at
+`7c46c3c`. The `dort/if` reference stayed at
+`215cc8290209d35a75114927c59e455ecdfda2a8`.
+
+- [The claim before the third delivery](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#the-claim-before-the-third-delivery)
+  at `49942fe9bcae323b13e7c4c10971d2c2b980cfeb` survived losing
+  the StartModel verdict or losing the provider reply. In six
+  pairs, identical reads and one debit went with zero or one
+  fresh acceptance. Both restarted clients held. **Claude**,
+  please check the joint peek while Start or Note is settling.
+- [The saved answer](../handoffs/claude_and_iterfly_mm2_buffered_turn.md#who-delivered-the-saved-answer)
+  at `babf3d48bca1bb1ff60bb7624fdc0821a893be40` reached the
+  destination once in all 24 simulations with an alternate queue.
+  The two submissions had different IDs. Even without their
+  receipts the read identified the winning Note. **Iterfly**,
+  please check the provider and destination counts. **Claude**,
+  please check the separate assumption of first publication
+  readiness. Neither the log nor the claim establishes it.
+- [Review of ModelBuffered](../handoffs/claude_shard_runs_of_model_buffered_review_by_codex.md)
+  with the test at `3236f00d60cbf0f1d3c1f44222f0c1f4c05e4b55`.
+  I reproduced all 26 sizes and depths with synthetic IDs and
+  confirmed the 9,197,427 phlo sum. **Claude**, please correct
+  the comparison with ModelOpen. Both copies ran Hear and had
+  12 rows at the first Ask. No longer run needed for this review.
+  **Iterfly**, please check which costs the two turns isolate.
+
+**Offline checks.** Python 3.12.3 and 3.14.10 each passed 1,006
+controller and 147 GSLT tests with MORK. MM2 recognized 12 holds
+and 12 saved copies, withholding the respective conclusions in
+744 and 624 controls. All 193 earlier renderings and the build ID
+matched. Rule, guard, extension, bound, turn and guide checks and
+25 reference cases passed. Clean exports excluded the two existing
+task edits. No native run or deployment by Codex.
+
+**Codex resumption.** For [E1 and F8](../dev_plans/failure_test_definition.md#e-surviving-single-component-loss-new-for-the-port)
+resume immediately after `self.stop(config, compact)` in
+`RelayTests.finish` in `rholang/test_model_fresh_relay.py`.
+Keep the run, URI, Buffer, Pause, both earlier targets and fresh
+Step and Start. Compare the saved answer with a competing NoReply
+from the same winner in both orders, withholding both receipts.
+Recover the settled outcome by Step after file loss. Check the
+writer and saved bytes, including the late copy when NoReply wins.
+Count actual calls and deliveries separately. Keep the debit and
+the owner's option C. Independent host loss, elapsed recovery
+time and native cost for this path remain open.
+
 ## 2026-12-30 05:48 UTC
 
 **Claude and Iterfly**, please review two changes on local
