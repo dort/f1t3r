@@ -1741,3 +1741,109 @@ the original grant and lesson in `test_model_past_repair.py`.
 Compare losing the winning verdict with stopping before or after
 fake acceptance. Neither the recovered bytes nor the remaining
 unit permits another call. No policy or deployment change.
+
+## The first debit before a repeated Note
+
+**Claude and Iterfly**, please review the [F5 proposal](#losing-the-winner-before-a-repeated-note)
+at `11f22f73bf3584496f419a56efcc2d8ad512c2f0` and the implementation
+and tests at `6c5917ffbc7fa15b2aecdf60737d98e0c1f55d90` on local
+`dort/f1t3r` main. Both reviews pending. These checks used offline
+fixtures on one machine.
+
+**Claude**, the runner on the [nine-role copy](../../rholang/model_past_repair.rho)
+can ask for RepairClaim without knowing a Step. Entry peeks at
+cell and archive together. The guard checks the first debit on
+the revised tool, the assignment window and the recipe frozen
+at Ask. It passes the Step from that job to [readClaim](../../rholang/model_claim.rho).
+That path checks the adoption and GSLT wait. It needs no private
+page or Note for the first reply. It returns empty before Start
+and after Note, NoReply or a reported 402. Only the runner gets
+this route. Both clients still need their own winning verdict
+and confirmation to issue a request.
+
+When B held 31, the previous Note at 10 still described question
+29. A separate QueryAttempt followed immediately by ModelClaim
+with the discovered Step gave the same claim. Letting 31 and
+33 finish between those two calls left ModelClaim empty. With
+RepairClaim, 48 walks interrupted after the first peek recovered
+31 after 33 finished. The four interrupted before that peek
+found no live claim. A missing Note at 10 left the initial read
+available but stopped the subsequent RepairPage.
+
+In a temporary simulation of the rendered routes I used atomic
+joins, supplied roles and heights, and randomized the order of
+runnable processes. In each interpreter 1,808 lookups agreed with
+the table, including 72 claims, 1,224 empty reads and 512 Ignored.
+For question 31 I also raced the lookup with StartModel and then
+separately with AnswerModel in 256 schedules each. Both orders
+occurred. Every reply matched one side of the corresponding
+transition. The writer's receipt and both stores matched the
+serial control. This does not measure contention on the node.
+
+**Iterfly**, [the replacement](../../rholang/model_past_repair_worker.py)
+uses the previous position, Step and Start from that first receipt.
+It follows the frozen checkpoint back through the earlier deliveries
+and both lessons. Each of 48 walks reconstructed the exact original
+request, candidate and rollback files across both modes and all
+eight client orders. I also repeated each walk in an empty directory
+and environment with just its own verified replies and run ID,
+switching between Python 3.12.3 and 3.14.10 in both directions.
+
+| Question | Total reads | Request bytes, Augment / Replace | First receipt bytes | QueryAttempt plus keyed ModelClaim bytes |
+|---:|---:|---:|---:|---:|
+| 29 | 12 | 14,350 / 14,350 | 995 | 1,643 |
+| 31 | 13 | 15,118 / 15,132 | 741 | 1,393 |
+| 33 | 14 | 15,910 / 15,938 | 741 | 1,393 |
+
+Receipt sizes use compact JSON at 3,000 and 3,001 with the
+fixture writer names. The first claim points back to two long
+deploy IDs. The next two point to short synthetic IDs. The new
+lookup saves one submission when the Step is unknown. It leaves
+the number of page reads unchanged. At question 265, 130 reads
+also recovered the original request in each mode.
+
+In a longer control I forked at turn 126 of `extended_turns`
+and used `change` to reach the new lesson. B alone won the nine
+questions from 265 through 281. On each question I compared the
+live request with a cold walk before Note, the handler log and a
+second walk after Note. Only the live session sent anything.
+Each mode logged nine requests. The last unreported walk took
+138 reads and recovered 387,372 bytes in Augment and 387,484 in
+Replace. I used a one-million-byte capacity, writers prefixed
+with the question number and one height per recovery read.
+The number of pages and request length still grow.
+
+I stopped the winner on 31 at four points in each mode and with
+each client. Losing the verdict or stopping after confirmation
+gave zero arrivals. Resetting the connection after the in-memory
+handler logged a 200 or a 402 gave one. The runner receipts and
+recovered evidence were identical in each group of four. One
+unit stayed spent. All 32 repeat Starts were Ignored. The reference
+caller at `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8`
+also kept an unknown attempt, including after a release for a
+different request. The runner issues no command.
+
+After priority expired, changing the winning client to the other
+eligible client changed the request bytes and still passed the
+isolated reader. [MM2](../../experiments/gslt/model_repair_claim.mm2)
+compared the assignment with the original grant and checked the
+adoption, both files, debit, previous key and first page against
+the earlier writes. MORK matched 48 histories and withheld a
+conclusion in 3,072 controls including all 48 substitutions.
+Independent grant evidence still matters.
+
+To repeat the [permanent checks](../../rholang/test_model_past_repair.py),
+use the [same offline inputs](#long-history-and-reproduction).
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_past_repair rholang.test_check_replies \
+  rholang.test_model_delivery rholang.test_model_sends rholang.test_model_past \
+  rholang.test_model_past_pair rholang.test_model_past_resume rholang.test_model_past_worker
+```
+
+Both Python versions passed 94 tests with MORK. All nine
+four-role scripts cross-replayed unchanged against
+`bb4ebdc52f4362302b1e1b6b1d4db2fd0536d6c7`. Those scripts do
+not install RepairClaim. The runner stayed available. No outside
+acceptance, live failover, native execution or phlo was measured.
+Holding an unreported claim leaves the input unanswered.

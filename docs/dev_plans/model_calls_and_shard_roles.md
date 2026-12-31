@@ -626,6 +626,15 @@ Inspect, the preceding Note and an unrelated page remained
 readable. Only the independent fake handler log established
 acceptance of the model request.
 
+Between Start and Note, [RepairClaim](../handoffs/claude_and_iterfly_mm2_past.md#the-first-debit-before-a-repeated-note)
+selects the live Step, debit and previous archive key in one
+runner peek. After the winner returned and the peer finished
+question 33, that key still led back to the request for 31.
+With no saved Step, discovering it and then requesting ModelClaim
+could miss 31 altogether. A recovered grant supplies no authority
+to repeat. The original assignment caught all 48 substitutions
+of one eligible client for the other in the MM2 comparison.
+
 On the [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#which-snapshot-supplies-a-grant),
 the head keeps one helper grant. The next Note or report archives
 the previous Step, model Start and grant, including an explicit
@@ -1191,6 +1200,7 @@ Report successful continuation separately from safe holds.
 | f1t3r either model client on three questions across the second lesson | `21ccfc2ee698d35745e02b68b06b4eb9b73bda89` and `ac3fe4771e84d5073aaa421429289ba10169dd9d` |
 | f1t3r repeated use of the second repair and the stale worker after takeover | `4ef22a735cb4c7aeff1970684f5addd35ae1f91d` and `f3ceff786e6f1b2faf8fc5294578bad2f9a5c65b` |
 | f1t3r recovering the latest revised Note before or after the helper claim | `618f8cb15edf5c98ef1f6168b805c271062dfc52` |
+| f1t3r recovering an unreported model claim on the revised tool | `6c5917ffbc7fa15b2aecdf60737d98e0c1f55d90` |
 | f1t3r helper wait and paired ModelSends recovery checks | `8c1955fc20039d76009d4451169ce919cbb2f5b4` and `2cd584e0c609993f21a52e4119b502b903424d64` |
 | f1t3r paired ModelSends report and independent review | `062d660716b71e6270a9e69e9f2c2df2e94302c5` and `5f6615319b369021155d22fbd01084e7dfdc4805` |
 | f1t3r ModelSends preview and cross-revision cost check | `0bebb4d71809fb5801e08d4f8e1940c966ad4207` and `5d267eeff832eae0f77c28a8193d0dc3b85f8131` |

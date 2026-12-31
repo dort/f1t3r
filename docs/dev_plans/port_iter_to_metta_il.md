@@ -597,6 +597,15 @@ the Note before taking the cell and archive](../handoffs/claude_and_iterfly_mm2_
 In the missing-Note simulation, the offer stayed open and both
 stores remained available for other reads.
 
+When [the winner stopped before Note](../handoffs/claude_and_iterfly_mm2_past.md#the-first-debit-before-a-repeated-note),
+the latest archived answer still belonged to the preceding input.
+The runner can now read the live grant and the key to its history
+in one peek at the job and debit. In 48 offline checks
+a fresh reader recovered the intended bytes and both MM2 files.
+Losing a winning verdict, a success or a refusal left the same
+claim. Both clients stayed on hold. The outside outcome remained
+unknown without the handler log.
+
 The separate [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#one-live-helper-grant)
 keeps one current helper grant and seals its predecessor when a
 new model outcome arrives. After eight turns the synthetic live
