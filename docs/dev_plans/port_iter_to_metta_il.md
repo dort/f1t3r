@@ -642,6 +642,15 @@ copy. In each of 16 races one Note reached memory. A separate
 rollback test recovered the writer by position, Step and Start.
 Coordinating first publication across machines remains open.
 
+When [the first report was NoReply](../handoffs/claude_and_iterfly_mm2_past.md#the-first-hold-after-the-second-lesson),
+a fresh runner recovered the exact question and both MM2 files.
+It checked the report against the live wait and adoption. All
+12 walks interrupted after the first peek still described the
+original hold after the owner released it and the next attempt
+also reported NoReply. A fresh peek refused the second hold.
+Neither a hold nor a late answer authorizes a repeat. This
+offline test leaves service during the outage unproved.
+
 The separate [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#one-live-helper-grant)
 keeps one current helper grant and seals its predecessor when a
 new model outcome arrives. After eight turns the synthetic live

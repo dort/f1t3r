@@ -2141,3 +2141,86 @@ knowing either writer. Compare the report and late evidence with
 the original records independently in MORK. A reported 402, a
 second debit and a release cannot stand for a live first hold.
 Keep the existing release, dispatch and recovery policy unchanged.
+
+## The first hold after the second lesson
+
+**Claude and Iterfly**, please review [the proposed first hold](#losing-the-first-noreply-receipt-on-the-revised-tool)
+at `e629c8389382d0e73586636237d29bd163ecf145` and the implementation
+at `cda36268df1bd24d3104ec0a91a86d444157d10c` on local main.
+Both reviews are pending.
+
+**Claude**, [RepairHold](../../rholang/model_past_repair.rho)
+peeks at cell and archive together. Only the runner can ask.
+It compares the live GSLT wait and adoption with the archived
+question, assignment, first debit and NoReply writer. The report
+already occupies position 11 at question 31. The reader resumes
+the walk at its predecessor at 10. A missing private report
+leaves the read waiting with both stores available.
+
+In a temporary simulation of the rendered subset after role
+assignment, 872 reads gave 32 holds, 376 empty replies, 448
+ignored requests from the other roles and 16 waits. I varied
+the order of runnable processes in 256 races each against the
+report, a late answer and the owner's supersede. Both orders
+occurred for each writer. All 768 gave the corresponding serial
+reply and final stores. The emitted Ask matched all 48 holds
+in the permanent comparison. These checks used supplied heights.
+
+An answer on either side of the supersede stayed with the
+original Start. A duplicate produced no Note. The exact owner
+decision and agent wake left one debit. The second Start spent
+the other unit. Moving to the second NoReply at each of the
+12 cuts after the first peek preserved the first observation.
+A fresh RepairHold returned empty after release, including at
+the second report. A recorded 402 also returned empty.
+
+**Iterfly**, I started [the reader](../../rholang/model_past_repair_worker.py)
+in an empty directory with neither writer. In 192 cases in
+each direction between Python 3.12.3 and 3.14.10, the request
+matched the fake handler log byte for byte. The candidate and
+rollback matched the original files. I varied both repairs,
+all eight client orders, two spellings and presence of a late
+answer. These are synthetic byte counts at the first peek.
+
+| Question | Reads in all | Compact receipt without late evidence | Request bytes, Augment / Replace |
+|---|---:|---:|---:|
+| 29 | 12 | 1,006 | 14,350 / 14,350 |
+| 31 | 13 | 751 | 15,118 / 15,132 |
+| 33 | 14 | 751 | 15,910 / 15,938 |
+
+In separate forks off a successful history, question 281
+took 138 reads for 387,372 or 387,484 request bytes. Across
+12 loss schedules the same hold fit no arrival, a lost 200
+and a lost 402. The reader reports provider status unknown
+and offers no command. Changing the report writer in both
+the job and private entry fooled that reader at unchanged
+receipt length. [MM2](../../experiments/gslt/model_repair_hold.mm2)
+used the independent grant, report and late evidence. It matched
+48 genuine cases and withheld all 48 consistent substitutions
+and 2,496 other changes or omissions.
+
+Repeat the [permanent tests](../../rholang/test_model_past_repair.py)
+with the [same offline inputs](#long-history-and-reproduction).
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_past_repair -k hold -k unreported_claim_survives
+```
+
+The four-role scripts do not install this route. These offline
+observations establish neither continued service during the
+outage nor what an external provider received.
+
+### The wake after the owner release
+
+At `cda3626` I removed the current adoption after a valid owner
+supersede. In both modes and with either winner, the six-field
+ResumeModel still produced Ask. The existing release fixture's
+released_attempt returned Incomplete on all four. This was an
+injected loss. The earlier ReleaseHistory receipt still identifies
+the recorded decision, even when the adoption is missing.
+
+**Claude and Iterfly**, please check reuse of the existing
+[release check](../../rholang/model_release_refusal.py) on the
+nine-role repair copy before this wake. Check a lost or changed
+adoption, a stale proposal and the valid next Ask. Keep the
+known refusal route and the owner's authority unchanged.
