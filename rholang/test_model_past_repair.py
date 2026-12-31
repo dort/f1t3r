@@ -178,7 +178,7 @@ class RepairTests(unittest.TestCase):
         proof = model_flat.recover(receipt=reply, run=RUN, read="reference", target=pin)
         return flat_batch.encode(proof, counters=False)
 
-    def claim(self, asked, client, capacity=65536, *, tag=""):
+    def claim(self, asked, client, capacity=65536, *, tag="", released=False):
         # The survivor starts with no pages or earlier keys. Simulate one
         # height per read, then settle its command on the checkpointed copy.
         through = asked[2][3]
@@ -187,11 +187,15 @@ class RepairTests(unittest.TestCase):
         batch = Reads(asked, observed + 1)
         live = worker.live_start(before, batch, capacity=capacity)
         signal = next(live)
-        if asked[1][0] == 4:
+        if released:
+            pos = asked[4][0]
+            page = ["RepairPage", asked[-1][pos][0], [pos - 1, *asked[5][pos][1]]]
+            self.assertEqual(batch.commands[:2], [["RepairRelease"], page])
+        elif asked[1][0] == 4:
             self.assertEqual(batch.commands[0], ["RepairPage", asked[-1][len(asked[-1])][0], []])
         else:
             self.assertEqual(batch.commands[0], ["PastPair", []])
-        self.assertEqual(len(batch.commands), len(asked[-1]) + 1)
+        self.assertEqual(len(batch.commands), len(asked[-1]) + 1 + int(released))
         at = observed + len(batch.commands) + 1
         kind, won, effect, details = issue(repair.MODEL, asked, client, signal, tag + "start", at)
         self.assertEqual((kind, details[-2:]), ("ModelStarted", [client, at]))
@@ -1256,24 +1260,27 @@ class RepairTests(unittest.TestCase):
             self.assertEqual(model_flat.pack(awake[0][4]), ["Model", ["Number", 32]])
             self.assertEqual(issue(repair.MODEL, awake, "agent", wake, "again", 2903)[:2], ("Ignored", awake))
 
-    def release_path(self, row, client):
+    def wake_after_loss(self, row):
         held, original = self.report_loss(row)
-        _, n, event, step, (active, recipe), first, *_ = row["answer"]
+        _, n, event, step, (active, _), first, *_ = row["answer"]
         close = ["SupersedeModel", n, event, step, active, first, "report", "owner"]
         wake = ["ResumeModel", event, step, first, "report", "release"]
-        start = ["StartModel", ["Number", 32], event, "wake", [active, recipe]]
-        report = ["ReportModel", *start[1:], "second", ["NoReply"]]
         kind, released, _, decision = issue(repair.MODEL, held, "owner", close, "release", 2901)
         self.assertEqual(kind, "Superseded")
         kind, awake, *_ = issue(repair.MODEL, released, "agent", wake, "wake", 2902)
         self.assertEqual(kind, "Ask")
+        return released, awake, model_flat.pack([original, decision, wake])
+
+    def release_path(self, row, client):
+        released, awake, writes = self.wake_after_loss(row)
+        start = ["StartModel", ["Number", 32], row["answer"][2], "wake", row["answer"][4]]
+        report = ["ReportModel", *start[1:], "second", ["NoReply"]]
         kind, won, *_ = issue(repair.MODEL, awake, client, start, "second", 2907)
         self.assertEqual(kind, "ModelStarted")
         kind, last, _, following = issue(repair.MODEL, won, client, report, "lost", 2908)
         self.assertEqual(kind, "ModelReported")
-        self.assertEqual((held[4][0], last[4][0], last[5][12][1]), (11, 12, held[4][1]))
-        writes = model_flat.pack([original, decision, wake, following])
-        return (released, awake, won, last), writes
+        self.assertEqual((released[4][0], last[4][0], last[5][12][1]), (11, 12, released[4][1]))
+        return (released, awake, won, last), [*writes, model_flat.pack(following)]
 
     def test_repair_release_walk_recovers_both_grants_without_either_key(self):
         for mode, client, other in product(("Augment", "Replace"), model_clients.CLIENTS, model_clients.CLIENTS):
@@ -1447,6 +1454,105 @@ class RepairTests(unittest.TestCase):
         if os.getenv("MORK_BIN"):
             counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_repair_release.mm2", cases)
             self.assertEqual(counts, dict(Held=16, withheld=1680))
+
+    def test_live_successor_after_release_needs_its_own_winning_verdict(self):
+        for mode, client, other in product(("Augment", "Replace"), model_clients.CLIENTS, model_clients.CLIENTS):
+            row, _, _ = self.saved_copy(mode, client)
+            with TemporaryDirectory() as directory:
+                log = Path(directory) / "log"
+                handler = helpers.provider_handler(CHECKOUT)
+                original, _, won, verdict = self.claim(row["asked"], client, tag="q31-")
+                request = original.send(verdict)
+                original.close()
+                self.assertEqual(won, row["won"])
+                first_body = model_body.response_bytes(row["answer"][-1])
+                with patch.object(handler, "send_response", side_effect=ConnectionResetError), \
+                        self.assertRaises(ConnectionResetError):
+                    helpers.exchange_bytes(handler, log, **request, response_body=first_body)
+                self.assertTrue(query_start_worker.matches_bytes(helpers.read(log), request, first_body, status=200))
+                _, awake, _ = self.wake_after_loss(row)
+                self.assertEqual(awake[4][3][1], 1)
+                live, signal, second, verdict = self.claim(awake, other, tag="q32-", released=True)
+                self.assertEqual((handler.served, second[4][3][1]), (1, 2))
+                self.assertEqual(signal, ["StartModel", ["Number", 32], "q31-input", "wake", ["adopt", "Compact1"]])
+                expected = worker.released(RUN, Reads(second), [], capacity=65536)
+                self.assertEqual(expected["first"]["request_body"], request["payload"].hex())
+                for role in model_clients.CLIENTS:
+                    self.assertEqual(issue(repair.MODEL, second, role, signal, "copy", 3001)[:2], ("Ignored", second))
+                    with self.assertRaisesRegex(ValueError, "no open priority"):
+                        next(worker.live_start(question(second, role, "restart", 3001), Reads(second), capacity=65536))
+
+                request = live.send(verdict)
+                self.assertEqual(request["payload"].hex(), expected["second"]["request_body"])
+                body = model_body.response_bytes(model_body.reports(verdict[0])[1])
+                answer = live.send(helpers.exchange_bytes(handler, log, **request, response_body=body))
+                live.close()
+                self.assertEqual(handler.served, 2)
+                self.assertTrue(query_start_worker.matches_bytes(helpers.read(log)[1:], request, body, status=200))
+
+                # If the second answer also goes missing, both late copies
+                # stay attached to their own Starts and neither reaches memory.
+                missing = ["ReportModel", *answer[1:6], ["NoReply"]]
+                kind, held, *_ = issue(repair.MODEL, second, other, missing, "lost", 3002)
+                self.assertEqual(kind, "ModelReported")
+                for role, command, writer in ((other, answer, "later"), (client, row["answer"], "prior")):
+                    kind, held, *_ = issue(repair.MODEL, held, role, command, writer, 3003)
+                    self.assertEqual((kind, held[:2]), ("LateAnswer", second[:2]))
+                proof = worker.released(RUN, Reads(held, 3010), [], capacity=65536)
+                for item, writer in (("first", "prior"), ("second", "later")):
+                    self.assertEqual(proof[item]["request_body"], expected[item]["request_body"])
+                    self.assertEqual(proof[item]["late"][0], writer)
+                # On the success fork only the second answer can run the tool.
+                kind, noted, *_ = issue(repair.MODEL, second, other, answer, "note", 3002)
+                self.assertEqual((kind, noted[2][0]), ("Note", "Offered"))
+                self.assertEqual(noted[2][1][-1], row["proof"]["value"])
+                self.assertEqual(issue(repair.MODEL, noted, other, answer, "again", 3003)[:2], ("Ignored", noted))
+                kind, late, *_ = issue(repair.MODEL, noted, client, row["answer"], "late", 3003)
+                self.assertEqual((kind, late[:3]), ("LateAnswer", noted[:3]))
+
+    def test_live_successor_checks_the_same_open_question_through_a_rival_start(self):
+        row, _, _ = self.saved_copy("Replace", past.A)
+        (released, awake, won, held), _ = self.release_path(row, "clientB")
+        before = question(awake, past.A, "reader", 2906)
+        for state in (released, won, held):
+            with self.assertRaisesRegex(ValueError, "no open question"):
+                next(worker.live_start(before, Reads(state, 2909), capacity=65536))
+        with self.assertRaisesRegex(ValueError, "no open priority"):
+            next(worker.live_start(question(awake, "clientB", "peer", 2906), Reads(awake), capacity=65536))
+        for field, value in (((0, 1), 2905), ((1,), "other"), ((2, 2, 1, 4), []),
+                             ((2, 2, 2, 1), "other"), ((2, 2, 2, 2), "other"), ((2, 2, 3, 1, 3), "other")):
+            mixed = deepcopy(before)
+            node = mixed["receipt"]["details"][2]
+            for key in field[:-1]:
+                node = node[key]
+            node[field[-1]] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                next(worker.live_start(mixed, Reads(awake, 2907), capacity=65536))
+
+        for missing in ("verdict", "confirmation"):
+            live, _, _, (writer, verdict, after) = self.claim(awake, past.A, tag="q32-", released=True)
+            with self.subTest(missing=missing), self.assertRaises(ValueError):
+                live.send((writer, {} if missing == "verdict" else verdict, {} if missing == "confirmation" else after))
+
+        for cut in range(1, 13):
+            reads = Reads(awake, 2907)
+            start = ["StartModel", ["Number", 32], "q31-input", "wake", ["adopt", "Compact1"]]
+            kind, rival, *_ = issue(repair.MODEL, awake, "clientB", start, "rival", 2907 + cut)
+            self.assertEqual(kind, "ModelStarted")
+
+            def race(commands):
+                if len(reads.commands) == cut:
+                    reads.state = rival
+                return reads(commands)
+
+            live = worker.live_start(before, race, capacity=65536)
+            candidate = next(live)
+            self.assertIs(reads.state, rival)
+            kind, same, effect, details = issue(repair.MODEL, rival, past.A, candidate, "loser", 3000)
+            self.assertEqual((kind, same), ("Ignored", rival))
+            receipt = model_flat.pack(dict(run=RUN, kind=kind, state=same[:3], effect=effect, details=details))
+            with self.assertRaises(ValueError):
+                live.send(("loser", receipt, question(rival, past.A, "after", 3001)))
 
     def test_hold_rejects_different_live_facts_report_and_reused_writers(self):
         row, _, _ = self.saved_copy("Augment", "clientB")

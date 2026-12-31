@@ -95,7 +95,15 @@ def live_start(before, batch, *, capacity):
     def expand(run, ref, observed, opened):
         (_, through, _, _), base, (_, (_, n), context) = opened
         heights = [[ref, "QueryAttempt", observed]]
-        history = prompt(run, batch, heights, capacity, base, through, context, n, [ref])
+        # On this copy the first revised Ask is 29 at checkpoint 10.
+        # Each Pause advances the checkpoint once and the counter twice.
+        # One extra Ask without a Pause selects a different read. Only
+        # the exact live release and open assignment can satisfy it.
+        _, store, _, rows = context
+        if store[0] == 4 and len(rows) == 2 and n == 2 * model_past.cursor_fields(rows[1])[0] + 10:
+            history = _release(run, batch, heights, capacity, opening=(ref, opened))
+        else:
+            history = prompt(run, batch, heights, capacity, base, through, context, n, [ref])
         return history, heights[-1][2]
 
     return worker.checked_start(before, expand, clients=model_clients.CLIENTS, capacity=capacity)
@@ -178,6 +186,11 @@ def _claim(run, batch, heights, capacity, *, writer=None, recheck=False, held=Fa
 
 def released(run, batch, heights, *, capacity):
     """Read one release snapshot without a key. Neither recovered request is a dispatch grant."""
+    return _release(run, batch, heights, capacity)
+
+
+def _release(run, batch, heights, capacity, *, opening=None):
+    """A live client supplies a verified QueryAttempt and needs only its expanded context."""
     run_id(run)
     require(type(capacity) is int and capacity > 0, "invalid byte capacity")
     reply, ref = model_past.verified_reader(batch, heights)(["RepairRelease"])
@@ -225,8 +238,17 @@ def released(run, batch, heights, *, capacity):
         case _:
             raise ValueError("wrong release phase")
 
+    if opening is not None:
+        reader, opened = opening
+        require(status == "Ask" and not claim, "no open question after release")
+        question = ["Question", event, ask]
+        wait = ["AwaitAnswer", ["Number", n + 1], ["Context", context[1], question, context[3]]]
+        check_receipt({"opened": opened}, {"opened": [fields, base, wait]})
+        writers.append(reader)
     expanded = prompt(run, batch, heights, capacity, base, first["through"], context, n, writers,
                       target=[position - 1, *previous], head=count)
+    if opening is not None:
+        return ["Context", expanded[1], question, expanded[3]]
     first = worker.expanded_note(run, first, assignment, first["recipe"], expanded, capacity)
     if second and second["spent"] == 2:
         following = ["Context", expanded[1], ["Question", event, ask], expanded[3]]
