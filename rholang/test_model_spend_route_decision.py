@@ -254,10 +254,42 @@ class DecisionTests(OfferFixture):
         self.assertEqual(self.peek(won, at=21109)[3], ["peek", []])
         self.apply(second, "agent", ["ResumeModel", *released[2][1:]], "again", 21112, "Ignored")
         self.apply(second, A, path.command, "retry", 21113, "Ignored")
-        # The old decision is still readable by the key of the original report.
-        read = model_past.verified_reader(Reads(second, 21120), [])
-        history, _ = read(["ReleaseHistory", [17, "ask40", "s40"]])
-        self.assertEqual(history["details"][1][-1][:2], ["Reported", "ask41"])
+
+    def test_restart_at_18_finds_the_decision_but_only_the_second_route(self):
+        for (mode, client, style), path in self.paths.items():
+            for at in (None, 21034, 21102):
+                released, verdict = self.release40(path, client, at)
+                opened = self.resume(released)
+                late = ["late40", at, path.answer[-1]] if at else []
+                for who in (A, B):
+                    with self.subTest(mode=mode, client=client, style=style, late=at, winner=who):
+                        won, grant = self.win41(opened, who)
+                        second = self.report41(won, grant, 21121)
+                        read = model_past.verified_reader(Reads(second, 21122), [])
+
+                        # Derive the target from the head before consulting either winning receipt.
+                        history, _ = read(["ModelHistory", []])
+                        observed, key, count, previous, entry = history["details"][1]
+                        target = [count - 1, *previous]
+                        prior, _ = read(["ReleaseHistory", target])
+                        release = prior["details"][1]
+                        route, _ = read(["SpendRoute"])
+                        live, (linked, _) = route["details"][1]
+                        self.assertEqual((observed, key, count, target), (21122, [], 18, [17, "ask40", "s40"]))
+                        self.assertEqual(release[1:3], [target, count])
+                        self.assertEqual(release[5:7], [verdict, late])
+                        self.assertEqual(linked[1:], release[1:])
+                        step, (_, (assignment, _, _), writer, when), _, (outcome, debit) = entry
+                        self.assertEqual(release[7], ["Reported", step, assignment, debit, writer, when, []])
+                        self.assertEqual((outcome, writer, when), (["NoReply"], "lost41", 21121))
+                        self.assertEqual(debit, [grant[2], 2, 2, [grant[3], grant[0]], []])
+                        self.assertEqual(live, grant)
+                        for signal in (["RouteDecision"], ["RouteHold"], ["RouteHistory", target[0]]):
+                            reply, _ = read(signal)
+                            self.assertEqual(reply["details"][1], [])
+                        # Only the fixture can inspect both private reservations here.
+                        for position, receipt in ((17, path.receipt["details"]), (18, grant)):
+                            self.assertEqual(model_flat.pack(second[5]["routes"][position]), receipt)
 
     def test_missing_private_evidence_suspends_only_after_selection(self):
         released, _ = self.release40(self.paths["Buffer", B, 1], B, None)
