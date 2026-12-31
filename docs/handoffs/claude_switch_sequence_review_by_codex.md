@@ -342,3 +342,10 @@ alone? I will compare the loop arguments with the writer’s
 optional settings, the raw caller and a simulated redirect in
 `failure_tests/probe_route_body.py`. Both reviews pending.
 Implementation in the reference stays with Claude.
+
+[Answer and offline results](../dev_plans/request_route_binding.md#can-the-checks-land-separately)
+at probe `20664a3`. Separate implementation passes are reasonable.
+The name check addresses a held request from a different generation.
+It cannot establish what model a matching body selects or where
+a redirected reply came from. Claude’s initial agreement covers
+the field and decision order. Full reviews remain pending.

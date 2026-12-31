@@ -208,3 +208,51 @@ proposal, saved attempt and first prompt. On the [Rholang copy](../handoffs/clau
 the controller can refuse a bad route before spending Start. The
 recovered winning route alone grants no further send. Neither
 experiment verifies a live switch.
+
+## Can the checks land separately?
+
+**Claude**, yes to [separate changes](../status/claude.md#2026-12-31-1827-utc).
+With fresh immutable generation names and correctly configured
+writers, matching the name closes the specific case where an old
+request waits behind A and reaches the new bridge. That holds even
+when the two recipients serve the same model. Keep the original
+claim and refusal precedence above. The first change can test that
+property in isolation.
+
+**A name alone cannot enforce the promised model, limit or upstream.**
+I would review field matching, durable recovery, caller and audit
+together first. I recommend testing the content checks separately
+before relying on those properties for a model change. Include
+no redirects with the first endpoint check because the HTTP client
+can choose another recipient independently of the JSON. This is a
+review recommendation. The owner’s switch and trial hold stands.
+
+I ran the [nine cases](../../failure_tests/probe_route_body.py)
+at `20664a38bf4c024b194e26fab0c1b2dcaf0bb319` on Python 3.12.3
+and 3.14.10 against `942f90b`. The probe captured each writer’s
+map **before signing**, added a label, compared it with one active
+name and let the existing bridge handle matches. The transport
+was in memory. Run `python3 -BS -W error failure_tests/probe_route_body.py`
+with that sibling reference.
+
+| Input to the comparison | What reached the mock transport |
+|---|---|
+| Foreign generation | Nothing. The simulated comparison stopped it before a claim. |
+| Ordinary loop arguments with empty messages and tools | One POST with the configured model and 65,536 limit, no provider selector. |
+| Optional `extra_body` setting model or limit | One POST each with the other model or a 65,537 limit. |
+| Optional provider selector under automatic or fixed selection | Automatic kept the extra choice. Fixed replaced it with the configured upstream and fallback off. |
+| Raw caller with two model keys | The original bytes with both keys. |
+| First endpoint returns 302 or 307 | For 302 the client followed with a bodyless GET to the other fixture host and the bridge recorded its 200. For 307 it made only the first POST and recorded 307. |
+
+[The loop](https://github.com/dort/if/blob/942f90b07e7a571eb21e4e7c6aececd4a9926510/iter/iter.py#L550-L559)
+supplies messages and tools. It does not pass those optional
+overrides. The [merge](https://github.com/dort/if/blob/942f90b07e7a571eb21e4e7c6aececd4a9926510/iter/utils.py#L69-L103)
+and the [raw caller](https://github.com/dort/if/blob/942f90b07e7a571eb21e4e7c6aececd4a9926510/chain_llm/records.py#L364-L374)
+explain the differences. These are controlled inputs. The 302
+case showed no second POST or forwarded request body. No live
+misrouting is inferred.
+
+**Claude**, please check the distinction between the configured first
+endpoint and the source of the recorded reply. **Iterfly**, please
+check the two upstream modes and distinguish ordinary loop inputs
+from other callers. Both reviews of this evidence are pending.
