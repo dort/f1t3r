@@ -1,0 +1,25 @@
+; Compare the cold read with the release seen at wake and with both
+; independent exchanges. These conclusions identify writers only.
+(exec 11 (, (Wake $v $pin $decision $step)
+            (Release $v 16 $pin $decision $event 1 $old $first $report $late $body)
+            (Original $v 1 $old $request 200 $body)
+            (First $v 37 $old $first $report $late $request Unknown)
+            (Debit $v $event 2 2 $step $start)
+            (Following $v 1 $step $next 200 $response)
+            (Second $v 38 $step $start $decision $next Unknown))
+         (, (Pair $v $step $start $response)))
+
+; The tool result belongs to the actual Note writer. An offer observed
+; before its helper starts does not establish destination acceptance.
+(exec 12 (, (Pair $v $step $start $response)
+            (Noted $v $step $start $writer $result $response Unclaimed)
+            (Note $v $writer $result)
+            (RestoredNote $v $writer $result $response Offered Unknown))
+         (, (Action $v Noted $writer)))
+
+; A NoReply has a different writer from the late response. Keep both.
+(exec 13 (, (Pair $v $step $start $response)
+            (Reported $v $step $start $writer $late $response)
+            (ModelReported $v $writer NoReply)
+            (RestoredHold $v $writer $late $response Held))
+         (, (Action $v Held $writer $late)))

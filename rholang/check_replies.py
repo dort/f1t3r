@@ -312,6 +312,53 @@ SPEND_RECHECK_GUARDS = (
 )
 
 
+SPEND_OUTCOME_GUARDS = (
+    ("entry", '"SpendOutcome"', """["RUN_ID", ["SpendOutcome"]] => {
+        for (@actor <- role) { if (actor == "runner") {
+        for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
+        new result in { spendOutcome!(facts, store, job, journal, index, height, *result) |
+        for (@record <- result) { reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "SpendOutcome",
+        "effect": ["Quiet"], "details": [*actual.toString(), record]}) } } } } else {
+        reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []}) } } }"""),
+    ("spendOutcome", "match", """match index {
+        [count, [step, start], _, [event, 2, 2, grant, []]] => {
+        if (count > 4 and grant == [step, start]) {
+        new head in { lookupNote!(index, [], *head) | for (@slot <- head) { match slot {
+        [[old, first], [_, _, _, [_, debit]]] => {
+        if (old != step and first != start and debit == index.nth(3)) {
+        new found in {
+        spendPrior!(facts, store, job, journal, index, [count - 1, old, first], height, *found) |
+        for (@pair <- found) { match pair {
+        [[_, _, _, _, _, _, _, [kind, ask, [_, _, [_, winner, _], _], spent ...rest]], _] => {
+        if ((kind == "Noted" or kind == "Reported") and grant == [ask, winner] and spent == debit) {
+        out!(pair) } else { out!([]) } }
+        _ => out!([]) } } } } else { out!([]) } }
+        _ => out!([]) } } } } else { out!([]) } } _ => out!([]) }"""),
+    ("releasePhase", "answeredAgain", """if (check) {
+        answeredAgain!(facts, store, job, index, key, input, base, original, past, n, height, steps, *out)
+        } else { out!(["Archived"]) }"""),
+    ("answeredAgain", "readDelivery", """readDelivery!(facts, store, job, index, [], height, *found) |
+        for (@view <- found) { match view {
+        [_, _, _, link, [step, ["ModelNote", [priority, through, [client, start, called], recipe],
+         origin, context, ["send.0", "fixture", event, ask, number, repair, writer, value],
+         prediction, noted], delivery, [["HTTP", "200", prefix, winner, first, tail], debit]], status] => {
+        if (link == previous and origin == base and store == original and
+            context == ["Context", original, ["Question", input, step], past] and
+            event == input and ask == step and number == ["Number", (n + 1)] and
+            repair == store.nth(1) and start == winner and index.nth(1) == [step, start] and
+            debit == [input, 2, 2, [step, start], []] and debit == index.nth(3) and
+            facts.nth(0) == "State" and facts.nth(3).nth(0) == "Past" and
+            not (noted < called) and not (height < noted)) {
+        new checked in {
+        afterDelivery!(facts, job, status, steps, delivery, past, n, noted, height, *checked) |
+        for (@valid <- checked) { if (valid) {
+        out!(["Noted", step, [priority, through, [client, start, called], recipe], debit,
+              ["send.0", "fixture", event, ask, number, repair, writer, value], prediction,
+              noted, ["HTTP", "200", prefix, winner, first, tail], delivery, steps])
+        } else { out!([]) } }"""),
+)
+
+
 SPEND_PAGE_GUARDS = (
     ("entry", '"SpendPage"', """["RUN_ID", ["SpendPage", pin, page]] => {
         for (@actor <- role) { if (actor == "runner") {
@@ -619,7 +666,8 @@ class Processes:
         paged = "spendPage" in bodies
         interrupted = "spendInterrupted" in bodies
         recheck = "spendRecheck" in bodies
-        if (paged or interrupted or recheck
+        outcome = "spendOutcome" in bodies
+        if (paged or interrupted or recheck or outcome
                 or {"checkSpend", "spendPast", "spendConfirmation", "spendPrior"} & bodies.keys()):
             require(self.tokens.count("checkSpend") == self.tokens.count("spendPast") == 3
                     and "readRecorded" in bodies, "unexpected Spend routes")
@@ -631,7 +679,8 @@ class Processes:
                         "unexpected Spend page route")
                 guards += SPEND_PAGE_GUARDS
             if "spendPrior" in bodies:
-                require(paged and self.tokens.count("spendPrior") == 3 + interrupted and self.signatures["spendPrior"] ==
+                require(paged and self.tokens.count("spendPrior") == 3 + interrupted + outcome
+                        and self.signatures["spendPrior"] ==
                         ["@facts", "@store", "@job", "@journal", "@index", "@target", "@height", "out"],
                         "unexpected Spend prior route")
                 guards += SPEND_PRIOR_GUARDS
@@ -645,6 +694,11 @@ class Processes:
                         self.signatures["spendRecheck"] == self.signatures["spendInterrupted"],
                         "unexpected Spend recheck route")
                 guards += SPEND_RECHECK_GUARDS
+            if outcome:
+                require(recheck and self.tokens.count("spendOutcome") == 3 and
+                        self.signatures["spendOutcome"] == self.signatures["spendRecheck"],
+                        "unexpected Spend outcome route")
+                guards += SPEND_OUTCOME_GUARDS
             if "spendConfirmation" in bodies:
                 require(self.tokens.count("spendConfirmation") == 3 and
                         self.signatures["spendConfirmation"] == self.signatures["spendPast"],

@@ -50,14 +50,14 @@ def fresh_recovery(state, data, *, pages=Pages, recover=audit.saved_return, heig
     code = f"""
 import json, sys
 sys.path.insert(0, sys.argv[1])
-from {recover.__module__} import saved_return
+from {recover.__module__} import {recover.__name__} as recover
 run, transcript, data = json.load(sys.stdin)
 def batch(commands):
     expected, replies = transcript.pop(0)
     if [list(pair) for pair in commands] != expected:
         raise ValueError("different runner command")
     return replies
-result = saved_return(run, batch, [], **data)
+result = recover(run, batch, [], **data)
 if transcript:
     raise ValueError("skipped runner command")
 json.dump(result, sys.stdout)

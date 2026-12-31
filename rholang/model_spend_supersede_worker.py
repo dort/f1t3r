@@ -84,23 +84,36 @@ def live_start(before, batch, *, capacity):
 
 def interrupted(run, batch, heights, *, capacity):
     """Read both requests as of one peek. Neither a claim nor a report proves acceptance."""
-    proof, _ = _interrupted(run, batch, heights, capacity, [])
+    proof, _ = _successor(run, batch, heights, capacity, [], settled=False)
     return proof
 
 
-def _interrupted(run, batch, heights, capacity, writers):
+def outcome(run, batch, heights, *, capacity):
+    """Recover the decision while the successor is held or its delivery is still observable.
+
+    Start without either verdict. The result describes the first joint
+    peek only, even if the helper or a late writer acts during recovery.
+    """
+    proof, _ = _successor(run, batch, heights, capacity, [], settled=True)
+    return proof
+
+
+def _successor(run, batch, heights, capacity, writers, *, settled):
     run_id(run)
     require(type(capacity) is int and capacity > 0, "invalid byte capacity")
     read = model_past.verified_reader(batch, heights)
-    ref, view = audit.checked_read(run, read, ["SpendInterrupted"])
+    command = "SpendOutcome" if settled else "SpendInterrupted"
+    ref, view = audit.checked_read(run, read, [command])
     at = heights[-1][2]
     match view:
-        case [[*_, ["Ask", step, fields, debit]], _]:
-            count, report = 15, []
+        case [[*_, ["Ask", step, fields, debit]], _] if not settled:
+            count, status = 15, "Unreported"
         case [[*_, ["Reported", step, fields, debit, writer, lost, late]], _]:
-            count, report = 16, [writer, lost, late]
+            count, status = 16, "Held"
+        case [[*_, ["Noted", step, fields, debit, _, _, _, _, _, _]], _] if settled:
+            count, status = 16, "Noted"
         case _:
-            raise ValueError("expected an interrupted successor")
+            raise ValueError(f"unexpected successor phase for {command}")
     writers.append(ref)
     release, prior, answer, confirmed = checked_pair(run, ref, at, count, view, writers)
     _, _, _, _, original, decision, _, _ = release
@@ -113,11 +126,43 @@ def _interrupted(run, batch, heights, capacity, writers):
     writers.extend([step, start])
     client, _, started = assignment[2]
     second = dict(number=38, key=[step, start], client=client, started=started, spent=2, provider=None,
-                  status="Held" if report else "Unreported")
-    if report:
-        repair.no_reply(second, writers, at, *report)
+                  status=status)
+    if status == "Held":
+        repair.no_reply(second, writers, at, writer, lost, late)
+    elif status == "Noted":
+        _checked_note(run, release, answer, second, writers)
     full = expand(run, batch, heights, capacity, release, prior, answer, confirmed, writers)
     return requests(run, release, full, second, assignment, recipe, capacity), release
+
+
+def _checked_note(run, release, answer, second, writers):
+    """The successor ran the same repaired query on the same rows as the prior confirmed Note."""
+    at, _, _, _, original, _, _, phase = release
+    _, _, _, _, offer, prediction, noted, body, delivery, steps = phase
+    _, _, (_, _, (_, store, (_, event, _), _)) = original[1][1]
+    step, start = second["key"]
+    require(type(noted) is int and second["started"] <= noted <= at and body in model_body.reports(start),
+            "wrong successor Note height or response")
+    match offer:
+        case [_, _, _, _, _, _, writer, value]:
+            writers.append(writer)
+        case _:
+            raise ValueError("missing successor offer")
+    check_receipt(dict(offer=offer, prediction=prediction), dict(
+        offer=["send.0", "fixture", event, step, ["Number", 38], store[1], writer, answer[3][-1]],
+        prediction=answer[4]))
+    match delivery:
+        case []:
+            pass
+        case ["helper", _, sent] if type(sent) is int and noted <= sent <= at:
+            pass
+        case _:
+            raise ValueError("invalid successor helper grant")
+    status, following, path = model_fresh_release_worker.continuation(run, offer, delivery, steps, at)
+    writers.extend(command[0] for _, command in path)
+    second.update(note=writer, value=value, prediction=prediction, delivery=delivery,
+                  delivery_status=status, following=following, destination="Unknown",
+                  client_response=dict(status=200, body=model_body.response_bytes(body).hex()))
 
 
 def saved_return(run, batch, heights, *, capacity, uri, records=None, prepared=None, submission=None):
@@ -130,7 +175,7 @@ def saved_return(run, batch, heights, *, capacity, uri, records=None, prepared=N
     records, submission = deepcopy((records, submission))
     writer = audit.saved_writer(prepared, submission)
     writers = [writer] if writer else []
-    proof, release = _interrupted(run, batch, heights, capacity, writers)
+    proof, release = _successor(run, batch, heights, capacity, writers, settled=False)
     second = proof["second"]
     require(second["status"] == "Unreported", "successor already reported")
     second["return_target"] = [release[2] + 1, *second["key"]]

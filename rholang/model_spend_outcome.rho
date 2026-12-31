@@ -1,0 +1,38 @@
+  // A replacement knows neither the winner nor the predecessor key.
+  // Find the link on the second debit. SpendPrior checks the released
+  // report and the preceding confirmed pair on this same joint peek.
+  contract spendOutcome(@facts, @store, @job, @journal, @index, @height, out) = {
+    match index {
+      [count, [step, start], _, [event, 2, 2, grant, []]] => {
+        if (count > 4 and grant == [step, start]) {
+          new head in {
+            lookupNote!(index, [], *head) |
+            for (@slot <- head) {
+              match slot {
+                [[old, first], [_, _, _, [_, debit]]] => {
+                  if (old != step and first != start and debit == index.nth(3)) {
+                    new found in {
+                      spendPrior!(facts, store, job, journal, index, [count - 1, old, first], height, *found) |
+                      for (@pair <- found) {
+                        match pair {
+                          [[_, _, _, _, _, _, _, [kind, ask, [_, _, [_, winner, _], _], spent ...rest]], _] => {
+                            if ((kind == "Noted" or kind == "Reported") and
+                                grant == [ask, winner] and spent == debit) {
+                              out!(pair)
+                            } else { out!([]) }
+                          }
+                          _ => out!([])
+                        }
+                      }
+                    }
+                  } else { out!([]) }
+                }
+                _ => out!([])
+              }
+            }
+          }
+        } else { out!([]) }
+      }
+      _ => out!([])
+    }
+  } |
