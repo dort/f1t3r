@@ -18,6 +18,8 @@ from .test_model_return import broken_relay_evidence
 
 class Reads:
     """Use Spend's sealed sends and real command alphabet throughout the walk."""
+    model = spend.MODEL
+
     def __init__(self, state, height=3150, edit=None):
         self.state, self.height, self.edit = state, height, edit
         self.commands, self.views = [], []
@@ -27,7 +29,7 @@ class Reads:
         assert role == "runner"
         at = self.height + len(self.commands)
         ref = f"peek-{at}"
-        kind, same, effect, details = issue(spend.MODEL, self.state, role, command, ref, at)
+        kind, same, effect, details = issue(self.model, self.state, role, command, ref, at)
         assert same == self.state and effect == ["Quiet"]
         reply = model_flat.pack(dict(run=RUN, kind=kind, height=at, effect=effect, details=details))
         if self.edit:

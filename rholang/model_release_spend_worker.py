@@ -95,22 +95,57 @@ def live_start(before, batch, *, capacity):
     return past.checked_start(before, expand, clients=model_clients.CLIENTS, capacity=capacity)
 
 
+def confirmed_context(run, batch, heights, capacity, opened, release, answer, confirmed, rows, ref, writers,
+                      *, grant=None):
+    """Check the last Note against its report and the actual Pause, then follow the earlier pair."""
+    at, target, head, previous, entry, decision, late, _ = release
+    closed = decision[1]
+    (_, through, _, _), base, (_, (_, n), (_, store, question, (_, cursor))) = opened
+    match answer:
+        case [step, fields, debit, ["send.0", "fixture", _, _, _, _, note, value] as offer,
+              prediction, noted, body, ["helper", winner, sent] as delivery]:
+            pass
+        case _:
+            raise ValueError("missing confirmed answer")
+    writers.extend(resolution(run, [ref], at, previous, entry, decision, late))
+    writers.extend(question[1:])
+    chunk, tail = repair.checked_page(cursor, rows, 4, ref, writers)
+    (_, prior, _, _), origin, (_, (_, old), context) = entry[1][1]
+    event = context[2][1]
+    require(base == origin and old + 3 == n and question[1] != event, "unrelated fresh Ask")
+    check_receipt({"context": context}, {"context": ["Context", store, ["Question", event, target[1]],
+                                                       [["User", "query-send"], tail]]})
+    assignment, _ = model_encoding_worker.assignment(fields)
+    start = model_clients_worker.check_assignment(*assignment, noted)
+    require(start and assignment[0] == past.A and closed <= assignment[1] - model_clients.WINDOW
+            and type(sent) is int and noted <= sent <= through - model_clients.WINDOW
+            and body in model_body.reports(start), "unrelated successor grant")
+    if grant is not None:
+        check_receipt({"grant": grant}, {"grant": [step, start]})
+    check_receipt({"debit": debit, "offer": offer}, {
+        "debit": [event, 2, 2, [step, start], []],
+        "offer": ["send.0", "fixture", event, step, ["Number", n - 2], store[1], note, value]})
+    repair.check_delivery(run, chunk, offer, dict(delivery=delivery, value=value), writers, confirmed)
+    writers.extend([step, start, note, winner])
+    full = repair.prompt(run, batch, heights, capacity, base, prior, context, old, writers,
+                         target=[target[0] - 1, *previous], head=head, outcome=(value, prediction))
+    return ["Context", store, question, [full[3][0], *chunk, *full[3][1:]]]
+
+
 def fresh_start(before, batch, *, capacity):
     """A fresh input after a confirmed successor. No live supersede is needed for this input."""
     def expand(run, reader, observed, opened):
         heights = [[reader, "QueryAttempt", observed]]
         reply, ref = model_past.verified_reader(batch, heights)(["SpendPast"])
         match deepcopy(reply):
-            case {"details": [_, [_, [_, rows], [_, _, head, previous, entry, [_, closed, _] as decision, late,
-                  ["Archived", step, fields, debit, ["send.0", "fixture", _, _, _, _, note, value] as offer,
-                   prediction, noted, body, ["helper", winner, sent] as delivery,
-                   ["OwnerConfirmed", _, _, _] as confirmed] as phase]]]}:
+            case {"details": [_, [_, [_, rows], [_, _, head, previous, entry, [_, _, _] as decision, late,
+                  ["Archived", *answer, ["OwnerConfirmed", _, _, _] as confirmed] as phase]]]}:
                 pass
             case _:
                 raise ValueError("missing confirmed pair for fresh Ask")
         at = heights[-1][2]
         match opened:
-            case [[_, through, _, _], base, [_, [_, n], [_, store, question, [_, cursor]]]]:
+            case [_, _, [_, [_, n], [_, _, _, [_, cursor]]]]:
                 pass
             case _:
                 raise ValueError("expected one fresh checkpoint")
@@ -120,26 +155,8 @@ def fresh_start(before, batch, *, capacity):
         pair = [at, target, head, previous, entry, decision, late, phase]
         check_receipt(reply, dict(run=run, kind="SpendPast", effect=["Quiet"],
                                   details=[ref, [opened, [cursor, rows], pair]]))
-        writers = resolution(run, [ref], at, previous, entry, decision, late)
-        writers.extend([reader, *question[1:]])
-        chunk, tail = repair.checked_page(cursor, rows, 4, ref, writers)
-        (_, prior, _, _), origin, (_, (_, old), context) = entry[1][1]
-        event = context[2][1]
-        require(base == origin and old + 3 == n and question[1] != event, "unrelated fresh Ask")
-        check_receipt({"context": context}, {"context": ["Context", store, ["Question", event, target[1]],
-                                                           [["User", "query-send"], tail]]})
-        assignment, _ = model_encoding_worker.assignment(fields)
-        start = model_clients_worker.check_assignment(*assignment, noted)
-        require(start and assignment[0] == past.A and closed <= assignment[1] - model_clients.WINDOW
-                and type(sent) is int and noted <= sent <= through - model_clients.WINDOW
-                and body in model_body.reports(start), "unrelated successor grant")
-        check_receipt({"debit": debit, "offer": offer}, {
-            "debit": [event, 2, 2, [step, start], []],
-            "offer": ["send.0", "fixture", event, step, ["Number", n - 2], store[1], note, value]})
-        repair.check_delivery(run, chunk, offer, dict(delivery=delivery, value=value), writers, confirmed)
-        writers.extend([step, start, note, winner])
-        full = repair.prompt(run, batch, heights, capacity, base, prior, context, old, writers,
-                             target=[head - 2, *previous], head=head, outcome=(value, prediction))
-        return ["Context", store, question, [full[3][0], *chunk, *full[3][1:]]], heights[-1][2]
+        full = confirmed_context(run, batch, heights, capacity, opened, pair, answer, confirmed,
+                                 rows, ref, [reader])
+        return full, heights[-1][2]
 
     return past.checked_start(before, expand, clients=model_clients.CLIENTS, capacity=capacity)

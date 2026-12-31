@@ -1,0 +1,36 @@
+; The two releases must agree separately with the original owner writes.
+(exec 11 (, (Written $v 11 $early $first)
+            (Checked $v 11 $early $first)
+            (Written $v 13 $recent $second)
+            (Checked $v 13 $recent $second))
+         (, (Decisions $v $early $recent)))
+
+; The same archive head at 14 can mean a second NoReply on 35 or
+; an unreported first debit on 37. Match the grant and the report too.
+; Two missing report IDs cannot witness a hold.
+(exec 12 (, (Observed $v 35 2 13 Unreported None))
+         (, (State $v 35 2 Unreported None)))
+(exec 13 (, (Observed $v 35 2 14 Held (NoReply $report)))
+         (, (State $v 35 2 Held $report)))
+(exec 14 (, (Observed $v 37 1 14 Unreported None))
+         (, (State $v 37 1 Unreported None)))
+(exec 15 (, (Observed $v 37 1 15 Held (NoReply $report)))
+         (, (State $v 37 1 Held $report)))
+
+; These are historical classifications only. No rule dispatches a request.
+(exec 16 (, (Decisions $v $early $recent)
+            (Grant $v $n $event $step $start $client $bytes)
+            (Debit $v $event $units 2 $step $start)
+            (Outcome $v $step $start $status $report)
+            (State $v $n $units $status $report)
+            (Recovered $v $n $event $step $start $client $bytes Unknown))
+         (, (Action $v $status $early $recent $step $start $report)))
+
+; A private statement behind an unreported first debit can be compared
+; with the full accepted offer in the actual Pause.
+(exec 17 (, (FirstGrant $v 37 $event $step $start)
+            (Unreported $v 14 $prior $event 1 2 $step $start)
+            (Previous $v 35 $prior $offer $send)
+            (Private $v $send $hold $owner)
+            (Accepted $v 13 $offer $send $hold $owner))
+         (, (Action $v Confirmed $step $start $send $owner)))

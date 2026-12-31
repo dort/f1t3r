@@ -178,7 +178,8 @@ def check_path(path, contract):
             continue
         if channel == CONFIRMATION:
             require((contract, operation) in (("saveConfirmation", "!"), ("readRecorded", "<<-"),
-                                              ("repairPage", "<<-"), ("spendPast", "<<-"))
+                                              ("repairPage", "<<-"), ("spendPast", "<<-"),
+                                              ("spendConfirmation", "<<-"))
                     and count == 1, "unexpected confirmation operation")
             continue
         if channel == NOTE:
@@ -215,6 +216,33 @@ def check_path(path, contract):
 # Spend can follow a release across two snapshots or a fresh Ask
 # through the preceding confirmed pair. Pin the lookups, bindings and
 # final decision check. Swapping the previous Step and Start preserves arity.
+SPEND_CONFIRMATION_GUARDS = (
+    ("entry", '"SpendConfirmation"', """["SpendConfirmation"]] => { for (@actor <- role) { if (actor == "runner") {
+        for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
+        new result in { spendConfirmation!(facts, store, job, journal, index, height, *result)"""),
+    ("spendConfirmation", "readClaim", """match [job, index] {
+        [["ModelJob", ["Question", input, step], "clientA", _, [_, start, _], _],
+         [count, [old, first], _, debit]] => {
+        if (count > 5 and old != step and first != start and debit == [input, 1, 2, [step, start], []]) {
+        new live, loaded in {
+        readClaim!(facts, store, job, journal.nth(0), index, step, height, *live) |
+        lookupNote!(index, [], *loaded) | for (@claim <- live; @slot <- loaded) { match [claim, slot] {
+        [["Unreported", _, _, _, _, [_, base, ["AwaitAnswer", ["Number", n],
+          ["Context", [4, _, _, _, _], _, [["User", "query-send"], ["Checkpoint", page, _, _]]]]]],
+         [_, [ask, ["ModelNote", [_, _, [_, won, _], _], origin, ["Context", original, _, _],
+          ["send.0", "fixture", source, ref, ["Number", answered], _, note, _], _, _],
+          ["helper", winner, _], [_, spent]]]] => {
+        if (n == (page + count + 10) and n == (answered + 2) and input != source and
+            old == ask and old == ref and first == won and origin == base and original == store and
+            spent == [source, 2, 2, [old, first], []]) {
+        for (@saved <<- @[*confirmations, note, winner]) { match saved {
+            ["Did", "send.0", ["OwnerConfirmed", accepted, hold, owner]] => {
+            if (accepted == ["Accepted", "RUN_ID", slot.nth(1).nth(1).nth(4), winner]) {
+            out!([claim, slot, ["OwnerConfirmed", winner, hold, owner]])
+            } else { out!([]) } } _ => out!([]) } } } else { out!([]) }
+        } _ => out!([]) } } } } else { out!([]) } } _ => out!([]) }"""),
+)
+
 SPEND_GUARDS = (
     ("entry", '"SpendPast"', """["SpendPast"]] => { for (@actor <- role) { if (actor == "runner") {
         for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
@@ -406,11 +434,17 @@ class Processes:
             self.signatures[name] = args
             bodies[name] = self.pos
         require("entry" in bodies and "govern" in bodies, "missing controller")
-        if "checkSpend" in bodies or "spendPast" in bodies:
+        if {"checkSpend", "spendPast", "spendConfirmation"} & bodies.keys():
             require(self.tokens.count("checkSpend") == self.tokens.count("spendPast") == 3
                     and "readRecorded" in bodies, "unexpected Spend routes")
             run = self.tokens[self.tokens.index('"Accepted"', bodies["readRecorded"]) + 2]
-            for name, token, pattern in SPEND_GUARDS:
+            guards = SPEND_GUARDS
+            if "spendConfirmation" in bodies:
+                require(self.tokens.count("spendConfirmation") == 3 and
+                        self.signatures["spendConfirmation"] == self.signatures["spendPast"],
+                        "unexpected Spend confirmation route")
+                guards += SPEND_CONFIRMATION_GUARDS
+            for name, token, pattern in guards:
                 require(name in bodies, f"missing Spend contract {name}")
                 expected = TOKEN.findall(pattern.replace('"RUN_ID"', run))
                 start = self.tokens.index(token, bodies[name]) - expected.index(token)
@@ -473,7 +507,8 @@ class Processes:
                     and self.signatures.get("readRecorded") == ["@index", "@target", "@height", "out"]
                     and self.tokens.count("saveConfirmation") == 3
                     and self.tokens.count("readRecorded") == 3 + len({"pastPair", "repairLink"} & bodies.keys())
-                    and self.tokens.count(CONFIRMATION) == 2 + len({"repairPage", "spendPast"} & bodies.keys()),
+                    and self.tokens.count(CONFIRMATION) == 2 + len(
+                        {"repairPage", "spendPast", "spendConfirmation"} & bodies.keys()),
                     "unexpected confirmation channels")
             start = bodies["saveConfirmation"]
             writer = TOKEN.findall("{ @[*confirmations, note, winner]!(row) | out!(true) }")

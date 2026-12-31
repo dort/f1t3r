@@ -1,0 +1,42 @@
+  // A new first debit can leave the prior Note at the head. Ask for
+  // that Note's confirmation only after checking the live grant and
+  // identifying the previous answer on this cell and archive peek.
+  contract spendConfirmation(@facts, @store, @job, @journal, @index, @height, out) = {
+    match [job, index] {
+      [["ModelJob", ["Question", input, step], "clientA", _, [_, start, _], _],
+       [count, [old, first], _, debit]] => {
+        if (count > 5 and old != step and first != start and debit == [input, 1, 2, [step, start], []]) {
+          new live, loaded in {
+            readClaim!(facts, store, job, journal.nth(0), index, step, height, *live) |
+            lookupNote!(index, [], *loaded) |
+            for (@claim <- live; @slot <- loaded) {
+              match [claim, slot] {
+                [["Unreported", _, _, _, _, [_, base, ["AwaitAnswer", ["Number", n],
+                  ["Context", [4, _, _, _, _], _, [["User", "query-send"], ["Checkpoint", page, _, _]]]]]],
+                 [_, [ask, ["ModelNote", [_, _, [_, won, _], _], origin, ["Context", original, _, _],
+                  ["send.0", "fixture", source, ref, ["Number", answered], _, note, _], _, _],
+                  ["helper", winner, _], [_, spent]]]] => {
+                  if (n == (page + count + 10) and n == (answered + 2) and input != source and
+                      old == ask and old == ref and first == won and origin == base and original == store and
+                      spent == [source, 2, 2, [old, first], []]) {
+                    for (@saved <<- @[*confirmations, note, winner]) {
+                      match saved {
+                        ["Did", "send.0", ["OwnerConfirmed", accepted, hold, owner]] => {
+                          if (accepted == ["Accepted", "RUN_ID", slot.nth(1).nth(1).nth(4), winner]) {
+                            out!([claim, slot, ["OwnerConfirmed", winner, hold, owner]])
+                          } else { out!([]) }
+                        }
+                        _ => out!([])
+                      }
+                    }
+                  } else { out!([]) }
+                }
+                _ => out!([])
+              }
+            }
+          }
+        } else { out!([]) }
+      }
+      _ => out!([])
+    }
+  } |
