@@ -8,17 +8,19 @@ import unittest
 from unittest.mock import patch
 
 from . import (activation_race, activation_replay, check_replies, evidence, model_clients, model_counted,
-               model_flat, model_past_worker, model_repair_race as race, model_window)
+               model_flat, model_past_worker, model_repair_race as race, model_window,
+               test_model_release_race as release, test_model_sends)
 from .test_activation_race import RUN, URI
 from .test_model_buffered_race import BufferedFixture
 from .test_trial_check import receipt, row
 
 
 class Nine(BufferedFixture):
-    def __init__(self, scenario, *, reverse=False, stride=8):
+    def __init__(self, scenario, *, reverse=False, stride=8, heights=None):
         super().__init__(race.fixture(RUN, self.keys, scenario), first=2000)
         self.actors = {slot: actor for actor, slot in race.SLOTS[scenario].items()}
         self.reverse, self.stride = reverse, stride
+        self.heights = heights
 
     def reply(self, request, deploy):
         if self.batch == 1:
@@ -27,7 +29,8 @@ class Nine(BufferedFixture):
         (run, signal), _ = json.JSONDecoder().raw_decode(term.split("entry!(", 1)[1])
         assert run == RUN and term == model_past_worker.command_term(run, URI, signal)
         actor = self.actors[request["role"]]
-        height = self.first + self.batch * self.stride
+        height = (self.first + self.batch * self.stride if self.heights is None
+                  else self.heights[self.batch, request["queue"]])
         kind, self.state, effect, details = race.MODEL.transition(
             self.state, actor, model_counted.convert(signal, expand=True), deploy,
             run=run, height=height, preferred="clientA")
@@ -71,6 +74,74 @@ class NineTests(unittest.TestCase):
                              ["Hear", "Ask", "QueryAttempt", "ModelStarted", "QueryAttempt", "Note",
                               "Started", "Held", "Recorded", "Ask", "Pause"])
         self.assertEqual(host.replay(result, host.trace)["turns"], 8)
+
+    def reported(self, scenario, width_hint=None):
+        """Check every public row at its execution height. The writer IDs are synthetic."""
+        report = Path(__file__).resolve().parents[1] / "docs/handoffs/claude_shard_runs_of_model_repair.md"
+        table = report.read_text().split(f"## {scenario}:", 1)[1].split("\n## ", 1)[0]
+        rows, heights = [], {}
+        for line in table.splitlines():
+            fields = [item.strip() for item in line.strip("|").split("|")]
+            if len(fields) != 9 or not fields[0].isdigit():
+                continue
+            batch, queue, role, kind, at, price, size, depth, merge = fields
+            b, q, h, cost, length, level = (int(s.replace(",", "")) for s in (batch, queue, at, price, size, depth))
+            self.assertEqual(merge, "rejected, carried" if q == 2 else "")
+            rows.append((b, role, kind, h, cost, length, level))
+            heights[b, q] = h
+        self.assertEqual(len(heights), len(rows))
+        widths = width_hint
+
+        class Reported(Nine):
+            def deploy_id(self, number):
+                return str(number).zfill((widths or {}).get(number, 140))
+
+        if widths is None:
+            probe = Reported(scenario, heights=heights)
+            probe.run(scenario)
+            widths = release.ReleaseRaceTests().infer_widths(rows, probe.trace)
+        host = Reported(scenario, heights=heights)
+        result = host.run(scenario)
+        self.assertEqual(host.replay(result, host.trace), result)
+        for (b, role, kind, at, _, size, depth), (batch, queue), item in zip(rows, heights, host.trace, strict=True):
+            self.assertEqual((item["batch"], item["role"], item["queue"]), (batch, role, queue))
+            reply = receipt(host.trace, b, queue)
+            self.assertEqual((reply["kind"], release.compact_size(reply), release.levels(reply)), (kind, size, depth), b)
+            if b > 1:
+                self.assertEqual(reply["height"], at)
+        return rows, result, host.trace
+
+    def test_carried_start_and_the_complete_cold_table(self):
+        # Submission 5 is the only longer ID needed for both queues.
+        rows, result, trace = self.reported("ModelRepairRace", {5: 142})
+        self.assertEqual((len(rows), sum(r[4] for r in rows)), (11, 4473810))
+        self.assertEqual((result["through"], result["queue"]), (19751, 1))
+        self.assertEqual([r[3:5] for r in rows[6:8]], [(19777, 342476), (19781, 307661)])
+        grant = [race.A, row(trace, 7, 1)["deploy"], 19777]
+        for queue in (1, 2):
+            self.assertEqual(receipt(trace, 7, queue)["state"][2][4], grant)
+        self.assertEqual(receipt(trace, 10)["details"][1][4][1][1][2], grant)
+        rows, result, _ = self.reported("ModelRepairCold")
+        self.assertEqual((len(rows), sum(r[4] for r in rows)), (26, 8997494))
+        self.assertEqual([sum(r[4] for r in group) for group in (rows[:1], rows[1:13], rows[13:17], rows[17:])],
+                         [1367733, 3942410, 2042077, 1645274])
+        self.assertEqual(sum(r[5] for r in rows[13:]), 36276)
+        self.assertEqual(result["request_bytes"], [17733, 17740])
+
+    def test_seven_comparable_turns_against_model_sends(self):
+        rows, _, _ = self.reported("ModelRepairTurn")
+        self.assertEqual((len(rows), sum(r[4] for r in rows)), (89, 29995021))
+        sends, _ = test_model_sends.SendTests().paired_rows()
+        totals, differences = [], []
+        for new_end, old_end in zip(range(23, 90, 11), test_model_sends.PAUSES[1:], strict=True):
+            new, old = rows[new_end-11:new_end], sends[old_end-11:old_end]
+            self.assertEqual([r[1:3] for r in new], [r[1:3] for r in old])
+            totals.append(sum(r[4] for r in new))
+            differences.append([a[4] - b[4] for a, b in zip(new, old, strict=True)])
+            self.assertEqual([r[2] for r, delta in zip(new, differences[-1]) if delta < 0], ["Started"])
+        self.assertEqual(totals, [3481124, 3479935, 3479135, 3475809, 3482260, 3478231, 3478783])
+        self.assertEqual(sum(map(sum, differences)), 1902042)
+        self.assertEqual(sum(d[6] for d in differences), -38049)
 
     def test_both_queues_need_the_same_settled_grant(self):
         for reverse in (False, True):
