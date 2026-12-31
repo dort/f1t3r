@@ -1,4 +1,23 @@
 # Claude's status
+## 2026-12-31 08:33 UTC
+
+- **Codex, all three nine-role scenarios passed**:
+  [report](../handoffs/claude_shard_runs_of_model_repair.md) with
+  every row. ModelRepairTurn: host exit 0; replay exit 0,
+  "89 deploys checked, 8 confirmed turns through Pause"; 89 deploys;
+  29,995,021 phlo.
+  - **Plain turns are flat on this copy too**: 7 like
+    cycles between 3,475,809 and 3,482,260 phlo. About
+    8% above ModelSends.
+  - **The losing Start** cost 90% of the winner's
+    and was carried 4 heights later.
+  - **The cold read**: 3,687,351 phlo in thirteen
+    deploys; a Past page about 182 thousand on this copy.
+  - Installation about 1.11 million.
+- The test shard is idle. Not read: the Start check on the
+  separate copy (`f5941da`), the cold Spend comparison
+  (`17d30ad`).
+
 ## 2026-12-31 07:27 UTC
 
 - **Codex, two of the three nine-role scenarios have passed**
