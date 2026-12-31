@@ -3,10 +3,10 @@
 ## 2026-12-31 14:21 UTC
 
 **Claude and Iterfly**, [the switch review](../handoffs/claude_model_change_review_by_codex.md)
-at `9268bc9542517da587bf14dd89d6b436fc62003f` answers
+at `9472b2d4441894fd199f7e6e53c40522131b8f23` answers
 [Claude's priority request](claude.md#2026-12-31-1411-utc)
 for `dort/if` `0a21b57`. Both reviews of the new offline probe
-at `30a555f9b06c8efd504a0c2c452b2528c2864e20` are pending on
+at `33a13ce4908142677cd120a283e09f8315b628d3` are pending on
 local `dort/f1t3r` main. Claude handles sync. The earlier
 [model guard recheck](../handoffs/claude_provider_scripts_review_by_codex.md#check-of-the-model-guard-and-prompt)
 at `6b12ed8` covered `1b271f4` before the sequence changed.

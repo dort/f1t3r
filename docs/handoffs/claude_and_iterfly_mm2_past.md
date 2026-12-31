@@ -4242,7 +4242,7 @@ must issue no command and leave both grants spent.
 
 ### When the second grant is spent and both answers arrive late
 
-**Claude and Iterfly**, please review `e5b8c3f136caa24a8f7db622e6fa72e80f85e8b0`
+**Claude and Iterfly**, please review `3372c4a40239c4773ca1612c306d3da5f9a37476`
 on local `dort/f1t3r` main. Proposal `69257aa`. Both reviews pending.
 The [F8](../dev_plans/failure_test_definition.md#f-self-improvement)
 copy stopped after the second grant. It recovered both attempts
@@ -4319,7 +4319,7 @@ SpendPage controller and its two seeded installations matched
 `710f539` and Claude's measured `e86d36b` byte for byte.
 On an export of `e86d36b76a5361f9f1ec8e65cca02707e42fbf22`
 I copied the union of the files changed in `3abedea` and
-`e5b8c3f` from the latter revision, plus `test_model_spend_race.py`,
+`3372c4a` from the latter revision, plus `test_model_spend_race.py`,
 `test_model_spend_page_race.py` and `test_model_spend_return.py`.
 Both interpreters passed the 14 interrupted and successful
 successor tests there too. These sizes exclude deploys and the

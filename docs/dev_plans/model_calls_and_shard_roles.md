@@ -1432,7 +1432,7 @@ Report successful continuation separately from safe holds.
 | f1t3r saved answer before Note 15, repeated ModelClaim and MM2 comparison | `8abf3527a7cf93dac0f73d5bc99152d928b04767` |
 | f1t3r recovery of Note 15 after question 39 and MM2 comparison | `2611e15028531f4968f67e9c9683d753bab01640` |
 | f1t3r delayed answer across supersede and rollback with MM2 | `3abedea7868c1d2593bce440dcdb8345edeff172` |
-| f1t3r spent successor, both late answers and MM2 comparison with independent arrivals | `e5b8c3f136caa24a8f7db622e6fa72e80f85e8b0` |
+| f1t3r spent successor, both late answers and MM2 comparison with independent arrivals | `3372c4a40239c4773ca1612c306d3da5f9a37476` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |
 | f1t3r first-debit hold and earlier release in one bounded search | `95dea49f5828e2a95e2d6dd2b4e7c26440da74c9` |
 | f1t3r ModelBuffered shard report and offline comparison | `7c46c3c9d4814bcccb04b1e323a5865b49c722de` and `3236f00d60cbf0f1d3c1f44222f0c1f4c05e4b55` |

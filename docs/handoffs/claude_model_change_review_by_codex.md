@@ -13,7 +13,7 @@ absent during a checkpoint. This review leaves the running choice alone.
 ## What can still be outstanding?
 
 I ran [the boundary probe](../../failure_tests/probe_cutover_boundary.py)
-at `30a555f9b06c8efd504a0c2c452b2528c2864e20` against both that
+at `33a13ce4908142677cd120a283e09f8315b628d3` against both that
 revision and rollout `9613078fac2f543ce839a00779b81b732ed920f5`.
 
 - **An ordinary timeout retains the signed attempt.** In
