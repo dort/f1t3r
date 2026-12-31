@@ -301,6 +301,9 @@ if __name__ == "__main__":
     elif checked["scenario"] == "ModelSpendRelease":
         print(f"{checked['observations']} deploys checked, question 35 matched in {checked['reads']} reads, "
               "second NoReply held")
+    elif checked["scenario"] in activation_race.RECHECK_MODELS:
+        print(f"{checked['observations']} deploys checked, both requests matched in {checked['reads']} reads, "
+              f"late 37 recorded, question 38 {checked['outcome']}")
     elif checked["scenario"] == "ModelSpendPageStop":
         print(f"{checked['observations']} deploys checked, question 37 matched for {checked['winner']} "
               f"in {checked['reads']} reads, clientB stopped on read {checked['loser_reads']}")

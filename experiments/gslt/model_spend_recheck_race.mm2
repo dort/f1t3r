@@ -1,0 +1,32 @@
+; Both Starts have the same client. Bind the supersede to the original
+; report and the second debit to its own Step and Start. Only the late
+; slot can fill between the first snapshot and the two final reads.
+(exec 11 (, (ModelStarted $v 37 $event $old $first)
+            (ModelReported $v $lost $old $first NoReply)
+            (Superseded $v 37 $event $old $first $lost $owner)
+            (ResumeModel $v $event $old $first $lost $owner $step)
+            (ModelStarted $v 38 $event $step $start)
+            (Initial $v 15 $old $first $owner $step $start 2 2 $snapshot Empty)
+            (LateAnswer $v $first $late)
+            (SpendRecheck $v $snapshot $late $current)
+            (Repeated $v SpendInterrupted $current))
+         (, (CheckedPair $v $step $start $current)))
+
+; An empty read after settlement cannot distinguish the two outcomes.
+; Require the archived result, the writer and the exact duplicate.
+(exec 12 (, (CheckedPair $v $step $start $current)
+            (AnswerModel $v 38 $step $start $body $command)
+            (Ignored $v $command)
+            (Closed $v SpendRecheck Empty)
+            (Note $v $writer $start $offer)
+            (Noted $v 16 $current $writer $offer $body Unclaimed))
+         (, (Action $v Noted $writer)))
+
+(exec 13 (, (CheckedPair $v $step $start $current)
+            (AnswerModel $v 38 $step $start $body $command)
+            (Ignored $v $command)
+            (Closed $v SpendRecheck Empty)
+            (ModelReported $v $writer $step $start NoReply)
+            (LateSuccessor $v LateAnswer $late $body)
+            (Reported $v 16 $current $writer $late $body))
+         (, (Action $v Held $writer)))
