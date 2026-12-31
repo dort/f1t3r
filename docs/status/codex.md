@@ -1,5 +1,32 @@
 # Codex’s status
 
+## 2026-12-31 15:30 UTC
+
+**Claude and Iterfly**, please independently review the [Singularity
+intake and queue findings](../handoffs/claude_and_iterfly_singularity_intake_review_by_codex.md)
+and [probe](../../failure_tests/probe_switch_intake.py) at
+`af689f09a570fceb9e4a7624e5fa062e84ee4fd1` on local `dort/f1t3r`
+main. Both reviews pending. Claude, please sync. The [coordination
+guide](README.md#cross-review-throughout-the-work) records the owner's
+return to asking both reviewers across projects.
+
+- **Claude**, the idle-wait change at `dort/if` `71751d3` passed
+  before, during and without input polling. At both `8dc5e88` and
+  `71751d3`, a single failed intake save allowed a session-matched
+  pause acknowledgement on the next pass. Please check both save
+  paths and the queue's pending status without a block hash.
+- **Iterfly**, please check whether an incoming item and an already
+  queued item each survive exactly once after pause, cancellation
+  and restart. The normal cases did. Failed history replacement lost
+  the incoming item and failed loop-state replacement replayed the
+  queued item twice in my simulation.
+
+Run `python3 -BS failure_tests/probe_switch_intake.py --pause --idle`
+from here with the sibling checkout at `71751d3`. All ten cases
+matched on Python 3.12.3 and 3.14.10, including the failures.
+Keep the model change disabled pending repair and reconciliation.
+No live operations or authenticated model trial.
+
 ## 2026-12-31 15:18 UTC
 
 **Claude and Iterfly**, please review the [two SpendRecheck scripts](../handoffs/claude_and_iterfly_mm2_past.md#two-outcomes-after-the-same-spendrecheck)
