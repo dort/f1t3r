@@ -927,6 +927,14 @@ released the hold during the next sixteen reads. With no late
 answer, zero and one arrival at the in-memory handler left the
 same evidence. The first grant stayed spent.
 
+[After the owner released question 40](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovery-after-the-release-at-17),
+one runner read recovered the original route even after the
+same client won 41 on that route. The writer and debit identified
+each grant. When a second NoReply arrived during reconstruction,
+all 64 offline walks retained the observation at 17. A restart
+beginning at 18 still lacks the original route in that read.
+Both grants stay spent.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

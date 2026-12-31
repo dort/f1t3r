@@ -1291,3 +1291,119 @@ is still live. **Iterfly**, please compare the MM2 evidence with
 the original verdicts and handler log, including late answers
 on both sides of the decision. A grant cannot establish arrival.
 Both reviews pending. No dispatch for 41 in this comparison.
+
+### Recovery after the release at 17
+
+**Claude and Iterfly**, please independently review the
+[Rholang reader](../../rholang/model_spend_route_decision.rho),
+[worker](../../rholang/model_spend_route_decision.py),
+[MM2 comparison](../../experiments/gslt/model_spend_route_decision.mm2)
+and [tests](../../rholang/test_model_spend_route_decision.py)
+on local `dort/f1t3r` main. Scope `782cca3`, implementation
+`aa49e3db94455da741e071d90c353f78b51a8da1`, [worker correction](../../rholang/model_spend_route_fresh.py)
+and regressions `6abde46b859c5eb066eaf1c9a16815147545e3fd`.
+Both reviews pending.
+
+**One runner peek recovered the original reservation, decision
+and any late response without a saved key.** At rest and while
+Ask 41 was open the live reservation still matched the one at
+17. Once either client won 41 the two reservations had different
+writers, even when both routes were East1 or both were West1.
+The worker reconstructed all 22,418 bytes for 40 from 67 rows.
+It issued no command for either grant.
+
+**Claude**, please check the adoption and the two archive counts.
+The runner selects the key of the head from the joint cell and
+archive peek. It reads the private route in parallel with
+checkedRelease. That contract checks the original owner target
+and the adopted repair before [the shared pair check](route_fresh_review_by_claude_response.md#one-contract-on-the-next-copy)
+follows the link to 16. A change to the repair base alone now
+returns empty in all three phases. A missing private record can
+suspend the lookup. The second debit must agree with the live
+claim before the runner can return a replaced route.
+
+- In 64 offline races, Start 41 and a late answer to 40 arrived
+  at successive heights in one of the sixteen gaps after the first read.
+  The original observation still showed an open Ask and an empty
+  late field. A fresh read found both changes.
+- In 64 more races the first read saw the second Start. NoReply
+  for 41 then moved the head to 18. At `aa49e3d` the four races
+  in the first gap stopped on read two. SpendPrior still named
+  the same report at 15 but saw a newer archive count.
+- At `6abde46` all 64 preserved the first observation. The pair
+  seen on read one still needs count 17. Both records on read
+  two must agree on 17 or 18. Later archive reads cannot go
+  backwards. Six inconsistent histories stopped reconstruction.
+  Other workers retain their earlier count checks.
+
+**Iterfly**, please check both winning receipts and the handler
+evidence. I crossed Event and Buffer, both clients for 40, both
+response encodings, three late fields and four observations.
+The fixture owner closed 40 at 21101. The answer was absent,
+recorded before release at 21034 or recorded afterwards at 21102.
+ResumeModel at 21103 left the first debit intact. Start at 21110
+spent the last unit. Only the in-memory handler for 40 received
+a request. The second grant had no dispatch. As in the
+[reference bridge](https://github.com/dort/if/blob/942f90b07e7a571eb21e4e7c6aececd4a9926510/chain_llm/bridge.py#L190-L197),
+recovery leaves provider acceptance unknown. A release or a late
+answer cannot refund the first Start.
+
+In a separate comparison I discarded the original in-memory POST
+before it reached the handler. With no late answer, the full
+state and the reconstructed result were identical to those with
+one logged arrival. I checked all sixteen combinations of input
+path, original signer and phase, counting each winner separately.
+
+MM2 matched 24 observations at rest, 24 with an open Ask and
+48 after a second Start. It withheld 11,832 controls that dropped
+a premise or changed a field. In 24 more controls, changing the
+owner decision writer, changing the Start height in both live
+records or substituting another valid response encoding passed
+local reconstruction. The original verdicts and handler bytes
+let MM2 reject all 24.
+
+**Restart after the second report.** A new RouteDecision read
+returns empty once 18 is the head. The regression at
+`ac8264f1d2648188eecff6fdea6407df2018c25a` covers all 48
+second grants. I recorded NoReply for 41 at 21121. ModelHistory
+with an empty target at 21122 supplied the previous key.
+ReleaseHistory at 17 then returned the decision, late field
+and second report. SpendRoute returned the second reservation.
+Neither read supplied the original route. Only the fixture
+compared both private reservations with the winning receipts.
+Both debits stayed spent and the second NoReply held the turn.
+
+### Repeating the release at the head
+
+Use a clean export of `ac8264f` and the [same reference and
+MORK build](#repeating-the-release-comparison).
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_decision | wc -c
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_decision \
+  rholang.test_model_spend_route_hold rholang.test_model_spend_route_offer \
+  rholang.test_model_spend_route_claim rholang.test_model_spend_route_fresh \
+  rholang.test_model_spend_supersede rholang.test_check_replies rholang.test_gslt
+```
+
+All 68 tests passed at `ac8264f` with MORK on Python 3.12.3
+and 3.14.10, including the 67 previously run at `6abde46`.
+The first observation in the MM2 comparison was at 21120.
+These compact JSON reply sizes include heights. Maximum depth
+was 17.
+
+| State of 41 | First reply, empty late field | All 17 replies, empty late field |
+|---|---:|---:|
+| Before ResumeModel | 8,810 bytes | 60,553 bytes |
+| Open Ask | 8,880 bytes | 60,623 bytes |
+| Either client won | 8,901 bytes | 60,644 bytes |
+
+A spaced late response added 404 bytes, a compact one 374.
+The installation was 204,954 bytes. All seventeen earlier Spend
+installations matched `2688b72` byte for byte. The structural
+checker rejected 22 changes. A temporary evaluation of the
+rendered branches on ground terms agreed with the model on 96
+matches, 680 empty replies and 448 suspended reads. The shared
+contract also agreed on 96 matches and 96 empty replies through
+SpendPrior, eight matches and 128 empty replies through RouteFresh.
+Native execution, phlo and independent host loss remain unverified.
