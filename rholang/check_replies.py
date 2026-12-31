@@ -171,7 +171,8 @@ def check_path(path, contract):
     note = NOTE_IO.get(contract)
     for channel, operation, count, waits in path:
         if channel == ROUTE:
-            require((contract, operation) in (("writeNote", "!"), ("routeHistory", "<<-"), ("routePair", "<<-"))
+            require((contract, operation) in (("writeNote", "!"), ("routeHistory", "<<-"),
+                                              ("routePair", "<<-"), ("routeRelease", "<<-"))
                     and count == 1, "unexpected archived route operation")
             continue
         if channel == SEND:
@@ -363,6 +364,33 @@ ROUTE_PAIR_GUARDS = (
           out!([saved, view, records])
         } else { out!([]) } } _ => out!([]) } } } } } else { out!([]) }
         } _ => out!([]) } } } } else { out!([]) } } _ => out!([]) } } }"""),
+)
+
+ROUTE_RELEASE_GUARDS = (
+    ("entry", '"RouteRelease"', """["RUN_ID", ["RouteRelease", position]] => {
+        for (@actor <- role) { if (actor == "runner") {
+        for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
+        new result in { routeRelease!(facts, store, job, journal, index, position, height, *result) |
+        for (@record <- result) { reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "RouteRelease",
+        "effect": ["Quiet"], "details": [*actual.toString(), record]}) } } } } else {
+        reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []}) } } }"""),
+    ("routeRelease", ROUTE, """match position { Int => {
+        if (position > 0 and position < index.nth(0)) {
+        new selected in { selected!([position]) | for (@pair <- selected) {
+        for (@saved <<- @[*routes, pair]) { match saved {
+        [start, number, input, step, [repair, recipe, route], client, at] => {
+        new found in { resolvedNote!(facts, store, job, index, [position, step, start],
+        height, journal.nth(2), *found) | for (@release <- found) { match release {
+        [_, _, count, _, [_, ["ModelReport", [[priority, through, claim, encoding], _,
+        ["AwaitAnswer", n, ["Context", [_, version, _, _, _], ["Question", event, _], _]]],
+        report, lost], [], [["NoReply"], debit]], decision, late, ["Archived"]] => {
+        if (((client == "clientA" and route == "East1") or (client == "clientB" and route == "West1")) and
+        claim == [client, start, at] and encoding == recipe and
+        input == event and number == n and repair == version and not (at > lost)) {
+        out!([height, position, count, saved, ["NoReply", [priority, through, claim, encoding],
+        report, lost, debit], decision, late, ["Archived"]])
+        } else { out!([]) } } _ => out!([]) } } } } _ => out!([]) } } } }
+        } else { out!([]) } } _ => out!([]) }"""),
 )
 
 SPEND_INTERRUPTED_GUARDS = (
@@ -852,9 +880,10 @@ class Processes:
         routed = "spendRoute" in bodies
         historical = "routeHistory" in bodies
         paired = "routePair" in bodies
-        if historical or paired or ROUTE in self.tokens:
+        released = "routeRelease" in bodies
+        if historical or paired or released or ROUTE in self.tokens:
             require(routed and historical and "routes" in self.tokens[:self.tokens.index("in")]
-                    and SEND in self.tokens and self.tokens.count(ROUTE) == 2 + paired
+                    and SEND in self.tokens and self.tokens.count(ROUTE) == 2 + paired + released
                     and self.tokens.count("routeHistory") == 3 + paired and self.signatures["routeHistory"] ==
                     ["@index", "@position", "@height", "out"], "unexpected route history")
         if (paged or interrupted or recheck or outcome or routed
@@ -901,6 +930,11 @@ class Processes:
                             ["@facts", "@store", "@job", "@journal", "@index", "@position", "@height", "out"],
                             "unexpected route pair reader")
                     guards += ROUTE_PAIR_GUARDS
+                if released:
+                    require(paired and self.tokens.count("routeRelease") == 3 and
+                            self.signatures["routeRelease"] == self.signatures["routePair"],
+                            "unexpected released route reader")
+                    guards += ROUTE_RELEASE_GUARDS
             if "spendConfirmation" in bodies:
                 require(self.tokens.count("spendConfirmation") == 3 and
                         self.signatures["spendConfirmation"] == self.signatures["spendPast"],

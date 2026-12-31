@@ -1,0 +1,47 @@
+  // A displaced report can have no previous pair. Select its own writers
+  // from the private reservation. resolvedNote checks the first debit,
+  // owner command and phase using the same snapshot. Leave Past private.
+  contract routeRelease(@facts, @store, @job, @journal, @index, @position, @height, out) = {
+    match position {
+      Int => {
+        if (position > 0 and position < index.nth(0)) {
+          new selected in {
+            selected!([position]) |
+            for (@pair <- selected) {
+              for (@saved <<- @[*routes, pair]) {
+                match saved {
+                  [start, number, input, step, [repair, recipe, route], client, at] => {
+                    new found in {
+                      resolvedNote!(facts, store, job, index, [position, step, start],
+                                    height, journal.nth(2), *found) |
+                      for (@release <- found) {
+                        match release {
+                          [_, _, count, _, [_, ["ModelReport", [[priority, through, claim, encoding], _,
+                            ["AwaitAnswer", n, ["Context", [_, version, _, _, _],
+                              ["Question", event, _], _]]], report, lost], [], [["NoReply"], debit]],
+                            decision, late, ["Archived"]] => {
+                            if (((client == "clientA" and route == "East1") or
+                                 (client == "clientB" and route == "West1")) and
+                                claim == [client, start, at] and encoding == recipe and
+                                input == event and number == n and repair == version and
+                                not (at > lost)) {
+                              out!([height, position, count, saved,
+                                    ["NoReply", [priority, through, claim, encoding], report, lost, debit],
+                                    decision, late, ["Archived"]])
+                            } else { out!([]) }
+                          }
+                          _ => out!([])
+                        }
+                      }
+                    }
+                  }
+                  _ => out!([])
+                }
+              }
+            }
+          }
+        } else { out!([]) }
+      }
+      _ => out!([])
+    }
+  } |

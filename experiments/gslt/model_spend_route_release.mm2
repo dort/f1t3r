@@ -1,0 +1,34 @@
+; Independent winning verdict, original report and owner command.
+; The position comes from counting outcomes in the test transcript.
+(exec 11 (, (Won $v $pos $n $event $step $start $client $route $at $repair $recipe)
+            (Saved $v $pos $n $event $step $start $client $route $at $repair $recipe)
+            (Reported $v $pos $n $event $step $start $repair $recipe $report $lost)
+            (NoReply $v $event 1 2 $step $start $client $at $recipe $report $lost))
+         (, (Claim $v $pos $n $event $step $start $client $route $repair $report)))
+
+; Compare the decision and any late bytes with their separate verdicts.
+; Absence of a late return says nothing about arrival at the handler.
+(exec 12 (, (Claim $v $pos $n $event $step $start $client $route $repair $report)
+            (SupersedeModel $v $n $event $step $repair $start $report owner $decision $closed)
+            (Archived $v $pos $n $event $step $start $client $route $repair $report $decision $closed $late Unknown)
+            (Return $v $start $late))
+         (, (Released $v $pos $step $start $client $route $decision $late)))
+
+; Counts come only from the two independent handlers, by Step.
+(exec 13 (, (Released $v $pos $step $start clientA East1 $decision $late)
+            (Counts $v $step $count 0))
+         (, (Checked $v $pos $step $start East1 $decision $late $count)))
+(exec 14 (, (Released $v $pos $step $start clientB West1 $decision $late)
+            (Counts $v $step 0 $count))
+         (, (Checked $v $pos $step $start West1 $decision $late $count)))
+
+; Action names an observation in this comparison only. No dispatch rule.
+(exec 15 (, (Checked $v $pos $step $start $route $decision None 0))
+         (, (Action $v Absent $pos $start $route $decision)))
+(exec 16 (, (Checked $v $pos $step $start $route $decision None 1)
+            (Arrival $v $step $route 200 None))
+         (, (Action $v Arrived $pos $start $route $decision)))
+(exec 17 (, (Checked $v $pos $step $start $route $decision $late 1)
+            (Arrival $v $step $route 200 $body)
+            (LateBytes $v $late $body))
+         (, (Action $v Late $pos $start $route $decision)))
