@@ -130,7 +130,7 @@ def resume(checkout, turn, scope, requests):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--if-checkout", type=Path, default=Path(__file__).resolve().parents[2] / "if")
-    checkout = parser.parse_args().if_checkout
+    checkout = parser.parse_args().if_checkout.resolve()
     turn = one_turn(checkout)
     records, _ = modules(checkout)
     with patch.dict(os.environ, {}, clear=True):

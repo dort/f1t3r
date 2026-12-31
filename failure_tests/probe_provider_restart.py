@@ -1,6 +1,6 @@
 """Replay a provider switch with the rollout bridge and iter, offline.
 
-Use the reader's real saved height but supply finalized records directly.
+Use the reader's real saved height and a synthetic chain for the held attempt.
 The node, signing, serialization and both HTTP endpoints are local doubles.
 """
 import argparse
@@ -22,6 +22,22 @@ from probe_review import fake_deploy
 
 class Interrupted(Exception):
     """Stop after the claim, before the reply is saved."""
+
+
+def finalized_successor(records, node, request):
+    """Supply blocks for the whole overlap, including the successor at the new tip."""
+    deploy = SimpleNamespace(sig="02", deployer="iter", errored=False, term=records.record_term(request))
+
+    def block(height):
+        info = SimpleNamespace(blockNumber=height, blockHash=f"{height:064x}",
+                               parentsHashList=[f"{height - 1:064x}"])
+        return SimpleNamespace(blockInfo=info, deploys=[deploy] if height == 61 else [])
+
+    node.last_finalized_block.return_value = block(61)
+    node.show_block.side_effect = lambda name: block(int(name, 16))
+    node.deploy_finalization_status.return_value = SimpleNamespace(
+        state=records.DEPLOY_STATE_FINALIZED, latestBlockHash=bytes.fromhex(f"{61:064x}"))
+    node.get_data_at_deploy_id.return_value = SimpleNamespace(par=[request])
 
 
 def check(checkout, root, interrupt):
@@ -102,9 +118,11 @@ def check(checkout, root, interrupt):
             assert len(posts) == 1 and instance.allowance == before
             if interrupt:
                 assert replay["outcome"] == "unknown" and instance.unresolved == {"01"}
-                instance.chain.poll = lambda: [("02", "iter", records.request_record("fixture", 2, body))]
+                finalized_successor(records, node, records.request_record("fixture", 2, body))
                 instance.serve_new_records()
                 assert "02" in instance.held and len(posts) == 1
+                assert (instance.chain.lowest_read, instance.chain.next_height) == (41, 62)
+                assert (root / "next_height").read_text() == "61"
                 return
             assert replay["status"] == 402 and replay["outcome"] == "answered"
             # Another deploy for the same attempt must also use the saved call.

@@ -57,8 +57,17 @@ a distinct report, since starting it can resume spending.
 
 ### Retest of the scripts
 
-The three commands below now pass 17 cases per interpreter. All
-seven scripts passed shell syntax again. On disposable copies at
+The three commands below now pass 17 cases per interpreter at both
+`9613078` and `bfa6c62`. My original fixture returned a request
+directly from poll. That missed the completeness check on main.
+The [revised restart probe](../../failure_tests/probe_provider_restart.py)
+lets each revision’s real reader follow 21 synthetic blocks from
+61 to 41. In both cases it advanced in memory to 62, kept the
+saved height at 61 for the held successor and made no second
+HTTP post. The retry probe now resolves a relative checkout
+before changing to a temporary directory.
+
+All seven scripts passed shell syntax again. On disposable copies at
 both revisions, nine combinations of requested provider and reported
 iter model (shared, Singularity or absent) wrote the intended pair
 and printed the restart advice for the six mismatches. At `bfa6c62`
