@@ -1,0 +1,13 @@
+; Only the original grant and report can corroborate the reader's
+; snapshot. A late answer is evidence on that hold, never a Note.
+(exec 11 (, (Grant $v $step $start $question $bytes $owner $mode)
+            (Report $v $step $start $client $writer $at NoReply $late)
+            (Debit $v $event 1 2 $step $start)
+            (Head $v $position $previous $question $writer $at $late)
+            (Held $v $event $step $start $client $position $previous $bytes $writer $at NoReply $late))
+         (, (CheckedHold $v $step $start $writer $owner $mode)))
+
+(exec 12 (, (CheckedHold $v $step $start $writer $owner $mode)
+            (Adopted $v $owner $mode $scope $draft $fallback)
+            (Files $v $owner $mode $scope $draft $fallback))
+         (, (Action $v Held $step $start $writer)))

@@ -399,8 +399,10 @@ class Processes:
                 start = self.tokens.index(token, bodies[name]) - expected.index(token)
                 require(self.tokens[start:start + len(expected)] == expected, f"unexpected {name} pair lookup")
         if "repairClaim" in bodies:
-            require({"readClaim", "repairPage", "repairReturn"} <= bodies.keys()
+            require({"readClaim", "repairPage", "repairReturn", "repairHold"} <= bodies.keys()
                     and self.tokens.count("repairClaim") == 4 and self.tokens.count("repairReturn") == 3
+                    and self.tokens.count("repairHold") == 3
+                    and self.signatures["repairHold"] == self.signatures["repairClaim"]
                     and self.signatures["repairClaim"] == ["@facts", "@store", "@job", "@decisions",
                                                           "@index", "@height", "out"]
                     and self.signatures["repairReturn"] == ["@facts", "@store", "@job", "@decisions",
@@ -417,6 +419,24 @@ class Processes:
                     not (4 > through) and not ((through - 4) > at) and not (at > height)"""),
                 ("repairClaim", "readClaim", """{ readClaim!(facts, store, job, decisions, index, step, height, *out)
                     } else { out!([]) }"""),
+                ("entry", '"RepairHold"', """["RepairHold"]] => { for (@actor <- role) { if (actor == "runner") {
+                    for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
+                    new result in { repairHold!(facts, store, job, journal.nth(0), index, height, *result)"""),
+                ("repairHold", "debit", """[count, key, saved, debit]] => {
+                    if (count > 4 and page == count and key == [step, start] and
+                    debit == [input, 1, 2, key, []] and not (saved.contains(start)) and not (lost > height)"""),
+                ("repairHold", "lookupNote", """lookupNote!(index, [], *found) |
+                    queryAttempt!(facts, store, ["Question", input, step], decisions, *current) |
+                    for (@slot <- found; @live <- current) { match [slot, live] {
+                    [[[old, prior], [ask, ["ModelReport", [fields, base, wait], writer, at],
+                    [], [["NoReply"], spent]]], [[], origin, question]] => {
+                    match fields { ["clientA", window, [who, winner, called], encoding] => {
+                    if (ask == step and old != step and prior != start and spent == debit and
+                    base == origin and wait == question and writer == report and at == lost and
+                    [who, window, encoding] == [client, through, recipe] and winner == start and
+                    (client == "clientA" or (client == "clientB" and called > through)) and
+                    not (4 > through) and not ((through - 4) > called) and not (called > lost)) {
+                    out!(["Held", height, count, [old, prior], debit, [fields, base, wait], report, lost, late])"""),
                 ("entry", '"RepairReturn"', """["RepairReturn", target]] => {
                     for (@actor <- role) { if (actor == "runner") {
                     for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {

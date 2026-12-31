@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from . import (check_replies, last_batch, model_allowance, model_claim, model_clients,
-               model_encoding, model_flat, model_past_pair, model_release_race, model_serial)
+               model_encoding, model_flat, model_past_pair, model_release_race, model_serial, pending_query)
 from .probe import require
 
 
@@ -17,6 +17,8 @@ class Repair(model_past_pair.PastPair):
         snapshot = "@facts, @store, @job, @journal <<- cell & @index <<- archive"
         claim = last_batch.reader_route(run, "RepairClaim", '["RepairClaim"]', snapshot,
                                         "repairClaim!(facts, store, job, journal.nth(0), index, height, *result)")
+        hold = last_batch.reader_route(run, "RepairHold", '["RepairHold"]', snapshot,
+                                       "repairHold!(facts, store, job, journal.nth(0), index, height, *result)")
         saved = last_batch.reader_route(run, "RepairReturn", '["RepairReturn", target]', snapshot,
                                        "repairReturn!(facts, store, job, journal.nth(0), index, target, height, *result)")
         route = last_batch.reader_route(run, "RepairLink", '["RepairLink", target]', snapshot,
@@ -48,9 +50,9 @@ class Repair(model_past_pair.PastPair):
                                 not (priorStart > priorNote) and
                                 not (priorNote > sent) and not (sent > height) and
                                 priorEvent == source and source != event and spent =='''),
-            ("readPage, pastPair,", "readPage, pastPair, repairClaim, repairReturn, repairPage, repairLink,"),
+            ("readPage, pastPair,", "readPage, pastPair, repairClaim, repairHold, repairReturn, repairPage, repairLink,"),
             ("  contract entry(", layer.replace("RUN_ID", run) + "\n  contract entry("),
-            (history, page + route + head + claim + saved + history),
+            (history, page + route + head + claim + hold + saved + history),
         ):
             require(source.count(old) == 1, f"unexpected PastPair controller near {old}")
             source = source.replace(old, new)
@@ -69,11 +71,13 @@ class Repair(model_past_pair.PastPair):
 
     def transition(self, state, actor, signal, deploy, *, run, height, preferred):
         if actor != "runner" and signal[:1] in (
-                ["RepairLink"], ["RepairPage"], ["RepairHead"], ["RepairClaim"], ["RepairReturn"]):
+                ["RepairLink"], ["RepairPage"], ["RepairHead"], ["RepairClaim"], ["RepairHold"], ["RepairReturn"]):
             return "Ignored", state, ["Quiet"], []
         match signal:
             case ["RepairClaim"]:
                 view = self.claim(state, height)
+            case ["RepairHold"]:
+                view = self.hold(state, height)
             case ["RepairReturn", target]:
                 view = self.saved_return(state, run, target, height)
             case ["RepairPage", cursor, target]:
@@ -103,6 +107,31 @@ class Repair(model_past_pair.PastPair):
                         and debit == [event, 1, 2, [step, start], []] and recipe == expected
                         and self.valid_start(client, through, at, height) and height < self.cutoff):
                     return model_claim.snapshot(state[:6], step, height)
+        return []
+
+    def hold(self, state, height):
+        """A live first hold must still describe the question saved by ReportModel."""
+        facts, store, job, decisions, index, slots, *_ = state
+        match job, index, model_flat.pack(facts[3]):
+            case (["Reported", event, step, start, report, lost, ["NoReply"], [client, through, recipe], late],
+                  [count, key, saved, debit], ["Past", [["User", "query-send"], ["Checkpoint", page, _, _]]]):
+                expected = "Spaced1" if through - model_clients.WINDOW < model_encoding.SWITCH else "Compact1"
+                if (store[0] != 4 or not 4 < count == page or key != [step, start] or start in saved
+                        or debit != [event, 1, 2, key, []] or not lost <= height < self.cutoff or recipe != expected):
+                    return []
+            case _:
+                return []
+        if count not in slots:
+            return None
+        live = pending_query.read([facts, store, ["Question", event, step], decisions])
+        match model_allowance.lookup(index, slots, []):
+            case [[old, prior] as previous, [_, ["ModelReport", [["clientA", window, [who, winner, called], encoding],
+                                                                 base, wait] as record, writer, at],
+                                             [], [["NoReply"], spent]]]:
+                if (old != step and prior != start and live == [base, wait] and spent == debit
+                        and (writer, at, who, winner, window, encoding) == (report, lost, client, start, through, recipe)
+                        and self.valid_start(client, through, called, lost)):
+                    return ["Held", height, count, previous, debit, record, report, lost, late]
         return []
 
     def saved_return(self, state, run, target, height):

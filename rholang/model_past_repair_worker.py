@@ -106,43 +106,67 @@ def unreported(run, batch, heights, *, capacity):
     return _claim(run, batch, heights, capacity)
 
 
-def _claim(run, batch, heights, capacity, *, writer=None, recheck=False):
+def held(run, batch, heights, *, capacity):
+    """Recover the first NoReply at the initial peek, including any late evidence. No relay."""
+    return _claim(run, batch, heights, capacity, held=True)
+
+
+def _claim(run, batch, heights, capacity, *, writer=None, recheck=False, held=False):
     run_id(run)
     require(type(capacity) is int and capacity > 0, "invalid byte capacity")
     read = model_past.verified_reader(batch, heights)
-    reply, ref = read(["RepairClaim"])
+    kind = "RepairHold" if held else "RepairClaim"
+    reply, ref = read([kind])
     # The reader can reuse its receipt buffer while we follow the pages.
     # Use one private copy for both reconstruction and the final comparison.
     match deepcopy(reply):
-        case {"details": [_, ["Unreported", at, count, previous, debit,
+        case {"details": [_, [tag, at, count, previous, debit,
                               [fields, base, ["AwaitAnswer", ["Number", n],
                                ["Context", store, ["Question", event, step],
-                                [["User", "query-send"], cursor]] as context]]] as record]}:
+                                [["User", "query-send"], cursor]] as context]], *extra] as record]}:
             require(type(count) is int and 3 < count < 2**63 - 1 and type(at) is int and at == heights[-1][2],
                     "invalid repair claim position or height")
         case _:
-            raise ValueError("missing unreported repair claim")
-    check_receipt(reply, dict(run=run, kind="RepairClaim", effect=["Quiet"], details=[ref, record]))
+            raise ValueError("missing held repair claim" if held else "missing unreported repair claim")
+    check_receipt(reply, dict(run=run, kind=kind, effect=["Quiet"], details=[ref, record]))
     worker.number(n)
     worker.number(n + 1)
     assignment, recipe = model_encoding_worker.assignment(fields)
     priority, through, claim = assignment
     start = model_clients_worker.check_assignment(*assignment, at)
     require(priority == worker.A and start, "missing or unrelated model winner")
-    files = pending_query_worker.manifest(base, store, event, step, run, ref, start)
-    require(store[0] == 4 and model_past.cursor_fields(cursor)[0] == count + 1, "wrong repair or checkpoint")
+    evidence = {}
+    writers = [ref, start]
+    if held:
+        require(tag == "Held" and len(extra) == 3 and not recheck and writer is None, "wrong hold evidence")
+        report, lost, late = extra
+        require(type(lost) is int and claim[2] <= lost <= at, "invalid report height")
+        writers.append(report)
+        if late != []:
+            match late:
+                case [sender, when, body] if type(when) is int and lost <= when <= at and body in model_body.reports(start):
+                    writers.append(sender)
+                case _:
+                    raise ValueError("invalid late answer")
+        evidence.update(report=[report, lost, ["NoReply"]], late=late)
+    else:
+        require(tag == "Unreported" and not extra, "wrong unreported claim")
+        if writer is not None:
+            writers.append(writer)
+    files = pending_query_worker.manifest(base, store, event, step, run, *writers)
+    # A report occupies the position that was still vacant at Start.
+    position = count if held else count + 1
+    require(store[0] == 4 and position > 4 and model_past.cursor_fields(cursor)[0] == position,
+            "wrong repair or checkpoint")
     key = [step, start]
     _, spent, cap, _, _ = model_debits_worker.check_debit(
-        debit, ref, store[1], limit=2, position=count + 1, key=key, source=event, previous=previous, through=through)
+        debit, ref, store[1], limit=2, position=position, key=key, source=event, previous=previous, through=through)
     require(spent == 1, "expected a first debit")
-    writers = [ref, start]
-    if writer is not None:
-        writers.append(writer)
     expanded = prompt(run, batch, heights, capacity, base, through, context, n, writers,
-                      target=[count, *previous], recheck=record if recheck else None)
-    proof = dict(status="Unreported", observed=at, head=count, number=n, event=event, key=key, previous=previous,
+                      target=[position - 1, *previous], head=count, recheck=record if recheck else None)
+    proof = dict(status=tag, observed=at, head=count, number=n, event=event, key=key, previous=previous,
                  client=claim[0], started=claim[2], through=through, recipe=recipe, spent=spent, cap=cap,
-                 repair=store[1], provider=None, **files)
+                 repair=store[1], provider=None, **files, **evidence)
     return worker.expanded_note(run, proof, assignment, recipe, expanded, capacity)
 
 
@@ -214,13 +238,13 @@ def latest(run, batch, heights, *, capacity, target=None):
     check_receipt({"adoption": adopted}, {"adoption": decision(store, proof["base"])})
     writers = [ref, proof["key"][1], proof["note"], *proof["delivery"][1:2]]
     expanded = prompt(run, batch, heights, capacity, proof["base"], proof["through"],
-                      proof["context"], proof["number"], writers, target=[position - 1, step, start],
+                      proof["context"], proof["number"], writers, target=[position - 1, step, start], head=position,
                       outcome=(proof["value"], proof["prediction"]))
     return worker.expanded_note(run, proof, assignment, recipe, expanded, capacity)
 
 
 def prompt(run, batch, heights, capacity, base, through, context, n, writers, *,
-           target=None, outcome=None, recheck=None):
+           target=None, head=0, outcome=None, recheck=None):
     """Follow later confirmed turns back to the comparison, then the two original Notes."""
     _, store, (_, event, step), rows = context
     require(len(rows) == 2, "expected one lesson checkpoint")
@@ -229,9 +253,9 @@ def prompt(run, batch, heights, capacity, base, through, context, n, writers, *,
     read = model_past.verified_reader(batch, heights)
     lesson, prefix = None, []
     results = [] if outcome is None else [outcome]
-    # A completed Note occupies the position after its predecessor. A
-    # live Start has spent its unit but has no archive position yet.
-    count = target[0] + int(outcome is not None) if target else 0
+    # The archive may advance during recovery. It cannot predate the
+    # observed report or Note, even when looking up the previous key.
+    count = head
     if store[0] == 4:
         writers.extend([base, *store[2][:3]])
         cursor = rows[1]

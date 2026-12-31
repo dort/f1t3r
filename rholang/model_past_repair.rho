@@ -18,6 +18,48 @@
     }
   } |
 
+  // NoReply has already occupied the next position. Check the stored
+  // question against the live wait and adoption on the entry snapshot.
+  // Neither this lookup nor a late answer can reopen the model job.
+  contract repairHold(@facts, @store, @job, @decisions, @index, @height, out) = {
+    match [job, store, facts.nth(3), index] {
+      [["Reported", input, step, start, report, lost, ["NoReply"], [client, through, recipe], late],
+       [4, _, _, _, _], ["Past", [["User", "query-send"], ["Checkpoint", page, _, _]]],
+       [count, key, saved, debit]] => {
+        if (count > 4 and page == count and key == [step, start] and
+            debit == [input, 1, 2, key, []] and not (saved.contains(start)) and
+            not (lost > height) and height < CUTOFF and RECIPE_OK) {
+          new found, current in {
+            lookupNote!(index, [], *found) |
+            queryAttempt!(facts, store, ["Question", input, step], decisions, *current) |
+            for (@slot <- found; @live <- current) {
+              match [slot, live] {
+                [[[old, prior], [ask, ["ModelReport", [fields, base, wait], writer, at],
+                   [], [["NoReply"], spent]]], [[], origin, question]] => {
+                  match fields {
+                    ["clientA", window, [who, winner, called], encoding] => {
+                      if (ask == step and old != step and prior != start and spent == debit and
+                          base == origin and wait == question and writer == report and at == lost and
+                          [who, window, encoding] == [client, through, recipe] and winner == start and
+                          (client == "clientA" or (client == "clientB" and called > through)) and
+                          not (WINDOW > through) and not ((through - WINDOW) > called) and
+                          not (called > lost)) {
+                        out!(["Held", height, count, [old, prior], debit, [fields, base, wait], report, lost, late])
+                      } else { out!([]) }
+                    }
+                    _ => out!([])
+                  }
+                }
+                _ => out!([])
+              }
+            }
+          }
+        } else { out!([]) }
+      }
+      _ => out!([])
+    }
+  } |
+
   // The next Note will occupy count + 1. A replacement following a
   // particular Start must not switch to a newer job while checking Past.
   contract repairReturn(@facts, @store, @job, @decisions, @index, @target, @height, out) = {
