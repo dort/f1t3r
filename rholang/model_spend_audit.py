@@ -3,8 +3,8 @@ from copy import deepcopy
 import json
 
 from experiments.gslt.task_changes import encode
-from . import (model_body, model_clients, model_clients_worker, model_encoding_worker, model_past,
-               model_past_repair_worker as repair, model_past_worker as past,
+from . import (model_body, model_clients, model_clients_worker, model_encoding_worker, model_fresh_release_worker,
+               model_past, model_past_repair_worker as repair, model_past_worker as past,
                model_release_spend_worker as spend, model_return_worker, query_start_worker)
 from .probe import require
 from .protocol import check_receipt, run_id
@@ -90,23 +90,25 @@ def prior_note(peek, writers, proof, frozen, joined):
     raise ValueError("missing previous Note")
 
 
-def checked_read(run, read, command):
+def checked_read(run, read, command, *, allow_empty=False):
     """Keep a private copy before the next lookup can reuse the receipt buffer."""
     reply, ref = read(deepcopy(command))
     match deepcopy(reply):
-        case {"details": [_, value]} if value:
+        case {"details": [_, value]} if value or (allow_empty and value == []):
             check_receipt(reply, dict(run=run, kind=command[0], effect=["Quiet"], details=[ref, value]))
             return ref, value
     raise ValueError(f"missing {command[0]} evidence")
 
 
-def archived_pair(run, ref, at, head, release):
-    """Both Before and Held can follow a first debit back to the same confirmed pair."""
+def archived_pair(run, ref, at, command, release):
+    """The report is two positions before the pinned debit, even after the head advances."""
     match release:
-        case [_, _, _, link, entry, [_, _, _], _,
+        case [_, _, count, link, entry, [_, _, _], _,
               ["Archived", *answer, ["OwnerConfirmed", _, _, _] as confirmed]] if len(answer) == 8:
-            target = spend.first_report(run, ref, at, head - 2, link, entry)
-            check_receipt({"header": release[:3]}, {"header": [at, target, head]})
+            model_fresh_release_worker.page_count(command, count)
+            position = command[-1][0]
+            target = spend.first_report(run, ref, at, position - 2, link, entry)
+            check_receipt({"header": release[:3]}, {"header": [at, target, count]})
             return answer, confirmed
     raise ValueError("missing prior confirmed pair")
 
@@ -118,12 +120,14 @@ def last_pause(run, read, cursor):
     return ref, page[1]
 
 
-def answered(run, batch, heights, *, capacity):
-    """Recover Note 15 after either client answers 37. Only the first read observes its delivery."""
+def answered(run, batch, heights, *, capacity, target=None):
+    """Recover Note 15 at the head or by the saved return key. Delivery is as of the first read."""
     run_id(run)
     require(type(capacity) is int and capacity > 0, "invalid byte capacity")
     read = model_past.verified_reader(batch, heights)
-    reader, head = checked_read(run, read, ["RepairHead"])
+    key = [] if target is None else repair.repair_key(target)
+    require(target is None or target[0] == 15, "wrong Spend return position")
+    reader, head = checked_read(run, read, ["RepairReturn", target] if key else ["RepairHead"])
     match head:
         case [_, _, slot, adopted, *extra]:
             at = heights[-1][2]
@@ -131,19 +135,25 @@ def answered(run, batch, heights, *, capacity):
         case _:
             raise ValueError("missing Spend Note")
     proof, assignment, recipe = past.checked_slot(
-        run, reader, at, 15, [], slot, clients=model_clients.CLIENTS, job=repair.offer_witness(extra, at_head=True))
+        run, reader, at, 15, key, slot, clients=model_clients.CLIENTS, job=repair.offer_witness(extra, at_head=True))
     context, base = proof["context"], proof["base"]
     _, store, _, (_, cursor) = context
     require(proof["number"] == 37 and store[0] == 4 and model_past.cursor_fields(cursor)[0] == 13,
             "wrong Spend question or repair")
     check_receipt({"adoption": adopted}, {"adoption": repair.decision(store, base)})
 
-    # Before follows the immutable link from the exact Step and Start at 15.
-    # The preceding two debits occupy positions 13 and 14 but share one Pause.
-    ref, release = checked_read(run, read, ["ReleaseHistory", "Before", [15, *proof["key"]]])
-    answer, confirmed = archived_pair(run, ref, heights[-1][2], proof["position"], release)
-    page_reader, rows = last_pause(run, read, cursor)
+    # Before requires the exact head. Only an explicit empty reply permits
+    # one Continue, which must independently prove a strictly newer head.
+    anchor = [proof["position"], *proof["key"]]
+    command = ["ReleaseHistory", "Before", anchor]
+    ref, release = checked_read(run, read, command, allow_empty=True)
     writers = [reader, ref, proof["key"][1], proof["note"], *proof["delivery"][1:2]]
+    if release == []:
+        command = ["ReleaseHistory", "Continue", anchor[0] + 1, anchor]
+        ref, release = checked_read(run, read, command)
+        writers.append(ref)
+    answer, confirmed = archived_pair(run, ref, heights[-1][2], command, release)
+    page_reader, rows = last_pause(run, read, cursor)
     frozen = [[*assignment, recipe], base, ["AwaitAnswer", ["Number", 37], context]]
     expanded = spend.confirmed_context(run, batch, heights, capacity, frozen, release, answer,
                                        confirmed, rows, page_reader, writers, grant=proof["previous"])
@@ -218,14 +228,15 @@ def _recover(run, batch, heights, capacity, joined, writers):
             record = [step, ["ModelReport", frozen, *report], [], [["NoReply"], [event, 1, 2, key, []]]]
             check_receipt({"history": history}, {"history": [at, [], head, previous, record]})
             # Held checks the actual first debit and reads the sealed helper confirmation.
-            ref, at, held = peek(["ReleaseHistory", "Held", [head, *key]])
+            command = ["ReleaseHistory", "Held", [head, *key]]
+            ref, at, held = peek(command)
             writers.append(ref)
             match held:
                 case ["Held", _, _, late, release]:
                     check_receipt({"report": held[1:3]}, {"report": report})
                 case _:
                     raise ValueError("missing prior confirmed pair")
-            answer, confirmed = archived_pair(run, ref, at, head, release)
+            answer, confirmed = archived_pair(run, ref, at, command, release)
             repair.no_reply(proof, writers, at, *report, late)
         else:
             claim, prior, origin, context, answer, confirmed = prior_note(peek, writers, proof, frozen, joined)

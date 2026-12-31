@@ -1,0 +1,16 @@
+; Compare the grant on either side of the original walk with the frozen
+; question and first debit in Note 15. The Note names the actual writer.
+(exec 11 (, (Unreported $v 14 $previous $debit $question)
+            (Recheck $v Unreported 14 $previous $debit $question)
+            (Saved $v $pin $report $decision $request)
+            (RepairReturn $v $pin 15 $previous $debit $question $pin $writer $bytes $delivery))
+         (, (Pinned $v $pin $previous $report $decision $writer $request $bytes $delivery)))
+
+; In this schedule the new head is 16. An empty Before alone says nothing.
+; Recover evidence only. Neither the model nor the helper gets another grant.
+(exec 12 (, (Pinned $v $pin $previous $report $decision $writer $request $bytes $delivery)
+            (Before $v $pin Empty)
+            (Continue $v 16 $pin)
+            (Archived $v 16 $report $decision $previous)
+            (Answered $v 37 $pin $writer $request $bytes $delivery Unknown))
+         (, (Action $v Recovered $writer $delivery)))

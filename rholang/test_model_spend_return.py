@@ -1,5 +1,6 @@
 """Lose the guarded winner after saving its answer for question 37, before publication."""
 import base64
+from copy import deepcopy
 from itertools import product
 import json
 import os
@@ -19,6 +20,7 @@ from .model_repair_race import CAPACITY
 from .test_activation_race import RUN, URI
 from .test_gslt import emitted
 from .test_model_past_repair import issue
+from .test_model_release_spend import start
 from .test_model_return import EXPIRED, PENDING, broken_relay_evidence
 from .test_model_spend_page import Pages
 from .test_model_spend_page_race import FULL, STOP, PageHost
@@ -106,6 +108,38 @@ def evidence(host, data, reads, proof):
         yield [*facts[:-1], ("Publication", atom(copy["deploy"]), status)], None
 
 
+def pinned_evidence(saved, claims, reads, result):
+    """Join both live claims to the Note recovered after another answer displaced it."""
+    symbols = {}
+
+    def atom(value):
+        return symbols.setdefault(encode(value), f"x{len(symbols)}")
+
+    first, last = claims.views[1], claims.views[-1]
+    (lookup, pin), (_, before, anchor), (_, again, minimum, cursor) = reads.commands[:3]
+    (_, position, (prior, (step, record, delivery, (body, debit))), _), empty, release = reads.views[:3]
+    _, fields, base, context, offer, _, _ = record
+    frozen = [fields, base, ["AwaitAnswer", offer[4], context]]
+    _, target, count, _, _, decision, _, phase = release
+    facts = [
+        (first[0], str(first[2]), atom(first[3]), atom(first[4]), atom(first[5])),
+        ("Recheck", last[0], str(last[2]), atom(last[3]), atom(last[4]), atom(last[5])),
+        ("Saved", atom(saved["return_target"]), atom(saved["target"]), atom(saved["decision"]),
+         atom(saved["request_body"])),
+        (lookup, atom(pin), str(position), atom(prior), atom(debit), atom(frozen),
+         atom([position, step, fields[2][1]]), atom(offer[6]), atom(model_body.response_bytes(body).hex()),
+         atom(delivery)),
+        (before, atom(anchor), "Empty" if empty == [] else "Other"),
+        (again, str(minimum), atom(cursor)),
+        (phase[0], str(count), atom(target), atom(decision), atom(phase[3][3])),
+        (result["status"], str(result["number"]), atom([result["position"], *result["key"]]),
+         atom(result["note"]), atom(result["request_body"]), atom(result["client_response"]["body"]),
+         atom(result["delivery"]), "Unknown" if result["provider"] is None else "Known"),
+    ]
+    yield facts, ("Recovered", atom(offer[6]), atom(delivery))
+    yield from broken_relay_evidence(facts)
+
+
 class ReturnTests(SpendChecks):
     @classmethod
     def setUpClass(cls):
@@ -155,7 +189,7 @@ class ReturnTests(SpendChecks):
         return host, data
 
     def test_either_race_winner_and_the_early_stop(self):
-        cases = []
+        cases, pinned = [], []
         schedules = ((FULL, False), (FULL, True), (STOP, False))
         for (scenario, reverse), style, mode in product(schedules, (0, 1), ("Augment", "Replace")):
             with self.subTest(scenario=scenario, reverse=reverse, style=style, mode=mode):
@@ -170,22 +204,29 @@ class ReturnTests(SpendChecks):
                 self.assertEqual(reads.commands[1], ["ModelClaim", proof["key"][0]])
                 self.assertEqual(reads.commands[-1], reads.commands[1])
                 cases.extend(evidence(host, data, reads, proof))
-                self.check_general(host, data, proof)
+                self.check_general(host, data, proof, reads)
 
                 # The peer has the verified original. Substituting its own signer fails.
                 copy, answer = decode(proof["relay"])
                 peer = model_clients.CLIENTS[1 - reverse]
                 self.assertEqual(issue(guarded.MODEL, host.state, peer, answer, "peer", 21020)[:2],
                                  ("Ignored", host.state))
-                self.check_outcomes(host, copy, answer, proof)
+                self.check_outcomes(host, copy, answer, proof, reads, pinned)
 
         if os.getenv("MORK_BIN"):
             counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_spend_return.mm2", cases)
             self.assertEqual(counts, dict(Relay=12, withheld=708))
+            counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_spend_pinned.mm2", pinned)
+            self.assertEqual(counts, dict(Recovered=24, withheld=1080))
 
-    def check_general(self, host, data, proof):
+    def check_general(self, host, data, proof, claims):
+        measured = "index.nth(0) - page, job" in host.source
+        for claim in (claims.views[1], claims.views[-1]):
+            peek = Pages(host.state, claim[1])
+            peek([("runner", ["RepairReturn", proof["return_target"]])])
+            self.assertEqual(peek.views, [[]] if measured else [claim])
         reads = Pages(host.state, 21000)
-        if "index.nth(0) - page, job" in host.source:
+        if measured:
             with self.assertRaisesRegex(ValueError, "missing unreported repair claim"):
                 general.saved_return(RUN, reads, [], **data)
             self.assertEqual(reads.commands, [["RepairClaim"]])
@@ -199,7 +240,42 @@ class ReturnTests(SpendChecks):
             self.assertEqual(len(reads.commands), 16)
             self.assertEqual(reads.commands[-1], ["RepairReturn", other["target"]])
 
-    def check_outcomes(self, host, copy, answer, proof):
+    def pause(self, state, height):
+        offer = model_flat.pack(state[2][1])
+        n = offer[4][1]
+        send, hold = f"send{n}", f"hold{n}"
+        for at, (role, command, writer, expected) in enumerate((
+            ("helper", ["Start", offer], send, "Started"),
+            ("owner", ["Unknown", offer, send], hold, "Held"),
+            ("owner", ["Confirm", hold, [["Accepted", RUN, offer, send]]], f"owner{n}", "Recorded"),
+            ("agent", ["Step"], f"local{n + 1}", "Ask"),
+            ("helper", ["Answer", ["Number", n + 1], ["Rests"]], f"pause{n + 1}", "Pause"),
+        ), height):
+            kind, state, *_ = issue(guarded.MODEL, state, role, command, writer, at)
+            self.assertEqual(kind, expected)
+        return state
+
+    def next_grant(self, state, client, n, height):
+        event = ["Event", ["Number", n], state[1][1], "query-send"]
+        kind, heard, *_ = issue(guarded.MODEL, state, "agent", event, f"e{n}", height)
+        self.assertEqual(kind, "Hear")
+        kind, state, *_ = issue(guarded.MODEL, heard, "agent", ["Step"], f"q{n}", height + 1)
+        self.assertEqual(kind, "Ask")
+        command = start(state)
+        kind, won, *_ = issue(guarded.MODEL, state, client, command, f"s{n}", height + 7)
+        self.assertEqual(kind, "ModelStarted")
+        return won, [*command[1:], f"s{n}"]
+
+    def next_note(self, noted, client):
+        """Seal 37's helper claim. Use a scripted answer from the other client on 39."""
+        peer, = (role for role in model_clients.CLIENTS if role != client)
+        won, grant = self.next_grant(self.pause(noted, 21100), peer, 39, 21105)
+        answer = ["AnswerModel", *grant, ["Wants", "open_tasks"], model_body.reports("s39")[0]]
+        kind, later, *_ = issue(guarded.MODEL, won, peer, answer, "note39", 21113)
+        self.assertEqual((kind, later[4][:2]), ("Note", [16, ["q39", "s39"]]))
+        return later
+
+    def check_outcomes(self, host, copy, answer, proof, claims, pinned):
         """After the last read, another answer or a NoReply can still settle first."""
         client = copy["signer"]
         writer = copy["deploy"]
@@ -225,7 +301,12 @@ class ReturnTests(SpendChecks):
             noted = apply(host.state, answer, first, 21021, "Note")
             apply(noted, answer, second, 21022, "Ignored")
             apply(noted, report, "late-report", 21023, "Ignored")
-            found = audit.answered(RUN, Pages(noted, 21024), [], capacity=CAPACITY)
+            target = proof["return_target"]
+            head, by_key = Pages(noted, 21024), Pages(noted, 21024)
+            found = audit.answered(RUN, head, [], capacity=CAPACITY)
+            self.assertEqual(audit.answered(RUN, by_key, [], capacity=CAPACITY, target=target), found)
+            self.assertEqual(by_key.commands, [["RepairReturn", target], *head.commands[1:]])
+            self.assertEqual(by_key.views, head.views)
             self.assertEqual([found["position"], *found["key"]], proof["return_target"])
             self.assertEqual((found["note"], found["request_body"]), (first, proof["request_body"]))
             self.assertEqual(found["client_response"]["body"], model_body.response_bytes(answer[-1]).hex())
@@ -233,6 +314,21 @@ class ReturnTests(SpendChecks):
             self.assertEqual(model_flat.pack(noted[0]), expected_facts)
             self.assertEqual(noted[0][3][1], ["Add", ["Did", "open_tasks", found["value"]], host.state[0][3][1]])
             self.assertEqual(noted[2][1][6], first)
+
+            later = self.next_note(noted, client)
+            reads = Pages(later, 21200)
+            recovered = audit.answered(RUN, reads, [], capacity=CAPACITY, target=target)
+            self.assertEqual(recovered, dict(found, delivery=["helper", "send37", 21100]))
+            self.assertEqual(len(reads.commands), 17)
+            self.assertEqual(reads.commands[:3], [["RepairReturn", target], ["ReleaseHistory", "Before", target],
+                                                  ["ReleaseHistory", "Continue", 16, target]])
+            self.assertEqual((reads.views[1], reads.views[2][1:3]), ([], [proof["target"], 16]))
+            pinned.extend(pinned_evidence(proof, claims, reads, recovered))
+            if "index.nth(0) - page, job" not in host.source:
+                other = Pages(later, 21200)
+                self.assertEqual(general.latest(RUN, other, [], capacity=CAPACITY, target=target), recovered)
+                self.assertEqual([v[2][0] for c, v in zip(other.commands, other.views) if c[0] == "RepairPage"],
+                                 [14, 12, 10, 9])
 
         held = apply(host.state, report, "lost", 21021, "ModelReported")
         late = apply(held, answer, writer, 21022, "LateAnswer")
@@ -242,6 +338,124 @@ class ReturnTests(SpendChecks):
         self.assertEqual(found["late"], [writer, 21022, answer[-1]])
         self.assertEqual((found["status"], found["request_body"]), ("Held", proof["request_body"]))
         self.assertIsNone(found["provider"])
+        for state in (held, late):
+            with self.assertRaises(ValueError):
+                audit.answered(RUN, Pages(state, 21024), [], capacity=CAPACITY, target=proof["return_target"])
+
+    def displaced(self):
+        host, data = self.interrupt()
+        saved = audit.saved_return(RUN, Pages(host.state, 21000), [], **data)
+        copy, answer = decode(saved["relay"])
+        kind, noted, *_ = issue(guarded.MODEL, host.state, copy["signer"], answer, copy["deploy"], 21021)
+        self.assertEqual(kind, "Note")
+        return saved["return_target"], noted, self.next_note(noted, copy["signer"])
+
+    def test_later_answer_between_any_two_reads_preserves_the_first_observation(self):
+        pin, noted, later = self.displaced()
+        original = audit.answered(RUN, Pages(noted, 21025), [], capacity=CAPACITY)
+        for target, cut in product((None, pin), range(1, 16)):
+            reads = Pages(noted, 21025)
+
+            def advance(commands):
+                if len(reads.commands) == cut:
+                    reads.state, reads.height = later, 21200
+                return reads(commands)
+
+            with self.subTest(target=target, cut=cut):
+                found = audit.answered(RUN, advance, [], capacity=CAPACITY, target=target)
+                self.assertIs(reads.state, later)
+                self.assertEqual(found, original)
+                self.assertEqual(found["delivery"], [])
+                self.assertEqual(len(reads.commands), 17 if cut == 1 else 16)
+                self.assertEqual(reads.commands[1], ["ReleaseHistory", "Before", pin])
+                if cut == 1:
+                    self.assertEqual(reads.commands[2], ["ReleaseHistory", "Continue", 16, pin])
+        # A fresh unpinned lookup can no longer identify 37 as the head.
+        with self.assertRaises(ValueError):
+            audit.answered(RUN, Pages(later, 21200), [], capacity=CAPACITY)
+        found = audit.answered(RUN, Pages(later, 21200), [], capacity=CAPACITY, target=pin)
+        self.assertEqual(found, dict(original, delivery=["helper", "send37", 21100]))
+
+    def test_continuation_requires_the_original_key_and_positive_evidence_of_growth(self):
+        pin, noted, later = self.displaced()
+        _, step, grant = pin
+        for wrong in ([], [True, step, grant], [14, step, grant], [16, "q39", "s39"],
+                      [15, "q39", grant], [15, step, "s39"]):
+            # Even a reader handing back the real Note for the wrong request must fail.
+            def substitute(commands):
+                if commands[0][1][0] == "RepairReturn":
+                    commands = [("runner", ["RepairReturn", pin])]
+                return reads(commands)
+
+            reads = Pages(later, 21200)
+            with self.subTest(wrong=wrong), self.assertRaises(ValueError):
+                audit.answered(RUN, substitute, [], capacity=CAPACITY, target=wrong)
+            self.assertLessEqual(len(reads.commands), 1)
+
+        for bad in (None, False, {}, ["Archived"], []):
+            def broken_before(command, reply):
+                if command[1:2] == ["Before"]:
+                    reply["details"][1] = bad
+
+            reads = Pages(noted, 21200, broken_before)
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                audit.answered(RUN, reads, [], capacity=CAPACITY, target=pin)
+            # Even an explicit empty cannot complete the walk at head 15.
+            self.assertEqual(len(reads.commands), 3 if bad == [] else 2)
+
+        for path, wrong in (((1, 0), 14), ((2,), 15), ((2,), True), ((2,), 17),
+                            ((5, 2, 5), grant), ((7, 3, 3, 1), "s39"), ((7, 9, 3), "owner37")):
+            def change(command, reply):
+                if command[1:2] == ["Continue"]:
+                    node = reply["details"][1]
+                    for field in path[:-1]:
+                        node = node[field]
+                    node[path[-1]] = wrong
+
+            with self.subTest(path=path, wrong=wrong), self.assertRaises(ValueError):
+                audit.answered(RUN, Pages(later, 21200, change), [], capacity=CAPACITY, target=pin)
+
+    def test_rollback_later_hold_and_missing_private_grants(self):
+        pin, _, later = self.displaced()
+        original = audit.answered(RUN, Pages(later, 21200), [], capacity=CAPACITY, target=pin)
+        paused = self.pause(later, 21300)
+        kind, rolled, *_ = issue(guarded.MODEL, paused, "owner", ["Rollback", paused[1][1]], "rolled", 21305)
+        self.assertEqual(kind, "Restored")
+        won, grant = self.next_grant(paused, "clientB", 41, 21306)
+        report = ["ReportModel", *grant, ["NoReply"]]
+        kind, held, *_ = issue(guarded.MODEL, won, "clientB", report, "lost41", 21314)
+        self.assertEqual(kind, "ModelReported")
+        for state, count in ((rolled, 16), (held, 17)):
+            reads = Pages(state, 21400)
+            self.assertEqual(audit.answered(RUN, reads, [], capacity=CAPACITY, target=pin), original)
+            self.assertEqual(reads.commands[2], ["ReleaseHistory", "Continue", 16, pin])
+            self.assertEqual(reads.views[2][2], count)
+            self.assertTrue({"relay", "offer", "command"}.isdisjoint(original))
+
+        for position, command in ((15, ["RepairReturn", pin]), (14, ["ReleaseHistory", "Continue", 16, pin])):
+            missing = deepcopy(later)
+            del missing[5]["sends"][position]
+            self.assertIsNone(issue(guarded.MODEL, missing, "runner", command, "peek", 21400))
+
+    def test_emitted_continuation_pins_the_runner_cursor_minimum_and_reply(self):
+        source = guarded.MODEL.install(RUN, model_clients.KEYS, preferred="clientA")
+        offset = source.index('["ReleaseHistory", "Continue"')
+        arm = source[offset:source.index('["ReleaseHistory", target, nextNote]', offset)]
+        for old, new in (
+            ('actor == "runner"', 'actor == "agent"'),
+            ("job, index", "store, index"),
+            ("index, cursor, minimum", "index, [], minimum"),
+            ("cursor, minimum, true", "minimum, cursor, true"),
+            ("cursor, minimum, true", "cursor, 0, true"),
+            ("cursor, minimum, true", "cursor, minimum, false"),
+            ("true, height", "true, 1"),
+            ("journal.nth(2)", "[]"),
+            ("actual.toString(), record", "actual.toString(), []"),
+        ):
+            with self.subTest(old=old, new=new):
+                self.assertEqual(arm.count(old), 1)
+                with self.assertRaisesRegex(ValueError, "Spend guard in entry"):
+                    check_replies.check(source.replace(arm, arm.replace(old, new), 1))
 
     def test_every_interruption_after_the_first_read(self):
         host, data = self.interrupt()

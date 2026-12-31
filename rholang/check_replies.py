@@ -260,6 +260,16 @@ SPEND_CONFIRMATION_GUARDS = (
         } _ => out!([]) } } } } else { out!([]) } } _ => out!([]) }"""),
 )
 
+# Before requires the exact head. Continue uses the same pinned debit
+# after a later append. In both cases the caller needs the actual reply.
+SPEND_HISTORY_ROUTE = """["ReleaseHistory", %s]] => { for (@actor <- role) {
+    if (actor == "runner") { for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
+    new result in { releaseBefore!(facts, store, job, index, %s, height, journal.nth(2), *result) |
+    for (@record <- result) {
+    reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "ReleaseHistory", "effect": ["Quiet"],
+            "details": [*actual.toString(), record]}) } } } } else {
+    reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []}) } } }"""
+
 SPEND_GUARDS = (
     ("entry", '"SpendPast"', """["SpendPast"]] => { for (@actor <- role) { if (actor == "runner") {
         for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
@@ -326,11 +336,8 @@ SPEND_GUARDS = (
     ("entry", '"ReleaseHistory"', """["ReleaseHistory", target]] => { for (@actor <- role) {
         if (actor == "runner") { for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
         new result in { resolvedNote!(facts, store, job, index, target, height, journal.nth(2), *result)"""),
-    # A fresh Note after a released pair uses Before. Follow the exact
-    # head's first debit, then the preceding delivery and its own report.
-    ("entry", '"Before"', """["ReleaseHistory", "Before", anchor]] => { for (@actor <- role) {
-        if (actor == "runner") { for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
-        new result in { releaseBefore!(facts, store, job, index, anchor, 0, false, height, journal.nth(2), *result)"""),
+    ("entry", '"Before"', SPEND_HISTORY_ROUTE % ('"Before", anchor', "anchor, 0, false")),
+    ("entry", '"Continue"', SPEND_HISTORY_ROUTE % ('"Continue", minimum, cursor', "cursor, minimum, true")),
     ("releaseBefore", "lookupNote", """match [index, target, minimum] {
         [[count, [ask, grant], _, _], [Int, String, String], Int] => { new head, checked in {
         if (target.nth(0) > 2 and ((again and target.nth(0) < minimum and not (minimum > count)) or
@@ -529,9 +536,11 @@ class Processes:
                         self.signatures["spendConfirmation"] == self.signatures["spendPast"],
                         "unexpected Spend confirmation route")
                 guards += SPEND_CONFIRMATION_GUARDS
+            # seeded_copy includes execution height in every reply.
+            height_field = '"height": height,' if '"height"' in self.tokens else ""
             for name, token, pattern in guards:
                 require(name in bodies, f"missing Spend contract {name}")
-                expected = TOKEN.findall(pattern.replace('"RUN_ID"', run))
+                expected = TOKEN.findall(pattern.replace('"RUN_ID"', run).replace("HEIGHT_FIELD", height_field))
                 start = self.tokens.index(token, bodies[name]) - expected.index(token)
                 require(self.tokens[start:start + len(expected)] == expected, f"unexpected Spend guard in {name}")
         self.sealed_sends = SEND in self.tokens
