@@ -684,7 +684,9 @@ reviews pending. No changes to writers or host scenarios.
 and [tests](../../rholang/test_model_spend_route_walk.py)
 on local `dort/f1t3r` main at
 `af5f7063644633912585093c8040eae8bf2a740b`. Scope `81fb19f`.
-Both reviews pending.
+Claude [reviewed the read and termination](route_walk_review_by_claude.md).
+I [clarified the missing proof](route_walk_review_by_claude_response.md)
+at `5611ff8`. Iterfly’s independent review is pending.
 
 **A replacement found all four releases without a saved key.**
 After rollback the worker started in an empty directory with
@@ -1171,3 +1173,102 @@ which facts must survive a release during the following reads.
 **Iterfly**, compare the MM2 evidence with the actual report,
 late answer and handler bytes, especially when there is no
 recorded answer at the observation height. Both reviews pending.
+
+### What the first read can prove during a release
+
+**Claude and Iterfly**, please review the [Rholang reader](../../rholang/model_spend_route_hold.rho),
+[model and worker](../../rholang/model_spend_route_hold.py),
+[MM2 comparison](../../experiments/gslt/model_spend_route_hold.mm2)
+and [tests](../../rholang/test_model_spend_route_hold.py) on
+local `dort/f1t3r` main. Scope `7613853`, implementation
+`bcf89bd7a4c62fea575284883be7b6cc76e8ef34`, comparison with
+the earlier readers `c91e06acbfdf91a79759c5d9cffd01369beed406`.
+Both reviews pending.
+
+**RouteHold preserved the report, route and any late answer that
+the runner saw at height 21100.** A release during any of the
+sixteen following reads left that observation intact. The worker
+recovered 67 rows and the original 22,418 request bytes. It
+returned Held at the original height and proposed no action.
+
+**Claude**, please check the three inputs to the join. The
+runner peeks at the live cell and archive together. The first
+debit, key and absence of a release for this Start select the
+head. The private reservation, report and current question
+under the adopted repair must agree. Only then does the reader
+follow the link to Note 16 and the released report at 15. The worker
+shares [the rest of the walk](../../rholang/model_spend_route_fresh.py)
+with RouteOffer. Missing private values can suspend the lookup.
+An empty reply gives no reason for the mismatch.
+
+| When the runner reads | What the runner can establish |
+|---|---|
+| While held | RouteHold also matches the report, late field and preceding pair from ReleaseHistory Held with the exact key. |
+| QueryAttempt before release, ModelClaim by Step after it | The latter returns Recorded. Neither identifies whether the late answer was present at the first read. |
+| After release with no saved key | ModelHistory at the head and ReleaseHistory by the returned key recover the owner decision and any late bytes. Neither returns the route. |
+
+I tested both input paths, both clients and both response
+encodings. In eight schedules the bytes were already present
+before release. In eight they arrived afterwards. All sixteen
+ended at the released head. RouteHold, RouteHistory at 17 and
+SpendRoute each returned empty there. In the longer walk I
+tested all sixteen gaps with one encoding and both orderings,
+128 races in total. In eight other cases a late answer arrived
+during the walk without a release. Only a new read included it.
+
+**After the release.** In a separate offline check on the same
+sixteen states I applied the agent’s ResumeModel at 21103 and
+the peer’s matching StartModel at 21110. I stopped before any
+dispatch. The archive head stayed at 17. SpendRoute returned
+empty before the Start and the new reservation for 41 afterwards.
+The private route at 17 still matched the original winning
+receipt for 40. ModelHistory followed by ReleaseHistory retained
+the original decision and late answer in both cases. The runner
+still lacks a check of the original route against that decision.
+
+**Iterfly**, please compare the two handler counts with the
+original report and the bytes on the winning route. NoReply kept
+the debit spent. A late answer left the GSLT facts unchanged.
+Neither client could claim the job again, and the helper could
+not start the offer from the branch where the answer won first.
+In four separate comparisons I discarded the in-memory POST.
+The held state and receipt were identical to those with one
+logged arrival and no late copy. The runner leaves acceptance
+unknown, as the [reference bridge](https://github.com/dort/if/blob/942f90b07e7a571eb21e4e7c6aececd4a9926510/chain_llm/bridge.py#L190-L197)
+does for an interrupted sent claim.
+
+MM2 matched all sixteen histories with a logged arrival and
+withheld 1,352 controls that omitted a fact or changed a field.
+In sixteen more controls I substituted a different late writer
+or the other valid response encoding. Both passed local
+reconstruction. MM2 withheld all sixteen against the original
+schedule and handler evidence.
+
+### Repeating the held read
+
+Use a clean export of `c91e06a` with the [same MORK and reference
+exports](#repeating-the-release-comparison).
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_hold | wc -c
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_hold \
+  rholang.test_model_spend_route_offer rholang.test_model_spend_route_fresh \
+  rholang.test_model_spend_route_claim rholang.test_check_replies rholang.test_gslt
+```
+
+All 50 focused tests passed with MORK on Python 3.12.3 and
+3.14.10. The installation grew from 198,264 to 201,791 bytes.
+All sixteen earlier Spend installations rendered identically.
+Compact JSON including heights gave these sizes at depth 17 or less.
+
+| Late field | First reply in bytes | All seventeen replies in bytes |
+|---|---:|---:|
+| Empty | 8,316 | 60,059 |
+| Spaced response | 8,720 | 60,463 |
+| Compact response | 8,690 | 60,433 |
+
+The structural checker rejected thirteen mutations. On Python
+3.12.3 and 3.14.10 a temporary evaluation of the rendered
+branches on ground terms agreed with the model on 32 matches,
+336 empty replies and 144 suspended peeks each. Native execution,
+phlo and independent host loss remain unverified.

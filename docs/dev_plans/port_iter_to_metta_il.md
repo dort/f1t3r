@@ -920,6 +920,13 @@ the original height and gave no permission to send. When
 NoReply won first, the same bytes stayed with the report.
 Only the answer that won first put A, C and D in memory.
 
+[While question 40 was held](../handoffs/claude_and_iterfly_mm2_spend_route.md#what-the-first-read-can-prove-during-a-release),
+a single peek recovered the route, report and any late answer.
+The runner reconstructed the request even when the owner
+released the hold during the next sixteen reads. With no late
+answer, zero and one arrival at the in-memory handler left the
+same evidence. The first grant stayed spent.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

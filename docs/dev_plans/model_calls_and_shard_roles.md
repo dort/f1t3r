@@ -208,6 +208,14 @@ valid at its own height. In four offline controls a consistent
 substitution of the Note writer passed the local comparison.
 MM2 detected it against the original result.
 
+For [NoReply at the same position](../handoffs/claude_and_iterfly_mm2_spend_route.md#what-the-first-read-can-prove-during-a-release),
+RouteHold checked the live report against the private route,
+frozen question and adopted repair. The first observation stayed
+fixed in 128 offline races with a release during reconstruction.
+After release two existing reads recovered the decision and late
+bytes without a saved key. Neither returned the original route.
+The worker still needed separate evidence to count arrivals.
+
 ## Can we drop the bridge?
 
 **Yes as a separate process.** A model client can read a settled
@@ -1550,6 +1558,7 @@ Report successful continuation separately from safe holds.
 | f1t3r RouteFresh and MM2 comparison of the surviving client at 40 with the archive after rollback | `9a06ab34243c228f489e5b2c483b4e3b9a3c06cc` |
 | f1t3r RouteClaim and MM2 comparison before and after receipt of the unreported request for 40 | `4289d6dd04aa0401a7d42cd1f524aeccfc9e4908` |
 | f1t3r inherited repair read fix, RouteOffer and MM2 comparison before helper Start, late answer by Step and release race | `096b0dd66d91723fffcdfa46e886db63cbfaf609`, `a4e4952ca7be8534fb274e11df4a91576a9a84b9`, `dc0ad0628d7e3055c14b965f580b941933f592b8` and `1af738bab93a15bdc5f7f846917060d39a6a8add` |
+| f1t3r RouteHold at the first NoReply for 40, MM2 comparison and recovery of the release without a saved key | `bcf89bd7a4c62fea575284883be7b6cc76e8ef34` and `c91e06acbfdf91a79759c5d9cffd01369beed406` |
 | Reference bridge, caller and in-memory handler for the route comparison | `dort/if` `942f90b07e7a571eb21e4e7c6aececd4a9926510` |
 | f1t3r Ask 40 assignment and repair base across Inspect, QueryAttempt and Decision | `0c2c5b8dc1bc3e212a8f13e3920dd3ef23932889` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |
