@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from experiments.gslt.check_row_evidence import compare_actions
 from . import (check_replies, evidence, model_body, model_clients, model_delivery, model_flat, model_past, model_sends,
-               model_window, test_model_release_race as release)
+               model_window, test_model_past, test_model_release_race as release)
 from .test_activation_race import RUN
 from .test_model_past import PAUSES, PastFixture
 from .test_model_release_race import READS, WRITES, compact_size
@@ -216,6 +216,89 @@ class SendTests(unittest.TestCase):
             self.assertEqual((old[0], old[-1]), ((23653, 43771), (23701, 43673))[side])
             self.assertEqual((min(new), max(new)), ((20469, 20501), (20473, 20519))[side])
             self.assertEqual(sum(map(compact_size, sends.state[5]["sends"].values())), (3458, 3448)[side])
+
+    def paired_rows(self):
+        report = Path(__file__).resolve().parents[1] / "docs/handoffs/claude_shard_runs_of_model_sends.md"
+        table = report.read_text().split("## Every batch", 1)[1].split("\n## ", 1)[0]
+        sends, past = [], []
+        for line in table.splitlines():
+            fields = [item.strip().replace(",", "") for item in line.strip("|").split("|")]
+            if not fields[0].isdigit():
+                continue
+            batch, role, kind, *numbers = fields
+            height, cost, old_height, old_cost, delta, size, old_size, depth = map(int, numbers)
+            self.assertEqual(cost - old_cost, delta, batch)
+            sends.append((int(batch), role, kind, height, cost, size, depth))
+            past.append((int(batch), role, kind, old_height, old_cost, old_size, depth))
+        self.assertEqual([r[0] for r in sends], list(range(1, 109)))
+        return sends, past
+
+    def test_paired_prices_separate_the_eight_writes_three_search_pages_and_cold_walk(self):
+        sends, past = self.paired_rows()
+        notes = [r[0] for r in sends if r[2] == "Note"]
+        self.assertEqual(notes, [13, 24, 35, 46, 57, 68, 81, 94])
+        groups = ([1], notes, [75, 88, 100], [74, 87], PAUSES)
+        other = set(range(1, 101)).difference(*groups)
+        self.assertEqual(len(other), 78)
+
+        def prices(group):
+            return tuple(sum(rows[i - 1][4] for i in group) for rows in (sends, past))
+
+        self.assertEqual([prices(g) for g in (*groups, other, [101], range(102, 109))],
+                         [(841501, 838029), (4266816, 4098198), (4309678, 4767623), (432687, 442057),
+                          (2550052, 2552101), (21858293, 22099279), (216524, 226368), (1071612, 1072711)])
+        self.assertEqual(prices(range(1, 101)), (34259027, 34797287))
+        self.assertEqual(prices(range(1, 109)), (35547163, 36096366))
+        turns = [prices(range(end - 10, end + 1)) for end in PAUSES[1:]]
+        self.assertEqual([a - b for a, b in turns], [37370, 12523, -2679, -20150, -34818, -53479, -70114])
+        self.assertEqual(max(a for a, _ in turns) - min(a for a, _ in turns), 3557)
+
+    def test_paired_heights_and_cold_request_without_any_sealed_sends(self):
+        class SendsFixture(PastFixture):
+            model = model_sends.MODEL
+
+        check = test_model_past.PastTests()
+        sends, past = self.paired_rows()
+        for rows, scenario, model, fixture, size in (
+            (sends, "ModelSends", model_sends, SendsFixture, 12465),
+            (past, "ModelPast", model_past, PastFixture, 12469),
+        ):
+            host, result = release.ReleaseRaceTests().fit_table(rows, model.fixture(RUN, evidence.KEYS),
+                                                               scenario, fixture)
+            proof, pages = check.restart(host.trace[100:])
+            self.assertEqual((result["request_bytes"], len(bytes.fromhex(proof["request_body"]))), (size, size))
+            self.assertEqual(proof["key"], [host.deploy_id(i) for i in (90, 92)])
+            self.assertEqual(list(pages), list(range(7, 0, -1)))
+            if os.getenv("MORK_BIN"):
+                check.check_mm2(host)
+            if model is model_sends:
+                self.check_missing_sends(host, proof, pages)
+
+    def check_missing_sends(self, host, proof, pages):
+        # Lose every displaced grant after batch 100. The request at the
+        # head needs the live grant and seven Past pages. Older ModelHistory
+        # lookups still wait, including the immediately preceding question.
+        state = deepcopy(host.state)
+        del state[5]["sends"]
+        previous = [8, *state[5][8][0]]
+        self.assertIsNone(self.issue(state, ["ModelHistory", previous]))
+        batches = iter(range(101, 109))
+
+        def read(commands):
+            (role, signal), = commands
+            i = next(batches)
+            writer = host.deploy_id(i)
+            expected = receipt(host.trace, i)
+            at = expected["height"]
+            kind, same, effect, details = model_sends.MODEL.transition(
+                state, role, signal, writer, run=RUN, height=at, preferred="clientA")
+            self.assertEqual(same, state)
+            actual = model_flat.pack(dict(run=RUN, kind=kind, effect=effect, details=details, height=at))
+            self.assertEqual(actual, expected)
+            return [(actual, writer)]
+
+        self.assertEqual(model_past.cold_read(RUN, read, []), (proof, pages))
+        self.assertIsNone(next(batches, None))
 
     @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN for the independent send comparison")
     def test_mm2_compares_both_reads_with_the_original_send_and_confirmation(self):
