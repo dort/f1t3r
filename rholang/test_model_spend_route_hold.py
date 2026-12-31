@@ -9,7 +9,7 @@ from pathlib import Path
 from experiments.gslt.check_row_evidence import compare_actions
 from experiments.gslt.task_changes import encode
 from . import (check_replies, helpers, model_body, model_clients, model_flat, model_past,
-               model_spend_route_hold as hold)
+               model_release_spend_worker as spend, model_spend_route_hold as hold)
 from .model_repair_race import CAPACITY
 from .test_activation_race import RUN
 from .test_model_past_repair import issue
@@ -158,10 +158,14 @@ class HoldTests(OfferFixture):
                 attempt, _ = read(["QueryAttempt"])
                 job, _, position, _ = attempt["details"][2]
                 _, event, step, start, report, lost, _ = job
-                saved, at, count, slot, extra, _ = model_flat.pack(self.peek(first)[3][1])
+                saved, at, count, slot, extra, latest = model_flat.pack(self.peek(first)[3][1])
+                target = [count, step, start]
                 self.assertEqual((at, count, saved[2:4], slot[1][1][2:]),
                                  (21100, position, [event, step], [report, lost]))
                 self.assertEqual(extra, [] if first is held else ["late40", 21034, path.answer[-1]])
+                # Compare separate readers on the very same state before letting the owner act.
+                same, _ = model_past.verified_reader(Reads(first, at), [])(["ReleaseHistory", "Held", target])
+                self.assertEqual(same["details"][1], ["Held", report, lost, extra, latest])
                 reads.state = self.release(path, first, 21101)
                 if first is held:
                     reads.state = self.apply(reads.state, client, path.answer, "late40", 21102, "LateAnswer")
@@ -169,10 +173,19 @@ class HoldTests(OfferFixture):
                 claim, _ = read(["ModelClaim", step])
                 self.assertEqual(claim["details"][1], ["Recorded", 21103, count, *slot])
                 self.assertEqual(self.peek(reads.state, at=21104)[3], ["peek", []])
-                history, _ = read(["ReleaseHistory", [count, step, start]])
+                history, _ = read(["ReleaseHistory", target])
                 decision, updated, phase = history["details"][1][-3:]
                 self.assertEqual((decision[:2], phase), (["decide40", 21101], ["Released"]))
                 self.assertEqual(updated, ["late40", 21102 if first is held else 21034, path.answer[-1]])
+                # Even without that saved target, two reads can still identify the decision.
+                cold = Reads(reads.state, 21105)
+                released, _ = spend.discover(RUN, cold, [])
+                self.assertEqual(cold.commands, [["ModelHistory", []], ["ReleaseHistory", target]])
+                self.assertEqual(released, [21106, target, count, *slot, decision, updated, phase])
+                after = model_past.verified_reader(cold, [])
+                for command in (["ReleaseHistory", "Held", target], ["RouteHistory", count], ["SpendRoute"]):
+                    reply, _ = after(command)
+                    self.assertEqual(reply["details"][1], [])
 
     def test_release_in_every_gap_preserves_the_observed_hold(self):
         for mode, client in product(self.opened, (A, B)):
