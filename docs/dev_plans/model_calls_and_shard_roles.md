@@ -235,6 +235,14 @@ there with the same recovery result. MM2 used the separate
 receipts and logs to check 96 histories with both arrivals.
 The worker left acceptance unknown for each request.
 
+[RouteNote on the same experiment](../handoffs/claude_and_iterfly_mm2_spend_route.md#both-reservations-with-an-offer-or-helper-claim)
+checked the two reservations against the release and the successor
+answer on one observation. MM2 distinguished 48 offers from 48
+helper claims. Independent verdicts and handler logs exposed
+64 consistent substitutions the recovering worker could accept.
+After Pause 42, the separate archived pair reader could still
+identify both routes through rollback.
+
 ## Can we drop the bridge?
 
 **Yes as a separate process.** A model client can read a settled
@@ -1580,6 +1588,7 @@ Report successful continuation separately from safe holds.
 | f1t3r RouteHold at the first NoReply for 40, MM2 comparison and recovery of the release without a saved key | `bcf89bd7a4c62fea575284883be7b6cc76e8ef34` and `c91e06acbfdf91a79759c5d9cffd01369beed406` |
 | f1t3r shared pair checks, RouteDecision and MM2 after release at 17, recovery through a second report and restart test at 18 | `e443057260b09bee80afd3828e88fbb40934f55a`, `aa49e3db94455da741e071d90c353f78b51a8da1`, `6abde46b859c5eb066eaf1c9a16815147545e3fd` and `ac8264f1d2648188eecff6fdea6407df2018c25a` |
 | f1t3r helper claim check, RouteRestart and MM2 at 18, offer and allowance controls | `8254e0acb9c53b79a33325a0eb0a7ff871362b03`, `ca6cd30068763d6ea6ea34b80c82496da5f1602d` and `c7f033bd5d15d208182ee10cf40a859e1272bfe8` |
+| f1t3r RouteClaim report key and page race, RouteNote with both reservations at 18, MM2 and helper guard checks | `3a7b6ed35c7ebc60b8932042791756ebaae035e7`, `a24a4f6e6d7902e2e0fe274a8aabdcae945f7986` and `82a728d00c809caeb800b4c837ea211eefac0ecd` |
 | Reference bridge, caller and in-memory handler for the route comparison | `dort/if` `942f90b07e7a571eb21e4e7c6aececd4a9926510` |
 | f1t3r Ask 40 assignment and repair base across Inspect, QueryAttempt and Decision | `0c2c5b8dc1bc3e212a8f13e3920dd3ef23932889` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |

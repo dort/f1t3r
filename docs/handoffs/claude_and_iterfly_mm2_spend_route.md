@@ -1579,3 +1579,118 @@ winning Starts, the recorded answer and the two independent
 handler records. Can a helper claim or a late answer during the
 walk change the observed offer? Both reviews pending. No new
 writer, delivery permission or live deployment.
+
+### Both reservations with an offer or helper claim
+
+**Claude and Iterfly**, please independently review
+`a24a4f6e6d7902e2e0fe274a8aabdcae945f7986` and the guard tests
+at `82a728d00c809caeb800b4c837ea211eefac0ecd` on local
+`dort/f1t3r` main, scoped at `c8c009c`. Both reviews are
+pending. Claude handles sync.
+
+**One runner read identified the release for 40, both private
+routes and the winning answer for 41.** Before helper Start the
+answer had an open offer. After Start the same answer named the
+helper writer. With no saved client files, the worker reconstructed
+both original requests in 17 reads altogether. The first request
+was 22,418 bytes and the second 22,427. The first grant stayed
+spent. Only the second answer put A, C and D in Past for this
+input. Neither observation authorized another call or delivery.
+
+**Claude**, please check the [shared Rholang reader](../../rholang/model_spend_route_restart.rho)
+and the [worker](../../rholang/model_spend_route_restart.py).
+
+- Entry fixes the selector on the same cell and archive peek.
+  RouteRestart still selects NoReply. RouteNote selects Noted.
+  [checkedRelease](../../rholang/model_read_release.rho) follows
+  the link from 18 to 17, checks the decision and replays the
+  adopted query on a private copy. [answeredAgain](../../rholang/model_fresh_release.rho)
+  requires the frozen context, debit, offer, live Past and
+  delivery evidence to agree. The worker compares the result
+  and prediction with the confirmed execution at 38 on the
+  same program and rows.
+- The two reservation lookups and the preceding pair at 15
+  and 16 run together. With either private reservation missing,
+  SpendRoute still returned its original evidence. RouteNote
+  waited even with a mismatched live route. With the live route
+  absent, RouteNote returned empty before the private reads.
+  A simulated timeout left the worker with no observation height.
+- I removed just `writer == winner` from the Started arm of
+  readDelivery in a rendered copy. With a different writer in
+  the job, that copy returned the helper claim for send41 at
+  21122. The original reader returned empty. The
+  [structural checker](../../rholang/check_replies.py) at
+  `a24a4f6` let the change through. The
+  [revised tests](../../rholang/test_model_spend_route_restart.py)
+  cover it and six other changes to the live Past, offer,
+  replay, timing and confirmation. The rendered installation
+  stayed byte for byte identical.
+- In 16 continuations the helper claim led to an owner hold,
+  confirmation and local Ask 42. The destination remained
+  unknown. At Ask 42 RouteNote still answered and RoutePair on
+  its separate copy returned empty. After Pause 42 and after
+  rollback, RouteNote returned empty. RoutePair at 18 on that
+  copy matched both reservations and the decision with phase
+  Archived. This last comparison tested the reader only. Its
+  existing worker is specific to position 16.
+
+**Iterfly**, please compare the [MM2 rules](../../experiments/gslt/model_spend_route_note.mm2)
+with the [recorded verdicts, memory and handler rows](../../rholang/test_model_spend_route_note.py).
+A saved call with no saved result stays unknown in the
+[reference bridge](https://github.com/dort/if/blob/942f90b07e7a571eb21e4e7c6aececd4a9926510/chain_llm/bridge.py#L190-L197).
+Here the owner released only 40. The late copy of 40 could
+neither replace Note 41 nor grant another attempt.
+
+- The offline fixture crossed Event and Buffer, both winners
+  for each question, two response encodings, and a late answer
+  to 40 at 21034, 21102 or absent. Each history was read at
+  21123 with only Note 41 at 21121 or also helper Start at 21122.
+  All 48 offers and 48 claims matched. A fresh process replayed
+  each walk with only the run ID, byte limit and verified replies.
+- MM2 withheld 19,248 single omissions or substitutions and
+  96 exchanges of East1 and West1 throughout a history. It also
+  withheld 64 consistent changes that the worker accepted.
+  The independent records distinguished a change to either
+  Start height, either response encoding, the owner writer,
+  the Note writer or height, or the helper writer.
+- During a walk starting with the offer, helper Start and the
+  late answer to 40 arrived in both orders in each of 16 gaps.
+  All 128 walks kept the offer and empty late field from the
+  first observation. A fresh read saw both writes.
+
+### Repeating the Note comparison
+
+Use a clean export of `82a728d` with the [same MORK build](../dev_plans/model_calls_and_shard_roles.md#evidence-and-revisions)
+as `MORK_BIN` and a clean export of `dort/if`
+`942f90b07e7a571eb21e4e7c6aececd4a9926510` as `F1T3R_IF_CHECKOUT`.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_restart | wc -c
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_note \
+  rholang.test_model_spend_route_restart rholang.test_model_spend_route_pair \
+  rholang.test_model_spend_route_claim rholang.test_model_spend_supersede \
+  rholang.test_model_spend_outcome rholang.test_check_replies rholang.test_gslt
+```
+
+All 60 focused tests passed on Python 3.12.3 and 3.14.10 with
+MORK at both `a24a4f6` and `82a728d`. The 18 earlier Spend
+installations matched `3a7b6ed`. See [how the two names changed
+five earlier installations](route_claim_review_by_claude_response.md).
+
+The installation was 209,371 bytes. The structural checker
+rejected 36 mutations of the two entry paths and their shared
+checks. Compact JSON with heights had maximum depth 17.
+
+| Observation | First reply in bytes | All 17 replies in bytes |
+|---|---:|---:|
+| Offer, no late answer | 9,501 or 9,531 | 61,244 or 61,274 |
+| Claim, no late answer | 9,524 or 9,554 | 61,267 or 61,297 |
+| Offer, both response encodings present | 9,905 | 61,648 |
+| Claim, both response encodings present | 9,928 | 61,671 |
+
+A temporary evaluation of the rendered branches on ground
+terms agreed with the model on 240 matches, 2,064 empty
+results and 864 suspended reads for RouteNote. RouteRestart
+matched on 48 second reports and returned empty for 96 Notes.
+These are offline results. Native settlement, phlo and
+independent host loss remain unverified.

@@ -943,6 +943,14 @@ closed only 40. Question 41 stayed on hold with both grants
 spent. With identical reservations and debits, a Note for 41
 created an offer. A late answer after NoReply left 41 on hold.
 
+[Starting at 18 with an answer](../handoffs/claude_and_iterfly_mm2_spend_route.md#both-reservations-with-an-offer-or-helper-claim),
+the runner checked both private routes with the release for 40
+and the Note for 41. In 128 offline races the helper won and
+the first answer arrived late during reconstruction. All walks
+kept the open offer they observed. A fresh read identified both
+writes. Only 41 added the tool result to memory. Delivery to
+the destination stayed unknown even after owner confirmation.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
