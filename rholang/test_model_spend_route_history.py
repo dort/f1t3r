@@ -71,7 +71,38 @@ def evidence(grant, replacement, state, view, proof):
     yield [tuple(swap.get(field, field) for field in fact) for fact in facts], None
 
 
-class HistoryTests(RecordFixture):
+class TaggedScript(model_repair_race.Script):
+    def __init__(self, source, controller):
+        _, seed = model_serial.seeded_copy(source, RUN, model_release_race.MODEL)
+        super().__init__(RUN, [*seed, {}, {}], None, controller=controller)
+        self.verdicts, self.requests = [], []
+
+    def issue(self, actor, signal, expected):
+        if signal[0] != "StartModel":
+            return super().issue(actor, signal, expected)
+        command = tagged(signal, routed.ROUTES[actor])
+        reply, writer = super().issue(actor, command, expected)
+        self.verdicts.append(deepcopy(reply["details"]))
+        # Project the checked win for the earlier warm worker.
+        if reply["details"][4] != command[4]:
+            raise AssertionError("different reservation")
+        reply["details"][4] = signal[4]
+        return reply, writer
+
+    def grant(self):
+        live, refs, payload = super().grant()
+        self.requests.append(payload)
+        return live, refs, payload
+
+    def through_35(self):
+        self.turns(release=True)
+        self.lesson()
+        self.turn()
+        for _ in range(2):
+            self.turn(release=True)
+
+
+class HistoryFixture(RecordFixture):
     route_reads = Reads
 
     def pause(self, state, height):
@@ -88,6 +119,8 @@ class HistoryTests(RecordFixture):
             state = self.apply(state, role, command, writer, at, kind)
         return state
 
+
+class HistoryTests(HistoryFixture):
     def path(self, first, second):
         grant = self.exchange(first, True)
         state = self.apply(grant.won, first, grant.answer, "answer38", 21061, "Note")
@@ -115,36 +148,12 @@ class HistoryTests(RecordFixture):
 
     def test_every_start_from_the_empty_archive_across_repair_and_rollback(self):
         """Exercise allocation without assuming that the first fifteen slots already exist."""
-        verdicts, requests = [], []
-
-        class Script(model_repair_race.Script):
-            def issue(self, actor, signal, expected):
-                if signal[0] != "StartModel":
-                    return super().issue(actor, signal, expected)
-                command = tagged(signal, routed.ROUTES[actor])
-                reply, writer = super().issue(actor, command, expected)
-                verdicts.append(deepcopy(reply["details"]))
-                # Project the checked win for the earlier warm worker.
-                if reply["details"][4] != command[4]:
-                    raise AssertionError("different reservation")
-                reply["details"][4] = signal[4]
-                return reply, writer
-
-            def grant(self):
-                live, refs, payload = super().grant()
-                requests.append(payload)
-                return live, refs, payload
-
-        _, seed = model_serial.seeded_copy(self.source, RUN, model_release_race.MODEL)
-        script = Script(RUN, [*seed, {}, {}], None, controller=self.model)
+        script = TaggedScript(self.source, self.model)
         self.assertEqual(script.state[4:6], [[0, [], {}, []], {}])
-        script.turns(release=True)
-        script.lesson()
+        script.through_35()
+        script.turn(release=True)
         script.turn()
-        for _ in range(3):
-            script.turn(release=True)
-        script.turn()
-        state = script.state
+        state, verdicts, requests = script.state, script.verdicts, script.requests
         self.assertEqual((len(verdicts), len(requests), state[4][0]), (17, 17, 17))
         self.assertEqual(model_flat.pack(state[5]["routes"]), dict(enumerate(verdicts, 1)))
         reads = Reads(state, 21300)

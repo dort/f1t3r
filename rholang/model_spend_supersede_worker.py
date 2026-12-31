@@ -208,10 +208,11 @@ def recover(run, batch, heights, *, capacity):
     run_id(run)
     require(type(capacity) is int and capacity > 0, "invalid byte capacity")
     release, prior, answer, confirmed, writers, entry = linked(run, batch, heights, completed=True)
-    return rebuild_archived(run, batch, heights, capacity, release, prior, answer, confirmed, writers, entry)
+    return rebuild_archived(run, batch, heights, capacity, release, prior, answer, confirmed,
+                            writers, entry, note_observed=heights[-2][2])
 
 
-def rebuild_archived(run, batch, heights, capacity, release, prior, answer, confirmed, writers, entry):
+def rebuild_archived(run, batch, heights, capacity, release, prior, answer, confirmed, writers, entry, *, note_observed):
     """Check Note 16 and expand the original prompt from its checked release, even after a new head."""
     _, _, _, _, report, decision, _, phase = release
     require(phase == ["Archived"], "expected an archived release")
@@ -226,7 +227,7 @@ def rebuild_archived(run, batch, heights, capacity, release, prior, answer, conf
     assignment, recipe = model_encoding_worker.assignment(following)
     start = model_clients_worker.check_assignment(*assignment, noted)
     require(start and assignment[0] == past.A and decision[1] <= assignment[1] - model_clients.WINDOW
-            and type(sent) is int and noted <= sent <= heights[-2][2] and body in model_body.reports(start),
+            and type(sent) is int and noted <= sent <= note_observed and body in model_body.reports(start),
             "wrong successor grant or response")
     question = ["Question", event, step]
     check_receipt(dict(base=origin, context=context, offer=offer, debit=spent), dict(

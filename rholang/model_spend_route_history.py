@@ -77,12 +77,8 @@ def historical(index, slots, position, height):
 MODEL = History(record.MODEL.client, record.MODEL.cutoff)
 
 
-def recover(run, batch, heights, *, capacity):
-    """Audit the fixture's archived Note 16, without a Step, Start or saved client receipt."""
-    run_id(run)
-    require(type(capacity) is int and capacity > 0, "invalid byte capacity")
-    read = model_past.verified_reader(batch, heights)
-    reader, view = audit.checked_read(run, read, ["RouteHistory", 16])
+def checked_note(view, observed):
+    """Check Note 16's reservation and extract its link to the report at 15."""
     match view:
         case [_, _, count, saved, [[old, first], [step, ["ModelNote", [_, _, [client, start, at], recipe],
               _, ["Context", [_, repair, _, _, _], ["Question", event, _], _], _, _, _], _, _] as entry]] \
@@ -90,11 +86,21 @@ def recover(run, batch, heights, *, capacity):
             route = routed.ROUTES[client]
             require(type(count) is int and 16 <= count < 2**63, "missing historical position")
             expected = [start, ["Number", 38], event, step, [repair, recipe, route], client, at]
-            check_receipt(dict(header=view[:2], saved=saved), dict(header=[heights[-1][2], 16], saved=expected))
+            check_receipt(dict(header=view[:2], saved=saved), dict(header=[observed, 16], saved=expected))
         case _:
             raise ValueError("missing historical reservation")
     pin = [15, old, first]
     repair_worker.repair_key(pin)
+    return count, pin, entry, route, at
+
+
+def recover(run, batch, heights, *, capacity):
+    """Audit the fixture's archived Note 16, without a Step, Start or saved client receipt."""
+    run_id(run)
+    require(type(capacity) is int and capacity > 0, "invalid byte capacity")
+    read = model_past.verified_reader(batch, heights)
+    reader, view = audit.checked_read(run, read, ["RouteHistory", 16])
+    count, pin, entry, route, at = checked_note(view, heights[-1][2])
     ref, pair = audit.checked_read(run, read, ["SpendPrior", pin])
     # A newer Note may settle between these reads. Only the release and
     # its previous pair share the second height. Never substitute a new head.
@@ -106,7 +112,8 @@ def recover(run, batch, heights, *, capacity):
     writers = [reader, ref]
     release, prior, answer, confirmed = worker.checked_pair(run, ref, heights[-1][2], current, pair, writers)
     check_receipt(dict(pin=release[1]), dict(pin=pin))
-    proof = worker.rebuild_archived(run, batch, heights, capacity, release, prior, answer, confirmed, writers, entry)
+    proof = worker.rebuild_archived(run, batch, heights, capacity, release, prior, answer, confirmed,
+                                    writers, entry, note_observed=view[0])
     proof["second"].update(started=at, model_route=route, route_observed=view[0])
     return proof
 

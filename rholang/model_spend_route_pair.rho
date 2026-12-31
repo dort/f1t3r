@@ -1,0 +1,60 @@
+  // Both private routes, the Note and the released report use one snapshot.
+  // SpendPrior needs a report beyond position 3. Reject impossible pairs
+  // before waiting for either route. routeHistory checks the upper bound.
+  contract routePair(@facts, @store, @job, @journal, @index, @position, @height, out) = {
+    new later in {
+      match position {
+        Int => {
+          if (position > 4) { routeHistory!(index, position, height, *later) }
+          else { later!([]) }
+        }
+        _ => later!([])
+      } |
+      for (@view <- later) {
+        match view {
+          [_, _, _, [winner, number, input, step, [repair, _, _], _, _],
+           [[old, first], [_, ["ModelNote", [_, through, _, _], origin, context, _, _, noted],
+                           ["helper", _, sent], [_, [_, 2, 2, _, _]]]]] => {
+            if (old != step and first != winner and
+                not (sent < noted) and not (sent > height)) {
+              new found in {
+                spendPrior!(facts, store, job, journal, index, [position - 1, old, first], height, *found) |
+                for (@records <- found) {
+                  match records {
+                    [[_, _, _, _, [_, ["ModelReport", [[_, _, [client, _, at], recipe], base,
+                      ["AwaitAnswer", ["Number", n], ["Context", original, ["Question", event, _], past]]],
+                      _, _], _, _], [_, closed, _], _, ["Archived"]], _] => {
+                      if (input == event and repair == original.nth(1) and origin == base and
+                          number == ["Number", (n + 1)] and not (closed > (through - WINDOW)) and
+                          context == ["Context", original, ["Question", event, step], past]) {
+                        new selected in {
+                          selected!([position - 1]) |
+                          for (@pair <- selected) {
+                            for (@saved <<- @[*routes, pair]) {
+                              match saved {
+                                [_, _, _, _, [_, _, route], _, _] => {
+                                  if (((client == "clientA" and route == "East1") or
+                                       (client == "clientB" and route == "West1")) and
+                                      saved == [first, ["Number", n], input, old,
+                                                [repair, recipe, route], client, at]) {
+                                    out!([saved, view, records])
+                                  } else { out!([]) }
+                                }
+                                _ => out!([])
+                              }
+                            }
+                          }
+                        }
+                      } else { out!([]) }
+                    }
+                    _ => out!([])
+                  }
+                }
+              }
+            } else { out!([]) }
+          }
+          _ => out!([])
+        }
+      }
+    }
+  } |

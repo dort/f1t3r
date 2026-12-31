@@ -171,7 +171,7 @@ def check_path(path, contract):
     note = NOTE_IO.get(contract)
     for channel, operation, count, waits in path:
         if channel == ROUTE:
-            require((contract, operation) in (("writeNote", "!"), ("routeHistory", "<<-"))
+            require((contract, operation) in (("writeNote", "!"), ("routeHistory", "<<-"), ("routePair", "<<-"))
                     and count == 1, "unexpected archived route operation")
             continue
         if channel == SEND:
@@ -328,6 +328,41 @@ ROUTE_HISTORY_GUARDS = (
           out!([height, position, index.nth(0), details, slot])
         } else { out!([]) } } _ => out!([]) } } } } _ => out!([]) } } } }
         } else { out!([]) } } _ => out!([]) }"""),
+)
+
+ROUTE_PAIR_GUARDS = (
+    ("entry", '"RoutePair"', """["RUN_ID", ["RoutePair", position]] => {
+        for (@actor <- role) { if (actor == "runner") {
+        for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
+        new result in { routePair!(facts, store, job, journal, index, position, height, *result) |
+        for (@record <- result) { reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "RoutePair",
+        "effect": ["Quiet"], "details": [*actual.toString(), record]}) } } } } else {
+        reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []}) } } }"""),
+    ("routePair", ROUTE, """new later in {
+        match position { Int => {
+        if (position > 4) { routeHistory!(index, position, height, *later) } else { later!([]) }
+        } _ => later!([]) } | for (@view <- later) { match view {
+        [_, _, _, [winner, number, input, step, [repair, _, _], _, _],
+        [[old, first], [_, ["ModelNote", [_, through, _, _], origin, context, _, _, noted],
+        ["helper", _, sent], [_, [_, 2, 2, _, _]]]]] => {
+        if (old != step and first != winner and not (sent < noted) and not (sent > height)) {
+        new found in {
+        spendPrior!(facts, store, job, journal, index, [position - 1, old, first], height, *found) |
+        for (@records <- found) { match records {
+        [[_, _, _, _, [_, ["ModelReport", [[_, _, [client, _, at], recipe], base,
+        ["AwaitAnswer", ["Number", n], ["Context", original, ["Question", event, _], past]]],
+        _, _], _, _], [_, closed, _], _, ["Archived"]], _] => {
+        if (input == event and repair == original.nth(1) and origin == base and
+        number == ["Number", (n + 1)] and not (closed > (through - 4)) and
+        context == ["Context", original, ["Question", event, step], past]) {
+        new selected in { selected!([position - 1]) | for (@pair <- selected) {
+        for (@saved <<- @[*routes, pair]) { match saved {
+        [_, _, _, _, [_, _, route], _, _] => {
+        if (((client == "clientA" and route == "East1") or (client == "clientB" and route == "West1")) and
+        saved == [first, ["Number", n], input, old, [repair, recipe, route], client, at]) {
+          out!([saved, view, records])
+        } else { out!([]) } } _ => out!([]) } } } } } else { out!([]) }
+        } _ => out!([]) } } } } else { out!([]) } } _ => out!([]) } } }"""),
 )
 
 SPEND_INTERRUPTED_GUARDS = (
@@ -816,10 +851,11 @@ class Processes:
         outcome = "spendOutcome" in bodies
         routed = "spendRoute" in bodies
         historical = "routeHistory" in bodies
-        if historical or ROUTE in self.tokens:
+        paired = "routePair" in bodies
+        if historical or paired or ROUTE in self.tokens:
             require(routed and historical and "routes" in self.tokens[:self.tokens.index("in")]
-                    and SEND in self.tokens and self.tokens.count(ROUTE) == 2
-                    and self.tokens.count("routeHistory") == 3 and self.signatures["routeHistory"] ==
+                    and SEND in self.tokens and self.tokens.count(ROUTE) == 2 + paired
+                    and self.tokens.count("routeHistory") == 3 + paired and self.signatures["routeHistory"] ==
                     ["@index", "@position", "@height", "out"], "unexpected route history")
         if (paged or interrupted or recheck or outcome or routed
                 or {"checkSpend", "spendPast", "spendConfirmation", "spendPrior"} & bodies.keys()):
@@ -833,7 +869,7 @@ class Processes:
                         "unexpected Spend page route")
                 guards += SPEND_PAGE_GUARDS
             if "spendPrior" in bodies:
-                require(paged and self.tokens.count("spendPrior") == 3 + interrupted + outcome
+                require(paged and self.tokens.count("spendPrior") == 3 + interrupted + outcome + paired
                         and self.signatures["spendPrior"] ==
                         ["@facts", "@store", "@job", "@journal", "@index", "@target", "@height", "out"],
                         "unexpected Spend prior route")
@@ -860,6 +896,11 @@ class Processes:
                 guards += SPEND_ROUTE_GUARDS
                 if historical:
                     guards += ROUTE_HISTORY_GUARDS
+                if paired:
+                    require(self.tokens.count("routePair") == 3 and self.signatures["routePair"] ==
+                            ["@facts", "@store", "@job", "@journal", "@index", "@position", "@height", "out"],
+                            "unexpected route pair reader")
+                    guards += ROUTE_PAIR_GUARDS
             if "spendConfirmation" in bodies:
                 require(self.tokens.count("spendConfirmation") == 3 and
                         self.signatures["spendConfirmation"] == self.signatures["spendPast"],

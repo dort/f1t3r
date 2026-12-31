@@ -1,0 +1,42 @@
+; The worker sees no winning receipts or handler records. Each Start
+; must match its own reservation and the request the winner prepared.
+(exec 11 (, (Won $v $n $event $step $start $who $route $at $repair $recipe)
+            (Saved $v $n $event $step $start $who $route $at $repair $recipe)
+            (Prepared $v $step $route $request)
+            (Rebuilt $v $n $step $start $who $route $at $repair $request Unknown))
+         (, (Claim $v $n $event $step $start $who $route $repair $request)))
+
+; Counts are per question, even if the same handler saw both requests.
+(exec 12 (, (Claim $v $n $event $step $start clientA East1 $repair $request)
+            (Counts $v $step $count 0))
+         (, (Checked $v $n $event $step $start East1 $repair $request $count)))
+(exec 13 (, (Claim $v $n $event $step $start clientB West1 $repair $request)
+            (Counts $v $step 0 $count))
+         (, (Checked $v $n $event $step $start West1 $repair $request $count)))
+
+; Only the original attempt has a report and an explicit release.
+(exec 14 (, (Checked $v 37 $event $step $start $route $repair $request $count)
+            (NoReply $v $event 1 2 $step $start $report $late)
+            (SupersedeModel $v $owner 37 $event $step $repair $start $report owner)
+            (First $v $owner $report $late)
+            (Link $v 16 15 $step $start))
+         (, (Released $v $event $repair $route $step $request $count $late)))
+
+(exec 15 (, (Released $v $event $repair $route $step $request 0 None))
+         (, (Earlier $v $event $repair $route Absent)))
+(exec 16 (, (Released $v $event $repair $route $step $request 1 None)
+            (Arrival $v $route $step $request 200 None))
+         (, (Earlier $v $event $repair $route Arrived)))
+(exec 17 (, (Released $v $event $repair $route $step $request 1 $late)
+            (Late $v $late $bytes)
+            (Arrival $v $route $step $request 200 $bytes))
+         (, (Earlier $v $event $repair $route Late)))
+
+; Only the successor supplied a tool result. No rule grants another effect.
+(exec 18 (, (Earlier $v $event $repair $route $status)
+            (Checked $v 38 $event $step $start $next $repair $request 1)
+            (Arrival $v $next $step $request 200 $answer)
+            (Note $v $event 2 2 $step $start $writer $answer $value)
+            (Second $v $writer $answer $value)
+            (Result $v $writer $value))
+         (, (Action $v $status $route $next $writer)))
