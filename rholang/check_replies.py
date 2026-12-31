@@ -398,6 +398,26 @@ class Processes:
                 expected = TOKEN.findall(pattern)
                 start = self.tokens.index(token, bodies[name]) - expected.index(token)
                 require(self.tokens[start:start + len(expected)] == expected, f"unexpected {name} pair lookup")
+        if "repairClaim" in bodies:
+            require({"readClaim", "repairPage"} <= bodies.keys() and self.tokens.count("repairClaim") == 3
+                    and self.signatures["repairClaim"] == ["@facts", "@store", "@job", "@decisions",
+                                                          "@index", "@height", "out"],
+                    "unexpected repair claim channels")
+            for name, token, pattern in (
+                ("entry", '"RepairClaim"', """["RepairClaim"]] => { for (@actor <- role) { if (actor == "runner") {
+                    for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
+                    new result in { repairClaim!(facts, store, job, journal.nth(0), index, height, *result)"""),
+                ("repairClaim", "debit", """[count, [old, prior], _, debit]] => {
+                    if (count > 3 and page == (count + 1) and old != step and prior != start and
+                    debit == [input, 1, 2, [step, start], []] and
+                    (client == "clientA" or (client == "clientB" and at > through)) and
+                    not (4 > through) and not ((through - 4) > at) and not (at > height)"""),
+                ("repairClaim", "readClaim", """{ readClaim!(facts, store, job, decisions, index, step, height, *out)
+                    } else { out!([]) }"""),
+            ):
+                expected = TOKEN.findall(pattern)
+                start = self.tokens.index(token, bodies[name]) - expected.index(token)
+                require(self.tokens[start:start + len(expected)] == expected, "unexpected repair claim guard")
         if "repairPage" in bodies:
             require({"repairLink", "readPage", "saveConfirmation"} <= bodies.keys()
                     and self.tokens.count("repairPage") == 3, "unexpected repair page channels")

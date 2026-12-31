@@ -1,8 +1,8 @@
 """One runner peek across a rollback, a local query and a new MM2 repair."""
 from pathlib import Path
 
-from . import (check_replies, last_batch, model_allowance, model_clients, model_flat,
-               model_past_pair, model_release_race, model_serial)
+from . import (check_replies, last_batch, model_allowance, model_claim, model_clients,
+               model_encoding, model_flat, model_past_pair, model_release_race, model_serial)
 from .probe import require
 
 
@@ -10,10 +10,13 @@ class Repair(model_past_pair.PastPair):
     def install(self, run, keys, *, preferred):
         source = super().install(run, keys, preferred=preferred)
         layer = Path(__file__).with_suffix(".rho").read_text().replace("WINDOW", str(model_clients.WINDOW))
+        layer = layer.replace("RECIPE_OK", model_encoding.recipe_guard()).replace("CUTOFF", str(self.cutoff))
         page = last_batch.reader_route(run, "RepairPage", '["RepairPage", cursor, target]',
                                        "@facts, _, _, @journal <<- cell & @index <<- archive",
                                        "repairPage!(facts.nth(3).nth(1), index, journal.nth(0), cursor, target, height, *result)")
         snapshot = "@facts, @store, @job, @journal <<- cell & @index <<- archive"
+        claim = last_batch.reader_route(run, "RepairClaim", '["RepairClaim"]', snapshot,
+                                        "repairClaim!(facts, store, job, journal.nth(0), index, height, *result)")
         route = last_batch.reader_route(run, "RepairLink", '["RepairLink", target]', snapshot,
                                         "repairLink!(index, journal.nth(0), facts, store, job, target, height, false, *result)")
         head = last_batch.reader_route(run, "RepairHead", '["RepairHead"]', snapshot,
@@ -43,9 +46,9 @@ class Repair(model_past_pair.PastPair):
                                 not (priorStart > priorNote) and
                                 not (priorNote > sent) and not (sent > height) and
                                 priorEvent == source and source != event and spent =='''),
-            ("readPage, pastPair,", "readPage, pastPair, repairPage, repairLink,"),
+            ("readPage, pastPair,", "readPage, pastPair, repairClaim, repairPage, repairLink,"),
             ("  contract entry(", layer.replace("RUN_ID", run) + "\n  contract entry("),
-            (history, page + route + head + history),
+            (history, page + route + head + claim + history),
         ):
             require(source.count(old) == 1, f"unexpected PastPair controller near {old}")
             source = source.replace(old, new)
@@ -53,15 +56,21 @@ class Repair(model_past_pair.PastPair):
         return source
 
     @staticmethod
-    def valid_grant(client, through, started, noted, height, *, sent=None):
+    def valid_start(client, through, started, height):
         return ((client == "clientA" or client == "clientB" and started > through)
-                and 0 <= through - model_clients.WINDOW <= started <= noted <= height
+                and 0 <= through - model_clients.WINDOW <= started <= height)
+
+    @classmethod
+    def valid_grant(cls, client, through, started, noted, height, *, sent=None):
+        return (cls.valid_start(client, through, started, noted) and noted <= height
                 and (sent is None or noted <= sent <= height))
 
     def transition(self, state, actor, signal, deploy, *, run, height, preferred):
-        if signal[:1] in (["RepairLink"], ["RepairPage"], ["RepairHead"]) and actor != "runner":
+        if signal[:1] in (["RepairLink"], ["RepairPage"], ["RepairHead"], ["RepairClaim"]) and actor != "runner":
             return "Ignored", state, ["Quiet"], []
         match signal:
+            case ["RepairClaim"]:
+                view = self.claim(state, height)
             case ["RepairPage", cursor, target]:
                 result = super().transition(state, actor, ["PastPage", cursor], deploy,
                                             run=run, height=height, preferred=preferred)
@@ -77,6 +86,19 @@ class Repair(model_past_pair.PastPair):
         if view is None:
             return None
         return signal[0], state, ["Quiet"], [deploy, view]
+
+    def claim(self, state, height):
+        """A first debit on the revised tool. The previous Note is still the archive head."""
+        facts, store, job, _, index, *_ = state
+        match job, index, model_flat.pack(facts[3]):
+            case (["ModelJob", ["Question", event, step], "clientA", through, [client, start, at], recipe],
+                  [count, [old, prior], _, debit], ["Past", [["User", "query-send"], ["Checkpoint", page, _, _]]]):
+                expected = "Spaced1" if through - model_clients.WINDOW < model_encoding.SWITCH else "Compact1"
+                if (store[0] == 4 and 3 < count == page - 1 and old != step and prior != start
+                        and debit == [event, 1, 2, [step, start], []] and recipe == expected
+                        and self.valid_start(client, through, at, height) and height < self.cutoff):
+                    return model_claim.snapshot(state[:6], step, height)
+        return []
 
     def page(self, state, run, page, target, height):
         index, slots = state[4:6]

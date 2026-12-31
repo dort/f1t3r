@@ -1,5 +1,6 @@
 """Check the new question after a repair, or read the finished history without a grant."""
-from . import model_clients, model_past, model_past_worker as worker, task_tool
+from . import (model_clients, model_clients_worker, model_debits_worker, model_encoding_worker,
+               model_past, model_past_worker as worker, pending_query_worker, task_tool)
 from .probe import require
 from .protocol import check_receipt, run_id
 
@@ -94,6 +95,42 @@ def live_start(before, batch, *, capacity):
     return worker.checked_start(before, expand, clients=model_clients.CLIENTS, capacity=capacity)
 
 
+def unreported(run, batch, heights, *, capacity):
+    """Recover a first debit before Note. Only the original live session can dispatch."""
+    run_id(run)
+    require(type(capacity) is int and capacity > 0, "invalid byte capacity")
+    read = model_past.verified_reader(batch, heights)
+    reply, ref = read(["RepairClaim"])
+    match reply:
+        case {"details": [_, ["Unreported", at, count, previous, debit,
+                              [fields, base, ["AwaitAnswer", ["Number", n],
+                               ["Context", store, ["Question", event, step],
+                                [["User", "query-send"], cursor]] as context]]] as record]}:
+            require(type(count) is int and 3 < count < 2**63 - 1 and type(at) is int and at == heights[-1][2],
+                    "invalid repair claim position or height")
+        case _:
+            raise ValueError("missing unreported repair claim")
+    check_receipt(reply, dict(run=run, kind="RepairClaim", effect=["Quiet"], details=[ref, record]))
+    worker.number(n)
+    worker.number(n + 1)
+    assignment, recipe = model_encoding_worker.assignment(fields)
+    priority, through, claim = assignment
+    start = model_clients_worker.check_assignment(*assignment, at)
+    require(priority == worker.A and start, "missing or unrelated model winner")
+    files = pending_query_worker.manifest(base, store, event, step, run, ref, start)
+    require(store[0] == 4 and model_past.cursor_fields(cursor)[0] == count + 1, "wrong repair or checkpoint")
+    key = [step, start]
+    _, spent, cap, _, _ = model_debits_worker.check_debit(
+        debit, ref, store[1], limit=2, position=count + 1, key=key, source=event, previous=previous, through=through)
+    require(spent == 1, "expected a first debit")
+    expanded = prompt(run, batch, heights, capacity, base, through, context, n, [ref, start],
+                      target=[count, *previous])
+    proof = dict(status="Unreported", observed=at, head=count, number=n, event=event, key=key, previous=previous,
+                 client=claim[0], started=claim[2], through=through, recipe=recipe, spent=spent, cap=cap,
+                 repair=store[1], provider=None, **files)
+    return worker.expanded_note(run, proof, assignment, recipe, expanded, capacity)
+
+
 def latest(run, batch, heights, *, capacity):
     """Recover the revised Note as observed, even if the helper wins during the walk."""
     run_id(run)
@@ -129,7 +166,9 @@ def prompt(run, batch, heights, capacity, base, through, context, n, writers, *,
     read = model_past.verified_reader(batch, heights)
     lesson, prefix = None, []
     results = [] if outcome is None else [outcome]
-    count = target[0] + 1 if target else 0
+    # A completed Note occupies the position after its predecessor. A
+    # live Start has spent its unit but has no archive position yet.
+    count = target[0] + int(outcome is not None) if target else 0
     if store[0] == 4:
         writers.extend([base, *store[2][:3]])
         cursor = rows[1]

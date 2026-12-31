@@ -1,0 +1,19 @@
+; Compare a runner snapshot with the original assignment and adoption.
+; The first debit has no Note. The previous key and checkpoint select
+; the history to verify even when the head moves during recovery.
+(exec 11 (, (Grant $v $event $step $start $assignment $number $store $base $root)
+            (Unreported $v $event $step $start $assignment $number $store $base $root)
+            (Debit $v $event 1 2 $step $start)
+            (Manifest $v $store $writer $ticket $test $mode $draft $fallback)
+            (Adopted $v $writer $ticket $test $mode $base)
+            (RecoveredFiles $v $base $ticket $test $draft $fallback))
+         (, (CheckedGrant $v $step $start $root $mode)))
+
+; Compare the first page with the original Pause and the target with
+; the previous Note. This conclusion cannot issue a command.
+(exec 12 (, (CheckedGrant $v $step $start $root $mode)
+            (Earlier $v $position $old $prior)
+            (Anchor $v $step $start $position $old $prior)
+            (Pause $v $root $rows)
+            (ReadPage $v $position $old $prior $root $rows))
+         (, (Action $v Unreported $step $start $mode)))

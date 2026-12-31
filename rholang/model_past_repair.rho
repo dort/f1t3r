@@ -1,3 +1,23 @@
+  // A Start spends its unit before a Note exists. Select the live Step
+  // and the preceding Note together, even if the winner now answers.
+  // readClaim checks the adoption and GSLT wait on the same snapshot.
+  contract repairClaim(@facts, @store, @job, @decisions, @index, @height, out) = {
+    match [job, store, facts.nth(3), index] {
+      [["ModelJob", ["Question", input, step], "clientA", through, [client, start, at], recipe],
+       [4, _, _, _, _], ["Past", [["User", "query-send"], ["Checkpoint", page, _, _]]],
+       [count, [old, prior], _, debit]] => {
+        if (count > 3 and page == (count + 1) and old != step and prior != start and
+            debit == [input, 1, 2, [step, start], []] and
+            (client == "clientA" or (client == "clientB" and at > through)) and
+            not (WINDOW > through) and not ((through - WINDOW) > at) and
+            not (at > height) and height < CUTOFF and RECIPE_OK) {
+          readClaim!(facts, store, job, decisions, index, step, height, *out)
+        } else { out!([]) }
+      }
+      _ => out!([])
+    }
+  } |
+
   // The first question under revision four points at the lesson.
   // Each subsequent Pause adds one delivery page and the associated
   // Note adds one archive position. Follow both back to the lesson.

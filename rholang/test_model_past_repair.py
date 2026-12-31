@@ -10,8 +10,8 @@ from unittest.mock import patch
 
 from experiments.gslt.check_row_evidence import compare_actions
 from . import (check_replies, evidence, flat_batch, helpers, model_body, model_clients, model_encoding_worker, model_flat,
-               model_past_pair, model_past_repair as repair, model_past_repair_worker as worker,
-               model_past_worker as past, model_release_race, model_window, query_start_worker, task_package,
+               model_outage, model_past_pair, model_past_repair as repair, model_past_repair_worker as worker,
+               model_past_worker as past, model_release_race, model_window, package_worker, query_start_worker, task_package,
                test_model_past_worker)
 from .test_activation_race import RUN, URI
 from .test_gslt import emitted
@@ -49,7 +49,7 @@ class Reads:
 
     def __call__(self, commands):
         (role, signal), = commands
-        if role != "runner" or signal[0] not in ("RepairHead", "RepairLink", "RepairPage", "PastPair",
+        if role != "runner" or signal[0] not in ("RepairClaim", "RepairHead", "RepairLink", "RepairPage", "PastPair",
                                                 "ModelHistory", "PastPage"):
             raise AssertionError("unexpected recovery command")
         if signal[0] in ("PastPage", "RepairPage") and signal[1][1] == self.stop:
@@ -664,6 +664,10 @@ class RepairTests(unittest.TestCase):
                                                        fields[:3], fields[3])
             self.assertEqual(current["request_body"], request["payload"].hex())
             self.assertEqual(current["context"], wait[2])
+            pending = Reads(self.steps["start"], 23000)
+            claimed = worker.unreported(RUN, pending, [], capacity=1_000_000)
+            self.assertEqual((claimed["context"], claimed["request_body"]), (wait[2], request["payload"].hex()))
+            self.assertEqual(len(pending.commands), 130)
             # Fork before A's Start. B gets no saved walk or manifest, and
             # must reconstruct the same prompt with B's actual assignment.
             live, _, _, verdict = self.claim(self.steps["question"], "clientB", capacity=1_000_000)
@@ -745,7 +749,8 @@ class RepairTests(unittest.TestCase):
             both("owner", ["Confirm", hold, [["Accepted", RUN, offer, send]]], tag + "owner", after + 1, "Recorded")
             both("agent", ["Step"], tag + "local", after + 2, "Ask")
             page = both("helper", ["Answer", ["Number", n + 1], ["Rests"]], tag + "pause", after + 3, "Pause")
-            history.append(dict(asked=asked, answer=answer, client=client, grant=confirmed["receipt"]["details"][2],
+            history.append(dict(asked=asked, won=won, answer=answer, client=client,
+                                grant=confirmed["receipt"]["details"][2],
                                 note=note, offer=offer, page=model_flat.pack(page), reads=reads, proof=proof, state=state,
                                 noted=noted, original=original, claimed=claimed))
             at = after + 3
@@ -889,6 +894,202 @@ class RepairTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "missing confirmation"):
                     live.send(("stale", reply, observed))
                 self.assertEqual(later[2][4], [])
+
+    def claim_facts(self, row, reads, recovered):
+        """Keep the original Start, adoption, previous Note and Pause independent of the runner."""
+        symbols = {}
+
+        def atom(value):
+            return symbols.setdefault(json.dumps(value), f"x{len(symbols)}")
+
+        def grant(name, record):
+            fields, base, (_, number, (_, store, (_, event, step), (_, root))) = record
+            return (name, *map(atom, (event, step, fields[2][1], fields, number, store, base, root)))
+
+        asked = row["asked"]
+        store = asked[1]
+        _, writer, (ticket, test, _, mode, draft), fallback, _ = store
+        (_, proposed, checked, choice), adopted, _, (_, base), _ = asked[3][ticket]
+        _, (origin, candidate, verified), program = recovered["candidate"]
+        _, rollback = recovered["rollback"]
+        _, _, count, previous, debit, live = reads.receipts[0]["details"][1]
+        _, _, pin, page, _ = reads.receipts[1]["details"][1]
+        event, spent, cap, key, _ = debit
+        facts = [
+            grant("Grant", row["grant"]), grant("Unreported", live),
+            ("Debit", atom(event), str(spent), str(cap), *map(atom, key)),
+            ("Manifest", atom(store), atom(writer), atom(ticket), atom(test), mode, atom(draft), atom(fallback)),
+            ("Adopted", atom(adopted), atom(proposed), atom(checked), choice, atom(base)),
+            ("RecoveredFiles", *map(atom, (origin, candidate, verified, program, rollback))),
+            ("Earlier", atom(asked[4][0]), *map(atom, asked[5][asked[4][0]][0])),
+            ("Anchor", *map(atom, (*recovered["key"], count, *previous))),
+            ("Pause", *map(atom, model_flat.pack(asked[-1][len(asked[-1])]))),
+            ("ReadPage", *map(atom, (*pin, *page))),
+        ]
+        return facts, ("Unreported", *map(atom, key), mode)
+
+    def test_each_unreported_claim_matches_the_original_grant_and_both_mm2_files(self):
+        cases = []
+        for mode, clients in product(("Augment", "Replace"), product(model_clients.CLIENTS, repeat=3)):
+            with TemporaryDirectory() as directory:
+                history = self.revised_turns(mode, clients, Path(directory) / "log")
+            # Compare both files with the publication before the owner
+            # selected the mode, independently of the current manifest.
+            publication = self.steps["two-ready"]
+            _, base, comparison, _ = publication[2]
+            candidate = [RUN, [base, *comparison[1:3]], comparison[4]]
+            rollback = [RUN, publication[1][2]]
+            for index, row in enumerate(history):
+                won, original = row["won"], row["proof"]
+                reads = Reads(won)
+                proof = worker.unreported(RUN, reads, [], capacity=65536)
+                self.assertEqual(len(reads.commands), 12 + index)
+                self.assertEqual(reads.commands[0], ["RepairClaim"])
+                self.assertEqual(reads.commands[1][2], [original["position"] - 1, *original["previous"]])
+                self.assertEqual(proof["head"], original["position"] - 1)
+                self.assertEqual(package_worker.encode(proof["candidate"]), package_worker.encode(candidate))
+                self.assertEqual(package_worker.encode(proof["rollback"]), package_worker.encode(rollback))
+                for field in ("key", "previous", "client", "number", "event", "started", "through", "recipe",
+                              "repair", "spent", "cap", "context", "request_body"):
+                    self.assertEqual(proof[field], original[field], field)
+                # The keyed control needs a separate lookup to discover the Step.
+                live = peek(won, ["QueryAttempt"], "discover", 3000)["details"][2]
+                _, _, (_, _, (_, _, (_, _, step), _)) = live
+                keyed = peek(won, ["ModelClaim", step], "control", 3000)
+                self.assertEqual(reads.receipts[0]["details"][1], keyed["details"][1])
+                self.assertEqual(keyed["details"][1][-1], live)
+                facts, result = self.claim_facts(row, reads, proof)
+                cases.append((facts, result))
+                cases.extend(broken_relay_evidence(facts))
+                # Both roles are eligible by the time the live reader has
+                # checked all pages. Only the original grant fixes the winner.
+                changed = deepcopy(won)
+                changed[2][4][0] = next(role for role in model_clients.CLIENTS if role != row["client"])
+                altered = Reads(changed)
+                other = worker.unreported(RUN, altered, [], capacity=65536)
+                self.assertNotEqual(other["request_body"], proof["request_body"])
+                cases.append((self.claim_facts(row, altered, other)[0], None))
+        if os.getenv("MORK_BIN"):
+            counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_repair_claim.mm2", cases)
+            self.assertEqual(counts, {"Unreported": 48, "withheld": 48 * 64})
+
+    def test_unreported_claim_survives_losing_the_winner_on_either_side_of_acceptance(self):
+        for mode, client in product(("Augment", "Replace"), model_clients.CLIENTS):
+            peer = next(role for role in model_clients.CLIENTS if role != client)
+            with TemporaryDirectory() as directory:
+                _, row = self.revised_turns(mode, [peer, client], Path(directory) / "control")
+                observations = []
+                for cut in ("verdict", "confirmed", 200, 402):
+                    log = Path(directory) / str(cut)
+                    handler = helpers.provider_handler(CHECKOUT)
+                    live, signal, won, verdict = self.claim(row["asked"], client, tag="q31-")
+                    if cut != "verdict":
+                        request = live.send(verdict)
+                        if cut in (200, 402):
+                            handler.status = cut
+                            body = (bytes.fromhex(model_outage.REFUSED[2]) if cut == 402 else
+                                    model_body.response_bytes(model_body.reports(verdict[0])[1]))
+                            with patch.object(handler, "send_response", side_effect=ConnectionResetError), \
+                                    self.assertRaises(ConnectionResetError):
+                                helpers.exchange_bytes(handler, log, **request, response_body=body)
+                            self.assertTrue(query_start_worker.matches_bytes(helpers.read(log), request, body, status=cut))
+                        self.assertEqual(request["payload"].hex(), row["proof"]["request_body"])
+                    live.close()
+                    self.assertEqual(handler.served, int(cut in (200, 402)))
+                    reads = Reads(won)
+                    proof = worker.unreported(RUN, reads, [], capacity=65536)
+                    observations.append((reads.receipts, proof))
+                    self.assertEqual((proof["status"], proof["spent"], proof["cap"], proof["provider"]),
+                                     ("Unreported", 1, 2, None))
+                    self.assertFalse({"command", "client_response", "delivery", "note"} & proof.keys())
+                    self.assertEqual(proof["request_body"], row["proof"]["request_body"])
+                    for role in model_clients.CLIENTS:
+                        self.assertEqual(issue(repair.MODEL, won, role, signal, "retry", 3100)[:2], ("Ignored", won))
+                        with self.assertRaisesRegex(ValueError, "no open priority"):
+                            next(worker.live_start(question(won, role, "restart", 3101), Reads(won), capacity=65536))
+                self.assertEqual(observations, [observations[0]] * 4)
+
+    def test_unreported_read_pins_the_preceding_note_before_the_winner_returns(self):
+        for mode, client in product(("Augment", "Replace"), model_clients.CLIENTS):
+            peer = next(role for role in model_clients.CLIENTS if role != client)
+            with TemporaryDirectory() as directory:
+                _, row, later = self.revised_turns(mode, [peer, client, peer], Path(directory) / "log")
+            won = row["won"]
+            self.assertEqual(worker.latest(RUN, Reads(won), [], capacity=65536)["number"], 29)
+            expected = worker.unreported(RUN, Reads(won), [], capacity=65536)
+            self.assertEqual(expected["number"], 31)
+            # Discovery and a subsequent keyed claim can straddle two
+            # Notes. The archive head no longer names the requested Step.
+            _, _, (_, _, (_, _, (_, _, step), _)) = peek(won, ["QueryAttempt"], "read", 3000)["details"][2]
+            self.assertEqual(peek(later["state"], ["ModelClaim", step], "lookup", 3001)["details"][1], [])
+            for cut in range(13):
+                reads = Reads(won)
+
+                def advance(commands):
+                    if len(reads.commands) == cut:
+                        reads.state = later["state"]
+                    return reads(commands)
+
+                with self.subTest(mode=mode, client=client, cut=cut):
+                    if cut:
+                        self.assertEqual(worker.unreported(RUN, advance, [], capacity=65536), expected)
+                        self.assertEqual(reads.commands[1][2], [10, *expected["previous"]])
+                    else:
+                        with self.assertRaisesRegex(ValueError, "missing unreported"):
+                            worker.unreported(RUN, advance, [], capacity=65536)
+                    self.assertIs(reads.state, later["state"])
+
+    def test_repair_claim_requires_the_live_grant_its_adoption_and_the_same_debit(self):
+        with TemporaryDirectory() as directory:
+            first, row = self.revised_turns("Replace", model_clients.CLIENTS, Path(directory) / "log")
+        won = row["won"]
+        signal = ["RepairClaim"]
+        for role in model_clients.KEYS.keys() - {"runner"}:
+            self.assertEqual(peek(won, signal, "read", 3000, role)["kind"], "Ignored")
+        for state in (row["asked"], row["noted"], row["claimed"], row["state"]):
+            self.assertEqual(peek(state, signal, "read", 3000)["details"][1], [])
+        for outcome in (["NoReply"], model_outage.REFUSED):
+            report = ["ReportModel", *row["answer"][1:6], outcome]
+            kind, reported, *_ = issue(repair.MODEL, won, row["client"], report, "report", 2900)
+            self.assertEqual(kind, "ModelReported")
+            self.assertEqual(peek(reported, signal, "read", 3000)["details"][1], [])
+        # Mix the job and archive on either side of Start or Note.
+        for path, value in (
+            ((4,), row["asked"][4]), ((4,), row["noted"][4]), ((4, 3, 1), 2), ((4, 3, 3, 1), "other"),
+            ((4, 1, 0), "q31-step"), ((3,), {}), ((3, won[1][2][0], 0, 3), "Augment"),
+            ((2, 4, 2), won[2][3]), ((2, 4, 2), 3001), ((2, 5), "Spaced1"), ((0, 4), ["Ready"]),
+        ):
+            changed = deepcopy(won)
+            node = changed
+            for k in path[:-1]:
+                node = node[k]
+            node[path[-1]] = value
+            with self.subTest(path=path):
+                self.assertEqual(peek(changed, signal, "read", 3000)["details"][1], [])
+        for path, value in (
+            ((0,), "Recorded"), ((1,), 2999), ((2,), 9), ((3, 1), "wrong-grant"),
+            ((4, 1), True), ((4, 2), 3), ((4, 3, 0), "other-step"), ((5, 0, 2, 2), won[2][3]),
+            ((5, 0, 3), "Spaced1"), ((5, 1), "wrong-base"), ((5, 2, 1, 1), 33),
+            ((5, 2, 2, 3, 1, 3), "wrong-pause"),
+        ):
+            def corrupt(command, reply):
+                if command == signal:
+                    node = reply["details"][1]
+                    for k in path[:-1]:
+                        node = node[k]
+                    node[path[-1]] = value
+
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                worker.unreported(RUN, Reads(won, edit=corrupt), [], capacity=65536)
+        with self.assertRaisesRegex(ValueError, "capacity"):
+            worker.unreported(RUN, Reads(won), [], capacity=len(row["proof"]["request_body"]) // 2 - 1)
+        # The first observation does not depend on any private page. The
+        # following read waits for the matching Note even after another win.
+        missing = deepcopy(won)
+        del missing[5][10]
+        self.assertEqual(peek(missing, signal, "read", 3000), peek(won, signal, "read", 3000))
+        page = ["RepairPage", first["page"][0], [10, *first["proof"]["key"]]]
+        self.assertIsNone(issue(repair.MODEL, missing, "runner", page, "page", 3001))
 
     def test_repair_head_stays_at_the_first_peek_while_the_helper_and_peer_finish(self):
         for mode, client in product(("Augment", "Replace"), model_clients.CLIENTS):
@@ -1238,6 +1439,17 @@ class RepairTests(unittest.TestCase):
         self.assertEqual(self.source.count("=> role!("), 9)
         for role, key in model_clients.KEYS.items():
             self.assertEqual(self.source.count(f'"{key}" => role!("{role}")'), 1)
+        start = source.index("contract repairClaim(")
+        for old, new in (
+            ("journal.nth(0), index, height, *result", "journal.nth(1), index, height, *result"),
+            ("debit == [input, 1, 2, [step, start], []]", "true"),
+            ("old != step", "true"), ("at > through", "at > (through - 1)"),
+            ("decisions, index, step, height, *out", "decisions, index, old, height, *out"),
+        ):
+            offset = source.index('["RepairClaim"]] =>') if old.startswith("journal") else start
+            self.assertIn(old, source[offset:])
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                check_replies.check(source[:offset] + source[offset:].replace(old, new, 1))
         start = source.index("contract repairPage(")
         for old, new in (
             ("readPage!(past, cursor", "readPage!(past, target"),
