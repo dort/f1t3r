@@ -787,6 +787,13 @@ read, NoReply could still win. The late answer then stayed
 with the hold and left memory unchanged. These were offline
 tests with synthetic writers.
 
+When [the next answer displaced Note 15](../handoffs/claude_and_iterfly_mm2_past.md#recovering-note-15-after-question-39),
+the saved position, Step and Start still identified the writer
+and exact bytes for 37. The runner recovered them in 17 reads
+instead of 16. In 30 offline interruptions it preserved the
+helper status observed on the first read. A later helper grant
+was visible on a fresh lookup. Neither read proves delivery.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

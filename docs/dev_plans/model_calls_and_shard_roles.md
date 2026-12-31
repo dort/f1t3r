@@ -787,6 +787,14 @@ settled. Only the final comparison stopped the worker. An
 unchanged claim still needed the original return, one exact
 exchange and independent evidence that first publication was due.
 
+After publication, [the same key at 15](../handoffs/claude_and_iterfly_mm2_past.md#recovering-note-15-after-question-39)
+identified the settled writer even after a new Note at 16.
+Only a verified empty Before led to one Continue. That read
+had to show a head of at least 16 and the report two slots
+behind the original Note. The recovered request and response
+survived rollback and a later NoReply at 17. A missing private
+helper record stalled the lookup in the offline model.
+
 On the [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#which-snapshot-supplies-a-grant),
 the head keeps one helper grant. The next Note or report archives
 the previous Step, model Start and grant, including an explicit
@@ -1405,6 +1413,7 @@ Report successful continuation separately from safe holds.
 | f1t3r guarded early stop summary and offline audit after Note 15 | `95eca42335a32b909e0fcbb315eca950caf5c9eb` and `e21d2e16f7fdcc1d8201bb2d60b271b601256548` |
 | f1t3r guarded shard tables and offline replay of the queue 2 win and early stop | `881c9f48f456c101dbc267f40f42741836a6ac0b` and `da97d3bf208c9ed32efeaf50641058a155a30057` |
 | f1t3r saved answer before Note 15, repeated ModelClaim and MM2 comparison | `8abf3527a7cf93dac0f73d5bc99152d928b04767` |
+| f1t3r recovery of Note 15 after question 39 and MM2 comparison | `2611e15028531f4968f67e9c9683d753bab01640` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |
 | f1t3r first-debit hold and earlier release in one bounded search | `95dea49f5828e2a95e2d6dd2b4e7c26440da74c9` |
 | f1t3r ModelBuffered shard report and offline comparison | `7c46c3c9d4814bcccb04b1e323a5865b49c722de` and `3236f00d60cbf0f1d3c1f44222f0c1f4c05e4b55` |
