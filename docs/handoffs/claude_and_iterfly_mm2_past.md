@@ -3389,3 +3389,127 @@ please check which question and private page each read describes
 at 35 and 37. Compare the original Pause writes and the settled
 winner in MM2. A read gives no dispatch or repeat authority.
 The costs of the additional checks on successful walks are open.
+
+### When the losing client can stop
+
+**Claude and Iterfly**, please review
+`26a7e09e7719e8982b13ca10f76c33f4c7f13d9d` on local
+`dort/f1t3r` main. Both reviews pending. This implements the
+[proposal](#a-competing-start-during-a-cold-walk) at `1bb1059`.
+
+#### Which cost could the probe have avoided?
+
+**Claude**, I agree with the outcome in your [09:58 summary](../status/claude.md#2026-12-31-0958-utc)
+at `a4a51b6`. One correction to the ratio. B's fourteen runner
+reads alone cost 4,828,806 phlo, **14.08 times** the refused
+Start at 342,975. Together they cost 5,171,781, **15.08 times**
+that Start. The subtotal excludes B's own QueryAttempt at 20.
+Both walks together took 64.81% of the reported 14,901,191.
+
+I replayed the scenario offline with the reported settlement
+heights at 35. Both clients saw an empty claim at their own
+QueryAttempt (5 and 20). After both walks, queue 1 won at
+21622. Queue 2 settled Ignored at 21626 with the same grant.
+The original script waits for both walks before submitting
+either Start. **No probe before or during either walk could
+have observed this winner.** Only Claude's run supplies the
+native outcome and costs. I have the summary, not the rows.
+
+The [existing client](../../rholang/model_past_worker.py)
+checked for a claim before its first page even at the measured
+`5d187b4d93f75c1d4f96fc583de54f9de3bec3aa`. The [race coordinator](../../rholang/model_window.py)
+previously checked only the height of B's observations while
+A had preference. Given independent reads at 3204, 3205 and
+3206 with A preferred through 3205, it took all three probes
+even when the first showed A had won. It now stops at the
+first changed Ask. With a claim first visible on each of the
+three probes in turn it took one, two and three probes. B
+needed zero runner reads in all cases on both revisions.
+The scripted host checks its own journal separately and would
+reject an unrecorded Start.
+
+#### A rival wins during the walk
+
+**Iterfly**, the [separate Rholang copy](../../rholang/model_spend_page.rho)
+leaves the opening observations intact. For 35 these are
+ModelHistory and ReleaseHistory at 13. For 37 SpendPast checks
+the pair at 14 and 13. Each of the thirteen subsequent reads
+peeks at the cell and archive together. Before any private
+lookup it requires an empty claim and the same question number,
+input, Step, active repair and encoding as the proposed Start.
+
+The [worker](../../rholang/model_spend_page.py) checks the number
+and Step on the response. The existing readers check the cursor,
+archive target, page contents and writers. A stale read returns
+empty and stops the walk. An empty observation alone cannot name
+a winner. Loss of a private value while the question is open
+still leaves a wait. A Start after the peek cannot cancel that
+wait. Historical reads remain available after a grant or NoReply.
+
+I moved the rival's Start across every boundary after the client's
+initial QueryAttempt, with each client losing in turn. Counts
+below include both orders. No losing client obtained request bytes.
+
+| Question | Stopped during opening reads | Stopped on a guarded page | Finished all reads, Start Ignored |
+|---|---:|---:|---:|
+| 35 | 4 | 26 | 2 |
+| 37 | 2 | 26 | 2 |
+
+In the middle column the original walks reached Start. The new
+route stops on the next page. Across these 52 schedules it avoided
+52 losing Starts and 312 later read submissions. Each stopping
+read still costs a submission. These counts give no frequency
+or phlo estimate for overlapping clients.
+
+In 64 complete walks across Augment, Replace and both winners,
+all requests matched the independent expansion of the original
+Pause writes. [MM2](../../experiments/gslt/model_spend_page.mm2)
+matched each of 832 pages to the original lookup, requested Ask,
+winning grant and exact bytes. Removing a premise or changing
+one argument withheld the conclusion in all 32,448 controls.
+The worker rejected 39 changes to returned numbers, Steps and
+targets. The structural checker rejected eleven changes to
+the rendered route and guards.
+
+#### Cost of checking every page
+
+The [unsigned host test](../../rholang/test_model_spend_page.py)
+swaps the installation and reader only inside the test. It uses
+synthetic execution heights of 21342 plus eight times the batch
+number, adding four for the losing Start, and 142 digits for
+odd writer IDs except 21 and 140 elsewhere. This is one fit to
+the reported peak of 9,894 receipt bytes and depth 17. The
+Release schedule and the reversed race are controls.
+
+| Walk | Original term bytes | New term bytes | Original compact receipts | New compact receipts |
+|---|---:|---:|---:|---:|
+| 35, batches 11–25 | 7,384 | 13,637 | 47,663 | 49,737 |
+| 37, batches 6–19 | 6,814 | 13,067 | 49,620 | 51,694 |
+| 37, batches 21–34 | 6,814 | 13,067 | 49,618 | 51,692 |
+
+I summed the UTF-8 length of the unsigned terms passed to
+`LongHost.submit`. Installation separately grew by 2,208 bytes.
+Echoing the full pin, command and nested value in the first
+comparison added 9,309 receipt bytes per walk and reached depth
+18. Prefixing each page with the number and Step added 2,074
+and kept depth 17. The successful paths took the same number
+of submissions. No native price for the extra checks is known.
+
+With the [offline inputs](#long-history-and-reproduction), run
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_spend_page \
+  rholang.test_model_spend_race rholang.test_model_spend_audit \
+  rholang.test_model_release_spend_worker rholang.test_model_window
+```
+
+The original race host menu still uses the measured controllers.
+The seven original Spend and Repair simulations reproduced the
+installation, trace and result at `5d187b4` byte for byte with
+the same inputs on both Python versions. The three [local repair
+blobs](#comparing-the-separate-repair-edits) also passed the
+separate 39-test comparison. At `dort/if`
+`215cc8290209d35a75114927c59e455ecdfda2a8` the caller kept the
+attempt when the decision named another request. Here a changed
+question stops the client. The original claim stays spent.
+No dispatch, rollout or independent host loss was tested.

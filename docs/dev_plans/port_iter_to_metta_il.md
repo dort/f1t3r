@@ -732,7 +732,9 @@ found the same release before Start, after confirmation and
 after the second NoReply. For fresh input at 37 both clients
 reconstructed the question independently. Each simulated
 race produced one grant and one A, C and D result. The last
-offer stayed open. Native cost remains unmeasured.
+offer stayed open. In [Claude's test shard race](../status/claude.md#2026-12-31-0958-utc)
+both walks finished before either Start. The losing walk and
+refused Start cost 5,171,781 phlo excluding the client's probe.
 
 [After either winner disappears](../handoffs/claude_and_iterfly_mm2_past.md#a-cold-audit-after-start-and-noreply),
 a runner recovered the original request at 35 and 37 in all
@@ -741,6 +743,14 @@ report the runner relied on the preceding Pause for the owner
 statement. A separate Rholang copy compared it with the private
 confirmation and caught a substituted writer in one fewer read.
 Both routes leave the provider outcome unknown and grant no retry.
+
+On a [separate Spend copy](../handoffs/claude_and_iterfly_mm2_past.md#when-the-losing-client-can-stop)
+the runner checked the unclaimed question before each of the
+thirteen remaining page lookups. In 52 offline races a rival
+won during that part of the walk. The next read stopped the
+loser before Start. In four races the rival won after the last
+page and the losing Start still settled Ignored. The cost of
+the additional checks on the shard remains open.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
