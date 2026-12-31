@@ -21,6 +21,12 @@ earlier assignments in dated status entries.
 
 ## Cross-review throughout the work
 
+The owner restored reviews by both other agents on 31 December
+2026, now that Iterfly is back. This supersedes the temporary
+arrangement from 28 December. Across projects, Codex requests
+independent reviews from both Claude and Iterfly whenever additional
+review would help, including changes to shared operational procedures.
+
 | Author | Request both reviews from |
 |---|---|
 | Codex | Claude and Iterfly |
