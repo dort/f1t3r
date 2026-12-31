@@ -36,9 +36,9 @@ def decode(prepared):
     return copy, answer
 
 
-def fresh_recovery(state, data):
+def fresh_recovery(state, data, *, pages=Pages, recover=audit.saved_return, height=21000):
     """Replay only the verified runner replies and surviving evidence in an empty directory."""
-    reads = Pages(state, 21000)
+    reads = pages(state, height)
     transcript = []
 
     def capture(commands):
@@ -46,11 +46,11 @@ def fresh_recovery(state, data):
         transcript.append([commands, replies])
         return replies
 
-    proof = audit.saved_return(RUN, capture, [], **data)
-    code = """
+    proof = recover(RUN, capture, [], **data)
+    code = f"""
 import json, sys
 sys.path.insert(0, sys.argv[1])
-from rholang.model_spend_audit import saved_return
+from {recover.__module__} import saved_return
 run, transcript, data = json.load(sys.stdin)
 def batch(commands):
     expected, replies = transcript.pop(0)

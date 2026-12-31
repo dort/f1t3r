@@ -268,21 +268,35 @@ def saved_return(run, batch, heights, *, capacity, uri, records=None, prepared=N
     Even the final ModelClaim cannot reserve the job against another outcome.
     """
     records, submission = deepcopy((records, submission))
-    writers = []
-    if prepared is None:
-        require(submission is None, "publication evidence without a copy")
-    else:
-        require(isinstance(prepared, str), "expected the original deploy text")
-        match json.loads(prepared):
-            case {"deploy": str(writer)} if writer:
-                writers.append(writer)
-            case _:
-                raise ValueError("missing saved writer")
+    writer = saved_writer(prepared, submission)
+    writers = [writer] if writer else []
     proof, claim = _recover(run, batch, heights, capacity, False, writers)
     require(claim is not None, "expected an unreported first grant for 37")
     step, start = proof["key"]
     # Keep target at 13, the earlier release. The pending answer has a different key.
     proof["return_target"] = [proof["head"] + 1, step, start]
+    if publication_ready(run, uri, proof, proof["recipe"], records, prepared, submission, writer):
+        at, current = final_read(run, batch, heights, writers, ["ModelClaim", step])
+        check_receipt({"claim": current}, {"claim": ["Unreported", at, *claim[2:]]})
+        proof.update(checked_at=at, relay=prepared)
+    return proof
+
+
+def saved_writer(prepared, submission):
+    """Include the original writer in the history's distinctness checks."""
+    if prepared is None:
+        require(submission is None, "publication evidence without a copy")
+        return None
+    require(isinstance(prepared, str), "expected the original deploy text")
+    match json.loads(prepared):
+        case {"deploy": str(writer)} if writer:
+            return writer
+    raise ValueError("missing saved writer")
+
+
+def publication_ready(run, uri, proof, recipe, records, prepared, submission, writer):
+    """Check the exact exchange and original deploy. A fresh live read must still follow."""
+    step, start = proof["key"]
     reports = model_body.reports(start)
     if records is not None and records != []:
         request = dict(run=run, request_id=step, attempt=proof["number"] + 1,
@@ -292,9 +306,10 @@ def saved_return(run, batch, heights, *, capacity, uri, records=None, prepared=N
         require(len(reports) == 1, "different Spend exchange")
         proof["provider"] = 200
     if prepared is None:
-        return proof
-    version = [proof["context"][1][1], proof["recipe"]]
-    prefix = ["AnswerModel", ["Number", proof["number"]], proof["event"], step, version, start,
+        return False
+    _, store, (_, event, _), _ = proof["context"]
+    version = [store[1], recipe]
+    prefix = ["AnswerModel", ["Number", proof["number"]], event, step, version, start,
               ["Wants", "open_tasks"]]
     terms = (past.command_term(run, uri, [*prefix, body]) for body in reports)
     require(any(prepared == encode(dict(signer=proof["client"], deploy=writer, term=term)).decode()
@@ -302,13 +317,13 @@ def saved_return(run, batch, heights, *, capacity, uri, records=None, prepared=N
     if submission != {"ready": writer}:
         if submission is not None:
             proof["submission"] = model_return_worker.observed_status(submission, writer)
-        return proof
-    if proof["provider"] == 200:
-        read = model_past.verified_reader(batch, heights)
-        ref, current = checked_read(run, read, ["ModelClaim", step])
-        require(isinstance(ref, str) and ref and ref not in writers
-                and all(ref != earlier for earlier, _, _ in heights[:-1]), "reused final reader")
-        at = heights[-1][2]
-        check_receipt({"claim": current}, {"claim": ["Unreported", at, *claim[2:]]})
-        proof.update(checked_at=at, relay=prepared)
-    return proof
+        return False
+    return proof["provider"] == 200
+
+
+def final_read(run, batch, heights, writers, command):
+    read = model_past.verified_reader(batch, heights)
+    ref, current = checked_read(run, read, command)
+    require(isinstance(ref, str) and ref and ref not in writers
+            and all(ref != earlier for earlier, _, _ in heights[:-1]), "reused final reader")
+    return heights[-1][2], current

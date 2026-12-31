@@ -1,0 +1,26 @@
+  // The long walk checked the earlier delivery. Only the released head
+  // and its live successor can still affect this first publication.
+  // Read the adoption and the private report from one joint peek.
+  contract spendRecheck(@facts, @store, @job, @journal, @index, @height, out) = {
+    match [job, index] {
+      [["ModelJob", ["Question", input, step], _, _, [_, start, _], _],
+       [count, [old, first], _, [event, 2, 2, grant, []]]] => {
+        if (input == event and grant == [step, start] and old != step and first != start) {
+          new live, found in {
+            queryAttempt!(facts, store, job, journal.nth(0), *live) |
+            resolvedNote!(facts, store, job, index, [count, old, first], height, journal.nth(2), *found) |
+            for (@opened <- live; @release <- found) {
+              match [opened, release] {
+                [[_, base, _], [_, _, _, _, [_, ["ModelReport", [_, origin, _], _, _], _, _],
+                 _, _, ["Ask", _, _, _]]] => {
+                  if (origin == base) { out!(release) } else { out!([]) }
+                }
+                _ => out!([])
+              }
+            }
+          }
+        } else { out!([]) }
+      }
+      _ => out!([])
+    }
+  } |

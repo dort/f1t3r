@@ -1,9 +1,9 @@
-"""Cold Start for 38 and read-only recovery after interruption or Pause. No signing or dispatch."""
+"""Cold Start for 38, recovery and saved answer checks after a release. No signing or dispatch."""
 from copy import deepcopy
 
-from . import (model_body, model_clients, model_clients_worker, model_encoding_worker, model_past,
-               model_past_repair_worker as repair, model_past_worker as past, model_release_spend_worker as spend,
-               model_spend_audit as audit, model_spend_page)
+from . import (model_body, model_clients, model_clients_worker, model_encoding_worker, model_fresh_release_worker,
+               model_past, model_past_repair_worker as repair, model_past_worker as past,
+               model_release_spend_worker as spend, model_spend_audit as audit, model_spend_page)
 from .probe import require
 from .protocol import check_receipt, run_id
 
@@ -84,6 +84,11 @@ def live_start(before, batch, *, capacity):
 
 def interrupted(run, batch, heights, *, capacity):
     """Read both requests as of one peek. Neither a claim nor a report proves acceptance."""
+    proof, _ = _interrupted(run, batch, heights, capacity, [])
+    return proof
+
+
+def _interrupted(run, batch, heights, capacity, writers):
     run_id(run)
     require(type(capacity) is int and capacity > 0, "invalid byte capacity")
     read = model_past.verified_reader(batch, heights)
@@ -96,7 +101,7 @@ def interrupted(run, batch, heights, *, capacity):
             count, report = 16, [writer, lost, late]
         case _:
             raise ValueError("expected an interrupted successor")
-    writers = [ref]
+    writers.append(ref)
     release, prior, answer, confirmed = checked_pair(run, ref, at, count, view, writers)
     _, _, _, _, original, decision, _, _ = release
     event, *_ = original[3][1]
@@ -112,7 +117,40 @@ def interrupted(run, batch, heights, *, capacity):
     if report:
         repair.no_reply(second, writers, at, *report)
     full = expand(run, batch, heights, capacity, release, prior, answer, confirmed, writers)
-    return requests(run, release, full, second, assignment, recipe, capacity)
+    return requests(run, release, full, second, assignment, recipe, capacity), release
+
+
+def saved_return(run, batch, heights, *, capacity, uri, records=None, prepared=None, submission=None):
+    """Compare the saved AnswerModel for 38. Never reissue either request.
+
+    The first observation pins both attempts. The final observation must
+    still show the same released head and unreported second grant. A late
+    answer to the first request can arrive independently during recovery.
+    """
+    records, submission = deepcopy((records, submission))
+    writer = audit.saved_writer(prepared, submission)
+    writers = [writer] if writer else []
+    proof, release = _interrupted(run, batch, heights, capacity, writers)
+    second = proof["second"]
+    require(second["status"] == "Unreported", "successor already reported")
+    second["return_target"] = [release[2] + 1, *second["key"]]
+    _, _, (_, _, _, recipe), _ = release[7]
+    if not audit.publication_ready(run, uri, second, recipe, records, prepared, submission, writer):
+        return proof
+
+    at, current = audit.final_read(run, batch, heights, writers, ["SpendRecheck"])
+    match current:
+        case [_, _, _, _, _, _, late, _]:
+            check_receipt({"release": current}, {"release": [at, *release[1:6], late, release[7]]})
+        case _:
+            raise ValueError("missing successor recheck")
+    if late != release[6]:
+        first = proof["first"]
+        require(not release[6] and late, "changed earlier answer")
+        sender, _ = model_fresh_release_worker.late_copy(late, first["key"][1], proof["observed"], at)
+        require(sender not in writers and all(sender != ref for ref, _, _ in heights), "reused late writer")
+    second.update(checked_at=at, relay=prepared)
+    return proof
 
 
 def recover(run, batch, heights, *, capacity):

@@ -289,6 +289,29 @@ SPEND_INTERRUPTED_GUARDS = (
 )
 
 
+SPEND_RECHECK_GUARDS = (
+    ("entry", '"SpendRecheck"', """["RUN_ID", ["SpendRecheck"]] => {
+        for (@actor <- role) { if (actor == "runner") {
+        for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
+        new result in { spendRecheck!(facts, store, job, journal, index, height, *result) |
+        for (@record <- result) { reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "SpendRecheck",
+        "effect": ["Quiet"], "details": [*actual.toString(), record]}) } } } } else {
+        reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []}) } } }"""),
+    ("spendRecheck", "match", """match [job, index] {
+        [["ModelJob", ["Question", input, step], _, _, [_, start, _], _],
+         [count, [old, first], _, [event, 2, 2, grant, []]]] => {
+        if (input == event and grant == [step, start] and old != step and first != start) {
+        new live, found in {
+        queryAttempt!(facts, store, job, journal.nth(0), *live) |
+        resolvedNote!(facts, store, job, index, [count, old, first], height, journal.nth(2), *found) |
+        for (@opened <- live; @release <- found) { match [opened, release] {
+        [[_, base, _], [_, _, _, _, [_, ["ModelReport", [_, origin, _], _, _], _, _],
+         _, _, ["Ask", _, _, _]]] => {
+        if (origin == base) { out!(release) } else { out!([]) } }
+        _ => out!([]) } } } } else { out!([]) } } _ => out!([]) }"""),
+)
+
+
 SPEND_PAGE_GUARDS = (
     ("entry", '"SpendPage"', """["RUN_ID", ["SpendPage", pin, page]] => {
         for (@actor <- role) { if (actor == "runner") {
@@ -595,7 +618,9 @@ class Processes:
         require("entry" in bodies and "govern" in bodies, "missing controller")
         paged = "spendPage" in bodies
         interrupted = "spendInterrupted" in bodies
-        if paged or interrupted or {"checkSpend", "spendPast", "spendConfirmation", "spendPrior"} & bodies.keys():
+        recheck = "spendRecheck" in bodies
+        if (paged or interrupted or recheck
+                or {"checkSpend", "spendPast", "spendConfirmation", "spendPrior"} & bodies.keys()):
             require(self.tokens.count("checkSpend") == self.tokens.count("spendPast") == 3
                     and "readRecorded" in bodies, "unexpected Spend routes")
             run = self.tokens[self.tokens.index('"Accepted"', bodies["readRecorded"]) + 2]
@@ -615,6 +640,11 @@ class Processes:
                         self.signatures["spendInterrupted"] == self.signatures["spendPast"],
                         "unexpected interrupted Spend route")
                 guards += SPEND_INTERRUPTED_GUARDS
+            if recheck:
+                require(interrupted and self.tokens.count("spendRecheck") == 3 and
+                        self.signatures["spendRecheck"] == self.signatures["spendInterrupted"],
+                        "unexpected Spend recheck route")
+                guards += SPEND_RECHECK_GUARDS
             if "spendConfirmation" in bodies:
                 require(self.tokens.count("spendConfirmation") == 3 and
                         self.signatures["spendConfirmation"] == self.signatures["spendPast"],

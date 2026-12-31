@@ -1,0 +1,18 @@
+; Bind the held request and its release to the successor that spent
+; the last unit. The snapshot excludes observation height and late 37.
+(exec 11 (, (Open $v $pin $decision $step)
+            (Released $v 15 $pin $decision $event $old $first 1)
+            (First $v 37 $event $old $first $pin $decision)
+            (Ask $v $event $step $start 2 2 $client $version $snapshot)
+            (Recheck $v 15 $pin $decision Ask $step $start $snapshot))
+         (, (StillOpen $v $event $step $start $client $version)))
+
+; One matching exchange is independent of the original writer's
+; publication status. Neither observation authorizes a new inference.
+(exec 12 (, (StillOpen $v $event $step $start $client $version)
+            (Request $v 38 $step $start $client $request)
+            (Rebuilt $v 38 $step $start $client $request Unreported)
+            (Handler $v 1 $step $request 200 $response)
+            (AnswerModel $v 38 $event $step $version $start $client $response $writer)
+            (Publication $v $writer Ready))
+         (, (Action $v Relay $writer)))
