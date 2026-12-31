@@ -261,26 +261,32 @@ class PastTests(unittest.TestCase):
         self.check_mm2(self.host)
 
     def check_mm2(self, host):
-        trace = host.trace
-        cases, atoms = [], {}
-
-        def atom(value):
-            return atoms.setdefault(json.dumps(value), f"x{len(atoms)}")
-
+        cases = []
         for position, pause in enumerate(PAUSES[:-1], 1):
-            _, *frozen = receipt(trace, pause + (4 if pause in (73, 86) else 2))["state"][0][3][1][-1]
-            (_, slot, count, _), stored = receipt(trace, pause)["details"]
-            (_, *key), page = receipt(trace, 109 - position)["details"][1]
-            _, _, (_, (_, _, _, send), hold, decision) = page[1]
-            saved = receipt(trace, pause - 2)["details"]
-            writer = host.deploy_id(pause)
-            facts = [
-                ("Frozen", *map(atom, frozen)),
-                ("Sealed", *map(atom, (writer, slot, count, stored[-1], stored))),
-                ("Recorded", *map(atom, saved)),
-                ("Page", *map(atom, (*key, page[-1], page, send, hold, decision))),
-            ]
-            cases.append((facts, ("Recovered", atom(writer), atom(decision))))
+            facts, expected = page_comparison(host.trace, pause, 109 - position)
+            cases.append((facts, expected))
             cases.extend(broken_relay_evidence(facts))
         counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_past.mm2", cases)
         self.assertEqual(counts, {"Recovered": 7, "withheld": 161})
+
+
+def page_comparison(trace, pause, read):
+    """Match one PastPage to the original confirmation, Pause and following Ask."""
+    atoms = {}
+
+    def atom(value):
+        return atoms.setdefault(json.dumps(value), f"x{len(atoms)}")
+
+    _, *frozen = receipt(trace, pause + (4 if pause in (73, 86) else 2))["state"][0][3][1][-1]
+    (_, slot, count, _), stored = receipt(trace, pause)["details"]
+    (_, *key), page = receipt(trace, read)["details"][1]
+    _, _, (_, (_, _, _, send), hold, decision) = page[1]
+    saved = receipt(trace, pause - 2)["details"]
+    writer = row(trace, pause)["deploy"]
+    facts = [
+        ("Frozen", *map(atom, frozen)),
+        ("Sealed", *map(atom, (writer, slot, count, stored[-1], stored))),
+        ("Recorded", *map(atom, saved)),
+        ("Page", *map(atom, (*key, page[-1], page, send, hold, decision))),
+    ]
+    return facts, ("Recovered", atom(writer), atom(saved[-1]))

@@ -8,11 +8,11 @@ import unittest
 from unittest.mock import patch
 
 from experiments.gslt.check_row_evidence import compare_actions
-from . import (activation_race, activation_replay, check_replies, evidence, model_clients, model_flat,
-               model_past_pair as pair, model_past_worker as worker, model_window)
+from . import (activation_race, activation_replay, check_replies, evidence, model_clients, model_counted,
+               model_flat, model_past, model_past_pair as pair, model_past_worker as worker, model_window)
 from .test_activation_race import RUN, URI
-from .test_model_past import PastFixture
-from .test_model_release_race import WRITES, compact_size, levels
+from .test_model_past import PAUSES, PastFixture, page_comparison
+from .test_model_release_race import WRITES, compact_size, levels, observations
 from .test_model_return import broken_relay_evidence
 from .test_trial_check import receipt, row
 
@@ -72,6 +72,110 @@ class PairTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "exceeds reader capacity"):
                 restart(trace, capacity=12456, joined=joined)
             self.assertEqual(restart(trace, capacity=12457, joined=joined), restart(trace))
+
+    def test_same_prefix_as_model_past_but_only_the_join_needs_a_private_confirmation(self):
+        control = PastFixture(model_past.fixture(RUN, evidence.KEYS))
+        control.run("ModelPast")
+        self.assertNotEqual(control.source, self.host.source)
+        self.assertEqual(control.trace[1:101], self.host.trace[1:101])
+        self.assertEqual(control.state, self.host.state)
+        expected = restart(self.host.trace)
+
+        def recover(state, joined):
+            batches = iter(range(110, 118) if joined else range(101, 110))
+
+            def read(commands):
+                (role, signal), = commands
+                return [observe(state, signal, next(batches), role)]
+
+            result = worker.cold_notes(RUN, read, [], capacity=65536, joined=joined)
+            self.assertEqual(list(batches), [])
+            return result
+
+        state = deepcopy(self.host.state)
+        key = (self.host.deploy_id(81), self.host.deploy_id(82))
+        state[-2] = {key: state[-2][key]}
+        self.assertEqual(recover(state, True), expected)
+        state[-2].clear()
+        self.assertEqual(recover(state, False), expected)
+        self.assertIsNone(pair.MODEL.transition(state, "runner", ["PastPair", []], "read",
+                                              run=RUN, height=2200, preferred=worker.A))
+
+    def test_same_joined_receipt_size_can_give_different_cold_walk_totals(self):
+        # Two synthetic schedules fit the reported 7,214 bytes at batch 110.
+        # Vary only the writers of an earlier lookup and an earlier page read.
+        walks = []
+        for narrow in ((89, 95), (89, 95, 101, 103)):
+            class Scheduled(PairFixture):
+                def deploy_id(self, number):
+                    return str(number).zfill(140) if number in narrow else super().deploy_id(number)
+
+            host = Scheduled(self.fixture, first=15000)
+            host.run("ModelPastPair")
+            trace = host.trace
+            self.assertEqual((compact_size(receipt(trace, 110)), levels(receipt(trace, 110))), (7214, 14))
+            self.assertEqual(restart(trace, joined=False), restart(trace))
+            walks.append(trace)
+        self.assertEqual(walks[0][109:], walks[1][109:])
+        self.assertEqual(sum(compact_size(receipt(walks[0], i)) for i in range(110, 118)), 19710)
+        self.assertEqual([sum(compact_size(receipt(trace, i)) for i in range(101, 110))
+                          for trace in walks], [19517, 19513])
+
+    def test_only_the_most_recent_page_has_a_second_owner_record_in_the_join(self):
+        original = restart(self.host.trace)
+        cases = []
+        for position, pause in enumerate(PAUSES[:-1], 1):
+            # All four readers on both routes see the same changed owner.
+            # The independent Recorded and Pause receipts remain intact.
+            changed = deepcopy(self.host.trace)
+            for batch in (110 - position, 118 - position):
+                for view in row(changed, batch)["views"].values():
+                    statement = view["receipts"][0]["details"][1][1][1][2]
+                    self.assertEqual(statement[-1], self.host.deploy_id(pause - 2))
+                    statement[-1] = "9" * len(statement[-1])
+                cases.append(page_comparison(self.host.trace, pause, batch))
+                facts, _ = page_comparison(changed, pause, batch)
+                cases.append((facts, None))
+            separate = restart(changed, joined=False)
+            self.assertNotEqual(separate[0]["request_body"], original[0]["request_body"])
+            if position == 7:
+                self.assertEqual(separate[1], original[1])
+                with self.assertRaisesRegex(ValueError, "different recorded confirmation"):
+                    restart(changed)
+            else:
+                self.assertNotEqual(separate[1]["request_body"], original[1]["request_body"])
+                self.assertEqual(restart(changed), separate)
+            with self.assertRaisesRegex(ValueError, "unexpected deploy receipt"):
+                self.host.replay(self.result, changed)
+        if os.getenv("MORK_BIN"):
+            counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_past.mm2", cases)
+            self.assertEqual(counts, {"Recovered": 14, "withheld": 14})
+
+    def test_two_extra_reads_from_the_older_key_cover_the_other_six_confirmations(self):
+        # These reads are outside the measured run. Start with just the
+        # joined walk. The earlier release search is an independent oracle.
+        trace = self.host.trace
+        newer, older = restart(trace[109:])
+
+        def continuation(minimum, pin, batch):
+            signal = ["ReleaseHistory", "Continue", minimum, pin]
+            model_counted.command_term(RUN, URI, signal)
+            reply, _ = observe(self.host.state, signal, batch)
+            return reply["details"][1]
+
+        first = continuation(newer["position"], [older["position"], *older["key"]], 118)
+        tag, _, count, path = first
+        self.assertEqual((tag, count, [entry[0][0] for entry in path]), ("TooFar", 9, [7, 6, 5, 4, 3]))
+        self.assertEqual(path[0][0], [7, *older["previous"]])
+        self.assertEqual(path, receipt(trace, 88)["details"][1][3])
+        last = continuation(count, path[-1][0], 119)
+        self.assertEqual(last[1:], receipt(trace, 100)["details"][1][1:])
+        self.assertEqual(last[7][0], "Archived")
+        self.assertEqual(path[-1][1], [last[7][1], last[7][2][2][1]])
+        for position, _, offer, (status, send, hold, owner) in (*observations(trace, 88), *observations(trace, 100)):
+            statement = ["Did", "send.0", [status, ["Accepted", RUN, offer, send], hold, owner]]
+            for batch in (111 - position, 119 - position):
+                self.assertEqual(receipt(trace, batch)["details"][1][1][1], statement)
 
     def test_same_pair_as_the_head_advances(self):
         old, new = self.host.earlier, self.host.state
