@@ -829,6 +829,44 @@ class RepairTests(unittest.TestCase):
             counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_repair_page.mm2", cases)
             self.assertEqual(counts, {"Recovered": 16, "withheld": 2256})
 
+    def test_stale_worker_returns_after_the_peer_finished_and_another_input_arrived(self):
+        for mode, client in product(("Augment", "Replace"), model_clients.CLIENTS):
+            peer = next(role for role in model_clients.CLIENTS if role != client)
+            with TemporaryDirectory() as directory:
+                history = self.revised_turns(mode, [client, peer, peer], Path(directory) / "log")
+            _, middle, last = history
+            asked, later = middle["asked"], last["asked"]
+            through = asked[2][3]
+            before = question(asked, client, "stale-query", through + 1)
+            # The other client completes 31 and the agent asks 33 while
+            # this reader is away. It has yet to submit its own Start.
+            for cut in range(13):
+                reads = Reads(asked, through + 1)
+
+                def resume(commands):
+                    if len(reads.commands) == cut:
+                        reads.state, reads.start = later, 2600
+                    return reads(commands)
+
+                live = worker.live_start(before, resume, capacity=65536)
+                if not cut:
+                    # The new head no longer has the position of page 11's Note.
+                    with self.assertRaisesRegex(ValueError, "missing repair page"):
+                        next(live)
+                    self.assertEqual(len(reads.commands), 1)
+                    continue
+                signal = next(live)
+                self.assertEqual(len(reads.commands), 12)
+                self.assertEqual(signal[1:4], [["Number", 31], "q31-input", "q31-step"])
+                kind, same, effect, details = issue(repair.MODEL, later, client, signal, "stale", 2700)
+                self.assertEqual((kind, same, effect), ("Ignored", later, ["Quiet"]))
+                observed = question(later, client, "after-stale", 2701)
+                self.assertEqual(observed["receipt"]["details"][2][2][1], ["Number", 33])
+                reply = model_flat.pack(dict(run=RUN, kind=kind, state=same[:3], effect=effect, details=details))
+                with self.assertRaisesRegex(ValueError, "missing confirmation"):
+                    live.send(("stale", reply, observed))
+                self.assertEqual(later[2][4], [])
+
     def test_missing_or_relabelled_delivery_stops_before_start(self):
         state, _ = self.change(client="clientB")
         state = self.finish(state)
