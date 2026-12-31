@@ -109,9 +109,48 @@ MATCH_ROW = TOKEN.findall("if (sent == entry.nth(1).nth(1).nth(4) and writer == 
 
 # On the separate delivery copy the private Note check can only peek.
 # Entry takes both stores after the result, then compares that same snapshot.
-DELIVERY_PEEK = TOKEN.findall("{ for (@facts, @store, @job, @decisions <<- cell & @index <<- archive) {")
+DELIVERY_PEEK = TOKEN.findall("""
+    { for (@facts, @store, @job, @decisions <<- cell & @index <<- archive) {
+        new result, checked in {
+            if (actor == "helper" and job == ["Offered", offer]) {
+                govern!(actor, ["Start", offer], identity, facts, store, job, height, *result)
+            } else { decline!(facts, store, job, *result) } |
+            for (@kind, @after, @chosen, @waiting, @effect, @details <- result) {
+                match [kind, store.nth(3)] {
+                    ["Started", [_, _, _, "Extend", _]] => {
+                        new loaded in {
+                            lookupNote!(index, [], *loaded) |
+                            for (@entry <- loaded) {
+                                match entry {
+                                    [_, [step, ["ModelNote", [_, _, [_, start, _], _], _, ["Context", original, _, past],
+                                        ["send.0", "fixture", input, ask, _, _, _, value], _, noted], [],
+                                        [["HTTP", "200", _, writer, _, _], [event, spent, cap, grant, prior]]]] => {
+                                        if (index.nth(1) == [step, start] and writer == start and grant == [step, start] and
+                                            event == input and index.nth(3) == [event, spent, cap, grant, prior] and
+                                            offer == entry.nth(1).nth(1).nth(4) and step == ask and original == store and
+                                            facts.nth(3) == ["Past", ([["Did", "open_tasks", value]] ++ past)] and
+                                            not (height < noted)) {
+                                            checked!(true, step)
+                                        } else { checked!(false, []) }
+                                    }
+                                    _ => checked!(false, [])
+                                }
+                            }
+                        }
+                    }
+                    ["Started", []] => checked!(true, [])
+                    _ => checked!(false, [])
+                } |
+                for (@valid, @key <- checked) {
+                    if (valid) { out!([[facts, store, job, decisions, index], waiting, key, identity]) }
+                    else { out!([facts, store, job]) }
+                }
+            }
+        }
+    } }
+""")
 DELIVERY_COMMIT = TOKEN.findall("""
-    prepared in {
+    ["Start", offer]] => { for (@actor <- role) { new prepared in {
     checkDelivery!(actor, offer, *actual.toString(), height, *prepared) |
     for (@proof <- prepared) {
         match proof {
@@ -488,8 +527,10 @@ class Processes:
                 require(self.tokens[start:start + len(expected)] == expected, f"unexpected {name} repair lookup")
         if "checkDelivery" in bodies:
             start = bodies["checkDelivery"]
+            require(self.signatures["checkDelivery"] == ["@actor", "@offer", "@identity", "@height", "out"],
+                    "unexpected delivery parameters")
             require(self.tokens[start:start + len(DELIVERY_PEEK)] == DELIVERY_PEEK, "expected joint delivery peek")
-            start = self.tokens.index("prepared", bodies["entry"])
+            start = self.tokens.index("prepared", bodies["entry"]) - DELIVERY_COMMIT.index("prepared")
             # The private name is fresh in this route. Verify its producer
             # and the only continuation allowed to consume the two stores.
             require(self.tokens[start:start + len(DELIVERY_COMMIT)] == DELIVERY_COMMIT,
@@ -593,6 +634,13 @@ class Processes:
                     paths.update(self.process(waits, names))
             self.take("}")
             require(paths, "no answering arms")
+            if self.name == "entry" and subject == "envelope" and "checkDelivery" in self.signatures:
+                # Match order matters. The generic command takes the cell
+                # immediately. Only distinct command tags may precede Start.
+                generic = re.fullmatch(r'\[("[^"]+"),signal\]', patterns[-2])
+                require(len(patterns) >= 3 and generic and patterns[-3] == f'[{generic[1]},["Start",offer]]'
+                        and all(re.match(r'\["[^"]+",\["(?!Start")', p) for p in patterns[:-3]),
+                        "expected delivery Start before the general command")
             if patterns[-1] != "_":
                 key = self.name, subject
                 require(SHAPES.get(key) == tuple(patterns), f"missing catch-all for {subject}")

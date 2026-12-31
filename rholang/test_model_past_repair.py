@@ -926,14 +926,6 @@ class RepairTests(unittest.TestCase):
         command = ["RepairHead"]
         for role in model_clients.KEYS.keys() - {"runner"}:
             self.assertEqual(peek(noted, command, "read", 3000, role)["kind"], "Ignored")
-        missing = deepcopy(noted)
-        del missing[5][11]
-        self.assertIsNone(issue(repair.MODEL, missing, "runner", command, "read", 3000))
-        # The helper also needs the private Note. Both peeks wait, but
-        # neither takes the live stores away from an unrelated page read.
-        self.assertIsNone(issue(repair.MODEL, missing, "helper", ["Start", row["offer"]], send, at))
-        page = model_flat.pack(noted[-1][11])
-        self.assertEqual(peek(missing, ["PastPage", page[0]], "other", 3001)["details"][1], page)
         kind, held, *_ = issue(repair.MODEL, claimed, "owner", ["Unknown", row["offer"], send], "hold", at + 1)
         self.assertEqual(kind, "Held")
         kind, buffered, *_ = issue(repair.MODEL, held, "agent", ["Buffer", "hold", "query-send"], "input2", at + 2)
@@ -954,6 +946,37 @@ class RepairTests(unittest.TestCase):
             field[path[-1]] = value
             with self.subTest(path=path):
                 self.assertEqual(peek(changed, command, "read", 3000)["details"][1], [])
+
+    def test_missing_note_stops_only_the_matching_start_and_dependent_reads(self):
+        for mode in ("Augment", "Replace"):
+            with TemporaryDirectory() as directory:
+                previous, row = self.revised_turns(mode, model_clients.CLIENTS, Path(directory) / "log")
+            noted = row["noted"]
+            position = noted[4][0]
+            prior = ["ModelHistory", [position - 1, *noted[5][position - 1][0]]]
+            missing = deepcopy(noted)
+            del missing[5][position]
+            before = deepcopy(missing)
+            start = ["Start", row["offer"]]
+            self.assertIsNone(issue(repair.MODEL, missing, "helper", start, "send", 3000))
+            for command in (["RepairHead"], ["ModelHistory", []]):
+                self.assertIsNone(issue(repair.MODEL, missing, "runner", command, "read", 3000))
+            # Inspect uses just the cell. The prior Note needs the archive.
+            # Neither a stale offer nor a different role needs the missing Note.
+            page = model_flat.pack(noted[-1][position])
+            for command in (["Inspect"], prior, ["PastPage", page[0]]):
+                expected = issue(repair.MODEL, noted, "runner", command, "other", 3001)
+                actual = issue(repair.MODEL, missing, "runner", command, "other", 3001)
+                self.assertEqual(actual, (expected[0], before, *expected[2:]))
+                self.assertTrue(actual[3][-1])
+            for role, command in (("helper", ["Start", previous["offer"]]), ("runner", start)):
+                self.assertEqual(issue(repair.MODEL, missing, role, command, "late", 3002),
+                                 ("Ignored", before, ["Quiet"], []))
+            self.assertEqual(missing, before)
+            # The reverse fault leaves the current offer claimable.
+            older = deepcopy(noted)
+            del older[5][position - 1]
+            self.assertEqual(issue(repair.MODEL, older, "helper", start, "send", 3003)[0], "Started")
 
     def test_cold_reader_rejects_a_changed_head_before_reading_any_pages(self):
         with TemporaryDirectory() as directory:
@@ -1178,6 +1201,36 @@ class RepairTests(unittest.TestCase):
             again = Reads(state, start=3100)
             worker.recover(RUN, again, [], capacity=14342, walk=saved)
             self.assertEqual([c[1][1] for c in again.commands[2:]], [10, 9, 8])
+
+    def test_start_cannot_take_the_generic_route_or_skip_the_private_note(self):
+        source = repair.MODEL.install(RUN, model_clients.KEYS, preferred=past.A)
+        start = f'["{RUN}", ["Start", offer]] =>'
+        general = f'["{RUN}", signal] =>'
+        first = source.index(start)
+        second = source.index(general, first)
+        end = source.index("_ => Nil", second)
+        # Both arms still answer once, but the general arm now takes the
+        # cell without having seen the Note or recording the helper grant.
+        with self.assertRaisesRegex(ValueError, "Start before"):
+            check_replies.check(source[:first] + source[second:end] + source[first:second] + source[end:])
+        for old, new in (
+            (start, start.replace('"Start"', '"Other"')),
+            (start, general + " { for (@actor <- role) { reply!([]) } } " + start),
+            ("@actor, @offer, @identity, @height, out", "@actor, @offer, @height, @identity, out"),
+            ('actor == "helper" and job == ["Offered", offer]', 'actor == "helper"'),
+            ("lookupNote!(index, [], *loaded)", 'lookupNote!(index, [1, "q", "s"], *loaded)'),
+            ("and grant == [step, start] and", "and true and"),
+            ("_ => checked!(false, [])", "_ => checked!(true, step)"),
+            ("checked!(true, step)", "checked!(true, [])"),
+            ("if (valid) { out!([[facts", "if (true) { out!([[facts"),
+        ):
+            with self.subTest(old=old):
+                # ModelTranscript also reads the latest Note. Mutate
+                # the first occurrence in the delivery check only.
+                offset = source.index("contract checkDelivery(")
+                self.assertIn(old, source[offset:])
+                with self.assertRaises(ValueError):
+                    check_replies.check(source[:offset] + source[offset:].replace(old, new, 1))
 
     def test_original_nine_roles_and_one_joined_peek(self):
         source = repair.MODEL.install(RUN, model_clients.KEYS, preferred=past.A)

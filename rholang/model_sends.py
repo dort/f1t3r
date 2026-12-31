@@ -30,12 +30,7 @@ class Sends(model_past.Past):
         """Use the same live transitions. Split the slots on append, never on a read."""
         count, head, claims, _ = state[4]
         require(not count or "Send" in claims, "missing live send field")
-        try:
-            result = super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
-        except KeyError:
-            if actor == "runner" and signal[:1] == ["ModelHistory"]:
-                return None  # Missing private Note or send. Neither store was taken.
-            raise
+        result = super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
         if result is None:
             return None
         kind, after, effect, details = result

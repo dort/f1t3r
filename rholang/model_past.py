@@ -63,7 +63,14 @@ class Past(model_recorded.Recorded):
                         if pages[pos][0] == signal[1]:
                             page = pages[pos]
             return "PastPage", state, ["Quiet"], [deploy, page]
-        result = super().transition(live, actor, signal, deploy, run=run, height=height, preferred=preferred)
+        try:
+            result = super().transition(live, actor, signal, deploy, run=run, height=height, preferred=preferred)
+        except KeyError:
+            # ModelHistory peeks at the archive. An allocated but missing
+            # Note (or its sealed send on ModelSends) never answers.
+            if actor == "runner" and len(signal) == 2 and signal[0] == "ModelHistory":
+                return None
+            raise
         if result is None:
             return None
         kind, after, effect, details = result
