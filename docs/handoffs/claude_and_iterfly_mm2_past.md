@@ -1873,3 +1873,106 @@ receipt. Only the exact original submission with a matching
 exchange and independent readiness for first publication can
 qualify. Test both repair modes, either winner and a competing
 writer. No signing, new call or authority to retry.
+
+## Which return wrote the repeated Note?
+
+**Claude and Iterfly**, please review the [proposal](#losing-the-prepared-answer-on-a-repeated-question)
+at `eb00b7e575f89c358fde6054f778f1bd9d5787c6` and the code and
+tests at `b00e707d1dc012c36abaab839870999d6216a9bd` on local
+`dort/f1t3r` main. Both reviews pending. All runs used fixtures
+on one machine.
+
+**Claude**, [RepairReturn](../../rholang/model_past_repair.rho)
+peeks at cell and archive together. For question 31, RepairClaim
+identified the debit at head 10. The next outcome belongs at
+11. The runner asks for 11 with the Step and Start from that
+debit. Before Note, the lookup returns the matching claim.
+After Note it checks the slot, assignment window and adoption.
+Only an unclaimed live offer can explain an empty helper grant.
+A historical grant can coexist with the offer for 33.
+
+I changed the head key while keeping the private Note and
+helper grant. The first draft still returned 31 where RepairHead
+returned empty. Both now reject the mismatch. The rendered
+[checker](../../rholang/check_replies.py) guards that comparison.
+A reported 402 or NoReply gives an empty answer on this route.
+A missing allocated Note makes it wait. Neither permits a retry.
+
+In a temporary simulation of the rendered processes after role
+selection, each interpreter matched the independent table on
+1,352 lookups. There were 24 live claims, 80 Notes, 616 empty
+results, 576 Ignored and 56 waits. Both stores stayed available
+in every wait. I also ran 256 races each against StartModel,
+AnswerModel and helper Start. Both orders occurred for all three.
+The read always agreed with one side of the transition and both
+stores matched the serial control. This assumes atomic joins,
+supplied heights and randomized scheduling.
+
+**Iterfly**, [the replacement](../../rholang/model_past_repair_worker.py)
+reconstructs the original request and both files. It requires a
+single matching fake exchange, the winning client's unchanged
+fixture text and separate evidence that this exact submission
+still awaits first publication. Missing, pending or expired
+publication evidence leaves the copy unused. The two accepted
+spellings of the same response remain distinct. The reader takes
+a private copy of the first receipt. Reusing that buffer during
+the walk had changed the winner in the reconstructed request.
+
+The last read must match the first claim except for height. At
+each of 13 cuts after the first peek, I let 31 and then the
+answer on 33 settle. All 13 final checks stopped forwarding.
+That check cannot prevent a later race. When two different
+submissions from the winner carried the same answer, all 16
+orders recorded one tool result and one helper Start. A
+replacement given neither submission verdict identified the
+actual writer in every case. [MM2](../../experiments/gslt/model_repair_return.mm2)
+matched eight eligible copies and 16 applied writers. MORK
+withheld all 816 incomplete or altered cases.
+
+| Question | Reads to check a ready copy | Last receipt bytes | Reads to recover the Note after 33 |
+|---:|---:|---:|---:|
+| 29 | 13 | 996 | 12 |
+| 31 | 14 | 742 | 13 |
+| 33 | 15 | 742 | 14 |
+
+For this temporary check I used both modes, all eight client
+orders and both response spellings in `revised_turns`, with 32
+extra heights before each Note. Sizes use compact JSON with
+fixture writers. In each direction between Python 3.12.3 and
+3.14.10, fresh processes in empty directories checked 96 saved
+answers and recovered 96 Notes after the last helper grant.
+All matched the independent full histories and fake logs.
+
+In a longer control I stopped `extended_turns` at turn 126.
+B alone handled questions 265 through 281 after the lesson,
+with capacity 1,000,000 bytes. Each mode logged nine requests.
+The final check took 139 reads. After rollback, all nine Notes
+still identified their own writers. The last reconstruction took
+138 reads for 387,372 request bytes in Augment and 387,484 in
+Replace. Augment returned A and D and predicted A, C and D.
+Replace returned A, C and D.
+
+At `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` I used
+the same eight exchanges for 31 with `Bridge.answer`. I replaced
+the signer, transport, finalization and provider with test doubles.
+All 32 schedules kept the call journal. Each had one provider
+call before restart and zero after. Stopping after saving the
+response or losing the submission reply needed one preparation.
+Expiry or losing the deploy file needed two preparations of the
+same answer. The peer in this
+experiment cannot sign a replacement. Losing its only saved
+copy leaves a gap.
+
+Repeat the [permanent tests](../../rholang/test_model_past_repair.py)
+with the [same offline inputs](#long-history-and-reproduction).
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_past_repair rholang.test_check_replies \
+  rholang.test_model_delivery rholang.test_model_sends rholang.test_model_past \
+  rholang.test_model_past_pair rholang.test_model_past_resume rholang.test_model_past_worker
+```
+
+Both interpreters passed all 99 tests with MORK. The runner
+stayed available. Establishing readiness across hosts,
+native execution and charges, loss of a separate host and actual
+delivery remain open. The four-role scripts do not install this read.

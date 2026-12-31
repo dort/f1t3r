@@ -635,6 +635,14 @@ could miss 31 altogether. A recovered grant supplies no authority
 to repeat. The original assignment caught all 48 substitutions
 of one eligible client for the other in the MM2 comparison.
 
+For [a saved return on that repair](../handoffs/claude_and_iterfly_mm2_past.md#which-return-wrote-the-repeated-note),
+the runner adds a final RepairReturn read by position, Step and
+Start. Before Note this checks the live claim again. After Note
+the same key identifies the actual writer even during a later
+offer. Recovering question 31 took 14 reads to check a ready copy
+or 13 to recover the settled answer. The first check cannot
+reserve publication. The second cannot establish outside delivery.
+
 On the [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#which-snapshot-supplies-a-grant),
 the head keeps one helper grant. The next Note or report archives
 the previous Step, model Start and grant, including an explicit
@@ -1201,6 +1209,7 @@ Report successful continuation separately from safe holds.
 | f1t3r repeated use of the second repair and the stale worker after takeover | `4ef22a735cb4c7aeff1970684f5addd35ae1f91d` and `f3ceff786e6f1b2faf8fc5294578bad2f9a5c65b` |
 | f1t3r recovering the latest revised Note before or after the helper claim | `618f8cb15edf5c98ef1f6168b805c271062dfc52` |
 | f1t3r recovering an unreported model claim on the revised tool | `6c5917ffbc7fa15b2aecdf60737d98e0c1f55d90` |
+| f1t3r checking a saved answer and recovering its Note after another turn | `b00e707d1dc012c36abaab839870999d6216a9bd` |
 | f1t3r helper wait and paired ModelSends recovery checks | `8c1955fc20039d76009d4451169ce919cbb2f5b4` and `2cd584e0c609993f21a52e4119b502b903424d64` |
 | f1t3r paired ModelSends report and independent review | `062d660716b71e6270a9e69e9f2c2df2e94302c5` and `5f6615319b369021155d22fbd01084e7dfdc4805` |
 | f1t3r ModelSends preview and cross-revision cost check | `0bebb4d71809fb5801e08d4f8e1940c966ad4207` and `5d267eeff832eae0f77c28a8193d0dc3b85f8131` |

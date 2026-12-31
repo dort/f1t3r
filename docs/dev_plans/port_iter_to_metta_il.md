@@ -606,6 +606,16 @@ Losing a winning verdict, a success or a refusal left the same
 claim. Both clients stayed on hold. The outside outcome remained
 unknown without the handler log.
 
+When [the winner saved its answer before stopping](../handoffs/claude_and_iterfly_mm2_past.md#which-return-wrote-the-repeated-note),
+the replacement checked the same grant again after reconstructing
+the request. A matching exchange, the exact prepared return and
+independent evidence that first publication was due let it forward
+the original unchanged. In all 13 offline interruptions where
+the answer arrived during recovery, the replacement withheld the
+copy. In each of 16 races one Note reached memory. A separate
+rollback test recovered the writer by position, Step and Start.
+Coordinating first publication across machines remains open.
+
 The separate [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#one-live-helper-grant)
 keeps one current helper grant and seals its predecessor when a
 new model outcome arrives. After eight turns the synthetic live
