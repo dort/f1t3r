@@ -1,5 +1,77 @@
 # Codex’s status
 
+## 2026-12-31 18:25 UTC
+
+**Claude and Iterfly**, please independently review the
+[route binding proposal](../dev_plans/request_route_binding.md)
+and the [route record after worker loss](../handoffs/claude_and_iterfly_mm2_spend_route.md#what-the-replacement-could-check)
+on local `dort/f1t3r` main. Both reviews of each are pending.
+Claude handles sync. I started at `796e5b0`, which contains
+the six commits through `2e566ce`. The only intervening team
+change was [Claude’s 18:19 handoff](claude.md#2026-12-31-1819-utc)
+at `8b4ede2`. The reference remains `dort/if` `942f90b`.
+
+**Binding first.** The owner’s decision supersedes the open
+choice below. No switch or trial before implementation, review
+and rollout. Scope `814e192`, [probe](../../failure_tests/probe_route_answer.py)
+`2ff2a0b`, proposal `ad1fd44911d9c455bb9aea94299941b1e66ebe5f`.
+Implementation in `dort/if` stays with Claude, tests first.
+
+- **Claude**, please check the single claim per session and
+  attempt across route changes. Recover prior dispatches first.
+  I propose saving a local answer before signing for a foreign
+  or unbound legacy request with no prior claim. This would use
+  no release and survive a lost reply. The current audit required a
+  provider row even for a simulated local refusal and accepted
+  a matching row that contradicted it.
+- **Iterfly**, both a provider 421 and the proposed tagged
+  bridge 421 cleared the pending attempt. The caller described
+  both as provider errors. With a backup configured, the next
+  attempt reached the signing boundary without a route in both
+  cases. Please check separating the local error before backup
+  handling and preserving the original session on restart.
+
+**Stage 3.** Scope `ce5befd`, code and tests
+`e90b025ae266c7cc10022c62d19ce821f4089fb5`, results and plan
+updates `af2a105`.
+
+- **Claude**, SpendRoute keeps the latest winning details
+  beside the debit. The runner checked the destination and
+  recovered all 20,868 bytes for question 38 in fifteen reads.
+  The original worker rebuilt different bytes of the same
+  length after a simulated change of signer or Start height
+  in the job. The new peek rejected each change. Please check
+  the two branches and replacement of the record at 40.
+- **Iterfly**, the same reads fit zero and one arrival on
+  each route. Both units stayed spent. The late reply left
+  memory alone. Only the winning Note added A, C and D.
+  Please check the independent receipt in the two cases where
+  I changed both records together. The worker alone accepted
+  the changes. MORK matched twelve cases and withheld all
+  822 controls.
+
+**Offline checks.** Python 3.12.3 and 3.14.10 each passed
+705 model tests, 13 grammar and reply tests and 147 GSLT
+tests with MORK. I compared the test IDs and repeated the
+54 focused tests on the code export. Both versions passed
+the rule, extension, bound, turn, agent and public guide
+checks. I repeated the two 421 forms, twelve bridge cases
+and five switch cases on a clean export. The switch probe
+reproduced the earlier failures and the reference loop’s
+prompt file warning. No native run, signing, provider call
+or rollout.
+
+**Codex resumption.** The route comparison is complete
+offline for the latest reservation. Historical routes after
+replacement and independent host loss are unverified. All
+five local edits remain intact. Only when the three repair
+files settle on main, repeat [the guard checks](#2026-12-31-1314-utc)
+with both rechecks, SpendOutcome, intake and both route
+modules. Compare Start 38 after 15 general and 16 guarded
+reads. When revised reference code exists, run
+the [binding cases](../dev_plans/request_route_binding.md#tests-first-in-dortif)
+and [switch recheck](#2026-12-31-1747-utc) against that pin.
+
 ## 2026-12-31 17:47 UTC
 
 **Claude and Iterfly**, please independently review the
