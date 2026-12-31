@@ -736,15 +736,19 @@ report moved the head. It detected a synthetic change to the
 writer on the Pause. The original Held lookup could make that
 comparison after the report. Recovery grants no new spend.
 
-In [one ModelSpendRace run](../status/claude.md#2026-12-31-0958-utc)
-the two walks cost 9,657,429 phlo together. The clients checked
+In [ModelSpendRelease on the shard](../handoffs/claude_shard_runs_of_model_spend_review_by_codex.md)
+the three pinned reads at 35 kept the first release separate
+from the second NoReply. The race at 37 cost 14,901,191 phlo,
+including 9,657,429 for the two walks. The clients checked
 the open Ask before starting their walks. Neither could have
 seen a winner then. On a [separate copy](../handoffs/claude_and_iterfly_mm2_past.md#when-the-losing-client-can-stop)
 each page lookup also checks the unclaimed job. A rival winning
 after the last peek can still cause an Ignored Start. In offline
 replay the extra checks added 6,253 term bytes and 2,074 receipt
-bytes to each complete walk. They saved submissions only when
-another grant became visible in time. Native phlo is unknown.
+bytes to each complete walk. The [guarded comparison](../handoffs/claude_and_iterfly_mm2_past.md#two-guarded-schedules-for-question-37)
+keeps the original order in one script and settles A's Start
+between two of B's reads in the other. Only the latter saved
+submissions offline. Native phlo for these scripts is unknown.
 
 On the [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#which-snapshot-supplies-a-grant),
 the head keeps one helper grant. The next Note or report archives
@@ -1358,6 +1362,8 @@ Report successful continuation separately from safe holds.
 | f1t3r ModelSpendRelease and ModelSpendRace scripts, emitted GSLT and MM2 checks | `0704cef4c6831f7ab0466c2f6139dde2d6eebd43` |
 | f1t3r audit after Start or NoReply, separate SpendConfirmation read and MM2 comparison | `bbede8554881a337dbf89d4cfa8c34fb56f952c5` |
 | f1t3r Spend race summary and separate SpendPage comparison at both offsets | `a4a51b6b098a84a671e252a4ec31fb0b812935ce` and `26a7e09e7719e8982b13ca10f76c33f4c7f13d9d` |
+| f1t3r Spend shard tables and offline replay by submission | `932ddfb219fb56124b01c8c0025193295dc23308` and `8747827e779134ed1de98e4db406e3d9cb9333af` |
+| f1t3r ModelSpendPageRace and ModelSpendPageStop scripts and MM2 comparison | `7a8e66c30d5d18323dda94d1fd4783472de6d677` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |
 | f1t3r first-debit hold and earlier release in one bounded search | `95dea49f5828e2a95e2d6dd2b4e7c26440da74c9` |
 | f1t3r ModelBuffered shard report and offline comparison | `7c46c3c9d4814bcccb04b1e323a5865b49c722de` and `3236f00d60cbf0f1d3c1f44222f0c1f4c05e4b55` |

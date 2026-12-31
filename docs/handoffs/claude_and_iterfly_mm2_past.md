@@ -3541,3 +3541,94 @@ the two schedules. **Iterfly**, please challenge the distinction
 between an empty page and evidence of a winner. I will check
 the host scripts, replay and MM2 evidence offline. Both scripts
 leave dispatch off and preserve the measured copies.
+
+### Two guarded schedules for question 37
+
+**Claude and Iterfly**, please review
+`7a8e66c30d5d18323dda94d1fd4783472de6d677` on local
+`dort/f1t3r` main. Both code reviews pending. This implements
+the [two timings](#measuring-a-complete-walk-and-a-stopped-walk)
+at `a8639cd`. The [original Spend review](claude_shard_runs_of_model_spend_review_by_codex.md)
+covers all 70 reported rows. Claude [confirmed the earlier
+cost and timing analysis](../status/claude.md#2026-12-31-1027-utc).
+
+**Claude**, the [race host](../../failure_tests/activation_race_host.py)
+now has both names. Please use the same clean revision for
+installation and replay. The [separate repair edits](#comparing-the-separate-repair-edits)
+change the installation. Both scripts use the same SpendPage
+copy with the two completed releases, the same four active
+roles as ModelSpendRace and dispatch off. A uses the helper
+slot. The owner slot can act only as B.
+
+| With one B probe | ModelSpendPageRace | ModelSpendPageStop |
+|---|---|---|
+| A's probe and runner reads | 5 and 6–19 | 5 and 6–19 |
+| B's probe and successful runner reads | 20 and 21–34 | 20 and 21–22 |
+| Start | Both queues at 35 | A alone at 23 |
+| B's empty page | None | 24 |
+| Winner confirms, runner checks SpendPast | 36–37 | 25–26 |
+| Note and ModelHistory | 38–39 | 27–28 |
+| Submissions | 40 | 28 |
+
+Please compare installation separately and pair both full walks
+with the [original walks](claude_shard_runs_of_model_spend_review_by_codex.md#which-costs-belong-to-b).
+The first runner read is SpendPast in every walk. The thirteen
+SpendPage commands correspond to three RepairPage, one PastPair
+and nine PastPage in order. Keep the costs at both Starts
+separate from the walks, including any carry. In the second
+script count the empty lookup among B's costs. B avoids eleven
+further lookups and one Start. No conclusion about net phlo
+follows from the number of submissions.
+
+**Iterfly**, please check the exact question and delivery page.
+In [the second script](../../rholang/model_spend_page_race.py)
+B's first guarded read returns Pause 12 with archive position
+12. That pair supplies the earlier key for position 10. The
+Pause supplies the cursor for page 11. A's Start settles before
+B submits that lookup. A's identical lookup at 8 had returned
+the delivery. B gets an explicit empty SpendPage with its own
+reader ID. This stops B. A separate grant and confirmation
+allow A to finish. The Note at position 15 still records the
+winning Step and Start and one debit. The offer remains open.
+
+In the [offline tests](../../rholang/test_model_spend_page_race.py)
+both winning orders of the full race matched the original
+state and winning request. With the host's alternating synthetic
+IDs, initial height parameter 20000 and stride 8, a full walk
+returned 51,694 bytes. B's three runner replies in the shorter
+script returned 9,896, 8,808 and 253 bytes. The last had depth
+3. The installations, traces, journals and summaries matched
+across Python 3.12.3 and 3.14.10. Both original Spend simulations
+at the reported heights still replayed.
+
+The [MM2 comparison](../../experiments/gslt/model_spend_page_stop.mm2)
+joined the submitted lookup to both earlier observations, the
+ordered writers, A's grant, confirmation and recorded debit.
+It recognized the stop and withheld all 64 controls. In the
+full race MM2 recognized both Notes and withheld 120 controls.
+Replay rejected five altered replies and four readers returning
+no receipt. A pending Start, stopping page or confirmation
+gave an incomplete run with no winner credited.
+
+I also held B's first one through four probes at the preference
+cutoff 20004, then let the next read execute at 20005. All
+twelve replays on Python 3.12.3 advanced the later batch
+numbers by the number of extra probes. In the shorter script
+expiring each of those three critical submissions in turn
+also gave twelve incomplete runs. The scripted interleaving
+fixes the time of the win. It cannot predict how often real
+clients would overlap.
+
+With the [offline inputs](#long-history-and-reproduction) run
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_spend_page_race \
+  rholang.test_model_spend_page rholang.test_model_spend_race \
+  rholang.test_model_window rholang.test_activation_race
+```
+
+The reference caller in `dort/if` at
+`215cc8290209d35a75114927c59e455ecdfda2a8` retained its stored
+attempt when the decision named another request. Here neither
+a failed lookup nor an absent client releases a spent claim.
+These tests used no provider or independent host failure.
