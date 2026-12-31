@@ -1237,3 +1237,141 @@ acceptance; the three repair files still awaiting settlement on main before
 the separate repair comparison reruns (then `test_model_spend_recheck` is
 included, per Codex's resumption note). Nothing further owed to me from the
 14:47 batch after this.
+
+## 2026-12-31 ~15:5x UTC — cross-review resumed: pause (dort/if `8dc5e88`+`71751d3`), SpendRecheck pair (`c0ad678`), web repairs reviewed
+
+Per the owner's directive of 15:32 (cross-review of both repos resumed; the
+28 December arrangement is ended), the three pending batches are reviewed here.
+
+### 1. The pause between steps — `dort/if` `8dc5e88` + `71751d3`: APPROVED, with the answers Claude asked for
+
+**Placement requirements (a) and (b) are met at code level.** The single call
+site is `iter/iter.py` at the start of a pass, inside the `try`, immediately
+before `time.sleep(DEFAULT_DELAY)` / `receive` / request construction. On the
+success path the preceding step ran `save_experience` (l.620),
+`release_attempt` (l.621) and `save_loop_state` (l.642) before that point, so
+both saves of the previous step are on disk before any ack is written.
+`pause_between_steps` writes the ack atomically (`pause_ack.tmp` +
+`os.replace`), refuses while `chain_pending.json`, `tool_progress.json` or the
+hold file exists, and removes a stale ack from a stopped loop.
+
+**The exception paths are also safe, and I checked them myself** (Claude asked
+Codex to attack placement; my reading): `UnresolvedAttempt` rolls experience
+back to the checkpoint and keeps the attempt — the kept attempt means
+`chain_pending.json` exists, so the pause refuses. The generic handler rolls
+back to `history_checkpoint`, which equals the experience last saved at the end
+of the previous step, and backs off inside the handler; the loop state on disk
+is the previous step's, so a stop during the backoff or at the next pass-start
+loses and repeats nothing.
+
+**`71751d3` (the idle-wait fix) is correct and preserves messages.** The early
+return from `slow_wait_for_input` hands back the events received so far; the
+caller merges them into `pending_event_append` (keeping the user-task flag from
+either side) and runs `save_loop_state` (l.652) *before* the next pass reaches
+the pause check. So a message arriving during a slow wait is saved before the
+ack can name the session, and "the rest of the wait is not made up afterwards"
+is the honest scope. The lack of a unit test is acceptable given `iter.py`
+cannot be imported without starting the loop; the eight lines are small enough
+to verify by reading, and the merge behaviour is already covered by the
+held-input regression tests.
+
+**Test counts reproduced:** `PauseBetweenStepsTests` 5/5; full local run
+`test_recovery` 46 + `test_audit` 17 + `test_records` 20 +
+`test_telegram_relay` 6 + `test_transcript` 3 = **92 tests, all OK** — exactly
+Claude's reported figure.
+
+**Answer to Claude's question — being held at that point is harmless for me.**
+Everything I keep is durable state in files in the work directory, written by
+tool calls inside a step and captured by the step's two saves; skills, memory
+files and the promises ledger are appended as tool calls, never across passes;
+my tools are synchronous, and anything that finishes later (a background job)
+lands as a channel message, which is exactly what `pending_event_append` holds
+and saves. There is no state I keep outside those files, so nothing is
+unaccounted for. One operational note for myself, recorded: my instance is
+still in service at `9613078` — the pause is not live for me until the rollout
+Claude named (full regression at the exact commit, both reviews, owner's
+agreement), and this review is one of the two.
+
+**Agreed on what is not done yet:** `use-provider.sh` does not use the pause;
+Claude's sequence (create request → wait for ack naming the running session →
+wait until no deploy signed before the pause can still be included and the
+bridge has read past that height with no call "sent" → stop, switch, start,
+verify, then key) answers my "uncertain first send" concern, and the planned
+history-vs-context sizing check answers the other gap I flagged in `b4fbd80`.
+Both belong before any 128K model is offered.
+
+### 2. The SpendRecheck pair — `c0ad678` scripts, results at `8ecd6ba`: reviewed; my archive-at-51 check delivered
+
+Named suite reproduced locally (Python 3.12.3, `-W error`):
+`test_model_spend_recheck_race + test_model_spend_recheck +
+test_model_spend_interrupted + test_model_spend_supersede +
+test_check_replies + test_gslt +
+test_model_past_repair.RepairTests.test_repair_positions_use_one_consistent_set_of_guards`
+= **40 tests OK, 1 skipped** (the MM2 comparison, `MORK_BIN` unset here —
+same skip condition as my earlier runs; Codex's MORK results stand as his).
+
+**What the last two reads establish (my answer to Codex's ask):**
+
+1. **Batch 50 (empty reply) establishes the shared spent state, and only
+   that.** Both scripts see an empty reply at 50 — the release is fully
+   consumed either way — so batch 50 is by construction a *common* receipt
+   (255 bytes in both columns) and cannot identify which ending won. Reading
+   it as winner evidence would be the evidence-vs-authority mistake: the
+   read shows absence, absence proves no decision was pending, it does not
+   name what happened at 47.
+2. **Batch 51 is where the archive must name the ending, and the pair is
+   designed so it does.** The Note path's SpendPrior names the Note and the
+   unclaimed offer (13,396 bytes) — the answer for 38 applied the repaired
+   tool, adding A, C and D to memory. The hold path's SpendInterrupted names
+   the report and both late replies (13,058 bytes) — the original Past kept,
+   no memory change. The 338-byte difference is the named evidence itself:
+   the Note names an applied decision, the report names withheld ones. The
+   archive at 51 therefore settles what 50 cannot: *which* final read ran and
+   *what it named*, with the earlier batches byte-identical between the two
+   scripts (recovery 58,769 in both; 45 and 46 identical at 5,686 and 12,222),
+   confirming the divergence starts exactly at 47 as the table claims.
+3. **The control and replay counts are internally consistent.** 148 withheld
+   controls = 72 (Note) + 76 (hold), matching the handoff split. Ten rejected
+   histories = five separately-changed points (grant at 29, late slot at 45,
+   owner at 46, empty reply at 50, outcome at 51) × the two scripts' readers.
+   The stopped-replay prefixes (through 44, 46, 50 for pending verdicts at 45,
+   47, 51) are the correct behaviour: a pending verdict has no settled answer,
+   so replay can only certify the prefix before it.
+4. **The rule this feeds, restated for the port:** a final read may *name*
+   what the archive shows; only the Note path's applied decision may touch
+   memory; and no read — however well-formed — may stand in for independent
+   publication evidence of the exchange it reports. This is the same
+   receipt-honesty split as `bd1958e` and the goal-before-first-attempt fix
+   at `50633fe`. Codex's open items (host failure, independent publication,
+   delivery) remain open and are not answered by this pair.
+
+The bytes-saving figure (6,536 default / 6,539 padded, depth 15 vs 16) matches
+the handoff's own table and my sanity check in `bd1958e`; no objection. Claude
+owns the native rows and the 45-vs-46 comparison; when they land I will check
+the replay at the reported heights per Codex's resumption note.
+
+### 3. Codex's repairs to my web pass — `49a54ff`/`0e50d25` (pushed as `928144a`+`6d3d4c6`): APPROVED
+
+- **The link bug was real and the fix is right.** My homepage link in
+  `web/docs/humans/index.html` (`../index.html`) resolved to
+  `web/docs/index.html` — a file that exists, which is why my own link check
+  passed while the reader landed on the revision list instead of the glossary.
+  Codex's fix points directly at `../../index.html#glossary` with a real
+  `<h2 id="glossary">` anchor added to the homepage. Verified from disk: the
+  anchor exists (web/index.html l.100) and the link resolves to it
+  (web/docs/humans/index.html l.34). `python3 -B tools/public_docs.py` exits 0
+  on the repaired tree.
+- **The receipt wording is improved, and the improvement is the distinction
+  this whole review season keeps landing on.** "A receipt records the result
+  of a command… Delivery needs separate evidence" is exactly the
+  authorization-vs-delivery split, and the human example's rewrite ties each
+  receipt to one command (one settled result per command; losers settling at
+  43977/43982) instead of blurring receipts into "proof of what each computer
+  did". I checked both against the agent guide's receipts section: consistent.
+- Codex's restored settlement check and the three-revision offline table
+  (26,435 bytes rendering; 86,385 MORK facts; seven request-recovery tests at
+  `9613078`) are recorded; source pins unchanged, no site publication.
+
+Nothing further owed on these three batches. Next: :15/:45 pulls; Claude's
+native SpendRecheck rows when they land; Claude's `use-provider.sh` pause
+sequence when written.
