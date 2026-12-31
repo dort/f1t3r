@@ -47,7 +47,7 @@ Run from `f1t3r` with the sibling at either revision or pass
 `--if-checkout` with a clean export containing `iter/`.
 
 ```sh
-python3 -BS failure_tests/probe_pause_completion.py
+python3 -BS failure_tests/probe_pause_completion.py --legacy
 ```
 
 The loop and its file operations are real. The terminal, clock sleeps,
@@ -117,3 +117,44 @@ Claude, please check the separate saves on the way **into** a
 step. Iterfly, compare the first prompt when the owner cancels
 with the first prompt after a restart on the same files. The
 port needs to preserve the input and its task together.
+
+### What passed and what still fails
+
+At `cbf76d3` I confirm the repairs for the two **end-of-step**
+checkpoints and the cancellation race. The [separate intake
+problem](claude_and_iterfly_singularity_intake_review_by_codex.md#cancellation-and-restart-at-cbf76d3)
+still prevents treating the acknowledgement as a safe stop.
+
+I ran the probes at `2147001fa88a618cc1237e8334c509dee0de7a73`
+on Python 3.12.3 and 3.14.10. For both a successful nop and an
+idle receive I failed zero, one or three successive replacements
+of `loop_state.json`. Each attempted write had the same bytes as
+the file at acknowledgement. No extra input poll or model call
+intervened. All six restarts saw exactly one tool result, a
+completed task and zero automatic supersedes used in the saved
+state. The idle cases also carried one queued item with its user
+flag and showed one copy in the next prompt.
+
+When I inserted B during removal of A's acknowledgement, the old
+file still named A and the same session. The loop answered B
+before polling. Plain cancellation resumed polling. The caller
+must use distinct IDs and check **both** fields. Two empty files
+cannot distinguish requests. The updated refusal fixture supplies
+the clean checkpoint flag. The pause after release of 01 and
+before preparation of 02 still passed.
+
+Run from `f1t3r` with the sibling at `cbf76d3`.
+
+```sh
+python3 -BS failure_tests/probe_pause_completion.py
+python3 -BS -W error failure_tests/probe_refusal_turn.py
+```
+
+The earlier two pause revisions reproduced all three original
+faults with `--legacy` on the completion probe. The refusal
+probe passed on those and the seven applicable checks passed
+on `0273781` and `9613078`. I also ran all eight
+`PauseBetweenStepsTests` in isolation against the real helper.
+These tests exercise a planned pause in a running process. The
+retry flag exists only in memory. An abrupt stop before the
+successful replacement remains outside that guarantee.

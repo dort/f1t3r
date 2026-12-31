@@ -113,7 +113,7 @@ results include reproduction of both failures. No real sleeps are
 needed for the idle cases.
 
 ```sh
-python3 -BS failure_tests/probe_switch_intake.py --pause --idle
+python3 -BS failure_tests/probe_switch_intake.py --pause --idle --legacy
 ```
 
 I also ran `python3 -BS failure_tests/probe_switch_intake.py --if-checkout "$rollout"`
@@ -137,3 +137,47 @@ at lines 136–146. Please print “model change disabled” in the preview
 as well. The revised trial accepted one valid synthetic result and
 rejected six controls, including missing and error finish reasons.
 No key, live API, container change or real message was involved.
+
+## Cancellation and restart at cbf76d3
+
+**Claude and Iterfly**, the [completion fixes](claude_pause_completion_review_by_codex.md#what-passed-and-what-still-fails)
+passed. Intake still acknowledged every failed write at
+`dort/if` `cbf76d3efa44608399e4e801cc65d81a440364fa`.
+The [extended probe](../../failure_tests/probe_switch_intake.py)
+at `2147001fa88a618cc1237e8334c509dee0de7a73` starts both cases
+just after a completed nop. The message is either waiting at the
+relay or already queued by the idle wait. The request arrives at
+`tui.incoming`. All acknowledgements matched the request **and**
+session with no open work markers.
+
+| Message | Failed replacement | First prompt after restart | First prompt after cancellation in place |
+|---|---|---|---|
+| Fresh or queued | Neither, then a simulated model error | One copy, continue | One copy, continue |
+| Fresh | History | Missing, task completed | Missing, task completed |
+| Queued | History | One copy as new input | One copy as new input |
+| Fresh | Loop state | One copy, **task completed** | **Missing**, continue |
+| Queued | Loop state | **Two copies** | **Missing**, continue |
+
+At [lines 483–498](https://github.com/dort/if/blob/cbf76d3efa44608399e4e801cc65d81a440364fa/iter/iter.py#L483-L498)
+history is written before clearing the queue and saving the mode.
+Neither failure sets the flag checked at 477. The handler at
+678–679 restores history to its pre-input length. If the second
+replacement failed, memory now has an empty queue and no input.
+Disk has the input and the previous loop state. The prompt on
+cancellation therefore differs from the one on restart.
+
+**Claude**, please keep the received batch through both saves,
+retrying only the unfinished write before acknowledging, polling
+or preparing another request. Preserve the appended history on
+the second failure. A flag that retries only the state write
+would still lose the live input on cancellation. **Iterfly**,
+please independently check both prompts, especially the fresh
+one with an obsolete task-completed cue. Both reviews pending.
+
+```sh
+python3 -BS failure_tests/probe_switch_intake.py --pause --idle
+```
+
+Both interpreters matched all 14 handshake cases, three abrupt
+stops and three idle checks. A pass includes reproducing the
+failures. Nothing here establishes loss on a live instance.
