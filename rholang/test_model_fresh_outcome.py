@@ -229,6 +229,20 @@ class OutcomeTests(RelayScenario, InterruptedClaim, unittest.TestCase):
                 else:
                     self.assertEqual((plain, wrapped), ([], []))
 
+    def test_a_held_report_has_no_helper_claim_in_the_active_layout(self):
+        _, state, _, _ = self.race()
+        step = state[4][1][0]
+        claims = state[4][2]
+        self.assertNotIn("Send", claims)
+        self.assertTrue(outcome.matches_hold(state, step))
+        claims[step] = ["helper", "unexpected", 1130]
+        self.assertFalse(outcome.matches_hold(state, step))
+        # A ModelSends head ignores the older Step entry, even when both are present.
+        claims["Send"] = []
+        self.assertTrue(outcome.matches_hold(state, step))
+        claims["Send"] = claims.pop(step)
+        self.assertFalse(outcome.matches_hold(state, step))
+
     def test_held_job_must_match_the_immutable_report(self):
         _, state, _, answer = self.race()
         for field, value in ((1, "buffer"), (4, "different"), (5, 1127), (7, [B, 1118, "Compact1"])):

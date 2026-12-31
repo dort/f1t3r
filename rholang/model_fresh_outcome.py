@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import sys
 
-from . import (check_replies, model_body, model_claim, model_clients, model_delivery_status,
+from . import (check_replies, model_allowance, model_body, model_claim, model_clients, model_delivery_status,
                model_encoding, model_fresh_claim, model_fresh_reply)
 from .probe import require
 
@@ -83,7 +83,7 @@ def matches_hold(state, step):
               ["AwaitAnswer", _, ["Context", _, ["Question", event, ask], _]]], report, at], [["NoReply"], spent]]:
             expected = ["Reported", event, ask, start, report, at, ["NoReply"], [client, through, recipe]]
             return (step == ask and key == head == [step, start] and spent == debit
-                    and step not in deliveries and job[:-1] == expected)
+                    and model_allowance.live_delivery(deliveries, step) == [] and job[:-1] == expected)
     return False
 
 

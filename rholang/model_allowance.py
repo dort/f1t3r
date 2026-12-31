@@ -11,6 +11,11 @@ def initial():
     return [*model_clients.initial(), [0, [], {}, []], {}]
 
 
+def live_delivery(deliveries, step):
+    """ModelSends keeps one live Send. Earlier installations key helper claims by Step."""
+    return deliveries.get("Send", deliveries.get(step, []))
+
+
 def lookup(index, slots, target):
     count, head, deliveries, _ = index
     match target:
@@ -106,7 +111,7 @@ class Allowance:
                       or (signal == ["QueryAttempt"] and live[2][:1] == ["Reported"]))
         if head and needs_head:
             step, start = head
-            claim = deliveries.get("Send", deliveries.get(step, []))
+            claim = live_delivery(deliveries, step)
             current[step] = [start, claim]
             entries[step, start] = slots[count][1:]
         kind, after, effect, details = model_refusal.transition(
