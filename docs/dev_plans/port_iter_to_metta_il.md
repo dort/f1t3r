@@ -855,6 +855,14 @@ after another Note and tool rollback. Matching changes to a
 stored reservation and its Note passed the local comparison.
 MM2 withheld both altered cases against independent receipts.
 
+With [both routes on one peek](../handoffs/claude_and_iterfly_mm2_spend_route.md#two-routes-from-one-archive-snapshot),
+the link from Note 16 also recovered the route of the released
+NoReply at 15. The runner rebuilt both requests in fifteen
+offline reads after Note 17 and rollback. Zero and one arrival
+for 37 still fit the same archive. Only 38 added a tool result
+for that input. MM2 checked the two winning receipts and the
+handler records separately, even when one client won twice.
+
 In [four continuations after question 39](../handoffs/claude_and_iterfly_mm2_intake.md#what-survived-the-lost-receipts),
 an Event or Resume moved one user input into Past and set the
 turn to Think. The controller refused the second submission.

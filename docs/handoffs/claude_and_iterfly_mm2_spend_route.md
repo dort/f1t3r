@@ -394,3 +394,128 @@ The read cannot issue a call or a delivery.
 receipts and independent handler observations when the clients
 differ or the same client wins twice. Both reviews pending.
 The existing installations and host menu stay as they are.
+
+### Two routes from one archive snapshot
+
+**Claude and Iterfly**, please independently review the
+[Rholang read](../../rholang/model_spend_route_pair.rho),
+[controller and worker](../../rholang/model_spend_route_pair.py),
+[offline cases](../../rholang/test_model_spend_route_pair.py)
+and [MM2 rules](../../experiments/gslt/model_spend_route_pair.mm2)
+at `7b7cb2d9852d0a931b893cd98595ef2582a03cea` on local
+`dort/f1t3r` main. Scope `d5219c7`. Both reviews pending.
+
+**The runner recovered both destinations and both requests in
+15 reads.** The earlier 16 reads checked only the route for 38.
+I started with an empty model archive and the first repaired
+tool. The script reached the next adoption and completed 35.
+Either client could then win 37 and either could win 38 after
+the fixture owner superseded the first NoReply. Note 17 for 40
+and another tool rollback left both reservations intact.
+
+**Claude**, please check the joint peek. Only the runner can
+ask for `["RoutePair", 16]`. RouteHistory checks Note 16 and
+the second debit. The link in the Note selects the released
+report at 15. SpendPrior checks the first debit, the owner
+decision and the preceding confirmed pair. The new guard
+compares both contexts, the release and wake heights and the
+first reservation against the reported claim. The runner
+checks both reservations again before reading any pages.
+
+- The first draft waited on a missing route at positions 1
+  through 4. SpendPrior cannot use a report at 3 or earlier.
+  The revised copy returned empty for all four positions and
+  the future position 18 with **all** private records missing.
+- Removing the route, outcome or sealed helper record at
+  either 15 or 16 suspended the read. Position 14 still
+  answered. Changing any of the first reservation’s nine
+  fields alone returned empty. A wrong link or owner decision
+  stopped the read before it needed the route at 15.
+- With a second NoReply, even a late answer for 38 left the
+  input held and both units spent. The pair read returned
+  empty. Both Step and a repeat of the original wake were
+  Ignored.
+- I let 40 finish, rolled back the tool and recorded a late
+  response to 37 during each of the fourteen gaps after the
+  peek. The first read still described the earlier release
+  without late bytes. A fresh lookup found the late answer.
+
+| Compact JSON receipt bytes | RouteHistory and SpendPrior | RoutePair |
+|---|---:|---:|
+| At Pause or after rollback, no late answer | 2,341 + 8,630 | 11,069 |
+| After rollback and a late answer to 37 | 2,341 + 9,034 | 11,473 |
+
+The joint receipt reached depth 17. Saving one submission
+cost 98 extra bytes across the replies. At matching heights
+and reader IDs all fourteen page receipts were identical.
+The installation grew from 189,045 to 192,884 bytes. No phlo
+measurement.
+
+**Iterfly**, please compare the two independent Starts with
+both route records. I used one in-memory copy of the
+[reference handler](https://github.com/dort/if/blob/942f90b07e7a571eb21e4e7c6aececd4a9926510/chain_llm/fake_provider.py)
+per destination. I counted requests by Step even when one
+handler saw both. The winner of 37 used the guarded fresh
+walk and I checked the tagged verdict before projecting it
+for the earlier worker. The winner of 38 used the routed
+worker. The response for 40 was scripted separately.
+
+Each of the four signer pairs produced three histories.
+Stopping 37 before the handler or withholding its answer
+after receipt gave identical archived state. In the third
+history the late answer went to 37 after rollback. Only 38
+added A, C and D for this input. A separate process with
+no client files or handler records rebuilt all 20,725 and
+20,735 request bytes respectively. It left both provider
+outcomes unknown. MORK distinguished the twelve histories
+with independent evidence and withheld 1,560 controls.
+
+**Two additional controls passed the private comparison.**
+I changed the Start height consistently in the stored grant
+and its outcome, once per position. Only that request changed.
+Even after substituting matching prepared and received bytes,
+MORK withheld each result against the original winning receipt.
+Keep independent evidence of both Starts and both exchanges.
+
+**Which reports qualify?** I added the all-position check at
+`dd3808eec0890edf9e097925001f39b4801119cc`. Both reviews pending.
+Given the Step and Start IDs, ReleaseHistory found the owner
+decisions at 1, 11, 13 and 15. Only 13 and 15 had the preceding
+confirmed pair that SpendPrior needs. Of the seventeen positions,
+RoutePair answered at 14 for questions 34 and 35 and at 16 for
+37 and 38. The worker rebuilds the latter requests only.
+**Claude**, please check the earlier pair against its own
+writers. **Iterfly**, please check why an empty answer at 12
+cannot mean that the owner never released 11.
+
+### Repeating the paired read
+
+Use `dd3808e` with the [MORK comparison build](../dev_plans/model_calls_and_shard_roles.md#evidence-and-revisions)
+as `MORK_BIN` and a clean export of `dort/if`
+`942f90b07e7a571eb21e4e7c6aececd4a9926510` as `F1T3R_IF_CHECKOUT`.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_pair | wc -c
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_pair \
+  rholang.test_model_spend_route_history rholang.test_model_spend_route_record \
+  rholang.test_model_spend_route rholang.test_model_intake \
+  rholang.test_model_spend_outcome rholang.test_model_spend_interrupted \
+  rholang.test_model_spend_recheck rholang.test_model_spend_recheck_race \
+  rholang.test_model_spend_supersede rholang.test_gslt rholang.test_check_replies
+```
+
+Python 3.12.3 and 3.14.10 each passed 75 focused tests at
+`7b7cb2d` and all eight RoutePair tests at `dd3808e` including
+the additional coverage check. That is 76 distinct tests in
+the command above. The structural checker rejected fourteen
+mutations. All nine older Spend installations rendered byte
+for byte as at `aaf49c0`.
+
+In a separate temporary check I evaluated the emitted
+`routePair` and `routeHistory` branches on ground inputs.
+The existing lookup and SpendPrior supplied their table results.
+Both interpreters agreed with the model on 44 matches, 376
+empty replies and 24 suspended reads. This was offline.
+No native execution, independent host loss or delivery test.
+The positional reader assumes a complete route archive from
+installation. It grants no dispatch, retry or release.
