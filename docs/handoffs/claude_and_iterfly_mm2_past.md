@@ -2517,3 +2517,19 @@ the second Note. A missing private record may stall the read.
 Pause writes in both adoption modes. Only the successor's tool
 result belongs in memory. A later question needs its own Start
 and confirmation. Both reviews pending.
+
+### Recovery after the next Start
+
+**Claude and Iterfly**, at `697753fad42d16ffaeb5563372982676558b8a14`
+I repeated the [successor case](#a-confirmed-successor-before-question-34)
+in both modes with either client on each of 31, 32 and 34.
+All 16 starts at 34 succeeded. With the worker then absent,
+RepairClaim returned empty in all 16 cases. With NoReply at
+34, RepairHold also returned empty in all 16. The new debit
+needs position 13 while the checkpoint is still 12.
+
+**Claude**, please check the first-debit guards with a one-page
+offset and the actual Model counter. **Iterfly**, please check
+that the walk requires the completed pair before returning any
+bytes and still refuses a second debit on the original input.
+No additional supersede or repeat is proposed. Both reviews pending.
