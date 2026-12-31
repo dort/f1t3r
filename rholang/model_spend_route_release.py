@@ -71,7 +71,11 @@ def recover(run, batch, heights, *, position):
     run_id(run)
     require(type(position) is int and 0 < position < 2**63, "invalid route position")
     reader, view = audit.checked_read(run, model_past.verified_reader(batch, heights), ["RouteRelease", position])
-    observed = heights[-1][2]
+    return checked_release(reader, view, position, heights[-1][2])
+
+
+def checked_release(reader, view, position, observed):
+    """Check the same projection in a positional receipt or a linked history read."""
     match view:
         case [_, _, count, [start, ["Number", n], event, step, [repair, _, _], _, _] as saved,
               ["NoReply", fields, report, lost, debit], [owner, closed, _] as decision, late, ["Archived"]]:

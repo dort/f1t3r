@@ -1,0 +1,20 @@
+; Each view is one complete 17-outcome fixture. The independent sequence
+; comes from winning Starts in command order, without using the archive.
+(exec 11 (, (Won $v $p $key $prev $kind)
+            (Walk $v $p $key $prev $kind))
+         (, (Linked $v $p $key $prev $kind)))
+(exec 12 (, (Linked $v $p $key $prev Note))
+         (, (One $v $key $prev)))
+(exec 13 (, (Linked $v $p $key $prev NoReply)
+            (Decision $v $p $key $report $owner $route)
+            (Recovered $v $p $key $report $owner $route Unknown))
+         (, (One $v $key $prev)))
+
+; Compose only adjacent spans. A missing report, an unchecked release
+; or a broken predecessor prevents coverage even with all four decisions.
+(exec 14 (, (One $v $a $b) (One $v $b $c)) (, (Two $v $a $c)))
+(exec 15 (, (Two $v $a $b) (Two $v $b $c)) (, (Four $v $a $c)))
+(exec 16 (, (Four $v $a $b) (Four $v $b $c)) (, (Eight $v $a $c)))
+(exec 17 (, (Eight $v $a $b) (Eight $v $b $c)) (, (Sixteen $v $a $c)))
+(exec 18 (, (Head $v 17 $head) (Sixteen $v $head $last) (One $v $last Nil))
+         (, (Action $v Covered $head)))

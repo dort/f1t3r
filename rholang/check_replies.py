@@ -393,6 +393,43 @@ ROUTE_RELEASE_GUARDS = (
         } else { out!([]) } } _ => out!([]) }"""),
 )
 
+# A walk can inspect one key per command. Keep both reads on the same
+# snapshot and distinguish a report with no release proof from a Note.
+ROUTE_WALK_GUARDS = (
+    ("entry", '"RouteWalk"', """["RUN_ID", ["RouteWalk", target]] => {
+        for (@actor <- role) { if (actor == "runner") {
+        for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
+        new result in { routeWalk!(facts, store, job, journal, index, target, height, *result) |
+        for (@record <- result) { reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "RouteWalk",
+        "effect": ["Quiet"], "details": [*actual.toString(), record]}) } } } } else {
+        reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []}) } } }"""),
+    ("routeWalk", "selected", """new selected, loaded in {
+        match target { [] => selected!([index.nth(0)] ++ index.nth(1)) _ => selected!(target) } |
+        lookupNote!(index, target, *loaded) |
+        for (@pin <- selected; @entry <- loaded) { match [pin, entry] {
+        [[0], []] => { if (target == [] and index.nth(0) == 0) {
+            out!([height, 0, [], [], ["Empty"]]) } else { out!([]) } }
+        [[position, step, start], [previous, [ask, ["ModelNote", [_, _, [_, grant, _], _],
+          _, _, _, _, noted], _, [["HTTP", "200", _, winner, _, _], [_, _, 2, key, _]]]]] => {
+          if (ask == step and grant == start and start == winner and key == [step, start] and
+              not (noted > height)) {
+            out!([height, index.nth(0), pin, previous, ["Note", noted]])
+          } else { out!([]) } }
+        [[position, step, start], [previous, [ask, ["ModelReport", [[_, _, [_, grant, _], _],
+          _, _], report, lost], [], [body, [_, used, 2, key, _]]]]] => {
+          if (ask == step and grant == start and key == [step, start] and
+              (used == 1 or used == 2) and not (lost > height)) {
+            match body { ["NoReply"] => { new checked in {
+              routeRelease!(facts, store, job, journal, index, position, height, *checked) |
+              for (@release <- checked) {
+                out!([height, index.nth(0), pin, previous, ["NoReply", report, lost, used, release]])
+              } } }
+              ["HTTP", "402", "7b226572726f72223a2022696e73756666696369656e7420637265646974227d"] =>
+                out!([height, index.nth(0), pin, previous, ["Refused", report, lost]])
+              _ => out!([]) } } else { out!([]) } }
+        _ => out!([]) } } }"""),
+)
+
 SPEND_INTERRUPTED_GUARDS = (
     ("entry", '"SpendInterrupted"', """["RUN_ID", ["SpendInterrupted"]] => {
         for (@actor <- role) { if (actor == "runner") {
@@ -881,7 +918,9 @@ class Processes:
         historical = "routeHistory" in bodies
         paired = "routePair" in bodies
         released = "routeRelease" in bodies
-        if historical or paired or released or ROUTE in self.tokens:
+        walk = "routeWalk" in bodies
+        if historical or paired or released or walk or ROUTE in self.tokens:
+            require(not walk or released, "route walk needs release comparison")
             require(routed and historical and "routes" in self.tokens[:self.tokens.index("in")]
                     and SEND in self.tokens and self.tokens.count(ROUTE) == 2 + paired + released
                     and self.tokens.count("routeHistory") == 3 + paired and self.signatures["routeHistory"] ==
@@ -931,10 +970,15 @@ class Processes:
                             "unexpected route pair reader")
                     guards += ROUTE_PAIR_GUARDS
                 if released:
-                    require(paired and self.tokens.count("routeRelease") == 3 and
+                    require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],
                             "unexpected released route reader")
                     guards += ROUTE_RELEASE_GUARDS
+                if walk:
+                    require(self.tokens.count("routeWalk") == 3 and self.signatures["routeWalk"] ==
+                            ["@facts", "@store", "@job", "@journal", "@index", "@target", "@height", "out"],
+                            "unexpected route walk reader")
+                    guards += ROUTE_WALK_GUARDS
             if "spendConfirmation" in bodies:
                 require(self.tokens.count("spendConfirmation") == 3 and
                         self.signatures["spendConfirmation"] == self.signatures["spendPast"],

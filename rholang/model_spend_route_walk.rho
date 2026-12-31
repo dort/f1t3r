@@ -1,0 +1,47 @@
+  // [] starts at the head. Only the previous writers in a returned slot
+  // tell a replacement which position to request next. Never follow a
+  // link recursively or include the prompt in this reply.
+  contract routeWalk(@facts, @store, @job, @journal, @index, @target, @height, out) = {
+    new selected, loaded in {
+      match target {
+        [] => selected!([index.nth(0)] ++ index.nth(1))
+        _ => selected!(target)
+      } |
+      lookupNote!(index, target, *loaded) |
+      for (@pin <- selected; @entry <- loaded) {
+        match [pin, entry] {
+          [[0], []] => {
+            if (target == [] and index.nth(0) == 0) {
+              out!([height, 0, [], [], ["Empty"]])
+            } else { out!([]) }
+          }
+          [[position, step, start], [previous, [ask, ["ModelNote", [_, _, [_, grant, _], _],
+            _, _, _, _, noted], _, [["HTTP", "200", _, winner, _, _], [_, _, 2, key, _]]]]] => {
+            if (ask == step and grant == start and start == winner and key == [step, start] and
+                not (noted > height)) {
+              out!([height, index.nth(0), pin, previous, ["Note", noted]])
+            } else { out!([]) }
+          }
+          [[position, step, start], [previous, [ask, ["ModelReport", [[_, _, [_, grant, _], _],
+            _, _], report, lost], [], [body, [_, used, 2, key, _]]]]] => {
+            if (ask == step and grant == start and key == [step, start] and
+                (used == 1 or used == 2) and not (lost > height)) {
+              match body {
+                ["NoReply"] => {
+                  new checked in {
+                    routeRelease!(facts, store, job, journal, index, position, height, *checked) |
+                    for (@release <- checked) {
+                      out!([height, index.nth(0), pin, previous, ["NoReply", report, lost, used, release]])
+                    }
+                  }
+                }
+                REFUSAL => out!([height, index.nth(0), pin, previous, ["Refused", report, lost]])
+                _ => out!([])
+              }
+            } else { out!([]) }
+          }
+          _ => out!([])
+        }
+      }
+    }
+  } |
