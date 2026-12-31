@@ -46,10 +46,15 @@ MODEL = Routed(original.MODEL.client, original.MODEL.cutoff)
 
 def live_start(before, batch, *, capacity, current_route):
     """Check the local route before Start 38 and again before yielding the one mock exchange."""
+    yield from on_route(before, worker.live_start(before, batch, capacity=capacity), current_route)
+
+
+def on_route(before, session, current_route):
+    """Bind a cold session to its own fixed destination across the walk and settlement."""
     client = before["client"]
     require(client in ROUTES and current_route() == ROUTES[client], "wrong route before Start")
     route = ROUTES[client]
-    with closing(worker.live_start(before, batch, capacity=capacity)) as live:
+    with closing(session) as live:
         *prefix, version = next(live)
         require(current_route() == route, "route changed during recovery")
         own, receipt, after = yield [*prefix, [*version, route]]

@@ -95,22 +95,21 @@ def live_start(before, batch, *, capacity):
     return past.checked_start(before, expand, clients=model_clients.CLIENTS, capacity=capacity)
 
 
-def confirmed_context(run, batch, heights, capacity, opened, release, answer, confirmed, rows, ref, writers,
-                      *, grant=None):
-    """Check the last Note against its report and the actual Pause, then follow the earlier pair."""
-    at, target, head, previous, entry, decision, late, _ = release
+def confirmed_page(run, opened, release, answer, confirmed, rows, ref, writers, *, grant=None):
+    """Check one successor against its report and the actual Pause before following the next link."""
+    at, target, _, previous, entry, decision, late, _ = release
     closed = decision[1]
     (_, through, _, _), base, (_, (_, n), (_, store, question, (_, cursor))) = opened
     match answer:
         case [step, fields, debit, ["send.0", "fixture", _, _, _, _, note, value] as offer,
-              prediction, noted, body, ["helper", winner, sent] as delivery]:
+              _, noted, body, ["helper", winner, sent] as delivery]:
             pass
         case _:
             raise ValueError("missing confirmed answer")
     writers.extend(resolution(run, [ref], at, previous, entry, decision, late))
     writers.extend(question[1:])
     chunk, tail = repair.checked_page(cursor, rows, 4, ref, writers)
-    (_, prior, _, _), origin, (_, (_, old), context) = entry[1][1]
+    _, origin, (_, (_, old), context) = entry[1][1]
     event = context[2][1]
     require(base == origin and old + 3 == n and question[1] != event, "unrelated fresh Ask")
     check_receipt({"context": context}, {"context": ["Context", store, ["Question", event, target[1]],
@@ -127,6 +126,17 @@ def confirmed_context(run, batch, heights, capacity, opened, release, answer, co
         "offer": ["send.0", "fixture", event, step, ["Number", n - 2], store[1], note, value]})
     repair.check_delivery(run, chunk, offer, dict(delivery=delivery, value=value), writers, confirmed)
     writers.extend([step, start, note, winner])
+    return chunk
+
+
+def confirmed_context(run, batch, heights, capacity, opened, release, answer, confirmed, rows, ref, writers,
+                      *, grant=None):
+    """Check the last Note against its report and the actual Pause, then follow the earlier pair."""
+    chunk = confirmed_page(run, opened, release, answer, confirmed, rows, ref, writers, grant=grant)
+    _, target, head, previous, entry, *_ = release
+    (_, prior, _, _), base, (_, (_, old), context) = entry[1][1]
+    _, store, question, _ = opened[2][2]
+    value, prediction = answer[3][-1], answer[4]
     full = repair.prompt(run, batch, heights, capacity, base, prior, context, old, writers,
                          target=[target[0] - 1, *previous], head=head, outcome=(value, prediction))
     return ["Context", store, question, [full[3][0], *chunk, *full[3][1:]]]

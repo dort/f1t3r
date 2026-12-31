@@ -35,9 +35,11 @@ class Supersede(model_spend_page.Paged):
     def prior(self, state, run, target, height):
         # Use the same archive and sealed sends for both lookups. A missing
         # private value suspends the peek without consuming either store.
-        snapshot = [*state[:6], state[7]]
-        steps = state[6]
-        release = model_fresh_release.snapshot(snapshot, run, target, height, steps)
+        release = model_fresh_release.snapshot([*state[:6], state[7]], run, target, height, state[6])
+        return self.with_prior(state, run, release, height)
+
+    def with_prior(self, state, run, release, height):
+        """Follow an already checked release without reading its report again."""
         if not release:
             return release
         match release:
@@ -45,7 +47,8 @@ class Supersede(model_spend_page.Paged):
                   [_, ["ModelReport", [[_, _, [_, _, called], _], _, _], _, lost], _, _], _, _, _] \
                     if pos > 3 and called <= lost:
                 pair = model_fresh_release.prior_delivery(
-                    snapshot, run, pos - 1, step, start, called, height, steps, [], partial(self.read_prior, state[8]))
+                    [*state[:6], state[7]], run, pos - 1, step, start, called, height, state[6], [],
+                    partial(self.read_prior, state[8]))
                 match pair:
                     case None:
                         return None

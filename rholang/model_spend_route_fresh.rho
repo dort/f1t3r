@@ -1,0 +1,33 @@
+  // SpendPast checks the open Ask and last Pause. Follow the report's
+  // previous grant under that same peek, without rereading the report.
+  contract routeFresh(@facts, @store, @job, @journal, @index, @height, out) = {
+    new current in {
+      spendPast!(facts, store, job, journal, index, height, *current) |
+      for (@view <- current) {
+        match view {
+          [_, _, [_, [position, _, _], _, [step, start],
+           [_, ["ModelReport", [[_, _, [_, _, called], _], _, _], _, lost], _, _], _, _,
+           ["Archived" ...answer]]] => {
+            if (position > 3 and not (lost < called)) {
+              new prior in {
+                priorDelivery!(facts, store, job, index, position - 1, step, start, called,
+                               height, journal.nth(2), [], *prior) |
+                for (@pair <- prior) {
+                  match pair {
+                    [_, [old, _, _], _, _, _, _, _,
+                     ["Archived", _, _, [_, 2, 2, key, []] ...rest]] => {
+                      if (old == (position - 2) and key == [step, start]) {
+                        out!(view ++ [pair])
+                      } else { out!([]) }
+                    }
+                    _ => out!([])
+                  }
+                }
+              }
+            } else { out!([]) }
+          }
+          _ => out!([])
+        }
+      }
+    }
+  } |

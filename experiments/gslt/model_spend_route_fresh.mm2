@@ -1,0 +1,38 @@
+; Compare the input writer, even when the two prompts have the same user text.
+(exec 11 (, (Input $v Event $writer)) (, (Source $v $writer)))
+(exec 12 (, (Input $v Buffer $writer)) (, (Source $v $writer)))
+
+; The fresh peek and the historical walk must name both original decisions.
+; The report at 15 links to the confirmed second debit at 14.
+(exec 13 (, (Owner $v 15 $a)
+            (Owner $v 13 $b)
+            (Grant $v 14 $link)
+            (OpenPairs $v 15 $a $link 13 $b $link)
+            (PastPairs $v 15 $a $link 13 $b $link)
+            (Source $v $event)
+            (Ask $v 40 $event $step $repair $recipe)
+            (StartModel $v 40 $event $step $repair $recipe $role $route))
+         (, (Expected $v $event $step $repair $recipe $role $route)))
+
+(exec 14 (, (Expected $v $event $step $repair $recipe $role $route)
+            (Won $v 40 $event $step $repair $recipe $role $route $writer $at)
+            (Saved $v 40 $event $step $repair $recipe $role $route $writer $at)
+            (Rebuilt $v 40 $event $step $writer $at $repair $role $route $bytes Unknown)
+            (Prepared $v $step $route $bytes))
+         (, (Exchange $v $event $step $writer $role $route $bytes)))
+
+; Counts concern the one new input. Earlier turns used separate fixtures.
+(exec 15 (, (Exchange $v $event $step $writer clientA East1 $bytes)
+            (Handlers $v 1 0))
+         (, (One $v $event $step $writer East1 $bytes)))
+(exec 16 (, (Exchange $v $event $step $writer clientB West1 $bytes)
+            (Handlers $v 0 1))
+         (, (One $v $event $step $writer West1 $bytes)))
+
+; Compare the independent handler record and the applied GSLT result.
+(exec 17 (, (One $v $event $step $writer $route $bytes)
+            (Arrival $v $route $step $bytes 200 $body)
+            (Note $v $event 1 2 $step $writer $note $value $body)
+            (Result $v $note $value)
+            (RecoveredNote $v $note $value $body Unknown))
+         (, (Action $v Recovered $event $route $note)))

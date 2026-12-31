@@ -331,6 +331,30 @@ ROUTE_HISTORY_GUARDS = (
         } else { out!([]) } } _ => out!([]) }"""),
 )
 
+ROUTE_FRESH_GUARDS = (
+    ("entry", '"RouteFresh"', """["RUN_ID", ["RouteFresh"]] => {
+        for (@actor <- role) { if (actor == "runner") {
+        for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
+        new result in { routeFresh!(facts, store, job, journal, index, height, *result) |
+        for (@record <- result) { reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "RouteFresh",
+        "effect": ["Quiet"], "details": [*actual.toString(), record]}) } } } } else {
+        reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []}) } } }"""),
+    ("routeFresh", "spendPast", """new current in {
+        spendPast!(facts, store, job, journal, index, height, *current) |
+        for (@view <- current) { match view {
+        [_, _, [_, [position, _, _], _, [step, start],
+         [_, ["ModelReport", [[_, _, [_, _, called], _], _, _], _, lost], _, _], _, _,
+         ["Archived" ...answer]]] => {
+        if (position > 3 and not (lost < called)) { new prior in {
+        priorDelivery!(facts, store, job, index, position - 1, step, start, called,
+                       height, journal.nth(2), [], *prior) |
+        for (@pair <- prior) { match pair {
+        [_, [old, _, _], _, _, _, _, _, ["Archived", _, _, [_, 2, 2, key, []] ...rest]] => {
+        if (old == (position - 2) and key == [step, start]) {
+        out!(view ++ [pair]) } else { out!([]) } } _ => out!([])
+        } } } } else { out!([]) } } _ => out!([]) } } }"""),
+)
+
 ROUTE_PAIR_GUARDS = (
     ("entry", '"RoutePair"', """["RUN_ID", ["RoutePair", position]] => {
         for (@actor <- role) { if (actor == "runner") {
@@ -916,10 +940,11 @@ class Processes:
         outcome = "spendOutcome" in bodies
         routed = "spendRoute" in bodies
         historical = "routeHistory" in bodies
+        fresh = "routeFresh" in bodies
         paired = "routePair" in bodies
         released = "routeRelease" in bodies
         walk = "routeWalk" in bodies
-        if historical or paired or released or walk or ROUTE in self.tokens:
+        if historical or fresh or paired or released or walk or ROUTE in self.tokens:
             require(not walk or released, "route walk needs release comparison")
             require(routed and historical and "routes" in self.tokens[:self.tokens.index("in")]
                     and SEND in self.tokens and self.tokens.count(ROUTE) == 2 + paired + released
@@ -927,7 +952,7 @@ class Processes:
                     ["@index", "@position", "@height", "out"], "unexpected route history")
         if (paged or interrupted or recheck or outcome or routed
                 or {"checkSpend", "spendPast", "spendConfirmation", "spendPrior"} & bodies.keys()):
-            require(self.tokens.count("checkSpend") == self.tokens.count("spendPast") == 3
+            require(self.tokens.count("checkSpend") == 3 and self.tokens.count("spendPast") == 3 + fresh
                     and "readRecorded" in bodies, "unexpected Spend routes")
             run = self.tokens[self.tokens.index('"Accepted"', bodies["readRecorded"]) + 2]
             guards = SPEND_GUARDS
@@ -964,6 +989,11 @@ class Processes:
                 guards += SPEND_ROUTE_GUARDS
                 if historical:
                     guards += ROUTE_HISTORY_GUARDS
+                if fresh:
+                    require(self.tokens.count("routeFresh") == 3 and
+                            self.signatures["routeFresh"] == self.signatures["spendPast"],
+                            "unexpected fresh route reader")
+                    guards += ROUTE_FRESH_GUARDS
                 if paired:
                     require(self.tokens.count("routePair") == 3 and self.signatures["routePair"] ==
                             ["@facts", "@store", "@job", "@journal", "@index", "@position", "@height", "out"],
