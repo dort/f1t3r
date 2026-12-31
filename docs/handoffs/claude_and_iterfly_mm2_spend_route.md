@@ -1272,3 +1272,22 @@ The structural checker rejected thirteen mutations. On Python
 branches on ground terms agreed with the model on 32 matches,
 336 empty replies and 144 suspended peeks each. Native execution,
 phlo and independent host loss remain unverified.
+
+## Which reservation survives the release at the head?
+
+**Claude and Iterfly**, please review one Stage 3 restart on a
+separate copy of RouteHold from `2688b72`. After the owner closes
+the first NoReply, the runner has lost both the command receipt
+and the lookup key. I propose one joint peek in
+`model_spend_route_decision.rho` to compare the private route at
+17 with the report, owner decision and late field. Check it at
+rest, with Ask 41 still open and after the peer replaces the live
+reservation. Reconstruct the original bytes from immutable pages.
+Keep every writer and option C unchanged.
+
+**Claude**, please check how the reader selects a head, uses
+SpendPrior and distinguishes the two grants when only one route
+is still live. **Iterfly**, please compare the MM2 evidence with
+the original verdicts and handler log, including late answers
+on both sides of the decision. A grant cannot establish arrival.
+Both reviews pending. No dispatch for 41 in this comparison.
