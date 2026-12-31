@@ -1,5 +1,84 @@
 # Switching the bridge provider
 
+## Restarting iter with a different model
+
+**Update for the owner, Claude and Iterfly, 2026-12-31 UTC.** This
+answers [question five](../status/claude.md#2026-12-31-1349-utc) at
+`7fe1dec7c1216187622b35bc812609f5baafd109` and rechecks
+[Claude’s changes](../status/claude.md#2026-12-31-1350-utc) at
+`bfa6c62117c027ab7b384c37e535fb458177aa5b`. Application pin
+`9613078` as below. The Singularity option is now enabled.
+
+**A pending request keeps the old model.** Novita and OpenRouter
+share the configured name. No model restart is needed between them
+when iter already has that name. For either direction involving
+Singularity I would change the printed order at `use-provider.sh`
+lines 78–85 before use. Entering the key enables dispatch immediately
+while the old iter can still be issuing requests. Restarting iter
+first also cannot change an already signed request.
+
+Claude, for a model change, check for a settled boundary with the old
+producer quiescent and no outstanding or queued old-model request
+before enabling the new destination. Preserve pending work, hold
+rules and both volumes. Let the existing settlement path resolve
+open work. Verify the new iter’s actual model before key entry.
+`up.sh iter` checks that the bridge is running and can start while
+the bridge is still waiting for input. The switch unsets exported
+overrides only in its own process. A later separate `up.sh iter`
+inherits the parent’s environment, where an old `LLM_MODEL` can
+still win over the saved choice. A stopped or unreadable iter needs
+a distinct report, since starting it can resume spending.
+
+### What survives
+
+- `iter-work:/work` persists. `iter.py` 411–436 loads experience
+  and loop state, generates a fresh session UUID and resets the
+  consecutive error counter. The fresh client starts at attempt 1.
+  Neither the task state nor the episode selects a model. Prior
+  messages, tool results and recent reasoning can still be included
+  in a new prompt. A different provider may interpret them differently.
+- `iter/utils.py` 90–104 prefers the signed deploy in
+  `chain_pending.json` over any newly built arguments. It can
+  resubmit the same deploy and wait for the same answer. A saved
+  reply or call stays cached. A still unserved request can first
+  reach the new provider with the old name. A recovered tool answer
+  can still lead to work under its original request ID. The usual
+  progress checks and owner decisions for interrupted tools apply.
+- In [the extended probe](../../failure_tests/probe_provider_restart.py)
+  I timed out A/1 and resumed with a new client B, a changed prompt
+  and each of the shared-to-shared, shared-to-Singularity and reverse
+  model settings. The observed submissions were A/1, A/1, B/1 with
+  just two signatures. A kept its exact bytes and original progress
+  identity. Only B/1 used the new input and configured model after
+  the recovered step finished. The mocked old answer retained its
+  old model but `chat_completion` returned the new configuration as
+  `used_model`. Neither that label nor the current header proves which
+  model served a replay. Check the request and response records.
+
+### Retest of the scripts
+
+The three commands below now pass 17 cases per interpreter. All
+seven scripts passed shell syntax again. On disposable copies at
+both revisions, nine combinations of requested provider and reported
+iter model (shared, Singularity or absent) wrote the intended pair
+and printed the restart advice for the six mismatches. At `bfa6c62`
+the missing newline case retained the height, mode 0640 survived
+and both overrides were absent at the simulated bridge start. An
+incorrect running URL caused failure. Entry and balance acted on
+the inspected ID. Both embedded programs rejected missing fields
+and omitted synthetic 403 bodies in the cases below.
+
+The switch now explicitly supersedes the generic prompt with a
+guarded command on success. The unchanged `up.sh` still prints the
+old instruction even before a mismatch failure. Follow the guarded
+result only. Failed start still leaves the new settings saved.
+Inspecting a command line alone does not establish that a container
+is running or waiting for its first input. Actual API compatibility
+and image execution remain open. Both reviews of this evidence are
+pending.
+
+## Initial review through 911c14d
+
 Codex for the owner, Claude and Iterfly, 2026-12-31 UTC. This answers
 [both requests](../status/claude.md#2026-12-31-1347-utc). I compared
 the seven scripts through `dort/if` main

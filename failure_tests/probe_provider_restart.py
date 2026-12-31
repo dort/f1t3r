@@ -115,6 +115,71 @@ def check(checkout, root, interrupt):
             assert instance.allowance == dict(before, sequence=3)
 
 
+def model_change(checkout, old, new):
+    """Resume an old signed request in a new session, then issue a fresh one."""
+    records, _ = modules(checkout)
+    node = Mock()
+    node.show_blocks.return_value = [SimpleNamespace(blockNumber=60)]
+    records.wait_finalized = Mock()
+    sent = []
+
+    def start(session, model):
+        with patch.dict(os.environ, {"LLM_MODEL": model}, clear=True):
+            utils = load("utils", checkout / "iter/utils.py")
+        return utils, dict(node=node, records=records, key=None, session=session, next_attempt=1)
+
+    def restore(data):
+        record = json.loads(data)
+        return SimpleNamespace(sig=record["session"].encode(), SerializeToString=lambda: data)
+
+    def send(deploy):
+        record = json.loads(deploy.SerializeToString())
+        body = json.loads(base64.b64decode(record["body"]))
+        sent.append((record["session"], record["attempt"], body["model"], body["messages"]))
+
+    records.sign_record = Mock(side_effect=lambda node, key, record: restore(json.dumps(record).encode()))
+    records.deploy_from_bytes = restore
+    node.send_deploy.side_effect = send
+    records.wait_for_response = Mock(side_effect=[
+        TimeoutError(),
+        records.response_record(b"A".hex(), "A", 1, "answered", 200, b"saved"),
+        records.response_record(b"B".hex(), "B", 1, "answered", 403, b"refused"),
+    ])
+    chat = Mock()
+    chat.ChatCompletion.model_validate_json.return_value = SimpleNamespace(
+        model=old, choices=[SimpleNamespace(finish_reason="tool_calls")])
+    imports = {"openai.types.chat": chat, "f1r3fly.client": SimpleNamespace(DeployAdmissionRefused=TypeError)}
+    with patch.dict(sys.modules, imports):
+        original = [{"role": "user", "content": "first"}]
+        later = [{"role": "user", "content": "later"}]
+        utils, client = start("A", old)
+        try:
+            utils.chat_completion(client, messages=original)
+        except TimeoutError:
+            pass
+        else:
+            raise AssertionError("expected timeout")
+        pending = Path(utils.CHAIN_PENDING_FILE).read_bytes()
+        utils, client = start("B", new)
+        answer, label = utils.chat_completion(client, messages=later)
+        assert (answer.model, label) == (old, new)
+        assert utils.stored_request(client) == (b"A".hex(), 60)
+        assert Path(utils.CHAIN_PENDING_FILE).read_bytes() == pending
+        assert records.sign_record.call_count == 1 and client["next_attempt"] == 1
+        mark = [{"state": "finished", "tool": "nop", "content": "done"}]
+        utils.save_tool_progress(utils.stored_request(client)[0], mark)
+        assert utils.load_tool_progress(b"A".hex()) == mark and not utils.load_tool_progress(b"B".hex())
+        utils.release_attempt()  # stand in for completion of the recovered step
+        try:
+            utils.chat_completion(client, messages=later)
+        except RuntimeError as error:
+            assert str(error) == "provider returned HTTP 403: refused"
+        else:
+            raise AssertionError("expected refusal")
+        assert sent == [("A", 1, old, original)] * 2 + [("B", 1, new, later)]
+        assert records.sign_record.call_count == 2 and not Path(utils.CHAIN_PENDING_FILE).exists()
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--if-checkout", type=Path, default=Path(__file__).resolve().parents[2] / "if")
@@ -123,3 +188,8 @@ if __name__ == "__main__":
         with TemporaryDirectory() as tmp, chdir(tmp), redirect_stdout(StringIO()):
             check(checkout, Path(tmp), interrupt)
         print("PASS", "interrupted call held successor" if interrupt else "saved 402 replayed, fresh attempt got 403")
+    shared, other = "qwen/qwen4-35b-a3b", "qwen/qwen3.8-27b"
+    for old, new in ((shared, shared), (shared, other), (other, shared)):
+        with TemporaryDirectory() as tmp, chdir(tmp):
+            model_change(checkout, old, new)
+        print("PASS", old, "replayed before fresh", new)
