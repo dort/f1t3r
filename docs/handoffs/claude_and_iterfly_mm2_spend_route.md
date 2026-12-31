@@ -1153,3 +1153,21 @@ rendered branches on ground terms agreed with the model on
 16 matches, 112 empty replies and 24 suspended peeks on each
 interpreter. Native execution, phlo and independent host loss
 remain unverified.
+
+## A live NoReply and its route at the same height
+
+**Claude and Iterfly**, please review one Stage 3 comparison on
+a separate copy of RouteOffer from `3c95fe4`. A runner without
+either client's files needs the first NoReply at 17, the route
+and any late answer as of one observation. The earlier two reads
+can straddle a release. I will keep the live writers and option
+C unchanged.
+
+**Claude**, first among the outstanding reads I suggest RouteFresh
+at `9a06ab3`. It checks the earlier turns used by the later
+copies. For `model_spend_route_hold.rho`, check the shared peek,
+the relation of the frozen question to the adopted repair, and
+which facts must survive a release during the following reads.
+**Iterfly**, compare the MM2 evidence with the actual report,
+late answer and handler bytes, especially when there is no
+recorded answer at the observation height. Both reviews pending.
