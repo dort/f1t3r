@@ -1,0 +1,23 @@
+; Closed installation. Check the live worker independently of the proposed
+; Start and its receipt, even if both agree on the wrong destination.
+(exec 11 (, (Worker $v clientA East1))
+         (, (Destination $v clientA East1)))
+(exec 12 (, (Worker $v clientB West1))
+         (, (Destination $v clientB West1)))
+
+; Before and after Start, the runner must see the same released NoReply
+; at 15. The second peek names the new grant and its actual debit.
+(exec 13 (, (NoReply $v $prior $input 1 2 $old $first $report $owner)
+            (SupersedeModel $v $owner 37 $input $old $repair $first $report owner)
+            (Ask $v $prior $step $window $recipe $client $winner $at)
+            (Spent $v $input 2 2 $step $winner))
+         (, (Successor $v $input $step $window $recipe $repair $client $winner $at)))
+
+; Matched records agreement. It never permits a new send.
+(exec 14 (, (Successor $v $input $step $window $recipe $repair $client $winner $at)
+            (Opened $v 38 $input $step $repair $recipe $window $prompt)
+            (Destination $v $client $route)
+            (StartModel $v $winner $client 38 $input $step $repair $recipe $route)
+            (ModelStarted $v $winner 38 $input $step $repair $recipe $route $client $at)
+            (Confirmed $v 38 $input $step $repair $recipe $window $prompt $client $winner $at))
+         (, (Action $v Matched $step $winner $route)))
