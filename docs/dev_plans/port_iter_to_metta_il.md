@@ -734,6 +734,14 @@ reconstructed the question independently. Each simulated
 race produced one grant and one A, C and D result. The last
 offer stayed open. Native cost remains unmeasured.
 
+[After either winner disappears](../handoffs/claude_and_iterfly_mm2_past.md#a-cold-audit-after-start-and-noreply),
+a runner recovered the original request at 35 and 37 in all
+128 offline checks after Start or NoReply. At 37 before the
+report the runner relied on the preceding Pause for the owner
+statement. A separate Rholang copy compared it with the private
+confirmation and caught a substituted writer in one fewer read.
+Both routes leave the provider outcome unknown and grant no retry.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

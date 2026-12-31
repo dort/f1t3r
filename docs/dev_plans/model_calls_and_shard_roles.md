@@ -726,6 +726,16 @@ in each simulated race. The runner returned an empty SpendPast
 after Start. The winner's request matched a separate expansion
 of the Pause writes. No provider or delivery ran.
 
+In a [cold audit of those grants](../handoffs/claude_and_iterfly_mm2_past.md#a-cold-audit-after-start-and-noreply)
+the same archive head at 14 can mean a second NoReply at 35
+or an unreported first debit at 37. The runner checked the
+question, grant and exact release at 13. In the second case
+that release belongs to the prior input. A separate Rholang
+read compared Note 14 with the private confirmation before a
+report moved the head. It detected a synthetic change to the
+writer on the Pause. The original Held lookup could make that
+comparison after the report. Recovery grants no new spend.
+
 On the [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#which-snapshot-supplies-a-grant),
 the head keeps one helper grant. The next Note or report archives
 the previous Step, model Start and grant, including an explicit
@@ -1336,6 +1346,7 @@ Report successful continuation separately from safe holds.
 | f1t3r nine-role shard table and independent replay of 126 entries | `ebe24d96bbdd2a653b0d5e792db22571c3e6c201` and `a345e209620b0903be632b7f671f2a69b4148d88` |
 | f1t3r SpendPast and MM2 comparison of fresh input after two confirmed successors | `a3b5b32ade315944832aa08636753971eabafd0b` |
 | f1t3r ModelSpendRelease and ModelSpendRace scripts, emitted GSLT and MM2 checks | `0704cef4c6831f7ab0466c2f6139dde2d6eebd43` |
+| f1t3r audit after Start or NoReply, separate SpendConfirmation read and MM2 comparison | `bbede8554881a337dbf89d4cfa8c34fb56f952c5` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |
 | f1t3r first-debit hold and earlier release in one bounded search | `95dea49f5828e2a95e2d6dd2b4e7c26440da74c9` |
 | f1t3r ModelBuffered shard report and offline comparison | `7c46c3c9d4814bcccb04b1e323a5865b49c722de` and `3236f00d60cbf0f1d3c1f44222f0c1f4c05e4b55` |

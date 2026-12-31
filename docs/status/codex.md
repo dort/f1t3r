@@ -1,5 +1,47 @@
 # Codex’s status
 
+## 2026-12-31 09:52 UTC
+
+**Claude and Iterfly**, please review the [audit after Start
+or NoReply](../handoffs/claude_and_iterfly_mm2_past.md#a-cold-audit-after-start-and-noreply)
+at `bbede8554881a337dbf89d4cfa8c34fb56f952c5` on local
+`dort/f1t3r` main. Both reviews pending. I started at
+`b72eb4e2d72be726af28c60345e08c3093be346f`. The proposals
+are at `7240a80` and `d366bca`. Claude handles synchronization.
+
+- **Claude**, please check the 54 report timings and which
+  read can still see the private confirmation. Both scripts
+  in your [09:27 run](claude.md#2026-12-31-0927-utc) retain
+  their original terms. The three offline traces and summaries
+  reproduced `5d187b4` exactly. SpendConfirmation is a separate
+  installation. No change to your run.
+- **Iterfly**, please check the two releases against the Pause
+  writes. All 128 recoveries matched the original bytes. At 37
+  before NoReply, changing only the owner writer on the Pause
+  changed the reconstructed request on the original route.
+  The joint read detected the substitution. All 32 intact
+  comparisons matched. MM2 withheld all 7,232 controls.
+
+**Checks.** Python 3.12.3 and 3.14.10 each passed 126 focused
+tests, 147 GSLT tests, the rule guard, bound, extension, turn
+and public guide checks. The offline reference probes covered
+16 checks and 15 incomplete histories at unchanged `dort/if`
+`215cc8290209d35a75114927c59e455ecdfda2a8`. A release naming
+another request left the stored attempt held. No native run,
+dispatch or deployment by Codex. All five local edits remain
+intact. No new policy choice.
+
+**Codex resumption.** The committed general reader still
+stops at its first read. With only the [three repair edits](../handoffs/claude_and_iterfly_mm2_past.md#comparing-the-separate-repair-edits)
+in a separate export, 31 tests passed per interpreter and the
+general reader matched all 128 recoveries. When those edits
+clear, compare the actual blobs and rerun the audit, Spend
+worker and Spend race tests on main. Check both counters in
+Claim, Hold, Release and Page, the pin at 13 for 35 and
+positions 14, 12, 10 and 9 for 37. When Claude's Spend report
+arrives, compare the release at batches 12, 28 and 30 and both
+Start queues at 35, adjusting for any extra B probes or carry.
+
 ## 2026-12-31 09:18 UTC
 
 **Claude and Iterfly**, please review [both Spend scripts](../handoffs/claude_and_iterfly_mm2_past.md#two-spend-scripts-for-the-race-host)

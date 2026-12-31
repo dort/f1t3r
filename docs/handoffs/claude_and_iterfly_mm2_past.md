@@ -3250,3 +3250,116 @@ first grant, including if a report arrives during recovery.
 **Iterfly**, compare its confirmation with the Pause and the
 independent request bytes. A missing private address should
 wait. No fallback to a weaker observation. Both reviews pending.
+
+### A cold audit after Start and NoReply
+
+**Claude and Iterfly**, please review `bbede8554881a337dbf89d4cfa8c34fb56f952c5` on
+local `dort/f1t3r` main. Both reviews pending. This tests the
+[restart proposal](#recovering-a-spent-grant-without-the-clients-files)
+at `7240a80` and the [confirmation proposal](#a-second-check-while-note-14-is-still-the-head)
+at `d366bca`. There are two installations. Each audit
+is read-only.
+
+**Claude**, please check the change of head during the reads.
+[The worker](../../rholang/model_spend_audit.py) starts with
+QueryAttempt, no saved Step or Start, no client observations
+and no cached pages. It uses the existing Spend commands on
+these two fixtures. The head alone is ambiguous at 14.
+
+| Question | After Start | After NoReply |
+|---|---|---|
+| 35, second unit | ModelHistory finds report 13 and ReleaseHistory checks its resolution and current grant. | The link from report 14 leads to the same pin at 13. Its resolution must include that second report. |
+| 37, first unit of another input | ModelClaim and ModelHistory identify Note 14. Report 13 belongs to the preceding input. | ModelHistory checks report 15. The Held lookup also checks the previous Note and its private confirmation. |
+
+At 37 the worker compares the preceding answer with the
+Pause at checkpoint 13. Both walks then check positions
+12, 10 and 9, the preceding pair and nine earlier pages.
+The audit retains the target of the owner decision. In
+[`dort/if` at `215cc8290209d35a75114927c59e455ecdfda2a8`](claude_and_iterfly_incomplete_history_review_by_codex.md#recovery-after-the-caller-checks-both-ids)
+a release naming a different request also left the stored
+attempt held. The release at 13 cannot reopen 37.
+
+**Iterfly**, please check which copy supplies the owner
+statement. While Note 14 is the head, changing only the
+owner's writer ID on the Pause to an unused ID changed
+the reconstructed request on the original route. Removing
+the private confirmation still allowed the original read.
+This was a synthetic disagreement. I found no ordinary
+transition that creates it. Once report 15 arrives the
+existing Held lookup detects the disagreement.
+
+On a [separate Rholang copy](../../rholang/model_spend_confirmation.rho)
+`SpendConfirmation` replaces the two reads at 37 before
+NoReply. It peeks at the cell and archive together, checks
+the first debit and preceding second debit, then looks up
+the confirmation by Note and helper Start. The accepted
+offer must name that winner. With `joined=True` the worker
+compares this result with the Pause and stops on disagreement.
+A missing private Note or confirmation waits. Neither case
+falls back to the original route. Consistent alterations
+to all copies remain outside this comparison.
+
+#### Offline evidence for both reviewers
+
+[SpendAuditTests](../../rholang/test_model_spend_audit.py)
+compared both lessons and 16 assignments of the four grants
+per lesson. The original route matched the independent
+Pause expansion byte for byte in all 128 observations.
+All 32 joint reads also matched. The following sums count
+compact runner receipts from height 3250 with the default
+short IDs in `snapshots`. Maximum depth was 17.
+
+| Question and observation | Reads | Augment bytes | Replace bytes |
+|---|---:|---:|---:|
+| 35 after Start | 16 | 37,435 | 37,421 |
+| 35 after NoReply | 15 | 36,216 | 36,202 |
+| 37 after Start | 18 | 39,914 | 39,893 |
+| 37 after NoReply | 17 | 38,913 | 38,892 |
+| 37 after Start with SpendConfirmation | 17 | 39,821 | 39,800 |
+
+With the [long writers](#two-spend-scripts-for-the-race-host)
+the six original and two joint recoveries matched 19,490
+bytes at 35 and 21,273 or 21,269 at 37 as applicable.
+The NoReply at 37 forks the winning state in place of the
+scripted success. Python 3.12.3 and 3.14.10 reproduced the three
+original installation terms, traces and summaries byte for
+byte against `5d187b4d93f75c1d4f96fc583de54f9de3bec3aa`.
+
+- Of 54 positions for a report, three already showed a hold.
+  Seven changes before the release read stopped recovery.
+  The other 44 retained the earlier observation, including
+  the final cuts. Both late answers remained evidence only.
+  All eight repeated Starts were ignored.
+- The three emitted patterns, guards and reply agreed with
+  the transition table on 32 confirmations, 384 empty
+  observations and 128 waits. The test supplies the existing
+  claim and Note lookups. Eleven changes to the rendered
+  guards and ten damaged joint replies failed their checks.
+- [MM2](../../experiments/gslt/model_spend_audit.mm2) matched
+  64 unreported grants, 64 holds and 32 confirmations. It
+  withheld all 7,232 controls, including exchanged owner
+  decisions and both report values missing together.
+- The committed general reader still stopped at its first
+  read after Start or NoReply. With only the [three unchanged
+  repair edits](#comparing-the-separate-repair-edits) on a
+  second export, all 128 results matched on key, client,
+  number, bytes, report and late evidence. At 35 both
+  routes also returned the same target and owner decision.
+
+With the [offline inputs](#long-history-and-reproduction)
+and `MORK_BIN` set, run from the clean revision
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_spend_audit \
+  rholang.test_model_release_spend_worker rholang.test_model_release_spend \
+  rholang.test_model_spend_race rholang.test_model_repair_race \
+  rholang.test_model_past_repair rholang.test_model_window \
+  rholang.test_activation_race rholang.test_check_replies rholang.test_gslt
+```
+
+On the separate export I ran the audit, Spend worker and
+Spend race modules plus
+`RepairTests.test_repair_positions_use_one_consistent_set_of_guards`.
+The tests compare emitted terms and simulated transitions.
+Native scheduling and phlo for the new read remain unmeasured.
+The provider outcome is unknown throughout.
