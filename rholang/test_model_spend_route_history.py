@@ -9,7 +9,8 @@ from types import SimpleNamespace
 from experiments.gslt.check_row_evidence import compare_actions
 from experiments.gslt.task_changes import encode
 from . import (check_replies, model_body, model_clients, model_flat, model_past_worker,
-               model_spend_route as routed, model_spend_route_history as history,
+               model_release_race, model_repair_race, model_serial, model_spend_route as routed,
+               model_spend_route_history as history,
                model_spend_supersede_worker as worker)
 from .model_repair_race import CAPACITY
 from .test_activation_race import RUN, URI
@@ -111,6 +112,53 @@ class HistoryTests(RecordFixture):
             self.assertEqual(after[5]["routes"], {**won[5]["routes"], 17: details})
             self.assertEqual(after[5][16], won[5][16])
         return grant, model_flat.pack(details), won, held, late, noted
+
+    def test_every_start_from_the_empty_archive_across_repair_and_rollback(self):
+        """Exercise allocation without assuming that the first fifteen slots already exist."""
+        verdicts, requests = [], []
+
+        class Script(model_repair_race.Script):
+            def issue(self, actor, signal, expected):
+                if signal[0] != "StartModel":
+                    return super().issue(actor, signal, expected)
+                command = tagged(signal, routed.ROUTES[actor])
+                reply, writer = super().issue(actor, command, expected)
+                verdicts.append(deepcopy(reply["details"]))
+                # Project the checked win for the earlier warm worker.
+                if reply["details"][4] != command[4]:
+                    raise AssertionError("different reservation")
+                reply["details"][4] = signal[4]
+                return reply, writer
+
+            def grant(self):
+                live, refs, payload = super().grant()
+                requests.append(payload)
+                return live, refs, payload
+
+        _, seed = model_serial.seeded_copy(self.source, RUN, model_release_race.MODEL)
+        script = Script(RUN, [*seed, {}, {}], None, controller=self.model)
+        self.assertEqual(script.state[4:6], [[0, [], {}, []], {}])
+        script.turns(release=True)
+        script.lesson()
+        script.turn()
+        for _ in range(3):
+            script.turn(release=True)
+        script.turn()
+        state = script.state
+        self.assertEqual((len(verdicts), len(requests), state[4][0]), (17, 17, 17))
+        self.assertEqual(model_flat.pack(state[5]["routes"]), dict(enumerate(verdicts, 1)))
+        reads = Reads(state, 21300)
+        for pos, verdict in enumerate(verdicts, 1):
+            reads([("runner", ["RouteHistory", pos])])
+            if pos in (1, 11, 13, 15):
+                self.assertEqual((state[5][pos][2][0], reads.views[-1]), ("ModelReport", []))
+            else:
+                self.assertEqual(reads.views[-1][3], verdict)
+        _, proof = fresh_recovery(state, dict(capacity=CAPACITY), pages=Reads,
+                                  recover=history.recover, height=21300)
+        for pos, key in ((15, "first"), (16, "second")):
+            self.assertEqual(proof[key]["request_body"], requests[pos - 1].hex())
+        self.assertEqual(proof["second"]["model_route"], routed.ROUTES[A])
 
     def test_replacement_preserves_both_questions_on_their_own_debits(self):
         cases = []
