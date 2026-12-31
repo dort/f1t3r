@@ -245,7 +245,36 @@ class ResumeTests(unittest.TestCase):
                 cases.append(([tuple("changed" if x == rows else x for x in fact)
                                if fact[0] != name else fact for fact in facts], None))
         counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_past_resume.mm2", cases)
-        self.assertEqual(counts, {"Recovered": 3, "withheld": 3 * 110})
+        self.assertEqual(counts, {"Recovered": 3, "withheld": 3 * 160})
+
+    @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN to check the two pinned lookups")
+    def test_mm2_checks_the_moving_head_and_both_original_grants(self):
+        cases = [comparison(self.host.trace)]
+        for fault in ("stale", "unpinned", "prior", "decision", "grant"):
+            changed = deepcopy(self.host.trace)
+            for batch in (89, 105, 109):
+                for view in row(changed, batch)["views"].values():
+                    lookup = view["receipts"][0]["details"][1]
+                    newer, prior = lookup[3:]
+                    if fault == "stale" and batch != 89:
+                        lookup[2] = prior[2] = 8
+                    elif fault == "unpinned" and batch == 109:
+                        lookup[1] = []
+                    elif fault == "prior" and batch == 109:
+                        prior[1][0] = 6
+                    elif fault == "decision":
+                        prior[5][-1] = "other-owner"
+                    elif fault == "grant":
+                        # All three snapshots agree, including the link, prior
+                        # pin, claim, response and debit. Start 66 still differs.
+                        entry = prior[4]
+                        newer[0][1] = prior[1][2] = entry[1][1][2][1] = "other-Start"
+                        entry[3][0][3] = entry[3][1][3][1] = "other-Start"
+            with self.subTest(fault=fault), self.assertRaisesRegex(ValueError, "unexpected deploy receipt"):
+                self.host.replay(self.result, changed)
+            cases.append((comparison(changed)[0], None))
+        counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_past_resume.mm2", cases)
+        self.assertEqual(counts, {"Recovered": 1, "withheld": 5})
 
 
 def comparison(trace):
@@ -255,15 +284,33 @@ def comparison(trace):
     def atom(value):
         return atoms.setdefault(json.dumps(value), f"x{len(atoms)}")
 
-    start, _, _, step, *_ = receipt(trace, 79)["details"]
+    def count(value):
+        return str(value) if type(value) is int else "Invalid"
+
+    # Build the expected pins from the two settled Starts, independently
+    # of all three PastPair replies. Only the stop may select the head.
+    grant, prior_grant, recorded = (receipt(trace, i) for i in (79, 66, 71))
+    start, _, _, step, *_ = grant["details"]
+    won, _, _, old, *_ = prior_grant["details"]
     root = receipt(trace, 80)["details"][2][2][2][3][-1]
-    facts = [("Grant", *map(atom, (receipt(trace, 79)["run"], step, start, root)))]
+    facts = [
+        ("Grant", *map(atom, (grant["run"], step, start, root, [8, step, start]))),
+        ("Prior", *map(atom, (prior_grant["run"], [7, old, won], [old, won]))),
+        ("Recorded", atom(recorded["run"]), atom(["OwnerConfirmed", *recorded["details"]])),
+    ]
     for kind, batch in (("Stopped", 89), ("Resumed", 105), ("Cold", 109)):
         reply = receipt(trace, batch)
-        _, target, head, newer, prior = reply["details"][1]
-        ask, note, _, _ = newer[1]
-        pin = target or [head, ask, note[1][2][1]]
-        facts.append((kind, *map(atom, (reply["run"], *pin, note[3][3][-1], [newer, prior[3:]]))))
+        at, target, head, (link, current), prior = reply["details"][1]
+        ask, note, _, _ = current
+        when, previous, observed, before, entry, statement = prior
+        facts.extend([
+            ("Executed", kind, atom(reply["height"])),
+            ("Lookup", kind, atom(reply["run"]), "Latest" if target == [] else atom(target),
+             atom(at), count(head), atom(ask), atom(note[1][2][1]), atom(note[3][3][-1]),
+             atom(link), atom([current, before, entry])),
+            ("ReadBack", kind, atom(when), count(observed), atom(previous),
+             atom([entry[0], entry[1][1][2][1]]), atom(statement)),
+        ])
 
     def page(cursor, rows):
         previous = rows[-1]
