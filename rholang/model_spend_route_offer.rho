@@ -1,0 +1,23 @@
+  // A blank delivery in a Note is insufficient. Check the live job and
+  // adoption against the very slot identified by its reserved route.
+  contract routeOffer(@facts, @store, @job, @journal, @index, @height, out) = {
+    match job {
+      ["Offered", _] => {
+        new routed, live in {
+          routeHistory!(index, index.nth(0), height, *routed) |
+          repairLink!(index, journal.nth(0), facts, store, job, [], height, true, *live) |
+          for (@view <- routed; @head <- live) {
+            match [view, head] {
+              [[_, _, _, saved, slot], [_, _, current, _, ["Offered", _]]] => {
+                if (saved == index.nth(2).get("Route") and slot == current) {
+                  out!([saved, head])
+                } else { out!([]) }
+              }
+              _ => out!([])
+            }
+          }
+        }
+      }
+      _ => out!([])
+    }
+  } |

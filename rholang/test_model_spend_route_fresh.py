@@ -103,11 +103,9 @@ class FreshFixture(HistoryFixture):
         receipt = model_flat.pack(dict(run=RUN, kind=kind, state=won[:3], effect=effect, details=details))
         return won, ("s40", receipt, self.observe(won, client, "after40", 21031))
 
-
-class FreshTests(FreshFixture):
-    def finish(self, mode, client, style):
+    def answer40(self, mode, client, style, *, pages=Reads):
         state = self.opened[mode]
-        reads = Reads(state, 21013)
+        reads = pages(state, 21013)
         handlers = {name: helpers.provider_handler(CHECKOUT) for name in routed.ROUTES.values()}
         with closing(self.session(state, client, reads)) as live:
             command = next(live)
@@ -133,7 +131,7 @@ class FreshTests(FreshFixture):
                 row, = helpers.read(log)
                 self.assertTrue(query_start_worker.matches_bytes([row], request, body, status=200))
         data = dict(before=self.observe(state, client, "read40", 21012), grant=grant, route=route)
-        _, replay = fresh_recovery(state, data, pages=Reads, recover=replay_client, height=21013)
+        _, replay = fresh_recovery(state, data, pages=pages, recover=replay_client, height=21013)
         self.assertEqual(replay, [command, route, dict(request, payload=request["payload"].hex())])
         counts = [handlers[name].served for name in ("East1", "West1")]
         self.assertEqual(counts, [1, 0] if client == A else [0, 1])
@@ -141,11 +139,17 @@ class FreshTests(FreshFixture):
         noted = self.apply(won, client, answer, "note40", 21033, "Note")
         self.check_rules(SimpleNamespace(source=self.source, state=state), won, answer, noted)
         self.apply(noted, client, answer, "again40", 21034, "Ignored")
-        paused = self.pause(noted, 21100)
-        restored = self.apply(paused, "owner", ["Rollback", paused[1][1]], "rollback", 21200, "Restored")
-        self.assertNotEqual(restored[1][1], state[1][1])
         return SimpleNamespace(command=command, receipt=grant[1], view=reads.views[0], request=request, route=route,
-                               counts=counts, row=row, body=body, warm=warm, noted=noted, restored=restored)
+                               counts=counts, row=row, body=body, warm=warm, won=won, answer=answer, noted=noted)
+
+
+class FreshTests(FreshFixture):
+    def finish(self, mode, client, style):
+        path = self.answer40(mode, client, style)
+        paused = self.pause(path.noted, 21100)
+        path.restored = self.apply(paused, "owner", ["Rollback", paused[1][1]], "rollback", 21200, "Restored")
+        self.assertNotEqual(path.restored[1][1], self.opened[mode][1][1])
+        return path
 
     def test_each_survivor_wins_alone_and_the_archive_rebuilds_the_actual_exchange(self):
         cases = []

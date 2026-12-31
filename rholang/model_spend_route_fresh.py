@@ -101,7 +101,15 @@ def recover(run, batch, heights, *, capacity):
             check_receipt(dict(header=view[:3]), dict(header=[observed, 17, 17]))
         case _:
             raise ValueError("missing route for the last Note")
-    proof, assignment, recipe = past.checked_slot(run, reader, observed, 17, [], slot, clients=model_clients.CLIENTS)
+    checked = past.checked_slot(run, reader, observed, 17, [], slot, clients=model_clients.CLIENTS)
+    return rebuild(run, batch, heights, capacity, reader, saved, checked)
+
+
+def rebuild(run, batch, heights, capacity, reader, saved, checked):
+    """Walk the same frozen pages with or without a verified helper claim at the head."""
+    proof, assignment, recipe = checked
+    observed = heights[-1][2]
+    read = model_past.verified_reader(batch, heights)
     step, start = proof["key"]
     client = proof["client"]
     route = routed.ROUTES[client]
@@ -122,7 +130,7 @@ def recover(run, batch, heights, *, capacity):
             raise ValueError("missing release before 40")
     second, pair = audit.checked_read(run, read, ["SpendPrior", pin])
     at = heights[-1][2]
-    writers = [reader, ref, second, start, proof["note"], proof["delivery"][1]]
+    writers = [reader, ref, second, start, proof["note"], *proof["delivery"][1:2]]
     match pair:
         case [[_, _, _, _, _, _, late, _] as release, prior]:
             check_receipt(dict(release=release), dict(release=[at, *latest[1:6], late, ["Archived"]]))

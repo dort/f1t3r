@@ -1,0 +1,28 @@
+; The winner, repair and Note are independent of the runner's observation.
+(exec 11 (, (Input $v Event $event)) (, (Source $v $event)))
+(exec 12 (, (Input $v Buffer $event)) (, (Source $v $event)))
+(exec 13 (, (Source $v $event)
+            (ModelStarted $v $start 40 $event $step $repair $recipe $route $client $at)
+            (Saved $v $start 40 $event $step $repair $recipe $route $client $at)
+            (Rebuilt $v Answered 40 $event $step $start $repair $recipe $client $at $route $bytes Unknown)
+            (Prepared $v $step $route $bytes))
+         (, (Exchange $v $client $route $event $step $start $repair $bytes)))
+(exec 14 (, (Exchange $v clientA East1 $event $step $start $repair $bytes) (Counts $v 1 0))
+         (, (One $v East1 $event $step $start $repair $bytes)))
+(exec 15 (, (Exchange $v clientB West1 $event $step $start $repair $bytes) (Counts $v 0 1))
+         (, (One $v West1 $event $step $start $repair $bytes)))
+
+; The GSLT result and the actual Note writer must back the observed offer.
+(exec 16 (, (One $v $route $event $step $start $repair $bytes)
+            (Arrival $v $route $step $bytes 200 $body)
+            (Adoption $v $repair $decision)
+            (Head $v $height 17 $decision)
+            (Note $v $event 1 2 $step $start $note $value $body Empty)
+            (Result $v $note $value))
+         (, (Noted $v $height $route $event $step $repair $note $value $body)))
+
+; This is evidence at one height. It grants no delivery.
+(exec 17 (, (Noted $v $height $route $event $step $repair $note $value $body)
+            (Job $v Offered $event $step 40 $repair $note $value)
+            (Observation $v $height Offered $note $value 200 $body Empty Unknown))
+         (, (Action $v Observed $route $event $note)))

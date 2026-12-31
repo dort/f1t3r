@@ -331,6 +331,26 @@ ROUTE_HISTORY_GUARDS = (
         } else { out!([]) } } _ => out!([]) }"""),
 )
 
+ROUTE_OFFER_GUARDS = (
+    ("entry", '"RouteOffer"', """["RUN_ID", ["RouteOffer"]] => {
+        for (@actor <- role) { if (actor == "runner") {
+        for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
+        new result in { routeOffer!(facts, store, job, journal, index, height, *result) |
+        for (@record <- result) { reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "RouteOffer",
+        "effect": ["Quiet"], "details": [*actual.toString(), record]}) } } } } else {
+        reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []}) } } }"""),
+    ("routeOffer", "routeHistory", """match job { ["Offered", _] => {
+        new routed, live in {
+          routeHistory!(index, index.nth(0), height, *routed) |
+          repairLink!(index, journal.nth(0), facts, store, job, [], height, true, *live) |
+          for (@view <- routed; @head <- live) { match [view, head] {
+            [[_, _, _, saved, slot], [_, _, current, _, ["Offered", _]]] => {
+              if (saved == index.nth(2).get("Route") and slot == current) {
+                out!([saved, head])
+              } else { out!([]) } }
+            _ => out!([]) } } } } _ => out!([]) }"""),
+)
+
 ROUTE_CLAIM_GUARDS = (
     ("entry", '"RouteClaim"', """["RUN_ID", ["RouteClaim"]] => {
         for (@actor <- role) { if (actor == "runner") {
@@ -970,16 +990,18 @@ class Processes:
         historical = "routeHistory" in bodies
         fresh = "routeFresh" in bodies
         claimed = "routeClaim" in bodies
+        offered = "routeOffer" in bodies
         paired = "routePair" in bodies
         released = "routeRelease" in bodies
         walk = "routeWalk" in bodies
-        if historical or fresh or claimed or paired or released or walk or ROUTE in self.tokens:
+        if historical or fresh or claimed or offered or paired or released or walk or ROUTE in self.tokens:
+            require(not offered or (claimed and "repairLink" in bodies), "route offer needs the live repair head")
             require(not claimed or (fresh and "spendConfirmation" in bodies and "spendPrior" in bodies),
                     "route claim needs both confirmed turns")
             require(not walk or released, "route walk needs release comparison")
             require(routed and historical and "routes" in self.tokens[:self.tokens.index("in")]
                     and SEND in self.tokens and self.tokens.count(ROUTE) == 2 + paired + released
-                    and self.tokens.count("routeHistory") == 3 + paired and self.signatures["routeHistory"] ==
+                    and self.tokens.count("routeHistory") == 3 + paired + offered and self.signatures["routeHistory"] ==
                     ["@index", "@position", "@height", "out"], "unexpected route history")
         if (paged or interrupted or recheck or outcome or routed
                 or {"checkSpend", "spendPast", "spendConfirmation", "spendPrior"} & bodies.keys()):
@@ -1030,6 +1052,11 @@ class Processes:
                             self.signatures["routeClaim"] == self.signatures["spendPast"],
                             "unexpected route claim reader")
                     guards += ROUTE_CLAIM_GUARDS
+                if offered:
+                    require(self.tokens.count("routeOffer") == 3 and
+                            self.signatures["routeOffer"] == self.signatures["spendPast"],
+                            "unexpected route offer reader")
+                    guards += ROUTE_OFFER_GUARDS
                 if paired:
                     require(self.tokens.count("routePair") == 3 and self.signatures["routePair"] ==
                             ["@facts", "@store", "@job", "@journal", "@index", "@position", "@height", "out"],
@@ -1331,7 +1358,7 @@ class Processes:
                                  } } }""")
             require(self.tokens[start:start + len(tail)] == tail, "unexpected repair confirmation")
         if "repairLink" in bodies:
-            require("pastPair" in bodies and self.tokens.count("repairLink") == 5
+            require("pastPair" in bodies and self.tokens.count("repairLink") == 5 + offered
                     and self.signatures["repairLink"] == ["@index", "@decisions", "@facts", "@store", "@job",
                                                           "@target", "@height", "@singleNote", "out"],
                     "unexpected repair channels")
