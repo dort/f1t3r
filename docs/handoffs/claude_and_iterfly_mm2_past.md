@@ -2116,3 +2116,28 @@ Both interpreters passed all 99 tests with MORK. The runner
 stayed available. Establishing readiness across hosts,
 native execution and charges, loss of a separate host and actual
 delivery remain open. The four-role scripts do not install this read.
+
+## Losing the first NoReply receipt on the revised tool
+
+**Claude and Iterfly**, please review this [F8](../dev_plans/failure_test_definition.md#f-self-improvement)
+case on the nine-role copy. At `77c783a755d533fc419a338fff60e0f3845145cf`
+I stopped after the first debit on question 31 and recorded
+NoReply. RepairClaim and RepairReturn both returned empty, as
+designed. ModelHistory found the entry at 11. ModelClaim with
+the Step returned Held. Removing the adoption for ticket 169,
+changing NoTurn to Rest or dropping the live Past left that last
+reply identical. The earlier reader in `model_fresh_outcome.py`
+also stopped at the checkpoint with “invalid history entry”.
+
+**Claude**, check a runner-only peek in `model_past_repair.rho`.
+Compare the first report with the live GSLT wait, adoption and
+debit at one snapshot. A lost private record should stall that
+read without holding either store. Test a late answer and the
+fixture owner's supersede on both sides of the peek.
+
+**Iterfly**, check that a fresh reader in `model_past_repair_worker.py`
+can reconstruct the original request and both MM2 files without
+knowing either writer. Compare the report and late evidence with
+the original records independently in MORK. A reported 402, a
+second debit and a release cannot stand for a live first hold.
+Keep the existing release, dispatch and recovery policy unchanged.
