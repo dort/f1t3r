@@ -354,3 +354,32 @@ class RestartTests(DecisionFixture):
             self.assertNotEqual(changed, self.source)
             with self.subTest(anchor=anchor, old=old), self.assertRaises(ValueError):
                 check_replies.check(changed)
+
+    def test_the_same_grant_at_18_cannot_turn_a_hold_into_an_offer_or_a_third_call(self):
+        for (_, client, style), path in self.paths.items():
+            released, _ = self.release40(path, client, None)
+            opened = self.resume(released)
+            for who in (A, B):
+                won, grant = self.win41(opened, who)
+                other = self.warm41(path, won, grant, style)
+                self.exchange41(other)
+                # Both branches write the same private reservation at 18.
+                noted = self.apply(won, who, other.answer, "note41", 21121, "Note")
+                held = self.report41(won, grant, 21121)
+                late = self.apply(held, who, other.answer, "late41", 21122, "LateAnswer")
+                self.assertEqual(noted[5]["routes"][18], late[5]["routes"][18])
+                self.assertEqual(noted[4][3], late[4][3])
+                self.assertEqual(self.peek(noted)[3], ["peek", []])
+                self.assertEqual(noted[2][0], "Offered")
+                self.assertNotEqual(noted[0][3], late[0][3])
+                start, number, event, step, version, _, _ = grant
+                close = ["SupersedeModel", number, event, step, version[0], start, "lost41", "owner"]
+                for state in (held, late):
+                    self.assertEqual(state[0], won[0])
+                    self.assertEqual(self.peek(state)[3][1][2][0][7][0], "Reported")
+                    self.apply(state, "helper", ["Start", model_flat.pack(noted[2][1])], "send41", 21124, "Ignored")
+                    self.apply(state, "owner", close, "decide41", 21125, "Ignored")
+                    self.apply(state, "agent", ["ResumeModel", event, step, start, "lost41", "decide41"],
+                               "ask42", 21126, "Ignored")
+                    self.apply(state, who, ["StartModel", ["Number", 42], event, "ask42", version],
+                               "s42", 21132, "Ignored")
