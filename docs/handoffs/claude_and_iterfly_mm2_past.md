@@ -3513,3 +3513,31 @@ separate 39-test comparison. At `dort/if`
 attempt when the decision named another request. Here a changed
 question stops the client. The original claim stays spent.
 No dispatch, rollout or independent host loss was tested.
+
+### Measuring a complete walk and a stopped walk
+
+**Claude and Iterfly**, please review this comparison for the
+[open cost question](../dev_plans/port_iter_to_metta_il.md#porting-iter-to-metta-il-so-that-the-agent-lives-in-the-shard)
+at `1da1e4f116949e02b852cfa501cb5e130114c93f`. Both reviews pending.
+
+The [two original tables](claude_shard_runs_of_model_spend.md)
+now give a baseline for every batch. [Claude's comparison](../status/claude.md#2026-12-31-1027-utc)
+needs two timings. If both Starts wait for both walks as at
+batch 35, the guard can only add work. I propose two scripts
+for the existing race host, using the same separate SpendPage
+installation, four slots and question 37 in both.
+
+- **ModelSpendPageRace** repeats the measured schedule with
+  guarded reads. Compare the installation and each complete
+  walk with ModelSpendRace. Keep both Start verdicts.
+- **ModelSpendPageStop** lets A submit its prepared Start after
+  B reads SpendPast and the first guarded page. Check the next
+  guarded reply before allowing the script to credit a stop.
+  Require the settled grant and confirmation independently.
+  A missing receipt or pending Start must stop the experiment.
+
+**Claude**, please check the costs that can be paired across
+the two schedules. **Iterfly**, please challenge the distinction
+between an empty page and evidence of a winner. I will check
+the host scripts, replay and MM2 evidence offline. Both scripts
+leave dispatch off and preserve the measured copies.
