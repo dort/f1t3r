@@ -15,6 +15,17 @@ def previous_pair(run, batch, heights, *, capacity, walk, target=None):
                              walk=walk, clients=model_clients.CLIENTS)
 
 
+def offer_witness(extra, *, at_head):
+    """An unclaimed delivery requires the job from the same live snapshot."""
+    match extra:
+        case []:
+            return None
+        case [["Offered", _] as job] if at_head:
+            return job
+        case _:
+            raise ValueError("missing or inconsistent repair delivery")
+
+
 def recover(run, batch, heights, *, capacity, walk=None, target=None):
     """Read the repair at the head or at [position, Step, Start].
 
@@ -46,15 +57,7 @@ def recover(run, batch, heights, *, capacity, walk=None, target=None):
             raise ValueError("missing repair link")
     position = target[0] if target else count
     require(position <= count, "repair beyond head")
-    # The live job is an additional witness only before the helper Start.
-    # Never infer an offer by dropping a historical delivery.
-    match extra:
-        case []:
-            job = None
-        case [["Offered", _] as job] if position == count:
-            pass
-        case _:
-            raise ValueError("missing or inconsistent repair delivery")
+    job = offer_witness(extra, at_head=position == count)
     check_receipt(reply, dict(run=run, kind="RepairLink", effect=["Quiet"], details=[ref, [*link[:6], target, *extra]]))
     if saved:
         require(type(saved.get("head")) is int and saved["head"] <= count
@@ -92,20 +95,25 @@ def live_start(before, batch, *, capacity):
 
 
 def latest(run, batch, heights, *, capacity):
-    """Recover a revised Note after the helper claim, even after more revised turns."""
+    """Recover the revised Note as observed, even if the helper wins during the walk."""
     run_id(run)
+    require(type(capacity) is int and capacity > 0, "invalid byte capacity")
     read = model_past.verified_reader(batch, heights)
-    reply, ref = read(["ModelHistory", []])
+    reply, ref = read(["RepairHead"])
     match reply:
-        case {"details": [_, [at, _, count, [str(step), str(start)] as previous, entry]]}:
+        case {"details": [_, [at, count, [[str(step), str(start)], _] as slot, adopted, *extra]]}:
             require(type(count) is int and 4 < count < 2**63, "invalid revised head")
         case _:
             raise ValueError("missing revised head")
-    check_receipt(reply, dict(run=run, kind="ModelHistory", effect=["Quiet"],
-                              details=[ref, [heights[-1][2], [], count, previous, entry]]))
-    slot = [previous, entry]
-    proof, assignment, recipe = worker.checked_slot(run, ref, at, count, [], slot, clients=model_clients.CLIENTS)
-    writers = [ref, proof["key"][1], proof["note"], proof["delivery"][1]]
+    check_receipt(reply, dict(run=run, kind="RepairHead", effect=["Quiet"],
+                              details=[ref, [heights[-1][2], count, slot, adopted, *extra]]))
+    job = offer_witness(extra, at_head=True)
+    proof, assignment, recipe = worker.checked_slot(run, ref, at, count, [], slot,
+                                                    clients=model_clients.CLIENTS, job=job)
+    store = proof["context"][1]
+    require(store[0] == 4, "expected the revised tool")
+    check_receipt({"adoption": adopted}, {"adoption": decision(store, proof["base"])})
+    writers = [ref, proof["key"][1], proof["note"], *proof["delivery"][1:2]]
     expanded = prompt(run, batch, heights, capacity, proof["base"], proof["through"],
                       proof["context"], proof["number"], writers, target=[count - 1, step, start],
                       outcome=(proof["value"], proof["prediction"]))

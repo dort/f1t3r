@@ -398,7 +398,10 @@ class Processes:
                                  '{ out!([height, index.nth(0), pin, page, ["Delivery", slot]]) }')
             require(self.tokens[start:start + len(tail)] == tail, "unexpected repair confirmation")
         if "repairLink" in bodies:
-            require("pastPair" in bodies and self.tokens.count("repairLink") == 3, "unexpected repair channels")
+            require("pastPair" in bodies and self.tokens.count("repairLink") == 4
+                    and self.signatures["repairLink"] == ["@index", "@decisions", "@facts", "@store", "@job",
+                                                          "@target", "@height", "@headOnly", "out"],
+                    "unexpected repair channels")
             # On the repair copy both lookups follow the actual holder of
             # the preceding grant. Its priority window belongs to its Ask.
             for name in ("pastPair", "repairLink"):
@@ -417,9 +420,12 @@ class Processes:
                     require(self.tokens[start:start + len(expected)] == expected, f"unexpected {name} earlier claim")
                     offset = start + len(expected)
             for name, token, pattern in (
-                ("entry", "repairLink", """for (@actor <- role) { if (actor == "runner") {
+                ("entry", '"RepairLink"', """["RepairLink", target]] => { for (@actor <- role) { if (actor == "runner") {
                     for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
-                    new result in { repairLink!(index, journal.nth(0), facts, store, job, target, height, *result)"""),
+                    new result in { repairLink!(index, journal.nth(0), facts, store, job, target, height, false, *result)"""),
+                ("entry", '"RepairHead"', """["RepairHead"]] => { for (@actor <- role) { if (actor == "runner") {
+                    for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
+                    new result in { repairLink!(index, journal.nth(0), facts, store, job, [], height, true, *result)"""),
                 ("repairLink", "lookupNote", """match target {
                     [] => selected!(index.nth(0), index.nth(1))
                     [Int, String, String] => selected!(target.nth(0), [target.nth(1), target.nth(2)])
@@ -435,7 +441,9 @@ class Processes:
                 ("repairLink", "if", """if (position > 4 and key == [step, start] and step == ask and step == ref and
                     (client == "clientA" or (client == "clientB" and started > through)) and
                     not (4 > through) and not ((through - 4) > started) and not (started > noted) and
-                    not (noted > height) and"""),
+                    not (noted > height) and event == input and active == repair and repair == owner and start == writer and
+                    debit == [event, 1, 2, [step, start], []] and (mode == "Augment" or mode == "Replace") and
+                    decisions.contains(ticket)) {"""),
                 ("repairLink", "phase", """new phase in { match delivery {
                     [] => { if (position == index.nth(0) and key == index.nth(1) and debit == index.nth(3) and
                         job == ["Offered", current.nth(1).nth(1).nth(4)] and
@@ -444,11 +452,28 @@ class Processes:
                           ["Past", [["Did", "open_tasks", value], ["User", "query-send"],
                                     ["Checkpoint", page, total, pause]]], ["Ready"]]) {
                       phase!(true, [job]) } else { phase!(false, []) } }
-                    ["helper", _, claimed] =>
-                      phase!(not (noted > claimed) and not (claimed > height) and
-                             job != ["Offered", current.nth(1).nth(1).nth(4)], [])
+                    ["helper", sender, claimed] => {
+                      if (noted > claimed or claimed > height) { phase!(false, []) }
+                      else { match [headOnly, job] {
+                        [true, ["Offered", _]] => phase!(false, [])
+                        [true, ["Started", offer, winner]] =>
+                          phase!(offer == current.nth(1).nth(1).nth(4) and winner == sender, [])
+                        [true, ["Held", offer, winner, _]] =>
+                          phase!(offer == current.nth(1).nth(1).nth(4) and winner == sender, [])
+                        [true, ["Buffered", [buffered, _, _], ["Held", offer, winner, hold]]] =>
+                          phase!(offer == current.nth(1).nth(1).nth(4) and winner == sender and buffered == hold, [])
+                        _ => phase!(job != ["Offered", current.nth(1).nth(1).nth(4)], [])
+                      } }
+                    }
                     _ => phase!(false, [])
-                    } | for (@valid, @witness <- phase) { if (valid) { new found in {"""),
+                    } | for (@valid, @witness <- phase) { match [valid, headOnly] {
+                      [true, true] => {
+                        if (decisions.get(ticket) == [["Decide", ticket, test, mode], repair,
+                            "Adopted", [3, restored], [4, repair]]) {
+                          out!([height, position, current, decisions.get(ticket)] ++ witness)
+                        } else { out!([]) }
+                      }
+                      [true, false] => { new found in {"""),
                 ("repairLink", "readRecorded", """readRecorded!(index, [position - 1, old, grant], height, *found) |
                     for (@prior <- found) { match prior { [_, _, _, [_, _], [before,"""),
                 ("repairLink", "out", """if (decisions.get(first) == [["Decide", first, checked, "Replace"], previous,
@@ -458,7 +483,8 @@ class Processes:
                           decisions.get(ticket), target] ++ witness)"""),
             ):
                 expected = TOKEN.findall(pattern)
-                start = self.tokens.index(token, bodies[name]) - expected.index(token)
+                offset = self.tokens.index("readRecorded", bodies[name]) if token == "out" else bodies[name]
+                start = self.tokens.index(token, offset) - expected.index(token)
                 require(self.tokens[start:start + len(expected)] == expected, f"unexpected {name} repair lookup")
         if "checkDelivery" in bodies:
             start = bodies["checkDelivery"]

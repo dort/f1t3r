@@ -17,12 +17,16 @@
          (, (Answered $v $step $start $root $next $mode)))
 
 ; Join the three questions twice, by the model keys and by the frozen
-; history. This observation cannot authorize another model or helper call.
+; history. The job at the selected cut distinguishes an open offer from
+; a helper grant. Neither observation authorizes a model or helper call.
 (exec 13 (, (Lesson $v $first $ticket $check)
             (Adopted $v $ticket $check $base $repair $mode)
+            (HeadDecision $v $ticket $check $base $repair $mode)
             (Answered $v $a $one $first $second $mode)
             (Answered $v $b $two $second $third $mode)
             (CheckedNote $v $c $three $third $offer $value $mode)
+            (OriginalJob $v $c $three $offer $phase $helper)
+            (ReadJob $v $c $three $offer $phase $helper)
             (Previous $v $c $three $b $two)
             (Previous $v $b $two $a $one))
-         (, (Action $v Recovered $a $one $b $two $c $three $mode $value)))
+         (, (Action $v Recovered $a $one $b $two $c $three $mode $value $phase $helper)))

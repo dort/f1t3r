@@ -66,7 +66,7 @@
   // The runner peeked at the cell and archive together. Follow the
   // model link between Notes. A local query and a new MM2 lesson
   // each produced a Pause without adding a model outcome.
-  contract repairLink(@index, @decisions, @facts, @store, @job, @target, @height, out) = {
+  contract repairLink(@index, @decisions, @facts, @store, @job, @target, @height, @headOnly, out) = {
     new selected, loaded in {
       match target {
         [] => selected!(index.nth(0), index.nth(1))
@@ -105,14 +105,36 @@
                       phase!(true, [job])
                     } else { phase!(false, []) }
                   }
-                  ["helper", _, claimed] =>
-                    phase!(not (noted > claimed) and not (claimed > height) and
-                           job != ["Offered", current.nth(1).nth(1).nth(4)], [])
+                  ["helper", sender, claimed] => {
+                    if (noted > claimed or claimed > height) { phase!(false, []) }
+                    else {
+                      // A historical link can coexist with a later job.
+                      // At the head a live send must name this exact grant.
+                      match [headOnly, job] {
+                        [true, ["Offered", _]] => phase!(false, [])
+                        [true, ["Started", offer, winner]] =>
+                          phase!(offer == current.nth(1).nth(1).nth(4) and winner == sender, [])
+                        [true, ["Held", offer, winner, _]] =>
+                          phase!(offer == current.nth(1).nth(1).nth(4) and winner == sender, [])
+                        [true, ["Buffered", [buffered, _, _], ["Held", offer, winner, hold]]] =>
+                          phase!(offer == current.nth(1).nth(1).nth(4) and winner == sender and buffered == hold, [])
+                        _ => phase!(job != ["Offered", current.nth(1).nth(1).nth(4)], [])
+                      }
+                    }
+                  }
                   _ => phase!(false, [])
                 } |
                 for (@valid, @witness <- phase) {
-                  if (valid) {
-                    new found in {
+                  match [valid, headOnly] {
+                    // Later Notes need not immediately follow the lesson.
+                    // The reader follows their sealed pages by the keys here.
+                    [true, true] => {
+                      if (decisions.get(ticket) == [["Decide", ticket, test, mode], repair,
+                            "Adopted", [3, restored], [4, repair]]) {
+                        out!([height, position, current, decisions.get(ticket)] ++ witness)
+                      } else { out!([]) }
+                    }
+                    [true, false] => { new found in {
                       readRecorded!(index, [position - 1, old, grant], height, *found) |
                       for (@prior <- found) {
                         match prior {
@@ -147,8 +169,9 @@
                           _ => out!([])
                         }
                       }
-                    }
-                  } else { out!([]) }
+                    } }
+                    _ => out!([])
+                  }
                 }
               }
             } else { out!([]) }
