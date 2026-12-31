@@ -1,5 +1,51 @@
 RESUME_RELEASE
 
+READ_RELEASE
+
+  // The checkpoint identifies the position of the first NoReply. The
+  // second report moves the head one place without adding a Pause.
+  // Choose the search on this peek, before waiting for either slot.
+  contract repairRelease(@facts, @store, @job, @journal, @index, @height, out) = {
+    match [store, facts.nth(3)] {
+      [[4, _, _, _, _], ["Past", [["User", "query-send"], ["Checkpoint", page, _, _]]]] => {
+        if (page > 4 and height < CUTOFF) {
+          new selected, checked in {
+            match [index.nth(0) - page, job] {
+              [0, ["Released" ...rest]] => selected!("Released")
+              [0, ["ModelJob", _, "clientA", _, _, _]] => selected!("Ask")
+              [1, ["Reported", _, _, _, _, _, ["NoReply"], _, _]] => selected!("NoReply")
+              _ => selected!([])
+            } |
+            for (@target <- selected) {
+              if (target == []) { checked!([]) }
+              else { readRelease!(facts, store, job, index, target, height, journal, *checked) }
+            } |
+            for (@release <- checked) {
+              match release {
+                [_, _, _, _, [_, ["ModelReport", [["clientA", through, [client, _, called], recipe],
+                  _, _], _, lost], _, _], _, _, phase] => {
+                  if (RECIPE_OK and not (WINDOW > through) and not ((through - WINDOW) > called) and
+                      not (called > lost) and (client == "clientA" or (client == "clientB" and called > through))) {
+                    match phase {
+                      ["Released"] => out!(release)
+                      ["Ask", _, ["clientA", _, [], _], _] => out!(release)
+                      [_, _, ["clientA", _, [who, _, _], _] ...tail] => {
+                        if (who == "clientA" or who == "clientB") { out!(release) } else { out!([]) }
+                      }
+                      _ => out!([])
+                    }
+                  } else { out!([]) }
+                }
+                _ => out!([])
+              }
+            }
+          }
+        } else { out!([]) }
+      }
+      _ => out!([])
+    }
+  } |
+
   // A Start spends its unit before a Note exists. Select the live Step
   // and the preceding Note together, even if the winner now answers.
   // readClaim checks the adoption and GSLT wait on the same snapshot.

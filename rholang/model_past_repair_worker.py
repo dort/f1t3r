@@ -4,8 +4,8 @@ import json
 
 from experiments.gslt.task_changes import encode
 from . import (model_body, model_clients, model_clients_worker, model_debits_worker, model_encoding_worker,
-               model_past, model_past_worker as worker, model_return_worker, pending_query_worker,
-               query_start_worker, task_tool)
+               model_fresh_release_worker, model_past, model_past_worker as worker, model_return_worker,
+               pending_query_worker, query_start_worker, task_tool)
 from .probe import require
 from .protocol import check_receipt, run_id
 
@@ -111,6 +111,42 @@ def held(run, batch, heights, *, capacity):
     return _claim(run, batch, heights, capacity, held=True)
 
 
+def first_debit(run, ref, at, position, previous, debit, frozen, writers):
+    """Same grant at Start, on hold and after release. Only its archive position changes from vacant to occupied."""
+    match frozen:
+        case [fields, base, ["AwaitAnswer", ["Number", n],
+              ["Context", store, ["Question", event, step], [["User", "query-send"], cursor]] as context]]:
+            pass
+        case _:
+            raise ValueError("missing frozen repair question")
+    worker.number(n)
+    worker.number(n + 1)
+    assignment, recipe = model_encoding_worker.assignment(fields)
+    priority, through, claim = assignment
+    start = model_clients_worker.check_assignment(*assignment, at)
+    require(priority == worker.A and start, "missing or unrelated model winner")
+    writers.extend([ref, start])
+    files = pending_query_worker.manifest(base, store, event, step, run, *writers)
+    require(store[0] == 4 and position > 4 and model_past.cursor_fields(cursor)[0] == position,
+            "wrong repair or checkpoint")
+    key = [step, start]
+    _, spent, cap, _, _ = model_debits_worker.check_debit(
+        debit, ref, store[1], limit=2, position=position, key=key, source=event, previous=previous, through=through)
+    require(spent == 1, "expected a first debit")
+    proof = dict(number=n, event=event, key=key, previous=previous, client=claim[0], started=claim[2],
+                 through=through, recipe=recipe, spent=spent, cap=cap, repair=store[1], provider=None, **files)
+    return proof, assignment, base, context
+
+
+def no_reply(proof, writers, at, report, lost, late):
+    require(type(lost) is int and proof["started"] <= lost <= at, "invalid report height")
+    writers.append(report)
+    sender, _ = model_fresh_release_worker.late_copy(late, proof["key"][1], lost, at)
+    if sender:
+        writers.append(sender)
+    proof.update(report=[report, lost, ["NoReply"]], late=late)
+
+
 def _claim(run, batch, heights, capacity, *, writer=None, recheck=False, held=False):
     run_id(run)
     require(type(capacity) is int and capacity > 0, "invalid byte capacity")
@@ -120,54 +156,82 @@ def _claim(run, batch, heights, capacity, *, writer=None, recheck=False, held=Fa
     # The reader can reuse its receipt buffer while we follow the pages.
     # Use one private copy for both reconstruction and the final comparison.
     match deepcopy(reply):
-        case {"details": [_, [tag, at, count, previous, debit,
-                              [fields, base, ["AwaitAnswer", ["Number", n],
-                               ["Context", store, ["Question", event, step],
-                                [["User", "query-send"], cursor]] as context]], *extra] as record]}:
+        case {"details": [_, [tag, at, count, previous, debit, frozen, *extra] as record]}:
             require(type(count) is int and 3 < count < 2**63 - 1 and type(at) is int and at == heights[-1][2],
                     "invalid repair claim position or height")
         case _:
             raise ValueError("missing held repair claim" if held else "missing unreported repair claim")
     check_receipt(reply, dict(run=run, kind=kind, effect=["Quiet"], details=[ref, record]))
-    worker.number(n)
-    worker.number(n + 1)
-    assignment, recipe = model_encoding_worker.assignment(fields)
-    priority, through, claim = assignment
-    start = model_clients_worker.check_assignment(*assignment, at)
-    require(priority == worker.A and start, "missing or unrelated model winner")
-    evidence = {}
-    writers = [ref, start]
+    position = count if held else count + 1
+    writers = [] if writer is None else [writer]
+    proof, assignment, base, context = first_debit(run, ref, at, position, previous, debit, frozen, writers)
     if held:
         require(tag == "Held" and len(extra) == 3 and not recheck and writer is None, "wrong hold evidence")
-        report, lost, late = extra
-        require(type(lost) is int and claim[2] <= lost <= at, "invalid report height")
-        writers.append(report)
-        if late != []:
-            match late:
-                case [sender, when, body] if type(when) is int and lost <= when <= at and body in model_body.reports(start):
-                    writers.append(sender)
-                case _:
-                    raise ValueError("invalid late answer")
-        evidence.update(report=[report, lost, ["NoReply"]], late=late)
+        no_reply(proof, writers, at, *extra)
     else:
         require(tag == "Unreported" and not extra, "wrong unreported claim")
-        if writer is not None:
-            writers.append(writer)
-    files = pending_query_worker.manifest(base, store, event, step, run, *writers)
-    # A report occupies the position that was still vacant at Start.
-    position = count if held else count + 1
-    require(store[0] == 4 and position > 4 and model_past.cursor_fields(cursor)[0] == position,
-            "wrong repair or checkpoint")
-    key = [step, start]
-    _, spent, cap, _, _ = model_debits_worker.check_debit(
-        debit, ref, store[1], limit=2, position=position, key=key, source=event, previous=previous, through=through)
-    require(spent == 1, "expected a first debit")
-    expanded = prompt(run, batch, heights, capacity, base, through, context, n, writers,
+    expanded = prompt(run, batch, heights, capacity, base, proof["through"], context, proof["number"], writers,
                       target=[position - 1, *previous], head=count, recheck=record if recheck else None)
-    proof = dict(status=tag, observed=at, head=count, number=n, event=event, key=key, previous=previous,
-                 client=claim[0], started=claim[2], through=through, recipe=recipe, spent=spent, cap=cap,
-                 repair=store[1], provider=None, **files, **evidence)
-    return worker.expanded_note(run, proof, assignment, recipe, expanded, capacity)
+    proof.update(status=tag, observed=at, head=count)
+    return worker.expanded_note(run, proof, assignment, proof["recipe"], expanded, capacity)
+
+
+def released(run, batch, heights, *, capacity):
+    """Read one release snapshot without a key. Neither recovered request is a dispatch grant."""
+    run_id(run)
+    require(type(capacity) is int and capacity > 0, "invalid byte capacity")
+    reply, ref = model_past.verified_reader(batch, heights)(["RepairRelease"])
+    match deepcopy(reply):
+        case {"details": [_, [at, target, count, previous,
+              [step, ["ModelReport", frozen, report, lost], [], [["NoReply"], debit]],
+              [owner, closed, command] as decision, late, [status, *_] as phase] as view]}:
+            key = repair_key(target)
+            position = target[0]
+            require(type(count) is int and count == position + int(status == "Reported") and count < 2**63
+                    and type(at) is int and at == heights[-1][2], "invalid repair release head or height")
+        case _:
+            raise ValueError("missing live repair release")
+    check_receipt(reply, dict(run=run, kind="RepairRelease", effect=["Quiet"], details=[ref, view]))
+    writers = [owner]
+    first, assignment, base, context = first_debit(run, ref, at, position, previous, debit, frozen, writers)
+    require(key == first["key"] and step == key[0], "wrong released question")
+    no_reply(first, writers, at, report, lost, late)
+    require(type(closed) is int and lost <= closed <= at, "invalid release height")
+    n, event = first["number"], first["event"]
+    expected = ["SupersedeModel", ["Number", n], event, step, first["repair"], key[1], report, "owner"]
+    check_receipt({"command": command}, {"command": expected})
+
+    # The Ask advances the counter. Only Start can supply the second
+    # assignment and spend the other unit. Neither writes a new Past.
+    second = None
+    match phase:
+        case ["Released"]:
+            pass
+        case ["Ask", ask, fields, spent] | ["Reported", ask, fields, spent, _, _, _]:
+            worker.number(n + 2)
+            current, recipe = model_encoding_worker.assignment(fields)
+            priority, through, claim = current
+            start = model_clients_worker.check_assignment(*current, at)
+            require(priority == worker.A and closed <= through - model_clients.WINDOW, "wrong successor Ask")
+            writers.append(ask)
+            second = dict(step=ask, number=n + 1, through=through, recipe=recipe, spent=1)
+            if start:
+                writers.append(start)
+                second.update(key=[ask, start], client=claim[0], started=claim[2], spent=2, provider=None)
+            if status == "Reported":
+                require(start, "missing successor Start")
+                no_reply(second, writers, at, *phase[4:])
+            check_receipt({"spent": spent}, {"spent": [event, 2, 2, [ask, start], []] if start else debit})
+        case _:
+            raise ValueError("wrong release phase")
+
+    expanded = prompt(run, batch, heights, capacity, base, first["through"], context, n, writers,
+                      target=[position - 1, *previous], head=count)
+    first = worker.expanded_note(run, first, assignment, first["recipe"], expanded, capacity)
+    if second and second["spent"] == 2:
+        following = ["Context", expanded[1], ["Question", event, ask], expanded[3]]
+        second = worker.expanded_note(run, second, current, recipe, following, capacity)
+    return dict(status=status, observed=at, head=count, target=target, first=first, decision=decision, second=second)
 
 
 def saved_return(run, batch, heights, *, capacity, uri, records=None, prepared=None, submission=None):

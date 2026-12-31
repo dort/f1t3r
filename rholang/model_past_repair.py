@@ -20,6 +20,8 @@ class Repair(model_past_pair.PastPair):
                                         "repairClaim!(facts, store, job, journal.nth(0), index, height, *result)")
         hold = last_batch.reader_route(run, "RepairHold", '["RepairHold"]', snapshot,
                                        "repairHold!(facts, store, job, journal.nth(0), index, height, *result)")
+        release = last_batch.reader_route(run, "RepairRelease", '["RepairRelease"]', snapshot,
+                                          "repairRelease!(facts, store, job, journal, index, height, *result)")
         saved = last_batch.reader_route(run, "RepairReturn", '["RepairReturn", target]', snapshot,
                                        "repairReturn!(facts, store, job, journal.nth(0), index, target, height, *result)")
         route = last_batch.reader_route(run, "RepairLink", '["RepairLink", target]', snapshot,
@@ -51,13 +53,13 @@ class Repair(model_past_pair.PastPair):
                                 not (priorStart > priorNote) and
                                 not (priorNote > sent) and not (sent > height) and
                                 priorEvent == source and source != event and spent =='''),
-            ("readPage, pastPair,", "readPage, pastPair, repairClaim, repairHold, repairReturn, repairPage, repairLink,"),
+            ("readPage, pastPair,", "readPage, pastPair, repairClaim, repairHold, repairRelease, repairReturn, repairPage, repairLink,"),
             ("  contract entry(", layer.replace("RUN_ID", run) + "\n  contract entry("),
-            (history, page + route + head + claim + hold + saved + history),
+            (history, page + route + head + claim + hold + release + saved + history),
         ):
             require(source.count(old) == 1, f"unexpected PastPair controller near {old}")
             source = source.replace(old, new)
-        source = model_release_refusal.guard_wake(source)
+        source = model_release_refusal.guard_release(source)
         check_replies.check(source)
         return source
 
@@ -75,13 +77,16 @@ class Repair(model_past_pair.PastPair):
         if model_release_refusal.incomplete_release(state, actor, signal):
             return "Ignored", state, ["Quiet"], []
         if actor != "runner" and signal[:1] in (
-                ["RepairLink"], ["RepairPage"], ["RepairHead"], ["RepairClaim"], ["RepairHold"], ["RepairReturn"]):
+                ["RepairLink"], ["RepairPage"], ["RepairHead"], ["RepairClaim"], ["RepairHold"],
+                ["RepairRelease"], ["RepairReturn"]):
             return "Ignored", state, ["Quiet"], []
         match signal:
             case ["RepairClaim"]:
                 view = self.claim(state, height)
             case ["RepairHold"]:
                 view = self.hold(state, height)
+            case ["RepairRelease"]:
+                view = self.release(state, run, height)
             case ["RepairReturn", target]:
                 view = self.saved_return(state, run, target, height)
             case ["RepairPage", cursor, target]:
@@ -137,6 +142,39 @@ class Repair(model_past_pair.PastPair):
                         and self.valid_start(client, through, called, lost)):
                     return ["Held", height, count, previous, debit, record, report, lost, late]
         return []
+
+    def release(self, state, run, height):
+        """The checkpoint pins the first report even when the second occupies the head."""
+        facts, store, job, _, index, *_ = state
+        match model_flat.pack(facts[3]):
+            case ["Past", [["User", "query-send"], ["Checkpoint", page, _, _]]] if (
+                    store[0] == 4 and page > 4 and height < self.cutoff):
+                pass
+            case _:
+                return []
+        match index[0] - page, job:
+            case 0, ["Released", *_]:
+                target = "Released"
+            case 0, ["ModelJob", _, "clientA", _, _, _]:
+                target = "Ask"
+            case 1, ["Reported", _, _, _, _, _, ["NoReply"], _, _]:
+                target = "NoReply"
+            case _:
+                return []
+        view = model_release_refusal.read_release(state[:8], run, target, height)
+        if not view:
+            return view
+        _, (fields, _, _), _, lost = view[4][1]
+        priority, through, (client, _, called), recipe = fields
+        expected = "Spaced1" if through - model_clients.WINDOW < model_encoding.SWITCH else "Compact1"
+        if priority != "clientA" or recipe != expected or not self.valid_start(client, through, called, lost):
+            return []
+        phase = view[-1]
+        if phase != ["Released"]:
+            priority, _, claim, _ = phase[2]
+            if priority != "clientA" or (claim and claim[0] not in model_clients.CLIENTS):
+                return []
+        return view
 
     def saved_return(self, state, run, target, height):
         """Use the same position before and after the winning AnswerModel."""

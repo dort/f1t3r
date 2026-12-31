@@ -1,0 +1,18 @@
+; Match each late writer and byte sequence to a separate grant and
+; report verdict. One client can win both Starts, in either repair.
+(exec 11 (, (Granted $v $event $step $start $client $request)
+            (Reported $v $step $start $client $writer $at NoReply)
+            (LateWrite $v $step $start $client $sender $when $body)
+            (Recovered $v $step $start $client $request $writer $at NoReply $sender $when $body))
+         (, (CheckedReport $v $event $step $start $writer $sender)))
+
+; A matching owner command closes only the first hold. The successor
+; spends the other unit. This conclusion cannot authorize a third call.
+(exec 12 (, (CheckedReport $v $event $old $first $prior $former)
+            (CheckedReport $v $event $step $start $report $latter)
+            (Owner $v $decision $height SupersedeModel $n $event $old $repair $first $prior owner)
+            (ReadOwner $v $decision $height SupersedeModel $n $event $old $repair $first $prior owner)
+            (Wake $v $step ResumeModel $event $old $first $prior $decision)
+            (FirstDebit $v $event 1 2 $old $first)
+            (LastDebit $v $event 2 2 $step $start))
+         (, (Action $v Held $decision $former $latter)))

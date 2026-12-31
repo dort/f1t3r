@@ -399,6 +399,11 @@ class Processes:
                 start = self.tokens.index(token, bodies[name]) - expected.index(token)
                 require(self.tokens[start:start + len(expected)] == expected, f"unexpected {name} pair lookup")
         if "repairClaim" in bodies:
+            require({"repairRelease", "readRelease", "priorRelease", "checkedRelease", "checkedReport"} <= bodies.keys()
+                    and self.tokens.count("repairRelease") == self.tokens.count("readRelease") == 3
+                    and self.signatures["repairRelease"] == ["@facts", "@store", "@job", "@journal",
+                                                             "@index", "@height", "out"],
+                    "unexpected repair release channels")
             require({"readClaim", "repairPage", "repairReturn", "repairHold", "releasedAttempt", "resumeRelease"} <= bodies.keys()
                     and self.tokens.count("wakeStep") == 3
                     and self.tokens.count("repairClaim") == 4 and self.tokens.count("repairReturn") == 3
@@ -410,6 +415,29 @@ class Processes:
                                                            "@index", "@target", "@height", "out"],
                     "unexpected repair claim channels")
             for name, token, pattern in (
+                ("entry", '"RepairRelease"', """["RepairRelease"]] => { for (@actor <- role) { if (actor == "runner") {
+                    for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
+                    new result in { repairRelease!(facts, store, job, journal, index, height, *result)"""),
+                ("repairRelease", "selected", """new selected, checked in {
+                    match [index.nth(0) - page, job] {
+                      [0, ["Released" ...rest]] => selected!("Released")
+                      [0, ["ModelJob", _, "clientA", _, _, _]] => selected!("Ask")
+                      [1, ["Reported", _, _, _, _, _, ["NoReply"], _, _]] => selected!("NoReply")
+                      _ => selected!([])
+                    } | for (@target <- selected) {
+                      if (target == []) { checked!([]) }
+                      else { readRelease!(facts, store, job, index, target, height, journal, *checked) }
+                    } | for (@release <- checked)"""),
+                ("priorRelease", "lookupNote", """lookupNote!(index, [], *current) |
+                    for (@entry <- current) { match entry { [[old, first], _] =>
+                    checkedRelease!(facts, store, job, index, [count - 1, old, first], height, journal, *out)"""),
+                ("checkedRelease", "releasedAttempt", """releasedAttempt!(facts, store, job, journal.nth(0), *prior) |
+                    for (@attempt <- prior) { if (attempt == [[], base, wait])"""),
+                ("checkedRelease", "queryAttempt", "queryAttempt!(facts, store, job, journal.nth(0), *resumed)"),
+                ("checkedRelease", "checkedReport", "checkedReport!(facts, store, journal.nth(0), index.nth(2), release, *out)"),
+                ("checkedReport", "queryAttempt", """queryAttempt!(before, store, ["Question", input, step], decisions, *checked) |
+                    for (@attempt <- checked) { if (attempt == [[], base, ["AwaitAnswer", ["Number", (n + 1)],
+                    ["Context", store, ["Question", input, step], past]]])"""),
                 ("entry", "resumeRelease", """["agent", ["ResumeModel", _, _, _, _, _]] =>
                     resumeRelease!(actor, signal, *actual.toString(), facts, store, job, decisions.nth(0), height, *result)"""),
                 ("resumeRelease", "releasedAttempt", """releasedAttempt!(facts, store, job, decisions, *prior) |

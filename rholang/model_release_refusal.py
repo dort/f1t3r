@@ -7,12 +7,16 @@ from . import (check_replies, last_batch, model_allowance, model_clients, model_
 from .probe import require
 
 
-def guard_wake(source):
-    """Only entry can pass the adoption journal to the six-field wake."""
+def guard_release(source):
+    """Share the runner's live checks and the agent's separate six-field wake."""
     contracts = Path(__file__).with_name("model_resume_release.rho").read_text()
+    reader = Path(__file__).with_name("model_read_release.rho").read_text()
+    reader = reader.replace("WINDOW", str(model_clients.WINDOW)).replace("RECIPE_OK", model_encoding.recipe_guard())
     report = '                    [_, ["ReportModel", _, _, _, _, _, _]] =>'
     for old, new in (
         ("RESUME_RELEASE", contracts.rstrip()),
+        ("READ_RELEASE", reader.rstrip()),
+        ("resolvedNote, ", "resolvedNote, readRelease, priorRelease, checkedRelease, checkedReport, "),
         ("liveStep, wakeStep,", "liveStep, releasedAttempt, resumeRelease, wakeStep,"),
         # The five-field wake after a known 402 keeps its own route.
         ('["Released" ...rest] => wakeStep!(actor, signal, identity, facts, store, job, height, *out)',
@@ -50,9 +54,7 @@ class ReleaseRefusal(model_fresh_release.FreshRelease):
              "checkedFresh!(facts, store, job, journal, index, [step, start], buffer, pause, height, *result)"),
             ("readOutcome!(facts, store, job, decisions.nth(0), index, target, height, *result)",
              "checkedOutcome!(facts, store, job, decisions.nth(0), index, target, height, *result)"),
-            ("resolvedNote, releasedDelivery,",
-             "resolvedNote, readRelease, priorRelease, checkedRelease, checkedReport, "
-             "refusedRelease, joinRefusal, releasedDelivery,"),
+            ("resolvedNote, releasedDelivery,", "resolvedNote, refusedRelease, joinRefusal, releasedDelivery,"),
             ("resolvedNote!(facts, store, job, index, target, height, journal.nth(2), *result)",
              "readRelease!(facts, store, job, index, target, height, journal, *result)"),
             ("  contract entry(", layer + "\n  contract entry("),
@@ -60,7 +62,7 @@ class ReleaseRefusal(model_fresh_release.FreshRelease):
         ):
             require(source.count(old) == 1, f"unexpected release route near {old}")
             source = source.replace(old, new)
-        source = guard_wake(source)
+        source = guard_release(source)
         check_replies.check(source)
         return source
 
