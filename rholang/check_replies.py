@@ -219,6 +219,18 @@ def check_path(path, contract):
     graph.prepare()
 
 
+# The two installed readers accept different phases and return different
+# projections. Pin their common priorDelivery call and pair checks together.
+PRIOR_PAIR_GUARD = """
+        if (position > 3 and not (lost < called)) { new prior in {
+        priorDelivery!(facts, store, job, index, position - 1, step, start, called,
+                       height, journal.nth(2), [], *prior) |
+        for (@pair <- prior) { match pair {
+        [_, [old, _, _], _, _, _, _, _, ["Archived", _, _, [_, 2, 2, key, []] ...rest]] => {
+        if (old == (position - 2) and key == [step, start]) {
+"""
+
+
 # Spend can follow a release across two snapshots or a fresh Ask
 # through the preceding confirmed pair. Pin the lookups, bindings and
 # final decision check. Swapping the previous Step and Start preserves arity.
@@ -235,12 +247,7 @@ SPEND_PRIOR_GUARDS = (
         for (@release <- found) { match release {
         [_, [position, _, _], _, [step, start],
          [_, ["ModelReport", [[_, _, [_, _, called], _], _, _], _, lost], _, _], _, _, _] => {
-        if (position > 3 and not (lost < called)) { new prior in {
-        priorDelivery!(facts, store, job, index, position - 1, step, start, called,
-                       height, journal.nth(2), [], *prior) |
-        for (@pair <- prior) { match pair {
-        [_, [old, _, _], _, _, _, _, _, ["Archived", _, _, [_, 2, 2, key, []] ...rest]] => {
-        if (old == (position - 2) and key == [step, start]) {
+""" + PRIOR_PAIR_GUARD + """
         out!([release, pair]) } else { out!([]) } } _ => out!([])
         } } } } else { out!([]) } } _ => out!([])"""),
     ("releasePhase", "reportedAgain", """[1, ["Reported", _, _, _, _, _, ["NoReply"], _, _]] => {
@@ -408,25 +415,14 @@ ROUTE_CLAIM_GUARDS = (
 )
 
 ROUTE_FRESH_GUARDS = (
-    ("entry", '"RouteFresh"', """["RUN_ID", ["RouteFresh"]] => {
-        for (@actor <- role) { if (actor == "runner") {
-        for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
-        new result in { routeFresh!(facts, store, job, journal, index, height, *result) |
-        for (@record <- result) { reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "RouteFresh",
-        "effect": ["Quiet"], "details": [*actual.toString(), record]}) } } } } else {
-        reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []}) } } }"""),
+    live_route_entry("RouteFresh", "routeFresh"),
     ("routeFresh", "spendPast", """new current in {
         spendPast!(facts, store, job, journal, index, height, *current) |
         for (@view <- current) { match view {
         [_, _, [_, [position, _, _], _, [step, start],
          [_, ["ModelReport", [[_, _, [_, _, called], _], _, _], _, lost], _, _], _, _,
          ["Archived" ...answer]]] => {
-        if (position > 3 and not (lost < called)) { new prior in {
-        priorDelivery!(facts, store, job, index, position - 1, step, start, called,
-                       height, journal.nth(2), [], *prior) |
-        for (@pair <- prior) { match pair {
-        [_, [old, _, _], _, _, _, _, _, ["Archived", _, _, [_, 2, 2, key, []] ...rest]] => {
-        if (old == (position - 2) and key == [step, start]) {
+""" + PRIOR_PAIR_GUARD + """
         out!(view ++ [pair]) } else { out!([]) } } _ => out!([])
         } } } } else { out!([]) } } _ => out!([]) } } }"""),
 )

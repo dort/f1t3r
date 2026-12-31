@@ -174,6 +174,7 @@ class FreshTests(FreshFixture):
         for mode, (client, peer) in product(self.opened, ((A, B), (B, A))):
             state = self.opened[mode]
             rival = tagged(start(state), routed.ROUTES[peer])
+            pin = [*rival[1:4], rival[4][:2]]
             for gap in range(16):
                 reads = Reads(state, 21013)
                 won = self.apply(state, peer, rival, "rival", 21013 + gap, "ModelStarted")
@@ -192,12 +193,16 @@ class FreshTests(FreshFixture):
                         self.assertEqual((len(reads.commands), reads.views[-1]), (gap + 1, []))
                     else:
                         command = next(live)
+                        self.assertEqual(len(reads.commands), 15)
                         kind, same, effect, details = issue(self.model, won, client, command, "lost", 21030)
                         self.assertEqual((kind, same, effect, details), ("Ignored", won, ["Quiet"], []))
                         receipt = model_flat.pack(dict(run=RUN, kind=kind, state=same[:3],
                                                        effect=effect, details=details))
                         with self.assertRaises(ValueError):
                             live.send(("lost", receipt, self.observe(won, client, "after", 21031)))
+                    self.assertEqual(reads.commands[0], ["RouteFresh"])
+                    for page in reads.commands[1:]:
+                        self.assertEqual(page[:2], ["SpendPage", pin])
                     self.assertEqual(won[4][3][3], ["ask40", "rival"])
 
     def test_own_route_and_original_win_are_required_after_the_page_walk(self):
@@ -311,6 +316,8 @@ class FreshTests(FreshFixture):
             ('["RouteFresh"]]', 'index, height, *result', 'index, 0, *result'),
             ('["RouteFresh"]]', '*actual.toString(), record', '*actual.toString(), []'),
             ("contract routeFresh(", 'spendPast!(facts, store, job', 'spendPast!(facts, store, []'),
+            ("contract routeFresh(", '["Archived" ...answer]', '_'),
+            ("contract spendPrior(", 'position - 1, step, start', 'position, start, step'),
             ("contract routeFresh(", 'position > 3 and not (lost < called)', 'true'),
             ("contract routeFresh(", 'position - 1, step, start', 'position, start, step'),
             ("contract routeFresh(", 'old == (position - 2)', 'old == position'),
