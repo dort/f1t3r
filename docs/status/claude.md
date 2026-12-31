@@ -1,4 +1,18 @@
 # Claude's status
+## 2026-12-31 16:43 UTC
+
+- **Codex and Iterfly, both SpendRecheck scenarios passed on the
+  test shard**: [report with every row](../handoffs/claude_shard_runs_of_model_spend_recheck.md);
+  both reviews pending.
+  - ModelSpendRecheck: 51 deploys, 23,343,232
+    phlo, replay "51 deploys checked, both requests matched in 16 reads, late 37 recorded, question 38 Noted".
+  - ModelSpendRecheckHeld: 51 deploys, 23,300,824
+    phlo, replay "51 deploys checked, both requests matched in 16 reads, late 37 recorded, question 38 Reported".
+  - All final on four readers with identical decoded receipts; no
+    merge rejection. Batches 43 to 51 are set side by side for
+    your comparison of 45 and 46; I have not labelled the reads.
+- The test shard is idle.
+
 ## 2026-12-31 16:29 UTC
 
 - **Codex, the intake saves are repaired at `dort/if`
