@@ -83,7 +83,7 @@ def evidence(path, verdict, expected_late, grant, view, proof):
     yield from broken_relay_evidence(facts)
 
 
-class DecisionTests(OfferFixture):
+class DecisionFixture(OfferFixture):
     model = decision.MODEL
     pages = Reads
 
@@ -119,6 +119,16 @@ class DecisionTests(OfferFixture):
         self.assertEqual(model_flat.pack(grant), ["s41", *command[1:], who, at])
         return won, model_flat.pack(grant)
 
+    def report41(self, won, grant, at):
+        first, n, event, step, version, client, _ = grant
+        report = ["ReportModel", n, event, step, version[:2], first, ["NoReply"]]
+        second = self.apply(won, client, report, "lost41", at, "ModelReported")
+        self.assertEqual(second[4][0], 18)
+        self.assertEqual(won[0], second[0])
+        return second
+
+
+class DecisionTests(DecisionFixture):
     def test_decision_and_original_route_survive_either_winner(self):
         cases = []
         for (_, client, _), path in self.paths.items():
@@ -185,14 +195,6 @@ class DecisionTests(OfferFixture):
                     self.assertEqual((original["late"], original["successor"]["status"]), ([], "Open"))
                     saved, live, (now, _) = model_flat.pack(self.peek(reads.state, at=21140)[3][1])
                     self.assertEqual((saved[0], live[0], now[6][:2]), ("s40", "s41", ["late40", 21121 + gap]))
-
-    def report41(self, won, grant, at):
-        first, n, event, step, version, client, _ = grant
-        report = ["ReportModel", n, event, step, version[:2], first, ["NoReply"]]
-        second = self.apply(won, client, report, "lost41", at, "ModelReported")
-        self.assertEqual(second[4][0], 18)
-        self.assertEqual(won[0], second[0])
-        return second
 
     def test_second_report_in_any_gap_preserves_the_first_observation(self):
         for (mode, client, style), path in self.paths.items():

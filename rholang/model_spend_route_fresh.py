@@ -134,8 +134,10 @@ def rebuild(run, batch, heights, capacity, reader, saved, checked):
     return past.expanded_note(run, proof, assignment, recipe, full, capacity)
 
 
-def follow(run, batch, heights, capacity, frozen, latest, previous, writers, *, max_head=17):
-    """Follow the two confirmed turns from position 17. Only a release allows a successor at 18 here."""
+def follow(run, batch, heights, capacity, frozen, latest, previous, writers, *, initial=17, max_head=None):
+    """Pin the first count. Only a release at 17 allows the count to advance on the later read."""
+    if max_head is None:
+        max_head = initial
     latest_at = heights[-1][2]
     match latest:
         case [_, [15, str(), str(original)] as pin, _, _, _, _, old_late, _]:
@@ -150,8 +152,8 @@ def follow(run, batch, heights, capacity, frozen, latest, previous, writers, *, 
         case [[_, _, head, _, _, _, late, _] as release, prior]:
             # A second outcome can advance the head without changing report 15.
             # Both halves of SpendPrior must carry the same new count. The
-            # original pair still has to match 17 at the earlier height.
-            require(type(head) is int and 17 <= head <= max_head, "unexpected archive head after 40")
+            # original pair still has to match the count at the earlier height.
+            require(type(head) is int and initial <= head <= max_head, "unexpected archive head after 40")
             check_receipt(dict(release=release), dict(
                 release=[at, pin, head, *latest[3:6], late, ["Archived"]]))
             if late != old_late:
@@ -163,7 +165,7 @@ def follow(run, batch, heights, capacity, frozen, latest, previous, writers, *, 
     context = frozen[2][2]
     page_reader, page = audit.checked_read(run, read, ["PastPage", context[3][1]])
     return expand(run, batch, heights, capacity, frozen, latest, prior, page, page_reader, writers,
-                  head=17, latest_at=latest_at, prior_at=at, grant=previous, prior_head=head)
+                  head=initial, latest_at=latest_at, prior_at=at, grant=previous, prior_head=head)
 
 
 if __name__ == "__main__":

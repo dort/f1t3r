@@ -1,0 +1,37 @@
+; Each private reservation must match its own winning Start and report.
+; Reusing a route or a signer does not identify an attempt.
+(exec 11 (, (ModelStarted $v $n $event $step $start $repair $recipe $route $client $at)
+            (Reserved $v $n $event $step $start $repair $recipe $route $client $at)
+            (ModelReported $v $report $lost $client $start $step NoReply)
+            (Debit $v $n $event $step $start $used 2 $report $lost)
+            (Rebuilt $v $n $event $step $start $repair $recipe $route $client $at $used 2
+                     $report $lost NoReply $bytes Unknown))
+         (, (Attempt $v $n $event $step $start $repair $route $client $used $report $bytes)))
+(exec 12 (, (Attempt $v $n $event $step $start $repair East1 clientA $used $report $bytes))
+         (, (Routed $v $n $event $step $start $repair East1 $used $report $bytes)))
+(exec 13 (, (Attempt $v $n $event $step $start $repair West1 clientB $used $report $bytes))
+         (, (Routed $v $n $event $step $start $repair West1 $used $report $bytes)))
+
+; The independent handler has bytes the restarted runner does not.
+(exec 14 (, (Routed $v $n $event $step $start $repair $route $used $report $bytes)
+            (Prepared $v $n $step $route $bytes $body)
+            (Arrival $v $route $step $bytes 200 $body))
+         (, (Logged $v $n $event $step $start $repair $route $used $report $body)))
+(exec 15 (, (Logged $v $n $event $step $start $repair $route $used $report $body)
+            (Schedule $v $n Empty) (Slot $v $n Empty) (Copy $v $n Empty))
+         (, (Checked $v $n $event $step $start $repair $route $used $report Empty)))
+(exec 16 (, (Logged $v $n $event $step $start $repair $route $used $report $body)
+            (Schedule $v $n Late $writer $at $body)
+            (Slot $v $n Late $writer $at $body) (Copy $v $n Late $writer $at $body))
+         (, (Checked $v $n $event $step $start $repair $route $used $report $writer)))
+
+; The decision closes only the first report. The second remains held.
+(exec 17 (, (Checked $v 40 $event $step $first $repair $route 1 $report $late)
+            (Superseded $v $decision decide40 21101 SupersedeModel 40 $event $step $repair $first $report owner)
+            (Snapshot $v $height 18 17 $step $first $decision Reported $ask $second)
+            (Release $v $height 17 Released $decision))
+         (, (Closed $v $height $event $ask $second $repair $first $route $late)))
+(exec 18 (, (Closed $v $height $event $ask $second $repair $first $route $late)
+            (Checked $v 41 $event $ask $second $repair $next 2 $report $copy)
+            (Hold $v $height 18 Held $report))
+         (, (Action $v Held $first $route $late $second $next $copy)))

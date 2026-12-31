@@ -173,7 +173,7 @@ def check_path(path, contract):
         if channel == ROUTE:
             require((contract, operation) in (("writeNote", "!"), ("routeHistory", "<<-"),
                                               ("routePair", "<<-"), ("routeRelease", "<<-"), ("routeHold", "<<-"),
-                                              ("routeDecision", "<<-"))
+                                              ("routeDecision", "<<-"), ("reportRoute", "<<-"))
                     and count == 1, "unexpected archived route operation")
             continue
         if channel == SEND:
@@ -355,6 +355,45 @@ def live_route_entry(kind, reader):
         "effect": ["Quiet"], "details": [*actual.toString(), record]}) } } } } else {
         reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []}) } } }"""
             % (kind, reader, kind))
+
+
+ROUTE_RESTART_GUARDS = (
+    live_route_entry("RouteRestart", "routeRestart"),
+    ("readRelease", '"NoReply"', """
+        "NoReply" => {
+        match [index, job] {
+        [[count, key, _, budget], ["Reported", input, step, start, _, _, ["NoReply"], _, _]] => {
+          if (count > 1 and key == [step, start] and budget == [input, 2, 2, key, []]) {
+            priorRelease!(facts, store, job, index, count, height, journal, *out)
+          } else { out!([]) } }
+        _ => out!([]) } }"""),
+    ("reportRoute", "saved", """for (@saved <<- @[*routes, pair]) {
+        match [fields, saved] {
+        [["clientA", _, [client, start, at], recipe], [_, _, _, _, [_, _, route], _, _]] => {
+          if (((client == "clientA" and route == "East1") or (client == "clientB" and route == "West1")) and
+              saved == [start, number, input, step, [repair, recipe, route], client, at]) {
+            out!(saved) } else { out!([]) } }
+        _ => out!([]) } }"""),
+    ("routeRestart", "readRelease", """match index {
+        [count, _, records, _] => {
+        if (count > 4 and records.contains("Route")) {
+          new found in {
+          readRelease!(facts, store, job, index, "NoReply", height, journal, *found) |
+          for (@release <- found) { match release {
+            [_, [position, step, _], _, _,
+             [_, ["ModelReport", [fields, _, ["AwaitAnswer", ["Number", n],
+                ["Context", _, ["Question", input, _], _]]], _, _], _, _], _, _,
+             ["Reported", ask, assignment, _, _, _, _]] => {
+              new first, second, previous in {
+                reportRoute!([position], ["Number", n], input, step, store.nth(1), fields, *first) |
+                reportRoute!([count], ["Number", (n + 1)], input, ask, store.nth(1), assignment, *second) |
+                withPrior!(facts, store, job, journal, index, release, height, *previous) |
+                for (@original <- first; @current <- second; @result <- previous) {
+                  if (original != [] and current != [] and current == records.get("Route") and result != []) {
+                    out!([original, current, result]) } else { out!([]) } } } }
+            _ => out!([]) } } }
+        } else { out!([]) } } _ => out!([]) }"""),
+)
 
 
 ROUTE_DECISION_GUARDS = (
@@ -1072,6 +1111,9 @@ class Processes:
         offered = "routeOffer" in bodies
         held = "routeHold" in bodies
         decision = "routeDecision" in bodies
+        restart = "routeRestart" in bodies
+        require(restart == ("reportRoute" in bodies) and (not restart or decision),
+                "route restart needs both reservations and the shared pair lookup")
         paired = "routePair" in bodies
         released = "routeRelease" in bodies
         walk = "routeWalk" in bodies
@@ -1085,7 +1127,7 @@ class Processes:
                     "route claim needs both confirmed turns")
             require(not walk or released, "route walk needs release comparison")
             require(routed and historical and "routes" in self.tokens[:self.tokens.index("in")]
-                    and SEND in self.tokens and self.tokens.count(ROUTE) == 2 + paired + released + held + decision
+                    and SEND in self.tokens and self.tokens.count(ROUTE) == 2 + paired + released + held + decision + restart
                     and self.tokens.count("routeHistory") == 3 + paired + offered and self.signatures["routeHistory"] ==
                     ["@index", "@position", "@height", "out"], "unexpected route history")
         if (paged or interrupted or recheck or outcome or routed
@@ -1155,10 +1197,17 @@ class Processes:
                     require(self.tokens.count("routeDecision") == 3 and
                             self.signatures["routeDecision"] == self.signatures["spendPast"],
                             "unexpected route decision reader")
-                    require(self.tokens.count("withPrior") == 5 and self.signatures["withPrior"] ==
+                    require(self.tokens.count("withPrior") == 5 + restart and self.signatures["withPrior"] ==
                             ["@facts", "@store", "@job", "@journal", "@index", "@release", "@height", "out"],
                             "unexpected shared prior lookup")
                     guards += ROUTE_DECISION_GUARDS
+                if restart:
+                    require(self.tokens.count("routeRestart") == 3 and
+                            self.signatures["routeRestart"] == self.signatures["spendPast"] and
+                            self.tokens.count("reportRoute") == 4 and self.signatures["reportRoute"] ==
+                            ["@pair", "@number", "@input", "@step", "@repair", "@fields", "out"],
+                            "unexpected routed restart")
+                    guards += ROUTE_RESTART_GUARDS
                 if paired:
                     require(self.tokens.count("routePair") == 3 and self.signatures["routePair"] ==
                             ["@facts", "@store", "@job", "@journal", "@index", "@position", "@height", "out"],
@@ -1275,7 +1324,7 @@ class Processes:
                 require(self.tokens[start:start + len(expected)] == expected, f"unexpected {name} pair lookup")
         if "repairClaim" in bodies or "repairPage" in bodies:
             require({"repairRelease", "readRelease", "priorRelease", "checkedRelease", "checkedReport"} <= bodies.keys()
-                    and self.tokens.count("repairRelease") == self.tokens.count("readRelease") == 3
+                    and self.tokens.count("repairRelease") == 3 and self.tokens.count("readRelease") == 3 + restart
                     and self.signatures["repairRelease"] == ["@facts", "@store", "@job", "@journal",
                                                              "@index", "@height", "out"],
                     "unexpected repair release channels")
