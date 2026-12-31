@@ -69,7 +69,7 @@ def awake_number(state):
     return model_flat.pack(state[0][4][1])[1]
 
 
-class SpendTests(unittest.TestCase):
+class SpendFixture(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.prefix = {}
@@ -105,6 +105,9 @@ class SpendTests(unittest.TestCase):
         return self.apply(won, client, report, f"r{n}", at + 7, "ModelReported")
 
     def wake(self, state, client, n, at, pages=None):
+        return self.release_path(state, client, n, at, pages)[-1]
+
+    def release_path(self, state, client, n, at, pages=None):
         held = self.interrupt(state, client, n, at, pages=pages)
         _, event, ask, first, report, *_ = held[2]
         owner = f"release{n}"
@@ -127,7 +130,7 @@ class SpendTests(unittest.TestCase):
             self.assertEqual((view[1], view[5][0], view[-1][0]), (pin, owner, phase))
             self.assertEqual(model_release_refusal.read_release(current[:8], RUN, phase, at + 10), view)
         self.assertEqual(awake[4], released[4])
-        return awake
+        return held, released, awake
 
     def observe(self, state, client, writer, height):
         kind, same, effect, details = issue(spend.MODEL, state, client, ["QueryAttempt"], writer, height)
@@ -136,6 +139,9 @@ class SpendTests(unittest.TestCase):
         return dict(run=RUN, client=client, read=writer, receipt=receipt, records=[])
 
     def grant(self, awake, client, at, pages):
+        return self.warm_grant(awake, client, at, pages)[0]
+
+    def warm_grant(self, awake, client, at, pages):
         """Compare the warm worker with reconstruction from the actual Pause receipts."""
         command = start(awake)
         n = command[1][1]
@@ -158,7 +164,7 @@ class SpendTests(unittest.TestCase):
         wait[2][3] = rows
         full = model_encoding_worker.reconstruct(RUN, test_model_past_worker.linked(wait), fields[:3], fields[3])
         self.assertEqual(request, full)
-        return won
+        return won, (writer, verdict, confirmed), request
 
     def complete(self, awake, client, at, pages):
         command = start(awake)
@@ -187,6 +193,8 @@ class SpendTests(unittest.TestCase):
         self.assertEqual(pages[len(pages)][1][2], ["Did", "open_tasks", offer[-1]])
         return state
 
+
+class SpendTests(SpendFixture):
     def test_two_distinct_releases_through_two_confirmed_pages(self):
         cases, symbols = [], {}
         for initial, cache in self.prefix.values():

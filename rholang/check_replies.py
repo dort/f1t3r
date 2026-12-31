@@ -212,6 +212,63 @@ def check_path(path, contract):
     graph.prepare()
 
 
+# The cold Spend client crosses two snapshots before asking for Start.
+# Pin the actual lookup, the link to the live Ask and the final decision
+# check. A different lookup or an unconditional grant has the same arity.
+SPEND_GUARDS = (
+    ("entry", '"ModelHistory"', """["ModelHistory", target]] => { for (@actor <- role) {
+        if (actor == "runner") { for (@index <<- archive) { new result in { new loaded in {
+        lookupNote!(index, target, *loaded) | for (@entry <- loaded) { match entry {
+        [previous, [ref, record, delivery, body]] => result!([height, target, index.nth(0), previous, entry.nth(1)])"""),
+    ("entry", '"ReleaseHistory"', """["ReleaseHistory", target]] => { for (@actor <- role) {
+        if (actor == "runner") { for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
+        new result in { resolvedNote!(facts, store, job, index, target, height, journal.nth(2), *result)"""),
+    ("resolvedNote", "lookupNote", """lookupNote!(index, target, *found) |
+        for (@entry <- found) { match [target, entry] { [[position, step, key], [previous, [ask, ["ModelReport",
+        [[_, through, [client, start, _], recipe], base, ["AwaitAnswer", ["Number", n],
+        ["Context", original, ["Question", input, question], past]]], report, lost], [], [["NoReply"], debit]]]] => {
+        if (key == start and step == ask and question == ask and
+            debit == [input, 1, 2, [ask, start], []] and index.nth(2).contains(start)) {
+        match index.nth(2).get(start) { ["Superseded", [owner, at, command], late, assignment] => {
+        if (command == ["SupersedeModel", ["Number", n], input, ask, original.nth(1), start, report, "owner"] and
+            assignment == [client, through, recipe] and not (at < lost) and not (height < at)) {
+        new phase in { releasePhase!(facts, store, job, index, index.nth(0) - position, base,
+            original, past, n, [ask, start], input, report, owner, height, steps, *phase) |
+        for (@current <- phase) { if (current == []) { out!([]) } else {
+            out!([height, target, index.nth(0), previous, entry.nth(1), [owner, at, command], late, current])"""),
+    ("releasePhase", "readSuccessor", """[0, ["ModelJob" ...rest]] => {
+        if (index.nth(1) == key and store == original and facts.nth(3) == ["Past", past] and
+            facts.nth(4) == ["Model", ["Number", (n + 1)]]) {
+        readSuccessor!(input, [input, 1, 2, key, []], index.nth(3), job, *out) } else { out!([]) }"""),
+    ("readSuccessor", "expected", """new expected in { match claim {
+        [] => expected!(debit) [_, winner, _] => expected!([input, 2, 2, [step, winner], []])
+        _ => expected!([]) } | for (@spent <- expected) {
+        if (event == input and spent != [] and spent == budget) {
+        out!(["Ask", step, [priority, through, claim, recipe], budget]) } else { out!([]) }"""),
+    ("entry", '"ModelAsk"', """match [kind, waiting] { ["Ask", ["ModelJob" ...rest]] =>
+        tracked!(["ModelAsk", *actual.toString(), height, job, store.nth(1), facts.nth(2)])
+        _ => trackDelivery!(decisions.nth(2), kind, *actual.toString(), height, *tracked)"""),
+    ("entry", "checkSpend", """[_, ["StartModel", _, _, _, _]] => { new ready in {
+        checkSpend!(facts, store, job, decisions, height, *ready) | for (@valid <- ready) {
+        if (valid) { govern!(actor, signal, *actual.toString(), facts, store, job, height, *result) }
+        else { decline!(facts, store, job, *result) }"""),
+    ("checkSpend", "queryAttempt", """queryAttempt!(facts, store, job, journal.nth(0), *live) |
+        for (@attempt <- live) { for (@index <<- archive) { match [attempt, journal.nth(2)] {
+        [[[_, through, [], _], _, ["AwaitAnswer", number, ["Context", _, ["Question", input, step], _]]],
+         ["ModelAsk", writer, at, prior, repair, counter]] => {
+        if (writer == step and (at + 4) == through and not (at > height) and
+            repair == store.nth(1) and counter == ["At", number]) { match prior {"""),
+    ("checkSpend", '"Released"', """["Released", event, ask, start, report, owner] => {
+        if (event == input and ask != step and index.nth(1) == [ask, start] and
+            index.nth(3) == [input, 1, 2, [ask, start], []] and index.nth(2).contains(start)) {
+        match index.nth(2).get(start) { ["Superseded", [decision, closed,
+            ["SupersedeModel", ["Number", n], source, old, base, first, lost, "owner"]], _, _] =>
+        out!(decision == owner and not (closed > at) and number == ["Number", (n + 1)] and
+             source == input and old == ask and base == repair and first == start and lost == report)
+        _ => out!(false) } } else { out!(false) }"""),
+)
+
+
 class Processes:
     def __init__(self, source):
         self.tokens = [s for s in TOKEN.findall(source) if not s.startswith("//")]
@@ -317,6 +374,13 @@ class Processes:
             self.signatures[name] = args
             bodies[name] = self.pos
         require("entry" in bodies and "govern" in bodies, "missing controller")
+        if "checkSpend" in bodies:
+            require(self.tokens.count("checkSpend") == 3, "unexpected Spend routes")
+            for name, token, pattern in SPEND_GUARDS:
+                require(name in bodies, f"missing Spend contract {name}")
+                expected = TOKEN.findall(pattern)
+                start = self.tokens.index(token, bodies[name]) - expected.index(token)
+                require(self.tokens[start:start + len(expected)] == expected, f"unexpected Spend guard in {name}")
         self.sealed_sends = SEND in self.tokens
         if self.sealed_sends:
             require("sends" in self.tokens[:self.tokens.index("in")]

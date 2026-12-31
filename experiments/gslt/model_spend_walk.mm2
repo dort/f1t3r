@@ -1,0 +1,25 @@
+; Evidence for the two-release fixture. The report, grant, owner
+; command and checkpoint must match the original writes at each slot.
+(exec 11 (, (Written $v $slot $key $report $owner $command $root)
+            (Found $v $slot $key $report $owner $command $root $previous))
+         (, (Resolved $v $slot $key $report $owner $root $previous)))
+
+; The Note following 11 points back to that report. Its confirmed
+; Pause advances the page once. The next older Note is at 10.
+(exec 12 (, (Resolved $v 11 $key $report $first $before $prior)
+            (Answer $v $first $winner $grant $offer)
+            (Confirmed $v 12 $winner $key $grant $offer $page $rows)
+            (Pause $v $page $before $offer $rows)
+            (Earlier $v 10 $prior $before))
+         (, (Linked $v $winner $page $first)))
+
+; Match the first peek to the pinned read and compare the actual
+; winning request to the independent expansion. No dispatch rule.
+(exec 13 (, (Linked $v $winner $page $first)
+            (Resolved $v 13 $key $report $owner $page $winner)
+            (Head $v 13 $key $report $winner)
+            (Woke $v $owner $step $page)
+            (Ask $v 35 $step $page)
+            (Granted $v $step $start $client $body)
+            (Rebuilt $v $step $start $client $body))
+         (, (Action $v Matched $first $owner $step $start)))
