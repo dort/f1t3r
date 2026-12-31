@@ -1,0 +1,17 @@
+; Follow the same two releases before the second Start and after rollback.
+; The late bytes belong to the first grant, even when they arrived last.
+(exec 11 (, (Open $v $pin $decision $ask $old $owner)
+            (Previous $v $old $owner $prior)
+            (Released $v 37 $pin $prior $decision $step $lost $first $repair $fallback $late $bytes)
+            (Restored $v 5 $fallback)
+            (First $v 37 $step $first $lost $late $request $repair)
+            (Original $v 1 $step $request 200 $bytes))
+         (, (Closed $v $pin $decision $ask $repair $late)))
+
+; Only the second grant contributed the tool result. Require the independent
+; second exchange and the Note linked back to the first report.
+(exec 12 (, (Closed $v $pin $decision $ask $repair $late)
+            (Successor $v 16 $pin $ask $repair $note 2 $grant $response)
+            (Second $v 38 $ask $grant $note $request $response $decision)
+            (Following $v 1 $ask $request 200 $response))
+         (, (Action $v Recovered $late $note)))

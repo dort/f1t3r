@@ -216,6 +216,30 @@ def check_path(path, contract):
 # Spend can follow a release across two snapshots or a fresh Ask
 # through the preceding confirmed pair. Pin the lookups, bindings and
 # final decision check. Swapping the previous Step and Start preserves arity.
+SPEND_PRIOR_GUARDS = (
+    ("entry", '"SpendPrior"', """["RUN_ID", ["SpendPrior", target]] => {
+        for (@actor <- role) { if (actor == "runner") {
+        for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
+        new result in { spendPrior!(facts, store, job, journal, index, target, height, *result) |
+        for (@record <- result) { reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "SpendPrior",
+        "effect": ["Quiet"], "details": [*actual.toString(), record]}) } } } } else {
+        reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []}) } } }"""),
+    ("spendPrior", "resolvedNote", """new found in {
+        resolvedNote!(facts, store, job, index, target, height, journal.nth(2), *found) |
+        for (@release <- found) { match release {
+        [_, [position, _, _], _, [step, start],
+         [_, ["ModelReport", [[_, _, [_, _, called], _], _, _], _, lost], _, _], _, _, _] => {
+        if (position > 3 and not (lost < called)) { new prior in {
+        priorDelivery!(facts, store, job, index, position - 1, step, start, called,
+                       height, journal.nth(2), [], *prior) |
+        for (@pair <- prior) { match pair {
+        [_, [old, _, _], _, _, _, _, _, ["Archived", _, _, [_, 2, 2, key, []] ...rest]] => {
+        if (old == (position - 2) and key == [step, start]) {
+        out!([release, pair]) } else { out!([]) } } _ => out!([])
+        } } } } else { out!([]) } } _ => out!([])"""),
+)
+
+
 SPEND_PAGE_GUARDS = (
     ("entry", '"SpendPage"', """["RUN_ID", ["SpendPage", pin, page]] => {
         for (@actor <- role) { if (actor == "runner") {
@@ -521,7 +545,7 @@ class Processes:
             bodies[name] = self.pos
         require("entry" in bodies and "govern" in bodies, "missing controller")
         paged = "spendPage" in bodies
-        if paged or {"checkSpend", "spendPast", "spendConfirmation"} & bodies.keys():
+        if paged or {"checkSpend", "spendPast", "spendConfirmation", "spendPrior"} & bodies.keys():
             require(self.tokens.count("checkSpend") == self.tokens.count("spendPast") == 3
                     and "readRecorded" in bodies, "unexpected Spend routes")
             run = self.tokens[self.tokens.index('"Accepted"', bodies["readRecorded"]) + 2]
@@ -531,6 +555,11 @@ class Processes:
                         ["@facts", "@store", "@job", "@journal", "@index", "@pin", "@page", "@height", "out"],
                         "unexpected Spend page route")
                 guards += SPEND_PAGE_GUARDS
+            if "spendPrior" in bodies:
+                require(paged and self.tokens.count("spendPrior") == 3 and self.signatures["spendPrior"] ==
+                        ["@facts", "@store", "@job", "@journal", "@index", "@target", "@height", "out"],
+                        "unexpected Spend prior route")
+                guards += SPEND_PRIOR_GUARDS
             if "spendConfirmation" in bodies:
                 require(self.tokens.count("spendConfirmation") == 3 and
                         self.signatures["spendConfirmation"] == self.signatures["spendPast"],

@@ -29,8 +29,8 @@ def command_term(run, uri, signal):
                 command_term(run, uri, page)
                 return bound.invoke(uri, [run_id(run), signal])
         raise ValueError("expected an Ask and a historical page")
-    if signal[:1] == ["RepairReturn"]:
-        require(len(signal) == 2 and signal[1] != [], "expected a saved return target")
+    if signal[:1] in (["RepairReturn"], ["SpendPrior"]):
+        require(len(signal) == 2 and signal[1] != [], "expected an archive position and both writers")
         model_counted.command_term(run, uri, ["ModelHistory", signal[1]])
         return bound.invoke(uri, [run_id(run), signal])
     if signal[:1] == ["RepairPage"]:

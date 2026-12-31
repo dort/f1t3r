@@ -55,9 +55,8 @@ class EmptyPage(ValueError):
     """An explicit empty reply. It supplies no evidence of who won."""
 
 
-def live_start(before, batch, *, capacity, fresh):
-    """Keep both original initial checks and bind each subsequent response to this Ask and page."""
-    before = deepcopy(before)
+def guard_pages(before, batch):
+    """Bind every page response to the original unclaimed Ask."""
     match before:
         case {"run": run, "receipt": {"details": [_, _, [[_, _, [], recipe], _, ["AwaitAnswer", number,
               ["Context", [_, repair, *_], ["Question", event, step], _]]]]}}:
@@ -85,5 +84,11 @@ def live_start(before, batch, *, capacity, fresh):
         # The original reader still checks height, writer, page contents and linkage.
         return [(dict(reply, kind=page[0], details=[writer, value]), writer)]
 
+    return guarded
+
+
+def live_start(before, batch, *, capacity, fresh):
+    """Keep both original initial checks and guard the remaining reads."""
+    before = deepcopy(before)
     route = worker.fresh_start if fresh else worker.live_start
-    yield from route(before, guarded, capacity=capacity)
+    yield from route(before, guard_pages(before, batch), capacity=capacity)

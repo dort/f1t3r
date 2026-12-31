@@ -102,11 +102,17 @@ def checked_read(run, read, command, *, allow_empty=False):
 
 def archived_pair(run, ref, at, command, release):
     """The report is two positions before the pinned debit, even after the head advances."""
+    if isinstance(release, list) and len(release) == 8:
+        count = model_fresh_release_worker.page_count(command, release[2])
+        return prior_pair(run, ref, at, count, command[-1][0], release)
+    raise ValueError("missing prior confirmed pair")
+
+
+def prior_pair(run, ref, at, count, position, release):
+    """Check both reads against one archive height, count and first-debit position."""
     match release:
-        case [_, _, count, link, entry, [_, _, _], _,
+        case [_, _, _, link, entry, [_, _, _], _,
               ["Archived", *answer, ["OwnerConfirmed", _, _, _] as confirmed]] if len(answer) == 8:
-            model_fresh_release_worker.page_count(command, count)
-            position = command[-1][0]
             target = spend.first_report(run, ref, at, position - 2, link, entry)
             check_receipt({"header": release[:3]}, {"header": [at, target, count]})
             return answer, confirmed
