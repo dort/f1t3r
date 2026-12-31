@@ -344,6 +344,30 @@ class PairTests(HistoryFixture):
         del former[4][2]["Route"], former[5]["routes"][17]
         self.assertEqual(peek(former)[3], peek(path.restored)[3])
 
+    def test_no_reply_is_unobserved_and_an_older_reservation_is_an_empty_reply(self):
+        state = self.path(A, B).restored
+        for position in (15, 16):
+            damaged = deepcopy(state)
+            del damaged[5]["routes"][position]
+            self.assertIsNone(issue(self.model, damaged, "runner", ["RoutePair", 16], "peek", 21300))
+
+            def timeout(commands):
+                self.assertEqual(commands, [("runner", ["RoutePair", 16])])
+                raise TimeoutError("unobserved")
+
+            heights = []
+            with self.assertRaises(TimeoutError):
+                paired.recover(RUN, timeout, heights, capacity=CAPACITY)
+            self.assertEqual(heights, [])
+
+            # A slot containing a previous reservation can answer immediately.
+            damaged[5]["routes"][position] = state[5]["routes"][14]
+            reads = Reads(damaged, 21300)
+            with self.assertRaisesRegex(ValueError, "missing RoutePair evidence"):
+                paired.recover(RUN, reads, heights, capacity=CAPACITY)
+            self.assertEqual(heights, [["peek-21300", "RoutePair", 21300]])
+            self.assertEqual(reads.views, [[]])
+
     def test_private_record_and_returned_evidence_must_each_match(self):
         state = self.path(A, B).restored
         for indices, wrong in (
