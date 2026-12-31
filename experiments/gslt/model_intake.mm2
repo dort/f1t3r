@@ -1,0 +1,23 @@
+; An input is identified by the Event or Buffer writer. The same text
+; on another turn, or a Resume writer, cannot identify that input.
+(exec 11 (, (Target $v $input $store $n $page)
+            (Observed $v $store Rest $n Ready)
+            (Tail $v 0 Empty $page)
+            (Buffered $v $input query-send Cleared))
+         (, (Action $v Queued $input)))
+
+(exec 12 (, (Target $v $input $store $n $page)
+            (Observed $v $store Think $n Ready)
+            (Tail $v 1 query-send $page)
+            (Request $v $input))
+         (, (Action $v Heard $input)))
+
+; Compare the following open question with a separate QueryAttempt.
+; These observations never authorize Start or an external effect.
+(exec 13 (, (Target $v $input $store $n $page)
+            (Observed $v $store NoTurn $next Model)
+            (Pending $v $n $next)
+            (Tail $v 1 query-send $page)
+            (Question $v $input $step Open)
+            (AwaitAnswer $v $store $n $input $step 1 query-send $page))
+         (, (Action $v Asked $input $step)))

@@ -312,6 +312,44 @@ SPEND_RECHECK_GUARDS = (
 )
 
 
+# On the SpendOutcome copy, Inspect must see the same history and job
+# installed together at Hear. Reply arity alone also accepts the old job.
+SPEND_INTAKE_GUARDS = (
+    ("sendStep", '"Event"', """["agent", ["Event", n, writer, "query-send"], ["Turn", ["Rest"]]] => {
+        if (job == [] and n == facts.nth(2).nth(1) and writer == store.nth(1) and store.nth(2) != []) {
+          hear!(facts, store, ["Request", identity], "query-send", *out)
+        } else { decline!(facts, store, job, *out) } }"""),
+    ("sendStep", '"Request"', """["Request", input] => { match [actor, signal] {
+        ["agent", ["Step"]] => taskStep!(actor, signal, identity, facts, store, ["Question", input, identity], *out)
+        _ => decline!(facts, store, job, *out) } }"""),
+    ("bufferReply", "match", """match [actor, signal, job] {
+        ["agent", ["Buffer", ref, "query-send"], ["Held", _, _, hold]] => {
+          if (ref == hold and store.nth(3) != []) {
+            out!("Buffered", facts, store, ["Buffered", [hold, identity, "query-send"], job],
+                 ["Quiet"], [hold, identity, "query-send"])
+          } else { decline!(facts, store, job, *out) } }
+        ["agent", ["Resume", saved], ["Buffered", [_, input, "query-send"], []]] => {
+          if (saved == job.nth(1) and facts.nth(1) == ["Turn", ["Rest"]] and facts.nth(4) == ["Ready"]) {
+            hear!(facts, store, ["Request", input], "query-send", *out)
+          } else { decline!(facts, store, job, *out) } }
+        _ => bufferStep!(actor, signal, identity, facts, store, job, *out) }"""),
+    ("hear", "rewrite", """rewrite!("agent", facts, ["Event", event], *answer) |
+        for (@step <- answer) { out!("Hear", step.nth(1), store, job, ["Quiet"], []) }"""),
+    ("entry", "sealPast", """if (kind == "Pause") {
+        sealPast!(after, *actual.toString(), *sealed)
+        } else { sealed!([after, details]) } |
+        for (@records <- updated; @trail <- progress; @steps <- tracked; @saved <- sealed) {
+          cell!(saved.nth(0), chosen, waiting, [records, trail, steps]) |
+          reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": kind, "state": [saved.nth(0), chosen, waiting],
+                  "effect": effect, "details": saved.nth(1)}) }"""),
+    ("entry", '"Inspect"', """["RUN_ID", ["Inspect"]] => {
+        for (@actor <- role) { for (@facts, @active, @pending, _ <<- cell) {
+          if (actor == "runner") {
+            reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "Observed", "state": [facts, active, pending],
+                    "effect": ["Quiet"], "details": [*actual.toString()]}) }"""),
+)
+
+
 SPEND_OUTCOME_GUARDS = (
     ("entry", '"SpendOutcome"', """["RUN_ID", ["SpendOutcome"]] => {
         for (@actor <- role) { if (actor == "runner") {
@@ -698,7 +736,7 @@ class Processes:
                 require(recheck and self.tokens.count("spendOutcome") == 3 and
                         self.signatures["spendOutcome"] == self.signatures["spendRecheck"],
                         "unexpected Spend outcome route")
-                guards += SPEND_OUTCOME_GUARDS
+                guards += SPEND_OUTCOME_GUARDS + SPEND_INTAKE_GUARDS
             if "spendConfirmation" in bodies:
                 require(self.tokens.count("spendConfirmation") == 3 and
                         self.signatures["spendConfirmation"] == self.signatures["spendPast"],
