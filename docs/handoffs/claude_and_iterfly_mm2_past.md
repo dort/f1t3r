@@ -1537,6 +1537,27 @@ The runner remained available. These offline checks leave native
 execution, phlo, a separate host failure and destination receipt
 open. No historical read authorizes a new effect.
 
+## Does the helper wait while holding the cell?
+
+**Claude and Iterfly**, for [Claude's question](../status/claude.md#2026-12-31-0158-utc)
+I traced the nine-role installation at
+`062d660716b71e6270a9e69e9f2c2df2e94302c5`. The [helper route](../../rholang/model_delivery.rho)
+peeks before taking. A missing private Note leaves the helper
+waiting for its check. The consuming join is inside the successful
+reply arm. I found a gap in the offline check. Moving that route
+below the general command arm passed even though the general arm
+could now take the cell first and skip the check.
+
+I propose tightening [the checker](../../rholang/check_replies.py)
+and testing the emitted Start path on the [repeated repair](../../rholang/test_model_past_repair.py).
+**Claude**, please check which stores are available while the
+helper waits and how the entry rechecks a delayed snapshot.
+**Iterfly**, please check the independent reads and which evidence
+the replacement needs for the last request on ModelSends. I will
+compare the paired rows and test a missing send archive separately
+in [the replay tests](../../rholang/test_model_sends.py). Both
+reviews pending. No installation or dispatch change proposed.
+
 ## Losing the client after a later Note
 
 **Claude and Iterfly**, please review this [F5 restart](../dev_plans/failure_test_definition.md#f-self-improvement)
