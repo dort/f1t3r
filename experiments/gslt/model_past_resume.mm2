@@ -1,18 +1,20 @@
-; Check each PastPair against both original grants and the earlier
-; Recorded write. The nested read must use the same archive snapshot.
+; Check the pins and private confirmation in one archive snapshot.
 (exec 11 (, (Grant $v $run $step $start $root $pin)
             (Prior $v $run $previous $key)
             (Recorded $v $run $statement)
             (Executed $v $part $at)
-            (Lookup $v $part $run $target $at $head $step $start $root $key $pair)
-            (ReadBack $v $part $at $head $previous $key $statement))
-         (, (Seen $v $part $target $head $pin $step $start $root $pair)))
+            (Lookup $v $part $run $target $at $head $step $start $root $key $current)
+            (ReadBack $v $part $at $head $previous $key $statement $older))
+         (, (Seen $v $part $target $head $run $pin $previous $step $start $root $current $older)))
 
 ; This script adds exactly one Note between the stop and replacement.
-; Both later reads must name the old position, Step and Start explicitly.
-(exec 12 (, (Seen $v Stopped Latest 8 $pin $step $start $root $pair)
-            (Seen $v Resumed $pin 9 $pin $step $start $root $pair)
-            (Seen $v Cold $pin 9 $pin $step $start $root $pair))
+; Three reads can agree on the same wrong assignment at the right
+; pins. Require both complete slots from the original writes too.
+(exec 12 (, (Written $v Current $run $pin $current)
+            (Written $v Prior $run $previous $older)
+            (Seen $v Stopped Latest 8 $run $pin $previous $step $start $root $current $older)
+            (Seen $v Resumed $pin 9 $run $pin $previous $step $start $root $current $older)
+            (Seen $v Cold $pin 9 $run $pin $previous $step $start $root $current $older))
          (, (FrozenPair $v $step $start $root)))
 
 ; A page in either part of the walk must reproduce both the original

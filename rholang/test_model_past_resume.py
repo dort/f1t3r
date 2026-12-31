@@ -8,12 +8,14 @@ import unittest
 from unittest.mock import patch
 
 from experiments.gslt.check_row_evidence import compare_actions
-from . import (activation_race, activation_replay, evidence, model_past, model_past_pair as pair,
+from . import (activation_race, activation_replay, evidence, model_body, model_flat, model_past, model_past_pair as pair,
                model_past_worker as worker, model_window)
 from .test_activation_race import RUN, URI
+from .test_gslt import emitted
 from .test_model_past import PAUSES
 from .test_model_past_pair import PairFixture, observe
-from .test_model_release_race import compact_size
+from .test_model_past_worker import observation
+from .test_model_release_race import WRITES, compact_size
 from .test_model_return import broken_relay_evidence
 from .test_trial_check import receipt, row
 
@@ -193,16 +195,24 @@ class ResumeTests(unittest.TestCase):
                                                  for pair in ((77, 79), (64, 66))])
         self.assertEqual(self.result["heights"], [[row(trace, i)["deploy"], receipt(trace, i)["kind"],
                                                    receipt(trace, i)["height"]] for i in range(2, 116)])
-        for i, target, head, positions, total in (
-            (89, [], 8, [6, 5, 4], 12205),
-            (105, self.pin, 9, [3, 2, 1], 13329),
-            (109, self.pin, 9, [6, 5, 4, 3, 2, 1], 18325),
+        for i, target, head, positions, sizes in (
+            (89, [], 8, [6, 5, 4], (7211, 4994)),
+            (105, self.pin, 9, [3, 2, 1], (7502, 5827)),
+            (109, self.pin, 9, [6, 5, 4, 3, 2, 1], (7502, 10823)),
         ):
             lookup, *pages = [receipt(trace, j) for j in range(i, i + len(positions) + 1)]
             self.assertEqual(lookup["details"][1][1:3], [target, head])
-            self.assertEqual(sum(map(compact_size, [lookup, *pages])), total)
+            self.assertEqual((compact_size(lookup), sum(map(compact_size, pages))), sizes)
             for position, page in zip(positions, pages, strict=True):
                 self.assertEqual(page["details"][1], receipt(trace, PAUSES[position - 1])["details"])
+        # Separate work by the agent from both recovery routes. Even identical
+        # page contents can have different costs in bytes for their reader IDs.
+        self.assertEqual(sum(compact_size(receipt(trace, i)) for i in range(93, 104)), 18258)
+        self.assertEqual(compact_size(receipt(trace, 104)), 6428)
+        self.assertEqual(sum(compact_size(receipt(trace, i)) for i in range(110, 113)), 4994)
+        for i in (106, 107, 108):
+            delta = compact_size(receipt(trace, i + 7)) - compact_size(receipt(trace, i))
+            self.assertEqual(delta, len(row(trace, i + 7)["deploy"]) - len(row(trace, i)["deploy"]))
         self.assertEqual([receipt(trace, i)["kind"] for i in (93, 98, 103)], ["Hear", "Note", "Pause"])
         # An altered owner writer shared by all four readers on both paths
         # still disagrees with the original Pause in the command replay.
@@ -212,6 +222,100 @@ class ResumeTests(unittest.TestCase):
                 view["receipts"][0]["details"][1][1][1][2][-1] = "other-owner"
         with self.assertRaisesRegex(ValueError, "unexpected deploy receipt"):
             self.host.replay(self.result, changed)
+
+    def recover_both(self, trace):
+        """Only the runner reads survive. Check the commands, including the first page after the stop."""
+        def walk(first, last, saved, pin):
+            batches = iter(range(first, last + 1))
+
+            def peek(commands):
+                (role, signal), = commands
+                self.assertEqual(role, "runner")
+                i = next(batches, None)
+                if i is None:
+                    self.assertEqual(last, 92)
+                    page = saved["pages"][-1][1]["details"][1]
+                    self.assertEqual(signal, ["PastPage", model_past.predecessor(*page)])
+                    raise InterruptedError
+                record = row(trace, i)
+                term = worker.command_term(RUN, URI, signal)
+                reply = activation_race.agreed(record, evidence.KEYS[role], term, RUN)
+                return [(reply, record["deploy"])]
+
+            proofs = worker.cold_notes(RUN, peek, [], capacity=65536, target=pin, joined=True, walk=saved)
+            self.assertEqual(list(batches), [])
+            return proofs
+
+        saved = {}
+        with self.assertRaises(InterruptedError):
+            walk(89, 92, saved, [])
+        pin = saved["target"]
+        resumed = walk(105, 108, json.loads(json.dumps(saved)), pin)
+        self.assertEqual(resumed, walk(109, 115, None, pin))
+        return resumed
+
+    def test_both_recovered_requests_match_the_emitted_steps_and_live_grants(self):
+        trace = self.host.trace
+        arms = self.host.source.split("match [actor, facts, signal] {")[1].split("_ =>")[0].splitlines()
+        ask, = (arm.strip() for arm in arms if '["Step"]' in arm)
+        pages = {i: receipt(trace, pause)["details"] for i, pause in enumerate(PAUSES[:6], 1)}
+        for proof, position, step in zip(self.recover_both(trace), (8, 7), (77, 64), strict=True):
+            heard = receipt(trace, step - 1)["state"][0]
+            kind, facts, effect, details = emitted(ask, "agent", heard, ["Step"])
+            self.assertEqual((kind, facts, details), ("Ask", receipt(trace, step)["state"][0], []))
+            self.assertEqual(effect, ["AskModel", ["Number", proof["number"]], heard[3][1]])
+            # A separate ModelHistory before the stop saw the same entry.
+            run, pin, slot = original_slot(trace, position)
+            history = receipt(trace, WRITES[position] + 3)
+            self.assertEqual((run, pin), (history["run"], [position, *proof["key"]]))
+            self.assertEqual(history["details"][1], [history["height"], [], position, *slot])
+            # Recreate the request from the live worker before Note, using
+            # only original Pause writes to expand the linked history.
+            before, won, after = (model_past.expand(observation(trace, step + i), pages) for i in (1, 2, 3))
+            live = model_flat.live_start(before)
+            self.assertEqual(next(live)[3], proof["key"][0])
+            request = live.send((won["read"], won["receipt"], after))
+            live.close()
+            self.assertEqual(proof["position"], position)
+            self.assertEqual(proof["key"], [row(trace, step)["deploy"], won["read"]])
+            self.assertEqual(proof["key"][0], request["request_id"])
+            self.assertEqual(proof["request_body"], request["payload"].hex())
+            self.assertEqual(proof["client_response"]["body"],
+                             model_body.response_bytes(model_body.reports(won["read"])[0]).hex())
+
+    def test_agreeing_reads_can_change_the_request_or_response_at_the_same_pin(self):
+        original = self.recover_both(self.host.trace)
+        cases = [comparison(self.host.trace)]
+        for index in (0, 1):
+            for fault in ("start", "through", "response", "note", "helper"):
+                changed = deepcopy(self.host.trace)
+                for batch in (89, 105, 109):
+                    for view in row(changed, batch)["views"].values():
+                        newer, prior = view["receipts"][0]["details"][1][3:]
+                        _, note, helper, report = (newer[1], prior[4])[index]
+                        if fault == "start":
+                            note[1][2][2] += 1
+                        elif fault == "through":
+                            note[1][1] += 1
+                        elif fault == "response":
+                            report[0] = model_body.reports(note[1][2][1])[1]
+                        elif fault == "note":
+                            note[-1] += 1
+                        else:
+                            helper[2] += 1
+                with self.subTest(index=index, fault=fault):
+                    recovered = self.recover_both(changed)
+                    self.assertEqual(recovered[1 - index], original[1 - index])
+                    old, new = original[index], recovered[index]
+                    self.assertEqual(new["key"], old["key"])
+                    self.assertNotEqual(new, old)
+                    self.assertEqual(len(new["request_body"]), len(old["request_body"]))
+                    self.assertEqual(new["request_body"] != old["request_body"], fault in ("start", "through"))
+                    self.assertEqual(new["client_response"] != old["client_response"], fault == "response")
+                    cases.append((comparison(changed)[0], None))
+        if os.getenv("MORK_BIN"):
+            counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_past_resume.mm2", cases)
+            self.assertEqual(counts, {"Recovered": 1, "withheld": 10})
 
     def test_pending_page_is_not_the_scripted_interruption(self):
         for pending in (92, 106):
@@ -245,7 +349,7 @@ class ResumeTests(unittest.TestCase):
                 cases.append(([tuple("changed" if x == rows else x for x in fact)
                                if fact[0] != name else fact for fact in facts], None))
         counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_past_resume.mm2", cases)
-        self.assertEqual(counts, {"Recovered": 3, "withheld": 3 * 160})
+        self.assertEqual(counts, {"Recovered": 3, "withheld": 3 * 173})
 
     @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN to check the two pinned lookups")
     def test_mm2_checks_the_moving_head_and_both_original_grants(self):
@@ -277,6 +381,37 @@ class ResumeTests(unittest.TestCase):
         self.assertEqual(counts, {"Recovered": 1, "withheld": 5})
 
 
+def original_slot(trace, position):
+    """Rebuild either ordinary slot from the writes, without any history lookup."""
+    step_batch = WRITES[position] - 7
+    previous = WRITES[position - 1] - 7
+    link = [row(trace, i)["deploy"] for i in (previous, previous + 2)]
+    event, step, start, send = (row(trace, step_batch + i)["deploy"] for i in (-1, 0, 2, 5))
+    ask, grant, confirmed, note, helper = (receipt(trace, step_batch + i) for i in (0, 2, 3, 4, 5))
+    facts, store, (_, question, priority, through, _, recipe) = ask["state"]
+    number = facts[4][1]
+    fields = [priority, through, [worker.A, start, grant["height"]], recipe]
+    context = ["Context", store, question, facts[3][1]]
+    base = confirmed["details"][2][1]
+    offer = note["state"][2][1]
+
+    # This script submits the spaced response. Check the exact term in
+    # the four simulated block views before using that spelling as evidence.
+    body = model_body.reports(start)[0]
+    target = [store[1], recipe]
+    answer = ["AnswerModel", number, event, step, target, start, ["Wants", "open_tasks"], body]
+    for offset, role, signal in (
+        (0, "agent", ["Step"]), (2, "runner", ["StartModel", number, event, step, target]),
+        (4, "runner", answer), (5, "helper", ["Start", offer]),
+    ):
+        activation_race.check_inclusion(row(trace, step_batch + offset), evidence.KEYS[role],
+                                        worker.command_term(ask["run"], URI, signal))
+    record = ["ModelNote", fields, base, context, offer, note["details"][2], note["height"]]
+    delivery = ["helper", send, helper["height"]]
+    debit = [event, 1, 2, [step, start], []]
+    return ask["run"], [position, step, start], [link, [step, record, delivery, [body, debit]]]
+
+
 def comparison(trace):
     """Intern whole terms, keeping the next checkpoint separate for the MM2 join."""
     atoms = {}
@@ -296,6 +431,8 @@ def comparison(trace):
     facts = [
         ("Grant", *map(atom, (grant["run"], step, start, root, [8, step, start]))),
         ("Prior", *map(atom, (prior_grant["run"], [7, old, won], [old, won]))),
+        ("Written", "Current", *map(atom, original_slot(trace, 8))),
+        ("Written", "Prior", *map(atom, original_slot(trace, 7))),
         ("Recorded", atom(recorded["run"]), atom(["OwnerConfirmed", *recorded["details"]])),
     ]
     for kind, batch in (("Stopped", 89), ("Resumed", 105), ("Cold", 109)):
@@ -307,9 +444,9 @@ def comparison(trace):
             ("Executed", kind, atom(reply["height"])),
             ("Lookup", kind, atom(reply["run"]), "Latest" if target == [] else atom(target),
              atom(at), count(head), atom(ask), atom(note[1][2][1]), atom(note[3][3][-1]),
-             atom(link), atom([current, before, entry])),
+             atom(link), atom([link, current])),
             ("ReadBack", kind, atom(when), count(observed), atom(previous),
-             atom([entry[0], entry[1][1][2][1]]), atom(statement)),
+             atom([entry[0], entry[1][1][2][1]]), atom(statement), atom([before, entry])),
         ])
 
     def page(cursor, rows):
