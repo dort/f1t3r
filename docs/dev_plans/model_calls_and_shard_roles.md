@@ -678,8 +678,17 @@ the delivery at 10 to recover both requests. The [live client](../handoffs/claud
 also needs an open assignment, its own winning verdict and
 a matching confirmation. In all 12 offline interruptions
 where the peer won during reconstruction, the loser produced
-no request. After a successful second answer the next input
-still needs a reader for two outcomes sharing one Pause.
+no request.
+
+On the [success path](../handoffs/claude_and_iterfly_mm2_past.md#two-outcomes-on-one-page),
+report 11 added no page. The next Note and the confirmed
+delivery both occupy position 12. The client now verifies the
+release behind the Note and follows its predecessor to 10.
+Only the second answer contributed a tool result. Both clients
+could win the next input. After a fresh loss on question 34,
+a cold reader recovered the first hold. A second explicit
+owner release still required the original key. These checks
+were offline.
 
 On the [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#which-snapshot-supplies-a-grant),
 the head keeps one helper grant. The next Note or report archives

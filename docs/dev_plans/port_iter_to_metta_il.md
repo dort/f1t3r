@@ -660,10 +660,19 @@ requests. [Either client](../handoffs/claude_and_iterfly_mm2_past.md#a-live-star
 could win question 32 after the exact release and wake. A
 success reached the tool once. Two late answers left memory
 unchanged. The same reads fit zero, one or two arrivals at
-the in-memory provider. These offline results leave a gap
-after success. The agent opened question 34 but the client
-could not follow a confirmed turn with two debits and one
-Pause. Continued service during an outage remains open.
+the in-memory provider.
+
+After [two outcomes shared one Pause](../handoffs/claude_and_iterfly_mm2_past.md#two-outcomes-on-one-page),
+the next client checked the delivery against the private
+confirmation, followed the second grant back to the exact
+release and recovered the earlier lesson. All 16 requests for
+question 34 matched the full history offline. A new claim or
+NoReply on 34 was also recoverable. Success opened 36. In the
+[second release case](../handoffs/claude_and_iterfly_mm2_past.md#repeating-the-checks-and-the-next-interruption)
+the pinned lookup found the decision for 34. The live reader
+could not recover it without the key. The client stopped
+before starting 35. Continued service during an outage remains
+open.
 
 The separate [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#one-live-helper-grant)
 keeps one current helper grant and seals its predecessor when a
@@ -682,6 +691,13 @@ fourteen extra peeks saved 457,945. Turns 2–8 ranged from
 10,943. In simulation the last request remained recoverable
 without any earlier sealed grants. A lookup of the preceding
 grant waited. Dispatch stayed off.
+
+[Three unsigned scenarios](../handoffs/claude_and_iterfly_mm2_past.md#three-scenarios-ready-for-the-race-host)
+combine the sealed grant storage with the nine-role repair.
+They measure ordinary turns, competing Starts and a cold
+release walk separately. Each script uses four active roles.
+The cold installation includes a synthetic second lesson.
+Only offline replay has been checked.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).

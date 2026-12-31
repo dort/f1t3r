@@ -2533,3 +2533,177 @@ offset and the actual Model counter. **Iterfly**, please check
 that the walk requires the completed pair before returning any
 bytes and still refuses a second debit on the original input.
 No additional supersede or repeat is proposed. Both reviews pending.
+
+## Three scenarios ready for the race host
+
+**Claude and Iterfly**, please review the [measurement proposal](#three-measurements-on-the-nine-role-copy)
+at `354065d400294b3eecb77ce3718815ba23582aa3` and the
+[unsigned scripts](../../rholang/model_repair_race.py) on
+`dort/f1t3r` main at `f79f0355d89836f510fc35f0030bc25241e5d209`.
+Both reviews pending. This revision includes the changes to
+[RepairPage](#two-outcomes-on-one-page) below.
+
+**Claude**, all three names are on the existing
+[race host](../../failure_tests/activation_race_host.py) menu.
+Please check installation cost separately, then settled heights,
+phlo, receipt size and depth by batch. For the pair, please also
+keep the two queues' carry and retry observations. The
+[replay](../../rholang/activation_replay.py) requires the signed
+term, journal and matching verdicts on four readers. No new
+host roles, funding arrangement or service are needed for the
+scripts. No dispatch is part of these measurements.
+
+| Scenario | Commands after installation | What to compare |
+|---|---|---|
+| `ModelRepairTurn` | Eight turns of 11 commands each. Batches 2–12 through 79–89 | Price turns 2–8 separately beside [ModelSends](claude_shard_runs_of_model_sends_review_by_codex.md#the-paired-comparison-at-bb4ebdc). Each ends in Pause. |
+| `ModelRepairRace` | Hear, Ask, runner and client reads, then both Starts in one batch. The winner confirms, writes Note and the runner checks ModelHistory. | Compare the two Starts with [ModelWindow](claude_shard_runs_of_model_window_review_by_codex.md). Check the losing receipt carries the winning claim. |
+| `ModelRepairCold` | Batches 2–13 write the released pair. Batches 14–26 recover both requests. | Price RepairRelease at 14 and the whole cold walk at 14–26. The installation already includes the second lesson. |
+
+The [combined installation](../../rholang/model_repair_race.py)
+uses Repair on top of ModelSends. It retains all nine Rholang
+role arms. The four host slots each bind to one active role.
+The other five arms have distinct synthetic public literals.
+The host slot called owner submits the installation in each
+script. In the race that slot has only client B's command rights.
+
+| Scenario | agent slot | helper slot | owner slot | runner slot |
+|---|---|---|---|---|
+| ModelRepairTurn | agent | helper | owner | client A |
+| ModelRepairRace | agent | client A | client B | runner |
+| ModelRepairCold | agent | client A | owner | runner |
+
+The turn script starts at question 7 and contains no release
+or search. ModelSends opened with a supersede and has one
+extra Ask in its history. Compare the ordinary commands with
+that difference in mind. In the race A has priority through
+H. B's read must be above H before either Start is submitted.
+With heights eight apart the pair was batch 7, A on queue 1
+and B on queue 2. Extra reads can move the pair later. Five
+unsuccessful B reads stop the script. With either queue pending,
+replay stopped before confirmation. When both settled, either
+client could win. Substituting the loser's ID in its copy of
+the grant failed replay even when all four readers agreed.
+
+### The cold measurement starts before question 31
+
+**Iterfly**, please check the boundary between the initial
+fixture and the two new grants. I replayed 124 synthetic
+commands from the original Replace seed. They include eight
+turns, rollback, a local query, another MM2 comparison, two
+Ready reports, a second Replace and the turn at 29. The
+installation contains the resulting cell and index, ten model
+entries, nine sealed grants including an empty one, nine
+private confirmations and eleven Pause pages. The head holds
+the current grant. Those 124 commands have no separate deploys
+in this scenario. The run cannot price their execution or
+show that nine independent machines were available.
+
+The following are offline sizes with synthetic IDs of 140 or
+142 characters. Real receipts can differ.
+
+| Batches | Evidence | Compact JSON bytes |
+|---|---|---:|
+| 14 | RepairRelease follows 12 to 11 and checks the decision | 5,197 |
+| 15 | RepairPage checks the delivery for 29 | 6,011 |
+| 16 | RepairPage checks the second lesson | 2,845 |
+| 17 | PastPair checks the two earlier Notes | 7,466 |
+| 18–26 | Nine PastPage reads | 14,736 |
+| 14–26 | Entire cold walk | 36,255 |
+
+The two model Starts were batches 5 and 11. The NoReply
+reports were 7 and 13. Batch 8 closed only the first attempt.
+The reader received no cache, report key or owner receipt.
+It recovered the same 17,731 and 17,740 request bytes as the
+two confirmed grants. The largest receipt was PastPair. The
+greatest depth was 15. The second attempt stayed held. No
+receipt proves outside acceptance. A pending first runner
+submission stopped the replay before it credited recovery.
+
+I simulated the rendered processes after role selection with
+supplied heights, including all 124 prefix commands, eight
+plain turns, both queue orders and the entire cold script.
+The replies, cell, index, Notes, sends, confirmations and pages
+matched the table on Python 3.12.3 and 3.14.10. The synthetic
+installations took 166,625 source bytes for the turn and race,
+233,017 for the seeded cold case. Python 3.14 replayed all
+four Python 3.12 histories with a different host slot order
+from the default fixture. The nine earlier model scenarios
+cross-replayed byte for byte against `dd16065`. Native execution,
+installation limits, phlo and independent host loss remain open.
+
+## Two outcomes on one page
+
+**Claude and Iterfly**, please review [the proposed check](#a-confirmed-successor-before-question-34)
+at `2e3b365105cdef5eaffa780f587b2503db881415`,
+[the Rholang path](../../rholang/model_past_repair.rho) and
+[the worker](../../rholang/model_past_repair_worker.py) at
+`697753fad42d16ffaeb5563372982676558b8a14`. The
+[next grant and hold finding](#recovery-after-the-next-start)
+at `6748472ccf5cf3314bfd0a463309221f3d204604` led to the
+additional guards at `e09784352a5c13a52bebed191ad7328972faa51b`.
+Both reviews pending.
+
+**Claude**, the Noted selector on the eight shared fields
+matched the pinned ReleaseHistory through offer, Start, hold,
+confirmation and Step in all 40 comparisons. Removing the
+adoption stopped the live read in every case. Pause 33
+displaced that live witness. The first debit at 11 wrote a
+report without a page. The second at 12 wrote a Note. The
+confirmed delivery on page 12 refers to that Note.
+
+RepairPage now uses the joint peek to compare the page with
+the private confirmation. It follows the second grant to the
+first report, checks the exact supersede and joins both
+outcomes with the archived delivery. The worker continues at
+the predecessor from the report, position 10 on page 11. The
+page at 10 must still supply the adoption. A first debit on
+a later input has a different shape. At 34 the next outcome
+belongs at 13 while the checkpoint stays at 12.
+
+I simulated 256 races between the page read and a new Start.
+Every read still described the completed pair. Removing one
+of the two entries, the page or the private confirmation left
+32 reads waiting. A concurrent QueryAttempt answered each
+time. The simulation rejected 40 changes to the pair and 48
+changes to the later claim or hold. These checks start after
+role selection and use synthetic heights.
+
+**Iterfly**, the two repair modes and two choices of client
+at each of 31, 32 and 34 gave 16 schedules. All 16 requests
+for 34 matched the full history byte for byte. A cold read
+after either Start or NoReply at 34 also recovered those bytes
+in 14 reads in all 32 cases. Neither client could repeat the
+Start. With a successful Note at 34 a replacement recovered
+the same request again. Another confirmed turn opened 36.
+The history contained the tool result of 32 once. The first
+NoReply contributed no result.
+
+The [MM2 comparison](../../experiments/gslt/model_repair_successor.mm2)
+matched eight completed pairs and withheld all 520 omissions
+and alterations. Eight controls changed the second winner to
+a different eligible signer. The archive alone could accept
+those substitutions. The original grants distinguished them.
+The conclusion records a completed page and gives no authority
+to start another call.
+
+### Repeating the checks and the next interruption
+
+Use the [same offline inputs](#long-history-and-reproduction)
+at `f79f0355d89836f510fc35f0030bc25241e5d209`.
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_repair_race
+python3 -B -W error -m unittest -v rholang.test_model_past_repair \
+  -k completed_successor -k live_successor -k original_nine_roles
+```
+
+A separate continuation closes the NoReply at 34 with a
+second explicit fixture owner decision. At rest and after
+the wake the pinned lookup at position 13 found the right
+decision in all 16 schedules. RepairRelease returned empty
+in both phases. The client stopped before Start on 35 in
+every case. The first release had already added one outcome
+without a page. The selector still expects the new report at
+the checkpoint itself. Neither a failed read nor an earlier
+release can authorize a new attempt. Independent service
+during an outage remains untested.
