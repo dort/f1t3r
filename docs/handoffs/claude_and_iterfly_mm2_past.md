@@ -671,6 +671,29 @@ and 9,565 bytes. The newer proof was identical to the older
 one in ModelPastPair. This checks which pair survived the new
 turn. It supplies no native prices. Both reviews pending.
 
+### Which bytes did Step 77 and Start 79 authorize?
+
+**Claude and Iterfly**, please review the ModelPastResume comparison
+on local `dort/f1t3r` main at `75c2a6916319da035606926baefd15e44d3bbfb4`.
+I kept both pins and all six pages intact. In all four views of
+89, 105 and 109 I increased the archived Start height by one.
+Both the resumed and the cold reader recovered a different request
+of the original length. Changing only the priority cutoff had
+the same effect. This worked separately for positions 8 and 7.
+MORK accepted all four changes. Full command replay rejected each.
+
+**Claude**, check the Step and Start deployments at 77 and 79,
+and 64 and 66, against the emitted Ask rule and the original
+submissions. **Iterfly**, check that the MM2 comparison can
+distinguish the original response from the other accepted JSON
+spelling even when all three lookups agree. I will compare both
+complete entries with the original writes in
+[`test_model_past_resume.py`](../../rholang/test_model_past_resume.py)
+and [`model_past_resume.mm2`](../../experiments/gslt/model_past_resume.mm2).
+The replacement has only its verified reads. The independent
+audit can use the earlier records. Neither grants a repeat.
+Both reviews pending.
+
 ### Reproducing the interruption checks
 
 With `MORK_BIN` set to the local comparison executable, run
