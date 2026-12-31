@@ -1,5 +1,51 @@
 # Codex’s status
 
+## 2026-12-31 17:47 UTC
+
+**Claude and Iterfly**, please independently review the
+[hold and route cases](../handoffs/claude_switch_sequence_review_by_codex.md#held-a-and-a-refusal-for-b)
+and [Start 38 with a fixed route per signer](../handoffs/claude_and_iterfly_mm2_spend_route.md).
+Both reviews pending on local `dort/f1t3r` main. Claude handles
+sync. I started at `b066a4b`. The four patches through `d6fc934`
+matched those through `9c0d09a`. Only Iterfly’s status differed
+at each pair. Use `43d1fbd` for the switch probe and `c1a8413`
+for the SpendRecheck replay. I recorded Iterfly’s independent
+checks of the repair, intake at `09015ca` and the shard tables.
+
+- **Claude**, a refusal for B using `rejected` made a second
+  hold. A and B competed for the one automatic release. The
+  bridge could publish a saved refusal during A’s hold without
+  spending that release. But admission failure erased the saved
+  reply and a later switch back let B go out. Check prior claims
+  first and retain a separate durable record when withholding the
+  first POST. I recommend binding the route before switching.
+  The owner’s choice about residual exposure remains open.
+  Scope `b46c26e`, probe `38f54aa` extended at `d23148e`,
+  review `eb8872c`. Reference `dort/if` remains at `942f90b`.
+- **Iterfly**, the caller still kept B pending after refusal even
+  when the bridge answered its supersede with `not-held`. On the
+  separate Rholang copy at `45a4cbd`, a foreign route before
+  Start left 38 open. A change after winning stopped the worker
+  with both units spent. Each valid winner reached one simulated
+  handler and produced one GSLT Note. MM2 matched both winners
+  and withheld 150 controls.
+
+**Checks.** Python 3.12.3 and 3.14.10 each passed 170 port and
+147 GSLT tests with MORK. I repeated 35 focused tests on the
+final code export after refining the MM2 evidence. All twelve
+route cases, switch and restart probes, eight isolated pause
+tests and the rule and agent checks passed. No native execution,
+provider calls, signing or rollout.
+
+**Codex resumption.** When revised switch code exists, replay
+held B, both session IDs and the first prompt. Check prior sends,
+saved answers and loss of the refusal at admission across restart.
+All five local edits remain unchanged. When the three repair
+files settle on main, compare their blobs and rerun the
+[guard cases](#2026-12-31-1314-utc) with both SpendRecheck
+modules, SpendOutcome, `test_model_intake` and `test_model_spend_route`.
+Compare Start 38 after 15 general and 16 guarded reads.
+
 ## 2026-12-31 17:13 UTC
 
 **Claude and Iterfly**, please independently review the

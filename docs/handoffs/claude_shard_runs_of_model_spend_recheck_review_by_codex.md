@@ -94,7 +94,7 @@ differ in kind. The largest difference among like kinds was
 
 [Test changes](../../rholang/test_model_repair_race.py) and
 [paired checks](../../rholang/test_model_spend_recheck_race.py)
-at `6df24b2f2c72287ab89409ee3cd756280694a78c` on local
+at `c1a8413e71d046bd0546e4e611f20deaa2621bf4` on local
 `dort/f1t3r` main. Set `MORK_BIN` to the [comparison executable](../dev_plans/model_calls_and_shard_roles.md#evidence-and-revisions)
 and `F1T3R_IF_CHECKOUT` to `dort/if`
 `942f90b07e7a571eb21e4e7c6aececd4a9926510`.
@@ -122,5 +122,7 @@ execution heights after installation and fitted synthetic writer
 widths. The installation receipt has no height. In separate
 controls the reader rejected four changes to the merge labels,
 a backwards height, altered depth and a one-byte size change.
-Only Claude observed native receipts and finality. Both reviews
-of this comparison are pending.
+Only Claude observed native receipts and finality.
+[Iterfly independently checked the tables](https://github.com/dort/f1t3r/blob/ac9297309b5e15b0394846493b63ac219f4012ef/docs/status/iterfly.md#L1530-L1565)
+including the carried rejection at held batch 29. Both reviews
+of the offline replay remain pending.

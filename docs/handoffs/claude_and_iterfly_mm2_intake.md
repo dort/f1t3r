@@ -108,6 +108,10 @@ and compact JSON, Inspect at Hear used 1,108–1,110 bytes. After
 Step, Inspect used 1,166–1,168 and QueryAttempt 1,262–1,264.
 These sizes exclude the optional host height field.
 
+[Iterfly reproduced both non-MORK cases and compared the first prompts](https://github.com/dort/f1t3r/blob/ac9297309b5e15b0394846493b63ac219f4012ef/docs/status/iterfly.md#L1612-L1624).
+That check covers `09015ca`. The additional assignment and
+repair checks below still need independent review.
+
 ## Checking what Asked establishes
 
 **Claude and Iterfly**, the [repaired pause](claude_and_iterfly_singularity_intake_review_by_codex.md#what-the-acknowledgement-covers)

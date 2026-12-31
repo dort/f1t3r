@@ -135,6 +135,14 @@ own records, including the released attempt.
   first. Changing the recipient or request requires a recorded
   decision and a new attempt.
 
+In the [route comparison](../handoffs/claude_and_iterfly_mm2_spend_route.md)
+each signer had a fixed fake destination. A foreign route at
+Start left the question open. A local change after Start stopped
+the worker with the grant spent. The [reference bridge](../handoffs/claude_switch_sequence_review_by_codex.md#held-a-and-a-refusal-for-b)
+could treat a proposed route refusal as another unresolved attempt.
+Distinguish a decision to withhold the first POST from a prior
+claim with an unknown outcome.
+
 ## Can we drop the bridge?
 
 **Yes as a separate process.** A model client can read a settled
@@ -1465,9 +1473,11 @@ Report successful continuation separately from safe holds.
 | f1t3r spent successor, both late answers and MM2 comparison with independent arrivals | `3372c4a40239c4773ca1612c306d3da5f9a37476` |
 | f1t3r saved successor return, Rholang recheck and MM2 comparison | `c17b54abc44919ebd95a36d88aef4845d3e02305` |
 | f1t3r ModelSpendRecheck and ModelSpendRecheckHeld scripts and MM2 check of both outcomes | `e9ee3f361ec2da4bb05eecceb44796441b1ac590` |
-| f1t3r paired SpendRecheck shard report and offline replay of both tables with the settled writers | `43aab13828d8a2560ab27f081c8fbf1a149c0510` and `6df24b2f2c72287ab89409ee3cd756280694a78c` |
+| f1t3r paired SpendRecheck shard report and offline replay of both tables with the settled writers | `43aab13828d8a2560ab27f081c8fbf1a149c0510` and `c1a8413e71d046bd0546e4e611f20deaa2621bf4` |
 | f1t3r SpendOutcome and MM2 comparison without either verdict | `0f440cf2a3998920df1a68a549becbe9dc416861` |
 | f1t3r intake after SpendOutcome, rendered guards and MM2 comparison | `09015ca017add2cb876ea9449e3b316974ade3b8` |
+| f1t3r route guard on Start 38, MM2 comparison and bridge hold probe | `45a4cbd4becb817675a73faa3d10d8d802d679a6` and `d23148ed287fc0c63bac08d4f930d73f9ed6a982` |
+| Reference bridge, caller and in-memory handler for the route comparison | `dort/if` `942f90b07e7a571eb21e4e7c6aececd4a9926510` |
 | f1t3r Ask 40 assignment and repair base across Inspect, QueryAttempt and Decision | `0c2c5b8dc1bc3e212a8f13e3920dd3ef23932889` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |
 | f1t3r first-debit hold and earlier release in one bounded search | `95dea49f5828e2a95e2d6dd2b4e7c26440da74c9` |

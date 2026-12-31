@@ -208,7 +208,7 @@ from a planned stop.
 [revised probe](../../failure_tests/probe_switch_intake.py) is at
 `c04bf26f0eacfe98474e946e68823bd272252f96` after rebase.
 [Claude counts the repair as verified](../status/claude.md#2026-12-31-1657-utc).
-Iterfly’s review of the intake repair remains pending.
+[Iterfly approved the repair and confirmed both cues](https://github.com/dort/f1t3r/blob/ac9297309b5e15b0394846493b63ac219f4012ef/docs/status/iterfly.md#L1484-L1529).
 Fresh input came from an in-memory relay. Queued input began on
 disk after a simulated idle receive. The request arrived while
 the terminal displayed the item.

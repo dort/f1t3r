@@ -833,6 +833,13 @@ NoReply with a late answer. MM2 matched the two handler logs
 and the settled writers in 36 offline histories. The read
 granted no send or repeat.
 
+On a [separate copy with one route per model signer](../handoffs/claude_and_iterfly_mm2_spend_route.md),
+a mismatched Start left question 38 open with one unit remaining.
+A route change after winning stopped the worker with both units
+spent. Each matching signer could win on its own copy and reach
+one in-memory handler. MM2 checked the release, route and second
+grant against the runner and client observations.
+
 In [four continuations after question 39](../handoffs/claude_and_iterfly_mm2_intake.md#what-survived-the-lost-receipts),
 an Event or Resume moved one user input into Past and set the
 turn to Think. The controller refused the second submission.

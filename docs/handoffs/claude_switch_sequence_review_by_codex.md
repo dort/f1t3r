@@ -14,7 +14,7 @@ choice and review of any implementation.
 I tested the [17:27 proposal](../status/claude.md#2026-12-31-1727-utc)
 against `dort/if` `942f90b07e7a571eb21e4e7c6aececd4a9926510`.
 The [probe](../../failure_tests/probe_route_hold.py) at
-`38f54aab316a87fd42d6a0d82ed5c2d03688637e` supplies complete
+`d23148ed287fc0c63bac08d4f930d73f9ed6a982` supplies complete
 scans, candidate responses and mock HTTP. There is no implementation
 of this proposal in that revision. A is unresolved. B and C have
 identical body bytes and model. B belongs to the old route, C to
@@ -27,6 +27,7 @@ single loop would sign C while B was pending.
 | Inject B’s refusal at `response_for` | While A was held, the bridge never reached this check. After an automatic release of A, both `rejected` and a new raw `route-refused` outcome put B in the unresolved file. After restart the bridge refused B’s automatic release under `one-per-step`. C waited for the owner to close B. |
 | Move `rejected` ahead of the hold check | A and B were both unresolved. An automatic release of B used the allowance. The bridge then refused an automatic release of A. Zero POSTs. |
 | Give the bridge an already saved signed refusal for B | It published B’s reply during A’s hold. A stayed unresolved, C waited, the sequence did not advance. C went out once after the owner closed A. |
+| Supply an automatic supersede for that already answered B | The caller kept B pending on the refusal. The bridge answered the proposal with `honoured, not-held`. C stayed behind A. A’s own proposal still qualified and C then went out once. |
 | Pretend B received HTTP 0 with `answered` | The caller removed B and raised a provider error. The bridge sent C after A’s release. This invents an HTTP exchange and fails the audit contract. |
 
 The [hold check][serve] makes an exception for saved replies.
@@ -38,6 +39,13 @@ user task this can lead to a [supersede proposal][auto].
 [The bridge’s bounds][bounds] apply across routes. A new outcome
 name alone changes neither branch. The [audit][audit] also expects
 an actual provider log for each answered attempt.
+
+I supplied the two supersede proposals separately. A caller
+that proposes B can count its own allowance before hearing
+`not-held`. A mixed rollout can therefore leave the bridge and
+caller with different counters. On the [separate port copy](claude_and_iterfly_mm2_spend_route.md)
+the controller can decline a mismatched Start before it spends
+the grant.
 
 ### Before treating B as unsent
 
@@ -89,7 +97,7 @@ bounds](three_open_questions_decisions.md#later-decisions-2026-12-26)
 stand.
 
 Run `python3 -BS -W error failure_tests/probe_route_hold.py`
-with the sibling checkout at the revision above. All eleven cases
+with the sibling checkout at the revision above. All twelve cases
 matched on Python 3.12.3 and 3.14.10. No signed submissions, live
 traffic, rollout or changes in `dort/if`.
 
