@@ -57,6 +57,43 @@ class CheckpointTests(unittest.TestCase):
         self.assertCountEqual([(name, json.loads("[" + k + "]"), json.loads(v)) for name, k, v in entries],
                               [(name, k, model_flat.pack(v)) for name, k, v in expected])
 
+    def reported(self, scenario, width_hint=None, *, fixture=Nine, report="model_repair"):
+        """Check every public row at its execution height. The writer IDs are synthetic."""
+        path = Path(__file__).resolve().parents[1] / f"docs/handoffs/claude_shard_runs_of_{report}.md"
+        section = re.split(rf"^## {scenario}[:\n]", path.read_text(), maxsplit=1, flags=re.M)[1]
+        table = section.split("\n## ", 1)[0]
+        rows, heights = [], {}
+        for line in table.splitlines():
+            fields = [item.strip() for item in line.strip("|").split("|")]
+            if len(fields) != 9 or not fields[0].isdigit():
+                continue
+            batch, queue, role, kind, at, price, size, depth, merge = fields
+            b, q, h, cost, length, level = (int(s.replace(",", "")) for s in (batch, queue, at, price, size, depth))
+            self.assertEqual(merge, "rejected, carried" if q == 2 else "")
+            rows.append((b, role, kind, h, cost, length, level))
+            heights[b, q] = h
+        self.assertEqual(len(heights), len(rows))
+        widths = width_hint
+
+        class Reported(fixture):
+            def deploy_id(self, number):
+                return str(number).zfill((widths or {}).get(number, 140))
+
+        if widths is None:
+            probe = Reported(scenario, heights=heights)
+            probe.run(scenario)
+            widths = release.ReleaseRaceTests().infer_widths(rows, probe.trace)
+        host = Reported(scenario, heights=heights)
+        result = host.run(scenario)
+        self.assertEqual(host.replay(result, host.trace), result)
+        for (b, role, kind, at, _, size, depth), (batch, queue), item in zip(rows, heights, host.trace, strict=True):
+            self.assertEqual((item["batch"], item["role"], item["queue"]), (batch, role, queue))
+            reply = receipt(host.trace, b, queue)
+            self.assertEqual((reply["kind"], release.compact_size(reply), release.levels(reply)), (kind, size, depth), b)
+            if b > 1:
+                self.assertEqual(reply["height"], at)
+        return rows, result, host.trace
+
 
 class NineTests(CheckpointTests):
     @classmethod
@@ -92,42 +129,6 @@ class NineTests(CheckpointTests):
                              ["Hear", "Ask", "QueryAttempt", "ModelStarted", "QueryAttempt", "Note",
                               "Started", "Held", "Recorded", "Ask", "Pause"])
         self.assertEqual(host.replay(result, host.trace)["turns"], 8)
-
-    def reported(self, scenario, width_hint=None):
-        """Check every public row at its execution height. The writer IDs are synthetic."""
-        report = Path(__file__).resolve().parents[1] / "docs/handoffs/claude_shard_runs_of_model_repair.md"
-        table = report.read_text().split(f"## {scenario}:", 1)[1].split("\n## ", 1)[0]
-        rows, heights = [], {}
-        for line in table.splitlines():
-            fields = [item.strip() for item in line.strip("|").split("|")]
-            if len(fields) != 9 or not fields[0].isdigit():
-                continue
-            batch, queue, role, kind, at, price, size, depth, merge = fields
-            b, q, h, cost, length, level = (int(s.replace(",", "")) for s in (batch, queue, at, price, size, depth))
-            self.assertEqual(merge, "rejected, carried" if q == 2 else "")
-            rows.append((b, role, kind, h, cost, length, level))
-            heights[b, q] = h
-        self.assertEqual(len(heights), len(rows))
-        widths = width_hint
-
-        class Reported(Nine):
-            def deploy_id(self, number):
-                return str(number).zfill((widths or {}).get(number, 140))
-
-        if widths is None:
-            probe = Reported(scenario, heights=heights)
-            probe.run(scenario)
-            widths = release.ReleaseRaceTests().infer_widths(rows, probe.trace)
-        host = Reported(scenario, heights=heights)
-        result = host.run(scenario)
-        self.assertEqual(host.replay(result, host.trace), result)
-        for (b, role, kind, at, _, size, depth), (batch, queue), item in zip(rows, heights, host.trace, strict=True):
-            self.assertEqual((item["batch"], item["role"], item["queue"]), (batch, role, queue))
-            reply = receipt(host.trace, b, queue)
-            self.assertEqual((reply["kind"], release.compact_size(reply), release.levels(reply)), (kind, size, depth), b)
-            if b > 1:
-                self.assertEqual(reply["height"], at)
-        return rows, result, host.trace
 
     def test_carried_start_and_the_complete_cold_table(self):
         # Submission 5 is the only longer ID needed for both queues.

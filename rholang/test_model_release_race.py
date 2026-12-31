@@ -271,8 +271,9 @@ class ReleaseRaceTests(unittest.TestCase):
         # Start with 140 digits, then fit 138, 140 or 142 at its first
         # appearance. Later occurrences must reuse that width. IDs
         # absent from all receipts retain the synthetic default.
-        for batch, _, _, _, _, size, _ in rows:
-            raw = json.dumps(receipt(trace, batch), separators=(",", ":"))
+        for (batch, _, _, _, _, size, _), item in zip(rows, trace, strict=True):
+            self.assertEqual(item["batch"], batch)
+            raw = json.dumps(receipt(trace, batch, item["queue"]), separators=(",", ":"))
             ids = Counter(int(value) for value in re.findall(r'"([0-9]{140})"', raw))
             gap = size - len(raw.encode()) - sum((widths[i] - 140) * count
                                                  for i, count in ids.items() if i in widths)
@@ -283,7 +284,8 @@ class ReleaseRaceTests(unittest.TestCase):
                 widths[number] = 140 + gap // ids[number]
             else:
                 self.assertEqual(gap, 0, batch)
-        return {r[0]: widths.get(r[0], 140) for r in rows}
+        # Writer IDs count submissions, including both queues of a race.
+        return {i: widths.get(i, 140) for i in range(1, len(rows) + 1)}
 
     def fit_table(self, rows, fixture, scenario, controller, *, widths=None, known=()):
         """Check public receipt shapes at the supplied heights. IDs here are synthetic."""

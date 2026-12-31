@@ -133,6 +133,48 @@ class SpendRaceTests(CheckpointTests):
         self.assertEqual(held[-1][4], row(host.trace, 29)["deploy"])
         self.assertEqual(host.state[2][0], "Reported")
 
+    def test_both_spend_tables_at_the_reported_heights(self):
+        cases = []
+        for scenario, totals in ((RELEASE, (30, 11429456, 83023)), (RACE, (40, 14901191, 120919))):
+            rows, result, trace = self.reported(scenario, fixture=Host, report="model_spend")
+            self.assertEqual((len(rows), sum(r[4] for r in rows), sum(r[5] for r in rows)), totals)
+            facts, expected = observations(trace, scenario)
+            cases.append((facts, expected))
+            cases.extend(broken_relay_evidence(facts))
+
+            def cost(first, last):
+                return sum(r[4] for r in rows if first <= r[0] <= last)
+
+            if scenario == RELEASE:
+                self.assertEqual((cost(11, 25), cost(26, 27), cost(28, 30)), (4690422, 735314, 1404804))
+                discovery = receipt(trace, 11)["details"][1]
+                before, after, held = (receipt(trace, i)["details"][1] for i in (12, 28, 30))
+                self.assertEqual(discovery[2:], before[2:5])
+                self.assertEqual(discovery[4][1][2:], [row(trace, 7)["deploy"], 21756])
+                for view in (before, after, held):
+                    self.assertEqual(view[1], [13, row(trace, 3)["deploy"], row(trace, 5)["deploy"]])
+                    self.assertEqual(view[3:7], before[3:7])
+                    self.assertEqual(view[5], receipt(trace, 8)["details"])
+                self.assertEqual([(v[2], v[-1][0], v[-1][3][1]) for v in (before, after, held)],
+                                 [(13, "Ask", 1), (13, "Ask", 2), (14, "Reported", 2)])
+                self.assertEqual(after[-1][2][2], ["clientA", result["start"], 21894])
+                self.assertEqual(held[-1][1:], [*after[-1][1:], row(trace, 29)["deploy"], 21915, []])
+            else:
+                self.assertEqual((result["through"], result["queue"]), (21378, 1))
+                self.assertEqual([receipt(trace, i)["details"][2][0][2] for i in (5, 20)], [[], []])
+                self.assertEqual((cost(6, 19), cost(20, 20), cost(21, 34)), (4828623, 260735, 4828806))
+                self.assertEqual([r[3:5] for r in rows[34:36]], [(21622, 451677), (21626, 342975)])
+                self.assertEqual(cost(20, 34) + rows[35][4], 5432516)
+                claim = ["clientA", row(trace, 35, 1)["deploy"], 21622]
+                for q in (1, 2):
+                    self.assertEqual(receipt(trace, 35, q)["state"][2][4], claim)
+                self.assertEqual(receipt(trace, 36)["details"][2][0][2], claim)
+                self.assertEqual(receipt(trace, 37)["details"][1], [])
+                self.assertEqual(receipt(trace, 39)["details"][1][4][1][1][2], claim)
+        if os.getenv("MORK_BIN"):
+            counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_spend_race.mm2", cases)
+            self.assertEqual(counts, dict(Held=1, Noted=1, withheld=len(cases) - 2))
+
     def test_both_clients_recover_before_either_start(self):
         for reverse in (False, True):
             # Carry the loser four heights later, even when queue 2 wins.
