@@ -178,7 +178,7 @@ def check_path(path, contract):
             continue
         if channel == CONFIRMATION:
             require((contract, operation) in (("saveConfirmation", "!"), ("readRecorded", "<<-"),
-                                              ("repairPage", "<<-"))
+                                              ("repairPage", "<<-"), ("spendPast", "<<-"))
                     and count == 1, "unexpected confirmation operation")
             continue
         if channel == NOTE:
@@ -212,10 +212,42 @@ def check_path(path, contract):
     graph.prepare()
 
 
-# The cold Spend client crosses two snapshots before asking for Start.
-# Pin the actual lookup, the link to the live Ask and the final decision
-# check. A different lookup or an unconditional grant has the same arity.
+# Spend can follow a release across two snapshots or a fresh Ask
+# through the preceding confirmed pair. Pin the lookups, bindings and
+# final decision check. Swapping the previous Step and Start preserves arity.
 SPEND_GUARDS = (
+    ("entry", '"SpendPast"', """["SpendPast"]] => { for (@actor <- role) { if (actor == "runner") {
+        for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
+        new result in { spendPast!(facts, store, job, journal, index, height, *result)"""),
+    ("spendPast", "queryAttempt", """queryAttempt!(facts, store, job, journal.nth(0), *live) |
+        for (@attempt <- live) { match [attempt, journal.nth(2), index] {
+        [[["clientA", through, [], _], base, ["AwaitAnswer", ["Number", n],
+        ["Context", [4, repair, _, _, _], ["Question", input, step], [["User", "query-send"], cursor]]]],
+        ["ModelAsk", writer, at, ["Request", event], active, counter], [count, [ask, start], _, [source, 2, 2, key, []]]] => {
+        if (input == event and input != source and step == writer and active == repair and
+            counter == ["At", ["Number", n]] and through == (at + 4) and not (at > height) and
+            count > 5 and key == [ask, start]) { new loaded, found in {
+        readPage!(facts.nth(3).nth(1), cursor, *loaded) | lookupNote!(index, [], *found) |
+        for (@page <- loaded; @slot <- found) { match [page, slot] {"""),
+    ("spendPast", CONFIRMATION, """match [page, slot] {
+        [[["Checkpoint", position, total, _],
+          [["Rested"], ["Did", "send.0", ["OwnerConfirmed", accepted, hold, owner]],
+           ["Did", "open_tasks", result], ["User", "query-send"], ["Checkpoint", prior, size, _]]],
+         [[old, first], [_, ["ModelNote", _, origin, ["Context", original, _, past],
+           ["send.0", "fixture", _, _, ["Number", answered], _, note, value], _, _],
+           ["helper", winner, sent], [_, debit]]]] => {
+        if (position == (prior + 1) and total == (size + 4) and not (position > count) and
+        n == (position + count + 10) and n == (answered + 2) and not (sent > at) and
+        origin == base and original == store and result == value and debit == index.nth(3) and
+        past == [["User", "query-send"], page.nth(1).nth(4)] and
+        accepted == ["Accepted", "RUN_ID", slot.nth(1).nth(1).nth(4), winner]) {
+        new previous, joined in { resolvedNote!(facts, store, job, index, [count - 1, old, first],
+        height, journal.nth(2), *previous) | for (@saved <<- @[*confirmations, note, winner]) {
+        for (@release <- previous) { if (saved == page.nth(1).nth(1)) {
+        archivedPair!(release, [height, [count, ask, start], count, slot.nth(0),
+            slot.nth(1), ["OwnerConfirmed", winner, hold, owner]], *joined)
+        } else { joined!([]) } } } | for (@pair <- joined) {
+        if (pair == []) { out!([]) } else { out!([attempt, page, pair]) }"""),
     ("entry", '"ModelHistory"', """["ModelHistory", target]] => { for (@actor <- role) {
         if (actor == "runner") { for (@index <<- archive) { new result in { new loaded in {
         lookupNote!(index, target, *loaded) | for (@entry <- loaded) { match entry {
@@ -374,11 +406,13 @@ class Processes:
             self.signatures[name] = args
             bodies[name] = self.pos
         require("entry" in bodies and "govern" in bodies, "missing controller")
-        if "checkSpend" in bodies:
-            require(self.tokens.count("checkSpend") == 3, "unexpected Spend routes")
+        if "checkSpend" in bodies or "spendPast" in bodies:
+            require(self.tokens.count("checkSpend") == self.tokens.count("spendPast") == 3
+                    and "readRecorded" in bodies, "unexpected Spend routes")
+            run = self.tokens[self.tokens.index('"Accepted"', bodies["readRecorded"]) + 2]
             for name, token, pattern in SPEND_GUARDS:
                 require(name in bodies, f"missing Spend contract {name}")
-                expected = TOKEN.findall(pattern)
+                expected = TOKEN.findall(pattern.replace('"RUN_ID"', run))
                 start = self.tokens.index(token, bodies[name]) - expected.index(token)
                 require(self.tokens[start:start + len(expected)] == expected, f"unexpected Spend guard in {name}")
         self.sealed_sends = SEND in self.tokens
@@ -417,7 +451,7 @@ class Processes:
             require("pages" in self.tokens[:self.tokens.index("in")]
                     and {"pastInfo", "sealPast", "readPage"} <= bodies.keys()
                     and self.tokens.count("sealPast") == 3
-                    and self.tokens.count("readPage") == 3 + int("repairPage" in bodies)
+                    and self.tokens.count("readPage") == 3 + len({"repairPage", "spendPast"} & bodies.keys())
                     and self.tokens.count(PAGE) == 2, "unexpected Past page channels")
             for name, token, pattern in (
                 ("entry", "sealPast", 'if (kind == "Pause") { sealPast!(after, *actual.toString(), *sealed) }'),
@@ -439,7 +473,8 @@ class Processes:
                     and self.signatures.get("readRecorded") == ["@index", "@target", "@height", "out"]
                     and self.tokens.count("saveConfirmation") == 3
                     and self.tokens.count("readRecorded") == 3 + len({"pastPair", "repairLink"} & bodies.keys())
-                    and self.tokens.count(CONFIRMATION) == 2 + int("repairPage" in bodies), "unexpected confirmation channels")
+                    and self.tokens.count(CONFIRMATION) == 2 + len({"repairPage", "spendPast"} & bodies.keys()),
+                    "unexpected confirmation channels")
             start = bodies["saveConfirmation"]
             writer = TOKEN.findall("{ @[*confirmations, note, winner]!(row) | out!(true) }")
             require(self.tokens[start:start + len(writer)] == writer, "unexpected confirmation row")

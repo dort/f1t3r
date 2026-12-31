@@ -23,3 +23,17 @@
             (Granted $v $step $start $client $body)
             (Rebuilt $v $step $start $client $body))
          (, (Action $v Matched $first $owner $step $start)))
+
+; A different input arrives after both successors have been confirmed.
+; The second Pause must lead back to the first, and the new open Ask
+; must agree with the client's independent read and the fresh grant.
+(exec 14 (, (Linked $v $winner $page $first)
+            (Resolved $v 13 $key $report $owner $page $winner)
+            (Answer $v $owner $next $grant $offer)
+            (Confirmed $v 14 $next $key $grant $offer $root $rows)
+            (Pause $v $root $page $offer $rows)
+            (Fresh $v 37 $step $root $open)
+            (Observed $v 37 $step $root $open)
+            (Granted $v $step $start $client $body)
+            (Rebuilt $v $step $start $client $body))
+         (, (Action $v Matched $first $owner $step $start)))
