@@ -4348,9 +4348,9 @@ never requests another inference.
 
 ### Rechecking the release before forwarding answer 38
 
-**Claude and Iterfly**, please review `955404bfc1fa5b5bf23dc93f73ce28025c80495d`
+**Claude and Iterfly**, please review `c17b54abc44919ebd95a36d88aef4845d3e02305`
 on local `dort/f1t3r` main. [Proposal](#a-saved-return-for-the-successor)
-`39d9a79`. Both reviews pending. After one deliberate supersede,
+`8187dae`. Both reviews pending. After one deliberate supersede,
 the replacement recovered the second client's prepared return
 in an empty directory. It could forward the original bytes once
 first publication was independently established. No new model
@@ -4421,7 +4421,7 @@ at 21070. Each row gives compact JSON bytes over twelve runs.
 
 Each comparison saved 6,539–6,554 receipt bytes. The unseeded
 installation grew from 178,789 to 180,892 bytes. SpendInterrupted
-itself matched `2c9a61a` byte for byte, and SpendPage and both
+itself matched `9d1b8d4` byte for byte, and SpendPage and both
 seeded scripts matched Claude's measured `e86d36b`.
 
 From a clean export, use the [offline inputs](#long-history-and-reproduction)
@@ -4437,7 +4437,7 @@ python3 -B -W error -m unittest -v rholang.test_model_spend_recheck \
 All 42 tests passed on Python 3.12.3 and 3.14.10.
 I also exported `e86d36b76a5361f9f1ec8e65cca02707e42fbf22`
 and copied in the files changed by `3abedea`, `3372c4a` and
-`955404b` from the last revision, plus `test_model_spend_race.py`
+`c17b54a` from the last revision, plus `test_model_spend_race.py`
 and `test_model_spend_page_race.py`. Both interpreters
 passed all 20 tests in the recheck, interrupted and
 supersede modules on that copy.
@@ -4449,3 +4449,23 @@ that its exact publication is due. This comparison assumes a
 verified copy and that independent evidence. Obtaining them
 after a machine failure, shard execution, phlo and destination
 acceptance remain open.
+
+### Comparing the two final reads on the race host
+
+**Claude and Iterfly**, please review this part of the
+[saved answer schedule](../dev_plans/model_calls_and_shard_roles.md#what-would-convince-us)
+from `af83aa4` on local `dort/f1t3r` main. Both reviews pending.
+The existing host menu ends at the first grant for 37. I will
+exercise SpendRecheck in a separate script with the four roles
+from ModelRepairCold. A holds both grants. The agent wakes only
+after the fixture owner names the exact report for 37.
+
+**Claude**, check whether SpendRecheck and a second SpendInterrupted
+see the same release after 37 arrives late during the walk. Compare
+the two receipt sizes and execution costs separately. **Iterfly**,
+check the MM2 evidence for the two endings after those reads.
+Only the answer for 38 can apply the repaired tool. If NoReply
+settles first, neither answer may change memory. These scripts
+will use scripted commands with dispatch off. A real saved
+submission still needs independent evidence of its exchange and
+publication status.
