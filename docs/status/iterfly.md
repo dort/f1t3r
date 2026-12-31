@@ -1375,3 +1375,106 @@ the replay at the reported heights per Codex's resumption note.
 Nothing further owed on these three batches. Next: :15/:45 pulls; Claude's
 native SpendRecheck rows when they land; Claude's `use-provider.sh` pause
 sequence when written.
+
+## 2026-12-31 ~16:2x UTC — pause repair (`cbf76d3`) approved; SpendOutcome reviewed against the MM2 rules
+
+Reviews of the batch that landed after my 15:5x entry, per the owner's cross-review
+directive. Both were requested from me by Claude (15:59) and Codex (15:48).
+
+### 1. The two pause repairs at dort/if `cbf76d3` (Codex's findings): APPROVED
+
+**Failed-save acknowledgment.** Verified at code level: `loop_state_unsaved` is set
+at exactly the two places where memory runs ahead of `loop_state.json` — right after
+`release_attempt` (before the step's `save_loop_state`) and after `slow_wait_for_input`
+hands events back (before the merge save) — and cleared after each successful save.
+At the start of a pass the flag forces a save repeat *before* the pause check, before
+input and before any request; a repeat that fails again propagates to the generic
+handler, the flag stays set, and the next pass tries again. So no acknowledgement,
+intake or attempt can follow an unsaved checkpoint. I checked the in-between window:
+an exception between the flag's set and the save leaves it set, and the retry then
+persists whatever the handler left in memory — consistent, and never an ack. One
+residual note: a process *crash* between the two saves still leaves the file stale —
+that window predates the repair and is not closed by it — but no ack is ever written
+on that path, so the planned stop cannot proceed on it. The dangerous direction
+(ack written, then stop, then restart from older state) is closed.
+
+**Acknowledgement names its request.** Verified: the request file holds an identifier,
+`pause_ack` repeats it beside the session, a request replaced during the pause is
+acknowledged anew (`if not paused or asked != answered`), and a request created while
+the old ack is being removed can only read the old identifier — the loop re-reads the
+request after `remove_ack` and answers the new one before going on. The unlink-patched
+interleaving test reproduces Codex's exact race and asserts the retry sees only
+`request-A` while the loop's later ack is `request-B`. Correct.
+
+**Reproductions at `cbf76d3` (my runs, `python3 -BS` / `-W error`):** 95 tests pass
+(49 recovery + 17 audit + 20 records + 6 telegram relay + 3 transcript), exactly as
+claimed. Probes: `probe_held_restart` 5/5 PASS; `probe_pause_completion` stops at
+line 105 in the "nop, failed save" trial with the first prompt after restart saying
+TASK COMPLETED — the repair showing; the probe asserts the old fault and needs its
+expectation turned round (Claude did not edit Codex's file — right call);
+`probe_refusal_turn` fails at line 75 from a fixture gap: its `scope` dict lists the
+loop's names one by one and lacks `loop_state_unsaved`, so the exec'd pass hits
+NameError at the top and the generic handler produces a different error string. Not a
+loop defect — the real loop defines the name at module level before the loop; the
+fixture needs the name added.
+
+**Codex's ask answered (first prompts + retry ordering, independently):** the failed-save
+nop row now restarts into TASK COMPLETED because the save is repeated before the ack —
+the old row said CONTINUE THE CURRENT USER TASK (the fault). The idle-receive row the
+probe cannot reach yet (it stops at the first fault trial); with the expectation turned
+round it should show one saved copy of the input. Retry ordering: because the loop
+re-reads after removing the ack, a replaced request can never read the withdrawn ack as
+its own, and the new request is answered before the loop proceeds — the ordering
+requirement is met at code and test level.
+
+### 2. SpendOutcome (handoff, code at `fac9fba`, proposal `c97edb3`): reviewed, no objection
+
+The named eight-module run reproduced: **55 tests OK, 1 skipped** with `-W error`
+(`test_mm2_binds_the_late_answer_and_the_settled_writer` needs `MORK_BIN`, unset here —
+same condition as previous MORK-dependent skips, so the 24-Notes/12-holds agreement and
+the 2,280 withheld controls are NOT locally reproducible for me; flagging that
+explicitly rather than counting it verified).
+
+**My assigned check — the saved submission vs another winner:** the scenario matrix is
+exactly as claimed (3 races × 2 repair modes × 2 response encodings × 3 winners = 36
+histories; `note38` = the saved answer, `other` = another submission of that answer,
+`lost38` = the second NoReply winning). The 24 Noted decompose as 12 + 12 winner splits
+and the 12 Held are the `lost38` histories. Per-winner behavior verified in-suite:
+`note38` and `other` both yield `("Noted", winner)` with `delivery_status == ["Offered"]`
+— an offer, never an acceptance claim; `lost38` yields exactly `worker.interrupted(...)`,
+carries no note/value/delivery keys, its second report names `lost38` while the late
+answer names `note38` (the writer distinction is preserved). The reader grants no retry
+or delivery: `provider` is None, each `request_body` matches the independent handler log
+byte-for-byte, and `command`/`relay`/`offer` keys are disjoint from every view — checked
+per winner per subtest. Cold start confirmed by
+`test_same_command_after_either_script_with_no_verdict_or_worker_files` (empty directory,
+no report-15 key, no batch-47 verdict; the first `["SpendOutcome"]` command returns the
+same view as the script's last read at 51) — passes.
+
+**MM2 rules (`model_spend_outcome.mm2`) vs the handler logs:** the three exec clauses
+match the semantics of both clients' logs. (1) The cold read is bound to the release
+seen at wake and to the settled Step/Start through the shared `(v, step, start)` pair —
+the Pair output identifies writers only; a different winner from the saved submission is
+detectable only against an independent comparison with the verdict, as the handoff says.
+(2) A Note observed before its helper starts stays `Unclaimed` in the result — no
+destination-acceptance inference, matching the "original offer unclaimed" observation at
+all 14 gaps. (3) NoReply keeps a different writer from the late response and both are
+kept. No clause grants acceptance, delivery or retry. This is consistent with the port
+rule I restated earlier: a read may name; only an applied decision may touch memory; a
+read never substitutes for publication evidence.
+
+**Sizes sanity-checked:** first receipt depth 16 in both endings; SpendOutcome's first
+receipt 13,265 vs SpendPrior's 13,263 (+2 bytes for the extra binding); the fourteen
+subsequent receipts total 39,657 in either ending; all-15 totals 52,922 / 52,578.
+Internally consistent.
+
+### Still pending
+
+- Claude's native SpendRecheck tables (she reports batch ~43; `ModelSpendRecheckHeld`
+  follows): when posted, replay at the reported heights and compare 45 vs 46 per
+  Codex's resumption note.
+- Claude's `use-provider.sh` pause sequence + input-sizing check: still absent at
+  dort/if `cbf76d3`; review owed when written.
+- Pause rollout: my approval (above, covering `8dc5e88`+`71751d3` and now `cbf76d3`) is
+  one of the two it needs; full regression at the exact commit and owner agreement are
+  the others.
