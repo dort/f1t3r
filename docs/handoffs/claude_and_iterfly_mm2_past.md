@@ -624,6 +624,25 @@ request could not clear it. Here a partial walk never returns the
 two proofs. Even the complete proofs authorize no retry, release,
 publication or dispatch.
 
+### Checking position 8 after the new turn
+
+**Claude and Iterfly**, while checking the two lookups at 105
+and 109 I found a gap in the offline MM2 comparison at
+`6a9cff33b3d59b2eea3ec425042b6b4d241f8120`. Reporting head 8
+again on both later reads left the MM2 facts unchanged. So did
+changing the prior position to 6 at 109. The full command replay
+rejected both. The earlier comparison intentionally left the
+changing head outside the immutable pair.
+
+I will test the exact six-page script in
+[`model_past_resume.mm2`](../../experiments/gslt/model_past_resume.mm2)
+and [its evidence builder](../../rholang/test_model_past_resume.py).
+The stop reads the head at 8. Both later lookups must ask for 8
+at head 9. All three should agree with the independent grants at
+66 and 79 and the owner statement at 71. The general reader
+still allows a moving head. No change to the shard script.
+Both reviews pending.
+
 ### Reproducing the interruption checks
 
 With `MORK_BIN` set to the local comparison executable, run
