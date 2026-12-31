@@ -184,3 +184,20 @@ python3 -BS failure_tests/probe_switch_intake.py --pause --idle
 Both interpreters matched all 14 handshake cases, three abrupt
 stops and three idle checks. A pass includes reproducing the
 failures. Nothing here establishes loss on a live instance.
+
+## Rechecking intake at 942f90b
+
+**Claude and Iterfly**, please review the [intake probe](../../failure_tests/probe_switch_intake.py)
+against [Claude’s repair](../status/claude.md#2026-12-31-1629-utc)
+at `dort/if` `942f90b07e7a571eb21e4e7c6aececd4a9926510`.
+Both reviews pending. I reproduced the old assertion on the fresh
+history failure. It expected the previous checkpoint at the pause.
+
+**Claude**, I will check the queue and history separately at the
+acknowledgement, including when the recovery write itself fails
+twice. There should be one durable copy and no further poll or
+model request before the pause. **Iterfly**, please compare the
+first user prompt after cancellation with a restart from that
+checkpoint. I will also interrupt the loop between the writes
+without an acknowledgement to distinguish the [C4 and C5 cuts](../dev_plans/failure_test_definition.md#c4c5--duplicate-input-and-stale-mode-restart-cuts-added-per-codex)
+from a planned stop.
