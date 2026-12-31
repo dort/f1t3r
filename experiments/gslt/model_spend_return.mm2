@@ -1,0 +1,16 @@
+; Use the same first debit on both sides of the page walk. The previous
+; owner decision at 13 belongs to a different question.
+(exec 11 (, (ModelStarted $v 37 $event $step $version $client $start $at)
+            (Confirmed $v 37 $event $step $version $client $start $at $grant)
+            (Unreported $v 14 $event 1 2 $step $start $grant $snapshot)
+            (Recheck $v Unreported 14 $step $start $snapshot)
+            (Rebuilt $v 37 $event $step $start $client $request))
+         (, (Live $v $event $step $start $version $client $request)))
+
+; Only compare the original deploy. A matching exchange cannot establish
+; the publication status, and the last read cannot reserve the job.
+(exec 12 (, (Live $v $event $step $start $version $client $request)
+            (Handler $v 1 $step $request 200 $response)
+            (AnswerModel $v 37 $event $step $version $start $client $response $writer)
+            (Publication $v $writer Ready))
+         (, (Action $v Relay $writer)))

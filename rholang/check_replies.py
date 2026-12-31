@@ -293,6 +293,32 @@ SPEND_GUARDS = (
             slot.nth(1), ["OwnerConfirmed", winner, hold, owner]], *joined)
         } else { joined!([]) } } } | for (@pair <- joined) {
         if (pair == []) { out!([]) } else { out!([attempt, page, pair]) }"""),
+    # ModelClaim brackets recovery of a saved answer. A recorded Note
+    # or a hold must never be presented as the original live debit.
+    ("entry", "readOutcome", """["ModelClaim", target]] => { for (@actor <- role) {
+        if (actor == "runner") { for (@facts, @store, @job, @decisions <<- cell & @index <<- archive) {
+        new result in { readOutcome!(facts, store, job, decisions.nth(0), index, target, height, *result)"""),
+    ("readOutcome", "readClaim", """readClaim!(facts, store, job, decisions, index, target, height, *found) |
+        for (@view <- found) { match job {
+        ["Reported", input, ask, start, report, lost, ["NoReply"], assignment, late] =>"""),
+    ("readOutcome", '"Held"', """if (target == ask and step == ask and winner == start and
+        question == ["Question", input, ask] and assignment == [client, through, recipe] and
+        writer == report and at == lost and index.nth(1) == [ask, start] and debit == index.nth(3)) {
+        out!(["Held", report, lost, view, late]) } else { out!([]) }
+        } _ => out!([]) } } } } _ => out!(view)"""),
+    ("readClaim", "archived", """new archived in { match [index.nth(1), job, index.nth(3)] {
+        [[step, _], ["ModelJob", _, _, _, [_, _, _], _], [_, 2, _, _, _]] => archived!(false, step == target)
+        [[step, _], _, _] => archived!(step == target, false)
+        _ => archived!(false, false) } | for (@saved, @predecessor <- archived) { if (saved)"""),
+    ("readClaim", "queryAttempt", """match [job, index.nth(3)] {
+        [["ModelJob", ["Question", input, ask], _, _, [_, start, _], _], [event, _, _, grant, _]] => {
+        if ((ask == target or predecessor) and event == input and grant == [ask, start]) {
+        new live in { queryAttempt!(facts, store, job, decisions, *live) |
+        for (@record <- live) { match record { [_, _, _] =>
+        linkClaim!(index, index.nth(0), index.nth(1), index.nth(3),
+            ["Unreported", height, index.nth(0), index.nth(1), index.nth(3), record], *out)
+        _ => out!([]) } } } } else { out!([]) }"""),
+    ("linkClaim", "match", """match debit { [_, 1, 2, _, []] => out!(current)"""),
     ("entry", '"ModelHistory"', """["ModelHistory", target]] => { for (@actor <- role) {
         if (actor == "runner") { for (@index <<- archive) { new result in { new loaded in {
         lookupNote!(index, target, *loaded) | for (@entry <- loaded) { match entry {

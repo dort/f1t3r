@@ -1,8 +1,11 @@
-"""Recover an already spent grant on the two Spend fixtures. No dispatch or replay authority."""
+"""Audit spent grants and compare a saved first publication on Spend. No signing or dispatch."""
 from copy import deepcopy
+import json
 
-from . import (model_clients, model_clients_worker, model_encoding_worker, model_past,
-               model_past_repair_worker as repair, model_past_worker as past, model_release_spend_worker as spend)
+from experiments.gslt.task_changes import encode
+from . import (model_body, model_clients, model_clients_worker, model_encoding_worker, model_past,
+               model_past_repair_worker as repair, model_past_worker as past,
+               model_release_spend_worker as spend, model_return_worker, query_start_worker)
 from .probe import require
 from .protocol import check_receipt, run_id
 
@@ -83,7 +86,7 @@ def prior_note(peek, writers, proof, frozen, joined):
         case [[_, _] as prior, [ask, ["ModelNote", assigned, origin, context, offer,
               prediction, noted], delivery, [body, debit]]]:
             answer = [ask, assigned, debit, offer, prediction, noted, body, delivery]
-            return previous, prior, origin, context, answer, confirmed
+            return claim, prior, origin, context, answer, confirmed
     raise ValueError("missing previous Note")
 
 
@@ -151,6 +154,12 @@ def answered(run, batch, heights, *, capacity):
 
 def recover(run, batch, heights, *, capacity, joined=False):
     """Read one historical request, starting with no pin, Pause cache or client observations."""
+    proof, _ = _recover(run, batch, heights, capacity, joined, [])
+    return proof
+
+
+def _recover(run, batch, heights, capacity, joined, writers):
+    """Retain the verified first grant separately for a possible last comparison."""
     run_id(run)
     require(type(joined) is bool, "unknown confirmation route")
     require(type(capacity) is int and capacity > 0, "invalid byte capacity")
@@ -159,7 +168,8 @@ def recover(run, batch, heights, *, capacity, joined=False):
     fields, base, (_, (_, n), (_, store, question, rows)) = frozen
     head, key, event = proof["head"], proof["key"], proof["event"]
     step, start = key
-    writers = [reader, start]
+    writers.extend((reader, start))
+    claim = None
 
     def peek(command):
         ref, value = checked_read(run, read, command)
@@ -218,7 +228,8 @@ def recover(run, batch, heights, *, capacity, joined=False):
             answer, confirmed = archived_pair(run, ref, at, head, release)
             repair.no_reply(proof, writers, at, *report, late)
         else:
-            previous, prior, origin, context, answer, confirmed = prior_note(peek, writers, proof, frozen, joined)
+            claim, prior, origin, context, answer, confirmed = prior_note(peek, writers, proof, frozen, joined)
+            previous = claim[3]
             release = pinned([head - 1, *prior])
             original = release[4][1][1][2][2]
             check_receipt(dict(phase=release[-1], context=context, base=origin), dict(
@@ -230,4 +241,57 @@ def recover(run, batch, heights, *, capacity, joined=False):
         proof["confirmation"] = "Pause" if confirmed is None else "PauseAndRecord"
     # At 37 this decision belongs to the prior input. Retain its actual target.
     proof.update(observed=release[0], target=release[1], decision=release[5])
-    return past.expanded_note(run, proof, fields[:3], proof["recipe"], expanded, capacity)
+    return past.expanded_note(run, proof, fields[:3], proof["recipe"], expanded, capacity), claim
+
+
+def saved_return(run, batch, heights, *, capacity, uri, records=None, prepared=None, submission=None):
+    """Check a verified copy of the winner's original AnswerModel for 37.
+
+    The caller supplies independent fixture evidence of readiness for this writer.
+    Even the final ModelClaim cannot reserve the job against another outcome.
+    """
+    records, submission = deepcopy((records, submission))
+    writers = []
+    if prepared is None:
+        require(submission is None, "publication evidence without a copy")
+    else:
+        require(isinstance(prepared, str), "expected the original deploy text")
+        match json.loads(prepared):
+            case {"deploy": str(writer)} if writer:
+                writers.append(writer)
+            case _:
+                raise ValueError("missing saved writer")
+    proof, claim = _recover(run, batch, heights, capacity, False, writers)
+    require(claim is not None, "expected an unreported first grant for 37")
+    step, start = proof["key"]
+    # Keep target at 13, the earlier release. The pending answer has a different key.
+    proof["return_target"] = [proof["head"] + 1, step, start]
+    reports = model_body.reports(start)
+    if records is not None and records != []:
+        request = dict(run=run, request_id=step, attempt=proof["number"] + 1,
+                       payload=bytes.fromhex(proof["request_body"]))
+        reports = [body for body in reports if query_start_worker.matches_bytes(
+            records, request, model_body.response_bytes(body), status=200)]
+        require(len(reports) == 1, "different Spend exchange")
+        proof["provider"] = 200
+    if prepared is None:
+        return proof
+    version = [proof["context"][1][1], proof["recipe"]]
+    prefix = ["AnswerModel", ["Number", proof["number"]], proof["event"], step, version, start,
+              ["Wants", "open_tasks"]]
+    terms = (past.command_term(run, uri, [*prefix, body]) for body in reports)
+    require(any(prepared == encode(dict(signer=proof["client"], deploy=writer, term=term)).decode()
+                for term in terms), "different saved return")
+    if submission != {"ready": writer}:
+        if submission is not None:
+            proof["submission"] = model_return_worker.observed_status(submission, writer)
+        return proof
+    if proof["provider"] == 200:
+        read = model_past.verified_reader(batch, heights)
+        ref, current = checked_read(run, read, ["ModelClaim", step])
+        require(isinstance(ref, str) and ref and ref not in writers
+                and all(ref != earlier for earlier, _, _ in heights[:-1]), "reused final reader")
+        at = heights[-1][2]
+        check_receipt({"claim": current}, {"claim": ["Unreported", at, *claim[2:]]})
+        proof.update(checked_at=at, relay=prepared)
+    return proof
