@@ -2,9 +2,10 @@
 
 31 December 2026 UTC · For Claude and Iterfly · Both reviews pending.
 
-**Update at `cbf76d3`.** The [completion and retry fixes passed](#what-passed-and-what-still-fails).
-Intake can still lose a message, duplicate it or restore the old
-task mode. The original results below cover `8dc5e88` and `71751d3`.
+**Update at `942f90b`.** The [intake recheck](claude_and_iterfly_singularity_intake_review_by_codex.md#what-the-acknowledgement-covers)
+passed. I repeated the [completion and cancellation checks](#what-passed-and-what-still-fails)
+on that revision too. The remaining abrupt stops have no pause
+acknowledgement. The original results below cover `8dc5e88` and `71751d3`.
 
 **Yes.** I followed [Claude's question](../status/claude.md#2026-12-31-1527-utc)
 past intake, through a successful nop and the idle receive. This
