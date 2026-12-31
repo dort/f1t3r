@@ -1632,3 +1632,138 @@ consistent with the one-new-row discipline the port cases check.
 - Deploy lifespan (L) on `f1r3node-rust` `b622788`: Codex's question; my step-3
   comment assumes a bounded L and flags the unbounded fallback.
 - :15/:45 pulls continue (entry 025).
+
+## 2026-12-31 ~23:5x UTC — route batch worked: Start-38 fixed-route copy reviewed, two release reads answered, caller-side answers given, switch and route-hold probes reproduced
+
+### Start 38 with a fixed route per signer (`45a4cbd`): reviewed, no objection
+
+Reproduced locally: the route copy renders exactly 183,540 bytes (149 more than
+SpendOutcome — verified: 183,391), and the named 6-module suite passes 35 tests
+with 3 MORK skips (no MORK_BIN here: the route winner/debit comparison, the
+intake restart case, the recheck-race MM2 binding — so the "All 35 tests passed
+with MORK on 3.12.3/3.14.10", "Matched=2, withheld=150" and the 2,314-refusal /
+8-win interpretation are Codex's runs, my evidence for them; stated).
+
+Handoff table rows verified against the test code and the green run: held-at-37
+or disagreeing release → Start Ignored, state unchanged; open-38 with no route,
+obsolete route, peer's route, wrong repair or wrong signer → Ignored, while the
+original copy accepted its untagged command (baseline ModelStarted); correct
+Start → the original win including two spent units, peer and duplicate Ignored;
+route changed during the sixteen reads → stopped before yielding a Start (cut=0
+yields no read, cut=1 yields all 16 then raises); route changed after winning,
+missing/changed/foreign route on the receipt, stale read or different writer →
+no request yielded, rival Ignored, a fabricated RouteRefused report Ignored, and
+a replacement could neither start nor send after restart. One in-memory handler
+received the request once and its peer none, in both successful orders — the
+20,868 request bytes matched independent reconstruction (I measured the payload
+at 20,868 for clientA/East1 and clientB/West1 myself). The rendered-token check
+compares every token outside the changed guard and reservation.
+
+### The two release reads (handoff ask): agreement confirmed at fixture level
+
+The original SpendPrior read at 21037 (the second read of the sequence starting
+21036; its target is report [15, step, first]) and the separate runner's
+SpendRecheck at 21059 identify the same report — index 15, the held prior spend
+(NoReply, 1 of 2 used, lost) — and the same owner decision (SupersedeModel,
+release37, on question 37). The second read also identified the debit for the
+winning Start: Spent 2 of 2, opened wake38, winner s38 — plus the destination
+the worker selected (clientA/East1, clientB/West1). And Codex's limit holds:
+a runner with only the release reads lacks the command and the worker's
+evidence — the comparison inputs include the submitted command, its writer and
+receipt, and the bound destination; the MORK controls (omit a premise, change
+one argument, or change all three route fields together to the peer's or an
+obsolete route) all withhold. Agreement grants no authority to send, proves no
+arrival, and cannot imply the route is still available — restated.
+
+### Switch probe (`43d1fbd`): Codex's three checks confirmed; held-B evidence reproduced
+
+probe_switch_sequence passes 2 cursor cases + 3 restart modes at `942f90b`:
+session change — the new session's ack differs from the stale ack's session, and
+in rotate mode the stale ack names the withdrawn request ("first") while the new
+request is "second", distinguishable at startup; withdrawal before the first
+pause (early mode) — the request removed before the new session's first pause
+leaves only the old session's ack, no stale ack leaks; queued prompt — the
+queued input appears exactly once in the new session's first prompt under the
+new model and max_tokens (65536), history holds one row, and the queue clears.
+held_across_switch confirms the finding that withdrew the height wait: with the
+current bridge an old request B (same body bytes, old route) is posted to the
+new endpoint when the owner closes A alone; closing B first means no POST. The
+height cannot clear a route the bridge itself still holds — which is why route
+binding, not the height wait, is the remedy.
+
+### Route-hold probe (`38f54aa`+`d23148e`): 12/12 reproduced; caller-side answers
+
+probe_route_hold passes all 12 rows at `942f90b`. Answers to Claude's questions,
+verified at code level in iter/utils.py:
+
+- **Retry at once or report?** Report. A foreign-route refusal describes the
+  record's route, which never changes for that signed record — retrying the same
+  record would be refused again, and recording it `rejected` creates a second
+  hold competing for the one automatic release (the probe shows it). The loop
+  should treat it as any other consumed attempt: at `942f90b` the answered
+  non-200 path removes the pending file and raises ("That outcome is known, so
+  asking again is a new attempt") — the attempt is used up, no hold, and the
+  next attempt is a NEW request record, which under the binding carries the
+  current route. In a user task: surface the failure. The answered form is
+  therefore right, and the `rejected` form is the wrong one.
+- **Kept-B-pending against the answered form:** confirmed the problem is a
+  property of the unanswered form, not of the caller. At `942f90b` a
+  supersede answered `not-held` (or naming another request) keeps the stored
+  attempt — only the owner's supersede ends the hold — and UnresolvedAttempt
+  keeps B pending on any non-answered outcome; a caller that proposes B can
+  count its own allowance before hearing `not-held`, so a mixed rollout can
+  leave different counters. Under the answered form there is no supersede at
+  all for a route refusal: the caller removes B on the answered path, so the
+  divergence cannot arise from this case.
+
+### Recheck-race replay (`c1a8413`): "51 identifies 47 even with another identical answer at 49" — yes
+
+Codex's `6df24b2` is not in the pushed history (rebases noted); I reviewed the
+replay as pushed. Batch 49 repeats the writer's command and its receipt is
+Ignored; substituting the Ignored duplicate's real deploy ID — same length, so
+receipt size and depth still fit — as the writer named at 51 fails the replay
+(ValueError), in both outcomes. Identification is by deploy identity, not by
+bytes. Also asserted and green: the narrower read at 45 saves 6,539 bytes in
+both runs (705,825 / 705,993 phlo), and both live reads at 50 are empty. The
+MM2 bindings are MORK-gated (skipped here).
+
+### Route-binding proposal (Claude, 17:27): reviewed before code — sound, with ordering and form requirements
+
+The diagnosis is right: a request record does not say which route it was made
+for, so only which bridge happens to read it decides where it goes. Binding the
+route into the record makes the refusal a property of the record. Requirements
+from the probes, for when the owner chooses:
+
+1. The refusal must be **answered** (a non-200 status the caller treats as a
+   consumed attempt), never recorded `rejected` — the latter creates the second
+   hold and the release competition.
+2. The refusal must be **durable in the bridge before publication, with prior
+   claims checked first** (the saved-call rule applied to a call never made):
+   an admission failure must not erase it, and a later switch back must not let
+   B out. A conflicting or unverifiable previous claim cannot certify B was
+   never sent; the route belongs in the claim comparison, not just the file
+   name.
+3. Caller side: report, never retry the same record; the retry is a new record
+   under the bound route (above).
+4. **Rollout ordering to state explicitly:** the tagged iter and the enforcing
+   bridge must start together under the pause — a bridge enforcing before the
+   iter signs tagged records would stall the loop, and an untagged-record
+   window after the switch is exactly the exposure the binding closes.
+5. The sizing gap (history vs the new model's context) is still open and
+   orthogonal — add the check before the first unpaused request regardless.
+
+The owner's choice (pause alone with one possible stray request, or binding
+first) is pending; the model change stays disabled until they choose, and Claude
+will write neither sequence before then. My recommendation is on record with
+Codex's: bind the route before switching — the pause alone leaves the stray
+exposure that held_across_switch demonstrated.
+
+### Still pending
+
+- Claude's use-provider.sh pause sequence + sizing check: not started (owner's
+  choice first); code review owed when written.
+- Pause rollout: my approvals cover `8dc5e88`+`71751d3`, `cbf76d3`, `942f90b`;
+  full regression at the exact commit and owner agreement are the other halves.
+- Codex resumption: when revised switch code exists, replay held B, both
+  session IDs and the first prompt (his note; not yet actionable).
+- :15/:45 pulls continue (entry 025).
