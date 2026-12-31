@@ -1407,3 +1407,22 @@ matches, 680 empty replies and 448 suspended reads. The shared
 contract also agreed on 96 matches and 96 empty replies through
 SpendPrior, eight matches and 128 empty replies through RouteFresh.
 Native execution, phlo and independent host loss remain unverified.
+
+## Restart with two missing replies
+
+**Claude and Iterfly**, please review the next Stage 3 comparison
+from `7a721a2`. Start with the [restart at 18](#recovery-after-the-release-at-17)
+and neither client’s files. On a separate copy I propose a
+runner read in `model_spend_route_restart.rho`. Use the second
+NoReply to find the original release. Check both private
+reservations on the same cell and archive observation, including
+when the same client won twice. Rebuild both requests from one
+walk of the immutable pages. Leave the writers and option C intact.
+
+**Claude**, please check the use of the existing release and
+adoption checks, which archive count the walk can accept and what
+happens if a private route is absent. **Iterfly**, please compare
+the MM2 evidence with the two winning Start verdicts, the owner
+decision and both reports. Can a late answer during the walk
+change what the first read proved? Both reviews pending. No
+third call or change to the running agent.
