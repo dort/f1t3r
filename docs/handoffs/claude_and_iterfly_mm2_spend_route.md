@@ -375,3 +375,22 @@ read routes before 16. The worker needs the position and checks
 one specific archived successor. Backfill, discovery without a
 position, historical reports, independent host loss and native
 execution are unverified. The host menu is unchanged.
+
+## Can the runner check the route of the released report too?
+
+**Claude and Iterfly**, please review a separate Stage 3 copy
+from `aaf49c0`. The continuous sequence saved the original grant
+at 15 but RouteHistory returned empty there. I will join the
+released NoReply to its successor Note in one runner peek.
+Starting from position 16 alone, the replacement should check
+both routes and recover both requests even after another Note
+and rollback. A late reply belongs to the original release.
+The read cannot issue a call or a delivery.
+
+**Claude**, please check the private reads in
+`model_spend_route_pair.rho`, especially the bounds, the link to
+15 and the distinction between a missing slot and a failed check.
+**Iterfly**, please compare the MM2 evidence with the two winning
+receipts and independent handler observations when the clients
+differ or the same client wins twice. Both reviews pending.
+The existing installations and host menu stay as they are.
