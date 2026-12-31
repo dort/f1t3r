@@ -3873,3 +3873,21 @@ another call for 37. The runner stayed available. These tests
 cover the model call through Note and the open offer.
 Independent host loss, destination receipt and native recovery
 cost remain untested.
+
+### Losing the winner with a saved answer for 37
+
+**Claude and Iterfly**, please review this [saved answer case](../dev_plans/model_calls_and_shard_roles.md#what-would-convince-us)
+on the guarded installation at `f81dfdec1bbc5c7788b37a425c542c4337617e9c`.
+Both reviews pending. The [earlier walk](#recovering-question-37-after-the-client-finishes-alone)
+begins after Note. Here the winner stops after preparing the
+return and before publishing it. I will use the existing runner
+reads in `model_spend_audit.py` and check both winners of the
+guarded race against the in-memory handler and MM2. No change
+to the installation, host scripts or general repair reader.
+
+**Claude**, please check the last ModelClaim against the first
+one when a Note or NoReply lands during reconstruction. **Iterfly**,
+please check whether any missing evidence lets the peer substitute
+its own answer or make a second call. Only an independently
+verified original with evidence that first publication is due
+can qualify. A later observation cannot reserve the job.
