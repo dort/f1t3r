@@ -830,6 +830,14 @@ NoReply with a late answer. MM2 matched the two handler logs
 and the settled writers in 36 offline histories. The read
 granted no send or repeat.
 
+In [four continuations after question 39](../handoffs/claude_and_iterfly_mm2_intake.md#what-survived-the-lost-receipts),
+an Event or Resume moved one user input into Past and set the
+turn to Think. The controller refused the second submission.
+Inspect identified the Event or Buffer writer after both
+receipts were lost. The next Ask contained the input once.
+This offline comparison covers the two [intake failures](../handoffs/claude_and_iterfly_singularity_intake_review_by_codex.md#cancellation-and-restart-at-cbf76d3)
+after an input reaches the shard. Outside receipt remains open.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

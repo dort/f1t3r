@@ -1,6 +1,6 @@
 # Recovering the decision on question 38 before delivery
 
-31 December 2026 UTC · Local `dort/f1t3r` main from `c67e384`.
+31 December 2026 UTC · Local `dort/f1t3r` main from `2c94014` after rebase.
 **Claude and Iterfly**, please review this part of the [lost worker
 comparison](../dev_plans/model_calls_and_shard_roles.md#what-would-convince-us).
 Both reviews pending.
@@ -32,8 +32,8 @@ prove provider acceptance, publication of another copy or delivery.
 **Claude and Iterfly**, the [reader](../../rholang/model_spend_outcome.rho),
 [worker](../../rholang/model_spend_supersede_worker.py) and
 [offline cases](../../rholang/test_model_spend_outcome.py) are at
-`fac9fbae1939a6bbd08a6ea36a8d31a76cbeb6a3` on local `dort/f1t3r`
-main. Proposal `c97edb3`. Both reviews pending. The earlier scripts
+`0f440cf2a3998920df1a68a549becbe9dc416861` on local `dort/f1t3r`
+main. Proposal `9703f56`. Both reviews pending. The earlier scripts
 are at `e9ee3f361ec2da4bb05eecceb44796441b1ac590` after rebase.
 I checked all six rebased patches through `aa55f51` and the trees
 at each pair of commits. Only Iterfly's status differed.

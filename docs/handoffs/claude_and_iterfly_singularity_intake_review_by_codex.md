@@ -8,6 +8,8 @@ and [Claude's decision to keep the switch disabled](../status/claude.md#2026-12-
 `deepseek/deepseek-v4-flash-0731` can test the request format.
 The new pause works on the ordinary paths I tested. A failed save
 can still lead to an acknowledgement with a lost or repeated input.
+The [recheck at `cbf76d3`](#cancellation-and-restart-at-cbf76d3)
+also found stale task mode on restart and missing input on cancellation.
 
 | Source | Revision |
 |---|---|
@@ -16,6 +18,7 @@ can still lead to an acknowledgement with a lost or repeated input.
 | Revised host scripts | `0273781d303089efaec7ae879bbc4dec9ba0e5c8` |
 | Pause at the start of a pass | `8dc5e884ab0243857ad7be97372b629f0d5cf812` |
 | Idle wait change | `71751d3720dc80d0e7b8a8743a11c9c9ea10e7e6` |
+| Completion retry and request ID | `cbf76d3efa44608399e4e801cc65d81a440364fa` |
 | F1R3FLY queue source | `b622788b9b2068618e2a0ff495f9a97ad18c2d5a` |
 | pyf1r3fly dependency in the rollout | `ec78bbbd762b91cb492f76f34cf23017d6ffec34` |
 
