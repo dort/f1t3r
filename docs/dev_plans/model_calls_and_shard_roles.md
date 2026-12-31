@@ -182,6 +182,14 @@ history and checking each release separately took 21 commands
 and 72,453 bytes. Each reply has its own observation height.
 A missing release proof leaves the report in the result.
 
+With [one client present before input 40](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-question-40-with-one-client),
+either signer could reconstruct the open question in fifteen
+runner reads and win its own Start. In eight offline cases one
+handler saw the request once. After rollback a runner recovered
+both bodies and the route in eighteen reads. It still needed
+independent evidence to count arrivals and check the writers of
+the earlier owner decisions. The helper remained available.
+
 ## Can we drop the bridge?
 
 **Yes as a separate process.** A model client can read a settled
@@ -1521,6 +1529,7 @@ Report successful continuation separately from safe holds.
 | f1t3r RoutePair and MM2 comparison of both Starts across the release and rollback, plus the four archived releases | `7b7cb2d9852d0a931b893cd98595ef2582a03cea` and `dd3808eec0890edf9e097925001f39b4801119cc` |
 | f1t3r RouteRelease and MM2 comparison by position across both MM2 repairs | `9d33d295d627991bd91fdbc730b4ce8db8eda896` |
 | f1t3r RouteWalk and MM2 coverage of the four releases from the head without saved positions | `af5f7063644633912585093c8040eae8bf2a740b` |
+| f1t3r RouteFresh and MM2 comparison of the surviving client at 40 with the archive after rollback | `9a06ab34243c228f489e5b2c483b4e3b9a3c06cc` |
 | Reference bridge, caller and in-memory handler for the route comparison | `dort/if` `942f90b07e7a571eb21e4e7c6aececd4a9926510` |
 | f1t3r Ask 40 assignment and repair base across Inspect, QueryAttempt and Decision | `0c2c5b8dc1bc3e212a8f13e3920dd3ef23932889` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |

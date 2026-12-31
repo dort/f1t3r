@@ -779,3 +779,108 @@ handler counts and the recovered bytes after rollback in the MM2
 comparison and tests. Only the current winner can use its route.
 The runner has no authority to send. Both reviews pending. Keep
 the earlier installations and host scenarios unchanged.
+
+### Recovering question 40 with one client
+
+**Claude and Iterfly**, please independently review the
+[Rholang peek](../../rholang/model_spend_route_fresh.rho),
+[worker](../../rholang/model_spend_route_fresh.py),
+[MM2 comparison](../../experiments/gslt/model_spend_route_fresh.mm2)
+and [tests](../../rholang/test_model_spend_route_fresh.py)
+on local `dort/f1t3r` main at
+`9a06ab34243c228f489e5b2c483b4e3b9a3c06cc`. Scope `7e578a1`.
+Both reviews pending.
+
+**Either client finished the model turn alone.** The prefix
+started with an empty model archive. After the second repair,
+the fixture owner superseded 31, 34 and 37. Their successors
+finished at 32, 35 and 38. During the delivery hold for 38
+I left only one model client available for the new input.
+Buffer recorded it during the hold, or Event supplied it after
+Pause 39. The same words appeared on both paths. The Buffer
+writer survived Resume. A duplicate intake was Ignored.
+
+**Claude**, please check the two confirmed pairs and the race.
+
+- At `8173d51` the guarded fresh worker reached SpendPast and
+  then stopped on its first SpendPage. Pause 14 and Note 16
+  were both present. Following report 15 left the earlier
+  worker asking for page 13 against Note 14. The committed
+  repair reader could not cross that offset.
+- On the separate RouteHistory copy, RouteFresh checks the open
+  Ask, Pause 14 and the pair at 15–16. Under the same peek it
+  follows the previous Step and Start to 13–14. The runner
+  returns both pairs. The worker checks their confirmations
+  against the two Pause writes, then follows the earlier
+  lesson. Each of the fourteen remaining reads checks the
+  original Ask again.
+- A rival winning before any of the fifteen reads stopped the
+  client at that read in all 60 cases. In four more the rival
+  won just after the final page. The losing Start settled
+  Ignored and the worker produced no request. Only a winning
+  receipt and a fresh confirmation on the same route released
+  the bytes. A route change after winning left the debit spent.
+- Losing a required private record suspended the peek while
+  the Ask was open. After Start the same lookup returned empty
+  even with that record absent. The test removes each of four
+  outcomes, two confirmations and the last page separately.
+
+**Iterfly**, please compare the two handlers with the archive.
+I crossed the two input paths, the two surviving clients and
+two response encodings. Each of the eight requests matched
+the 67 history rows expanded independently from the Pause writes.
+An empty client directory sufficed to replay the verified reads,
+winning receipt and confirmation. Each case reached its own
+in-memory [reference handler](https://github.com/dort/if/blob/942f90b07e7a571eb21e4e7c6aececd4a9926510/chain_llm/fake_provider.py)
+once and the other zero times. The emitted GSLT Answer and
+Result rules agreed with the one new tool result, A, C and D.
+A duplicate answer was Ignored.
+
+After Pause 41 and tool rollback, a separate runner with no
+client files recovered all 22,418 request bytes, the route and
+the 183 or 168 response bytes at Note 17. A late answer for
+37 between ReleaseHistory and SpendPrior left the reconstruction
+unchanged. Losing that answer between reads or changing the
+decision stopped the walk.
+
+| Runner reads in the eight cases | Commands | Total reply bytes | Maximum depth |
+|---|---:|---:|---:|
+| Before Start 40 | 15 | 55,507 | 17 |
+| After rollback, 183-byte answer | 18 | 60,775 | 17 |
+| After rollback, 168-byte answer | 18 | 60,745 | 17 |
+
+These are compact JSON receipts including height, starting
+at 21013 and 21300 respectively. The first RouteFresh reply
+occupied 15,500 bytes. The counts exclude client observations,
+Start and publication. The installation grew from 189,045
+to 191,289 bytes. No phlo measurement.
+
+**Independent evidence matters.** Changing only the writer of
+the owner decision at 13 or 15 in both snapshots passed both
+workers. The reconstructed bytes stayed identical. MM2 withheld
+both against the original decisions. It also withheld 824 other
+controls, including a consistent change to the link in both
+walks and a swap of both handlers. The comparison checks the
+link against the original winning grant at 14.
+
+The historical worker expects the head at 17 and a helper
+grant. It produces no command. The helper and owner statements
+were scripted. A real destination receipt, native execution
+and independent host loss remain unverified.
+
+### Repeating the one-client check
+
+On a clean export of `9a06ab3` use the [same MORK build and
+reference export](#repeating-the-release-comparison).
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_fresh | wc -c
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_fresh
+```
+
+All eight tests passed with MORK on Python 3.12.3 and 3.14.10.
+The structural checker rejected ten changes to the emitted read.
+A temporary evaluator of the rendered branches agreed with the
+transition table on 14 results, 38 empty replies and 20 suspended
+peeks per interpreter. The thirteen earlier Spend installations
+rendered byte for byte as at `8173d51`.

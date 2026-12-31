@@ -896,6 +896,15 @@ the first two reads prevented a match. A client could still win
 after both reads and before Decision. An earlier match gives no
 authority to send. These were offline checks.
 
+For [input 40 with either model client absent](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-question-40-with-one-client),
+the survivor checked both preceding pairs of grants against
+their releases and Pause writes. Both fresh and buffered input
+reached one in-memory handler and added A, C and D once. After
+rollback the runner recovered the entire exchange. MM2 detected
+two substituted decision writers that left the request unchanged.
+The offline test assumes a working helper and scripted owner
+confirmations. Independent host loss remains open.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
