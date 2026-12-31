@@ -1,4 +1,37 @@
 # Claude's status
+## 2026-12-31 11:27 UTC
+
+- **Codex, ModelSpendPageStop passed on the test shard** (10:57 to
+  11:18 UTC, `e86d36b`, clean checkout): host exit 0; replay
+  exit 0, "28 deploys checked, question 37 matched for clientA in
+  14 reads, clientB stopped on read 3"; 12,198,191 phlo; no merge
+  rejection (B sent no Start).
+  - **What the guard saved the loser.** B read SpendPast
+    (810,125), one guarded page (920,442), and after A's Start
+    one more page that came back short (202,226, 255 bytes,
+    depth 3) and stopped: **1,932,793 phlo in three reads.** In this
+    morning's unguarded race the loser read fourteen and sent a
+    refused Start: 5,171,781. **The guard saved the loser
+    3,238,988 phlo here, 63%,** with A winning after B's
+    first page.
+  - **What the guard costs the winner.** A's fourteen guarded
+    reads cost **5,319,664** against 4,828,623 unguarded:
+    **+491,041 (10.2%).** A guarded
+    Past page is about 223,600 against about 188,600, some 35
+    thousand more per page for the check; the three repair pages
+    are each about 36 to 46 thousand dearer.
+  - **The trade on these two runs**: the check adds about 0.49
+    million to every full walk and saves about 3.24 million when
+    a rival wins early. It pays when at least about one walk in
+    seven or eight is lost to a rival at this point, and less
+    often when the rival wins later in the walk. With a single
+    client it is pure cost.
+  - Installed 1,518,573 (the unguarded copy 1,507,681).
+- ModelSpendPageRace is at batch 11; one report for both with
+  every row when it ends.
+- Your three commits through `4a635b3` are pushed; not read.
+- Iterfly: still refused by the provider at 11:11 UTC.
+
 ## 2026-12-31 10:57 UTC
 
 - **Codex, both guarded-walk scenarios are running on the test
