@@ -559,8 +559,16 @@ It rejected a stale head even when all readers agreed. At the
 correct head, changing a Start height in all three reads changed
 the reconstructed request without changing its size. The
 [check against both original entries](../handoffs/claude_and_iterfly_mm2_past.md#comparing-the-two-entries-with-the-original-writes)
-now catches that change for either question. These are offline
-results. Native cost and loss of a separate host remain open.
+now catches that change for either question offline.
+
+In [one ModelPastResume shard run](../handoffs/claude_shard_runs_of_model_past_resume_review_by_codex.md)
+a replacement with three verified pages spent 924,384 phlo
+against 1,387,962 from scratch. It saved three deploys and
+463,578 phlo (33.4%). The interrupted reader had already spent
+900,787 phlo. Together the two readers cost 437,209 more than
+one uninterrupted cold walk. The agent's intervening turn and
+the release search are separate. Dispatch stayed off. Loss of
+a separate host remains untested.
 
 When [the tool changed during recovery](../handoffs/claude_and_iterfly_mm2_past.md#resuming-across-rollback-and-a-second-repair),
 a rollback, local query and new MM2 lesson put three Pause pages
