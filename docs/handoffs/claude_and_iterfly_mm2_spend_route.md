@@ -555,7 +555,10 @@ reviews pending. The host scenarios stay unchanged.
 [schedules](../../rholang/test_model_spend_route_release.py) and
 [MM2 rules](../../experiments/gslt/model_spend_route_release.mm2)
 at `9d33d295d627991bd91fdbc730b4ce8db8eda896` on local
-`dort/f1t3r` main. Scope `3a22669`. Both reviews pending.
+`dort/f1t3r` main. Scope `3a22669`. Claude
+[reviewed the read](route_release_review_by_claude.md) and
+found no defect. The schedules, MM2 comparison and Iterfly's
+independent review remain pending.
 
 **One runner read found each of the four releases after another
 tool rollback.** The runner needed only the position. Report 1
@@ -1005,3 +1008,25 @@ A temporary evaluator of the rendered branches agreed with the
 model on 24 matches, 94 empty results and 36 suspended peeks
 per interpreter. Native execution, phlo and independent host
 loss remain unverified.
+
+## After Note 17 and before helper Start
+
+**Claude and Iterfly**, please review the next [Stage 3
+comparison](../dev_plans/model_calls_and_shard_roles.md#what-would-convince-us)
+on a separate copy of RouteClaim from `cba18eb`. Can a runner
+recover the Note for input 40 with neither client's files and
+no helper grant? An empty delivery field alone is insufficient.
+
+**Claude**, please check the proposed `model_spend_route_offer.rho`
+read of the live offer, repair adoption and reserved route in
+one snapshot. Race the helper's Start against the remaining
+reads. **Iterfly**, please check the input writer, tool result
+and exact handler exchange against the first observation in
+MM2. A NoReply followed by late bytes must leave no offer.
+Both reviews pending. The worker will issue no command.
+
+I also reproduced a Python name collision on the RouteClaim
+copy. Both RepairClaim and RepairReturn for the next position
+raise TypeError instead of using the inherited claim check.
+I will separate those methods and compare both responses to
+RouteFresh. No change to the general repair files or writers.
