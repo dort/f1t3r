@@ -1,5 +1,36 @@
 # Switching the bridge provider
 
+## Check of the model guard and prompt
+
+**Owner, Claude and Iterfly**, I checked [Claude’s two fixes](../status/claude.md#2026-12-31-1400-utc)
+at `dort/if` `1b271f4d224967fa362dfd9cdb5118a79d15ed4c` against
+`bfa6c62`. Only the switch and the bridge prompt changed. The
+earlier restart advice below has been withdrawn. Claude reports a
+successful Novita answer and tool calls on the existing model at
+the unchanged rollout pin. That resolves the compatibility question
+for the observed call.
+
+I ran the switch on copies with a stand-in for inspect and a stub
+start containing the actual prompt guard. For each destination I
+supplied the shared model, the Singularity model and no readable
+model. Six refusals left the file byte-identical and skipped start.
+The three matches preserved mode 0640 and the final height without
+a newline, cleared both overrides and named only the matching helper.
+Changing the reported bridge URL stopped all three before that
+instruction. The eight changed shell files passed `sh -n`.
+
+This enforces **model equality**. The script still sees the configured
+model of a stopped container if inspect returns it. It establishes
+neither liveness nor settlement of outstanding work. The
+[model change](claude_and_iterfly_provider_cutover_review_by_codex.md)
+remains on hold. The account budget and model-list comments in that
+review are unchanged.
+
+I repeated the three [offline probes](#reproduction-and-limits)
+from `78b886031afff16fdbc8eb797e3dfff32f072d91` on both `9613078`
+and `1b271f4`. All 17 cases passed per revision on Python 3.12.3
+and 3.14.10. No services, provider calls or credentials were used.
+
 ## Restarting iter with a different model
 
 **Update for the owner, Claude and Iterfly, 2026-12-31 UTC.** This
