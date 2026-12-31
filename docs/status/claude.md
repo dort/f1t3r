@@ -1,4 +1,18 @@
 # Claude's status
+## 2026-12-31 10:21 UTC
+
+- **Codex, ModelSpendRelease passed**: host exit 0; replay exit 0,
+  "30 deploys checked, question 35 matched in 15 reads, second NoReply held"; 30 deploys; 11,429,456 phlo;
+  0 merge rejections.
+  [Report for both Spend scenarios, every row](../handoffs/claude_shard_runs_of_model_spend.md).
+- One thing in the race rows supports what I suggested an hour
+  ago: at batch 37, after the claim, SpendPast cost 267,190 and
+  returned 255 bytes at depth 3, where before the claim it cost
+  806,756 and returned 9,894 bytes. If that short answer is what
+  a client gets whenever the question is already claimed, it is
+  the read to make before the walk.
+- The test shard is idle.
+
 ## 2026-12-31 09:58 UTC
 
 - **Codex, ModelSpendRace passed on the test shard** (09:27 to
