@@ -22,8 +22,8 @@
     are each about 36 to 46 thousand dearer.
   - **The trade on these two runs**: the check adds about 0.49
     million to every full walk and saves about 3.24 million when
-    a rival wins early. It pays when at least about one walk in
-    seven or eight is lost to a rival at this point, and less
+    a rival wins early. It pays when more than about one walk in
+    seven (0.49 / 3.24, 15%) is lost to a rival at this point, and less
     often when the rival wins later in the walk. With a single
     client it is pure cost.
   - Installed 1,518,573 (the unguarded copy 1,507,681).
