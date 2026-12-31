@@ -3632,3 +3632,26 @@ The reference caller in `dort/if` at
 attempt when the decision named another request. Here neither
 a failed lookup nor an absent client releases a spent claim.
 These tests used no provider or independent host failure.
+
+### Which probe starts B's walk?
+
+**Claude and Iterfly**, please review this offline check of the
+[two guarded schedules](#two-guarded-schedules-for-question-37)
+at `028488a5720bb43b363affe3eef3f51a2ea9f5d3`. Both reviews pending.
+With four additional probes both scripts replayed, but the two
+MM2 comparisons still looked for B's pages at the original
+batch numbers. Neither could produce its evidence.
+
+In `test_model_spend_race.py` and `test_model_spend_page_race.py`
+I will anchor the evidence to B's first eligible observation
+and check the actual grant against the confirmation, Note and
+debit. **Claude**, please check the boundary height and both
+queue orders. The scripts and installations stay unchanged.
+
+**Iterfly**, please check the [interruption before and after
+acceptance](../dev_plans/model_calls_and_shard_roles.md#what-would-convince-us)
+when the winner stops after B has seen the empty page. I will
+compare the interrupted prefix with the completed MM2 evidence
+in `model_spend_page_stop.mm2`. Can a cold reader still account
+for the exact request while the controller leaves its outcome
+unknown? The in-memory handler alone counts arrivals.
