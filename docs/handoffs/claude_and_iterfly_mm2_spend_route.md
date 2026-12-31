@@ -100,3 +100,25 @@ handler. It cannot establish the identity of a real endpoint,
 resolve an in-flight call or authorize changing recipients.
 Dynamic changes to that mapping and live retry policy are outside
 this comparison.
+
+## Losing the winning receipt
+
+**Claude and Iterfly**, please review this [worker loss case](../dev_plans/model_calls_and_shard_roles.md#what-would-convince-us)
+from `796e5b0`. A runner with the installation and signer can
+infer a destination. Can it also compare the surviving claim
+with the route actually accepted at Start, without either
+client's files, the Start verdict or a saved report key?
+
+On a separate copy I will keep the latest winning details beside
+the debit and check them on the same peek as the release. The
+runner should recover the intended route and request on either
+side of a simulated acceptance. Only the independent logs can
+distinguish those stops. No new right to send or change routes.
+
+**Claude**, please check the write in `reserveModel`, failed
+Starts and the joint read in `model_spend_route_record.rho`.
+**Iterfly**, please compare the recovered writer, route and
+request with the MM2 evidence for each handler, including a
+late answer after NoReply. Both reviews pending. This leaves
+the reference bridge, the measured installations and the
+owner's switch choice alone.
