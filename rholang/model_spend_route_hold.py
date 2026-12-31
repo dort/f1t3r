@@ -86,20 +86,26 @@ def recover(run, batch, heights, *, capacity):
             check_receipt(dict(header=[at, count]), dict(header=[observed, 17]))
         case _:
             raise ValueError("missing routed hold")
+    proof, frozen = routed_report(run, reader, observed, previous, entry, saved)
+    writers = [reader, proof["key"][1]]
+    repair.no_reply(proof, writers, observed, *entry[1][2:], late)
+    full = fresh.follow(run, batch, heights, capacity, frozen, latest, previous, writers)
+    return past.expanded_note(run, dict(proof, status="Held"), frozen[0][:3], proof["recipe"], full, capacity)
+
+
+def routed_report(run, reader, observed, previous, entry, saved):
+    """The first debit and its reservation are immutable across a release."""
     _, step, start = spend.first_report(run, reader, observed, 17, previous, entry)
-    _, (_, frozen, report, lost), _, _ = entry
+    frozen = entry[1][1]
     fields, _, (_, number, (_, store, (_, event, _), _)) = frozen
     _, through, (client, _, called), recipe = fields
     route = routed.ROUTES[client]
     check_receipt(dict(saved=saved, number=number), dict(
         saved=[start, number, event, step, [store[1], recipe, route], client, called], number=["Number", 40]))
-    proof = dict(status="Held", observed=observed, position=count, number=40, event=event, key=[step, start],
+    proof = dict(observed=observed, position=17, number=40, event=event, key=[step, start],
                  previous=previous, client=client, started=called, through=through, recipe=recipe, repair=store[1],
                  spent=1, cap=2, model_route=route, provider=None, destination="Unknown")
-    writers = [reader, start]
-    repair.no_reply(proof, writers, observed, report, lost, late)
-    full = fresh.follow(run, batch, heights, capacity, frozen, latest, previous, writers)
-    return past.expanded_note(run, proof, fields[:3], recipe, full, capacity)
+    return proof, frozen
 
 
 if __name__ == "__main__":

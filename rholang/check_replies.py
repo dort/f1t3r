@@ -172,7 +172,8 @@ def check_path(path, contract):
     for channel, operation, count, waits in path:
         if channel == ROUTE:
             require((contract, operation) in (("writeNote", "!"), ("routeHistory", "<<-"),
-                                              ("routePair", "<<-"), ("routeRelease", "<<-"), ("routeHold", "<<-"))
+                                              ("routePair", "<<-"), ("routeRelease", "<<-"), ("routeHold", "<<-"),
+                                              ("routeDecision", "<<-"))
                     and count == 1, "unexpected archived route operation")
             continue
         if channel == SEND:
@@ -231,6 +232,20 @@ PRIOR_PAIR_GUARD = """
 """
 
 
+PRIOR_MATCH = """match release {
+        [_, [position, _, _], _, [step, start],
+         [_, ["ModelReport", [[_, _, [_, _, called], _], _, _], _, lost], _, _], _, _, _] => {
+""" + PRIOR_PAIR_GUARD + """
+        out!([release, pair]) } else { out!([]) } } _ => out!([])
+        } } } } else { out!([]) } } _ => out!([]) }"""
+
+SPEND_PRIOR_BODY = (
+    ("spendPrior", "resolvedNote", """new found in {
+        resolvedNote!(facts, store, job, index, target, height, journal.nth(2), *found) |
+        for (@release <- found) { """ + PRIOR_MATCH + " } }"),
+)
+
+
 # Spend can follow a release across two snapshots or a fresh Ask
 # through the preceding confirmed pair. Pin the lookups, bindings and
 # final decision check. Swapping the previous Step and Start preserves arity.
@@ -242,14 +257,6 @@ SPEND_PRIOR_GUARDS = (
         for (@record <- result) { reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "SpendPrior",
         "effect": ["Quiet"], "details": [*actual.toString(), record]}) } } } } else {
         reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []}) } } }"""),
-    ("spendPrior", "resolvedNote", """new found in {
-        resolvedNote!(facts, store, job, index, target, height, journal.nth(2), *found) |
-        for (@release <- found) { match release {
-        [_, [position, _, _], _, [step, start],
-         [_, ["ModelReport", [[_, _, [_, _, called], _], _, _], _, lost], _, _], _, _, _] => {
-""" + PRIOR_PAIR_GUARD + """
-        out!([release, pair]) } else { out!([]) } } _ => out!([])
-        } } } } else { out!([]) } } _ => out!([])"""),
     ("releasePhase", "reportedAgain", """[1, ["Reported", _, _, _, _, _, ["NoReply"], _, _]] => {
         if (store == original and facts.nth(3) == ["Past", past] and
             facts.nth(4) == ["Model", ["Number", (n + 1)]]) {
@@ -350,6 +357,53 @@ def live_route_entry(kind, reader):
             % (kind, reader, kind))
 
 
+ROUTE_DECISION_GUARDS = (
+    live_route_entry("RouteDecision", "routeDecision"),
+    ("checkedRelease", "origin", """[_, origin, _] => {
+        if (origin == base and step != old and not ((through - 4) < closed)"""),
+    ("withPrior", "priorDelivery", PRIOR_MATCH),
+    ("spendPrior", "resolvedNote", """new found in {
+        resolvedNote!(facts, store, job, index, target, height, journal.nth(2), *found) |
+        for (@release <- found) { withPrior!(facts, store, job, journal, index, release, height, *out) } }"""),
+    ("routeFresh", "spendPast", """new current in {
+        spendPast!(facts, store, job, journal, index, height, *current) |
+        for (@view <- current) { match view {
+        [_, _, [_, _, _, _, _, _, _, ["Archived" ...answer]]] => { new found in {
+        withPrior!(facts, store, job, journal, index, view.nth(2), height, *found) |
+        for (@result <- found) { match result {
+        [_, pair] => out!(view ++ [pair]) _ => out!([]) } } } } _ => out!([]) } } }"""),
+    ("routeDecision", "checkedRelease", """match index {
+        [count, [step, start], records, _] => {
+        if (count > 3 and records.contains(start) and records.contains("Route")) {
+        new selected, checked, found in { selected!([count]) |
+        checkedRelease!(facts, store, job, index, [count, step, start], height, journal, *checked) |
+        for (@release <- checked) { withPrior!(facts, store, job, journal, index, release, height, *found) } |
+        for (@pair <- selected) { for (@saved <<- @[*routes, pair]) { for (@result <- found) {
+        match [saved, records.get("Route"), result] {
+          [[_, _, _, _, [_, _, route], _, _], [_, _, _, _, [_, _, current], _, _],
+           [[_, _, _, _, [_, ["ModelReport", [["clientA", _, [client, _, called], recipe],
+             _, ["AwaitAnswer", ["Number", n], ["Context", _, ["Question", input, _], _]]],
+             _, _], _, _], _, _, phase], _]] => {
+          if (((client == "clientA" and route == "East1") or (client == "clientB" and route == "West1")) and
+              saved == [start, ["Number", n], input, step, [store.nth(1), recipe, route], client, called]) {
+            new valid in { match phase {
+              ["Released"] => valid!(records.get("Route") == saved)
+              ["Ask", _, ["clientA", _, [], _], _] => valid!(records.get("Route") == saved)
+              ["Ask", ask, ["clientA", _, [who, winner, at], encoding], _] =>
+                valid!(ask != step and winner != start and not (at > height) and
+                       ((who == "clientA" and current == "East1") or (who == "clientB" and current == "West1")) and
+                       records.get("Route") == [winner, ["Number", (n + 1)], input, ask,
+                                                 [store.nth(1), encoding, current], who, at])
+              _ => valid!(false) } |
+              for (@ok <- valid) {
+                if (ok) { out!([saved, records.get("Route"), result]) } else { out!([]) }
+              } }
+          } else { out!([]) } }
+          _ => out!([]) } } } } }
+        } else { out!([]) } } _ => out!([]) }"""),
+)
+
+
 ROUTE_HOLD_GUARDS = (
     live_route_entry("RouteHold", "routeHold"),
     ("routeHold", "lookupNote", """match [job, index] {
@@ -414,8 +468,7 @@ ROUTE_CLAIM_GUARDS = (
         _ => out!([]) } } } } _ => out!([]) } } } } else { out!([]) } } _ => out!([]) }"""),
 )
 
-ROUTE_FRESH_GUARDS = (
-    live_route_entry("RouteFresh", "routeFresh"),
+ROUTE_FRESH_BODY = (
     ("routeFresh", "spendPast", """new current in {
         spendPast!(facts, store, job, journal, index, height, *current) |
         for (@view <- current) { match view {
@@ -1018,17 +1071,21 @@ class Processes:
         claimed = "routeClaim" in bodies
         offered = "routeOffer" in bodies
         held = "routeHold" in bodies
+        decision = "routeDecision" in bodies
         paired = "routePair" in bodies
         released = "routeRelease" in bodies
         walk = "routeWalk" in bodies
-        if historical or fresh or claimed or offered or held or paired or released or walk or ROUTE in self.tokens:
+        if (historical or fresh or claimed or offered or held or decision or paired or released or walk
+                or ROUTE in self.tokens):
+            require(decision == ("withPrior" in bodies) and (not decision or held),
+                    "route decision needs the shared pair lookup and routed hold")
             require(not held or (offered and "priorDelivery" in bodies), "route hold needs the prior turn")
             require(not offered or (claimed and "repairLink" in bodies), "route offer needs the live repair head")
             require(not claimed or (fresh and "spendConfirmation" in bodies and "spendPrior" in bodies),
                     "route claim needs both confirmed turns")
             require(not walk or released, "route walk needs release comparison")
             require(routed and historical and "routes" in self.tokens[:self.tokens.index("in")]
-                    and SEND in self.tokens and self.tokens.count(ROUTE) == 2 + paired + released + held
+                    and SEND in self.tokens and self.tokens.count(ROUTE) == 2 + paired + released + held + decision
                     and self.tokens.count("routeHistory") == 3 + paired + offered and self.signatures["routeHistory"] ==
                     ["@index", "@position", "@height", "out"], "unexpected route history")
         if (paged or interrupted or recheck or outcome or routed
@@ -1048,6 +1105,8 @@ class Processes:
                         ["@facts", "@store", "@job", "@journal", "@index", "@target", "@height", "out"],
                         "unexpected Spend prior route")
                 guards += SPEND_PRIOR_GUARDS
+                if not decision:
+                    guards += SPEND_PRIOR_BODY
             if interrupted:
                 require("spendPrior" in bodies and self.tokens.count("spendInterrupted") == 3 + routed and
                         self.signatures["spendInterrupted"] == self.signatures["spendPast"],
@@ -1074,7 +1133,9 @@ class Processes:
                     require(self.tokens.count("routeFresh") == 3 and
                             self.signatures["routeFresh"] == self.signatures["spendPast"],
                             "unexpected fresh route reader")
-                    guards += ROUTE_FRESH_GUARDS
+                    guards += (live_route_entry("RouteFresh", "routeFresh"),)
+                    if not decision:
+                        guards += ROUTE_FRESH_BODY
                 if claimed:
                     require(self.tokens.count("routeClaim") == 3 and
                             self.signatures["routeClaim"] == self.signatures["spendPast"],
@@ -1090,6 +1151,14 @@ class Processes:
                             self.signatures["routeHold"] == self.signatures["spendPast"],
                             "unexpected route hold reader")
                     guards += ROUTE_HOLD_GUARDS
+                if decision:
+                    require(self.tokens.count("routeDecision") == 3 and
+                            self.signatures["routeDecision"] == self.signatures["spendPast"],
+                            "unexpected route decision reader")
+                    require(self.tokens.count("withPrior") == 5 and self.signatures["withPrior"] ==
+                            ["@facts", "@store", "@job", "@journal", "@index", "@release", "@height", "out"],
+                            "unexpected shared prior lookup")
+                    guards += ROUTE_DECISION_GUARDS
                 if paired:
                     require(self.tokens.count("routePair") == 3 and self.signatures["routePair"] ==
                             ["@facts", "@store", "@job", "@journal", "@index", "@position", "@height", "out"],

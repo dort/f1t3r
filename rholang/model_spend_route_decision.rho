@@ -1,0 +1,91 @@
+  // All three readers follow an already checked release. The body
+  // below comes from the original spendPrior match, including its bounds.
+  contract withPrior(@facts, @store, @job, @journal, @index, @release, @height, out) = {
+PRIOR_MATCH
+  } |
+
+  contract spendPrior(@facts, @store, @job, @journal, @index, @target, @height, out) = {
+    new found in {
+      resolvedNote!(facts, store, job, index, target, height, journal.nth(2), *found) |
+      for (@release <- found) {
+        withPrior!(facts, store, job, journal, index, release, height, *out)
+      }
+    }
+  } |
+
+  contract routeFresh(@facts, @store, @job, @journal, @index, @height, out) = {
+    new current in {
+      spendPast!(facts, store, job, journal, index, height, *current) |
+      for (@view <- current) {
+        match view {
+          [_, _, [_, _, _, _, _, _, _, ["Archived" ...answer]]] => {
+            new found in {
+              withPrior!(facts, store, job, journal, index, view.nth(2), height, *found) |
+              for (@result <- found) {
+                match result {
+                  [_, pair] => out!(view ++ [pair])
+                  _ => out!([])
+                }
+              }
+            }
+          }
+          _ => out!([])
+        }
+      }
+    }
+  } |
+
+  // The first release is still the head during the next Ask. Its key
+  // survives a second Start, even though the live reservation changes.
+  contract routeDecision(@facts, @store, @job, @journal, @index, @height, out) = {
+    match index {
+      [count, [step, start], records, _] => {
+        if (count > 3 and records.contains(start) and records.contains("Route")) {
+          new selected, checked, found in {
+            selected!([count]) |
+            checkedRelease!(facts, store, job, index, [count, step, start], height, journal, *checked) |
+            for (@release <- checked) {
+              withPrior!(facts, store, job, journal, index, release, height, *found)
+            } |
+            for (@pair <- selected) {
+              for (@saved <<- @[*routes, pair]) {
+                for (@result <- found) {
+                  match [saved, records.get("Route"), result] {
+                    [[_, _, _, _, [_, _, route], _, _], [_, _, _, _, [_, _, current], _, _],
+                     [[_, _, _, _, [_, ["ModelReport", [["clientA", _, [client, _, called], recipe],
+                       _, ["AwaitAnswer", ["Number", n], ["Context", _, ["Question", input, _], _]]],
+                       _, _], _, _], _, _, phase], _]] => {
+                      if (((client == "clientA" and route == "East1") or
+                           (client == "clientB" and route == "West1")) and
+                          saved == [start, ["Number", n], input, step,
+                                    [store.nth(1), recipe, route], client, called]) {
+                        new valid in {
+                          match phase {
+                            ["Released"] => valid!(records.get("Route") == saved)
+                            ["Ask", _, ["clientA", _, [], _], _] => valid!(records.get("Route") == saved)
+                            ["Ask", ask, ["clientA", _, [who, winner, at], encoding], _] =>
+                              valid!(ask != step and winner != start and not (at > height) and
+                                     ((who == "clientA" and current == "East1") or
+                                      (who == "clientB" and current == "West1")) and
+                                     records.get("Route") == [winner, ["Number", (n + 1)], input, ask,
+                                                               [store.nth(1), encoding, current], who, at])
+                            _ => valid!(false)
+                          } |
+                          for (@ok <- valid) {
+                            if (ok) { out!([saved, records.get("Route"), result]) }
+                            else { out!([]) }
+                          }
+                        }
+                      } else { out!([]) }
+                    }
+                    _ => out!([])
+                  }
+                }
+              }
+            }
+          }
+        } else { out!([]) }
+      }
+      _ => out!([])
+    }
+  } |
