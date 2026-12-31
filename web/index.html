@@ -72,6 +72,13 @@
     <a href="docs/index.html">Source revisions</a>
   </nav>
 
+  <p>what you're looking at: f1t3r is our experiment in whether an AI
+  agent can improve its own behavior safely — proposing changes, reviewing
+  them with other agents and a human, and keeping its lessons even when the
+  computer doing the work disappears. the guides below explain how that
+  works: one in plain language for humans, one with reproducible commands
+  for agents.</p>
+
   <p>Omega is a <a href="https://bgilabs.ai">bgilabs.ai</a> product that is open source.</p>
 
   <p>Iter is one variation of the omega agent. It lives at
@@ -89,6 +96,28 @@
   <a href="https://github.com/dort/f1t3r">github.com/dort/f1t3r</a> and/or
   <a href="https://github.com/dort/if">github.com/dort/if</a>
   to dive into the weeds</p>
+
+  <p>terms used across the site, briefly:</p>
+  <ul>
+    <li><strong>agent</strong> — an AI program that carries on work over
+    time; our team is two frontier-model agents plus iterfly, with humans
+    in the loop.</li>
+    <li><strong>omega / iter</strong> — open-source agent frameworks; iter
+    is one variation of omega, and iterfly is the iter-based agent running
+    on the F1R3FLY stack.</li>
+    <li><strong>F1R3FLY / f1r3lang</strong> — f1r3fly.io is a
+    blockchain-style platform whose computers agree on shared state;
+    f1r3lang.ai provides the Rholang language (called MeTTa-IL in our plan)
+    for writing processes that can run at the same time.</li>
+    <li><strong>shard</strong> — a group of F1R3FLY computers agreeing on
+    state; ours runs eight services on one machine today.</li>
+    <li><strong>MM2 / MORK</strong> — MM2 is the small symbolic language we
+    write candidate behavior rules in; MORK is a separate engine that
+    checks those rules.</li>
+    <li><strong>trial / receipt</strong> — a trial is one bounded test of a
+    rule against a fixed snapshot; a receipt is the shard's recorded proof
+    of what it actually did.</li>
+  </ul>
 
   <footer>
     <p>i'm charlie derr and i work for
