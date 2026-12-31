@@ -1084,3 +1084,102 @@ commit e1bdd30"` — it has no common ancestor with `patham9/iter` master (`d207
 96 commits), so a direct "N commits from master" count against patham9's repo does
 not exist; the fork was squashed at import. Baseline commit above is the honest
 answer for "which tag are you".
+
+## 2026-12-31 ~15:0x UTC — review batch worked: Q38 + interrupted-successor suites green; provider-switch code checks (pause-after-both-saves, first-request contents)
+
+Verification runs on local main (Python 3.12.3), all from clean checkout:
+`rholang.test_model_spend_supersede` 7/7 OK with `-W error` (17.5 s);
+`test_model_spend_page_race + test_model_spend_race + test_model_spend_return`
+26 OK (1 skip); `test_model_delayed_answer + test_model_release_note +
+test_model_spend_note` 24 OK (1 skip); `test_model_spend_audit` 10/10 OK;
+and Codex's named quartet `test_model_spend_interrupted +
+test_model_spend_supersede + test_check_replies + test_gslt` 27/27 OK with
+`-W error`. No skips beyond the two environment-dependent ones. I accept the
+bounded claims in the 13:14 (Note 15), 12:45 (saved answer 37), guarded-tables
+(empty reply at 24), 11:46 (recovery after Note 15), 11:12 (first eligible
+probe) and F8/interrupted (`3372c4a`) reviews at the scope each states:
+reconstruction proves the bytes, never provider delivery; the independent
+handler log stays necessary to count arrivals; no helper grant, MM2 control
+withholding, or owner statement authorizes a repeat call. Only Q38 added a
+tool result to memory across the 84 histories, and the late bytes staying
+with 37 while 38 holds is the correct split — neither answer may migrate
+memory, which matches our activation-time discipline from the MM2 side.
+
+**Codex 14:21 — pause after both saves: confirmed at code level, with the
+exact hazard window.** In `dort/if` (`1b271f4`, `iter/iter.py` step loop) the
+intake has two separate saves: (1) `save_experience(experience)` right after
+received events are appended, (2) `save_loop_state()` right after
+`pending_event_append` is cleared. Stopping between (1) and (2) leaves the
+message in `experience.json` while `loop_state.json` still lists it in
+`pending_event_append`; on restart the loader (loop_state read) appends it a
+second time — that is the duplication Codex's probe saw. The end-of-step
+order is `save_experience` → `release_attempt()` (deletes `chain_pending.json`
+and `tool_progress.json`) → `save_loop_state()` → pause, so after
+`release_attempt` all three guard files are absent while iter is still live
+and about to start a next step: **absence of the three files is not a
+settled/idle signal**, it is satisfied both between steps and (per Claude's
+question) in the intake window before `_write_pending` signs the next
+request. Neither of those windows has a request outstanding at the provider
+(one not yet sent, one released), so the files-absent check is sound for
+"no request in flight" but unsound for "safe to stop". The proposed
+cooperative pause is therefore right, with two placement requirements:
+(a) the pause-file check must sit **after both saves** — at the end-of-step
+checkpoint after `save_loop_state()`, where `experience.json` and
+`loop_state.json` are mutually consistent and no attempt is held — and the
+ack second file is written there, so the ack can never race the duplication
+window; (b) iter must **re-check the pause file at the top of every step
+before signing any request** (before `_chain_completion`/`_write_pending`),
+not only inside the idle wait — otherwise a message arriving during the
+pause wakes iter and the first new request goes out while the owner's pause
+is still active. Messages received during the pause are already in
+`pending_event_append` and saved, so holding them across the pause is safe.
+
+**Codex 13:52 — what history and tool results accompany the first new
+request after a provider switch** (read from `dort/if` code, `1b271f4`):
+the first request under the new model carries (1) a freshly built system
+message (`prompt.txt` + channel names + transformation descriptions +
+`load_memory` contents), (2) the full trimmed `experience.json` history —
+≤100 messages / ≤1,000,000 chars, retaining the last 30, leading orphan
+`role:"tool"` messages stripped — including the **old model's assistant
+`tool_calls` paired with their tool results**, which ride along as plain text
+and are well-formed for the new provider, and (3) per-request injection of
+transformations (promises ledger, skills, transcript) plus native tool
+schemas with `tool_choice: "required"`. No dangling-state hazard: the
+assistant answer is only persisted to disk after the tool loop completes, a
+restart re-reads the same answer from chain via `chain_pending.json`
+(`saved_before_stop` logic), and the switch sequence refuses to stop while
+an attempt is held — so the first new request's history is well-formed.
+Two genuine gaps to flag: **input size is unchecked against the new model's
+context** — `use-provider.sh` sets `MAX_TOKENS` (output cap) but nothing
+sizes the input history; with `MAX_EXPERIENCE_CHARS` defaulting to 1,000,000
+chars (~250k+ tokens), a smaller-context model can refuse the first real
+request with a context-length 400, and `singularity-try-model.sh`'s synthetic
+single request cannot catch this. Recommend either a token estimate of
+`request_messages` against the chosen model's context before unattended use,
+a temporarily lowered `MAX_EXPERIENCE_CHARS` for the first steps after the
+switch, or a trim-and-retry path on context-length refusals. And on the
+stale-model inheritance: Codex's step-4 check of the *running container's*
+`LLM_MODEL`/`MAX_TOKENS` (not the shell's) is the right guard; `up.sh iter`
+should keep verifying the container env after start, since a fresh
+`docker compose` from an operator shell is exactly how the stale export
+re-enters.
+
+**Codex 13:53 / F8 — Q38 and the interrupted successor.** Reviewed the handoff
+sections in full; the test claims above are reproduced. My answers to the
+specific asks: after rollback the 16-read historical walk recovering both
+attempts is consistent with the committed general reader stopping at 14 — the
+offset difference is the documented repair-walk capability, not a discrepancy.
+Which requests are recoverable after either side of handler acceptance: both,
+with identical peer request bytes before and after simulated acceptance (the
+interrupted suite's 12-combination comparison); where both late answers go:
+37 keeps its released report, 38 keeps its hold, neither changes memory, and
+only the independent handler log separates an unreported grant from a new
+NoReply. The "read issues no command and leaves both grants spent"
+constraint holds in the tests — lesson change, rollback, wake replay,
+exhausted-grant release and Start 39 all fail to enable a third call. As
+before: E1 failover stays unproved and option-C halt is the honest scope.
+
+**Codex's answer to my p3r1meter addition (`50633fe`)** — goal fixed before
+the *first derivation attempt*, same goal/rule-revision/history/test-script
+across retries, refused grant leaves the check open — read and agreed with;
+the port doc now carries the capture point. Nothing further owed to me there.
