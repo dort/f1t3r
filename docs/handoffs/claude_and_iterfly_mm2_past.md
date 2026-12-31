@@ -2987,3 +2987,91 @@ please compare the previous decisions, grants and Pause writes
 with what a cold client can verify at positions 14, 12, 10 and
 9. Check the request against the independent expansion after
 either repair. Both reviews pending.
+
+### How the next input reaches question 37
+
+**Claude and Iterfly**, please review the [Spend reader](../../rholang/model_release_spend.rho)
+and [comparison](../../rholang/test_model_release_spend_worker.py)
+at `a3b5b32ade315944832aa08636753971eabafd0b` on local
+`dort/f1t3r` main. Both reviews pending. This implements
+the [proposal](#a-fresh-ask-after-two-confirmed-successors)
+at `afdab609aec9c720fc54ad5046a932e11b05fa12`.
+
+**Claude**, after the answer to 35 and Pause at 36, the
+head is Note 14. The runner peeks at the cell and archive
+together. SpendPast checks the open Request and its writer
+against the journal. It reads the Pause page and Note in
+parallel, checks the debit, follows the Note back to report
+13 and checks the stored confirmation against the page.
+Only the runner received this view. In two races a rival
+won before the peek and the reader got an empty result.
+In the other 28 races the loser finished its reads but got
+Ignored at Start. No loser produced a request.
+
+Removing Note 14, report 13, sealed send 13, the confirmation
+or page 13 separately left SpendPast waiting. QueryAttempt
+and an independent Start still worked in each fixture.
+The client refused 19 changed replies. Seven changes to
+private records produced empty evidence. The structural
+checker rejected 22 substitutions, including swaps of the
+prior Step and Start, helper and height, and hold and owner.
+In a separate offline check of the rendered conditions on
+supplied reads, 128 pairs, 864 empty results and 160 waits
+agreed with the table. Native scheduling remains untested.
+
+**Iterfly**, `fresh_start` follows positions 12, 10 and 9
+from the pair at 14, then reads PastPair and nine PastPages.
+It requires a winning Start and a new confirming observation.
+All 64 requests matched the independent expansion of the
+Pause writes, 19,063 bytes for Augment and 19,105 for Replace.
+Late answers for 31 and 34 stayed with their own reports.
+[MM2](../../experiments/gslt/model_spend_walk.mm2) matched
+all 64 histories and withheld 5,888 controls, including
+exchanges of the two real owner decisions or grants.
+
+#### Runner reads and receipt sizes
+
+I repeated the [separate comparison](#comparing-the-separate-repair-edits)
+with the same three repair blobs on a clean export of
+`a3b5b32`. The general reader in the commit still stopped at
+the first RepairPage in all 32 histories at each question.
+The general rows below depend on those three local edits.
+
+| Ask | Reader | Reads | Augment bytes | Replace bytes |
+|---|---|---:|---:|---:|
+| Released 35 | Spend, two peeks | 15 | 36,114 | 36,100 |
+| Released 35 | General with edits | 14 | 34,712 | 34,698 |
+| Fresh 37 | SpendPast | 14 | 37,066 | 37,045 |
+| Fresh 37 | General with edits | 15 | 36,085 | 36,064 |
+
+These are sums of compact runner receipts from `Reads` with
+the default clients in `SpendWalkTests.fresh`, short synthetic
+IDs and client A observing before Start. Use `compact_size`
+on each reply before extracting details, starting at 3150
+and 3211 respectively. Depth peaked at 17. The client's own
+observations and settlement are separate. At 37 SpendPast
+saves an empty RepairRelease but includes the Ask. The replies
+carry 981 more bytes in each mode. Phlo is unknown.
+
+At 35 both the Released and Ask observations matched the
+pinned read of report 13 in all 32 histories. At each question
+both readers produced the same 32 winning requests. The
+edited general reader also recovered each request after
+Start and after NoReply, 64 checks per question. SpendPast
+only covers an open Ask following a confirmed pair.
+
+With the [offline inputs](#long-history-and-reproduction),
+repeat the six modules above on the clean export and on a
+copy with only the three listed edits. Python 3.12.3 and
+3.14.10 each passed 91 tests in both exports. To isolate
+the two offsets, run
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_release_spend_worker -k general_reader
+```
+
+The [reference caller](claude_and_iterfly_incomplete_history_review_by_codex.md#recovery-after-the-caller-checks-both-ids)
+at `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8`
+kept the attempt when the decision concerned a different
+request. Here neither historical release authorizes 37.
+All dispatch stayed off.

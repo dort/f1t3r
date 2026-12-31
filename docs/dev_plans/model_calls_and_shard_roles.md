@@ -706,8 +706,17 @@ interruptions the peer won either before the second read or
 after it. The loser produced no request in either case. The
 15 runner reads precede settlement and confirmation. Their
 cost on the shard remains unknown. This route covers a
-released Ask. A fresh input after two confirmed pairs still
-needs the general reader.
+released Ask.
+
+On [Spend after the second Pause](../handoffs/claude_and_iterfly_mm2_past.md#how-the-next-input-reaches-question-37),
+one joint read linked a fresh Request to the previous confirmed
+pair. It checked the Ask, the last Note, the owner decision for
+the report behind it and the private confirmation against the
+page. The walk then followed the earlier pair and checked the
+lesson. A peer winning before the joint read left it empty.
+One winning later blocked the client's Start at settlement.
+All 64 successful offline cases required an independent win
+and confirmation. The historical walk cannot authorize a send.
 
 On the [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#which-snapshot-supplies-a-grant),
 the head keeps one helper grant. The next Note or report archives
@@ -1316,6 +1325,8 @@ Report successful continuation separately from safe holds.
 | f1t3r live release lookup from the Note with private GSLT and MM2 replay | `e416b344c7dff4591e76b5fbb7fe4c0326f40813` |
 | f1t3r live lookup of both NoReply reports and MM2 checks of both late answers | `adb870ee2286992114eed2de8be0e72b9e98e0ca` |
 | f1t3r repair position checks and cold Spend comparison through two owner releases | `044be7ef1fc25976190fc6fc7cb7e32fc6506202` and `17d30ad0d58629f7e3cc03e40c9b3c79d4dae97a` |
+| f1t3r nine-role shard table and independent replay of 126 entries | `ebe24d96bbdd2a653b0d5e792db22571c3e6c201` and `a345e209620b0903be632b7f671f2a69b4148d88` |
+| f1t3r SpendPast and MM2 comparison of fresh input after two confirmed successors | `a3b5b32ade315944832aa08636753971eabafd0b` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |
 | f1t3r first-debit hold and earlier release in one bounded search | `95dea49f5828e2a95e2d6dd2b4e7c26440da74c9` |
 | f1t3r ModelBuffered shard report and offline comparison | `7c46c3c9d4814bcccb04b1e323a5865b49c722de` and `3236f00d60cbf0f1d3c1f44222f0c1f4c05e4b55` |

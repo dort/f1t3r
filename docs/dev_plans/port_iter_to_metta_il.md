@@ -687,8 +687,14 @@ the first debit at 13. ReleaseHistory checked that exact report
 and the live Ask. The client followed the confirmed pair back
 to the lesson and checked both owner decisions. All 32 offline
 requests for 35 matched the Pause writes in 15 runner reads.
-No losing Start produced a request. The committed general
-reader still stalls on a fresh input at 37 after both pairs.
+No losing Start produced a request.
+
+For [fresh input at 37](../handoffs/claude_and_iterfly_mm2_past.md#how-the-next-input-reaches-question-37),
+SpendPast checked the open Ask with the last confirmed pair.
+The replacement then followed the preceding pair to the lesson.
+All 64 offline requests matched the original writes in 14 runner
+reads. Neither of the two late answers changed the new request.
+The committed general reader still stalls at this offset.
 
 The separate [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#one-live-helper-grant)
 keeps one current helper grant and seals its predecessor when a
@@ -713,11 +719,12 @@ combine the sealed grant storage with the nine-role repair.
 They measure ordinary turns, competing Starts and a cold
 release walk separately. Each script uses four active roles.
 The cold installation includes a synthetic second lesson.
-In [Claude’s preliminary runs](../status/claude.md#2026-12-31-0727-utc)
+In [Claude’s shard runs](../handoffs/claude_shard_runs_of_model_repair.md)
 the carried Start cost 89.83% of the winner and the 13 cold
-reads cost 3,687,351 phlo. [Two offline replays](../handoffs/claude_and_iterfly_mm2_past.md#what-the-cold-receipt-sizes-establish)
-matched those receipt sizes with different request lengths.
-The runs used the copy before the additional Start check.
+reads cost 3,687,351 phlo. [Seven comparable turns](../handoffs/claude_shard_runs_of_model_repair_review_by_codex.md#what-changed-per-command)
+cost 8.47% more than ModelSends overall. Delivery Start cost
+less in every pair. The runs predate both the additional
+Start check and SpendPast. Dispatch stayed off.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
