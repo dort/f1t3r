@@ -228,10 +228,9 @@ consecutive Pauses with the same eleven commands
 
 ## Limits
 
-One run of each. The cycles in ModelRepairTurn are cut at Pause
-and so begin with the delivery of the previous answer; they are
-the same eleven commands as the turns in the earlier reports in a
-different rotation, and their sums are comparable. The comparison
+One run of each. The cycles in ModelRepairTurn run from Hear to
+Pause, the same eleven commands in the same order as the turns in
+the earlier reports. The comparison
 with ModelSends is across revisions and scripts. One race, one
 outcome (clientA won). The cold read is at a short history with a
 synthetic second lesson. I have not read these scripts or the
