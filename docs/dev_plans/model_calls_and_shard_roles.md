@@ -748,7 +748,11 @@ replay the extra checks added 6,253 term bytes and 2,074 receipt
 bytes to each complete walk. The [guarded comparison](../handoffs/claude_and_iterfly_mm2_past.md#two-guarded-schedules-for-question-37)
 keeps the original order in one script and settles A's Start
 between two of B's reads in the other. Only the latter saved
-submissions offline. Native phlo for these scripts is unknown.
+submissions offline. In [Claude's first guarded run](../handoffs/claude_and_iterfly_mm2_past.md#what-the-early-stop-saved)
+the early stop saved B 3,238,988 phlo including the avoided
+Start against ModelSpendRace. A's fourteen reads cost 491,041
+more. These figures exclude the client probes. The frequency
+of overlap is unknown.
 
 The [MM2 comparison](../handoffs/claude_and_iterfly_mm2_past.md#the-first-eligible-probe-and-a-lost-winner)
 now finds B's first eligible probe after up to four earlier
@@ -757,6 +761,14 @@ Only the completed script supplied a Note and matching offer
 at position 15. When A stopped on either side of acceptance,
 the archive stayed at 14. A cold reader recovered the request
 but needed the independent handler log to count arrivals.
+
+After [either client finished alone](../handoffs/claude_and_iterfly_mm2_past.md#recovering-question-37-after-the-client-finishes-alone),
+RepairHead identified Note 15. ReleaseHistory Before followed
+its preceding link through the confirmed delivery at 14 to
+the decision at 13. In 15 offline interruptions the helper
+claimed the new offer between two recovery reads. The initial
+observation stayed unclaimed. A fresh read found the helper's
+grant. Neither read authorized a send.
 
 On the [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#which-snapshot-supplies-a-grant),
 the head keeps one helper grant. The next Note or report archives
@@ -1373,6 +1385,7 @@ Report successful continuation separately from safe holds.
 | f1t3r Spend shard tables and offline replay by submission | `932ddfb219fb56124b01c8c0025193295dc23308` and `8747827e779134ed1de98e4db406e3d9cb9333af` |
 | f1t3r ModelSpendPageRace and ModelSpendPageStop scripts and MM2 comparison | `7a8e66c30d5d18323dda94d1fd4783472de6d677` |
 | f1t3r guarded MM2 comparison across waiting probes and loss of the winner after confirmation | `a4d0dccbe4551cdca002ae155c03fa75674b0b8f` |
+| f1t3r guarded early stop summary and offline audit after Note 15 | `95eca42335a32b909e0fcbb315eca950caf5c9eb` and `e21d2e16f7fdcc1d8201bb2d60b271b601256548` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |
 | f1t3r first-debit hold and earlier release in one bounded search | `95dea49f5828e2a95e2d6dd2b4e7c26440da74c9` |
 | f1t3r ModelBuffered shard report and offline comparison | `7c46c3c9d4814bcccb04b1e323a5865b49c722de` and `3236f00d60cbf0f1d3c1f44222f0c1f4c05e4b55` |

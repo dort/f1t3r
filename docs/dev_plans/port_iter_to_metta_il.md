@@ -754,13 +754,25 @@ page and the losing Start still settled Ignored. In the
 the complete race took 40 submissions offline with one probe by B.
 When A won between B's first and second guarded pages, B stopped
 on its third runner read and the script took 28. Each additional
-probe delayed both schedules by one batch. Native phlo remains open.
+probe delayed both schedules by one batch. In [one early stop
+on the test shard](../handoffs/claude_and_iterfly_mm2_past.md#what-the-early-stop-saved)
+B's three reads cost 1,932,793 phlo. A's full walk cost
+491,041 more than the earlier unguarded walk. The two scripts
+used different Start timings.
 
 When [A disappeared after B stopped](../handoffs/claude_and_iterfly_mm2_past.md#the-first-eligible-probe-and-a-lost-winner),
 18 offline reads recovered the exact request for 37. The same
 grant and debit survived with zero or one arrival at the fake
 provider. Neither client could repeat the call. The agent still
 owed an answer.
+
+With [either client absent before input 37](../handoffs/claude_and_iterfly_mm2_past.md#recovering-question-37-after-the-client-finishes-alone)
+the survivor finished through Note in eight offline histories.
+Each had one arrival at the in-memory handler. After losing
+the client files, a runner recovered the request and recorded
+response in 16 reads. The independent log showed which response
+encoding the handler had selected. The helper's offer
+was still open. Independent machine failure remains untested.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
