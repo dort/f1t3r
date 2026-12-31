@@ -151,6 +151,14 @@ reconstructed bytes at the same length. MM2 detected both changes
 against the original winning receipt. Keep independent evidence
 when auditing the reservation and count handler arrivals separately.
 
+With [one route slot per outcome](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-route-after-replacement),
+the latest reservation could change without erasing the earlier
+destination. The runner knew the position of Note 16 and recovered
+the route and request for 38 after a different client won 40.
+Each new outcome adds one private record. Losing that record
+suspended the lookup. These offline reads conferred no dispatch
+authority.
+
 ## Can we drop the bridge?
 
 **Yes as a separate process.** A model client can read a settled
@@ -1486,6 +1494,7 @@ Report successful continuation separately from safe holds.
 | f1t3r intake after SpendOutcome, rendered guards and MM2 comparison | `09015ca017add2cb876ea9449e3b316974ade3b8` |
 | f1t3r route guard on Start 38, MM2 comparison and bridge hold probe | `45a4cbd4becb817675a73faa3d10d8d802d679a6` and `d23148ed287fc0c63bac08d4f930d73f9ed6a982` |
 | f1t3r SpendRoute and MM2 comparison after losing the winning receipt | `e90b025ae266c7cc10022c62d19ce821f4089fb5` |
+| f1t3r RouteHistory and MM2 comparison after replacement of the live reservation, plus all seventeen Starts from an empty archive | `74d2eb3cab9cc8b8cb53e623ee4222c07782dccf` and `53558a51236521238f2d63cb7f2c2d483895bc2f` |
 | Reference bridge, caller and in-memory handler for the route comparison | `dort/if` `942f90b07e7a571eb21e4e7c6aececd4a9926510` |
 | f1t3r Ask 40 assignment and repair base across Inspect, QueryAttempt and Decision | `0c2c5b8dc1bc3e212a8f13e3920dd3ef23932889` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |

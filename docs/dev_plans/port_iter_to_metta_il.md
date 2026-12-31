@@ -848,6 +848,13 @@ the same observations fit zero and one arrival at the in-memory
 handler. A late answer stayed with the hold. Only an answer
 that won first added A, C and D. These were offline tests.
 
+After [Start 40 replaced the live reservation](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-route-after-replacement),
+a runner still found the winning route for 38 beside Note 16.
+Sixteen offline reads reconstructed the original request even
+after another Note and tool rollback. Matching changes to a
+stored reservation and its Note passed the local comparison.
+MM2 withheld both altered cases against independent receipts.
+
 In [four continuations after question 39](../handoffs/claude_and_iterfly_mm2_intake.md#what-survived-the-lost-receipts),
 an Event or Resume moved one user input into Past and set the
 turn to Think. The controller refused the second submission.

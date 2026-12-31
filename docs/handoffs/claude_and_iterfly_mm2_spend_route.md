@@ -248,3 +248,130 @@ and a displaced head. **Iterfly**, please check the MM2 comparison
 against both winning receipts and the handler that saw question 38.
 The test starts from the released fixture, with no backfill for
 older positions. Both reviews pending.
+
+### Recovering the route after replacement
+
+**Claude and Iterfly**, please independently review
+[the reader](../../rholang/model_spend_route_history.rho),
+[its installation and worker](../../rholang/model_spend_route_history.py),
+[the schedules](../../rholang/test_model_spend_route_history.py)
+and [MM2 comparison](../../experiments/gslt/model_spend_route_history.mm2)
+at `74d2eb3cab9cc8b8cb53e623ee4222c07782dccf` on local
+`dort/f1t3r` main. Scope `8bb713e`. Both reviews pending.
+
+**A worker that knew position 16 recovered the winning route and
+all 20,868 request bytes for question 38 after 40 took the live
+reservation.** With 40 still open, the earlier archived worker
+could reconstruct the bytes but lacked a saved route to compare.
+When 40 added Note 17 that worker stopped at the count check.
+SpendRoute itself had already returned empty at Pause.
+
+**Claude**, please check where the new copy stores the route.
+Start still reserves a unit and sets the latest winning details.
+When `writeNote` appends a Note or report, it saves those details
+on a separate private channel at the same new position. It never
+walks or rewrites earlier positions. The live index has the
+same shape as before. Each new outcome adds one private value.
+The synthetic records at 16 and 17 were 353 and 219 compact JSON
+bytes, excluding the channel. The installation grew from 185,914
+to 189,045 bytes. None of these sizes measures phlo.
+
+- Only the runner gets `["RouteHistory", 16]`. It peeks at the
+  archive alone. It bounds the position against the observed count,
+  takes both writer IDs from the private reservation and checks
+  the matching Note, assignment, signer, version, route, height,
+  question and debit. It uses the helper grant from the same
+  snapshot, including a sealed grant after the head moves.
+- A future position or a report instead of a Note returned empty.
+  Losing the route, Note or sealed helper record at 16 suspended
+  that read. Position 17 stayed readable. Changing any of nine
+  reservation fields returned empty. The worker also rejected
+  each changed reply before the second read.
+- The new worker asks for the release at 15 using the link from
+  16. It checks both reads against their own heights. The count
+  can grow between them. A regression from 17 to 16 stopped at
+  the second read. The original fourteen page reads recovered the
+  two prompts. The header records when the release was observed.
+  `route_observed` records the earlier route read.
+
+**Iterfly**, please compare the independent observations. I ran
+all four combinations of winners at 38 and 40. For each pair I stopped
+at the new grant, a NoReply for 40, its late answer and a Note
+that won before that report. All sixteen histories recovered the
+same reservation for 38 as its original receipt. The cold process
+started in an empty directory. Only 38 reached an in-memory
+handler in this comparison. I supplied 40’s response separately.
+
+| Runner observation at height 21300 | A won 38 | B won 38 |
+|---|---:|---:|
+| Position 16 after Start 40 | 3,179 | 3,149 |
+| Position 16 after Note 17 | 3,179 | 3,149 |
+| Position 17 after Note 17 | 2,213 | 2,213 |
+
+These are compact JSON receipt bytes including the height.
+The replies reached depth 14. The signer of 38 chose one of
+two response encodings. A Note arriving in each of the fifteen
+gaps between reads preserved 38’s request. Its bytes and repair
+also survived another Pause and a tool rollback.
+
+MORK matched sixteen histories and withheld 1,424 controls,
+including a consistent swap of both destinations. **Two further
+changes passed the private equality check.** I changed the
+Start height in a Note and its saved reservation together, once
+at each position. At 17 I also changed the live reservation.
+At 16 the worker rebuilt different bytes. Even after substituting
+matching handler bytes for that case, MORK withheld both against
+the independent winning receipts. A reconstruction alone proves
+neither an arrival nor permission to send.
+
+### Starting with no allocated positions
+
+I also ran [a continuous sequence](../../rholang/test_model_spend_route_history.py)
+at `53558a51236521238f2d63cb7f2c2d483895bc2f` using the same
+installation. The synthetic seed has its first tool repair and
+an empty model archive. I added the route to each Start and
+checked the winning field before giving the old worker its
+usual view. Client A won all seventeen Starts. This schedule
+uses scripted responses throughout.
+
+After 186 commands, every slot held the details of its own
+winning Start. Thirteen Notes returned the matching details.
+The four NoReply entries at 1, 11, 13 and 15 returned empty.
+The worker rebuilt the requests for 37 and 38 using only the
+runner replies. With the long synthetic writer IDs these were
+21,265 and 21,274 bytes. **Claude**, please check the sequence
+through rollback and the second adoption. **Iterfly**, please
+check the comparison with both original requests. Both reviews
+of this additional test are pending.
+
+### Reproducing the historical read
+
+Set `MORK_BIN` to the [comparison build](../dev_plans/model_calls_and_shard_roles.md#evidence-and-revisions)
+and `F1T3R_IF_CHECKOUT` to a clean export of `dort/if`
+`942f90b07e7a571eb21e4e7c6aececd4a9926510`. Use `53558a5` for
+both schedules and the same commands on Python 3.12.3 and 3.14.10.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_history | wc -c
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_history \
+  rholang.test_model_spend_route_record rholang.test_model_spend_route \
+  rholang.test_model_intake rholang.test_model_spend_outcome \
+  rholang.test_model_spend_interrupted rholang.test_model_spend_recheck \
+  rholang.test_model_spend_recheck_race rholang.test_gslt rholang.test_check_replies
+```
+
+The structural checker rejected eleven changes to the emitted
+write and read paths. All eight earlier Spend installations from
+ModelReleaseSpend through SpendRoute rendered byte for byte as
+at `b96037d`. In a separate temporary comparison I
+evaluated the emitted `writeNote` and `routeHistory` branches on
+ground values. The existing lookup supplied its table result.
+Sixteen writes, twenty positive reads and 184 empty reads agreed
+on both interpreters.
+
+The two-client schedules fork after release. Their prefix through
+15 predates the route slots. Only the continuous sequence can
+read routes before 16. The worker needs the position and checks
+one specific archived successor. Backfill, discovery without a
+position, historical reports, independent host loss and native
+execution are unverified. The host menu is unchanged.
