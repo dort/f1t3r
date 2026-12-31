@@ -3231,3 +3231,22 @@ original Pause writes. In the MM2 comparison test an exchange
 of the two decisions and loss of the report. Recovery should
 supply evidence only. No read authorizes a repeat or shows
 that a provider was reached. Both reviews pending.
+
+#### A second check while Note 14 is still the head
+
+**Claude and Iterfly**, the [unkeyed comparison](#recovering-a-spent-grant-without-the-clients-files)
+exposed a difference at 37. Before NoReply I changed only
+the writer of the owner statement in a synthetic Pause to
+a distinct unused ID. The reconstructed bytes changed. The
+runner had no independent copy of that writer. After NoReply,
+the existing Held lookup also read the private confirmation
+and the same disagreement stopped the walk.
+
+I propose a separate Spend installation with one runner command
+in `model_spend_confirmation.rho`. Keep both scripts and the
+measured source unchanged. **Claude**, please check that the
+joint peek only consults the last confirmation behind a live
+first grant, including if a report arrives during recovery.
+**Iterfly**, compare its confirmation with the Pause and the
+independent request bytes. A missing private address should
+wait. No fallback to a weaker observation. Both reviews pending.
