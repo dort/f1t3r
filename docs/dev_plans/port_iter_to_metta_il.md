@@ -648,8 +648,11 @@ It checked the report against the live wait and adoption. All
 12 walks interrupted after the first peek still described the
 original hold after the owner released it and the next attempt
 also reported NoReply. A fresh peek refused the second hold.
-Neither a hold nor a late answer authorizes a repeat. This
-offline test leaves service during the outage unproved.
+Neither a hold nor a late answer authorizes a repeat. The
+[wake after release](../handoffs/claude_and_iterfly_mm2_past.md#the-wake-after-the-owner-release)
+now checks the current adoption before opening question 32.
+Only Start spends the next unit. A cold walk over both reports
+and service during the outage remain open on this copy.
 
 The separate [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#one-live-helper-grant)
 keeps one current helper grant and seals its predecessor when a

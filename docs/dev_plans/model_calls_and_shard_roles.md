@@ -664,7 +664,10 @@ has already taken position 11 for question 31. The remaining
 fit no provider arrival, a lost success and a lost credit refusal.
 A late answer stays with its original Start. When the job and
 archive agreed on a substituted report writer, MM2 needed the
-independent report verdict to detect it. These were offline tests.
+independent report verdict to detect it. The [agent wake](../handoffs/claude_and_iterfly_mm2_past.md#the-wake-after-the-owner-release)
+checks the adoption again. A pinned historical reply still
+names the original decision if that adoption disappears. These
+were offline tests.
 
 On the [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#which-snapshot-supplies-a-grant),
 the head keeps one helper grant. The next Note or report archives
@@ -1239,6 +1242,7 @@ Report successful continuation separately from safe holds.
 | f1t3r recovering an unreported model claim on the revised tool | `6c5917ffbc7fa15b2aecdf60737d98e0c1f55d90` |
 | f1t3r checking a saved answer and recovering its Note after another turn | `b00e707d1dc012c36abaab839870999d6216a9bd` |
 | f1t3r first NoReply and late evidence on the second MM2 repair | `cda36268df1bd24d3104ec0a91a86d444157d10c` |
+| f1t3r shared adoption check on the wake after owner release | `fc4731b75568ca775ca9b1154607ee39311335bc` |
 | f1t3r helper wait and paired ModelSends recovery checks | `8c1955fc20039d76009d4451169ce919cbb2f5b4` and `2cd584e0c609993f21a52e4119b502b903424d64` |
 | f1t3r paired ModelSends report and independent review | `062d660716b71e6270a9e69e9f2c2df2e94302c5` and `5f6615319b369021155d22fbd01084e7dfdc4805` |
 | f1t3r ModelSends preview and cross-revision cost check | `0bebb4d71809fb5801e08d4f8e1940c966ad4207` and `5d267eeff832eae0f77c28a8193d0dc3b85f8131` |

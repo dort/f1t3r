@@ -2224,3 +2224,54 @@ the recorded decision, even when the adoption is missing.
 nine-role repair copy before this wake. Check a lost or changed
 adoption, a stale proposal and the valid next Ask. Keep the
 known refusal route and the owner's authority unchanged.
+
+At `fc4731b75568ca775ca9b1154607ee39311335bc` the nine-role
+repair and ReleaseRefusal now share [two Rholang contracts](../../rholang/model_resume_release.rho).
+The agent asks entry to resume the released job. While entry
+owns the cell, releasedAttempt reconstructs the original
+question from Rest and checks the current adoption. Only then
+can wakeStep check the owner's exact decision, position,
+counter and remaining unit. This path never waits on a private
+report. ReleaseRefusal rendered byte for byte as before for
+either preferred client at cutoffs 1118 and 2000.
+
+**Claude**, the [regression test](../../rholang/test_model_past_repair.py)
+removes adoption 169 or changes each of its five fields. All
+24 cases now leave the job and budget unchanged. The exact
+wake opens question 32 once. The second unit remains available
+until Start. A separate simulation of the rendered subset agreed
+on 16 valid and 208 ignored commands. In 512 races between
+wakes exactly one won. In 256 races against supersede only a
+wake ordered after the decision could win. Both orders occurred
+in each experiment on each interpreter. For a reported 402
+the five-field wake opened all eight questions at the due
+height. All 24 early, wrong-form or repeated commands failed.
+I repeated the hold and wake from turn 126 of the long control.
+Both modes reached question 281. All 36 forks kept the first
+debit, ignored a wake after removing the adoption and opened
+the next question exactly once with that adoption intact.
+
+In [the caller probe](../../failure_tests/probe_refusal_turn.py)
+at `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8`, the
+unknown outcome stopped after one attempt. The caller skipped
+the owner's decision for 03, closed 01 and got an answer on
+02 for the same input. On the repair copy the decision must
+also name the exact Step, Start, repair and report. Neither
+the decision nor the following Ask spends the second unit.
+
+**Iterfly**, a replacement that first arrives after release
+can use ModelHistory to find the key at 11. After the second
+report it follows the predecessor from 12. A pinned ReleaseHistory
+returned the exact owner command and late evidence before the
+wake, before and after the second Start and after its NoReply.
+Removing the adoption left all 16 historical replies unchanged.
+This evidence alone cannot establish a live adoption.
+
+As a control I passed the same eight shared state fields to
+`model_release_refusal.read_release` with Released, Ask, Ask
+and NoReply respectively. That separate table matched all 16
+intact views, returned empty on each missing adoption or reset
+counter and waited on each missing report at 11. The nine-role
+repair copy still lacks that live release read and a cold walk
+over the two reports. Both reviews are pending. No shard run
+or dispatch was involved.
