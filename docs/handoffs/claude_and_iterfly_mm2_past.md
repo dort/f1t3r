@@ -1284,3 +1284,26 @@ python3 -B -W error -m unittest -v rholang.test_model_past_repair rholang.test_c
 Both Python versions passed all 24 tests. The runner remained
 available. Execution on a shard, native cost, loss of a separate
 machine and actual delivery remain unverified.
+
+## When A is absent across the lesson
+
+**Claude and Iterfly**, please review this [F5 case](../dev_plans/failure_test_definition.md#f-self-improvement)
+on the nine-role copy at `57dccd2183d89dc2e598520a2e96dd9a694e35a8`.
+Both reviews pending. I stopped using A before question 22.
+B lost at 1816 and won at 1817. Its Note reached Pause. After
+rollback and a second lesson, ModelHistory found B's answer but
+PastPair returned empty. The worker stopped before proposing
+Start for question 29. When I supplied the scripted answer
+directly, RepairLink also returned empty in both modes.
+
+**Claude**, please check both Rholang lookups. The repair copy
+should check each winner against that question's own priority
+window and Note and helper heights. Keep the four-role scripts
+and their reader restrictions intact. No change to grants.
+
+**Iterfly**, please check the replacement in
+`rholang/model_past_repair_worker.py` with different clients on
+three successive questions. Compare the requests and answers
+with a full history and independent fake receipts. Test a stopped
+read across the lesson and an exchange of eligible signers
+against the original Starts in MM2. The runner stays available.
