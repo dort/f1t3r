@@ -23,20 +23,29 @@ MARKERS = ("chain_pending.json", "tool_progress.json", "hold.txt")
 MESSAGE = "synthetic incoming item"
 
 
-def trial(checkout, stop):
+def trial(checkout, stop, *, cancel=False, legacy=False):
     relay_module = load("relay", checkout / "chat_relay/telegram_relay.py")
     relay = relay_module.Relay("https://example.invalid", "fixture")
-    if stop == "ack failed queue save":
-        # A message previously received during a wait, saved for this pass.
-        Path("loop_state.json").write_text(json.dumps(dict(
-            post_task_mode=False, new_burst=False, autonomous_steps=0,
-            pending_event_append=([dict(role="user", content=MESSAGE)], True))))
-    else:
+    previously_queued = stop.startswith("ack queued")
+    if not previously_queued:
         relay.inbox.append((1, MESSAGE))
+    if stop.startswith("ack "):
+        # Both cases follow a completed nop. Only one received the message during its wait.
+        pending = [dict(role="user", content=MESSAGE)] if previously_queued else []
+        before = dict(
+            post_task_mode=False, new_burst=True, autonomous_steps=0,
+            automatic_supersedes=0, pending_event_append=[pending, previously_queued])
+        Path("loop_state.json").write_text(json.dumps(before))
     channel = load("channel", checkout / "iter/channels/telegram.py")
     Path("channels").mkdir()
     Path("channels/telegram.py").touch()
     Path("prompt.txt").write_text("test")
+    paused_at = []
+
+    def snapshot():
+        assert not any(Path(name).exists() for name in MARKERS)
+        history = Path("experience.json")
+        return len(relay.inbox), history.exists() and MESSAGE in history.read_text()
 
     def receive(url, **kwargs):
         assert url == channel.RELAY + "/receive"
@@ -63,17 +72,32 @@ def trial(checkout, stop):
         failed = []
 
         def replace(src, dst):
-            target = {"ack failed history save": "experience.json",
-                      "ack failed queue save": "loop_state.json"}.get(boundary)
+            target = {"history": "experience.json", "state": "loop_state.json"}.get(boundary.split()[-1])
             if not failed and str(dst) == target:
                 failed.append(target)
                 raise OSError("simulated save failure")
             real_replace(src, dst)
 
         def paused(seconds):
-            assert request.exists()
-            assert json.loads(ack.read_text())["session"] == tui.header.call_args.args[1]
+            receipt = json.loads(ack.read_text())
+            assert request.read_text() == "intake" and receipt["session"] == tui.header.call_args.args[1]
+            if legacy:
+                assert "request" not in receipt
+            else:
+                assert receipt["request"] == "intake"
+            assert not paused_at
+            if "failed" in boundary:
+                assert json.loads(Path("loop_state.json").read_text()) == before
+            paused_at.append(snapshot())
+            if cancel:
+                request.unlink()
+                return
             raise KeyboardInterrupt
+
+        def ask_once(text):
+            assert MESSAGE in text
+            if not paused_at:
+                request.write_text("intake")
 
         if boundary == "before take":
             tui.terminal_ui_active.side_effect = KeyboardInterrupt
@@ -82,13 +106,13 @@ def trial(checkout, stop):
         elif boundary.startswith("ack "):
             utils.pause_between_steps = partial(utils.pause_between_steps, sleep=paused)
             if boundary == "ack before take":
-                request.touch()
+                request.write_text("intake")
             else:
-                tui.incoming.side_effect = lambda _: request.touch()
+                tui.incoming.side_effect = ask_once
                 tui.failure.side_effect = [None, AssertionError("unexpected retry")]
                 # Positive control for a normal error after both input saves.
-                if boundary == "ack after saves":
-                    utils.chat_completion.side_effect = RuntimeError("simulated answered failure")
+                if boundary.endswith("after saves"):
+                    utils.chat_completion.side_effect = [RuntimeError("simulated answered failure"), KeyboardInterrupt]
         with patch.dict(sys.modules, {"tui": tui, "utils": utils}), \
                 patch.dict(os.environ, {"INIT_WAIT": "0", "ERROR_RECOVERY_TIME": "0"}, clear=True), \
                 patch.object(sys, "argv", ["iter.py"]), \
@@ -98,13 +122,16 @@ def trial(checkout, stop):
             load("episode", checkout / "iter/iter.py")
         tui.stopped.assert_called_once()
         if boundary.startswith("ack "):
-            assert ack.exists() and request.exists()
-            request.unlink()
+            assert len(paused_at) == 1
             if "failed" in boundary:
                 assert len(failed) == 1 and "simulated save failure" in tui.failure.call_args.args[0]
-            if boundary == "ack after saves":
-                utils.chat_completion.assert_called_once()
-                return
+            assert utils.chat_completion.call_count == int(boundary.endswith("after saves")) + int(cancel)
+            if cancel:
+                assert not ack.exists() and not request.exists()
+                return utils.chat_completion.call_args.kwargs["messages"]
+            assert ack.exists() and request.exists()
+            request.unlink()
+            return
         if boundary == "after take":
             assert MESSAGE in tui.incoming.call_args.args[0]
         if boundary == "after save":
@@ -113,13 +140,20 @@ def trial(checkout, stop):
             return utils.chat_completion.call_args.kwargs["messages"]
         utils.chat_completion.assert_not_called()
 
-    start("qwen/qwen4-35b-a3b", stop)
-    assert not any(Path(name).exists() for name in MARKERS)
-    queued = len(relay.inbox)
-    saved = Path("experience.json").exists() and MESSAGE in Path("experience.json").read_text()
-    messages = start("deepseek/deepseek-v4-flash-0731", "after save")
-    occurrences = sum(MESSAGE in item["content"] for item in messages)
-    return queued, saved, occurrences
+    messages = start("qwen/qwen4-35b-a3b", stop)
+    queued, saved = paused_at[0] if paused_at else snapshot()
+    if not cancel:
+        messages = start("deepseek/deepseek-v4-flash-0731", "after save")
+    occurrences = sum(item["content"].count(MESSAGE) for item in messages if item["role"] == "user")
+    last = messages[-1]["content"]
+    if MESSAGE in last:
+        cue = "input"
+    elif "CONTINUE THE CURRENT USER TASK" in last:
+        cue = "continue"
+    else:
+        assert "TASK COMPLETED" in last
+        cue = "completed"
+    return queued, saved, occurrences, cue
 
 
 def idle(checkout):
@@ -159,24 +193,32 @@ def idle(checkout):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--if-checkout", type=Path, default=Path(__file__).resolve().parents[2] / "if")
-    parser.add_argument("--pause", action="store_true", help="also exercise the handshake at 8dc5e88")
+    parser.add_argument("--pause", action="store_true", help="also check restart and cancellation at the pause")
+    parser.add_argument("--legacy", action="store_true", help="expect a session-only acknowledgement before cbf76d3")
     parser.add_argument("--idle", action="store_true", help="also check the idle wait at 71751d3")
     args = parser.parse_args()
     checkout = args.if_checkout.resolve()
-    cases = [("before take", (1, False, 1)),
-             ("after take", (0, False, 0)),
-             ("after save", (0, True, 1))]
+    # Inbox and history at stop or acknowledgement, then first prompt on restart and cancellation.
+    cases = [("before take", 1, False, (1, "input"), None),
+             ("after take", 0, False, (0, "completed"), None),
+             ("after save", 0, True, (1, "continue"), None)]
     if args.pause:
-        cases.extend([("ack before take", (1, False, 1)),
-                      ("ack after saves", (0, True, 1)),
-                      ("ack failed history save", (0, False, 0)),
-                      ("ack failed queue save", (0, True, 2))])
-    for boundary, expected in cases:
-        with TemporaryDirectory() as tmp, chdir(tmp):
-            result = trial(checkout, boundary)
-        assert result == expected, (boundary, result)
-        print("PASS", boundary, "inbox, saved, restart occurrences", result)
+        cases.extend([("ack before take", 1, False, (1, "input"), (1, "input")),
+                      ("ack fresh after saves", 0, True, (1, "continue"), (1, "continue")),
+                      ("ack queued after saves", 0, True, (1, "continue"), (1, "continue")),
+                      ("ack fresh failed history", 0, False, (0, "completed"), (0, "completed")),
+                      ("ack queued failed history", 0, False, (1, "input"), (1, "input")),
+                      ("ack fresh failed state", 0, True, (1, "completed"), (0, "continue")),
+                      ("ack queued failed state", 0, True, (2, "input"), (0, "continue"))])
+    for boundary, inbox, saved, restart, cancellation in cases:
+        for cancel, prompt in ((False, restart), (True, cancellation)):
+            if prompt is None:
+                continue
+            with TemporaryDirectory() as tmp, chdir(tmp), patch.dict(os.environ, {}, clear=True):
+                result = trial(checkout, boundary, cancel=cancel, legacy=args.legacy)
+            assert result == (inbox, saved, *prompt), (boundary, cancel, result)
+            print("PASS", boundary, "cancel" if cancel else "restart", "inbox, saved, copies, cue", result)
     if args.idle:
-        with TemporaryDirectory() as tmp, chdir(tmp):
+        with TemporaryDirectory() as tmp, chdir(tmp), patch.dict(os.environ, {}, clear=True):
             idle(checkout)
         print("PASS idle wait before receive, during receive and without a pause")

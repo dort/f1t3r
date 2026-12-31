@@ -62,7 +62,7 @@ def trial(turn, utils, records, status):
     records.wait_for_response = response
     hold = Mock()
     scope = dict(utils=utils, client=client, tui=Mock(), time=SimpleNamespace(sleep=delays.append),
-                 SESSION_ID=client["session"], HOLD_FILE="hold.txt",
+                 SESSION_ID=client["session"], HOLD_FILE="hold.txt", loop_state_unsaved=False,
                  DEFAULT_DELAY=0, SLOW_STEP_DELAY=5, ERROR_RECOVERY_TIME=2, consecutive_errors=0,
                  experience=[], channel_errors=[], pending_event_append=([event], True),
                  receive=lambda *_: ([], False), wait_for_supersede=hold, save_experience=Mock(),
@@ -123,10 +123,13 @@ def resume(checkout, turn, scope, requests):
             # The owner released 01. Pause before signing the successor,
             # then cancel and let the same pass finish.
             request, ack = Path(utils.PAUSE_REQUEST_FILE), Path(utils.PAUSE_ACK_FILE)
-            request.touch()
+            request.write_text("after-release")
 
             def cancel(seconds):
-                assert json.loads(ack.read_text())["session"] == client["session"]
+                receipt = json.loads(ack.read_text())
+                assert receipt["session"] == client["session"]
+                if "request" in receipt:  # The first pause revision only named the session.
+                    assert receipt["request"] == "after-release"
                 assert list(requests) == ["01"] and client["node"].send_deploy.call_count == 1
                 request.unlink()
 
