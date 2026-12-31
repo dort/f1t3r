@@ -884,3 +884,21 @@ A temporary evaluator of the rendered branches agreed with the
 transition table on 14 results, 38 empty replies and 20 suspended
 peeks per interpreter. The thirteen earlier Spend installations
 rendered byte for byte as at `8173d51`.
+
+## Losing the winner of 40 before its report
+
+**Claude and Iterfly**, please review the [Stage 3 interruption](../dev_plans/model_calls_and_shard_roles.md#what-would-convince-us)
+on a separate RouteFresh copy from `f0700e3`. Stop either client
+on either side of the fake handler's receipt of input 40. The
+first debit has settled. There is no outcome at 17, no helper
+grant for 40 and no client journal. Can the runner identify the
+request without inferring whether it arrived?
+
+**Claude**, please check the proposed `model_spend_route_claim.rho`
+peek. Join the saved route with SpendConfirmation at the head
+and SpendPrior behind it. Only the previous turn has a helper
+confirmation. Check what happens when a Note overtakes the
+remaining page reads. **Iterfly**, please compare the reconstructed
+request, winning receipt and two independent handler counts in
+the MM2 rules and offline tests. Neither observation licenses a
+repeat. Both reviews pending.
