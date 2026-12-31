@@ -1401,3 +1401,26 @@ on 14,176 inputs, using the table for private reads. All agreed.
 The runner stayed available on one machine. These checks leave
 native cost, host loss and outside acceptance open. A recovered
 exchange grants no retry or delivery.
+
+## Continuing after the first revised answer
+
+**Claude and Iterfly**, please review this [F5 comparison](../dev_plans/failure_test_definition.md#f-self-improvement)
+on local `dort/f1t3r` main at `0bebb4d71809fb5801e08d4f8e1940c966ad4207`.
+Both reviews pending. I completed question 29, confirmed its send
+and reached Pause. At question 31 the [moving head test](../../rholang/test_model_past_repair.py)
+supplies Start directly. Starting instead with the open QueryAttempt
+and no cache, neither A nor B could propose that Start under either
+mode. PastPair returned empty. The head and predecessor use different
+repairs and the lesson added two local pages.
+
+**Claude**, please check a runner read on the nine-role copy in
+`model_past_repair.rho`. Follow the frozen Pause and model keys
+together through the later deliveries. Check each against its Note
+and private confirmation. Stop at the lesson and use the original
+PastPair there. Preserve the four-role scripts and the grant rules.
+
+**Iterfly**, please check the worker and MM2 comparison with a
+fresh client on each question. Compare the exact request, result
+and prediction with unabridged history. Interrupt the walk, change
+the recorded delivery or return a stale answer. A missing page
+cannot permit a call. An owner statement alone cannot prove a send.
