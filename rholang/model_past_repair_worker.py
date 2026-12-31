@@ -97,8 +97,8 @@ def live_start(before, batch, *, capacity):
         heights = [[ref, "QueryAttempt", observed]]
         # On this copy the first revised Ask is 29 at checkpoint 10.
         # Each Pause advances the checkpoint once and the counter twice.
-        # One extra Ask without a Pause selects a different read. Only
-        # the exact live release and open assignment can satisfy it.
+        # One extra Ask without a Pause can also belong to an earlier,
+        # completed input. The offset alone cannot select a grant.
         _, store, _, rows = context
         if store[0] == 4 and len(rows) == 2 and n == 2 * model_past.cursor_fields(rows[1])[0] + 10:
             history = _release(run, batch, heights, capacity, opening=(ref, opened))
@@ -189,30 +189,51 @@ def released(run, batch, heights, *, capacity):
     return _release(run, batch, heights, capacity)
 
 
+def released_first(run, ref, view):
+    """The same first report and owner decision must survive the successor's Pause."""
+    match view:
+        case [at, target, count, previous,
+              [step, ["ModelReport", frozen, report, lost], [], [["NoReply"], debit]],
+              [owner, closed, command], late, _]:
+            key = repair_key(target)
+        case _:
+            raise ValueError("missing repair report or release")
+    writers = [owner]
+    first, assignment, base, context = first_debit(run, ref, at, target[0], previous, debit, frozen, writers)
+    require(key == first["key"] and step == key[0], "wrong released question")
+    no_reply(first, writers, at, report, lost, late)
+    require(type(closed) is int and lost <= closed <= at, "invalid release height")
+    expected = ["SupersedeModel", ["Number", first["number"]], first["event"], step, first["repair"],
+                key[1], report, "owner"]
+    check_receipt({"command": command}, {"command": expected})
+    return first, assignment, base, context, writers
+
+
 def _release(run, batch, heights, capacity, *, opening=None):
     """A live client supplies a verified QueryAttempt and needs only its expanded context."""
     run_id(run)
     require(type(capacity) is int and capacity > 0, "invalid byte capacity")
     reply, ref = model_past.verified_reader(batch, heights)(["RepairRelease"])
     match deepcopy(reply):
-        case {"details": [_, [at, target, count, previous,
-              [step, ["ModelReport", frozen, report, lost], [], [["NoReply"], debit]],
-              [owner, closed, command] as decision, late, [status, *_] as phase] as view]}:
-            key = repair_key(target)
+        case {"details": [_, []]} if opening is not None:
+            # No live release. Demand positive evidence of the completed
+            # pair on this question's own chain of confirmed pages.
+            check_receipt(reply, dict(run=run, kind="RepairRelease", effect=["Quiet"], details=[ref, []]))
+            reader, ((_, through, _, _), base, (_, (_, n), context)) = opening
+            return prompt(run, batch, heights, capacity, base, through, context, n, [reader, ref],
+                          require_successor=True)
+        case {"details": [_, [at, target, count, previous, _, [_, closed, _] as decision, _,
+                              [status, *_] as phase] as view]}:
+            repair_key(target)
             position = target[0]
             require(type(count) is int and count == position + int(status == "Reported") and count < 2**63
                     and type(at) is int and at == heights[-1][2], "invalid repair release head or height")
         case _:
             raise ValueError("missing live repair release")
     check_receipt(reply, dict(run=run, kind="RepairRelease", effect=["Quiet"], details=[ref, view]))
-    writers = [owner]
-    first, assignment, base, context = first_debit(run, ref, at, position, previous, debit, frozen, writers)
-    require(key == first["key"] and step == key[0], "wrong released question")
-    no_reply(first, writers, at, report, lost, late)
-    require(type(closed) is int and lost <= closed <= at, "invalid release height")
+    first, assignment, base, context, writers = released_first(run, ref, view)
     n, event = first["number"], first["event"]
-    expected = ["SupersedeModel", ["Number", n], event, step, first["repair"], key[1], report, "owner"]
-    check_receipt({"command": command}, {"command": expected})
+    debit = view[4][3][1]
 
     # The Ask advances the counter. Only Start can supply the second
     # assignment and spend the other unit. Neither writes a new Past.
@@ -329,8 +350,41 @@ def latest(run, batch, heights, *, capacity, target=None):
     return worker.expanded_note(run, proof, assignment, recipe, expanded, capacity)
 
 
+def completed_pair(run, reader, at, head, pin, evidence, chunk, tail, store, base, n, through, writers):
+    """Cross a two-debit delivery only via its report, never via a guessed page offset."""
+    match evidence:
+        case [_, [_, old, original], _, [_, _] as previous, _, [_, closed, _], _,
+              ["Archived", ask, fields, spent,
+               ["send.0", "fixture", _, _, _, _, note, value] as offer, prediction, noted, body,
+               ["helper", winner, sent] as delivery, confirmed]]:
+            pass
+        case _:
+            raise ValueError("missing confirmed successor")
+    pos, step, start = pin
+    check_receipt({"pair": evidence[:3]}, {"pair": [at, [pos - 1, old, original], head]})
+    first, _, origin, context, history = released_first(run, reader, evidence)
+    event = first["event"]
+    require(first["number"] + 3 == n and origin == base, "unrelated first report")
+    check_receipt({"context": context}, {"context": ["Context", store, ["Question", event, old],
+                                                       [["User", "query-send"], tail]]})
+    assignment, _ = model_encoding_worker.assignment(fields)
+    require(assignment[0] == worker.A and closed <= assignment[1] - model_clients.WINDOW
+            and model_clients_worker.check_assignment(*assignment, noted) == start and start
+            and type(sent) is int and noted <= sent <= through - model_clients.WINDOW and sent <= at,
+            "unrelated successor grant")
+    require(ask == step and body in model_body.reports(start), "wrong successor response")
+    check_receipt({"debit": spent, "offer": offer}, {
+        "debit": [event, 2, 2, [step, start], []],
+        "offer": ["send.0", "fixture", event, step, ["Number", n - 2], store[1], note, value]})
+    check_delivery(run, chunk, offer, dict(delivery=delivery, value=value), writers, confirmed)
+    # checked_page already counted the joint reader.
+    history.remove(reader)
+    writers.extend([*history, event, old, step, start, note, winner])
+    return [pos - 2, *previous], first["through"], (value, prediction)
+
+
 def prompt(run, batch, heights, capacity, base, through, context, n, writers, *,
-           target=None, head=0, outcome=None, recheck=None):
+           target=None, head=0, outcome=None, recheck=None, require_successor=False):
     """Follow later confirmed turns back to the comparison, then the two original Notes."""
     _, store, (_, event, step), rows = context
     require(len(rows) == 2, "expected one lesson checkpoint")
@@ -352,7 +406,8 @@ def prompt(run, batch, heights, capacity, base, through, context, n, writers, *,
                 case {"details": [_, [_, head, [pos, str(ask), str(start)] as pin,
                                       [_, page], [kind, evidence]]]}:
                     require(type(head) is int and count <= head < 2**63 and type(pos) is int
-                            and 3 < pos <= head and pos + 1 == position, "invalid repair page position")
+                            and 3 < pos <= head and position in (pos, pos + 1),
+                            "invalid repair page position")
                 case _:
                     raise ValueError("missing repair page")
             count = head
@@ -361,7 +416,17 @@ def prompt(run, batch, heights, capacity, base, through, context, n, writers, *,
             check_receipt(reply, dict(run=run, kind="RepairPage", effect=["Quiet"],
                                       details=[reader, [at, head, expected, [cursor, page], [kind, evidence]]]))
             chunk, tail = checked_page(cursor, page, 4, reader, writers)
+            if kind == "Successor":
+                require(position == pos, "misplaced completed release")
+                require_successor = False
+                target, through, outcome = completed_pair(
+                    run, reader, at, head, pin, evidence, chunk, tail, store, base, n, through, writers)
+                results.append(outcome)
+                prefix.extend(chunk)
+                cursor, n = tail, n - 3
+                continue
             if kind == "Lesson":
+                require(position == pos + 1 and not require_successor, "missing completed release")
                 check_receipt({"adoption": evidence}, {"adoption": decision(store, base)})
                 lesson, target = (chunk, tail), pin
                 break

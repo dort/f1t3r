@@ -131,9 +131,9 @@ READ_RELEASE
   } |
 
   // The first question under revision four points at the lesson.
-  // Each subsequent Pause adds one delivery page and the associated
-  // Note adds one archive position. Follow both back to the lesson.
-  contract repairPage(@past, @index, @decisions, @cursor, @target, @height, out) = {
+  // A first NoReply adds one archive position without a Pause.
+  // The next Note must prove the link, release and confirmed send.
+  contract repairPage(@past, @index, @decisions, @cursor, @target, @height, @facts, @store, @job, @steps, out) = {
     new selected, loaded in {
       match target {
         [] => selected!([index.nth(0)] ++ index.nth(1))
@@ -144,11 +144,11 @@ READ_RELEASE
       for (@pin <- selected; @page <- loaded) {
         match [pin, page] {
           [[position, step, start], [["Checkpoint", number, total, _], rows]] => {
-            if (position > 3 and not (position > index.nth(0)) and number == (position + 1)) {
+            if (position > 3 and not (position > index.nth(0)) and (number == position or number == (position + 1))) {
               match rows {
                 [["Rested"], ["Did", "propose", ["Compared", ticket, _, _, _, _]],
                  ["Did", "propose", _], ["User", "include-waiting"], _] => {
-                  if (decisions.contains(ticket)) {
+                  if (number == (position + 1) and decisions.contains(ticket)) {
                     out!([height, index.nth(0), pin, page, ["Lesson", decisions.get(ticket)]])
                   } else { out!([]) }
                 }
@@ -164,18 +164,43 @@ READ_RELEASE
                           ["send.0", "fixture", source, ref, _, active, note, answer], _, noted],
                           ["helper", winner, sent], [["HTTP", "200", _, writer, _, _], debit]]] => {
                           if (step == ask and step == question and step == ref and source == event and
-                              start == won and start == writer and debit == [event, 1, 2, [step, start], []] and
+                              start == won and start == writer and
+                              ((not (index.nth(2).contains(slot.nth(0).nth(1))) and
+                              debit == [event, 1, 2, [step, start], []]) or
+                               (number == position and debit == [event, 2, 2, [step, start], []])) and
                               (client == "clientA" or (client == "clientB" and at > through)) and
                               not (WINDOW > through) and not ((through - WINDOW) > at) and
                               not (at > noted) and not (noted > sent) and not (sent > height) and
-                              prior == position and total == (size + 4) and root == rows.nth(4) and
+                              (prior + 1) == number and total == (size + 4) and root == rows.nth(4) and
                               active == repair and answer == value) {
                             for (@saved <<- @[*confirmations, note, winner]) {
                               if (saved == rows.nth(1) and
                                   saved == ["Did", "send.0", ["OwnerConfirmed",
                                     ["Accepted", "RUN_ID", slot.nth(1).nth(1).nth(4), winner],
                                     hold, owner]]) {
-                                out!([height, index.nth(0), pin, page, ["Delivery", slot]])
+                                if (debit.nth(1) == 1) {
+                                  out!([height, index.nth(0), pin, page, ["Delivery", slot]])
+                                } else {
+                                  match slot.nth(0) {
+                                    [old, first] => {
+                                      new priorReport, joined in {
+                                        resolvedNote!(facts, store, job, index,
+                                          [position - 1, old, first], height, steps, *priorReport) |
+                                        for (@release <- priorReport) {
+                                          archivedPair!(release,
+                                            [height, pin, index.nth(0), slot.nth(0), slot.nth(1),
+                                             ["OwnerConfirmed", winner, hold, owner]], *joined)
+                                        } |
+                                        for (@pair <- joined) {
+                                          if (pair == []) { out!([]) } else {
+                                            out!([height, index.nth(0), pin, page, ["Successor", pair]])
+                                          }
+                                        }
+                                      }
+                                    }
+                                    _ => out!([])
+                                  }
+                                }
                               } else { out!([]) }
                             }
                           } else { out!([]) }

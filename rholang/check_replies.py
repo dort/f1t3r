@@ -495,25 +495,29 @@ class Processes:
             for name, token, pattern in (
                 ("entry", "repairPage", """["RepairPage", cursor, target]] => {
                     for (@actor <- role) { if (actor == "runner") {
-                    for (@facts, _, _, @journal <<- cell & @index <<- archive) {
-                    new result in { repairPage!(facts.nth(3).nth(1), index, journal.nth(0), cursor, target, height, *result)"""),
+                    for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
+                    new result in { repairPage!(facts.nth(3).nth(1), index, journal.nth(0), cursor, target, height,
+                        facts, store, job, journal.nth(2), *result)"""),
                 ("repairPage", "readPage", """match target {
                     [] => selected!([index.nth(0)] ++ index.nth(1))
                     [Int, String, String] => selected!(target) _ => selected!([]) } |
                     readPage!(past, cursor, *loaded) |
                     for (@pin <- selected; @page <- loaded) { match [pin, page] {
                     [[position, step, start], [["Checkpoint", number, total, _], rows]] => {
-                    if (position > 3 and not (position > index.nth(0)) and number == (position + 1))"""),
-                ("repairPage", "decisions", """if (decisions.contains(ticket)) {
+                    if (position > 3 and not (position > index.nth(0)) and (number == position or number == (position + 1)))"""),
+                ("repairPage", "decisions", """if (number == (position + 1) and decisions.contains(ticket)) {
                     out!([height, index.nth(0), pin, page, ["Lesson", decisions.get(ticket)]])"""),
                 ("repairPage", "lookupNote", """["User", "query-send"], ["Checkpoint", prior, size, _]] => {
                     new found in { lookupNote!(index, pin, *found) | for (@slot <- found) { match slot {"""),
                 ("repairPage", CONFIRMATION, """if (step == ask and step == question and step == ref and source == event and
-                    start == won and start == writer and debit == [event, 1, 2, [step, start], []] and
+                    start == won and start == writer and
+                    ((not (index.nth(2).contains(slot.nth(0).nth(1))) and
+                              debit == [event, 1, 2, [step, start], []]) or
+                    (number == position and debit == [event, 2, 2, [step, start], []])) and
                     (client == "clientA" or (client == "clientB" and at > through)) and
                     not (4 > through) and not ((through - 4) > at) and
                     not (at > noted) and not (noted > sent) and not (sent > height) and
-                    prior == position and total == (size + 4) and root == rows.nth(4) and
+                    (prior + 1) == number and total == (size + 4) and root == rows.nth(4) and
                     active == repair and answer == value) {
                     for (@saved <<- @[*confirmations, note, winner]) {
                     if (saved == rows.nth(1) and saved == ["Did", "send.0", ["OwnerConfirmed", ["Accepted","""),
@@ -525,7 +529,23 @@ class Processes:
             # Use the installation's run, already embedded by readRecorded.
             run = self.tokens[self.tokens.index('"Accepted"', bodies["readRecorded"]) + 2]
             tail = TOKEN.findall(f'"Accepted", {run}, slot.nth(1).nth(1).nth(4), winner], hold, owner]]) '
-                                 '{ out!([height, index.nth(0), pin, page, ["Delivery", slot]]) }')
+                                 """{ if (debit.nth(1) == 1) {
+                                   out!([height, index.nth(0), pin, page, ["Delivery", slot]])
+                                 } else { match slot.nth(0) {
+                                   [old, first] => { new priorReport, joined in {
+                                     resolvedNote!(facts, store, job, index,
+                                       [position - 1, old, first], height, steps, *priorReport) |
+                                     for (@release <- priorReport) {
+                                       archivedPair!(release, [height, pin, index.nth(0), slot.nth(0), slot.nth(1),
+                                         ["OwnerConfirmed", winner, hold, owner]], *joined)
+                                     } | for (@pair <- joined) {
+                                       if (pair == []) { out!([]) } else {
+                                         out!([height, index.nth(0), pin, page, ["Successor", pair]])
+                                       }
+                                     }
+                                   } }
+                                   _ => out!([])
+                                 } } }""")
             require(self.tokens[start:start + len(tail)] == tail, "unexpected repair confirmation")
         if "repairLink" in bodies:
             require("pastPair" in bodies and self.tokens.count("repairLink") == 5

@@ -1510,6 +1510,189 @@ class RepairTests(unittest.TestCase):
                 kind, late, *_ = issue(repair.MODEL, noted, client, row["answer"], "late", 3003)
                 self.assertEqual((kind, late[:3]), ("LateAnswer", noted[:3]))
 
+    def completed(self, row, other):
+        (_, _, state, _), writes = self.release_path(row, other)
+        answer = ["AnswerModel", ["Number", 32], row["answer"][2], "wake", row["answer"][4], "second",
+                  ["Wants", "open_tasks"], model_body.reports("second")[1]]
+        original = model_flat.pack(state[2][2:])
+        kind, state, *_ = issue(repair.MODEL, state, other, answer, "note", 3002)
+        self.assertEqual(kind, "Note")
+        offer = model_flat.pack(state[2][1])
+        self.assertEqual(offer[-1], row["proof"]["value"])
+        states, pause = [state], None
+        for at, (role, signal, writer, expected) in enumerate((
+            ("helper", ["Start", offer], "send", "Started"),
+            ("owner", ["Unknown", offer, "send"], "hold", "Held"),
+            ("owner", ["Confirm", "hold", [["Accepted", RUN, offer, "send"]]], "confirmed", "Recorded"),
+            ("agent", ["Step"], "local", "Ask"),
+            ("helper", ["Answer", ["Number", 33], ["Rests"]], "pause", "Pause"),
+            ("agent", ["Event", ["Number", 34], "adopt", "query-send"], "next", "Hear"),
+            ("agent", ["Step"], "next-step", "Ask"),
+        ), 3003):
+            kind, state, _, details = issue(repair.MODEL, state, role, signal, writer, at)
+            self.assertEqual(kind, expected)
+            states.append(state)
+            if kind == "Pause":
+                pause = model_flat.pack(details)
+        return states, writes, original, answer, offer, pause
+
+    def test_completed_successor_connects_both_grants_to_one_confirmed_page(self):
+        cases, symbols = [], {}
+
+        def atom(value):
+            return symbols.setdefault(encode(value), f"x{len(symbols)}")
+
+        def observation(reads):
+            _, _, _, page, (tag, pair) = reads.receipts[1]["details"][1]
+            self.assertEqual(tag, "Successor")
+            _, (_, ask, start), _, _, (_, (_, (fields, _, _), report, _), _, (_, debit)), decision, _, phase = pair
+            _, step, second, spent, offer, _, _, body, _, (_, send, hold, owner) = phase
+            event, note = offer[2], offer[6]
+            return [("ReadFirst", debit[0], ask, start, atom(fields), report, decision[0], atom(decision[2])),
+                    ("Debited", debit[0], str(debit[1]), str(debit[2]), *debit[3]),
+                    ("ReadSecond", event, step, second[2][1], atom(second), note, atom(offer), atom(body)),
+                    ("Spent", spent[0], str(spent[1]), str(spent[2]), *spent[3]),
+                    ("ReadDelivery", note, send, hold, owner, page[0][3], atom(page))]
+
+        for mode, client, other in product(("Augment", "Replace"), model_clients.CLIENTS, model_clients.CLIENTS):
+            row, _, _ = self.saved_copy(mode, client)
+            states, writes, grant, answer, offer, pause = self.completed(row, other)
+            for state in states[:5]:
+                live = model_release_refusal.read_release(state[:8], RUN, "Noted", 3100)
+                self.assertEqual(live[-1][:2], ["Noted", "wake"])
+                self.assertEqual(peek(state, ["ReleaseHistory", live[1]], "pin", 3100)["details"][1],
+                                 model_flat.pack(live))
+                changed = deepcopy(state)
+                del changed[3]["local-169"]
+                self.assertEqual(model_release_refusal.read_release(changed[:8], RUN, "Noted", 3100), [])
+            self.assertEqual(model_release_refusal.read_release(states[5][:8], RUN, "Noted", 3100), [])
+            self.assertEqual((pause[0][1], states[-1][4][0]), (12, 12))
+            report, decision, wake, _ = writes
+            event = row["answer"][2]
+            facts = [("First", event, row["answer"][3], report[3], atom(model_flat.pack(row["won"][2][2:])),
+                      report[0], decision[0], atom(decision[2])),
+                     ("Woke", wake[1], wake[2], wake[3], wake[5], "wake"),
+                     ("Second", answer[2], answer[3], answer[5], atom(grant), offer[6], atom(offer), atom(answer[-1])),
+                     ("Confirmed", offer[6], "send", "hold", "confirmed", "pause", atom(pause))]
+            for next_client in model_clients.CLIENTS:
+                state = states[-1]
+                reads = Reads(state, 3110)
+                live = worker.live_start(question(state, next_client, "reader", 3109), reads, capacity=65536)
+                start = next(live)
+                self.assertEqual(start, ["StartModel", ["Number", 34], "next", "next-step", ["adopt", "Compact1"]])
+                self.assertEqual(len(reads.commands), 14)
+                self.assertEqual(reads.commands[0], ["RepairRelease"])
+                self.assertEqual([cmd[1][1] for cmd in reads.commands[1:4]], [12, 11, 10])
+                self.assertEqual(reads.commands[2][-1], [10, "question", "q29-start"])
+                kind, won, effect, details = issue(repair.MODEL, state, next_client, start, "fresh", 3124)
+                self.assertEqual(kind, "ModelStarted")
+                reply = model_flat.pack(dict(run=RUN, kind=kind, effect=effect, state=won[:3], details=details))
+                after = question(won, next_client, "again", 3125)
+                request = live.send(("fresh", reply, after))
+                fields, _, wait = deepcopy(after["receipt"]["details"][2])
+                wait[2][3] = [["User", "query-send"], *pause[1][:-1], *row["original"]["context"][3][1:]]
+                full = model_encoding_worker.reconstruct(RUN, test_model_past_worker.linked(wait), fields[:3], fields[3])
+                self.assertEqual(request, full)
+                body = model_body.response_bytes(model_body.reports("fresh")[0])
+                answer34 = live.send((200, body))
+                live.close()
+                kind, noted, *_ = issue(repair.MODEL, won, next_client, answer34, "new-note", 3126)
+                self.assertEqual((kind, noted[2][1][-1]), ("Note", offer[-1]))
+                proof = worker.latest(RUN, Reads(noted, 3127), [], capacity=65536)
+                self.assertEqual(proof["request_body"], request["payload"].hex())
+                self.assertEqual(issue(repair.MODEL, noted, other, answer, "repeat", 3150)[:2], ("Ignored", noted))
+
+            # One more ordinary Pause must still lead back through the pair.
+            next_offer = model_flat.pack(noted[2][1])
+            for at, (role, signal, writer, expected) in enumerate((
+                ("helper", ["Start", next_offer], "new-send", "Started"),
+                ("owner", ["Unknown", next_offer, "new-send"], "new-hold", "Held"),
+                ("owner", ["Confirm", "new-hold", [["Accepted", RUN, next_offer, "new-send"]]],
+                 "new-owner", "Recorded"),
+                ("agent", ["Step"], "new-local", "Ask"),
+                ("helper", ["Answer", ["Number", 35], ["Rests"]], "new-pause", "Pause"),
+                ("agent", ["Event", ["Number", 36], "adopt", "query-send"], "another", "Hear"),
+                ("agent", ["Step"], "another-step", "Ask"),
+            ), 3151):
+                kind, noted, *_ = issue(repair.MODEL, noted, role, signal, writer, at)
+                self.assertEqual(kind, expected)
+            later = Reads(noted, 3165)
+            session = worker.live_start(question(noted, client, "later", 3164), later, capacity=65536)
+            self.assertEqual(next(session)[1:4], [["Number", 36], "another", "another-step"])
+            session.close()
+            self.assertEqual([reply["details"][1][4][0] for reply in later.receipts[1:5]],
+                             ["Delivery", "Successor", "Delivery", "Lesson"])
+
+            complete = facts + observation(reads)
+            cases.append((complete, ("Completed", "wake", "second", "note", "pause")))
+            cases.extend(broken_relay_evidence(complete))
+            # Both clients were eligible. Only the original grant distinguishes
+            # a plausible signer substitution in the saved Note.
+            swapped = deepcopy(state)
+            swapped[5][12][2][1][2][0] = next(role for role in model_clients.CLIENTS if role != other)
+            altered = Reads(swapped, 3110)
+            self.assertEqual(next(worker.live_start(question(swapped, client, "reader", 3109), altered,
+                                                     capacity=65536)), start)
+            cases.append((facts + observation(altered), None))
+        if os.getenv("MORK_BIN"):
+            counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_repair_successor.mm2", cases)
+            self.assertEqual(counts, dict(Completed=8, withheld=len(cases) - 8))
+
+    def test_completed_successor_needs_the_release_and_private_confirmation(self):
+        row, _, _ = self.saved_copy("Replace", "clientB")
+        states, *_ = self.completed(row, "clientA")
+        state = states[-1]
+        before = question(state, "clientA", "reader", 3109)
+        page = ["RepairPage", state[-1][12][0], []]
+        for table, key in ((5, 11), (5, 12), (-2, ("note", "send")), (-1, 12)):
+            missing = deepcopy(state)
+            del missing[table][key]
+            self.assertIsNone(issue(repair.MODEL, missing, "runner", page, "blocked", 3110))
+            self.assertEqual(question(missing, "clientA", "reader", 3109), before)
+        for path, value in (
+                ((4, 2, "q31-start", 1, 2, 6), "other-report"),
+                ((5, 11, 3, 1, 1), 2), ((5, 12, 3, 1, 1), 1),
+                ((5, 12, 1, 1), "other-start"), ((-2, ("note", "send"), 2, 2), "different-hold")):
+            # The simulator shares row objects across private stores.
+            broken = [deepcopy(store) for store in state]
+            part = broken
+            for field in path[:-1]:
+                part = part[field]
+            part[path[-1]] = value
+            with self.subTest(path=path):
+                self.assertEqual(peek(broken, page, "refused", 3111)["details"][1], [])
+
+        # Change the reply after the private reads. The successor must
+        # agree with the original report, decision, page and next question.
+        for path, value in (
+                ((1, 0), 10), ((1, 1), "other-ask"), ((1, 2), "other-start"), ((2,), 13),
+                ((3, 1), "other-predecessor"), ((4, 1, 2), "other-report"),
+                ((4, 3, 1, 1), True), ((5, 0), "second"), ((5, 1), 3003), ((5, 2, 3), "other-ask"),
+                ((7, 0), "Reported"), ((7, 2, 2, 2), 2901), ((7, 3, 1), 1), ((7, 4, 2), "next"),
+                ((7, 5), ["wrong"]), ((7, 7, 3), "other-start"), ((7, 8, 2), 3200),
+                ((7, 9, 3), "other-owner")):
+            def corrupt(command, reply):
+                if command == page:
+                    part = reply["details"][1][-1][1]
+                    for field in path[:-1]:
+                        part = part[field]
+                    part[path[-1]] = value
+
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                next(worker.live_start(before, Reads(state, 3110, edit=corrupt), capacity=65536))
+
+        # An empty release by itself cannot turn a released retry into
+        # a fresh input, even on the same repair and counter offset.
+        _, awake, _ = self.wake_after_loss(row)
+
+        def empty(command, reply):
+            if command == ["RepairRelease"]:
+                reply["details"][1] = []
+
+        with self.assertRaisesRegex(ValueError, "missing repair page"):
+            next(worker.live_start(question(awake, "clientA", "reader", 3109),
+                                   Reads(awake, 3110, edit=empty), capacity=65536))
+
     def test_live_successor_checks_the_same_open_question_through_a_rival_start(self):
         row, _, _ = self.saved_copy("Replace", past.A)
         (released, awake, won, held), _ = self.release_path(row, "clientB")
@@ -2209,6 +2392,9 @@ class RepairTests(unittest.TestCase):
             ("saved == rows.nth(1)", "true"),
             ("slot.nth(1).nth(1).nth(4), winner", "slot.nth(1).nth(1).nth(4), note"),
             ('pin, page, ["Delivery", slot]', 'pin, page, ["Delivery", []]'),
+            ("[position - 1, old, first], height, steps", "[position, old, first], height, steps"),
+            ("archivedPair!(release", "archivedPair!([]"),
+            ('pin, page, ["Successor", pair]', 'pin, page, ["Successor", []]'),
         ):
             self.assertIn(old, source[start:])
             with self.subTest(old=old), self.assertRaises(ValueError):

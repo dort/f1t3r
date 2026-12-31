@@ -29,7 +29,7 @@ def command_term(run, uri, signal):
         model_counted.command_term(run, uri, ["PastPage", signal[1]])
         model_counted.command_term(run, uri, ["ModelHistory", signal[2]])
         return bound.invoke(uri, [run_id(run), signal])
-    if signal[:1] in (["PastPage"], ["ModelHistory"], ["PastPair"], ["RepairLink"]):
+    if signal[:1] in (["PastPage"], ["ModelHistory"], ["ReleaseHistory"], ["PastPair"], ["RepairLink"]):
         return model_counted.command_term(run, uri, signal)
 
     def literals(item):

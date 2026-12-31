@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from . import (check_replies, last_batch, model_allowance, model_claim, model_clients,
-               model_encoding, model_flat, model_past_pair, model_release_race, model_release_refusal,
+               model_encoding, model_flat, model_fresh_release, model_past_pair, model_release_race, model_release_refusal,
                model_serial, pending_query)
 from .probe import require
 
@@ -12,10 +12,10 @@ class Repair(model_past_pair.PastPair):
         source = super().install(run, keys, preferred=preferred)
         layer = Path(__file__).with_suffix(".rho").read_text().replace("WINDOW", str(model_clients.WINDOW))
         layer = layer.replace("RECIPE_OK", model_encoding.recipe_guard()).replace("CUTOFF", str(self.cutoff))
-        page = last_batch.reader_route(run, "RepairPage", '["RepairPage", cursor, target]',
-                                       "@facts, _, _, @journal <<- cell & @index <<- archive",
-                                       "repairPage!(facts.nth(3).nth(1), index, journal.nth(0), cursor, target, height, *result)")
         snapshot = "@facts, @store, @job, @journal <<- cell & @index <<- archive"
+        page = last_batch.reader_route(run, "RepairPage", '["RepairPage", cursor, target]',
+                                       snapshot, "repairPage!(facts.nth(3).nth(1), index, journal.nth(0), cursor, target, "
+                                       "height, facts, store, job, journal.nth(2), *result)")
         claim = last_batch.reader_route(run, "RepairClaim", '["RepairClaim"]', snapshot,
                                         "repairClaim!(facts, store, job, journal.nth(0), index, height, *result)")
         hold = last_batch.reader_route(run, "RepairHold", '["RepairHold"]', snapshot,
@@ -191,14 +191,14 @@ class Repair(model_past_pair.PastPair):
         pin = target if target != [] else [index[0], *index[1]]
         match pin, model_flat.pack(page):
             case ([int(pos), str(step), str(start)], [["Checkpoint", number, total, _], rows]) if (
-                    type(pos) is int and 3 < pos <= index[0] and number == pos + 1):
+                    type(pos) is int and 3 < pos <= index[0] and number in (pos, pos + 1)):
                 pass
             case _:
                 return []
         match rows:
             case [["Rested"], ["Did", "propose", ["Compared", ticket, _, _, _, _]],
                   ["Did", "propose", _], ["User", "include-waiting"], _]:
-                if ticket in state[3]:
+                if number == pos + 1 and ticket in state[3]:
                     return [height, index[0], pin, page, ["Lesson", state[3][ticket]]]
                 return []
             case [["Rested"], ["Did", "send.0", ["OwnerConfirmed", _, hold, owner]],
@@ -214,14 +214,27 @@ class Repair(model_past_pair.PastPair):
                       ["send.0", "fixture", source, ref, _, active, note, answer] as offer, _, noted],
                       ["helper", winner, sent], [["HTTP", "200", _, writer, _, _], debit]]]:
                     if (step == ask == question == ref and source == event and start == won == writer
-                            and debit == [event, 1, 2, [step, start], []]
+                            and ((debit == [event, 1, 2, [step, start], []] and slot[0][1] not in index[2])
+                                 or (number == pos and debit == [event, 2, 2, [step, start], []]))
                             and self.valid_grant(client, through, at, noted, height, sent=sent)
-                            and prior == pos and total == size + 4 and root == tail
+                            and prior + 1 == number and total == size + 4 and root == tail
                             and active == repair and answer == value):
                         saved = model_flat.pack(state[-2][note, winner])
                         expected = ["OwnerConfirmed", ["Accepted", run, offer, winner], hold, owner]
                         if saved == rows[1] == ["Did", "send.0", expected]:
-                            return [height, index[0], pin, page, ["Delivery", slot]]
+                            if debit[1] == 1:
+                                return [height, index[0], pin, page, ["Delivery", slot]]
+                            # The first grant produced a report but no Pause.
+                            # Follow the Note's predecessor in this same snapshot.
+                            target = [pos - 1, *slot[0]]
+                            release = model_fresh_release.snapshot(
+                                [*state[:6], state[7]], run, target, height, state[6])
+                            status = ["OwnerConfirmed", winner, hold, owner]
+                            delivery = [height, pin, index[0], *slot, status]
+                            pair = model_fresh_release.archived(release, delivery)
+                            if pair:
+                                return [height, index[0], pin, page, ["Successor", pair]]
+                            return pair
         except KeyError:
             return None
         return []
