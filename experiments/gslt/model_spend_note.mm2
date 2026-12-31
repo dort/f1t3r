@@ -1,0 +1,17 @@
+; Check a completed fresh turn after two releases. The live confirmation
+; and the frozen debit must describe the same grant that wrote the answer.
+(exec 11 (, (ModelStarted $v 37 $event $step $version $client $start $at)
+            (Confirmed $v 37 $event $step $version $client $start $at)
+            (Head $v 15 $prior $step $version $client $start $at $note $value $reply)
+            (Spent $v $event 1 2 $step $start)
+            (Previous $v 14 $prior $decision)
+            (Archived $v 13 $decision $prior $value))
+         (, (Recorded $v $step $client $start $note $value $reply)))
+
+; Only the independent arrival can corroborate both byte strings.
+; No conclusion here grants a model call or a delivery.
+(exec 12 (, (Recorded $v $step $client $start $note $value $reply)
+            (Prepared $v $step $client $start $request)
+            (Answered $v 37 $step $client $start $note $value $request 200 $reply Unknown)
+            (Handler $v 1 $step $request 200 $reply))
+         (, (Action $v Matched $client $start $note)))

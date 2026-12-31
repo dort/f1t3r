@@ -87,6 +87,68 @@ def prior_note(peek, writers, proof, frozen, joined):
     raise ValueError("missing previous Note")
 
 
+def checked_read(run, read, command):
+    """Keep a private copy before the next lookup can reuse the receipt buffer."""
+    reply, ref = read(deepcopy(command))
+    match deepcopy(reply):
+        case {"details": [_, value]} if value:
+            check_receipt(reply, dict(run=run, kind=command[0], effect=["Quiet"], details=[ref, value]))
+            return ref, value
+    raise ValueError(f"missing {command[0]} evidence")
+
+
+def archived_pair(run, ref, at, head, release):
+    """Both Before and Held can follow a first debit back to the same confirmed pair."""
+    match release:
+        case [_, _, _, link, entry, [_, _, _], _,
+              ["Archived", *answer, ["OwnerConfirmed", _, _, _] as confirmed]] if len(answer) == 8:
+            target = spend.first_report(run, ref, at, head - 2, link, entry)
+            check_receipt({"header": release[:3]}, {"header": [at, target, head]})
+            return answer, confirmed
+    raise ValueError("missing prior confirmed pair")
+
+
+def last_pause(run, read, cursor):
+    ref, page = checked_read(run, read, ["PastPage", cursor])
+    require(isinstance(page, list) and len(page) == 2, "missing last Pause")
+    check_receipt({"cursor": page[0]}, {"cursor": cursor})
+    return ref, page[1]
+
+
+def answered(run, batch, heights, *, capacity):
+    """Recover Note 15 after either client answers 37. Only the first read observes its delivery."""
+    run_id(run)
+    require(type(capacity) is int and capacity > 0, "invalid byte capacity")
+    read = model_past.verified_reader(batch, heights)
+    reader, head = checked_read(run, read, ["RepairHead"])
+    match head:
+        case [_, _, slot, adopted, *extra]:
+            at = heights[-1][2]
+            check_receipt({"head": head[:2]}, {"head": [at, 15]})
+        case _:
+            raise ValueError("missing Spend Note")
+    proof, assignment, recipe = past.checked_slot(
+        run, reader, at, 15, [], slot, clients=model_clients.CLIENTS, job=repair.offer_witness(extra, at_head=True))
+    context, base = proof["context"], proof["base"]
+    _, store, _, (_, cursor) = context
+    require(proof["number"] == 37 and store[0] == 4 and model_past.cursor_fields(cursor)[0] == 13,
+            "wrong Spend question or repair")
+    check_receipt({"adoption": adopted}, {"adoption": repair.decision(store, base)})
+
+    # Before follows the immutable link from the exact Step and Start at 15.
+    # The preceding two debits occupy positions 13 and 14 but share one Pause.
+    ref, release = checked_read(run, read, ["ReleaseHistory", "Before", [15, *proof["key"]]])
+    answer, confirmed = archived_pair(run, ref, heights[-1][2], proof["position"], release)
+    page_reader, rows = last_pause(run, read, cursor)
+    writers = [reader, ref, proof["key"][1], proof["note"], *proof["delivery"][1:2]]
+    frozen = [[*assignment, recipe], base, ["AwaitAnswer", ["Number", 37], context]]
+    expanded = spend.confirmed_context(run, batch, heights, capacity, frozen, release, answer,
+                                       confirmed, rows, page_reader, writers, grant=proof["previous"])
+    # The earlier answer was checked against the same adopted program and rows.
+    check_receipt({"result": [proof["value"], proof["prediction"]]}, {"result": [answer[3][-1], answer[4]]})
+    return past.expanded_note(run, proof, assignment, recipe, expanded, capacity)
+
+
 def recover(run, batch, heights, *, capacity, joined=False):
     """Read one historical request, starting with no pin, Pause cache or client observations."""
     run_id(run)
@@ -100,12 +162,8 @@ def recover(run, batch, heights, *, capacity, joined=False):
     writers = [reader, start]
 
     def peek(command):
-        reply, ref = read(deepcopy(command))
-        match deepcopy(reply):
-            case {"details": [_, value]} if value:
-                check_receipt(reply, dict(run=run, kind=command[0], effect=["Quiet"], details=[ref, value]))
-                return ref, heights[-1][2], value
-        raise ValueError(f"missing {command[0]} evidence")
+        ref, value = checked_read(run, read, command)
+        return ref, heights[-1][2], value
 
     def pinned(target):
         repair.repair_key(target)
@@ -153,13 +211,11 @@ def recover(run, batch, heights, *, capacity, joined=False):
             ref, at, held = peek(["ReleaseHistory", "Held", [head, *key]])
             writers.append(ref)
             match held:
-                case ["Held", _, _, late, [_, _, _, link, entry, [_, _, _], _,
-                      ["Archived", *answer, ["OwnerConfirmed", _, _, _] as confirmed]] as release]:
+                case ["Held", _, _, late, release]:
                     check_receipt({"report": held[1:3]}, {"report": report})
                 case _:
                     raise ValueError("missing prior confirmed pair")
-            target = spend.first_report(run, ref, at, head - 2, link, entry)
-            check_receipt({"header": release[:3]}, {"header": [at, target, head]})
+            answer, confirmed = archived_pair(run, ref, at, head, release)
             repair.no_reply(proof, writers, at, *report, late)
         else:
             previous, prior, origin, context, answer, confirmed = prior_note(peek, writers, proof, frozen, joined)
@@ -168,11 +224,9 @@ def recover(run, batch, heights, *, capacity, joined=False):
             check_receipt(dict(phase=release[-1], context=context, base=origin), dict(
                 phase=["Archived"], context=["Context", store, ["Question", original[2][1], answer[0]], original[3]],
                 base=base))
-        page_reader, _, page = peek(["PastPage", rows[1]])
-        require(isinstance(page, list) and len(page) == 2, "missing last Pause")
-        check_receipt({"cursor": page[0]}, {"cursor": rows[1]})
+        page_reader, page = last_pause(run, read, rows[1])
         expanded = spend.confirmed_context(run, batch, heights, capacity, frozen, release, answer,
-                                           confirmed, page[1], page_reader, writers, grant=previous)
+                                           confirmed, page, page_reader, writers, grant=previous)
         proof["confirmation"] = "Pause" if confirmed is None else "PauseAndRecord"
     # At 37 this decision belongs to the prior input. Retain its actual target.
     proof.update(observed=release[0], target=release[1], decision=release[5])

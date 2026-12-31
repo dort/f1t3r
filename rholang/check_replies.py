@@ -300,6 +300,42 @@ SPEND_GUARDS = (
     ("entry", '"ReleaseHistory"', """["ReleaseHistory", target]] => { for (@actor <- role) {
         if (actor == "runner") { for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
         new result in { resolvedNote!(facts, store, job, index, target, height, journal.nth(2), *result)"""),
+    # A fresh Note after a released pair uses Before. Follow the exact
+    # head's first debit, then the preceding delivery and its own report.
+    ("entry", '"Before"', """["ReleaseHistory", "Before", anchor]] => { for (@actor <- role) {
+        if (actor == "runner") { for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
+        new result in { releaseBefore!(facts, store, job, index, anchor, 0, false, height, journal.nth(2), *result)"""),
+    ("releaseBefore", "lookupNote", """match [index, target, minimum] {
+        [[count, [ask, grant], _, _], [Int, String, String], Int] => { new head, checked in {
+        if (target.nth(0) > 2 and ((again and target.nth(0) < minimum and not (minimum > count)) or
+            (again == false and target == [count, ask, grant]))) {
+        lookupNote!(index, target, *head) } else { head!([]) } |
+        for (@entry <- head) { match entry {
+        [[nextStep, first], [step, ["ModelNote", [_, through, [_, start, called], _], base,
+          ["Context", original, ["Question", event, writer], past], [_, _, _, _, number, _, _, _], _, at], _,
+          [["HTTP", "200", _, winner, _, _], debit]]] => {
+        if (writer == step and target.nth(2) == start and start == winner and
+            not (height < at) and not (at < called)) {
+        if (debit == [event, 1, 2, [step, start], []]) { checked!([nextStep, first, called]) }"""),
+    ("releaseBefore", "priorDelivery", """for (@link <- checked) { match link {
+        [nextStep, first, called] =>
+        priorDelivery!(facts, store, job, index, target.nth(0) - 1, nextStep, first, called, height, steps, [], *out)"""),
+    ("priorDelivery", "archivedPair", """if (step == writer and step == ask and start == grant and start == winner and
+        send == sender and not (noted < called) and not (sent < noted) and not (until < sent)) {
+        if (debit == [input, 2, 2, [step, start], []]) { new prior, checked in {
+        resolvedNote!(facts, store, job, index, [position - 1, old, first], height, steps, *prior) |
+        for (@release <- prior) { archivedPair!(release, delivery, *checked) } |
+        for (@pair <- checked) { if (pair == [] or path == []) { out!(pair) }"""),
+    ("archivedPair", "if", """if (slot == (position + 1) and link == [ask, original] and
+        step == writer and grant == start and start == winner and base == origin and
+        context == ["Context", repair, ["Question", input, step], past] and event == input and
+        question == step and number == ["Number", (n + 1)] and revision == repair.nth(1) and
+        debit == [input, 2, 2, [step, start], []] and send == sender and
+        not (noted < called) and not (sent < noted) and not (height < sent)) {
+        out!([height, release.nth(1), count, previous, release.nth(4), decision, late,
+        ["Archived", step, [priority, through, [client, start, called], recipe], debit,
+        ["send.0", "fixture", event, question, number, revision, note, value], prediction, noted,
+        ["HTTP", "200", prefix, winner, head, tail], ["helper", send, sent], delivery.nth(5)]])"""),
     ("resolvedNote", "lookupNote", """lookupNote!(index, target, *found) |
         for (@entry <- found) { match [target, entry] { [[position, step, key], [previous, [ask, ["ModelReport",
         [[_, through, [client, start, _], recipe], base, ["AwaitAnswer", ["Number", n],
