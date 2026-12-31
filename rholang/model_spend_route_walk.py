@@ -75,7 +75,11 @@ def link(state, run, target, height):
 
 
 def discover(run, batch, heights, *, limit):
-    """Follow the original prefix. A release, including late bytes, is as of its own peek."""
+    """Follow the original prefix. Each release proof includes late bytes as of its own peek.
+
+    release=None means this reply supplied no proof. Even a released report
+    has no proof while it is the head. Never infer the owner's decision from None.
+    """
     run_id(run)
     require(type(limit) is int and 0 < limit < 2**63, "invalid outcome limit")
     read = model_past.verified_reader(batch, heights)
