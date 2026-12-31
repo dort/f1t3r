@@ -592,7 +592,10 @@ A runner can now check the offer and the revised tool's adoption
 in the same snapshot. In 48 offline interruptions a reader that
 had seen the offer for question 31 recovered that exchange after
 33 finished. Four readers stopped before their first peek saw 33.
-The observation gives no permission to send.
+The observation gives no permission to send. The [helper checks
+the Note before taking the cell and archive](../handoffs/claude_and_iterfly_mm2_past.md#the-wait-precedes-the-take).
+In the missing-Note simulation, the offer stayed open and both
+stores remained available for other reads.
 
 The separate [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#one-live-helper-grant)
 keeps one current helper grant and seals its predecessor when a
@@ -601,11 +604,16 @@ index fell from 4,137 to 1,873 bytes. Counting the extra private
 records brought the total for those structures to 5,327 bytes.
 At turn 130 all 131 positions matched their original snapshots.
 An owner statement omits the helper's Start height. Recovering
-that statement still cannot establish delivery. In [Claude's preview](../handoffs/claude_shard_runs_of_model_sends_review_by_codex.md),
-turns 2–8 ranged from 3,205,213 to 3,208,770 phlo. The three
-search pages together cost 458,875 less than in the earlier
-ModelPast run. Comparing all eight Notes, the fourteen extra
-peeks and the cold reads at the same revision needs the paired rows.
+that statement still cannot establish delivery.
+
+In [one serial run of each copy at the same revision](../handoffs/claude_shard_runs_of_model_sends_review_by_codex.md#the-paired-comparison-at-bb4ebdc),
+ModelSends saved 538,260 phlo through batch 100 against ModelPast.
+The eight Notes cost 168,618 more. The three release pages with
+fourteen extra peeks saved 457,945. Turns 2–8 ranged from
+3,205,213 to 3,208,770. The eight cold reads saved another
+10,943. In simulation the last request remained recoverable
+without any earlier sealed grants. A lookup of the preceding
+grant waited. Dispatch stayed off.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).

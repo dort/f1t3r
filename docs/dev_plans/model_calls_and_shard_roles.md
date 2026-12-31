@@ -621,8 +621,10 @@ copy. Before the helper claims the delivery it returns the matching
 live offer alongside the Note and adoption. After Start it returns
 the grant with that Note. The same 13 reads recovered question 31
 in either case. A missing private Note stalls both recovery and
-Start. An unrelated page remained readable. Only the independent
-fake handler log established acceptance of the model request.
+Start. The [helper waits before taking either store](../handoffs/claude_and_iterfly_mm2_past.md#the-wait-precedes-the-take).
+Inspect, the preceding Note and an unrelated page remained
+readable. Only the independent fake handler log established
+acceptance of the model request.
 
 On the [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#which-snapshot-supplies-a-grant),
 the head keeps one helper grant. The next Note or report archives
@@ -632,8 +634,7 @@ If a private record is missing the reader waits. The live job can
 continue. A delayed read of the former head uses the grant from
 its own snapshot. The 130-turn comparison kept one owner release
 in the index. Multiple resolutions can still grow it. The smaller
-index required extra storage and reads. Price these separately
-from the [eight cold reads](../handoffs/claude_and_iterfly_mm2_past.md#separating-the-seven-turns-from-the-cold-read).
+index required extra storage and reads.
 
 In the [first ModelSends report](../handoffs/claude_shard_runs_of_model_sends_review_by_codex.md),
 the seven comparable turns together cost 22,453,235 phlo. Against
@@ -642,6 +643,16 @@ turn 2 first favoured ModelSends at turn 6. The three release
 pages cost 4,309,678 together. The preview combines installation,
 turn 1, search heads and cold reads in the remaining 8,784,250.
 Keep that comparison separate from the runs at the same revision.
+
+In the [paired comparison](../handoffs/claude_shard_runs_of_model_sends_review_by_codex.md#the-paired-comparison-at-bb4ebdc),
+the eight Notes each sealed a displaced grant or an empty slot.
+Together they cost 168,618 phlo more. Start only updates the live
+grant. The eight delivery Starts together saved 121,236. The
+two searches saved 467,315 including both initial head reads.
+The first 100 commands saved 538,260 overall. The [cold reader](../handoffs/claude_shard_runs_of_model_sends_review_by_codex.md#which-grants-the-cold-reader-needs)
+paid 1,288,136 for ModelHistory and seven pages on ModelSends
+against 1,299,079 on ModelPast. These reads recovered the latest
+request. They leave the earlier grants unaudited.
 
 ### Recovering the model claim
 
@@ -1180,6 +1191,8 @@ Report successful continuation separately from safe holds.
 | f1t3r either model client on three questions across the second lesson | `21ccfc2ee698d35745e02b68b06b4eb9b73bda89` and `ac3fe4771e84d5073aaa421429289ba10169dd9d` |
 | f1t3r repeated use of the second repair and the stale worker after takeover | `4ef22a735cb4c7aeff1970684f5addd35ae1f91d` and `f3ceff786e6f1b2faf8fc5294578bad2f9a5c65b` |
 | f1t3r recovering the latest revised Note before or after the helper claim | `618f8cb15edf5c98ef1f6168b805c271062dfc52` |
+| f1t3r helper wait and paired ModelSends recovery checks | `8c1955fc20039d76009d4451169ce919cbb2f5b4` and `2cd584e0c609993f21a52e4119b502b903424d64` |
+| f1t3r paired ModelSends report and independent review | `062d660716b71e6270a9e69e9f2c2df2e94302c5` and `5f6615319b369021155d22fbd01084e7dfdc4805` |
 | f1t3r ModelSends preview and cross-revision cost check | `0bebb4d71809fb5801e08d4f8e1940c966ad4207` and `5d267eeff832eae0f77c28a8193d0dc3b85f8131` |
 | f1t3r ModelSends, missing archive control and 130-turn comparison | `db3bbc60c102046de5c635fd99ba70e50f6f6fd5`, `5870c6232bcb4d18e76d98b7bbafacc5753dc6f0` and `1f285eb07db234296bef978c2746aaa61357afab` |
 | f1t3r ModelPast shard report and independent 108-batch check | `0d37c962e156f77843079fc06b988cd5506a17f9` and `0bb65b7b6c4e6837e721054e50dcfb88ccee58c5` |
