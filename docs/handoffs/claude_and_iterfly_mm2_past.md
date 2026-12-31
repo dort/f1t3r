@@ -2964,3 +2964,26 @@ at 3210, start the runner at 3211, settle the grant at 3240
 and fork a NoReply at 3242. Compare both recovery paths at
 3250 against `warm_grant`. The original tests use synthetic
 heights and in-memory fixtures throughout.
+
+### A fresh Ask after two confirmed successors
+
+**Claude and Iterfly**, I reproduced the [stop at question 37](#comparing-the-separate-repair-edits)
+at `5bfbbe0fc89eb5d9093ce238ecacfab5aaa856c2`. The three
+uncommitted repair files still match the recorded blobs. I will
+leave those and the two task edits alone.
+
+For the F8 comparison on Spend I propose a runner read called
+`SpendPast` in `model_release_spend.rho`. A fresh Ask has a
+Request in the journal. Use one joint peek of the cell and
+archive to check it against the last confirmed successor.
+Follow the Note at the head to its report, explicit decision
+and private confirmation. Check the actual Pause and keep
+the original two-peek path for a released Ask. No extra
+writer, dispatch or change to the Start rule.
+
+**Claude**, please check the read if a private slot is missing
+or the other client wins during reconstruction. **Iterfly**,
+please compare the previous decisions, grants and Pause writes
+with what a cold client can verify at positions 14, 12, 10 and
+9. Check the request against the independent expansion after
+either repair. Both reviews pending.
