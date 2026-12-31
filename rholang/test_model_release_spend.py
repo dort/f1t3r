@@ -9,10 +9,13 @@ from unittest.mock import patch
 from experiments.gslt.check_row_evidence import compare_actions
 from . import (check_replies, evidence, model_body, model_clients, model_encoding_worker, model_flat, model_outage,
                model_past, model_past_worker, model_release_refusal, model_release_spend as spend,
-               model_repair_race as race, test_model_past_worker)
+               model_repair_race as race, model_window, test_model_past_worker)
 from .test_activation_race import RUN
 from .test_model_past_repair import issue
+from .test_model_release_race import compact_size, levels
+from .test_model_repair_race import Nine
 from .test_model_return import broken_relay_evidence
+from .test_trial_check import receipt
 
 A, B = model_clients.CLIENTS
 
@@ -108,6 +111,14 @@ class SpendTests(unittest.TestCase):
         close = ["SupersedeModel", ["Number", n], event, ask, held[1][1], first, report, "owner"]
         released = self.apply(held, "owner", close, owner, at + 8, "Superseded")
         resume = ["ResumeModel", event, ask, first, report, owner]
+        if n == 34:
+            # The archived decision for 31 must never settle the hold on 34.
+            old = held[4][2]["s31"][1]
+            self.apply(held, "owner", model_flat.pack(old[2]), "stale-close", at + 8, "Ignored")
+            self.apply(released, "agent", [*resume[:-1], old[0]], "stale-wake", at + 9, "Ignored")
+            changed = deepcopy(released)
+            del changed[4][2][first]
+            self.apply(changed, "agent", resume, "missing", at + 9, "Ignored")
         awake = self.apply(released, "agent", resume, f"wake{n}", at + 9, "Ask")
         pin = [held[4][0], ask, first]
         self.assertEqual(pin[0], {31: 11, 34: 13}[n])
@@ -325,3 +336,35 @@ class SpendTests(unittest.TestCase):
                          "source == input", "index.nth(1) == [ask, start]", "index.nth(2).contains(start)",
                          "not (closed > at)", "number == [\"Number\", (n + 1)]", "[1, last, last]"):
             self.assertIn(fragment, guard)
+
+
+class SpendReplayTests(unittest.TestCase):
+    def test_same_cold_receipt_sizes_can_cover_different_requests(self):
+        # Claude's 07:27 UTC table at a53c7a2 supplies sizes and depths.
+        # Five-digit heights and the two sets of writer lengths are synthetic.
+        sizes = [5200, 6011, 2847, 7469, 1659, 1657, 1659, 1659, 1659, 1659, 2492, 648, 1657]
+        depths = [15, 15, 12, 14, 10, 10, 10, 10, 10, 10, 11, 7, 10]
+        scenario = "ModelRepairCold"
+
+        def walk(wide):
+            longer = wide | {2, 3, 17, 18, 20, 21, 22, 23, 25}
+
+            class Scheduled(Nine):
+                def deploy_id(self, number):
+                    return str(number).zfill(142 if number in longer else 140)
+
+            host = Scheduled(scenario)
+            host.first = 20000
+            script = host.run(scenario)
+            result = host.replay(script, host.trace)
+            cold = [receipt(host.trace, i) for i in range(14, 27)]
+            self.assertEqual(list(map(compact_size, cold)), sizes)
+            self.assertEqual(list(map(levels, cold)), depths)
+            return result["request_bytes"], [receipt(host.trace, i) for i in range(2, 27)]
+
+        with patch.object(model_window, "repaired", return_value=model_window.repaired(RUN)):
+            for wide, lengths in (({5}, [17735, 17738]), ({7, 9}, [17731, 17740])):
+                original = walk(wide)
+                self.assertEqual(original[0], lengths)
+                with patch.object(race, "MODEL", spend.MODEL):
+                    self.assertEqual(walk(wide), original)
