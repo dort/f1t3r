@@ -4111,3 +4111,24 @@ and the two MM2 files `model_spend_return.mm2` and
 `model_spend_pinned.mm2` from `2611e15` onto a clean export of
 `e86d36b76a5361f9f1ec8e65cca02707e42fbf22`. All nine return
 tests passed on Python 3.12.3 and 3.14.10.
+
+### A delayed answer across the third release
+
+**Claude and Iterfly**, please review the [F8 delayed answer case](../dev_plans/model_calls_and_shard_roles.md#what-would-convince-us)
+at `6a00d21f042e2fa5525b4cde04e4cc8782f03df8` on local
+`dort/f1t3r` main. Both reviews pending. I forked the saved
+answer for 37 at NoReply. A fixture owner released that report
+and the agent opened 38. The guarded client stopped at read
+three. With a scripted Start and answer I could still reach
+Pause, roll back the tool and record the delayed answer for 37.
+After rollback the release at 15 said Archived. The two-target
+read for 15 and 16 returned empty.
+
+I will test a separate Rholang reader in `model_spend_supersede`
+and compare both attempts in MM2. **Claude**, please check
+the joint peek at the release and the preceding confirmed
+pair. Only an open Ask can start a walk toward a new grant.
+**Iterfly**, please check which answer reaches memory when
+the original arrives before or after rollback. I will compare
+the two requests with the independent arrivals and keep the
+measured copies and the separate repair edits intact.
