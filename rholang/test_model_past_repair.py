@@ -261,19 +261,19 @@ class RepairTests(unittest.TestCase):
             self.assertEqual(proof["request_body"], request["payload"].hex())
             self.assertEqual(proof["client_response"], dict(status=200, body=body.hex()))
             self.assertTrue(query_start_worker.matches_bytes([row], request, body, status=200))
-        return state, original, reads.receipts
+        return state, original, reads.receipts, walk
 
     def test_each_client_order_across_rollback_and_the_second_lesson(self):
         cases = []
         for mode, clients in product(("Augment", "Replace"), product(model_clients.CLIENTS, repeat=3)):
             with self.subTest(mode=mode, clients=clients), TemporaryDirectory() as directory:
-                state, original, replies = self.across_clients(mode, clients, Path(directory) / "provider")
+                state, original, replies, walk = self.across_clients(mode, clients, Path(directory) / "provider")
                 grants = [item[:2] for item in original]
                 facts, expected = self.comparison(state, replies, grants)
                 cases.append((facts, expected))
                 cases.extend(broken_relay_evidence(facts))
-                # Replay a whole, plausible earlier slot under the other
-                # eligible client. Only the actual grant can settle identity.
+                # A cold reader has no earlier observation of either slot.
+                # A returning reader must detect a change before reusing pages.
                 for pos in (10, 11):
                     other = deepcopy(state)
                     claim = other[5][pos][2][1][2]
@@ -284,13 +284,17 @@ class RepairTests(unittest.TestCase):
                     self.assertNotEqual(proof["request_body"], original[pos - 10][2]["payload"].hex())
                     altered, _ = self.comparison(state, reads.receipts, grants)
                     cases.append((altered, None))
+                    resumed = Reads(other, 3100)
+                    with self.assertRaisesRegex(ValueError, "unexpected deploy receipt"):
+                        worker.recover(RUN, resumed, [], capacity=65536, walk=deepcopy(walk))
+                    self.assertEqual([cmd[0] for cmd in resumed.commands], ["RepairLink", "PastPair"])
         if os.getenv("MORK_BIN"):
             counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_past_repair.mm2", cases)
             self.assertEqual(counts, {"Recovered": 16, "withheld": 3360})
 
     def test_both_ordinary_claims_use_their_own_priority_window(self):
         with TemporaryDirectory() as directory:
-            state, _, _ = self.across_clients("Replace", ["clientB"] * 3, Path(directory) / "provider")
+            state, _, _, _ = self.across_clients("Replace", ["clientB"] * 3, Path(directory) / "provider")
         pin = [11, *state[5][11][0]]
         pair, link = ["PastPair", pin], ["RepairLink", []]
         # The old four-slot installation and reader have no B.
