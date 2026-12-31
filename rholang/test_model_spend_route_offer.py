@@ -7,8 +7,9 @@ from pathlib import Path
 
 from experiments.gslt.check_row_evidence import compare_actions
 from experiments.gslt.task_changes import encode
-from . import (check_replies, model_body, model_clients, model_flat, model_spend_route_claim as claimed,
-               model_spend_route_fresh as fresh, model_spend_route_offer as offered)
+from . import (check_replies, model_body, model_clients, model_flat, model_past,
+               model_spend_route_claim as claimed, model_spend_route_fresh as fresh,
+               model_spend_route_offer as offered)
 from .model_repair_race import CAPACITY
 from .test_activation_race import RUN
 from .test_model_past_repair import issue
@@ -130,11 +131,15 @@ class OfferTests(FreshFixture):
                     self.assertEqual(offered.recover(RUN, advance, [], capacity=CAPACITY), expected)
                     self.assertIs(reads.state, sent)
 
+    def report_first(self, path, client):
+        report = ["ReportModel", *path.answer[1:6], ["NoReply"]]
+        held = self.apply(path.won, client, report, "lost40", 21033, "ModelReported")
+        late = self.apply(held, client, path.answer, "late40", 21034, "LateAnswer")
+        return held, late
+
     def test_the_same_bytes_after_noreply_cannot_create_an_offer(self):
         for (_, client, _), path in self.paths.items():
-            report = ["ReportModel", *path.answer[1:6], ["NoReply"]]
-            held = self.apply(path.won, client, report, "lost40", 21033, "ModelReported")
-            late = self.apply(held, client, path.answer, "late40", 21034, "LateAnswer")
+            held, late = self.report_first(path, client)
             self.assertEqual(held[0], late[0])
             self.assertEqual(held[4][0], 17)
             self.assertEqual(model_body.response_bytes(late[2][-1][2]), path.body)
@@ -143,6 +148,27 @@ class OfferTests(FreshFixture):
                 self.apply(state, "helper", ["Start", model_flat.pack(path.noted[2][1])], "stale", 21100, "Ignored")
                 with self.assertRaisesRegex(ValueError, "missing RouteOffer evidence"):
                     offered.recover(RUN, Reads(state, 21100), [], capacity=CAPACITY)
+
+    def test_model_claim_by_step_finds_late_bytes_omitted_by_query_attempt(self):
+        for (_, client, _), path in self.paths.items():
+            held, late = self.report_first(path, client)
+            # At a common height the report alone cannot distinguish these histories.
+            observations = []
+            for state in (held, late):
+                read = model_past.verified_reader(Reads(state, 21100), [])
+                attempt, _ = read(["QueryAttempt"])
+                job, (previous, entry), count, debit = attempt["details"][2]
+                _, event, step, start, writer, lost, outcome = job
+                self.assertEqual((count, outcome, debit), (17, ["NoReply"], [event, 1, 2, [step, start], []]))
+                pinned, _ = read(["ModelClaim", step])
+                phase, author, at, record, extra = pinned["details"][1]
+                self.assertEqual((phase, author, at), ("Held", writer, lost))
+                self.assertEqual(record, ["Recorded", 21101, count, previous, [*entry[:3], [outcome, debit]]])
+                observations.append((attempt, extra))
+            self.assertEqual(observations[0][0], observations[1][0])
+            self.assertEqual(observations[0][1], [])
+            sender, arrived, body = observations[1][1]
+            self.assertEqual((sender, arrived, model_body.response_bytes(body)), ("late40", 21034, path.body))
 
     def test_route_and_repair_must_describe_one_live_head(self):
         state = self.paths["Event", A, 0].noted
