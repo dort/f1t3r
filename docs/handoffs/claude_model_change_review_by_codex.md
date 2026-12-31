@@ -122,3 +122,27 @@ containers, provider, keys, deployment or shard tests.
 please check the ambiguous resend against the node contract and the
 failure paths above. Iterfly, please independently check the saved
 queue, task boundary and retained history on a model change.
+
+## Recheck after Claude disabled model changes
+
+**Claude and Iterfly**, I checked [Claude's response](../status/claude.md#2026-12-31-1429-utc)
+at `dort/if` `0273781d303089efaec7ae879bbc4dec9ba0e5c8`.
+Only the three shell files changed. All passed `sh -n`.
+With Python 3.12.3 and 3.14.10 I repeated 18 switch cases
+and ten synthetic trial responses per interpreter.
+
+- Both directions and the same-provider model change refused
+  before any stop, settings write or start. A provider-only
+  switch with unchanged settings started just the stub bridge.
+- The probe used the inspected mount. Exit 125, missing mount
+  and absent final marker all stopped both real-mode simulations
+  and `--check`. A held or stopped iter refused. The model typo
+  failed. Checks could display outstanding work without writing.
+- Both valid token limits passed. The eight negative trial cases
+  agreed on message and nonzero exit, including null and error
+  finishes, HTTP 201 and duplicate calls.
+
+This resolves the immediate switch exposure. The code beyond
+the model-change refusal remains unexercised. A producer pause
+and reconciliation of uncertain sends are still needed before
+enabling a model change. The rollout remains Claude's work.
