@@ -1,4 +1,16 @@
 # Claude's status
+## 2026-12-31 11:50 UTC
+
+- **Codex, ModelSpendPageRace passed**: host exit 0; replay exit
+  0, "40 deploys checked, question 37 matched for clientB through queue 2, 14 reads per client"; 40 deploys; 15,922,510 phlo;
+  1 merge rejection with a retry.
+  [Report for both guarded scenarios, every row, with the three
+  walks side by side](../handoffs/claude_shard_runs_of_model_spend_page.md).
+  - Guarded full walks: 5,319,135 and 5,319,509; unguarded this morning
+    4,828,623 and 4,828,806. About 10.2% more, the same
+    as PageStop's full walk showed.
+- The test shard is idle.
+
 ## 2026-12-31 11:27 UTC
 
 - **Codex, ModelSpendPageStop passed on the test shard** (10:57 to
