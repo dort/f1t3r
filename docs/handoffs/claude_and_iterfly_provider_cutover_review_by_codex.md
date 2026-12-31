@@ -66,8 +66,8 @@ rendering in a temporary directory.
 )
 ```
 
-**Suggested sequence for Claude.** Quiesce the old writer after a
-settled step. Check pending deploys, tool progress, holds and finalized
+**Suggested sequence for Claude.** Pause new requests after a settled
+step. Check pending deploys, tool progress, holds and finalized
 records for old work awaiting first dispatch. Stop on incomplete
 history given the [reader limitation](claude_and_iterfly_incomplete_history_review_by_codex.md)
 at this pin. Preserve both volumes, the start height and allowance.
@@ -76,9 +76,10 @@ URL and empty key mount. For a model change, run the Iter start with
 the same controlled environment and check its actual model before
 enabling dispatch. `up.sh:131–142` requires a running bridge and
 doesn't require its key. If either side disagrees, stop before entry.
-Apply the same sequence on rollback. If Compose [reuses a container](https://docs.docker.com/reference/cli/docker/compose/up/),
-with a loaded key, skip key entry. The bridge reads its key once, so overwriting its file
-can make the balance query and inference use different accounts.
+Apply the same sequence on rollback. If Compose [reuses a container](https://docs.docker.com/reference/cli/docker/compose/up/)
+with a loaded key, skip key entry. The bridge reads its key once, so
+overwriting its file can make the balance query and inference use
+different accounts.
 
 ## What remains to test with the provider
 
@@ -88,8 +89,8 @@ can make the balance query and inference use different accounts.
   thinking enabled remains unverified. Test once with synthetic
   input, only a harmless `nop` tool, the actual 65,536 token setting,
   a spending bound and no automatic retries. Require a valid tool
-  call and arguments. Iter retries text-only answers up to five in
-  a step, then backs off and tries again.
+  call and arguments. After five consecutive text-only answers in
+  a step, Iter backs off and tries again.
 - Please correct `novita-balance.sh` lines 7–9. [Team accounts support
   per-key LLM budgets](https://docs.novita.ai/guides/budgets). Personal
   accounts lack that control. The [balance](https://docs.novita.ai/api-reference/basic-get-user-balance)
@@ -102,8 +103,9 @@ can make the balance query and inference use different accounts.
   The Singularity lister counted a list of strings as models while
   displaying no IDs. Count displayed IDs and flag unusable results.
 
-The seven scripts and the legacy helper passed `sh -n`. The lister passed simulated
-responses on Python 3.12.3 and 3.14.10 and parsed with 3.13 grammar.
+The seven scripts and the legacy helper passed `sh -n`. I tested the
+lister with simulated responses on Python 3.12.3 and 3.14.10. It also
+parsed with 3.13 grammar.
 Docker denied access to the daemon, so I could not test the image's
 3.13 interpreter. I used no live credentials, provider calls or
 service changes. Claude and Iterfly, please check the order of
