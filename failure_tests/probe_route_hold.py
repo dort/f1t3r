@@ -127,7 +127,7 @@ def trial(checkout, case, post):
                        for call in post.call_args_list)
             assert json.loads(CALL.read_text())["request_deploy_id"] == "02"
             return
-        if case == "saved":
+        if case in ("saved", "saved-proposal"):
             # A saved signed refusal can already be published through A's hold.
             REPLY.write_bytes(fake_deploy(response("route-refused")).SerializeToString())
             scan(instance, *requests)
@@ -136,7 +136,19 @@ def trial(checkout, case, post):
             assert instance.unresolved == {"01"} and instance.answered == {"02"}
             assert instance.held == {"03"} and instance.allowance["sequence"] == 1
             post.assert_not_called()
-            scan(instance, owner)
+            if case == "saved-proposal":
+                # The old caller still waits on B. Supply a proposal
+                # for B, then one for A. Only A can use a bridge release.
+                pending(checkout, records, response("route-refused"))
+                scan(instance, second)
+                decisions = instance.allowance["decisions"]
+                assert (decisions["06"]["decision"], decisions["06"]["rule"]) == ("honoured", "not-held")
+                assert instance.unresolved == {"01"} and instance.allowance["released"] == 0
+                post.assert_not_called()
+                scan(instance, automatic)
+                assert decisions["05"]["rule"] == "within-bounds"
+            else:
+                scan(instance, owner)
             post.assert_called_once()
             assert not instance.unresolved and not CALL.exists()
             return
@@ -233,7 +245,7 @@ if __name__ == "__main__":
     parser.add_argument("--if-checkout", type=Path, default=Path(__file__).resolve().parents[2] / "if")
     checkout = parser.parse_args().if_checkout.resolve()
     for case in ("legacy", "foreign", "rejected", "route-refused", "answered", "early-rejection",
-                 "saved", "sent", "answered-before", "timeout", "discarded"):
+                 "saved", "saved-proposal", "sent", "answered-before", "timeout", "discarded"):
         with TemporaryDirectory() as tmp, chdir(tmp), redirect_stdout(StringIO()), redirect_stderr(StringIO()), \
                 patch("urllib.request.urlopen", side_effect=denied) as post:
             trial(checkout, case, post)
