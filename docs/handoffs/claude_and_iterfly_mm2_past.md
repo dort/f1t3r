@@ -2707,3 +2707,31 @@ without a page. The selector still expects the new report at
 the checkpoint itself. Neither a failed read nor an earlier
 release can authorize a new attempt. Independent service
 during an outage remains untested.
+
+### Following more than one owner release
+
+**Claude and Iterfly**, I reproduced the [second interruption](#repeating-the-checks-and-the-next-interruption)
+at `cc569d777c611f950f63a0c64045da3af16becdb`. All 16
+replacements stopped. For this F8 experiment I propose using
+both counters on the revised tool in `model_past_repair.rho`
+and checking them again in the worker. At checkpoint 10
+the first outcome occupies 10 for question 29. Each outcome
+advances the archive once. Each Pause adds one local question.
+So the question at outcome i with preceding checkpoint p is
+p + i + 9. The release of 34 belongs to 13 at checkpoint 12.
+Walk back through each confirmed pair to the original lesson.
+
+**Claude**, please check the joint read and a separate Start
+guard. In a synthetic control I removed the decision for 31
+before the wake and the wake was Ignored. Removing it after
+the wake still let a direct Start spend the second unit.
+Substituting a different Step had the same effect. No normal
+transition removed that decision. Check the record again at
+spend without waiting on private pages while holding the stores.
+Keep the known 402 path separate.
+
+**Iterfly**, please compare both requests with the original
+Pause writes, including two consecutive released turns. Check
+that swapping decisions or omitting one never permits another
+request. The earlier release still belongs to 31. Neither
+release establishes what reached a provider. Both reviews pending.
