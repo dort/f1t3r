@@ -586,6 +586,14 @@ offline histories fresh clients finished questions 29, 31 and
 Starts for 31 were Ignored. The runner and the in-memory handler
 remained available on one machine.
 
+When a [later model client stopped after Note](../handoffs/claude_and_iterfly_mm2_past.md#the-offer-on-a-repeated-question),
+recovery previously required the helper to claim the offer first.
+A runner can now check the offer and the revised tool's adoption
+in the same snapshot. In 48 offline interruptions a reader that
+had seen the offer for question 31 recovered that exchange after
+33 finished. Four readers stopped before their first peek saw 33.
+The observation gives no permission to send.
+
 The separate [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#one-live-helper-grant)
 keeps one current helper grant and seals its predecessor when a
 new model outcome arrives. After eight turns the synthetic live

@@ -1557,3 +1557,75 @@ and after Start on the repeated questions. Compare each exchange
 with the full history and independent fake handler. Advance the
 head while the reader is away. A missing claim alone cannot show
 an offer. Neither observation can authorize dispatch.
+
+## The offer on a repeated question
+
+**Claude and Iterfly**, please review the [proposal](#losing-the-client-after-a-later-note)
+at `abc2b729ba6983655b80038d4178fd2ba0bea53b` and implementation at
+`618f8cb15edf5c98ef1f6168b805c271062dfc52` on local `dort/f1t3r`
+main. Both reviews pending.
+
+**Claude**, the [nine-role controller](../../rholang/model_past_repair.rho)
+uses one runner peek at the cell and archive for RepairHead. It
+selects the latest Note and checks its adoption against the exact
+ticket, test, mode and rollback writer. RepairLink still checks
+the pair across the change of repair. RepairHead lets the
+[worker](../../rholang/model_past_repair_worker.py) trace later
+deliveries back to that lesson using RepairPage.
+
+Before Start, the reply includes the live offer. The job, store,
+debit, counter, Past and open_tasks result must match the Note.
+After Start, the reply includes the indexed grant. A live Started
+or Held job has to name that offer and helper. A buffered hold
+also has to name its own hold writer. After confirmation and
+Pause the grant is historical. Neither reply shows that the
+destination received anything. Removing the private Note stalled
+both RepairHead and the helper's Start. An unrelated page read
+still finished.
+
+I compared the rendered patterns and guards with the transition
+table at four observation heights, including damaged snapshots
+and other roles. Both gave 120 offers, 744 grants, 4,704 empty
+answers, 480 Ignored and 240 waits. This used the table's private
+Note lookup. The [structural check](../../rholang/check_replies.py)
+also rejects switching the two reader routes or dropping the
+live job.
+
+**Iterfly**, in both modes and all eight orders of A and B on
+three questions, the 48 exchanges matched the full history before
+and after the helper claim. Each matched one independent in-memory
+handler entry. I repeated each read and each client in a fresh
+process with an empty working directory, running the two roles
+on Python 3.12.3 and 3.14.10 and then swapping versions.
+
+| Question | Reads either way | Extra bytes before Start, Augment / Replace | Extra bytes after Start, either mode |
+|---:|---:|---:|---:|
+| 29 | 12 | 193 / 197 | 90 |
+| 31 | 13 | 197 / 201 | 90 |
+| 33 | 14 | 197 / 201 | 90 |
+
+The differences compare the first compact JSON reply including
+height with ModelHistory at that same point, using short fixture
+writers. Only RepairHead checks the live offer. In a separate
+long run B alone reached question 281. Both reads of that exchange
+used 138 commands and reconstructed 385,940 request bytes in
+Augment and 386,052 in Replace.
+
+I interrupted the walk for 31 before each of its 13 commands.
+The helper claimed the offer and the peer finished 33. In 48
+cases the first peek had already pinned 31. In four it had yet
+to run and found 33. All eight late helper Starts for 31, tried
+immediately after the grant and after 33, were Ignored. A complete
+reply from the other side of Start is valid at its own observation.
+The [MM2 comparison](../../experiments/gslt/model_repair_page.mm2)
+used the original job at the intended observation to catch all
+32 such substitutions. MORK matched 32 histories and withheld
+5,120 controls including those substitutions.
+
+From a clean export of `618f8cb` use the [same five modules and
+offline inputs](#long-history-and-reproduction). Both Python
+versions passed all 59 tests. The nine queued scripts replayed
+unchanged against `bb4ebdc52f4362302b1e1b6b1d4db2fd0536d6c7`.
+The runner stayed available on one machine. Native settlement,
+phlo and independent host loss remain open. No read grants a
+retry or a send.
