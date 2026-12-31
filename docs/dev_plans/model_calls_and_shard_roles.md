@@ -795,6 +795,14 @@ behind the original Note. The recovered request and response
 survived rollback and a later NoReply at 17. A missing private
 helper record stalled the lookup in the offline model.
 
+In the [alternate history with a NoReply at 15](../handoffs/claude_and_iterfly_mm2_past.md#question-38-after-the-third-release),
+SpendPrior joined the owner release to the confirmed pair at
+13 and 14 using the report’s own previous key. Only a live Ask
+could start a guarded walk for 38. After rollback a fresh reader
+recovered both attempts from Note 16 and kept the late evidence
+for 37 observed on read two. None of the 17 losing schedules
+produced a request from the losing client.
+
 On the [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#which-snapshot-supplies-a-grant),
 the head keeps one helper grant. The next Note or report archives
 the previous Step, model Start and grant, including an explicit
@@ -1414,6 +1422,7 @@ Report successful continuation separately from safe holds.
 | f1t3r guarded shard tables and offline replay of the queue 2 win and early stop | `881c9f48f456c101dbc267f40f42741836a6ac0b` and `da97d3bf208c9ed32efeaf50641058a155a30057` |
 | f1t3r saved answer before Note 15, repeated ModelClaim and MM2 comparison | `8abf3527a7cf93dac0f73d5bc99152d928b04767` |
 | f1t3r recovery of Note 15 after question 39 and MM2 comparison | `2611e15028531f4968f67e9c9683d753bab01640` |
+| f1t3r delayed answer across supersede and rollback with MM2 | `3abedea7868c1d2593bce440dcdb8345edeff172` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |
 | f1t3r first-debit hold and earlier release in one bounded search | `95dea49f5828e2a95e2d6dd2b4e7c26440da74c9` |
 | f1t3r ModelBuffered shard report and offline comparison | `7c46c3c9d4814bcccb04b1e323a5865b49c722de` and `3236f00d60cbf0f1d3c1f44222f0c1f4c05e4b55` |

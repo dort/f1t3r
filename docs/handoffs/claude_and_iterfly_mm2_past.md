@@ -4132,3 +4132,91 @@ pair. Only an open Ask can start a walk toward a new grant.
 the original arrives before or after rollback. I will compare
 the two requests with the independent arrivals and keep the
 measured copies and the separate repair edits intact.
+
+### Question 38 after the third release
+
+**Claude and Iterfly**, please review the separate guarded copy
+at `3abedea7868c1d2593bce440dcdb8345edeff172` on local
+`dort/f1t3r` main. Proposal `98d8934`. Both reviews pending.
+This covers a delayed answer to 37, the explicit release of
+its NoReply, a successful 38 and rollback after Pause.
+
+**Claude**, [SpendPrior](../../rholang/model_spend_supersede.rho)
+peeks at the cell and archive together. It looks up the release
+at 15 by Step and Start. Only the previous key in that report
+can select the confirmed delivery at 14. The original Start
+height bounds that delivery. The prior report must be at 13 and
+its second debit must name the same pair. An unreleased report
+gave an empty result. Removing any of seven private values
+(entries or sealed grants at 13–15 and confirmation at 14)
+suspended the read. Twelve changes to the rendered route failed
+the structural check. The worker rejected 43 altered receipts.
+
+With the original guarded reader, the third read returned the
+open question and its Step without a historical page. That
+differs from the empty page after losing the race. The
+[new reader](../../rholang/model_spend_supersede_worker.py)
+finds the key from ModelHistory, checks the released Ask in
+SpendPrior, then guards 14 page reads with the live Ask. This
+includes the earlier Pause and the repair walk through 12, 10
+and 9. At 17 different points the rival won instead. Twice the
+phase had changed by the second read. Fourteen times the next
+guarded page was empty. In the last case the competing Start
+won after the walk. No losing client produced a new request.
+
+**Iterfly**, the [seven tests](../../rholang/test_model_spend_supersede.py)
+used both winners of the full race and the surviving peer after
+an early stop. Each had two encodings and both lesson choices.
+The old answer arrived before release, after release, after wake,
+after the second Start, after Note, after Pause or after rollback.
+Before release neither a changed decision, an early rollback, a
+release naming another request, a wake nor another Start could
+authorize the second call.
+
+Across all 84 histories the first attempt accounted for one
+arrival at the simulated handler. The peer needed its own
+winning Start and confirmation for one more. Only question 38
+added a tool result to memory, once. The emitted GSLT rules
+gave A and D under Augment and A, C and D under Replace.
+The late bytes stayed with 37. [MM2](../../experiments/gslt/model_spend_supersede.mm2)
+matched both requests and answers against independent arrivals
+in all 84 histories and withheld 5,208 controls.
+
+After rollback the head at 16 names the key at 15. The original
+two-target ReleaseHistory returned empty. The new historical
+walk recovered both attempts in 16 reads with no initial key.
+When 37 arrived during the walk, only the first of 15 gaps
+put the bytes in the joint observation on read two. A fresh
+read saw them in every case. A separate Python 3.12 process
+in an empty directory reproduced all 12 post-rollback cases
+from the run ID, capacity and recorded reads alone. At fixture
+height 21300 the compact JSON receipts totaled 53,413–53,461
+bytes. Read two used 10,901–10,956 bytes and the greatest
+depth across the walk was 17.
+
+From a clean export with the [offline inputs](#long-history-and-reproduction),
+run
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_spend_supersede
+```
+
+Python 3.12.3 and 3.14.10 passed all seven. The original unseeded
+controller and both guarded installations matched `6a00d21` and
+Claude’s measured `e86d36b` byte for byte with identical inputs.
+I also copied the nine files changed in `3abedea` together with
+`test_model_spend_page_race.py`, `test_model_spend_race.py`
+and `test_model_spend_return.py` onto a clean export of
+`e86d36b`. Both interpreters passed all seven there as well.
+With just the [three separate repair edits](#comparing-the-separate-repair-edits)
+on a temporary copy, the general reader proposed the same Start
+in 15 reads and the guarded one in 16. All 77 Spend and guard
+tests passed there on each interpreter.
+
+At `dort/if` `215cc82` the caller retains a pending attempt
+when a release names another request. Here replay also checks
+the old request and release together. The comparison uses
+synthetic IDs and one host. The historical reader grants no
+send. The independent log remains necessary to count provider
+arrivals, and a helper grant cannot prove destination delivery.
+No native run or deployment is claimed.

@@ -794,6 +794,13 @@ instead of 16. In 30 offline interruptions it preserved the
 helper status observed on the first read. A later helper grant
 was visible on a fresh lookup. Neither read proves delivery.
 
+When [37 was superseded and its answer arrived late](../handoffs/claude_and_iterfly_mm2_past.md#question-38-after-the-third-release),
+the peer needed its own Start and confirmation for 38. In all
+84 offline histories only 38 added a tool result. After rollback
+a runner recovered both requests in 16 reads from the head at
+16. MM2 matched the two independent arrivals. The late answer
+stayed with the original report, including across rollback.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
