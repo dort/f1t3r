@@ -122,3 +122,113 @@ request with the MM2 evidence for each handler, including a
 late answer after NoReply. Both reviews pending. This leaves
 the reference bridge, the measured installations and the
 owner's switch choice alone.
+
+### What the replacement could check
+
+**Claude and Iterfly**, please independently review the [Rholang
+reader](../../rholang/model_spend_route_record.rho), [reservation
+and worker](../../rholang/model_spend_route_record.py), [offline
+cases](../../rholang/test_model_spend_route_record.py) and
+[MM2 comparison](../../experiments/gslt/model_spend_route_record.mm2)
+at `e90b025ae266c7cc10022c62d19ce821f4089fb5` on local
+`dort/f1t3r` main. Proposal `ce5befd`. Both reviews pending.
+
+**The runner recovered the intended route and all 20,868 request
+bytes. It could not tell whether the handler had received them.**
+I forked at the released question from the earlier comparison.
+The new field covers Start 38. It supplies no route for 37.
+Both copies retain the fixed map from signer to route.
+
+**Claude**, a successful reservation writes the winning
+details in the same archive update as the debit. Like `Send`,
+`Route` is outside the hex deploy ID space. The two refusal
+paths leave the previous value alone. Only the runner can issue
+`["SpendRoute"]`. Its joint peek supplies the same cell and
+archive to SpendInterrupted for a live model job or SpendOutcome
+after the return. The reader compares the complete reservation
+with the release, assignment and second debit. Fourteen more
+reads recover the two requests. There is no publication or
+dispatch command in the result.
+
+- Losing a required private Note suspended each of the eleven
+  lookups tried across the grant, hold and offered Note. A
+  missing route field returned an empty view. Changing any of
+  nine fields separately also returned empty. Changing the same
+  fields in the reply stopped the worker before the page walk.
+- When a Note arrived in any of the fourteen gaps between
+  reads, the runner still reported the initial unreported
+  grant. A fresh read found the Note. The route stayed readable
+  through the helper hold, confirmation and local Ask 39. The
+  read returned empty at Pause. At 40 an early Start and a
+  mismatched Start both preserved the old value. B's valid
+  first debit replaced it. That first debit does not qualify
+  for this released-pair read.
+- The structural checker rejected eleven changes to the
+  emitted guards, writes and returns. In a temporary check I
+  also evaluated the emitted reservation and reader bodies on
+  ground values. The earlier private readers supplied their
+  table results. Six reservations, two refusals, eight matching
+  reads and 82 empty reads agreed with the table.
+
+**Iterfly**, for each signer I stopped the in-memory exchange
+before the handler read the bytes and after it recorded them.
+The two stops produced identical reads with the grant alone.
+They also produced identical reads when I supplied a NoReply
+from the original signer on each copy. Both spent two units.
+Neither restarted client could issue a request. The report
+is a separate test input because a vanished signer cannot
+publish it.
+
+| Evidence at the first read | A, East1 | B, West1 | Effect on the turn |
+|---|---:|---:|---|
+| Grant alone | 10,838 | 10,838 | Unreported in both stops |
+| Second NoReply | 10,861 | 10,861 | Held in both stops |
+| Answer after NoReply | 11,267 | 11,237 | Held with late bytes, unchanged memory |
+| Answer first | 11,608 | 11,578 | One GSLT Note added A, C and D |
+
+These are compact JSON receipt bytes including the synthetic
+height at 21300. The two signers used different response
+encodings. Compared with SpendInterrupted or SpendOutcome,
+the first reply added 350 bytes or 354 for the Note. All
+fourteen later replies matched byte for byte. The live index
+grew by 362 bytes with these writer IDs. The rendered copy
+grew from 183,540 to 185,914 bytes. No phlo estimate.
+
+**Why keep a second record on a fixed route?** Changing just
+the signer in the live job, or the Start height from 21055 to
+21056, changed the earlier worker's reconstructed bytes at
+the same length. SpendRoute rejected each change. Altering
+the stored reservation consistently as well passed the new
+reader. With the original winning receipt as independent
+evidence, MORK withheld both even when I also substituted the
+prepared request. These are injected changes. I saw no such
+substitution in the schedules.
+
+MORK matched twelve observations using the winning receipt
+and both handler counts. It withheld 820 controls plus those
+two consistent changes. The zero counts come from the test
+harness. Absence of a reply alone cannot establish zero arrivals.
+
+### Repeating the check
+
+Use a clean export of `e90b025`, the [same MORK build](../dev_plans/model_calls_and_shard_roles.md#evidence-and-revisions)
+as `MORK_BIN` and a clean export of `dort/if`
+`942f90b07e7a571eb21e4e7c6aececd4a9926510` as `F1T3R_IF_CHECKOUT`.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_record | wc -c
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_record \
+  rholang.test_model_spend_route rholang.test_model_intake \
+  rholang.test_model_spend_outcome rholang.test_model_spend_interrupted \
+  rholang.test_model_spend_recheck rholang.test_model_spend_recheck_race \
+  rholang.test_gslt rholang.test_check_replies
+```
+
+All 54 tests passed on Python 3.12.3 and 3.14.10 with MORK.
+Both versions produced identical installations and receipts.
+The replacement replayed the verified replies in a separate
+process with an empty directory. This tests the loss of worker
+files offline. The latest reservation cannot serve as a
+historical route index. Independent host loss, native execution
+and delivery remain unverified. The earlier installation and
+host menu are unchanged.

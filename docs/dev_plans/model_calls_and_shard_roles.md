@@ -143,6 +143,14 @@ could treat a proposed route refusal as another unresolved attempt.
 Distinguish a decision to withhold the first POST from a prior
 claim with an unknown outcome.
 
+On [the copy retaining the last reservation](../handoffs/claude_and_iterfly_mm2_spend_route.md#what-the-replacement-could-check),
+the worker could compare the intended destination with the live
+claim even after loss of the Start receipt. Substituting the
+signer or height in both records consistently changed the
+reconstructed bytes at the same length. MM2 detected both changes
+against the original winning receipt. Keep independent evidence
+when auditing the reservation and count handler arrivals separately.
+
 ## Can we drop the bridge?
 
 **Yes as a separate process.** A model client can read a settled
@@ -1477,6 +1485,7 @@ Report successful continuation separately from safe holds.
 | f1t3r SpendOutcome and MM2 comparison without either verdict | `0f440cf2a3998920df1a68a549becbe9dc416861` |
 | f1t3r intake after SpendOutcome, rendered guards and MM2 comparison | `09015ca017add2cb876ea9449e3b316974ade3b8` |
 | f1t3r route guard on Start 38, MM2 comparison and bridge hold probe | `45a4cbd4becb817675a73faa3d10d8d802d679a6` and `d23148ed287fc0c63bac08d4f930d73f9ed6a982` |
+| f1t3r SpendRoute and MM2 comparison after losing the winning receipt | `e90b025ae266c7cc10022c62d19ce821f4089fb5` |
 | Reference bridge, caller and in-memory handler for the route comparison | `dort/if` `942f90b07e7a571eb21e4e7c6aececd4a9926510` |
 | f1t3r Ask 40 assignment and repair base across Inspect, QueryAttempt and Decision | `0c2c5b8dc1bc3e212a8f13e3920dd3ef23932889` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |

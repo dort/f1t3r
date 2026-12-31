@@ -840,6 +840,14 @@ spent. Each matching signer could win on its own copy and reach
 one in-memory handler. MM2 checked the release, route and second
 grant against the runner and client observations.
 
+With [the latest route stored beside the debit](../handoffs/claude_and_iterfly_mm2_spend_route.md#what-the-replacement-could-check),
+a replacement recovered the destination and all 20,868 bytes
+for question 38 in fifteen reads. Changing the signer or Start
+height in the job alone stopped recovery. With the grant intact,
+the same observations fit zero and one arrival at the in-memory
+handler. A late answer stayed with the hold. Only an answer
+that won first added A, C and D. These were offline tests.
+
 In [four continuations after question 39](../handoffs/claude_and_iterfly_mm2_intake.md#what-survived-the-lost-receipts),
 an Event or Resume moved one user input into Past and set the
 turn to Think. The controller refused the second submission.
