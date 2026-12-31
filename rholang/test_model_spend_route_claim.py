@@ -209,14 +209,18 @@ class ClaimTests(FreshFixture):
         claim = [*path.command[1:4], path.command[4][:2], "s40"]
         answer = ["AnswerModel", *claim, ["Wants", "open_tasks"], model_body.reports("s40")[0]]
         noted = self.apply(path.won, B, answer, "note40", 21101, "Note")
-        held = self.apply(path.won, B, ["ReportModel", *claim, ["NoReply"]], "lost40", 21101, "ModelReported")
         self.check_rules(SimpleNamespace(source=self.source, state=self.opened["Buffer"]), path.won, answer, noted)
-        expect = claimed.recover(RUN, Reads(path.won, 21100), [], capacity=CAPACITY)
-        for changed in (noted, held):
-            self.assertEqual(changed[4][0], 17)
-            with self.assertRaisesRegex(ValueError, "missing RouteClaim evidence"):
-                claimed.recover(RUN, Reads(changed, 21120), [], capacity=CAPACITY)
-            for gap in range(1, 16):
+        baseline = Reads(path.won, 21100)
+        expect = claimed.recover(RUN, baseline, [], capacity=CAPACITY)
+        self.assertEqual([c[0] for c in baseline.commands],
+                         ["RouteClaim", "PastPage", "PastPage"] + ["RepairPage"] * 3 + ["PastPair"] + ["PastPage"] * 9)
+        self.assertEqual([c[2][0] for c in baseline.commands[3:6]], [12, 10, 9])
+        self.assertEqual(baseline.commands[6][1], baseline.commands[5][2])
+        report = ["ReportModel", *claim, ["NoReply"]]
+        for command, writer, kind in ((answer, "note40", "Note"), (report, "lost40", "ModelReported")):
+            for gap in range(1, len(baseline.commands)):
+                changed = self.apply(path.won, B, command, writer, 21100 + gap, kind)
+                self.assertEqual(changed[4][0], 17)
                 reads = Reads(path.won, 21100)
 
                 def advance(commands):
@@ -224,10 +228,23 @@ class ClaimTests(FreshFixture):
                         reads.state = changed
                     return reads(commands)
 
-                with self.subTest(job=changed[2][0], gap=gap):
+                with self.subTest(kind=kind, gap=gap):
                     proof = claimed.recover(RUN, advance, [], capacity=CAPACITY)
                     self.assertIs(reads.state, changed)
                     self.assertEqual(proof, expect)
+                    self.assertEqual(reads.commands, baseline.commands)
+                    # Only the archive counts advance. Check the nested
+                    # Successor and the second half of PastPair as well.
+                    expected = deepcopy(baseline.views)
+                    for i in range(max(3, gap), 6):
+                        expected[i][1] = 17
+                    if gap <= 3:
+                        expected[3][4][1][2] = 17
+                    if gap <= 6:
+                        expected[6][2] = expected[6][4][2] = 17
+                    self.assertEqual(reads.views, expected)
+            with self.assertRaisesRegex(ValueError, "missing RouteClaim evidence"):
+                claimed.recover(RUN, Reads(changed, 21120), [], capacity=CAPACITY)
         self.assertEqual((expect["observed"], expect["head"], expect["status"]), (21100, 16, "Unreported"))
 
     def test_private_peeks_require_the_live_route_and_the_two_confirmed_pairs(self):
@@ -315,7 +332,7 @@ class ClaimTests(FreshFixture):
             ("contract routeClaim(", 'route == "East1"', 'route == "West1"'),
             ("contract routeClaim(", 'not (at > height)', 'true'),
             ("contract routeClaim(", '[start, number, input, step', '[start, number, step, input'),
-            ("contract routeClaim(", 'count - 1, old, first', 'count, old, first'),
+            ("contract routeClaim(", 'count - 1, reportStep, reportStart', 'count - 1, ask, win'),
             ("contract routeClaim(", 'entry, confirmed]', 'entry, []]'),
             ("contract routeClaim(", 'view.nth(0), latest, prior', 'view.nth(0), prior, latest'),
             ("contract spendConfirmation(", 'old != step', 'true'),

@@ -497,11 +497,11 @@ ROUTE_CLAIM_GUARDS = (
             [start, number, input, step, [store.nth(1), recipe, route], client, at]) {
         new found in { spendConfirmation!(facts, store, job, journal, index, height, *found) |
         for (@view <- found) { match view {
-        [["Unreported", _, count, [ask, win], _, _], [[old, first], entry], confirmed] => {
-        new previous in { spendPrior!(facts, store, job, journal, index, [count - 1, old, first], height, *previous) |
+        [["Unreported", _, count, [ask, win], _, _], [[reportStep, reportStart], entry], confirmed] => {
+        new previous in { spendPrior!(facts, store, job, journal, index, [count - 1, reportStep, reportStart], height, *previous) |
         for (@pair <- previous) { match pair {
         [release, prior] => { new joined in {
-        archivedPair!(release, [height, [count, ask, win], count, [old, first], entry, confirmed], *joined) |
+        archivedPair!(release, [height, [count, ask, win], count, [reportStep, reportStart], entry, confirmed], *joined) |
         for (@latest <- joined) { if (latest == []) { out!([]) }
         else { out!([index.nth(2).get("Route"), view.nth(0), latest, prior]) } } } }
         _ => out!([]) } } } } _ => out!([]) } } } } else { out!([]) } } _ => out!([]) }"""),

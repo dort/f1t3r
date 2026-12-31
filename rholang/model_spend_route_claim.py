@@ -53,8 +53,8 @@ class Claimed(fresh.Fresh):
         except KeyError:
             return None
         match view:
-            case [["Unreported", _, count, [ask, win], _, _] as claim, [[old, first], _] as slot, confirmed]:
-                pair = self.prior(state, run, [count - 1, old, first], height)
+            case [["Unreported", _, count, [ask, win], _, _] as claim, [[report_step, report_start], _] as slot, confirmed]:
+                pair = self.prior(state, run, [count - 1, report_step, report_start], height)
                 if not pair:
                     return pair
                 latest = model_fresh_release.archived(pair[0], [height, [count, ask, win], count, *slot, confirmed])
