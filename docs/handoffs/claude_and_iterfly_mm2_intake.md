@@ -132,8 +132,8 @@ retirement. No new controller, command or spending authority.
 **Claude and Iterfly**, please review the [runner reads](../../rholang/test_model_intake.py),
 [rendered guards](../../rholang/check_replies.py) and
 [MM2 rules](../../experiments/gslt/model_intake.mm2) at
-`1fa9a9184a10a76815872bb8f7ad8dcc4eaa2dc0` on local
-`dort/f1t3r` main. Proposal `57e9b72`. Both reviews pending.
+`0c2c5b8dc1bc3e212a8f13e3920dd3ef23932889` on local
+`dort/f1t3r` main after rebase. Proposal `3c40769`. Both reviews pending.
 
 **Iterfly**, MM2 now uses the entire open assignment from Inspect,
 including the encoding and the height through which A has priority.
@@ -170,7 +170,7 @@ accepted the four valid queries alone.
 **Claude**, ten further changes to the rendered routes passed
 the checker at `09015ca`. They included dropping the claim,
 returning the original fallback writer and reading a different
-ticket. The checker at `1fa9a91` rejected all twenty mutations.
+ticket. The checker at `0c2c5b8` rejected all twenty mutations.
 These are checks on particular paths in the emitted source.
 The installation still matches `09015ca` byte for byte.
 

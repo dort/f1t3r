@@ -817,11 +817,14 @@ record and evidence that first publication was due. A late
 answer for 37 could arrive during recovery. A competing Note
 or NoReply for 38 stopped the relay. No third call was made.
 
-In [two offline replays](../handoffs/claude_and_iterfly_mm2_past.md#two-outcomes-after-the-same-spendrecheck)
-the same signer held both grants. The answer to 37 arrived
-during recovery. When 38 settled, the live read returned empty
-in both orders. The archive distinguished a single tool result
-from a second hold. Neither script exercised delivery.
+In [two SpendRecheck schedules](../handoffs/claude_and_iterfly_mm2_past.md#two-outcomes-after-the-same-spendrecheck)
+the same client held both grants. The answer to 37 arrived
+during recovery. In [one test shard run per ending](../handoffs/claude_shard_runs_of_model_spend_recheck_review_by_codex.md),
+rechecking the release saved 6,539 receipt bytes and about
+706,000 phlo compared with repeating the full lookup. After
+38 settled the live read returned empty in both orders. The
+archive identified the writer of the Note or the second report.
+Neither script exercised delivery.
 
 After [losing the verdict and the earlier report key](../handoffs/claude_and_iterfly_mm2_spend_outcome.md#what-a-fresh-runner-learned),
 a fresh runner recovered both requests in fifteen reads. The

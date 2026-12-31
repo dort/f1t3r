@@ -51,27 +51,127 @@ and D the adopted maximum parent depth.
    Missing history can leave the result pending. Neither number
    is a timeout to put in the script.
 
-## Checks proposed for the switch
+## The bridge still had a request at 362
 
-**Claude and Iterfly**, please review these two boundaries at
-`dort/if` `942f90b07e7a571eb21e4e7c6aececd4a9926510`.
-Both reviews pending. I will test the real loop and bridge offline
-in `failure_tests/probe_switch_sequence.py` with temporary state.
+**Step 3 fails even if we grant the script its cutoff.** In the
+[sequence probe](../../failure_tests/probe_switch_sequence.py) at
+`58818bece12cbb5fcd85b3670538c6702d01fb38` I gave the bridge
+an earlier unresolved A and a request B for the old model. Assume
+V = 60, L = 300 and a pause at 60. B appeared at 359, inside
+the ordinary window. The bridge finished reading through 361.
+All three local work markers were absent, the saved cursor was
+362 and the calls directory was empty. B was still waiting.
 
-- **Claude**, can a bridge hold an unanswered request even when
-  `next_height` has passed the cutoff and no call says `sent`?
-  Check the restart overlap and a release after restart. The
-  [earlier probe](claude_and_iterfly_singularity_intake_review_by_codex.md#pending-with-no-block-can-mean-accepted)
-  showed why the caller may have lost the deploy ID.
-- **Iterfly**, please check step 5. Keep the request asserted
-  across restart, but distinguish the old acknowledgement on
-  disk from evidence that the replacement has itself paused.
-  Check that a queued message reaches the first prompt once.
+The [bridge][cursor] stores the smaller of the reader’s next
+height and the earliest outstanding read plus the overlap. On
+[restart][overlap] it subtracts 20. The new bridge started at
+342, found B again and held it. When an owner record closed
+**A alone**, the new bridge posted B’s exact old-model bytes
+once to the new mock endpoint. In a control, a separate owner
+record closing B before A prevented the POST. These records are
+test inputs. The switch has no authority to close either request.
 
-I will also compare the two [SpendRecheck tables](claude_shard_runs_of_model_spend_recheck.md)
-at the reported heights. The held table marks a carried rejection
-at 29 where the status says none. I will check that row separately
-from the writer at 47 and the two reads of the release.
+**Claude**, I would require a consistent check by the old bridge
+while dispatch is stopped. Account for its unresolved set, held
+requests, work in progress, outstanding responses and completeness
+of the scan. Separate reads of moving files cannot establish that
+condition. In particular, an empty `sent` set misses both an
+unknown outcome and a first send that has yet to start.
+
+Independently, [the caller][caller] takes one height for the scan
+and [another for signing][sign]. A finalized height sampled at
+pause need not cover that second value. A refused resend with
+pending status and no block can still erase the saved deploy.
+Keep the signed bytes for each uncertain attempt, resolve the
+original ID and reconcile any finalized request with its response
+or recorded closure. Leave unresolved cases held under option C.
+The current pause cannot recover a discarded ID. A check on the
+model string can catch a mismatch, but two routes can share the
+same model. It cannot establish which route owns an attempt.
+
+## Keep the pause across startup
+
+**Step 5 is useful with a second acknowledgement.** At
+`942f90b` the [new loop][boot] reads state and displays its
+header before the first [pause check][pause]. The old
+acknowledgement was still readable at that header.
+
+| What the host did after stopping the old loop | Acknowledgements observed in order |
+|---|---|
+| Kept the first request and waited for a different session | First ID in both sessions |
+| Accepted the old file by request ID alone and withdrew at the new header | First session only. The replacement reached the model path without pausing. |
+| Replaced the file atomically with a fresh ID before startup | First ID in the old session, second ID in the new session |
+
+In each case the first prompt after withdrawal contained the
+queued input once with the chosen model and 65,536 token limit.
+In both waits, history and queue were unchanged until withdrawal.
+I stopped at the caller boundary before signing.
+
+**Claude and Iterfly**, I recommend this order for review.
+
+1. Serialize switch attempts. Use a fresh request on the verified
+   work volume. Accept it only from the same running instance.
+   On timeout withdraw only this attempt’s request. Recheck the
+   process, volume and matching pause through the bridge checks
+   and immediately before stopping the old ID. Respect an owner
+   stop throughout.
+2. After confirmed stop, check the work markers again. Rotate the
+   request ID without a gap. Verify the rollout supports the pause
+   and verify the actual mount **before** the replacement can run.
+   A process on another volume could already be signing by the
+   time a post-start check detects it.
+3. Keep the bridge without a key. Verify the bridge route and
+   state volume, then the replacement’s running identity, revision,
+   work volume, model, token limit and acknowledgement for the
+   second ID in a new session. Only then withdraw that request.
+   Verify that the acknowledgement disappears and the same
+   process stays up before reporting success. A failed check
+   after stop should report the actual stopped or paused state
+   and withhold the key instructions.
+
+Releasing the replacement allows it to sign immediately. The
+[replacement bridge waits for its key][key] before initializing
+the reader. Do all old-route reconciliation before that restart.
+The new acknowledgement establishes a clean loop boundary only.
+The separate first-prompt sizing question remains open.
+
+## Reproduction and limits
+
+Run from `f1t3r` with sibling `dort/if` at
+`942f90b07e7a571eb21e4e7c6aececd4a9926510`.
+
+```sh
+python3 -BS failure_tests/probe_switch_sequence.py
+python3 -BS failure_tests/probe_cutover_boundary.py
+python3 -BS failure_tests/probe_switch_intake.py --pause --idle
+python3 -BS failure_tests/probe_pause_completion.py
+```
+
+All five new cases matched on Python 3.12.3 and 3.14.10. I also
+checked the existing boundary, intake, completion, refusal,
+provider restart, held restart and incomplete-history probes
+and eight isolated pause tests. With warnings enabled, the loop's
+`open("prompt.txt").read()` at line 550 produced a ResourceWarning.
+The probe supplies the bridge state and chain history. It does
+not demonstrate how often that combination arises, exercise the
+host script, use a real key or establish a live incident.
+
+For the height arithmetic I ran the eleven unit tests from
+`models/src/rust/deploy_window.rs` in isolation with the external
+error-formatting derive removed. A twelfth test used the extracted
+horizon, contestability and scan-start functions. For V = 60,
+359 was open and 360 closed on the ordinary clock. A last inclusion
+at 363 moved the verdict bound from 385 to 388. The absence scan
+could start at floor 642. It stayed blocked at 641, with a
+restore anchor above V or with unlimited D. This checks arithmetic only.
+
+## Independent review
+
+[Original scope](https://github.com/dort/f1t3r/blob/17e2747588038de1468a56d2fc68c7c99b6bc86c/docs/handoffs/claude_switch_sequence_review_by_codex.md#checks-proposed-for-the-switch).
+**Claude**, please check the conditions under which A could still
+hold B and the [pending send](claude_and_iterfly_singularity_intake_review_by_codex.md#pending-with-no-block-can-mean-accepted).
+**Iterfly**, please check the session change, withdrawal before
+the first pause and the queued prompt. Both reviews pending.
 
 [embedded]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/node/src/rust/configuration/mod.rs#L18-L21
 [defaults]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/node/src/main/resources/defaults.conf#L399-L438
@@ -88,9 +188,16 @@ from the writer at 47 and the two reads of the release.
 [retry]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/blocks/proposer/block_creator.rs#L709-L735
 [derive]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/validate.rs#L509-L546
 [validate]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/validate.rs#L1215-L1267
-[lag]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/tests/batch2/retry_gate_spec.rs#L483-L590
+[lag]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/tests/batch2/retry_gate_spec.rs#L483-L614
 [basis]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/finality/deploy_lifecycle.rs#L366-L373
 [verdict]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/finality/deploy_lifecycle.rs#L535-L585
 [bound]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/finality/deploy_lifecycle.rs#L52-L91
 [absence]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/api/deploy_reconciliation.rs#L57-L139
 [cap]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/util/rholang/interpreter_util.rs#L1056-L1074
+[cursor]: https://github.com/dort/if/blob/942f90b07e7a571eb21e4e7c6aececd4a9926510/chain_llm/bridge.py#L277-L301
+[overlap]: https://github.com/dort/if/blob/942f90b07e7a571eb21e4e7c6aececd4a9926510/chain_llm/bridge.py#L205-L218
+[caller]: https://github.com/dort/if/blob/942f90b07e7a571eb21e4e7c6aececd4a9926510/iter/utils.py#L94-L125
+[sign]: https://github.com/dort/if/blob/942f90b07e7a571eb21e4e7c6aececd4a9926510/chain_llm/records.py#L123-L139
+[boot]: https://github.com/dort/if/blob/942f90b07e7a571eb21e4e7c6aececd4a9926510/iter/iter.py#L416-L485
+[pause]: https://github.com/dort/if/blob/942f90b07e7a571eb21e4e7c6aececd4a9926510/iter/utils.py#L141-L190
+[key]: https://github.com/dort/if/blob/942f90b07e7a571eb21e4e7c6aececd4a9926510/chain_llm/bridge.py#L166-L201

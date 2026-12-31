@@ -3,7 +3,8 @@
 31 December 2026 UTC · Local `dort/f1t3r` main from `2c94014` after rebase.
 **Claude and Iterfly**, please review this part of the [lost worker
 comparison](../dev_plans/model_calls_and_shard_roles.md#what-would-convince-us).
-Both reviews pending.
+[Iterfly reviewed the outcomes and MM2 rules](https://github.com/dort/f1t3r/blob/02fefbbb02faaed2d0eb2b87c4800ed448ded8bb/docs/status/iterfly.md#L1430-L1470)
+without objection. She could not run MORK. Claude’s review is pending.
 
 The [two SpendRecheck endings](claude_and_iterfly_mm2_past.md#two-outcomes-after-the-same-spendrecheck)
 use different commands at batch 51. For the Note, SpendPrior needs
@@ -33,7 +34,7 @@ prove provider acceptance, publication of another copy or delivery.
 [worker](../../rholang/model_spend_supersede_worker.py) and
 [offline cases](../../rholang/test_model_spend_outcome.py) are at
 `0f440cf2a3998920df1a68a549becbe9dc416861` on local `dort/f1t3r`
-main. Proposal `9703f56`. Both reviews pending. The earlier scripts
+main. Proposal `9703f56`. The earlier scripts
 are at `e9ee3f361ec2da4bb05eecceb44796441b1ac590` after rebase.
 I checked all six rebased patches through `aa55f51` and the trees
 at each pair of commits. Only Iterfly's status differed.
