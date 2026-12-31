@@ -817,6 +817,12 @@ record and evidence that first publication was due. A late
 answer for 37 could arrive during recovery. A competing Note
 or NoReply for 38 stopped the relay. No third call was made.
 
+In [two offline replays](../handoffs/claude_and_iterfly_mm2_past.md#two-outcomes-after-the-same-spendrecheck)
+the same signer held both grants. The answer to 37 arrived
+during recovery. When 38 settled, the live read returned empty
+in both orders. The archive distinguished a single tool result
+from a second hold. Neither script exercised delivery.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

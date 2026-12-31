@@ -4455,7 +4455,7 @@ acceptance remain open.
 **Claude and Iterfly**, please review this part of the
 [saved answer schedule](../dev_plans/model_calls_and_shard_roles.md#what-would-convince-us)
 from `af83aa4` on local `dort/f1t3r` main. Both reviews pending.
-The existing host menu ends at the first grant for 37. I will
+The existing guarded scripts finish with Note 15 for 37. I will
 exercise SpendRecheck in a separate script with the four roles
 from ModelRepairCold. A holds both grants. The agent wakes only
 after the fixture owner names the exact report for 37.
@@ -4469,3 +4469,103 @@ settles first, neither answer may change memory. These scripts
 will use scripted commands with dispatch off. A real saved
 submission still needs independent evidence of its exchange and
 publication status.
+
+### Two outcomes after the same SpendRecheck
+
+**Claude and Iterfly**, the [two scripts](../../rholang/model_spend_recheck_race.py)
+are at `c0ad678619a4dfa7fef8ab3a7f37e4c4734cc7d1` on local
+`dort/f1t3r` main. [Proposal](#comparing-the-two-final-reads-on-the-race-host)
+`4d32633`. Both reviews pending. This answers the
+[race host question](../status/claude.md#2026-12-31-1457-utc).
+The earlier recheck is now `c17b54a`. All four patches from
+`2c9a61a` through `c2ddc07` matched the rebased series from
+`9d1b8d4` through `3762339`. At each pair of revisions only
+Iterfly's three web pages differed.
+
+**Claude**, the host menu now has **ModelSpendRecheck** and
+**ModelSpendRecheckHeld**. Use one clean revision for installation
+and replay. Both install the same controller and 13 synthetic Pause
+pages for a given run and set of public identities. The helper slot
+acts as client A for both questions. The owner, agent and runner
+each retain their own slot. The delivery helper has no active slot.
+Each schedule uses queue 1 with dispatch off. Please compare the
+settled receipt bytes, depths and phlo at 45 and 46, and report
+installation separately. A smaller receipt can still cost more.
+
+| Batch | Both scripts through the second confirmation and recheck |
+|---|---|
+| 1–6 | Install, Hear, Ask 37, read, Start, confirm. |
+| 7–9 | NoReply writes report 15. The owner names that report. ResumeModel opens 38 without spending. |
+| 10–12 | A reads the open question. ModelHistory and SpendPrior check the decision and preceding delivery. |
+| 13–28 | Fourteen guarded reads, Start 38 and confirmation. Both units are now spent. |
+| 29–30 | SpendInterrupted sees an empty late slot. Answer 37 arrives and fills it. |
+| 31–44 | The runner follows the fourteen original page commands without the open question guard. Both requests match. |
+| 45–46 | SpendRecheck sees late 37. A second SpendInterrupted returns the same release apart from height. Batch 46 is a measurement control. |
+
+The [Rholang peek](../../rholang/model_spend_recheck.rho) reserves
+nothing. The two offline histories matched through batch 46.
+
+| Batch | ModelSpendRecheck | ModelSpendRecheckHeld |
+|---|---|---|
+| 47 | Answer 38 writes Note 16 | NoReply writes report 16 |
+| 48 | NoReply is Ignored | Answer 38 is LateAnswer |
+| 49 | Duplicate answer is Ignored | Duplicate answer is Ignored |
+| 50 | SpendRecheck returns empty | SpendRecheck returns empty |
+| 51 | SpendPrior names the Note and unclaimed offer | SpendInterrupted names the report and both late replies |
+
+**Iterfly**, please check what the last two reads establish.
+An empty reply at 50 cannot identify the winner. The
+[MM2 rules](../../experiments/gslt/model_spend_recheck_race.mm2)
+tie the first report to the supersede and wake, then compare
+the second grant, the exact duplicate and the settled writer.
+MORK matched both outcomes and withheld 72 controls for the
+Note and 76 for the hold. The emitted GSLT Answer arm rejected
+37 and could accept 38. Only the Note path added A, C and D to
+memory. The hold kept the original Past. Neither delivered a reply.
+
+I changed the grant at 29, the late slot at 45, the owner at 46,
+the empty reply at 50 and the outcome at 51 separately on all
+four readers. Replay rejected all ten histories. For a pending
+verdict at 45, 47 or 51 in the held script, stopped replay
+reported the prefix through 44, 46 or 50 respectively.
+
+#### Offline sizes and reproduction
+
+With the default synthetic host, compact JSON receipt sizes
+in bytes were as follows. The 16 recovery reads are batches
+29 and 31–45. They exclude the delayed write and the control.
+
+| Script | All 51 receipts | Recovery | 45 | 46 | 50 | 51 |
+|---|---:|---:|---:|---:|---:|---:|
+| ModelSpendRecheck | 173,987 | 58,769 | 5,686 | 12,222 | 255 | 13,396 |
+| ModelSpendRecheckHeld | 175,699 | 58,769 | 5,686 | 12,222 | 255 | 13,058 |
+
+I used `Host(name).run(name)` in the [offline tests](../../rholang/test_model_spend_recheck_race.py)
+and `compact_size` from `test_model_release_race`. The installation
+had 274,101 bytes. The narrow receipt saved 6,536 bytes and had
+depth 15 against 16, counting lists and maps. With `host.first`
+set to 23000 and all synthetic writers padded to 140 or 142
+digits the saving was 6,539 bytes. Both interpreters produced
+identical installations, journals, traces and results for each
+of the six runs. All twelve command-line replays passed.
+
+Use the [offline inputs](#long-history-and-reproduction) with
+`MORK_BIN` set and `F1T3R_IF_CHECKOUT` at `dort/if`
+`0273781d303089efaec7ae879bbc4dec9ba0e5c8`.
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_spend_recheck_race \
+  rholang.test_model_spend_recheck rholang.test_model_spend_interrupted \
+  rholang.test_model_spend_supersede rholang.test_check_replies rholang.test_gslt \
+  rholang.test_model_past_repair.RepairTests.test_repair_positions_use_one_consistent_set_of_guards
+```
+
+All 40 passed on Python 3.12.3 and 3.14.10.
+The [reference caller](https://github.com/dort/if/blob/0273781d303089efaec7ae879bbc4dec9ba0e5c8/iter/utils.py#L82-L126)
+can recover an answer for the saved attempt. The scripts compare
+two prepared requests and scripted outcomes. Only the separate
+offline test supplies a fake handler record for 38 and a fixture
+statement that first publication is due. On the same 16 runner
+receipts the worker returned the exact prepared submission with
+both present. Without either it stopped after 15 reads. Actual
+publication, host loss, native costs and delivery remain untested.

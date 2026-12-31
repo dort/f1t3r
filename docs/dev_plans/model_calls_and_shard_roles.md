@@ -820,6 +820,13 @@ historical walk. In 360 offline interruptions a Note or NoReply
 for 38 stopped the relay. In 180 others a late answer for 37
 left the relay possible. The final read cannot reserve the job.
 
+The [two host scripts](../handoffs/claude_and_iterfly_mm2_past.md#two-outcomes-after-the-same-spendrecheck)
+use one model client for both grants. Offline, the same late
+answer for 37 appeared during recovery. After 38 settled, an
+empty SpendRecheck fit both a Note and a second NoReply. A
+runner missing the verdict could identify the outcome and
+writer from the final archive read.
+
 On the [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#which-snapshot-supplies-a-grant),
 the head keeps one helper grant. The next Note or report archives
 the previous Step, model Start and grant, including an explicit
@@ -1442,6 +1449,7 @@ Report successful continuation separately from safe holds.
 | f1t3r delayed answer across supersede and rollback with MM2 | `3abedea7868c1d2593bce440dcdb8345edeff172` |
 | f1t3r spent successor, both late answers and MM2 comparison with independent arrivals | `3372c4a40239c4773ca1612c306d3da5f9a37476` |
 | f1t3r saved successor return, Rholang recheck and MM2 comparison | `c17b54abc44919ebd95a36d88aef4845d3e02305` |
+| f1t3r ModelSpendRecheck and ModelSpendRecheckHeld scripts and MM2 check of both outcomes | `c0ad678619a4dfa7fef8ab3a7f37e4c4734cc7d1` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |
 | f1t3r first-debit hold and earlier release in one bounded search | `95dea49f5828e2a95e2d6dd2b4e7c26440da74c9` |
 | f1t3r ModelBuffered shard report and offline comparison | `7c46c3c9d4814bcccb04b1e323a5865b49c722de` and `3236f00d60cbf0f1d3c1f44222f0c1f4c05e4b55` |
