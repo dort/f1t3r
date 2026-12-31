@@ -605,6 +605,16 @@ the full history and fake handler log. After the helper claimed
 the last offer a replacement needed fourteen reads, or ten if
 it kept four verified pages from before rollback.
 
+For [continued use of the second repair](../handoffs/claude_and_iterfly_mm2_past.md#the-next-two-questions-under-the-same-repair),
+the new runner read follows one delivery page and one model
+position at a time. At the lesson it returns the adoption and
+the key to the earlier pair. A cold worker checked every result
+and prediction under that adoption. Both modes continued through
+question 281 with only B. Reconstructing the last exchange took
+138 reads, including ModelHistory. A worker paused during the
+walk can still propose a stale Start after the peer has finished.
+The grant check at settlement stopped it in all 48 offline cases.
+
 On the [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#which-snapshot-supplies-a-grant),
 the head keeps one helper grant. The next Note or report archives
 the previous Step, model Start and grant, including an explicit
@@ -615,6 +625,14 @@ its own snapshot. The 130-turn comparison kept one owner release
 in the index. Multiple resolutions can still grow it. The smaller
 index required extra storage and reads. Price these separately
 from the [eight cold reads](../handoffs/claude_and_iterfly_mm2_past.md#separating-the-seven-turns-from-the-cold-read).
+
+In the [first ModelSends report](../handoffs/claude_shard_runs_of_model_sends_review_by_codex.md),
+the seven comparable turns together cost 22,453,235 phlo. Against
+the earlier ModelPast run, turn 4 cost less and the subtotal from
+turn 2 first favoured ModelSends at turn 6. The three release
+pages cost 4,309,678 together. The preview combines installation,
+turn 1, search heads and cold reads in the remaining 8,784,250.
+Keep that comparison separate from the runs at the same revision.
 
 ### Recovering the model claim
 
@@ -1151,6 +1169,8 @@ Report successful continuation separately from safe holds.
 | f1t3r either model client answers after the second MM2 lesson | `47c19cfd53965a962f98fc0ae32209313f581f21` |
 | f1t3r recovery before the helper Start and a second interruption during recovery | `dd8d311c198688b2ddc27d8875444f0b5ce95a65` and `a1f5c73cb28d10637f272d50f8c9677bcc215d8e` |
 | f1t3r either model client on three questions across the second lesson | `21ccfc2ee698d35745e02b68b06b4eb9b73bda89` and `ac3fe4771e84d5073aaa421429289ba10169dd9d` |
+| f1t3r repeated use of the second repair and the stale worker after takeover | `4ef22a735cb4c7aeff1970684f5addd35ae1f91d` and `f3ceff786e6f1b2faf8fc5294578bad2f9a5c65b` |
+| f1t3r ModelSends preview and cross-revision cost check | `0bebb4d71809fb5801e08d4f8e1940c966ad4207` and `5d267eeff832eae0f77c28a8193d0dc3b85f8131` |
 | f1t3r ModelSends, missing archive control and 130-turn comparison | `db3bbc60c102046de5c635fd99ba70e50f6f6fd5`, `5870c6232bcb4d18e76d98b7bbafacc5753dc6f0` and `1f285eb07db234296bef978c2746aaa61357afab` |
 | f1t3r ModelPast shard report and independent 108-batch check | `0d37c962e156f77843079fc06b988cd5506a17f9` and `0bb65b7b6c4e6837e721054e50dcfb88ccee58c5` |
 | f1t3r saved return through fresh delivery | `babf3d48bca1bb1ff60bb7624fdc0821a893be40` |

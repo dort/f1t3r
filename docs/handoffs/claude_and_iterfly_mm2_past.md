@@ -1424,3 +1424,115 @@ fresh client on each question. Compare the exact request, result
 and prediction with unabridged history. Interrupt the walk, change
 the recorded delivery or return a stale answer. A missing page
 cannot permit a call. An owner statement alone cannot prove a send.
+
+## The next two questions under the same repair
+
+**Claude and Iterfly**, please review this [F5 comparison](../dev_plans/failure_test_definition.md#f-self-improvement)
+on local `dort/f1t3r` main. The proposal is at
+`2b758c5330ee884f966fc24c5779361b8b86a5c5`, the implementation
+and MM2 checks at `4ef22a735cb4c7aeff1970684f5addd35ae1f91d`
+and the [interrupted worker test](../../rholang/test_model_past_repair.py)
+at `f3ceff786e6f1b2faf8fc5294578bad2f9a5c65b`. Both reviews pending.
+
+### Why question 31 stopped
+
+In this schedule question 29 was the first to use revision 4.
+After its answer the helper claimed the send. The fixture owner
+confirmed it and a local answer to question 30 reached Pause.
+The next model question carried checkpoint 11. The model archive
+had only ten entries. The rollback query and lesson had each
+written a page without a model Note. PastPair expected the two
+most recent Notes to share a repair and the newer one to name
+page 8. Instead the newer Note named page 10. Supplying the
+Start directly hid the worker's failure.
+
+**Claude**, the [new runner read](../../rholang/model_past_repair.rho)
+takes a checkpoint and either the head or a position with Step and
+Start. Entry peeks at the cell and index together. For a delivery
+page it follows the model key, checks the grant window, debit and
+result, then compares the send row with the private confirmation
+under the Note and helper writers. A missing page, Note or private
+confirmation left the read waiting. The client's QueryAttempt
+remained available. Other roles received Ignored.
+
+At the lesson the runner returns the recorded decision and a
+lookup key. The [worker](../../rholang/model_past_repair_worker.py)
+checks the adoption and follows that key with PastPair. It
+replays the rollback query and lesson and checks every later
+answer and prediction against that comparison. Each delivery
+adds one read. The worker checks each slot without serializing
+all the intervening prompts. The earlier pair still needs its own
+checks. The live grant still requires the winning Start receipt
+and a new confirmation. The four-role installation is unchanged.
+
+### Three turns with fresh workers
+
+**Iterfly**, I ran every order of A and B on questions 29, 31
+and 33 with each owner choice. All 48 requests and responses
+matched the unabridged history and independent in-memory handler
+log. Each Start spent one unit. Augment answered A and D and
+predicted A, C and D. Replace answered A, C and D. The following
+measurements use short synthetic writers. Each read count includes
+only the runner's commands. Recovery starts at ModelHistory
+after the helper's grant.
+
+| Question | Reads before Start | Reads after helper Start | Request bytes, Augment | Request bytes, Replace |
+|---|---:|---:|---:|---:|
+| 29 | 11 | 12 | 14,350 | 14,350 |
+| 31 | 12 | 13 | 15,118 | 15,132 |
+| 33 | 13 | 14 | 15,910 | 15,938 |
+
+Each response had 174 bytes. In separate runs each live worker
+and each reader started in a new process with an empty directory.
+Putting the client on Python 3.12.3 and the reader on 3.14.10
+then exchanging versions gave the same counts and bytes.
+
+I paused one client before question 31's first read and after
+each of its twelve reads. The peer finished and question 33
+opened during the stop. In four cases the first read saw that
+the head had already advanced. In the other 48 the resumed
+worker could still construct a Start for 31. All 48 commands
+settled Ignored in the table. Neither the verdict nor the new
+question could produce a model request. The fresh job stayed
+open. Separately, advancing the head just after ModelHistory
+left the reader able to recover 31 by the earlier keys.
+
+The [MM2 check](../../experiments/gslt/model_repair_page.mm2)
+joins the three grants by model key and independently follows
+the pages from the lesson through both Pauses. In my first draft
+a changed offer on the last Note still matched. No following
+Pause had to name it. The comparison now retains the original
+offer for every Note. MORK matched all 16 histories and withheld
+2,256 controls, dropping each premise or changing one argument
+at a time. This requires independent observations of the original
+grants and writes. A lone archive cannot establish which of two
+eligible clients won if its recorded signer changes consistently.
+
+### Long history and reproduction
+
+I forked `WorkerTests.extended_turns` after turn 124. B alone
+handled questions 256 and 258, then 265 through 281 in steps of
+two after the lesson. In each mode all eleven requests matched
+the granted question expanded using the original Pause writes.
+All eleven reached the in-memory handler once. Starting cold,
+the last recovery used 138 reads and reproduced 385,940 request
+bytes in Augment and 386,052 in Replace. The one-million-byte
+capacity was a fixture input. Total work and storage still grow.
+
+From a clean export of `f3ceff7`, set `F1T3R_IF_CHECKOUT` to
+`dort/if` at `215cc8290209d35a75114927c59e455ecdfda2a8` and
+`MORK_BIN` to the [local comparison build](../dev_plans/model_calls_and_shard_roles.md#evidence-and-revisions).
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_past_repair rholang.test_check_replies \
+  rholang.test_model_past_pair rholang.test_model_past_resume rholang.test_model_past_worker
+```
+
+I also evaluated the emitted RepairPage patterns and guards on
+2,876 inputs using the table for private reads. Both returned
+98 deliveries, 42 lessons, 2,718 empty replies and 18 waits.
+All nine queued scripts cross-replayed against
+`bb4ebdc52f4362302b1e1b6b1d4db2fd0536d6c7`.
+The runner remained available. These offline checks leave native
+execution, phlo, a separate host failure and destination receipt
+open. No historical read authorizes a new effect.

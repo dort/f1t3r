@@ -577,6 +577,15 @@ change of signer. A returning reader detected all 32 changes
 using its saved observations. MM2 independently detected them
 using the original grants. The runner stayed available.
 
+At [the next input after the second repair](../handoffs/claude_and_iterfly_mm2_past.md#the-next-two-questions-under-the-same-repair),
+both clients stalled because the two latest Notes used different
+repairs. A runner can now follow the delivery pages back to the
+lesson, checking each Note and private confirmation. In 16
+offline histories fresh clients finished questions 29, 31 and
+33. When a paused client returned during 33, all 48 delayed
+Starts for 31 were Ignored. The runner and the in-memory handler
+remained available on one machine.
+
 The separate [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#one-live-helper-grant)
 keeps one current helper grant and seals its predecessor when a
 new model outcome arrives. After eight turns the synthetic live
@@ -584,8 +593,11 @@ index fell from 4,137 to 1,873 bytes. Counting the extra private
 records brought the total for those structures to 5,327 bytes.
 At turn 130 all 131 positions matched their original snapshots.
 An owner statement omits the helper's Start height. Recovering
-that statement still cannot establish delivery. Native cost
-is open, including fourteen additional peeks in the two searches.
+that statement still cannot establish delivery. In [Claude's preview](../handoffs/claude_shard_runs_of_model_sends_review_by_codex.md),
+turns 2–8 ranged from 3,205,213 to 3,208,770 phlo. The three
+search pages together cost 458,875 less than in the earlier
+ModelPast run. Comparing all eight Notes, the fourteen extra
+peeks and the cold reads at the same revision needs the paired rows.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
