@@ -44,7 +44,7 @@ MODEL = Fresh(history.MODEL.client, history.MODEL.cutoff)
 
 
 def expand(run, batch, heights, capacity, opened, latest, prior, page, reader, writers, *,
-           head, latest_at, prior_at, grant=None):
+           head, latest_at, prior_at, grant=None, prior_head=None):
     """Verify Pause 14 and both pairs, then follow the original walk from 37."""
     match opened:
         case [_, _, ["AwaitAnswer", ["Number", 40], ["Context", store, question,
@@ -59,7 +59,7 @@ def expand(run, batch, heights, capacity, opened, latest, prior, page, reader, w
             raise ValueError("missing Pause after 38")
     answer, confirmed = audit.prior_pair(run, reader, latest_at, head, 17, latest)
     chunk = spend.confirmed_page(run, opened, latest, answer, confirmed, rows, reader, writers, grant=grant)
-    earlier, statement = audit.prior_pair(run, reader, prior_at, head, 15, prior)
+    earlier, statement = audit.prior_pair(run, reader, prior_at, head if prior_head is None else prior_head, 15, prior)
     # The fixture has made no intervening change to the program or its input rows.
     check_receipt(dict(result=answer[3][-1], prediction=answer[4]),
                   dict(result=earlier[3][-1], prediction=earlier[4]))
@@ -134,8 +134,8 @@ def rebuild(run, batch, heights, capacity, reader, saved, checked):
     return past.expanded_note(run, proof, assignment, recipe, full, capacity)
 
 
-def follow(run, batch, heights, capacity, frozen, latest, previous, writers):
-    """Follow the same two confirmed turns from a Note or a held first report at 17."""
+def follow(run, batch, heights, capacity, frozen, latest, previous, writers, *, max_head=17):
+    """Follow the two confirmed turns from position 17. Only a release allows a successor at 18 here."""
     latest_at = heights[-1][2]
     match latest:
         case [_, [15, str(), str(original)] as pin, _, _, _, _, old_late, _]:
@@ -147,8 +147,13 @@ def follow(run, batch, heights, capacity, frozen, latest, previous, writers):
     at = heights[-1][2]
     writers.append(second)
     match pair:
-        case [[_, _, _, _, _, _, late, _] as release, prior]:
-            check_receipt(dict(release=release), dict(release=[at, *latest[1:6], late, ["Archived"]]))
+        case [[_, _, head, _, _, _, late, _] as release, prior]:
+            # A second outcome can advance the head without changing report 15.
+            # Both halves of SpendPrior must carry the same new count. The
+            # original pair still has to match 17 at the earlier height.
+            require(type(head) is int and 17 <= head <= max_head, "unexpected archive head after 40")
+            check_receipt(dict(release=release), dict(
+                release=[at, pin, head, *latest[3:6], late, ["Archived"]]))
             if late != old_late:
                 require(not old_late and late, "changed late answer")
                 sender, _ = model_fresh_release_worker.late_copy(late, original, latest_at, at)
@@ -158,7 +163,7 @@ def follow(run, batch, heights, capacity, frozen, latest, previous, writers):
     context = frozen[2][2]
     page_reader, page = audit.checked_read(run, read, ["PastPage", context[3][1]])
     return expand(run, batch, heights, capacity, frozen, latest, prior, page, page_reader, writers,
-                  head=17, latest_at=latest_at, prior_at=at, grant=previous)
+                  head=17, latest_at=latest_at, prior_at=at, grant=previous, prior_head=head)
 
 
 if __name__ == "__main__":

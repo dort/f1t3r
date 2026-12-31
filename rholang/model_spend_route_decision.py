@@ -122,7 +122,7 @@ def recover(run, batch, heights, *, capacity):
     following = successor(phase, proof, decision, saved, live, writers)
     proof.update(status="Released", report=[*entry[1][2:], ["NoReply"]],
                  decision=decision, late=late, successor=following)
-    full = fresh.follow(run, batch, heights, capacity, frozen, latest, previous, writers)
+    full = fresh.follow(run, batch, heights, capacity, frozen, latest, previous, writers, max_head=18)
     return past.expanded_note(run, proof, frozen[0][:3], proof["recipe"], full, capacity)
 
 

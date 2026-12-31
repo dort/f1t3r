@@ -186,16 +186,63 @@ class DecisionTests(OfferFixture):
                     saved, live, (now, _) = model_flat.pack(self.peek(reads.state, at=21140)[3][1])
                     self.assertEqual((saved[0], live[0], now[6][:2]), ("s40", "s41", ["late40", 21121 + gap]))
 
+    def report41(self, won, grant, at):
+        first, n, event, step, version, client, _ = grant
+        report = ["ReportModel", n, event, step, version[:2], first, ["NoReply"]]
+        second = self.apply(won, client, report, "lost41", at, "ModelReported")
+        self.assertEqual(second[4][0], 18)
+        self.assertEqual(won[0], second[0])
+        return second
+
+    def test_second_report_in_any_gap_preserves_the_first_observation(self):
+        for (mode, client, style), path in self.paths.items():
+            if style:
+                continue
+            released, _ = self.release40(path, client, None)
+            won, grant = self.win41(self.resume(released), B if client == A else A)
+            expected = decision.recover(RUN, Reads(won, 21120), [], capacity=CAPACITY)
+            self.assertEqual(expected["successor"]["status"], "Unreported")
+            for gap in range(1, 17):
+                reads = Reads(won, 21120)
+
+                def advance(commands):
+                    if len(reads.commands) == gap:
+                        reads.state = self.report41(won, grant, 21120 + gap)
+                        reads.height += 1
+                    return reads(commands)
+
+                with self.subTest(mode=mode, client=client, gap=gap):
+                    self.assertEqual(decision.recover(RUN, advance, [], capacity=CAPACITY), expected)
+                    self.assertEqual(reads.views[0][2][1][2], 17)
+                    self.assertEqual([item[2] for item in reads.views[1]], [18, 18] if gap == 1 else [17, 17])
+                    self.assertEqual(self.peek(reads.state, at=21140)[3], ["peek", []])
+
+    def test_a_new_count_is_local_to_the_later_pair_and_cannot_go_backwards(self):
+        released, _ = self.release40(self.paths["Buffer", B, 1], B, 21034)
+        won, _ = self.win41(self.resume(released), A)
+        for first, older, earlier in ((18, 17, 17), (17, 18, 17), (17, 17, 18),
+                                      (17, 16, 16), (17, 19, 19), (17, 18, 18)):
+            def edit(command, reply):
+                view = reply["details"][1]
+                if command == ["RouteDecision"]:
+                    view[2][1][2] = first
+                if command[0] == "SpendPrior":
+                    view[0][2], view[1][2] = older, earlier
+
+            reads = Reads(won, 21120, edit)
+            with self.subTest(counts=(first, older, earlier)), self.assertRaises(ValueError):
+                decision.recover(RUN, reads, [], capacity=CAPACITY)
+            if older == earlier == 18:
+                # The next archive lookup correctly reports 17. Reject that regression.
+                self.assertEqual(reads.commands[-1][0], "RepairPage")
+
     def test_no_report_or_release_for_this_head_gives_no_evidence(self):
         path = self.paths["Event", A, 0]
         held, late = self.report_first(path, A)
         released, _ = self.release40(path, A, 21102)
         opened = self.resume(released)
         won, grant = self.win41(opened, B)
-        _, n, event, step, version, *_ = grant
-        report = ["ReportModel", n, event, step, version[:2], "s41", ["NoReply"]]
-        second = self.apply(won, B, report, "lost41", 21111, "ModelReported")
-        self.assertEqual(second[4][0], 18)
+        second = self.report41(won, grant, 21111)
         for role in set(model_clients.KEYS) - {"runner"}:
             self.assertEqual(self.peek(won, role), ("Ignored", won, ["Quiet"], []))
         for state in (self.opened["Event"], path.won, path.noted, held, late, second):
@@ -205,7 +252,6 @@ class DecisionTests(OfferFixture):
         self.assertEqual(self.peek(released, at=21100)[3], ["peek", []])
         self.assertEqual(self.peek(opened, at=21102)[3], ["peek", []])
         self.assertEqual(self.peek(won, at=21109)[3], ["peek", []])
-        self.assertEqual(won[0], second[0])
         self.apply(second, "agent", ["ResumeModel", *released[2][1:]], "again", 21112, "Ignored")
         self.apply(second, A, path.command, "retry", 21113, "Ignored")
         # The old decision is still readable by the key of the original report.
