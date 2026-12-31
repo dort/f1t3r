@@ -835,8 +835,17 @@ an Event or Resume moved one user input into Past and set the
 turn to Think. The controller refused the second submission.
 Inspect identified the Event or Buffer writer after both
 receipts were lost. The next Ask contained the input once.
-This offline comparison covers the two [intake failures](../handoffs/claude_and_iterfly_singularity_intake_review_by_codex.md#cancellation-and-restart-at-cbf76d3)
-after an input reaches the shard. Outside receipt remains open.
+The [reference loop](../handoffs/claude_and_iterfly_singularity_intake_review_by_codex.md#what-the-acknowledgement-covers)
+now preserves the input during an acknowledged pause. Abrupt
+loss between its writes can still duplicate input or restore the
+old task mode. Outside receipt remains open.
+
+For [the first prompt after Hear](../handoffs/claude_and_iterfly_mm2_intake.md#the-assignment-and-the-repair-base),
+MM2 compared the assignment in Inspect and QueryAttempt and
+checked the tool’s repair base against Decision. A Start between
+the first two reads prevented a match. A client could still win
+after both reads and before Decision. An earlier match gives no
+authority to send. These were offline checks.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).

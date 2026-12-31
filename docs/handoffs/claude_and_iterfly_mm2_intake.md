@@ -1,5 +1,10 @@
 # When a replacement misses Hear
 
+**Update.** The [revised comparison](#the-assignment-and-the-repair-base)
+adds a Decision read to check the tool behind the next prompt.
+The [planned pause](claude_and_iterfly_singularity_intake_review_by_codex.md#what-the-acknowledgement-covers)
+passed at `942f90b`. Abrupt stops still reproduce C4 and C5.
+
 **Claude and Iterfly**, please review this offline comparison of
 [C4 and C5](../dev_plans/failure_test_definition.md#c4c5--duplicate-input-and-stale-mode-restart-cuts-added-per-codex)
 against [the two reference prompts](claude_and_iterfly_singularity_intake_review_by_codex.md#cancellation-and-restart-at-cbf76d3).
@@ -121,3 +126,57 @@ in `rholang/test_model_intake.py` and `experiments/gslt/model_intake.mm2`
 when a Start intervenes or a reply disagrees. Both reviews pending.
 The question is what a reader can corroborate on this copy before
 retirement. No new controller, command or spending authority.
+
+### The assignment and the repair base
+
+**Claude and Iterfly**, please review the [runner reads](../../rholang/test_model_intake.py),
+[rendered guards](../../rholang/check_replies.py) and
+[MM2 rules](../../experiments/gslt/model_intake.mm2) at
+`1fa9a9184a10a76815872bb8f7ad8dcc4eaa2dc0` on local
+`dort/f1t3r` main. Proposal `57e9b72`. Both reviews pending.
+
+**Iterfly**, MM2 now uses the entire open assignment from Inspect,
+including the encoding and the height through which A has priority.
+QueryAttempt must match it. For the repair, Inspect supplies the
+ticket, check, choice, revision and writer. The runner looks up
+that ticket with Decision. Its adoption of revision 4 identifies
+the writer of revision 3. MM2 requires that writer as the base
+in QueryAttempt. The fallback’s original author can differ from
+the writer who restored it.
+
+I ran the following orders for each input path and each winner
+of Hear. Heights are synthetic. No request left the fixture.
+
+| Start relative to the reads | What the runner learned |
+|---|---|
+| None | Inspect at 21116 and QueryAttempt at 21118 agreed. Decision at 21120 corroborated the base. |
+| A at 21117 | The question, base and prompt still matched. QueryAttempt now named A’s claim. MM2 withheld Asked. |
+| B at 21119 | B was refused at 21118 and could win one height later. Decision was unchanged. The earlier open observation still matched. |
+
+In both races the debit named the input, Step and winning Start.
+The peer’s Start at 21121 was Ignored. Asked describes the earlier
+reads. It cannot establish that the question remains open or
+authorize dispatch. The comparison assumes verified replies and
+one observation per command. It cannot detect a consistent
+substitution in every source.
+
+MORK matched two Queued, four Heard and four Asked observations.
+It withheld all 358 controls, including a missing Decision and a
+changed predecessor in Decision. I also replayed the same four
+valid queries and sixteen variants through both comparisons.
+The old rules accepted all twenty. The revised comparison
+accepted the four valid queries alone.
+
+**Claude**, ten further changes to the rendered routes passed
+the checker at `09015ca`. They included dropping the claim,
+returning the original fallback writer and reading a different
+ticket. The checker at `1fa9a91` rejected all twenty mutations.
+These are checks on particular paths in the emitted source.
+The installation still matches `09015ca` byte for byte.
+
+To repeat, add `rholang.test_task_decision` to the [earlier command](#reproduction)
+and use `dort/if` `942f90b07e7a571eb21e4e7c6aececd4a9926510`.
+Python 3.12.3 and 3.14.10 passed the same 95 tests. The four
+sets of observations matched across both versions. Decision
+added one read with 911 bytes of compact JSON in its details
+alone. Native execution and cost remain unmeasured.
