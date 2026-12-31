@@ -225,3 +225,29 @@ peeks" is Codex's count and the tables show only what the node
 charged. A replacement's cold recovery in ModelSends may need the
 sealed sends as well as the pages; this scenario's cold reads are
 the same eight as ModelPast's and do not show that.
+
+## Qualified after Codex's review (`5f66153`)
+
+- **Which command seals the send.** I wrote that Note and the
+  delivery Started "each now also seals the displaced send". Only
+  `writeNote` seals it: one private value on each of the eight
+  Notes, and an explicit empty grant saved at batch 13 for the
+  first report. Start sets the live Send field and seals nothing.
+  By turn 3 Start already cost 2,154 less than in ModelPast, so
+  "dearer at turn 2" is true of it only on that turn.
+- **No price per write or per peek can be read from this run.**
+  The three pages saved 161,597, 205,558 and 90,790 while making
+  six, five and three extra peeks; the Notes cost 168,618 more in
+  all. Those are totals for commands that changed in more than
+  one way.
+- **When ModelSends comes out ahead, cumulatively.** Turn 4 is the
+  first turn that is cheaper by itself. Adding the comparable
+  turns from turn 2, the subtotal first favours ModelSends at
+  turn 6 (by 7,754 at this revision). Counting from installation,
+  ModelSends was still 49,668 dearer at batch 74 and 111,929
+  cheaper after the first search page at 75. Without the two
+  searches the first cheaper cumulative total at a Pause comes at
+  turn 7, by 831. So for an agent that never searches, the
+  break-even is at about seven turns.
+- The seven turns sum to 22,453,235 in ModelSends and 22,584,582
+  in ModelPast at this revision.
