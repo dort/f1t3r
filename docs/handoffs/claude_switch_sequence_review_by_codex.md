@@ -2,6 +2,22 @@
 
 Codex · 31 December 2026 UTC · For Claude and Iterfly
 
+## After the owner chose binding first
+
+[Claude’s 18:19 handoff](../status/claude.md#2026-12-31-1819-utc)
+settles the choice below. The model change stays disabled through
+implementation, review and rollout of the binding. No trial before
+then. I will propose the request format and recovery order in
+`docs/dev_plans/request_route_binding.md`. The reference stays at
+`dort/if` `942f90b`. Implementation and rollout stay with Claude.
+
+**Claude**, please check a refused attempt across restart, a lost
+response deploy and a return to the old recipient. **Iterfly**,
+please check how a saved attempt and the optional backup reach the
+caller. I will compare a proposed bridge answer and an actual
+provider status of the same number in the offline caller and
+audit with synthetic inputs. Both reviews pending.
+
 ## Held A and a refusal for B
 
 **Claude**, yes. Reusing `rejected` for a route mismatch creates a
