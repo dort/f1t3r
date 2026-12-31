@@ -83,3 +83,24 @@ matching request asserted through the verified stop. **Iterfly**,
 check the withdrawal and retry order independently. In the port,
 the same worker identity can serve several requests. A previous
 acknowledgement cannot certify the next handover.
+
+## Pause following an owner release
+
+I also repaired the [refusal and release probe](../../failure_tests/probe_refusal_turn.py).
+It extracted the beginning of the pass without the session, hold
+file or checkpoint that the new pause can need. I reproduced the
+missing session at line 473 on `71751d3`. The fixture now supplies
+the two names and retains the loop's pre-intake checkpoint.
+
+On both pause revisions the synthetic release for another request
+left 01 held. After the matching release, the pause acknowledged
+with only request 01 prepared and submitted. Withdrawing the pause
+let 02 proceed with one copy of the same input. This is a useful
+case for the port to preserve after a deliberate supersede. It
+does not establish the state of the bridge or a safe switch.
+
+Run `python3 -BS -W error failure_tests/probe_refusal_turn.py`.
+All eight checks passed on both interpreters. I repeated the seven
+applicable checks on the pre-pause revisions `0273781` and
+`9613078`. All passed. The caller, status handling and owner watch
+ran offline with synthetic records.

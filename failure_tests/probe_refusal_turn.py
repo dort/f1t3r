@@ -7,6 +7,7 @@ import argparse
 import ast
 import base64
 from contextlib import chdir
+from functools import partial
 import json
 import os
 from pathlib import Path
@@ -29,7 +30,8 @@ def one_turn(checkout):
                       if ast.unparse(node) == "history_checkpoint = len(experience)")
     call = ast.parse("utils.chat_completion(client, messages=experience + base_temporary_message)")
     step.body = step.body[:checkpoint + 1] + call.body
-    loop.body = [step, ast.Break()]
+    before = next(node for node in loop.body if ast.unparse(node) == "history_checkpoint = len(experience)")
+    loop.body = [before, step, ast.Break()]
     return compile(ast.fix_missing_locations(ast.Module(body=[loop], type_ignores=[])), "iter/iter.py", "exec")
 
 
@@ -60,6 +62,7 @@ def trial(turn, utils, records, status):
     records.wait_for_response = response
     hold = Mock()
     scope = dict(utils=utils, client=client, tui=Mock(), time=SimpleNamespace(sleep=delays.append),
+                 SESSION_ID=client["session"], HOLD_FILE="hold.txt",
                  DEFAULT_DELAY=0, SLOW_STEP_DELAY=5, ERROR_RECOVERY_TIME=2, consecutive_errors=0,
                  experience=[], channel_errors=[], pending_event_append=([event], True),
                  receive=lambda *_: ([], False), wait_for_supersede=hold, save_experience=Mock(),
@@ -116,7 +119,23 @@ def resume(checkout, turn, scope, requests):
             "02", "fixture", 2, "answered", 200, b"fixture"))
         decoder = sys.modules["openai.types.chat"].ChatCompletion.model_validate_json
         decoder.return_value = SimpleNamespace(choices=[SimpleNamespace(finish_reason="tool_calls")])
-        exec(turn, scope)
+        if hasattr(utils, "pause_between_steps"):
+            # The owner released 01. Pause before signing the successor,
+            # then cancel and let the same pass finish.
+            request, ack = Path(utils.PAUSE_REQUEST_FILE), Path(utils.PAUSE_ACK_FILE)
+            request.touch()
+
+            def cancel(seconds):
+                assert json.loads(ack.read_text())["session"] == client["session"]
+                assert list(requests) == ["01"] and client["node"].send_deploy.call_count == 1
+                request.unlink()
+
+            with patch.object(utils, "pause_between_steps", partial(utils.pause_between_steps, sleep=cancel)):
+                exec(turn, scope)
+            assert not request.exists() and not ack.exists()
+            print("PASS pause after release, before successor signing")
+        else:
+            exec(turn, scope)
         decoder.assert_called_once_with(b"fixture")
         scope["tui"].failure.assert_called_once()  # the original unknown
         assert utils.stored_request(client)[0] == "02" and list(requests) == ["01", "02"]
