@@ -107,8 +107,9 @@
     <p>In <a href="https://github.com/dort/f1t3r/blob/d7466374ace79a8fe0da64ab5af75e80c9558ccf/docs/handoffs/claude_shard_runs_of_activation_race.md">two test races</a>,
       two validators received the same request from a worker to activate
       an approved rule. At the same time, the owner asked a third validator
-      to keep the old behaviour. Each command had a receipt recording
-      its result. In each race, only one activation took effect.
+      to keep the old behaviour. We checked each command’s receipt
+      in the block where its result settled. Only one activation
+      took effect in each race.
       The nodes retried the other activation
       once and the owner’s request twice before the controller ignored both.
       Three validators and an observer agreed on the final outcome.
