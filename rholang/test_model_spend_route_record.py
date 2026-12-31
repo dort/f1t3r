@@ -79,7 +79,7 @@ def evidence(grant, view, proof):
     yield [tuple(swap.get(value, value) for value in fact) for fact in facts], None
 
 
-class RecordTests(RouteFixture):
+class RecordFixture(RouteFixture):
     route_reads = Reads
 
     def exchange(self, client, accept):
@@ -106,6 +106,8 @@ class RecordTests(RouteFixture):
         return SimpleNamespace(won=won, held=held, answer=answer, receipt=receipt, request=request,
                                route=route, logs=rows)
 
+
+class RecordTests(RecordFixture):
     def recover(self, state, grant):
         reads, proof = fresh_recovery(state, dict(capacity=CAPACITY), pages=Reads,
                                       recover=record.recover, height=21300)

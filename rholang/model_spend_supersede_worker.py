@@ -208,6 +208,11 @@ def recover(run, batch, heights, *, capacity):
     run_id(run)
     require(type(capacity) is int and capacity > 0, "invalid byte capacity")
     release, prior, answer, confirmed, writers, entry = linked(run, batch, heights, completed=True)
+    return rebuild_archived(run, batch, heights, capacity, release, prior, answer, confirmed, writers, entry)
+
+
+def rebuild_archived(run, batch, heights, capacity, release, prior, answer, confirmed, writers, entry):
+    """Check Note 16 and expand the original prompt from its checked release, even after a new head."""
     _, _, _, _, report, decision, _, phase = release
     require(phase == ["Archived"], "expected an archived release")
     _, base, (_, _, (_, store, (_, event, _), rows)) = report[1][1]

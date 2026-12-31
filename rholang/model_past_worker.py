@@ -20,6 +20,10 @@ def number(n):
 
 def command_term(run, uri, signal):
     """Check the same closed literal alphabet without expanding a number into a tree."""
+    if signal[:1] == ["RouteHistory"]:
+        require(len(signal) == 2 and type(signal[1]) is int and 0 < signal[1] < 2**63,
+                "expected a positive route position")
+        return bound.invoke(uri, [run_id(run), signal])
     if signal[:1] == ["SpendPage"]:
         match signal:
             case ["SpendPage", [["Number", n], str(event), str(step), [str(repair), str(recipe)]],

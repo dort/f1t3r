@@ -1,0 +1,25 @@
+; The two receipts and the handler counters are independent of the worker.
+; Each Winning fact reports one actual verdict. The latest debit is for 40.
+(exec 11 (, (Winning $v 40 $event $step $start $who $route $height $repair $recipe)
+            (Latest $v 40 $event $step $start $who $route $height $repair $recipe)
+            (LiveDebit $v $event 1 2 $step $start))
+         (, (Replacement $v $who $route $start $repair)))
+
+(exec 12 (, (Winning $v 38 $event $step $start $who $route $height $repair $recipe)
+            (Saved $v 16 38 $event $step $start $who $route $height $repair $recipe)
+            (Note $v 38 $event $step $start $who $height $repair $recipe $writer $reply)
+            (Debit $v $event 2 2 $step $start)
+            (Rebuilt $v 38 $step $start $who $route $height $repair $writer $payload $reply Unknown)
+            (Arrival $v $route $step $payload 200 $reply))
+         (, (Earlier $v $who $route $start $repair)))
+
+; Count only the exchange at 38. Neither a receipt nor the scripted
+; continuation at 40 supplies a second handler observation.
+(exec 13 (, (Earlier $v clientA East1 $start $repair) (Count $v East1 1) (Count $v West1 0))
+         (, (Checked $v East1 $start $repair)))
+(exec 14 (, (Earlier $v clientB West1 $start $repair) (Count $v East1 0) (Count $v West1 1))
+         (, (Checked $v West1 $start $repair)))
+(exec 15 (, (Checked $v $route $start $repair) (Replacement $v clientA East1 $next $repair))
+         (, (Action $v Archived $route $start East1 $next)))
+(exec 16 (, (Checked $v $route $start $repair) (Replacement $v clientB West1 $next $repair))
+         (, (Action $v Archived $route $start West1 $next)))

@@ -1,0 +1,46 @@
+  // Select a private slot only after checking its position in this snapshot.
+  // The saved reservation supplies both writers to the ordinary Note lookup.
+  contract routeHistory(@index, @position, @height, out) = {
+    match position {
+      Int => {
+        if (position > 0 and not (position > index.nth(0))) {
+          new selected in {
+            selected!([position]) |
+            for (@pair <- selected) {
+              for (@details <<- @[*routes, pair]) {
+                match details {
+                  [start, number, input, step, [repair, recipe, route], client, at] => {
+                    new found in {
+                      lookupNote!(index, [position, step, start], *found) |
+                      for (@slot <- found) {
+                        match slot {
+                          [_, [ask, ["ModelNote", [_, _, claim, encoding], _,
+                            ["Context", [_, base, _, _, _], question, _],
+                            ["send.0", "fixture", event, writer, n, version, _, _], _, noted],
+                            _, [_, [source, used, 2, key, []]]]] => {
+                            if (((client == "clientA" and route == "East1") or
+                                 (client == "clientB" and route == "West1")) and
+                                claim == [client, start, at] and encoding == recipe and
+                                question == ["Question", input, step] and base == repair and
+                                ask == step and event == input and writer == step and
+                                n == number and version == repair and not (at > noted) and
+                                not (noted > height) and source == input and
+                                (used == 1 or used == 2) and key == [step, start]) {
+                              out!([height, position, index.nth(0), details, slot])
+                            } else { out!([]) }
+                          }
+                          _ => out!([])
+                        }
+                      }
+                    }
+                  }
+                  _ => out!([])
+                }
+              }
+            }
+          }
+        } else { out!([]) }
+      }
+      _ => out!([])
+    }
+  } |

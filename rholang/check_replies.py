@@ -45,7 +45,8 @@ NOTE_IO = {"writeNote": "!", "peekNote": "<<-"}
 CONFIRMATION = "@[*confirmations, note, winner]"
 PAGE = "@[*pages, position]"
 SEND = "@[*sends, position]"
-PRIVATE = {NOTE, CONFIRMATION, PAGE, SEND}
+ROUTE = "@[*routes, pair]"
+PRIVATE = {NOTE, CONFIRMATION, PAGE, SEND, ROUTE}
 INDEX_WRITES = {
     ("writeNote", "[pair,index.nth(1).set(pair.nth(0),[pair.nth(1),[]])]"),
     ("startDelivery", "index"),
@@ -65,7 +66,7 @@ SEND_WRITES = RESERVATIONS | {
     ("writeNote", '[pair.nth(0),key,index.nth(2).set("Send",[]),budget]'),
     ("startDelivery", '[index.nth(0),index.nth(1),index.nth(2).set("Send",["helper",identity,height]),index.nth(3)]'),
 }
-TOKEN = re.compile(r'"(?:\\.|[^"\\\n])*"|//[^\n]*|@\[\*notes, pair\]|@\[\*confirmations, note, winner\]|@\[\*(?:pages|sends), position\]|<<-|<-|=>|!=|\w+|\S')
+TOKEN = re.compile(r'"(?:\\.|[^"\\\n])*"|//[^\n]*|@\[\*(?:notes|routes), pair\]|@\[\*confirmations, note, winner\]|@\[\*(?:pages|sends), position\]|<<-|<-|=>|!=|\w+|\S')
 CLOSE = {"(": ")", "[": "]", "{": "}"}
 
 # A peek has no negative reply on an absent channel. Pin the small
@@ -169,6 +170,10 @@ def check_path(path, contract):
     sent, taken, reads, graph = {}, {}, set(), TopologicalSorter()
     note = NOTE_IO.get(contract)
     for channel, operation, count, waits in path:
+        if channel == ROUTE:
+            require((contract, operation) in (("writeNote", "!"), ("routeHistory", "<<-"))
+                    and count == 1, "unexpected archived route operation")
+            continue
         if channel == SEND:
             require(operation == NOTE_IO.get(contract) and count == 1, "unexpected archived send operation")
             continue
@@ -292,6 +297,37 @@ SPEND_ROUTE_GUARDS = (
             out!([index.nth(2).get("Route"), pair])
           } else { out!([]) } } _ => out!([]) } } _ => out!([]) } }
         } } else { out!([]) }"""),
+)
+
+# Only read the private route at an allocated position. The winning
+# details select a Note with the same writers, never today's live job.
+ROUTE_HISTORY_GUARDS = (
+    ("entry", '"RouteHistory"', """["RUN_ID", ["RouteHistory", position]] => {
+        for (@actor <- role) { if (actor == "runner") { for (@index <<- archive) {
+        new result in { routeHistory!(index, position, height, *result) |
+        for (@record <- result) { reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "RouteHistory",
+        "effect": ["Quiet"], "details": [*actual.toString(), record]}) } } } } else {
+        reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []}) } } }"""),
+    ("routeHistory", ROUTE, """match position { Int => {
+        if (position > 0 and not (position > index.nth(0))) {
+        new selected in { selected!([position]) | for (@pair <- selected) {
+        for (@details <<- @[*routes, pair]) { match details {
+        [start, number, input, step, [repair, recipe, route], client, at] => {
+        new found in { lookupNote!(index, [position, step, start], *found) |
+        for (@slot <- found) { match slot {
+        [_, [ask, ["ModelNote", [_, _, claim, encoding], _,
+        ["Context", [_, base, _, _, _], question, _],
+        ["send.0", "fixture", event, writer, n, version, _, _], _, noted], _, [_, [source, used, 2, key, []]]]] => {
+        if (((client == "clientA" and route == "East1") or (client == "clientB" and route == "West1")) and
+            claim == [client, start, at] and encoding == recipe and
+            question == ["Question", input, step] and base == repair and
+            ask == step and event == input and writer == step and
+            n == number and version == repair and not (at > noted) and
+            not (noted > height) and source == input and
+            (used == 1 or used == 2) and key == [step, start]) {
+          out!([height, position, index.nth(0), details, slot])
+        } else { out!([]) } } _ => out!([]) } } } } _ => out!([]) } } } }
+        } else { out!([]) } } _ => out!([]) }"""),
 )
 
 SPEND_INTERRUPTED_GUARDS = (
@@ -779,6 +815,12 @@ class Processes:
         recheck = "spendRecheck" in bodies
         outcome = "spendOutcome" in bodies
         routed = "spendRoute" in bodies
+        historical = "routeHistory" in bodies
+        if historical or ROUTE in self.tokens:
+            require(routed and historical and "routes" in self.tokens[:self.tokens.index("in")]
+                    and SEND in self.tokens and self.tokens.count(ROUTE) == 2
+                    and self.tokens.count("routeHistory") == 3 and self.signatures["routeHistory"] ==
+                    ["@index", "@position", "@height", "out"], "unexpected route history")
         if (paged or interrupted or recheck or outcome or routed
                 or {"checkSpend", "spendPast", "spendConfirmation", "spendPrior"} & bodies.keys()):
             require(self.tokens.count("checkSpend") == self.tokens.count("spendPast") == 3
@@ -816,6 +858,8 @@ class Processes:
                         self.signatures["spendRoute"] == self.signatures["spendOutcome"],
                         "unexpected route record reader")
                 guards += SPEND_ROUTE_GUARDS
+                if historical:
+                    guards += ROUTE_HISTORY_GUARDS
             if "spendConfirmation" in bodies:
                 require(self.tokens.count("spendConfirmation") == 3 and
                         self.signatures["spendConfirmation"] == self.signatures["spendPast"],
@@ -851,6 +895,8 @@ class Processes:
                         [target, delivery] => {
                           if (target == key) { out!([previous, [key.nth(0), record, delivery, body]]) }'''),
             ):
+                if historical and name == "writeNote":
+                    pattern = pattern.replace("archive!(", '@[*routes, pair]!(index.nth(2).get("Route")) | archive!(')
                 expected = TOKEN.findall(pattern)
                 start = self.tokens.index(SEND, bodies[name]) - expected.index(SEND)
                 require(self.tokens[start:start + len(expected)] == expected, f"unexpected {name} send guard")
