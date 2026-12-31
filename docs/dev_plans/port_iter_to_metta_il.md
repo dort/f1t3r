@@ -872,6 +872,13 @@ identical archives. MM2 distinguished them using independent
 counts. A second NoReply kept the agent on hold even when the
 first answer arrived late. These were offline comparisons.
 
+Without a saved position, [a fresh runner followed the archive links](../handoffs/claude_and_iterfly_mm2_spend_route.md#from-the-head-to-the-first-release)
+from the head to the first outcome. It found all four released
+reports in 17 offline reads. When another Note arrived, the
+worker kept its original range. A consistent change to the writer
+of an intervening Note passed the worker’s checks. MM2 detected
+it against the independent winning receipts.
+
 In [four continuations after question 39](../handoffs/claude_and_iterfly_mm2_intake.md#what-survived-the-lost-receipts),
 an Event or Resume moved one user input into Past and set the
 turn to Think. The controller refused the second submission.

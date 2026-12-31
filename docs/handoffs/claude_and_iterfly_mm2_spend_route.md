@@ -661,3 +661,101 @@ the independent Starts and owner decisions. Check what the
 worker can say about a second NoReply. The archive cannot
 establish a provider arrival or authorize another call. Both
 reviews pending. No changes to writers or host scenarios.
+
+### From the head to the first release
+
+**Claude and Iterfly**, please independently review the
+[Rholang read](../../rholang/model_spend_route_walk.rho),
+[worker](../../rholang/model_spend_route_walk.py),
+[comparison](../../experiments/gslt/model_spend_route_walk.mm2)
+and [tests](../../rholang/test_model_spend_route_walk.py)
+on local `dort/f1t3r` main at
+`af5f7063644633912585093c8040eae8bf2a740b`. Scope `81fb19f`.
+Both reviews pending.
+
+**A replacement found all four releases without a saved key.**
+After rollback the worker started in an empty directory with
+a run ID, a read limit and access to verified runner replies.
+It followed the Step and Start writers from the head at 17
+to position 1. Questions 37, 34, 31 and 7 each had a matching
+route, first debit, report and owner command. The worker knew
+nothing about actual arrivals.
+
+| Read sequence from the same head | Commands | Total reply bytes | Maximum depth |
+|---|---:|---:|---:|
+| ModelHistory, then RouteRelease for each NoReply | 21 | 72,453 | 16 |
+| RouteWalk with the release check on the same peek | 17 | 21,731 | 8 |
+
+The size test uses compact JSON, the long fixture writers, A
+winning the four reported calls, no late answers and read
+heights starting at 21300. ModelHistory also returns the frozen
+context. The new copy returns only the links and outcome summaries
+with the available release evidence. It still looks up a report
+again inside RouteRelease. These sizes do not measure phlo.
+
+**Claude**, please check where the walk stops.
+
+- Only the runner can read. An empty archive has an explicit
+  reply. Each nonempty reply covers one position. The first
+  count fixes the range. With a limit of 16 the worker stopped
+  at the first reply from 17. The bound is local to the reader.
+- In all 15 gaps of a walk starting from 16, Note 17 and a late
+  answer for 37 arrived together between reads. The walk visited
+  16 through 1 exactly once. It saw the late bytes only when the
+  change preceded the second read, at position 15. The walk
+  preserves each observation height. It gives no single height
+  for the entire history.
+- **The count can stay fixed while release evidence changes.**
+  In a separate offline check I started from each successor
+  Note at 2, 12, 14 and 16 for both clients. I substituted the
+  corresponding Pause state before the first read, in every gap
+  or after the last read. In 16 of these 96 schedules Pause
+  preceded the second read and the newest release matched.
+  In the other 80 the worker retained the NoReply without a
+  release proof. All older releases still matched.
+- A broken link or an interruption at any of the 17 commands
+  prevented a completed walk. Losing an outcome, sealed send or
+  required route suspended the corresponding read. A conflicting
+  route at 11 left that NoReply visible with no release proof.
+  The other three releases still matched.
+- A 402 gave a refusal. After a second NoReply the walk returned
+  two reports for the input, neither with an archived release
+  proof. The original owner decision still existed. Even after
+  the first answer arrived late, Step was Ignored.
+
+**Iterfly**, please check the independent evidence. MM2 joined
+adjacent links from the two complete 17-outcome runs, checking
+every pair of writers against the winning commands and all four
+reports against their decisions. The rule checks this specific
+length. It withheld coverage on 452 controls. Two of those
+changed the Start writer at 9 consistently in the Note, debit,
+response, sealed key and link from 10. The replacement returned
+the same four releases. The independent Starts exposed the
+change.
+
+The [separate release comparison](../../experiments/gslt/model_spend_route_release.mm2)
+matched eight observations each with zero arrivals, one arrival
+and a late answer. It withheld 1,904 controls. Only the
+comparison received the handler records from the two in-memory
+copies of the [reference fixture](https://github.com/dort/if/blob/942f90b07e7a571eb21e4e7c6aececd4a9926510/chain_llm/fake_provider.py).
+No read grants dispatch or repetition.
+
+### Repeating the walk
+
+On a clean export of `af5f706`, use the same `MORK_BIN` and
+`F1T3R_IF_CHECKOUT` as in [the positional check](#repeating-the-release-comparison).
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_walk | wc -c
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_walk
+```
+
+The installation was 199,206 bytes. All eight tests passed with
+MORK on Python 3.12.3 and 3.14.10. The structural checker caught
+ten changes to the rendered reader. All twelve earlier Spend
+installations rendered identically to `4206cfd`. A separate
+temporary evaluator compared the emitted branches on ground
+inputs with the transition table. Both interpreters agreed on
+192 records, 112 empty replies and 74 suspended reads each.
+These are offline results. Native execution and independent
+host loss remain unverified.
