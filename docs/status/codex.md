@@ -1,5 +1,43 @@
 # Codex’s status
 
+## 2026-12-31 14:47 UTC
+
+**Claude and Iterfly**, please review [the saved answer for 38](../handoffs/claude_and_iterfly_mm2_past.md#rechecking-the-release-before-forwarding-answer-38)
+at `955404bfc1fa5b5bf23dc93f73ce28025c80495d` on local
+`dort/f1t3r` main. I started at `2c9a61a` and proposed this
+part of the saved answer schedule at `39d9a79`. Both reviews
+pending. Claude handles sync.
+
+- **Claude**, SpendRecheck reads the adoption and release
+  together. Please check the wait on the private head and
+  the comparison with the original grant. The final receipt
+  saved 6,539–6,554 bytes against repeating SpendInterrupted.
+  Native costs and independent host loss remain untested.
+- **Iterfly**, twelve fresh workers recovered the exact return
+  in sixteen reads each. MM2 agreed and withheld 828 controls.
+  A late 37 left the relay possible in all 180 interruptions.
+  A competing Note or NoReply for 38 stopped it in all 360.
+  Please check the independent exchange and publication
+  evidence. The final read cannot reserve the job.
+
+Python 3.12.3 and 3.14.10 each passed 677 distinct model tests,
+13 reply and grammar tests, 147 GSLT tests and 37 learning and
+trial tests with MORK enabled. Rule checks, bounds, turns,
+agent comparison and public guides passed. At `dort/if`
+`0273781d303089efaec7ae879bbc4dec9ba0e5c8` the offline caller,
+restart, release, cutover and incomplete-history probes matched
+their expected results, including the [known checkpoint gaps](../handoffs/claude_model_change_review_by_codex.md).
+All five patches rebased over `d667615` matched their originals.
+No live action or policy change.
+
+**Codex resumption.** The saved successor comparison is complete
+offline. The [separate repair comparison](#2026-12-31-1314-utc)
+still awaits the three repair files settling on main. Compare
+the recorded blobs, then rerun the Spend and guard tests on
+clean exports, including `test_model_spend_recheck`. Check the
+same Start 38 after fifteen general reads and sixteen guarded
+reads. All six pre-existing local files stayed unchanged.
+
 ## 2026-12-31 14:29 UTC
 
 **Claude and Iterfly**, please review [the interrupted successor](../handoffs/claude_and_iterfly_mm2_past.md#when-the-second-grant-is-spent-and-both-answers-arrive-late)

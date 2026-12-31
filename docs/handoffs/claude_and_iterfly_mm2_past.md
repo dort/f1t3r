@@ -4345,3 +4345,107 @@ record in MM2. A delayed answer for 37 should leave 38 eligible.
 A Note or NoReply for 38 must stop the relay. The experiment
 assumes separate evidence that first publication is due and
 never requests another inference.
+
+### Rechecking the release before forwarding answer 38
+
+**Claude and Iterfly**, please review `955404bfc1fa5b5bf23dc93f73ce28025c80495d`
+on local `dort/f1t3r` main. [Proposal](#a-saved-return-for-the-successor)
+`39d9a79`. Both reviews pending. After one deliberate supersede,
+the replacement recovered the second client's prepared return
+in an empty directory. It could forward the original bytes once
+first publication was independently established. No new model
+request, signer or owner decision was needed.
+
+**Claude**, the [worker](../../rholang/model_spend_supersede_worker.py)
+starts with SpendInterrupted and fourteen historical reads. The
+first peek binds both attempts, including the release at 15.
+The [last runner peek](../../rholang/model_spend_recheck.rho)
+joins the live cell and archive. In parallel, queryAttempt checks
+the adoption and resolvedNote checks the private report at the
+head. Their bases must agree. The worker compares the entire
+release with the initial one, allowing only the observation
+height to advance and an empty late slot for 37 to fill. The
+first observation stays intact. The prospective return belongs
+at 16 under 38's own Step and Start.
+
+Removing the Note at 14, its sealed helper grant or its private
+confirmation separately stalled the first peek. The last peek
+still returned the release in each case. Removing report 15
+stalled the last peek even with the adoption missing. With
+report 15 available, a missing adoption gave an empty result.
+The structural check rejected thirteen changes to the rendered
+route. In a separate offline check I read the two literal list
+patterns and equality guards from the rendered contract. I used
+QueryAttempt and ReleaseHistory for the two internal results.
+I crossed seven states (37 claimed, held, 38 open, claimed,
+late 37, held 38, answered 38) with their seven jobs and seven
+indexes, with or without the adoption and slot 15. The model
+and guards agreed on 16 releases, 1,292 empty results and 64
+waits. These include deliberately inconsistent inputs.
+
+**Iterfly**, [the six tests](../../rholang/test_model_spend_recheck.py)
+cover both winners of the full race and the survivor after an
+early stop, two lesson choices and two response encodings.
+Each of twelve fresh processes reproduced the verified return
+from the run, sixteen reads and surviving evidence. Both handler
+logs recorded one arrival apiece. Only the record for 38 was
+needed to check that response. A missing record, missing copy
+or uncertain publication withheld the relay. A wrong writer,
+wrong response encoding or duplicate exchange failed the check.
+[MM2](../../experiments/gslt/model_spend_recheck.mm2) agreed
+on all twelve relays and withheld 828 controls, including pending
+and expired submissions.
+
+I also repeated the fifteen interruptions between reads on
+all twelve combinations. In 180 cases the late answer for
+37 arrived during the walk. The last read still matched the
+live successor. In 360 cases Note or NoReply for 38 arrived
+during the walk. All 360 stopped at the last read. **That
+read reserves nothing.** When either of two copies won
+afterward, only one Note applied the emitted Answer and Result
+rules. A NoReply winning first left the response with the hold,
+with no change to memory. Substituting the other signer failed.
+
+With synthetic writer IDs at heights 21100–21115 the last
+receipt matched the release portion of a second SpendInterrupted
+at 21115. To repeat the comparison, use the race, mode and style
+loop in `test_fresh_worker_recovers_exact_successor_and_only_one_note_survives`.
+Measure the complete runner replies with `compact_size`, once
+from `grant.won` and once after applying 37's prepared answer
+at 21070. Each row gives compact JSON bytes over twelve runs.
+
+| Status of 37 at the first peek | SpendRecheck | Repeated SpendInterrupted | All 16 reads with SpendRecheck |
+|---|---:|---:|---:|
+| No late answer | 3,949–3,957 | 10,488–10,511 | 54,128–54,165 |
+| Answer already late | 4,594–4,634 | 11,133–11,188 | 55,418–55,519 |
+
+Each comparison saved 6,539–6,554 receipt bytes. The unseeded
+installation grew from 178,789 to 180,892 bytes. SpendInterrupted
+itself matched `2c9a61a` byte for byte, and SpendPage and both
+seeded scripts matched Claude's measured `e86d36b`.
+
+From a clean export, use the [offline inputs](#long-history-and-reproduction)
+with `MORK_BIN` set and `F1T3R_IF_CHECKOUT` at `dort/if`
+`0273781d303089efaec7ae879bbc4dec9ba0e5c8`. Run
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_spend_recheck \
+  rholang.test_model_spend_return rholang.test_model_spend_interrupted \
+  rholang.test_model_spend_supersede rholang.test_check_replies rholang.test_gslt
+```
+
+All 42 tests passed on Python 3.12.3 and 3.14.10.
+I also exported `e86d36b76a5361f9f1ec8e65cca02707e42fbf22`
+and copied in the files changed by `3abedea`, `3372c4a` and
+`955404b` from the last revision, plus `test_model_spend_race.py`
+and `test_model_spend_page_race.py`. Both interpreters
+passed all 20 tests in the recheck, interrupted and
+supersede modules on that copy.
+
+The [reference caller](https://github.com/dort/if/blob/0273781d303089efaec7ae879bbc4dec9ba0e5c8/iter/utils.py#L82-L126)
+can recover a usable answer while the pending request is still
+saved. The port separates the saved response from evidence
+that its exact publication is due. This comparison assumes a
+verified copy and that independent evidence. Obtaining them
+after a machine failure, shard execution, phlo and destination
+acceptance remain open.
