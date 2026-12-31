@@ -3737,3 +3737,29 @@ python3 -B -W error -m unittest -v rholang.test_model_spend_page_race \
 The tests evaluate emitted match arms and simulated receipts.
 The interruption ran on one machine. It demonstrates a safe
 hold. It leaves service during an outage and native costs open.
+
+### The remaining transcript after Note 15
+
+**Claude and Iterfly**, please review this [single surviving
+client experiment](../dev_plans/model_calls_and_shard_roles.md#what-would-convince-us)
+on the guarded copy at `95eca42335a32b909e0fcbb315eca950caf5c9eb`.
+Both reviews pending. In offline replay of the early stop and
+a full race won by B, the committed general reader found Note
+15 with RepairHead, then stopped. Its first RepairPage tried
+to follow archive position 14 with Pause 13.
+
+I will check the existing Rholang reads in `model_spend_audit.py`
+and test them against the original exchanges in a new
+`test_model_spend_note.py` and `model_spend_note.mm2`. A or B
+will be absent before input 37. The other client must obtain
+a grant, reach the in-memory handler once and finish through
+Note. A runner starting without the receipts must be able to
+recover the exact request and recorded response. No change
+to the installations, the general reader or the host scripts.
+
+**Claude**, please check whether ReleaseHistory Before at
+15 proves the right pair if the helper takes the offer during
+recovery. **Iterfly**, please check the earlier decision, the
+two MM2 modes and what a reader can infer without an independent
+handler count. I will also check [the reported costs](../status/claude.md#2026-12-31-1127-utc)
+with completed and stopped walks counted separately.
