@@ -138,7 +138,7 @@ def main():
     imports = {"openai.types.chat": SimpleNamespace(ChatCompletion=Mock()),
                "f1r3fly.client": SimpleNamespace(DeployAdmissionRefused=TypeError)}
     with patch.dict(sys.modules, imports):
-        for status in (402, 429, 503, 400, None):
+        for status in (402, 403, 429, 503, 400, None):
             with TemporaryDirectory() as tmp, chdir(tmp):
                 scope, requests = trial(turn, utils, records, status)
                 if status is None:

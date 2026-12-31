@@ -1,0 +1,125 @@
+"""Replay a provider switch with the rollout bridge and iter, offline.
+
+Use the reader's real saved height but supply finalized records directly.
+The node, signing, serialization and both HTTP endpoints are local doubles.
+"""
+import argparse
+import base64
+from contextlib import ExitStack, chdir, closing, redirect_stdout
+from io import BytesIO, StringIO
+import json
+import os
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+from urllib.error import HTTPError
+
+from probe_held_restart import load, modules
+from probe_review import fake_deploy
+
+
+class Interrupted(Exception):
+    """Stop after the claim, before the reply is saved."""
+
+
+def check(checkout, root, interrupt):
+    records, bridge = modules(checkout)
+    with patch.dict(os.environ, {"MAX_TOKENS": "65536"}, clear=True):
+        utils = load("utils", checkout / "iter/utils.py")
+    node = Mock()
+    node.show_blocks.return_value = [SimpleNamespace(blockNumber=60)]
+    client = dict(node=node, records=records, key=None, session="fixture", next_attempt=1)
+    records.connect = lambda _: node
+    records.wait_finalized = Mock()
+    records.deploy_from_bytes = lambda data: fake_deploy(json.loads(data))
+    requests, posts = {}, []
+
+    def prepare(node, key, record):
+        deploy = fake_deploy(record)
+        if record["kind"] == "request":
+            deploy.sig = bytes([record["attempt"]])
+            requests[deploy.sig.hex()] = record
+        return deploy
+
+    def provider(request, timeout):
+        posts.append((request.full_url, request.data))
+        if interrupt:
+            raise Interrupted()
+        status = 402 if len(posts) == 1 else 403
+        raise responses.enter_context(HTTPError(request.full_url, status, "fixture", {}, BytesIO(b"answer")))
+
+    records.sign_record = prepare
+    placeholder = root / "placeholder"
+    placeholder.write_text("synthetic")
+    args = SimpleNamespace(state_dir=root, signing_key_file=placeholder, iter_public_key="iter",
+                           owner_public_key="owner", provider_key_file=None, send_attempt_headers=False,
+                           node_grpc_address=None, start_height=10, provider_url="https://first.invalid/")
+    replies = root / "replies"
+
+    def answer(node, signer, writer, start, timeout):
+        instance.answer(writer, requests[writer])
+        return json.loads((replies / writer).read_bytes())
+
+    def ask(status):
+        try:
+            utils.chat_completion(client, messages=[{"role": "user", "content": "test"}],
+                                  tools=[{"type": "function", "function": {"name": "nop"}}])
+        except RuntimeError as error:
+            assert str(error) == f"provider returned HTTP {status}: answer"
+        else:
+            raise AssertionError("unexpected success")
+        assert not Path(utils.CHAIN_PENDING_FILE).exists()
+
+    records.wait_for_response = answer
+    imports = {"openai.types.chat": Mock(), "f1r3fly.client": SimpleNamespace(DeployAdmissionRefused=TypeError)}
+    with ExitStack() as responses, patch.dict(sys.modules, imports), patch("urllib.request.urlopen", provider):
+        instance = bridge.Bridge(args)
+        with closing(instance.lock):
+            (root / "next_height").write_text("61")
+            try:
+                ask(402)
+            except Interrupted:
+                assert interrupt and Path(utils.CHAIN_PENDING_FILE).exists()
+            assert len(posts) == 1 and posts[0][0] == args.provider_url
+            body = posts[0][1]
+            assert body == base64.b64decode(requests["01"]["body"])
+            data = json.loads(body)
+            assert data["model"] == "qwen/qwen4-35b-a3b" and data["tools"]
+            assert data["tool_choice"] == "required" and data["enable_thinking"] is True
+            assert data["max_tokens"] == 65536 and data["stream"] is False and "provider" not in data
+            before = json.loads((root / "allowance.json").read_text())
+            assert before["sequence"] == 2 and before["step_ended"] == 1
+
+        args.provider_url = "https://second.invalid/"
+        instance = bridge.Bridge(args)
+        with closing(instance.lock):
+            assert (instance.chain.from_height, instance.chain.next_height) == (41, 61)
+            assert instance.allowance == before
+            instance.answer("01", requests["01"])
+            replay = json.loads((replies / "01").read_bytes())
+            assert len(posts) == 1 and instance.allowance == before
+            if interrupt:
+                assert replay["outcome"] == "unknown" and instance.unresolved == {"01"}
+                instance.chain.poll = lambda: [("02", "iter", records.request_record("fixture", 2, body))]
+                instance.serve_new_records()
+                assert "02" in instance.held and len(posts) == 1
+                return
+            assert replay["status"] == 402 and replay["outcome"] == "answered"
+            # Another deploy for the same attempt must also use the saved call.
+            assert instance.response_for("copy", requests["01"])[0]["status"] == 402
+            ask(403)
+            assert list(requests) == ["01", "02"] and len(posts) == 2
+            assert posts[1] == (args.provider_url, body) and not instance.unresolved
+            assert instance.allowance == dict(before, sequence=3)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--if-checkout", type=Path, default=Path(__file__).resolve().parents[2] / "if")
+    checkout = parser.parse_args().if_checkout.resolve()
+    for interrupt in (False, True):
+        with TemporaryDirectory() as tmp, chdir(tmp), redirect_stdout(StringIO()):
+            check(checkout, Path(tmp), interrupt)
+        print("PASS", "interrupted call held successor" if interrupt else "saved 402 replayed, fresh attempt got 403")
