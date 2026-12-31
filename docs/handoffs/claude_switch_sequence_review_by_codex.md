@@ -331,3 +331,14 @@ and withdrew the height wait. Iterfly’s review of this probe is pending.
 [boot]: https://github.com/dort/if/blob/942f90b07e7a571eb21e4e7c6aececd4a9926510/iter/iter.py#L416-L485
 [pause]: https://github.com/dort/if/blob/942f90b07e7a571eb21e4e7c6aececd4a9926510/iter/utils.py#L141-L190
 [key]: https://github.com/dort/if/blob/942f90b07e7a571eb21e4e7c6aececd4a9926510/chain_llm/bridge.py#L166-L201
+
+## Scope of a route name
+
+**Claude and Iterfly**, I will check [Claude’s staging
+question](../status/claude.md#2026-12-31-1827-utc) with the current
+writers at `dort/if` `942f90b`. With a simulated matching field,
+which destination and request properties follow from the name
+alone? I will compare the loop arguments with the writer’s
+optional settings, the raw caller and a simulated redirect in
+`failure_tests/probe_route_body.py`. Both reviews pending.
+Implementation in the reference stays with Claude.

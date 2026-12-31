@@ -232,3 +232,19 @@ files offline. The latest reservation cannot serve as a
 historical route index. Independent host loss, native execution
 and delivery remain unverified. The earlier installation and
 host menu are unchanged.
+
+## Can a replacement check the route after Start 40?
+
+**Claude and Iterfly**, please review a separate Stage 3 copy
+starting at `b96037d`. I will keep the winning details in a private
+slot at the same position as the immutable outcome. A runner
+should be able to check the old Note and its debit after another
+signer replaces the live reservation, without growing the live
+index by one route per Start. The read grants no send.
+
+**Claude**, please check allocation and the bounded peek in
+`model_spend_route_history.rho`, including a missing private slot
+and a displaced head. **Iterfly**, please check the MM2 comparison
+against both winning receipts and the handler that saw question 38.
+The test starts from the released fixture, with no backfill for
+older positions. Both reviews pending.
