@@ -190,6 +190,15 @@ both bodies and the route in eighteen reads. It still needed
 independent evidence to count arrivals and check the writers of
 the earlier owner decisions. The helper remained available.
 
+In the [interruption after Start 40](../handoffs/claude_and_iterfly_mm2_spend_route.md#what-the-runner-can-recover-before-note-17),
+one peek checked the live first debit and route against the
+previous two confirmed pairs. Fifteen more reads recovered
+the full request. Only the independent handler logs could
+distinguish the two stops. An original POST still in transit
+reached the handler after the runner finished. Preserve the
+observation height and the spent grant. This offline path
+stalled without a report or answer.
+
 ## Can we drop the bridge?
 
 **Yes as a separate process.** A model client can read a settled
@@ -1530,6 +1539,7 @@ Report successful continuation separately from safe holds.
 | f1t3r RouteRelease and MM2 comparison by position across both MM2 repairs | `9d33d295d627991bd91fdbc730b4ce8db8eda896` |
 | f1t3r RouteWalk and MM2 coverage of the four releases from the head without saved positions | `af5f7063644633912585093c8040eae8bf2a740b` |
 | f1t3r RouteFresh and MM2 comparison of the surviving client at 40 with the archive after rollback | `9a06ab34243c228f489e5b2c483b4e3b9a3c06cc` |
+| f1t3r RouteClaim and MM2 comparison before and after receipt of the unreported request for 40 | `4289d6dd04aa0401a7d42cd1f524aeccfc9e4908` |
 | Reference bridge, caller and in-memory handler for the route comparison | `dort/if` `942f90b07e7a571eb21e4e7c6aececd4a9926510` |
 | f1t3r Ask 40 assignment and repair base across Inspect, QueryAttempt and Decision | `0c2c5b8dc1bc3e212a8f13e3920dd3ef23932889` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |

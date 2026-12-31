@@ -905,6 +905,13 @@ two substituted decision writers that left the request unchanged.
 The offline test assumes a working helper and scripted owner
 confirmations. Independent host loss remains open.
 
+When [the winner disappeared after Start 40](../handoffs/claude_and_iterfly_mm2_spend_route.md#what-the-runner-can-recover-before-note-17),
+the runner recovered the route and exact request before any
+outcome or helper grant for that input. The same evidence fit
+zero arrivals and one logged arrival. In a separate offline
+check the original POST arrived after the first recovery.
+Neither client could spend again. The turn stayed unresolved.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

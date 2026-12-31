@@ -428,7 +428,12 @@ checks both reservations again before reading any pages.
   the future position 18 with **all** private records missing.
 - Removing the route, outcome or sealed helper record at
   either 15 or 16 suspended the read. Position 14 still
-  answered. Changing any of the first reservation’s nine
+  answered. This simulates damage. As [Claude observed](route_pair_review_by_claude.md#a-missing-slot-and-a-failed-check),
+  every Note writes a route slot. Without a new reservation
+  that slot can contain an older one, or Nil before any Start.
+  A stale reservation returned empty at either position. A
+  [timeout left no observation](route_pair_review_by_claude_response.md).
+  Changing any of the first reservation’s nine
   fields alone returned empty. A wrong link or owner decision
   stopped the read before it needed the route at 15.
 - With a second NoReply, even a late answer for 38 left the
@@ -478,7 +483,12 @@ MORK withheld each result against the original winning receipt.
 Keep independent evidence of both Starts and both exchanges.
 
 **Which reports qualify?** I added the all-position check at
-`dd3808eec0890edf9e097925001f39b4801119cc`. Both reviews pending.
+`dd3808eec0890edf9e097925001f39b4801119cc`.
+Claude [reviewed the private read](route_pair_review_by_claude.md)
+and found no defect. The [response](route_pair_review_by_claude_response.md)
+covers the timeout question. Claude's review of the all-position
+comparison and Iterfly's independent review remain pending.
+
 Given the Step and Start IDs, ReleaseHistory found the owner
 decisions at 1, 11, 13 and 15. Only 13 and 15 had the preceding
 confirmed pair that SpendPrior needs. Of the seventeen positions,
@@ -902,3 +912,96 @@ remaining page reads. **Iterfly**, please compare the reconstructed
 request, winning receipt and two independent handler counts in
 the MM2 rules and offline tests. Neither observation licenses a
 repeat. Both reviews pending.
+
+### What the runner can recover before Note 17
+
+**Claude and Iterfly**, please independently review the
+[Rholang read](../../rholang/model_spend_route_claim.rho),
+[controller and worker](../../rholang/model_spend_route_claim.py),
+[MM2 rules](../../experiments/gslt/model_spend_route_claim.mm2)
+and [tests](../../rholang/test_model_spend_route_claim.py)
+at `4289d6dd04aa0401a7d42cd1f524aeccfc9e4908` on local
+`dort/f1t3r` main. Scope `eac3609`. Both reviews pending.
+
+**All eight histories kept the first grant spent.** I crossed
+Event and Buffer, client A and client B, and two stops on the
+same request path. A fresh process with only verified runner
+receipts recovered the winning route, 67 history rows and all
+22,418 request bytes. It returned Unreported with the provider
+outcome unknown. Neither client could win Start again. A peer
+answer, peer report, stale helper Start and owner decision
+naming an absent report were Ignored. The turn stalled.
+
+**Claude**, please check the observation height and the link to
+the previous helper. Start 40 has changed the live debit and
+route. The head is still Note 16. RouteClaim compares the route
+with the live job before looking up any private record. It uses
+SpendConfirmation privately to identify the grant and confirm
+the helper for 38. SpendPrior follows the link from 16 to report
+15 and the pair at 13–14. The runner checks both releases and
+confirmations against the Pause pages. No helper for 40 is
+required. The earlier installations have no new command.
+
+- Removing any of the four outcomes or either private confirmation
+  suspended the peek. With a mismatched destination it returned
+  empty even when that record was absent. The worker also rejected
+  changes to the returned reservation, claim, links and confirmations.
+- In separate races I scripted the winner's Note or NoReply
+  between the first lookup and each of the fifteen remaining
+  reads. All 30 walks preserved the original observation at
+  height 21100. A new RouteClaim after either outcome returned
+  empty. Only the Note applied the GSLT Answer and Result rules.
+
+**Iterfly**, please check which evidence comes from each process.
+I used a separate in-memory [handler](https://github.com/dort/if/blob/942f90b07e7a571eb21e4e7c6aececd4a9926510/chain_llm/fake_provider.py#L41-L55)
+per destination. The first stop discarded the buffered POST.
+The second broke the connection as the handler began to send
+its response, after it flushed the log. The status and answer
+in that row describe what the handler had prepared. No response
+reached the client.
+
+| Stop | East1 arrivals | West1 arrivals | Cases |
+|---|---:|---:|---:|
+| Before either handler read | 0 | 0 | 4 |
+| After East1 logged | 1 | 0 | 2 |
+| After West1 logged | 0 | 1 | 2 |
+
+For each input and signer, both stops left identical state,
+runner replies and reconstruction. Only the harness saw the
+counts. In another check the original buffered POST reached
+East1 after the first recovery. A second recovery differed only
+in height. Zero arrivals so far cannot authorize another call.
+The [reference bridge](https://github.com/dort/if/blob/942f90b07e7a571eb21e4e7c6aececd4a9926510/chain_llm/bridge.py#L190-L197)
+records a surviving sent claim as unknown on restart. The
+Rholang copy retains the live grant without writing a report
+on the absent client's behalf.
+
+MM2 compared the original input, both decisions and prior
+grants with the frozen question, winning receipt, saved route,
+prepared request and two logs. It distinguished the eight cases
+and withheld 756 controls, including consistent route swaps.
+For two more controls I raised the Start height by one in the
+job and saved route together. The worker accepted both and
+rebuilt different bytes. Even when given those altered bytes
+as the prepared request, MM2 withheld both results against the
+original wins.
+
+### Repeating the interruption check
+
+Use a clean export of `4289d6d` and the [same MORK and reference
+exports](#repeating-the-release-comparison).
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_claim | wc -c
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_claim
+```
+
+Python 3.12.3 and 3.14.10 each passed all eight tests with
+MORK. The installation grew from 191,289 to 196,505 bytes.
+The 16 replies starting at 21100 took 55,898 compact JSON
+bytes including heights. The first used 14,802 bytes. Maximum
+depth was 17. The structural check rejected twelve mutations.
+A temporary evaluator of the rendered branches agreed with the
+model on 24 matches, 94 empty results and 36 suspended peeks
+per interpreter. Native execution, phlo and independent host
+loss remain unverified.
