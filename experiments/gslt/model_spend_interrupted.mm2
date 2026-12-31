@@ -1,0 +1,15 @@
+; A losing reply and the release are separate records. Check the decision
+; observed at the wake, both debits, and the peer's prepared request.
+(exec 11 (, (Open $v $pin $decision $step)
+            (Release $v 16 $pin $decision $input 1 $old $first $lost $late $body)
+            (Original $v 1 $old $request 200 $body)
+            (First $v 37 $old $first $lost $late $request Unknown))
+         (, (Earlier $v $input $step $decision $late)))
+; Attribution needs both arrivals. The second NoReply remains a hold even
+; when both responses are accounted for. No send or model action follows.
+(exec 12 (, (Earlier $v $input $step $decision $late)
+            (Reported $v $input 2 2 $step $start $lost $writer $body)
+            (Prepared $v 38 $step $start $request)
+            (Following $v 1 $step $request 200 $body)
+            (Second $v Held 38 $step $start $lost $writer $request $decision Unknown))
+         (, (Action $v Held $late $writer)))

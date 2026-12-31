@@ -6,6 +6,7 @@ from itertools import product
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -75,22 +76,27 @@ def evidence(logs, live, reads, proof, restored):
     yield from broken_relay_evidence(facts)
 
 
-class SupersedeTests(unittest.TestCase):
+class SupersedeFixture(unittest.TestCase):
+    model = controller.MODEL
+    reads = Reads
+
     @classmethod
     def setUpClass(cls):
         cls.enterClassContext(patch.object(model_window, "repaired", return_value=model_window.repaired(RUN)))
-        cls.enterClassContext(patch.object(race, "MODEL", controller.MODEL))
+        cls.enterClassContext(patch.object(race, "MODEL", cls.model))
         cls.prefix = returns.ReturnTests()
         cls.sample = cls.prefix.interrupt()
 
     def apply(self, state, role, command, writer, at, expected):
-        kind, after, effect, details = issue(controller.MODEL, state, role, command, writer, at)
+        kind, after, effect, details = issue(self.model, state, role, command, writer, at)
         self.assertEqual(kind, expected, writer)
         if expected == "Ignored":
             self.assertEqual((after, effect, details), (state, ["Quiet"], []))
+        elif expected == "LateAnswer":
+            self.assertEqual((effect, details), (["Quiet"], [writer, at, command[-1]]))
         return after
 
-    def path(self, sample, cut=None, style=0):
+    def granted(self, sample, cut=None, style=0, *, accept=True):
         host, data = sample
         copy, answer = returns.decode(data["prepared"])
         client, writer = copy["signer"], copy["deploy"]
@@ -120,14 +126,14 @@ class SupersedeTests(unittest.TestCase):
         awake = delayed(awake, 2, 21031)
         self.assertEqual(awake[4][3], [event, 1, 2, [step, first], []])
         before = observation(awake, peer, "before", 21035)
-        live = Reads(awake, 21036)
+        live = self.reads(awake, 21036)
         with closing(worker.live_start(before, live, capacity=CAPACITY)) as session:
             command = next(session)
             self.assertEqual(command, start(awake))
             self.assertEqual(len(live.commands), 16)
             self.assertEqual(live.commands[:2], [["ModelHistory", []], ["SpendPrior", [15, step, first]]])
             self.assertTrue(all(c[:2] == ["SpendPage", command[1:]] for c in live.commands[2:]))
-            kind, won, effect, details = issue(controller.MODEL, awake, peer, command, "s38", 21055)
+            kind, won, effect, details = issue(self.model, awake, peer, command, "s38", 21055)
             self.assertEqual(kind, "ModelStarted")
             self.assertEqual(won[4][3], [event, 2, 2, ["wake38", "s38"], []])
             verdict = model_flat.pack(dict(run=RUN, kind=kind, state=won[:3], effect=effect, details=details))
@@ -139,13 +145,26 @@ class SupersedeTests(unittest.TestCase):
             full, _ = model_repair_race.Script(RUN, won, None).warm(RUN, ref, at, opened)
             expected = model_encoding_worker.reconstruct(RUN, linked([tag, number, full]), fields[:3], fields[3])
             self.assertEqual(request, expected)
+            grant = SimpleNamespace(held=held, awake=awake, before=before, live=live, won=won, request=request,
+                                    delayed=delayed, logs=(data["records"], []), successor=None)
             handler = helpers.provider_handler(CHECKOUT)
+            if not accept:
+                self.assertEqual(handler.served, 0)
+                return grant
             with TemporaryDirectory() as directory:
                 log = Path(directory) / "second"
                 body = model_body.response_bytes(model_body.reports("s38")[style])
-                successor = session.send(helpers.exchange_bytes(handler, log, **request, response_body=body))
-                logs = data["records"], helpers.read(log)
-            self.assertEqual((handler.served, *map(len, logs)), (1, 1, 1))
+                grant.successor = session.send(helpers.exchange_bytes(handler, log, **request, response_body=body))
+                grant.logs = data["records"], helpers.read(log)
+            self.assertEqual((handler.served, *map(len, grant.logs)), (1, 1, 1))
+            return grant
+
+    def path(self, sample, cut=None, style=0):
+        grant = self.granted(sample, cut, style)
+        host, data = sample
+        copy, answer = returns.decode(data["prepared"])
+        client, version, peer = copy["signer"], answer[4], grant.before["client"]
+        won, successor, delayed = grant.won, grant.successor, grant.delayed
         noted = self.apply(won, peer, successor, "note38", 21059, "Note")
         self.apply(noted, peer, successor, "duplicate38", 21060, "Ignored")
         self.check_rules(host, won, successor, noted)
@@ -153,9 +172,9 @@ class SupersedeTests(unittest.TestCase):
         restored = self.apply(delayed(paused, 5, 21110), "owner", ["Rollback", version[0]], "restored", 21200,
                               "Restored")
         final = delayed(restored, 6, 21201)
-        self.apply(final, client, start(awake), "old-start", 21204, "Ignored")
+        self.apply(final, client, start(grant.awake), "old-start", 21204, "Ignored")
         self.apply(final, peer, successor, "old-note", 21205, "Ignored")
-        return held, awake, before, live, logs, final
+        return grant.held, grant.awake, grant.before, grant.live, grant.logs, final
 
     def check_rules(self, host, won, successor, noted):
         arms = host.source.split("match [actor, facts, signal] {")[1].split("_ =>")[0].strip().splitlines()
@@ -170,6 +189,8 @@ class SupersedeTests(unittest.TestCase):
         self.assertEqual(model_flat.pack(noted[0]), expected)
         self.assertEqual(noted[0][3][1], ["Add", ["Did", "open_tasks", value], host.state[0][3][1]])
 
+
+class SupersedeTests(SupersedeFixture):
     def test_original_answer_across_release_successor_and_rollback(self):
         cases = []
         for race_order, mode, style in product(((FULL, True), (FULL, False), (STOP, False)),

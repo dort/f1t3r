@@ -237,6 +237,55 @@ SPEND_PRIOR_GUARDS = (
         if (old == (position - 2) and key == [step, start]) {
         out!([release, pair]) } else { out!([]) } } _ => out!([])
         } } } } else { out!([]) } } _ => out!([])"""),
+    ("releasePhase", "reportedAgain", """[1, ["Reported", _, _, _, _, _, ["NoReply"], _, _]] => {
+        if (store == original and facts.nth(3) == ["Past", past] and
+            facts.nth(4) == ["Model", ["Number", (n + 1)]]) {
+        reportedAgain!(index, job, key, input, base, store, past, n, *out)
+        } else { out!([]) } }"""),
+    ("reportedAgain", "lookupNote", """lookupNote!(index, [], *found) |
+        for (@entry <- found) { match [entry, job] {
+        [[link, [step, ["ModelReport", [[priority, through, [client, start, called], recipe],
+         origin, wait], writer, lost], [], [["NoReply"], debit]]],
+         ["Reported", event, ask, winner, report, at, ["NoReply"], assignment, late]] => {
+        if (link == previous and origin == base and input == event and step == ask and
+            start == winner and writer == report and lost == at and
+            assignment == [client, through, recipe] and index.nth(1) == [step, start] and
+            debit == [input, 2, 2, [step, start], []] and debit == index.nth(3) and
+            wait == ["AwaitAnswer", ["Number", (n + 1)], ["Context", store, ["Question", input, step], past]]) {
+        out!(["Reported", step, [priority, through, [client, start, called], recipe],
+              debit, writer, lost, late]) } else { out!([]) } } _ => out!([])"""),
+)
+
+SPEND_INTERRUPTED_GUARDS = (
+    ("entry", '"SpendInterrupted"', """["RUN_ID", ["SpendInterrupted"]] => {
+        for (@actor <- role) { if (actor == "runner") {
+        for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
+        new result in { spendInterrupted!(facts, store, job, journal, index, height, *result) |
+        for (@record <- result) { reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "SpendInterrupted",
+        "effect": ["Quiet"], "details": [*actual.toString(), record]}) } } } } else {
+        reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []}) } } }"""),
+    ("spendInterrupted", "anchor", """new anchor in { match [job, index] {
+        [["ModelJob", ["Question", input, step], _, _, [_, start, _], _],
+         [count, [old, first], _, [event, 2, 2, grant, []]]] => {
+        if (input == event and grant == [step, start]) {
+        new live in { queryAttempt!(facts, store, job, journal.nth(0), *live) |
+        for (@opened <- live) { match opened {
+        [_, base, _] => anchor!([[count, old, first], base]) _ => anchor!([])
+        } } } } else { anchor!([]) } }
+        [["Reported", input, step, start, _, _, ["NoReply"], _, _],
+         [count, key, _, [event, 2, 2, grant, []]]] => {
+        if (input == event and grant == [step, start] and key == grant) {
+        new head in { lookupNote!(index, [], *head) | for (@slot <- head) { match slot {
+        [[old, first], [_, ["ModelReport", [_, base, _], _, _], [], [["NoReply"], _]]] =>
+        anchor!([[count - 1, old, first], base]) _ => anchor!([])
+        } } } } else { anchor!([]) } } _ => anchor!([]) } |
+        for (@pin <- anchor) { match pin {
+        [target, base] => { new found in {
+        spendPrior!(facts, store, job, journal, index, target, height, *found) |
+        for (@pair <- found) { match pair {
+        [[_, _, _, _, [_, ["ModelReport", [_, origin, _], _, _], _, _], _, _, _], _] => {
+        if (origin == base) { out!(pair) } else { out!([]) } }
+        _ => out!([]) } } } } _ => out!([])"""),
 )
 
 
@@ -545,7 +594,8 @@ class Processes:
             bodies[name] = self.pos
         require("entry" in bodies and "govern" in bodies, "missing controller")
         paged = "spendPage" in bodies
-        if paged or {"checkSpend", "spendPast", "spendConfirmation", "spendPrior"} & bodies.keys():
+        interrupted = "spendInterrupted" in bodies
+        if paged or interrupted or {"checkSpend", "spendPast", "spendConfirmation", "spendPrior"} & bodies.keys():
             require(self.tokens.count("checkSpend") == self.tokens.count("spendPast") == 3
                     and "readRecorded" in bodies, "unexpected Spend routes")
             run = self.tokens[self.tokens.index('"Accepted"', bodies["readRecorded"]) + 2]
@@ -556,10 +606,15 @@ class Processes:
                         "unexpected Spend page route")
                 guards += SPEND_PAGE_GUARDS
             if "spendPrior" in bodies:
-                require(paged and self.tokens.count("spendPrior") == 3 and self.signatures["spendPrior"] ==
+                require(paged and self.tokens.count("spendPrior") == 3 + interrupted and self.signatures["spendPrior"] ==
                         ["@facts", "@store", "@job", "@journal", "@index", "@target", "@height", "out"],
                         "unexpected Spend prior route")
                 guards += SPEND_PRIOR_GUARDS
+            if interrupted:
+                require("spendPrior" in bodies and self.tokens.count("spendInterrupted") == 3 and
+                        self.signatures["spendInterrupted"] == self.signatures["spendPast"],
+                        "unexpected interrupted Spend route")
+                guards += SPEND_INTERRUPTED_GUARDS
             if "spendConfirmation" in bodies:
                 require(self.tokens.count("spendConfirmation") == 3 and
                         self.signatures["spendConfirmation"] == self.signatures["spendPast"],

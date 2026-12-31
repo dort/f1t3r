@@ -1,0 +1,57 @@
+  // Only a second debit after an explicit release has this empty refusal
+  // history. A NoReply moves the release one position behind the head.
+  // The runner supplies no key. Both lookups use the same peeked stores.
+  contract spendInterrupted(@facts, @store, @job, @journal, @index, @height, out) = {
+    new anchor in {
+      match [job, index] {
+        [["ModelJob", ["Question", input, step], _, _, [_, start, _], _],
+         [count, [old, first], _, [event, 2, 2, grant, []]]] => {
+          if (input == event and grant == [step, start]) {
+            new live in {
+              queryAttempt!(facts, store, job, journal.nth(0), *live) |
+              for (@opened <- live) {
+                match opened {
+                  [_, base, _] => anchor!([[count, old, first], base])
+                  _ => anchor!([])
+                }
+              }
+            }
+          } else { anchor!([]) }
+        }
+        [["Reported", input, step, start, _, _, ["NoReply"], _, _],
+         [count, key, _, [event, 2, 2, grant, []]]] => {
+          if (input == event and grant == [step, start] and key == grant) {
+            new head in {
+              lookupNote!(index, [], *head) |
+              for (@slot <- head) {
+                match slot {
+                  [[old, first], [_, ["ModelReport", [_, base, _], _, _], [], [["NoReply"], _]]] =>
+                    anchor!([[count - 1, old, first], base])
+                  _ => anchor!([])
+                }
+              }
+            }
+          } else { anchor!([]) }
+        }
+        _ => anchor!([])
+      } |
+      for (@pin <- anchor) {
+        match pin {
+          [target, base] => {
+            new found in {
+              spendPrior!(facts, store, job, journal, index, target, height, *found) |
+              for (@pair <- found) {
+                match pair {
+                  [[_, _, _, _, [_, ["ModelReport", [_, origin, _], _, _], _, _], _, _, _], _] => {
+                    if (origin == base) { out!(pair) } else { out!([]) }
+                  }
+                  _ => out!([])
+                }
+              }
+            }
+          }
+          _ => out!([])
+        }
+      }
+    }
+  } |
