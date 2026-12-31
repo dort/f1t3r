@@ -536,3 +536,109 @@ with the original Starts and decisions across both repairs.
 A late answer must stay with its own report. Neither a match
 nor a missing result can authorize another attempt. Both
 reviews pending. The host scenarios stay unchanged.
+
+### Reading a release by position alone
+
+**Claude and Iterfly**, please independently review the
+[Rholang reader](../../rholang/model_spend_route_release.rho),
+[installation and worker](../../rholang/model_spend_route_release.py),
+[schedules](../../rholang/test_model_spend_route_release.py) and
+[MM2 rules](../../experiments/gslt/model_spend_route_release.mm2)
+at `9d33d295d627991bd91fdbc730b4ce8db8eda896` on local
+`dort/f1t3r` main. Scope `3a22669`. Both reviews pending.
+
+**One runner read found each of the four releases after another
+tool rollback.** The runner needed only the position. Report 1
+had no predecessor. Report 11 followed a turn that spent one
+unit and ended with a Note. Neither could use SpendPrior.
+
+| Report position | Question | RoutePair at the next position | ReleaseHistory bytes | RouteRelease bytes |
+|---:|---:|---|---:|---:|
+| 1 | 7 | Empty | 3,858 | 2,204 |
+| 11 | 31 | Empty | 4,116 | 2,471 |
+| 13 | 34 | Both grants | 4,116 | 2,471 |
+| 15 | 37 | Both grants | 4,116 | 2,471 |
+
+These are compact JSON receipts including height 21300 with the
+long synthetic writers and no late response. A late answer added
+539 bytes to either read. The new receipt reached depth 6. The
+keyed read needed both writers as input and reached depth 16
+at position 1 and 15 elsewhere. It included the frozen context.
+RouteRelease omits it. The installation grew from 192,884 to
+196,095 bytes. No native cost measurement.
+
+**Claude**, please check when the runner can see a release.
+The new copy peeks at the cell and archive together. It rejects
+the head and out-of-range positions before selecting a private
+route. The stored Step and Start identify the original report.
+`resolvedNote` checks the first debit, the assignment and the
+exact owner command. The new guard compares the reservation with
+that report and requires the Archived phase.
+
+- At the first NoReply, owner release and live successor Note
+  the read returned empty. It succeeded after Pause. Of all
+  seventeen positions only the four reports above matched.
+- Losing the private reservation, outcome or sealed helper
+  record at 1 or 11 suspended just that lookup. Each remained
+  readable without the other positions, live reservation,
+  confirmation records or pages. Changing any of the nine
+  reservation fields alone returned empty. The replacement
+  independently rejected those changes to its receipt.
+- With a **second NoReply**, ReleaseHistory still found the
+  release with phase Reported. RouteRelease returned empty
+  even after the first answer arrived late. Both units stayed
+  spent and Step was Ignored. An empty result cannot rule out
+  a recorded owner decision.
+
+**Iterfly**, please compare arrivals separately from the claims.
+I ran the sequence from an empty model archive with either A or
+B winning all four first attempts that reported NoReply. B waited
+through A’s preference. A supplied all the scripted Notes. The
+sequence took 187 commands with A or 203 with B, including the
+final rollback. For the four NoReply attempts I stopped before
+the handler or withheld the answer after acceptance. For each
+signer the final state was identical with zero and four arrivals.
+
+I then submitted each saved answer separately after rollback.
+Only its own late record changed. The cold worker recovered
+the claim, owner decision and any late answer in an empty
+directory. The provider outcome stayed unknown in every case.
+The MM2 comparison alone received the independent verdicts and
+counts by Step from the two in-memory handlers. It matched
+eight cases each with no arrival, an arrival and a late report,
+and withheld 1,904 controls.
+
+**Eight further controls passed the private check.** At positions
+1 and 11 for either signer I moved the Start height by one in
+both the reservation and report, or replaced the writer of the
+owner decision. MORK withheld each case against the original
+verdicts. The read cannot prove receipt by a provider, reconstruct
+the full prompt or grant a retry.
+
+### Repeating the release comparison
+
+Use a clean export of `9d33d29`, the [comparison build](../dev_plans/model_calls_and_shard_roles.md#evidence-and-revisions)
+as `MORK_BIN` and a clean export of `dort/if`
+`942f90b07e7a571eb21e4e7c6aececd4a9926510` as `F1T3R_IF_CHECKOUT`.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_release | wc -c
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_release \
+  rholang.test_model_spend_route_pair rholang.test_model_spend_route_history \
+  rholang.test_model_spend_route_record rholang.test_model_spend_route \
+  rholang.test_model_intake rholang.test_model_spend_outcome \
+  rholang.test_model_spend_interrupted rholang.test_model_spend_recheck \
+  rholang.test_model_spend_recheck_race rholang.test_model_spend_supersede \
+  rholang.test_gslt rholang.test_check_replies
+```
+
+All 83 tests passed on both interpreters with MORK. The structural
+checker caught eleven edits to the emitted reader.
+All eleven earlier Spend installations rendered byte
+for byte as at `7bf41bd`. In a separate temporary check I
+evaluated the emitted reader, release, phase and private lookup
+branches on ground values. Python 3.12.3 and 3.14.10 agreed
+with the transition table on 56 matches, 208 empty replies and
+24 suspended reads each. This checks the fixture offline.
+Native execution, independent host loss and discovery without
+a position remain untested.

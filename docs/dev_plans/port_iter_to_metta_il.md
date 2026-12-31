@@ -863,6 +863,15 @@ for 37 still fit the same archive. Only 38 added a tool result
 for that input. MM2 checked the two winning receipts and the
 handler records separately, even when one client won twice.
 
+In the [positional release check](../handoffs/claude_and_iterfly_mm2_spend_route.md#reading-a-release-by-position-alone),
+one runner read per position matched all four archived NoReply
+claims to their routes and owner decisions. Two of the reports
+lacked the preceding pair required by the earlier reader. After
+rollback, zero and four arrivals at the in-memory handler left
+identical archives. MM2 distinguished them using independent
+counts. A second NoReply kept the agent on hold even when the
+first answer arrived late. These were offline comparisons.
+
 In [four continuations after question 39](../handoffs/claude_and_iterfly_mm2_intake.md#what-survived-the-lost-receipts),
 an Event or Resume moved one user input into Past and set the
 turn to Think. The controller refused the second submission.
