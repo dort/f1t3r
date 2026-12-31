@@ -359,6 +359,23 @@ class Processes:
                 require(self.tokens[start:start + len(expected)] == expected, f"unexpected {name} pair lookup")
         if "repairLink" in bodies:
             require("pastPair" in bodies and self.tokens.count("repairLink") == 3, "unexpected repair channels")
+            # On the repair copy both lookups follow the actual holder of
+            # the preceding grant. Its priority window belongs to its Ask.
+            for name in ("pastPair", "repairLink"):
+                offset = bodies[name]
+                for token, pattern in (
+                    ("started", '["clientA", through, [client, start, started], _], ' +
+                     ("base" if name == "pastPair" else "restored")),
+                    ("priorClient", '["clientA", priorThrough, [priorClient, won, priorStart], _]'),
+                    ("priorNote", '[], priorNote], ["helper", _, sent]'),
+                    ("priorStart", """(priorClient == "clientA" or (priorClient == "clientB" and priorStart > priorThrough)) and
+                        not (4 > priorThrough) and not ((priorThrough - 4) > priorStart) and not (priorStart > priorNote) and
+                        not (priorNote > sent) and not (sent > height) and"""),
+                ):
+                    expected = TOKEN.findall(pattern)
+                    start = self.tokens.index(token, offset) - expected.index(token)
+                    require(self.tokens[start:start + len(expected)] == expected, f"unexpected {name} earlier claim")
+                    offset = start + len(expected)
             for name, token, pattern in (
                 ("entry", "repairLink", """for (@actor <- role) { if (actor == "runner") {
                     for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
@@ -369,9 +386,16 @@ class Processes:
                     _ => selected!(0, []) } |
                     lookupNote!(index, target, *loaded) |
                     for (@position, @key <- selected; @current <- loaded)"""),
-                ("repairLink", "started", """["clientA", through, [client, start, started], _], restored"""),
+                ("pastPair", "noted", '[], noted], ["helper", _, claimed]'),
+                ("pastPair", "debit", """[["HTTP", "200", _, writer, _, _], debit]]] => {
+                    if (key == [step, start] and step == ask and step == ref and input == event and
+                        (client == "clientA" or (client == "clientB" and started > through)) and
+                        not (4 > through) and not ((through - 4) > started) and not (started > noted) and
+                        not (noted > claimed) and not (claimed > height) and"""),
                 ("repairLink", "if", """if (position > 4 and key == [step, start] and step == ask and step == ref and
-                    (client == "clientA" or (client == "clientB" and started > through)) and"""),
+                    (client == "clientA" or (client == "clientB" and started > through)) and
+                    not (4 > through) and not ((through - 4) > started) and not (started > noted) and
+                    not (noted > height) and"""),
                 ("repairLink", "phase", """new phase in { match delivery {
                     [] => { if (position == index.nth(0) and key == index.nth(1) and debit == index.nth(3) and
                         job == ["Offered", current.nth(1).nth(1).nth(4)] and

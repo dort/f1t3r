@@ -200,7 +200,7 @@ def check_lesson(store, rows):
     return task_tool.select(draft[3], data)
 
 
-def flat_note(run, read, height, position, key, slot, pages, capacity):
+def flat_note(run, read, height, position, key, slot, pages, capacity, *, clients=(A,)):
     """Check a first-debit Note in a repeated turn. Return the linked proof with flat context."""
     def expand(context, n, value, prediction):
         pos, count, _ = model_past.cursor_fields(context[3][1])
@@ -210,7 +210,7 @@ def flat_note(run, read, height, position, key, slot, pages, capacity):
         require(prediction == [] and value == check_lesson(context[1], expanded[3]), "wrong MM2 answer")
         return expanded
 
-    return checked_note(run, read, height, position, key, slot, capacity, expand)
+    return checked_note(run, read, height, position, key, slot, capacity, expand, clients=clients)
 
 
 def checked_note(run, read, height, position, key, slot, capacity, expand, *, clients=(A,), job=None):
@@ -308,7 +308,7 @@ def resume_pages(walk, anchor, phase, count, latest, heights, begin, cursor, rea
     return pages, earlier + [writer for writer, _, _ in prefix], phase
 
 
-def cold_notes(run, batch, heights, *, capacity, target=None, joined=False, walk=None):
+def cold_notes(run, batch, heights, *, capacity, target=None, joined=False, walk=None, clients=(A,)):
     """Recover two Notes from settled reads. An optional dict retains progress across stops.
 
     Start with an empty dict. On restart supply its verified contents and
@@ -373,8 +373,8 @@ def cold_notes(run, batch, heights, *, capacity, target=None, joined=False, walk
     else:
         anchor = dict(run=run, target=[position, step, start], slots=[newer, [previous, entry]])
         pages, earlier, phase = resume_pages(walk, anchor, phase, count, latest, heights, begin, cursor, read)
-    current = flat_note(run, ref, at, position, key, newer, pages, capacity)
-    prior = flat_note(run, other, observed, position - 1, pin[1:], [previous, entry], pages, capacity)
+    current = flat_note(run, ref, at, position, key, newer, pages, capacity, clients=clients)
+    prior = flat_note(run, other, observed, position - 1, pin[1:], [previous, entry], pages, capacity, clients=clients)
 
     # The prompt names the older Step and Note but omits the model Start.
     # Check that Start in its slot and the send against the newer Ask.

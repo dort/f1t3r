@@ -20,6 +20,7 @@
             // client can win later. Only the recorded winner owns this Note.
             if (position > 4 and key == [step, start] and step == ask and step == ref and
                 (client == "clientA" or (client == "clientB" and started > through)) and
+                not (WINDOW > through) and
                 not ((through - WINDOW) > started) and not (started > noted) and
                 not (noted > height) and
                 event == input and active == repair and repair == owner and start == writer and
@@ -50,13 +51,18 @@
                       readRecorded!(index, [position - 1, old, grant], height, *found) |
                       for (@prior <- found) {
                         match prior {
-                          [_, _, _, [_, _], [before, ["ModelNote", ["clientA", _, ["clientA", won, _], _], priorBase,
+                          [_, _, _, [_, _], [before, ["ModelNote",
+                            ["clientA", priorThrough, [priorClient, won, priorStart], _], priorBase,
                             ["Context", [2, previous, [first, checked, earlier, "Replace", _],
                              [initial, tested, origin, "Extend", program], data],
                              ["Question", source, question], [["User", "query-send"], ["Checkpoint", last, size, _]]],
-                            ["send.0", "fixture", priorEvent, _, ["Number", number], priorRepair, _, _], [], _],
+                            ["send.0", "fixture", priorEvent, _, ["Number", number], priorRepair, _, _], [], priorNote],
                             ["helper", _, sent], [["HTTP", "200", _, reported, _, _], spent]], confirmation] => {
                             if (old == before and old == question and grant == won and grant == reported and
+                                (priorClient == "clientA" or (priorClient == "clientB" and priorStart > priorThrough)) and
+                                not (WINDOW > priorThrough) and
+                                not ((priorThrough - WINDOW) > priorStart) and not (priorStart > priorNote) and
+                                not (priorNote > sent) and not (sent > height) and
                                 source == priorEvent and source != event and spent == [source, 1, 2, [old, grant], []] and
                                 priorRepair == previous and previous == earlier and previous != repair and
                                 first != ticket and priorBase == origin and

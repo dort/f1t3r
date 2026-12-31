@@ -1,9 +1,9 @@
 ; Compare each recovered Note with its own winning question, the offer
 ; it produced, the stored owner choice and its separate first debit.
 ; The preferred client need not have won. Match the actual role and
-; execution height to the original observation on each side.
-(exec 11 (, (Original $v $side $step $start $base $ticket $check $owner $mode $root $answer $shadow $client $at)
-            (Slot $v $side $step $start $base $ticket $check $owner $mode $root $answer $shadow $client $at)
+; execution height, window and encoding to all three observations.
+(exec 11 (, (Original $v $side $step $start $base $ticket $check $owner $mode $root $answer $shadow $window $recipe $client $at)
+            (Slot $v $side $step $start $base $ticket $check $owner $mode $root $answer $shadow $window $recipe $client $at)
             (Adopted $v $side $ticket $check $owner $mode $base)
             (Debit $v $side 1 2 $step $start))
          (, (BoundNote $v $side $step $start $ticket $check $mode $root $answer $shadow)))
@@ -17,8 +17,10 @@
 ; The selected MM2 trial binds both the answer and the Augment prediction.
 ; Compare the live job at the cut to the offer in the immutable Note
 ; and the read's job or helper grant. Neither observation permits a send.
-(exec 13 (, (BoundNote $v Before $old $grant $first $tested Replace $tail $prior Empty)
+(exec 13 (, (BoundNote $v Earlier $step $won $first $tested Replace $checkpoint $prior Empty)
+            (BoundNote $v Before $old $grant $first $tested Replace $tail $prior Empty)
             (BoundNote $v After $ask $start $ticket $check $mode $root $value $prediction)
+            (Previous $v $old $grant $step $won)
             (Previous $v $ask $start $old $grant)
             (Compared $v $ticket $check $mode $value $prediction)
             (OriginalJob $v $ask $start $offer $phase $helper)
@@ -29,4 +31,4 @@
             (Link $v Lesson $root $query)
             (Link $v Query $query $delivery)
             (Link $v Delivery $delivery $tail))
-         (, (Action $v Recovered $old $grant $ask $start $mode $phase $helper)))
+         (, (Action $v Recovered $step $won $old $grant $ask $start $mode $phase $helper)))

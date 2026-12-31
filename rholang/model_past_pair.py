@@ -51,14 +51,14 @@ class PastPair(model_past.Past):
             current = model_allowance.lookup(index, slots, target)
         except KeyError:
             return None
-        newer = ordinary(current, key)
+        newer = self.ordinary(current, key, height)
         if not newer or newer[0] != position - 2:
             return []
         pin = [position - 1, *current[0]]
         prior = self.read_prior(state[-2], state, run, pin, height)
         if not prior:
             return prior
-        older = ordinary(prior[3:5], current[0])
+        older = self.ordinary(prior[3:5], current[0], height)
         if older:
             page, total, n, event, base, store, through, _ = newer
             previous, rows, number, source, origin, original, _, sent = older
@@ -67,19 +67,24 @@ class PastPair(model_past.Past):
                 return [height, target, count, current, prior]
         return []
 
+    @staticmethod
+    def valid_grant(client, through, started, noted, height, *, sent=None):
+        # The four-slot comparison installs only A.
+        return client == "clientA"
 
-def ordinary(slot, key):
-    """Read only the short frozen prefix. Do not expand a checkpoint for this lookup."""
-    match model_flat.pack(slot):
-        case [[_, _], [step, ["ModelNote", ["clientA", through, ["clientA", start, _], _], base,
-              ["Context", store, ["Question", event, ask],
-               [["User", "query-send"], ["Checkpoint", page, total, _]]],
-              ["send.0", "fixture", source, question, ["Number", n], repair, _, _], [], _],
-              ["helper", _, sent], [["HTTP", "200", _, writer, _, _], debit]]]:
-            if (key == [step, start] and step == question == ask and event == source and
-                    repair == store[1] and start == writer and debit == [event, 1, 2, key, []]):
-                return page, total, n, event, base, store, through, sent
-    return None
+    def ordinary(self, slot, key, height):
+        """Read only the short frozen prefix. Do not expand a checkpoint for this lookup."""
+        match model_flat.pack(slot):
+            case [[_, _], [step, ["ModelNote", ["clientA", through, [client, start, started], _], base,
+                  ["Context", store, ["Question", event, ask],
+                   [["User", "query-send"], ["Checkpoint", page, total, _]]],
+                  ["send.0", "fixture", source, question, ["Number", n], repair, _, _], [], noted],
+                  ["helper", _, sent], [["HTTP", "200", _, writer, _, _], debit]]]:
+                if (self.valid_grant(client, through, started, noted, height, sent=sent)
+                        and key == [step, start] and step == question == ask and event == source
+                        and repair == store[1] and start == writer and debit == [event, 1, 2, key, []]):
+                    return page, total, n, event, base, store, through, sent
+        return None
 
 
 MODEL = PastPair("clientA", model_past.MODEL.cutoff)

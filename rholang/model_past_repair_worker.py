@@ -9,6 +9,12 @@ def decision(store, base):
     return [["Decide", ticket, check, mode], writer, "Adopted", [revision - 1, base], [revision, writer]]
 
 
+def previous_pair(run, batch, heights, *, capacity, walk, target=None):
+    """Recheck both original winners under the nine-role installation."""
+    return worker.cold_notes(run, batch, heights, capacity=capacity, target=target, joined=True,
+                             walk=walk, clients=model_clients.CLIENTS)
+
+
 def recover(run, batch, heights, *, capacity, walk=None, target=None):
     """Read the repair at the head or at [position, Step, Start].
 
@@ -54,15 +60,15 @@ def recover(run, batch, heights, *, capacity, walk=None, target=None):
         require(type(saved.get("head")) is int and saved["head"] <= count
                 and type(saved.get("height")) is int and saved["height"] <= at, "stale repair lookup")
     pin = [position - 1, step, start]
-    old, earlier = worker.cold_notes(run, batch, heights, capacity=capacity, target=pin, joined=True, walk=saved)
+    old, earlier = previous_pair(run, batch, heights, capacity=capacity, target=pin, walk=saved)
     require(saved["head"] >= count and old["delivery"][1] == send, "different preceding grant")
     original = old["context"][1]
     check_receipt({"first": first}, {"first": decision(original, old["base"])})
     writers = [ref]
 
     def expand(context, n, value, prediction):
-        return expand_lesson(run, read, saved, old, writers, context, n,
-                             confirmation=confirmation, outcome=(value, prediction))
+        return expand_history(run, read, saved, old, writers, context, n,
+                              confirmation=confirmation, outcome=(value, prediction))
 
     new = worker.checked_note(run, ref, at, position, key, current, capacity, expand,
                               clients=model_clients.CLIENTS, job=job)
@@ -75,18 +81,22 @@ def recover(run, batch, heights, *, capacity, walk=None, target=None):
 
 
 def live_start(before, batch, *, capacity):
-    """Start only from an open QueryAttempt. Fetch the earlier pair and lesson from scratch."""
+    """Rebuild an open question under the original repair or after the second lesson."""
     def expand(run, ref, observed, opened):
         (_, through, _, _), base, (_, (_, n), context) = opened
         _, store, (_, event, step), rows = context
         require(len(rows) == 2, "expected one lesson checkpoint")
         heights = [[ref, "QueryAttempt", observed]]
         saved = {}
-        old, earlier = worker.cold_notes(run, batch, heights, capacity=capacity, joined=True, walk=saved)
+        old, earlier = previous_pair(run, batch, heights, capacity=capacity, walk=saved)
         require(old["delivery"][2] <= through - model_clients.WINDOW, "send after the next Ask")
-        writers = [ref, base, *store[2][:3], event, step]
+        writers = [ref, event, step]
+        if store[0] == 2:
+            require(base == old["base"], "different original base")
+        else:
+            writers.extend([base, *store[2][:3]])
         read = model_past.verified_reader(batch, heights)
-        expanded = expand_lesson(run, read, saved, old, writers, context, n)
+        expanded = expand_history(run, read, saved, old, writers, context, n)
         check_writers(run, saved, old, earlier, writers)
         return expanded, heights[-1][2]
 
@@ -103,8 +113,8 @@ def check_writers(run, saved, old, earlier, writers):
     worker.check_turns(run, pages, old, earlier, [*saved["lookups"], *writers])
 
 
-def expand_lesson(run, read, saved, old, writers, context, n, *, confirmation=None, outcome=None):
-    """Verify the three pages between the earlier frozen request and the revised question."""
+def expand_history(run, read, saved, old, writers, context, n, *, confirmation=None, outcome=None):
+    """Verify a delivery page, plus the local query and lesson only after the change."""
     original = old["context"][1]
     _, (_, (_, _, _, old_context, offer, _, _), _, _) = saved["slots"][0]
     last = old_context[3][-1]
@@ -124,14 +134,18 @@ def expand_lesson(run, read, saved, old, writers, context, n, *, confirmation=No
 
     _, store, _, (user, cursor) = context
     match store:
+        case [2, *_] if outcome is None:
+            check_receipt({"store": store}, {"store": original})
+            require(n == old["number"] + 2, "unexpected original question")
+            lesson, local, prior = [], [], cursor
         case [4, _, [ticket, test, _, mode, ["open_tasks", "NoArgs", "Ids", program]], fallback, data]:
             require(mode in ("Augment", "Replace") and task_tool.legal(program)
                     and fallback == original[3] and data == original[4] + [["D", "open"]]
                     and n == old["number"] + 7, "unexpected repair or question")
+            lesson, previous = page(cursor, 4)
+            local, prior = page(previous, 3)
         case _:
             raise ValueError("missing second repair")
-    lesson, previous = page(cursor, 4)
-    local, prior = page(previous, 3)
     delivery, tail = page(prior, 4)
     # Before Start use the statement on the delivery page. After Note,
     # RepairLink also supplies the private confirmation for comparison.
@@ -146,6 +160,9 @@ def expand_lesson(run, read, saved, old, writers, context, n, *, confirmation=No
     confirmed = ["Did", "send.0", ["OwnerConfirmed", ["Accepted", run, offer, send], hold, owner]]
     check_receipt({"tail": tail, "rows": delivery}, {"tail": last, "rows": [
         ["Rested"], confirmed, ["Did", "open_tasks", old["value"]], ["User", "query-send"]]})
+    history = [*context[:3], [user, *lesson, *local, *delivery, *old["context"][3][1:]]]
+    if not lesson:
+        return history
     match lesson:
         case [["Rested"], result, ["Did", "propose", ["Revise", failed, checked, [],
               ["open_tasks", "NoArgs", "Ids", rejected], witness]], ["User", "include-waiting"]]:
@@ -161,4 +178,4 @@ def expand_lesson(run, read, saved, old, writers, context, n, *, confirmation=No
             "different rollback query")
     if outcome is not None:
         require([mode, *outcome] in report, "different selected answer or prediction")
-    return [*context[:3], [user, *lesson, *local, *delivery, *old["context"][3][1:]]]
+    return history

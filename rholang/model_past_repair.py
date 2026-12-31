@@ -15,6 +15,29 @@ class Repair(model_past_pair.PastPair):
                                         "repairLink!(index, journal.nth(0), facts, store, job, target, height, *result)")
         history = f'            ["{run}", ["ModelHistory", target]] =>'
         for old, new in (
+            # On this installation either model client could have won each
+            # of the two ordinary questions before the change of repair.
+            ('["clientA", through, ["clientA", start, _], _], base,',
+             '["clientA", through, [client, start, started], _], base,'),
+            ('repair, _, _], [], _],\n                  ["helper", _, _],',
+             'repair, _, _], [], noted],\n                  ["helper", _, claimed],'),
+            ('if (key == [step, start] and step == ask and step == ref and input == event and',
+             f'''if (key == [step, start] and step == ask and step == ref and input == event and
+                      (client == "clientA" or (client == "clientB" and started > through)) and
+                      not ({model_clients.WINDOW} > through) and
+                      not ((through - {model_clients.WINDOW}) > started) and not (started > noted) and
+                      not (noted > claimed) and not (claimed > height) and'''),
+            ('["clientA", _, ["clientA", won, _], _], origin,',
+             '["clientA", priorThrough, [priorClient, won, priorStart], _], origin,'),
+            ('active, _, _], [], _],\n                            ["helper", _, sent],',
+             'active, _, _], [], priorNote],\n                            ["helper", _, sent],'),
+            ('priorEvent == source and source != event and spent ==',
+             f'''(priorClient == "clientA" or (priorClient == "clientB" and priorStart > priorThrough)) and
+                                not ({model_clients.WINDOW} > priorThrough) and
+                                not ((priorThrough - {model_clients.WINDOW}) > priorStart) and
+                                not (priorStart > priorNote) and
+                                not (priorNote > sent) and not (sent > height) and
+                                priorEvent == source and source != event and spent =='''),
             ("readPage, pastPair,", "readPage, pastPair, repairLink,"),
             ("  contract entry(", layer + "\n  contract entry("),
             (history, route + history),
@@ -23,6 +46,12 @@ class Repair(model_past_pair.PastPair):
             source = source.replace(old, new)
         check_replies.check(source)
         return source
+
+    @staticmethod
+    def valid_grant(client, through, started, noted, height, *, sent=None):
+        return ((client == "clientA" or client == "clientB" and started > through)
+                and 0 <= through - model_clients.WINDOW <= started <= noted <= height
+                and (sent is None or noted <= sent <= height))
 
     def transition(self, state, actor, signal, deploy, *, run, height, preferred):
         if len(signal) != 2 or signal[0] != "RepairLink":
@@ -55,8 +84,7 @@ class Repair(model_past_pair.PastPair):
                   ["send.0", "fixture", source, query, ["Number", n], active, _, value] as offer, _, noted],
                   delivery, [["HTTP", "200", _, writer, _, _], debit]]]:
                 if not (position > 4 and key == [step, start] and step == ask == query and event == source
-                        and (client == "clientA" or client == "clientB" and started > through)
-                        and through - model_clients.WINDOW <= started <= noted <= height
+                        and self.valid_grant(client, through, started, noted, height)
                         and repair == active == owner and start == writer and debit == [event, 1, 2, key, []]
                         and mode in ("Augment", "Replace") and ticket in decisions):
                     return []
@@ -79,7 +107,7 @@ class Repair(model_past_pair.PastPair):
         prior = self.read_prior(state[-2], state, run, [position - 1, old, grant], height)
         if not prior:
             return prior
-        earlier = model_past_pair.ordinary(prior[3:5], [old, grant])
+        earlier = self.ordinary(prior[3:5], [old, grant], height)
         if not earlier:
             return []
         last, size, number, before, origin, original, _, sent = earlier
