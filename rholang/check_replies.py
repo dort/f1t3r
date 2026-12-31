@@ -331,6 +331,32 @@ ROUTE_HISTORY_GUARDS = (
         } else { out!([]) } } _ => out!([]) }"""),
 )
 
+ROUTE_CLAIM_GUARDS = (
+    ("entry", '"RouteClaim"', """["RUN_ID", ["RouteClaim"]] => {
+        for (@actor <- role) { if (actor == "runner") {
+        for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
+        new result in { routeClaim!(facts, store, job, journal, index, height, *result) |
+        for (@record <- result) { reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "RouteClaim",
+        "effect": ["Quiet"], "details": [*actual.toString(), record]}) } } } } else {
+        reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []}) } } }"""),
+    ("routeClaim", "spendConfirmation", """match [job, facts.nth(4), index.nth(2).get("Route")] {
+        [["ModelJob", ["Question", input, step], "clientA", _, [client, start, at], recipe],
+         ["Model", number], [_, _, _, _, [_, _, route], _, _]] => {
+        if (((client == "clientA" and route == "East1") or (client == "clientB" and route == "West1")) and
+            not (at > height) and index.nth(2).get("Route") ==
+            [start, number, input, step, [store.nth(1), recipe, route], client, at]) {
+        new found in { spendConfirmation!(facts, store, job, journal, index, height, *found) |
+        for (@view <- found) { match view {
+        [["Unreported", _, count, [ask, win], _, _], [[old, first], entry], confirmed] => {
+        new previous in { spendPrior!(facts, store, job, journal, index, [count - 1, old, first], height, *previous) |
+        for (@pair <- previous) { match pair {
+        [release, prior] => { new joined in {
+        archivedPair!(release, [height, [count, ask, win], count, [old, first], entry, confirmed], *joined) |
+        for (@latest <- joined) { if (latest == []) { out!([]) }
+        else { out!([index.nth(2).get("Route"), view.nth(0), latest, prior]) } } } }
+        _ => out!([]) } } } } _ => out!([]) } } } } else { out!([]) } } _ => out!([]) }"""),
+)
+
 ROUTE_FRESH_GUARDS = (
     ("entry", '"RouteFresh"', """["RUN_ID", ["RouteFresh"]] => {
         for (@actor <- role) { if (actor == "runner") {
@@ -643,10 +669,12 @@ SPEND_PAGE_GUARDS = (
         } } else { out!([]) } } _ => out!([]) }"""),
 )
 
-SPEND_CONFIRMATION_GUARDS = (
+SPEND_CONFIRMATION_ENTRY = (
     ("entry", '"SpendConfirmation"', """["SpendConfirmation"]] => { for (@actor <- role) { if (actor == "runner") {
         for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
         new result in { spendConfirmation!(facts, store, job, journal, index, height, *result)"""),
+)
+SPEND_CONFIRMATION_BODY = (
     ("spendConfirmation", "readClaim", """match [job, index] {
         [["ModelJob", ["Question", input, step], "clientA", _, [_, start, _], _],
          [count, [old, first], _, debit]] => {
@@ -941,10 +969,13 @@ class Processes:
         routed = "spendRoute" in bodies
         historical = "routeHistory" in bodies
         fresh = "routeFresh" in bodies
+        claimed = "routeClaim" in bodies
         paired = "routePair" in bodies
         released = "routeRelease" in bodies
         walk = "routeWalk" in bodies
-        if historical or fresh or paired or released or walk or ROUTE in self.tokens:
+        if historical or fresh or claimed or paired or released or walk or ROUTE in self.tokens:
+            require(not claimed or (fresh and "spendConfirmation" in bodies and "spendPrior" in bodies),
+                    "route claim needs both confirmed turns")
             require(not walk or released, "route walk needs release comparison")
             require(routed and historical and "routes" in self.tokens[:self.tokens.index("in")]
                     and SEND in self.tokens and self.tokens.count(ROUTE) == 2 + paired + released
@@ -962,7 +993,7 @@ class Processes:
                         "unexpected Spend page route")
                 guards += SPEND_PAGE_GUARDS
             if "spendPrior" in bodies:
-                require(paged and self.tokens.count("spendPrior") == 3 + interrupted + outcome + paired
+                require(paged and self.tokens.count("spendPrior") == 3 + interrupted + outcome + paired + claimed
                         and self.signatures["spendPrior"] ==
                         ["@facts", "@store", "@job", "@journal", "@index", "@target", "@height", "out"],
                         "unexpected Spend prior route")
@@ -994,6 +1025,11 @@ class Processes:
                             self.signatures["routeFresh"] == self.signatures["spendPast"],
                             "unexpected fresh route reader")
                     guards += ROUTE_FRESH_GUARDS
+                if claimed:
+                    require(self.tokens.count("routeClaim") == 3 and
+                            self.signatures["routeClaim"] == self.signatures["spendPast"],
+                            "unexpected route claim reader")
+                    guards += ROUTE_CLAIM_GUARDS
                 if paired:
                     require(self.tokens.count("routePair") == 3 and self.signatures["routePair"] ==
                             ["@facts", "@store", "@job", "@journal", "@index", "@position", "@height", "out"],
@@ -1013,7 +1049,9 @@ class Processes:
                 require(self.tokens.count("spendConfirmation") == 3 and
                         self.signatures["spendConfirmation"] == self.signatures["spendPast"],
                         "unexpected Spend confirmation route")
-                guards += SPEND_CONFIRMATION_GUARDS
+                guards += SPEND_CONFIRMATION_BODY
+                if not claimed:
+                    guards += SPEND_CONFIRMATION_ENTRY
             # seeded_copy includes execution height in every reply.
             height_field = '"height": height,' if '"height"' in self.tokens else ""
             for name, token, pattern in guards:

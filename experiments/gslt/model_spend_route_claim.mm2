@@ -1,0 +1,30 @@
+; The runner sees a first debit and the preceding two confirmed turns.
+; Only the comparison has the original inputs, decisions and winning grants.
+(exec 11 (, (Input $v Event $event)) (, (Source $v $event)))
+(exec 12 (, (Input $v Buffer $event)) (, (Source $v $event)))
+(exec 13 (, (Grant $v 16 $last) (Grant $v 14 $previous)
+            (Owner $v 15 $a) (Owner $v 13 $b)
+            (Pairs $v 15 $a $last $previous 13 $b $previous)
+            (Source $v $event)
+            (Unreported $v 16 $last $event 1 2 $step $start)
+            (Ask $v 40 $event $step $repair $recipe)
+            (Frozen $v 40 $event $step $repair $recipe $who $start $at))
+         (, (First $v $event $step $repair $recipe $who $start $at)))
+
+(exec 14 (, (First $v $event $step $repair $recipe $who $start $at)
+            (ModelStarted $v $start 40 $event $step $repair $recipe $route $who $at)
+            (Saved $v $start 40 $event $step $repair $recipe $route $who $at)
+            (Rebuilt $v Unreported 40 $event $step $start $repair $recipe $who $at $route $bytes Unknown)
+            (Prepared $v $step $route $bytes))
+         (, (Spent $v $who $route $step $start $bytes)))
+
+; Require positive evidence from both handlers, even for zero arrivals.
+(exec 15 (, (Spent $v clientA East1 $step $start $bytes) (Handler $v West1 0 Empty))
+         (, (Check $v East1 $step $start $bytes)))
+(exec 16 (, (Spent $v clientB West1 $step $start $bytes) (Handler $v East1 0 Empty))
+         (, (Check $v West1 $step $start $bytes)))
+(exec 17 (, (Check $v $route $step $start $bytes) (Handler $v $route 0 Empty))
+         (, (Action $v NoArrivalYet $route $step $start)))
+(exec 18 (, (Check $v $route $step $start $bytes) (Handler $v $route 1 Received)
+            (Arrival $v $route $step $bytes 200))
+         (, (Action $v Arrival $route $step $start)))

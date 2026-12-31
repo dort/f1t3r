@@ -40,8 +40,8 @@ def replay_client(run, batch, heights, *, before, grant, route):
 
 
 class Prefix(TaggedScript):
-    def __init__(self, source):
-        super().__init__(source, fresh.MODEL)
+    def __init__(self, source, model):
+        super().__init__(source, model)
         self.decisions = {}
 
     def issue(self, actor, signal, expected):
@@ -51,12 +51,13 @@ class Prefix(TaggedScript):
         return reply, writer
 
 
-class FreshTests(HistoryFixture):
+class FreshFixture(HistoryFixture):
+    model = fresh.MODEL
+
     @classmethod
     def setUpClass(cls):
-        cls.model = fresh.MODEL
         cls.source = cls.model.install(RUN, model_clients.KEYS, preferred=A)
-        script = Prefix(cls.source)
+        script = Prefix(cls.source, cls.model)
         script.through_35()
         script.ask()
         script.release()
@@ -102,6 +103,8 @@ class FreshTests(HistoryFixture):
         receipt = model_flat.pack(dict(run=RUN, kind=kind, state=won[:3], effect=effect, details=details))
         return won, ("s40", receipt, self.observe(won, client, "after40", 21031))
 
+
+class FreshTests(FreshFixture):
     def finish(self, mode, client, style):
         state = self.opened[mode]
         reads = Reads(state, 21013)
