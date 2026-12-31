@@ -679,8 +679,16 @@ Start rechecks the exact owner decision behind a released Ask.
 After a synthetic loss or substitution between wake and Start
 the client produced no request. With the original Pause writes
 available, 32 schedules continued through both releases and
-opened question 37. Recovery of the second release without a
-key remains open.
+opened question 37.
+
+A [cold client on Spend](../handoffs/claude_and_iterfly_mm2_past.md#finding-report-13-with-two-runner-reads)
+needed no saved key for the second release. ModelHistory found
+the first debit at 13. ReleaseHistory checked that exact report
+and the live Ask. The client followed the confirmed pair back
+to the lesson and checked both owner decisions. All 32 offline
+requests for 35 matched the Pause writes in 15 runner reads.
+No losing Start produced a request. The committed general
+reader still stalls on a fresh input at 37 after both pairs.
 
 The separate [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#one-live-helper-grant)
 keeps one current helper grant and seals its predecessor when a

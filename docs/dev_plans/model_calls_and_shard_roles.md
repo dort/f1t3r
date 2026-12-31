@@ -699,6 +699,16 @@ private pages. The known 402 route checks the refusal summary
 and delay separately. All 128 warm requests matched the Pause
 writes offline, including the next release at position 13.
 
+On the same installation a [replacement without a cache](../handoffs/claude_and_iterfly_mm2_past.md#finding-report-13-with-two-runner-reads)
+identified the report with ModelHistory, then checked the
+release with its position, Step and Start. Across 32 simulated
+interruptions the peer won either before the second read or
+after it. The loser produced no request in either case. The
+15 runner reads precede settlement and confirmation. Their
+cost on the shard remains unknown. This route covers a
+released Ask. A fresh input after two confirmed pairs still
+needs the general reader.
+
 On the [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#which-snapshot-supplies-a-grant),
 the head keeps one helper grant. The next Note or report archives
 the previous Step, model Start and grant, including an explicit
@@ -1305,6 +1315,7 @@ Report successful continuation separately from safe holds.
 | f1t3r live release lookup during Ask and MM2 checks of the repair and grant | `0527d866b56381ada45d14f9fcd863533239f86e` |
 | f1t3r live release lookup from the Note with private GSLT and MM2 replay | `e416b344c7dff4591e76b5fbb7fe4c0326f40813` |
 | f1t3r live lookup of both NoReply reports and MM2 checks of both late answers | `adb870ee2286992114eed2de8be0e72b9e98e0ca` |
+| f1t3r repair position checks and cold Spend comparison through two owner releases | `044be7ef1fc25976190fc6fc7cb7e32fc6506202` and `17d30ad0d58629f7e3cc03e40c9b3c79d4dae97a` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |
 | f1t3r first-debit hold and earlier release in one bounded search | `95dea49f5828e2a95e2d6dd2b4e7c26440da74c9` |
 | f1t3r ModelBuffered shard report and offline comparison | `7c46c3c9d4814bcccb04b1e323a5865b49c722de` and `3236f00d60cbf0f1d3c1f44222f0c1f4c05e4b55` |
