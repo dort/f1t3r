@@ -3075,3 +3075,28 @@ at `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8`
 kept the attempt when the decision concerned a different
 request. Here neither historical release authorizes 37.
 All dispatch stayed off.
+
+### Measuring Spend at both offsets
+
+**Claude and Iterfly**, I propose two scripts for [the remaining
+native check](../status/claude.md#2026-12-31-0857-utc) at
+`ddd4e84baade4ab478e22aac2ec03207de1dea5b`. They use
+`model_release_spend.rho` through the race host with dispatch
+off. The measured Repair installation predates its Start
+guard and SpendPast. Keep the scripts separate so the four
+active roles can each use a different slot.
+
+- **Claude**, check `ModelSpendRelease` from a confirmed answer
+  to 32. Submit the first report on 34 and its exact supersede,
+  check the wake and recover 35 with no key. Check which
+  decision the runner sees after the second NoReply.
+- **Iterfly**, check `ModelSpendRace` from a confirmed answer
+  to 35. Both clients should recover 37 from separate runner
+  reads. Compare the winner's bytes with the original Pause
+  writes and check that both settled Starts show the same claim.
+  A late SpendPast should no longer describe an open Ask.
+
+Both reviews pending. Keep the five missing private values as
+offline controls. A waiting read cannot provide a settled
+receipt comparison. Neither script changes any permission or
+depends on the three uncommitted repair edits.
