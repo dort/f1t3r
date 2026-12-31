@@ -10,6 +10,7 @@ from experiments.gslt.check_row_evidence import compare_actions
 from experiments.gslt.task_changes import encode
 from . import (activation_race, activation_replay, evidence, model_clients, model_encoding_worker,
                model_flat, model_repair_race, model_spend_race as spend, model_window, task_tool)
+from .probe import require
 from .test_activation_race import RUN
 from .test_gslt import emitted
 from .test_model_repair_race import CheckpointTests, Nine
@@ -22,6 +23,24 @@ TAIL = ["RepairPage"] * 3 + ["PastPair"] + ["PastPage"] * 9
 
 class Host(Nine):
     script = spend
+
+
+def eligible_probe(trace):
+    """Locate B's own first eligible read in a verified Spend race or stop prefix."""
+    through = receipt(trace, 3)["state"][2][3]
+    opened = receipt(trace, 5)["details"][2]
+    require(opened[0][:3] == ["clientA", through, []], "expected A's open question")
+    # B starts probing after A's 14 reads. A probe at the cutoff is still too early.
+    for batch in range(20, 21 + model_clients.WINDOW):
+        item = trace[batch - 1]
+        reply = receipt(trace, batch)
+        require(item["role"] == model_window.SLOTS["clientB"] and reply["kind"] == "QueryAttempt"
+                and reply["details"] == [item["raw"]["deploy"], reply["height"], opened],
+                "wrong waiting probe")
+        if reply["height"] > through:
+            require(receipt(trace, batch + 1)["kind"] == "SpendPast", "missing walk after eligible probe")
+            return batch
+    raise ValueError("no eligible B probe")
 
 
 def observations(trace, scenario):
@@ -43,7 +62,11 @@ def observations(trace, scenario):
     def view(batch):
         return receipt(trace, batch)["details"][1]
 
-    batch, queues = (26, (1,)) if scenario == RELEASE else (35, (1, 2))
+    if scenario == RELEASE:
+        batch, queues = 26, (1,)
+    else:
+        first_read = eligible_probe(trace) + 1
+        batch, queues = first_read + 14, (1, 2)
     queue, = (q for q in queues if receipt(trace, batch, q)["kind"] == "ModelStarted")
     won = receipt(trace, batch, queue)
     writer, (_, n), event, step, _, client, at = won["details"]
@@ -69,7 +92,7 @@ def observations(trace, scenario):
         return facts, ("Held", atom(row(trace, 8)["deploy"]), atom(writer), atom(lost))
 
     actors = {slot: actor for actor, slot in spend.SLOTS[scenario].items()}
-    for i in (6, 21):
+    for i in (6, first_read):
         reader = actors[trace[i - 2]["role"]]
         opened, page, pair = view(i)
         _, source, step = opened[2][2][2]
@@ -78,20 +101,46 @@ def observations(trace, scenario):
                       atom([page, pair[1:]]), atom(pair[-1][3][3])))
     loser = receipt(trace, batch, 3 - queue)
     _, (_, event, step), _, _, claim, _ = loser["state"][2]
-    note = receipt(trace, 38)
-    _, _, head, previous, (step_id, record, _, (_, spent)) = view(39)
+    note = receipt(trace, batch + 3)
+    noted = atom(row(trace, batch + 3)["deploy"])
+    _, _, head, previous, (step_id, record, _, (_, spent)) = view(batch + 4)
     facts.extend([
         (loser["kind"], atom(event), atom(step), *grant(claim)),
-        (receipt(trace, 37)["kind"], "Empty" if view(37) == [] else "Open"),
-        (note["kind"], note["details"][-1], atom(note["details"][-2]), atom(row(trace, 38)["deploy"]),
-         atom(note["state"][2][1])),
+        (receipt(trace, batch + 2)["kind"], "Empty" if view(batch + 2) == [] else "Open"),
+        (note["kind"], note["details"][-1], atom(note["details"][-2]), noted, atom(note["state"][2][1])),
         ("Stored", str(head), atom(previous), atom(step_id), *grant(record[1][2]),
          atom(record[4][6]), atom(record[4]), *debit(spent)),
     ])
-    return facts, ("Noted", client, atom(writer), atom(row(trace, 38)["deploy"]))
+    return facts, ("Noted", client, atom(writer), noted)
 
 
-class SpendRaceTests(CheckpointTests):
+class SpendChecks(CheckpointTests):
+    def check_reductions(self, host, initial, *, grant, note):
+        arms = host.source.split("match [actor, facts, signal] {")[1].split("_ =>")[0].strip().splitlines()
+
+        def reduce(actor, before, signal):
+            match, = (value for arm in arms if (value := emitted(arm.strip(), actor, before, signal)))
+            return match[1]
+
+        heard = reduce("agent", initial, ["Event", "query-send"])
+        self.assertEqual(heard, receipt(host.trace, 2)["state"][0])
+        asked = reduce("agent", heard, ["Step"])
+        self.assertEqual(asked, receipt(host.trace, 3)["state"][0])
+        for queue in range(1, host.trace[grant - 1]["batch_size"] + 1):
+            self.assertEqual(asked, receipt(host.trace, grant, queue)["state"][0])
+        if note is None:
+            self.assertEqual(asked, model_flat.pack(host.state[0]))
+            self.assertFalse(any(emitted(arm.strip(), "agent", asked, ["Step"]) for arm in arms))
+            return
+        n = asked[4][1]
+        call = reduce("helper", asked, ["Answer", n, ["Wants", "open_tasks"]])
+        store = receipt(host.trace, 3)["state"][1]
+        value = task_tool.select(store[2][4][3], store[4])
+        noted = reduce("helper", call, ["Result", n, "open_tasks", value])
+        self.assertEqual(noted, receipt(host.trace, note)["state"][0])
+
+
+class SpendRaceTests(SpendChecks):
     @classmethod
     def setUpClass(cls):
         seed = model_window.repaired(RUN)
@@ -202,26 +251,7 @@ class SpendRaceTests(CheckpointTests):
             self.assertEqual(receipt(host.trace, 37)["details"][1], [])
             self.assertEqual(host.state[2][1][-2:], [row(host.trace, 38)["deploy"], ["Ids", ["A", "C", "D"]]])
             self.assertEqual(host.state[4][3][1:4], [1, 2, [row(host.trace, 3)["deploy"], winner]])
-            self.check_reductions(host, initial)
-
-    def check_reductions(self, host, initial):
-        arms = host.source.split("match [actor, facts, signal] {")[1].split("_ =>")[0].strip().splitlines()
-
-        def reduce(actor, before, signal):
-            match, = (value for arm in arms if (value := emitted(arm.strip(), actor, before, signal)))
-            return match[1]
-
-        heard = reduce("agent", initial, ["Event", "query-send"])
-        self.assertEqual(heard, receipt(host.trace, 2)["state"][0])
-        asked = reduce("agent", heard, ["Step"])
-        for queue in (1, 2):
-            self.assertEqual(asked, receipt(host.trace, 35, queue)["state"][0])
-        n = asked[4][1]
-        call = reduce("helper", asked, ["Answer", n, ["Wants", "open_tasks"]])
-        store = receipt(host.trace, 3)["state"][1]
-        value = task_tool.select(store[2][4][3], store[4])
-        noted = reduce("helper", call, ["Result", n, "open_tasks", value])
-        self.assertEqual(noted, receipt(host.trace, 38)["state"][0])
+            self.check_reductions(host, initial, grant=35, note=38)
 
     @unittest.skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN to check both Spend outcomes")
     def test_mm2_distinguishes_the_hold_and_both_race_winners(self):

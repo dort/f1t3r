@@ -1,13 +1,23 @@
-; Classify one already verified serial schedule. An explicit empty
-; reply can stop the reader. Only the settled grant, confirmation
-; and archive tell us who won and which question the grant spent.
+; The serial prefix ends at the winner's own confirmation. The
+; reader's empty page alone establishes neither a winner nor a Note.
 (exec 11 (, (Probe $v clientB 37 $input $step $version Open)
             (Successor $v 37 $step 12 12 $cursor $previous $first)
             (Delivery $v 37 $step 11 10 $cursor $previous)
-            (Serial $v $first $start $last)
+            (Serial $v $first $start $last $confirm)
             (ModelStarted $v 37 $input $step $version clientA $start $at)
             (Lookup $v 37 $input $step $version 11 10 $cursor $previous $last)
             (SpendPage $v $last Empty)
-            (Confirmed $v 37 $input $step clientA $start $at)
-            (Stored $v 15 $input 1 2 $step $start clientA $start $at))
+            (Confirmed $v clientA $confirm 37 $input $step $version clientA $start $at))
+         (, (GrantAfterPage $v $input $step $start $at $last)))
+
+(exec 12 (, (GrantAfterPage $v $input $step $start $at $last)
+            (Note $v clientA $start $note $offer)
+            (Stored $v 15 $input 1 2 $step $start clientA $start $at $note $offer))
          (, (Action $v Stopped clientB $last clientA $start)))
+
+; A cold audit before Note can instead account for the spent unit
+; and exact prepared bytes. It says nothing about outside acceptance.
+(exec 13 (, (GrantAfterPage $v $input $step $start $at $last)
+            (Prepared $v 37 $step $start $bytes)
+            (Unreported $v 37 14 1 $input $step $start clientA $at $bytes Unknown))
+         (, (Action $v Unreported clientA $start $last)))
