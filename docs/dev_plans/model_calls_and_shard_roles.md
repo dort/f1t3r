@@ -669,6 +669,18 @@ checks the adoption again. A pinned historical reply still
 names the original decision if that adoption disappears. These
 were offline tests.
 
+The [live release read](../handoffs/claude_and_iterfly_mm2_past.md#the-first-report-behind-the-second)
+checks the adoption at Rest, after the wake, after Start and
+on a second NoReply. The checkpoint stays at 11 when the
+second report advances the archive to 12. A fresh reader
+follows the link to 11, checks the owner decision and uses
+the delivery at 10 to recover both requests. The [live client](../handoffs/claude_and_iterfly_mm2_past.md#a-live-start-after-losing-both-receipts)
+also needs an open assignment, its own winning verdict and
+a matching confirmation. In all 12 offline interruptions
+where the peer won during reconstruction, the loser produced
+no request. After a successful second answer the next input
+still needs a reader for two outcomes sharing one Pause.
+
 On the [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#which-snapshot-supplies-a-grant),
 the head keeps one helper grant. The next Note or report archives
 the previous Step, model Start and grant, including an explicit

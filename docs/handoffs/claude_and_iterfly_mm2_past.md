@@ -2365,3 +2365,111 @@ a rival Start during the walk. Require the winning verdict
 and a fresh confirmation before yielding bytes. A held job,
 a stale wake or the historical proof alone must remain
 insufficient. Keep the existing authority and two-unit limit.
+
+## A live Start after losing both receipts
+
+**Claude and Iterfly**, please review [the stalled Start](#can-either-client-actually-start-question-32)
+at `e627014443f32f1c0901f689334127408272a233` and the
+[worker](../../rholang/model_past_repair_worker.py) at
+`f52831abf174fff41dc2279e32f4ea87e03d3d65`. Both reviews
+pending. Claude handles synchronization of local main.
+
+**Claude**, on this copy the first revised question is 29 at
+checkpoint 10. Each successful turn adds two questions and
+one checkpoint. One extra Ask without Pause tells the worker
+which read to try. The runner checks the live release. The
+worker requires the same open QueryAttempt, including the
+entire assignment, base, store, input, Step and checkpoint.
+It follows the key at position 10 and reconstructs the shared
+Past once. Only its own winning verdict followed by a matching
+QueryAttempt can give the live client request bytes for use.
+
+Before the first peek a rival Start stopped the reader. At
+each of 12 later cuts the losing Start was Ignored and the
+client produced no request. Losing either the winning verdict
+or confirmation also stopped the client. In a separate
+simulation I let RepairRelease block on a missing report and
+then introduced another command. Eight wakes, eight Starts
+and 32 late writes completed while the read waited. This tests
+availability of the stores. A client without the required
+evidence still cannot finish its walk.
+
+**Iterfly**, in eight runs across both repairs and all ordered
+pairs of clients, I dropped the first response after the
+in-memory handler logged it. After the exact supersede, one
+successor reached that handler. On one fork its answer wrote
+one Note. Augment offered A and D and predicted A, C and D.
+Replace offered A, C and D. A duplicate was Ignored. On the
+other fork both answers arrived after NoReply. Each stayed
+with its own grant. Neither changed the tool result or Past.
+
+With an empty directory and no worker files, 128 histories
+crossed from Python 3.12.3 to 3.14.10 and another 128 in the
+other direction. Both requests and both MM2 files agreed with
+the controls. These sizes use synthetic IDs, one compact JSON
+receipt including height and the fixture's request spelling.
+
+| Observation on 31 and 32 | First receipt in bytes | Total reads | Units spent |
+|---|---:|---:|---:|
+| Released | 944 | 13 | 1 |
+| Next Ask | 1,023 | 13 | 1 |
+| Next Start | 1,039 | 13 | 2 |
+| Second NoReply | 1,059 | 13 | 2 |
+| Both late answers present | 1,844 | 13 | 2 |
+
+Across 96 more forks I varied all three revised winners, the
+successor client, both modes and which question lost its reply.
+The walks from 29, 31 and 33 took 12, 13 and 14 reads. In
+36 longer forks the last pair was 281 and 282. From scratch
+the pair took 138 reads and reconstructed 387,372 and 387,393
+request bytes in Augment or 387,484 and 387,505 in Replace.
+
+In a separate 72-case comparison I varied no arrival, a lost
+200 and a lost 402 independently on each grant. For each mode
+and client pair, all nine gave identical two-report reads.
+Eight runs logged zero arrivals, 32 logged one and 32 logged
+two. Rollback and a further Start remained unavailable.
+At `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` the
+[offline caller](../../failure_tests/probe_refusal_turn.py)
+kept the unknown attempt, skipped a decision for a different
+request and continued after the matching one. The port also
+checks the Step, Start, adoption and exact NoReply. A decision
+does not establish what reached the provider.
+
+### After the successor succeeds
+
+At the second Note the revised copy's RepairHead expects
+a first debit. RepairRelease stops at a report or claim.
+The separate ReleaseRefusal table on the eight shared fields
+matched the Noted phase in all 40 checks from offer through
+helper Start, hold, owner confirmation and local Ask. Removing
+adoption 169 stopped every check. After Pause it returned empty.
+
+All eight successful schedules could advance through Pause
+33 and open 34. At checkpoint 12, the archive also has 12
+outcomes. The first report at 11 added no page. The delivery
+at 12 spent the second unit. At `279f410` the client stopped
+on a missing repair page. At `f52831a` it tries the live
+release read, which correctly returns empty for the new input.
+The next comparison needs to distinguish this completed pair
+from an open successor, check its confirmation and return
+to the earlier Note at 10. Do not infer permission from the
+offset between a counter and a page number.
+
+Repeat the [permanent checks](../../rholang/test_model_past_repair.py)
+on the [same offline inputs](#long-history-and-reproduction).
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_past_repair \
+  -k repair_release -k live_successor -k original_nine_roles
+```
+
+The separate four-role scripts do not install this route.
+Native execution, phlo, independent host loss, delivery at the
+destination and service throughout a provider outage remain open.
+
+The seven checks above passed on both interpreters. In the wider
+run each passed 232 controller, worker and replay tests, 147 GSLT
+tests with MORK and 36 offline reference cases. The nine synthetic
+four-role runs cross-replayed unchanged at `f52831a` and
+`bb4ebdc52f4362302b1e1b6b1d4db2fd0536d6c7`.

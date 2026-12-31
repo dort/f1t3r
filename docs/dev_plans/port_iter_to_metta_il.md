@@ -651,8 +651,19 @@ also reported NoReply. A fresh peek refused the second hold.
 Neither a hold nor a late answer authorizes a repeat. The
 [wake after release](../handoffs/claude_and_iterfly_mm2_past.md#the-wake-after-the-owner-release)
 now checks the current adoption before opening question 32.
-Only Start spends the next unit. A cold walk over both reports
-and service during the outage remain open on this copy.
+Only Start spends the next unit.
+
+After [losing both the key and the release receipt](../handoffs/claude_and_iterfly_mm2_past.md#the-first-report-behind-the-second),
+one runner read recovered the decision and found the first
+report behind the second. Twelve more reads reconstructed both
+requests. [Either client](../handoffs/claude_and_iterfly_mm2_past.md#a-live-start-after-losing-both-receipts)
+could win question 32 after the exact release and wake. A
+success reached the tool once. Two late answers left memory
+unchanged. The same reads fit zero, one or two arrivals at
+the in-memory provider. These offline results leave a gap
+after success. The agent opened question 34 but the client
+could not follow a confirmed turn with two debits and one
+Pause. Continued service during an outage remains open.
 
 The separate [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#one-live-helper-grant)
 keeps one current helper grant and seals its predecessor when a
