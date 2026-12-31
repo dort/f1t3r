@@ -204,7 +204,7 @@ def _replay(directory, *, stopped):
 
     first = trace[0]["raw"]["views"]["observer"]
     installation = first["receipts"][0]
-    slotted = (*activation_race.SERIAL_MODELS, *activation_race.REPAIR_MODELS)
+    slotted = (*activation_race.SERIAL_MODELS, *activation_race.NINE_ROLE_MODELS)
     if stopped and outcome["scenario"] in slotted and "slots" in installation:
         # The last reader may never have submitted. Recover its public
         # identity from Installed, then check the complete rendered term
@@ -298,6 +298,12 @@ if __name__ == "__main__":
         print(f"{checked['observations']} deploys checked, {checked['turns']} confirmed turns through Pause")
     elif checked["scenario"] == "ModelRepairCold":
         print(f"{checked['observations']} deploys checked, both requests matched in {checked['reads']} cold reads")
+    elif checked["scenario"] == "ModelSpendRelease":
+        print(f"{checked['observations']} deploys checked, question 35 matched in {checked['reads']} reads, "
+              "second NoReply held")
+    elif checked["scenario"] == "ModelSpendRace":
+        print(f"{checked['observations']} deploys checked, question 37 matched for {checked['winner']} "
+              f"through queue {checked['queue']}, {checked['reads']} reads per client")
     elif checked["scenario"] in activation_race.RESTART_MODELS:
         print(f"{checked['observations']} deploys checked, two fresh grants, successor {checked['outcome']}")
     elif checked["scenario"] == "ModelPastResume":

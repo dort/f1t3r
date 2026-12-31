@@ -30,7 +30,9 @@ RELEASE_MODELS = ("ModelRelease", "ModelRecorded", "ModelPast", "ModelPastPair",
 RESTART_MODELS = {"ModelRestart": "Refused", "ModelRestartHeld": "Reported", "ModelRestartNote": "Noted"}
 SERIAL_MODELS = ("ModelAtAsk", "ModelOpen", "ModelPreferred", "ModelBuffered", *RELEASE_MODELS, *RESTART_MODELS)
 REPAIR_MODELS = ("ModelRepairTurn", "ModelRepairRace", "ModelRepairCold")
-MODEL_SCENARIOS = ("ModelWindow", *SERIAL_MODELS, *REPAIR_MODELS)
+SPEND_MODELS = ("ModelSpendRelease", "ModelSpendRace")
+NINE_ROLE_MODELS = (*REPAIR_MODELS, *SPEND_MODELS)
+MODEL_SCENARIOS = ("ModelWindow", *SERIAL_MODELS, *NINE_ROLE_MODELS)
 SCENARIOS = ("Keep", "Activate", "Race", "PendingCall", *MODEL_SCENARIOS, *TRIAL_SCENARIOS, *DRAFT_SCENARIOS,
              *USE_SCENARIOS, *ROW_SCENARIOS)
 OPEN = [["Open", [["Status", "Active"]]], ["Open", [["Status", "Waiting"]]]]
@@ -210,9 +212,13 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
         installation, seed, continuation = pending_race.fixture(run, keys)
     elif scenario in MODEL_SCENARIOS:
         from . import model_counted, model_window
-        model_slots = scenario in SERIAL_MODELS or scenario in REPAIR_MODELS
-        if scenario in REPAIR_MODELS:
-            from . import model_past_worker, model_repair_race as script
+        model_slots = scenario in SERIAL_MODELS or scenario in NINE_ROLE_MODELS
+        if scenario in NINE_ROLE_MODELS:
+            from . import model_past_worker
+            if scenario in SPEND_MODELS:
+                from . import model_spend_race as script
+            else:
+                from . import model_repair_race as script
             installation, seed = script.fixture(run, keys, scenario)
         elif scenario == "ModelBuffered":
             from . import model_buffered_race as script
@@ -297,7 +303,7 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
                 term = installation
             elif scenario == "PendingCall":
                 term = flat_adapter.term(signal, run, uri)
-            elif scenario in REPAIR_MODELS:
+            elif scenario in NINE_ROLE_MODELS:
                 term = model_past_worker.command_term(run, uri, signal)
             elif scenario in MODEL_SCENARIOS:
                 term = model_counted.command_term(run, uri, signal)
@@ -379,7 +385,7 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
         if model_slots:
             expected["slots"] = keys
         check_receipt(installed, expected)
-        if scenario in REPAIR_MODELS:
+        if scenario in NINE_ROLE_MODELS:
             result = script.exercise(run, seed, batch, scenario)
         elif scenario in RESTART_MODELS:
             result = script.exercise(run, seed, batch, RESTART_MODELS[scenario])

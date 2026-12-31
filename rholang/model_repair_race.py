@@ -33,30 +33,36 @@ def identities(keys, scenario):
 
 
 def fixture(run, keys, scenario):
-    source = MODEL.install(run, identities(keys, scenario), preferred=A)
+    return seeded(run, keys, scenario, MODEL, releases=0 if scenario == "ModelRepairCold" else None)
+
+
+def seeded(run, keys, layout, controller, *, releases):
+    """Optionally cross the second lesson and finish zero or more released turns."""
+    source = controller.install(run, identities(keys, layout), preferred=A)
     require(source.count('"uri": uri') == 1, "unexpected installation receipt")
     source = source.replace('"uri": uri', '"uri": uri' + model_window.slot_field(keys))
     # The branch checker requires the empty archive and genesis store.
     # Check the controller before substituting either synthetic prefix.
     source, seed = model_serial.seeded_copy(source, run, model_release_race.MODEL)
     seed = [*seed, {}, {}]
-    if scenario == "ModelRepairCold":
-        # Only the prefix is synthetic. Both Starts, both reports, the
-        # supersede, wake and all recovery reads are separate submissions.
-        prefix = Script(run, seed, None)
+    if releases is not None:
+        prefix = Script(run, seed, None, controller=controller)
         prefix.turns(release=True)
         prefix.lesson()
         prefix.turn()
+        for _ in range(releases):
+            prefix.turn(release=True)
         seed = prefix.state
-        source = checkpoint(source, seed)
+        source = checkpoint(source, seed, releases)
     return source, seed
 
 
-def checkpoint(source, state):
+def checkpoint(source, state, releases=0):
     """Render the private cells exactly as Pause, writeNote and Confirm store them."""
     facts, store, job, decisions, index, slots, steps, trail, confirmations, pages = state
-    require(index[0] == 10 and len(pages) == 11 and len(confirmations) == 9 and not job,
-            "wrong prefix for question 31")
+    require(index[0] == 10 + 2 * releases and len(pages) == 11 + releases
+            and len(confirmations) == 9 + releases and not job
+            and model_flat.pack(facts[2]) == ["At", ["Number", 31 + 3 * releases]], "wrong repair prefix")
 
     def literal(value):
         return json.dumps(model_flat.pack(value), separators=(",", ":"))
@@ -78,8 +84,8 @@ def checkpoint(source, state):
 
 
 class Script(model_serial.Script):
-    def __init__(self, run, seed, batch):
-        super().__init__(run, seed, batch, MODEL, READS)
+    def __init__(self, run, seed, batch, *, controller=None, reads=READS):
+        super().__init__(run, seed, batch, MODEL if controller is None else controller, reads)
 
     def accept(self, actor, signal, result, expected):
         receipt, writer = result
@@ -93,7 +99,7 @@ class Script(model_serial.Script):
         # Deterministic offline prefix, with unmistakable fixture writers.
         at = 1100 + len(self.heights)
         writer = f"seed-{at:0135d}"
-        kind, self.state, effect, details = MODEL.transition(
+        kind, self.state, effect, details = self.controller.transition(
             self.state, actor, model_counted.convert(signal, expand=True), writer,
             run=self.run, height=at, preferred=A)
         require(kind == expected, f"unexpected seed transition {kind} for {expected}")
@@ -205,19 +211,20 @@ class Script(model_serial.Script):
                 and proof["request_body"] == request["payload"].hex(), "wrong winning grant")
         return dict(queue=index + 1, winner=winner, start=writer, through=through, note=note)
 
+    def checked_reads(self, commands):
+        (actor, command), = commands
+        require(actor == "runner" and command[0] in self.reads, "expected a runner read")
+        result, = self.batch(commands)
+        self.verify(actor, command, *result, command[0])
+        return [result]
+
     def cold(self):
         self.ask()
         first, report, one, owner = self.release()
         second, lost, two = self.missing()
         reads = []
 
-        def checked(commands):
-            (actor, command), = commands
-            result, = self.batch(commands)
-            self.verify(actor, command, *result, command[0])
-            return [result]
-
-        proof = model_past_repair_worker.released(self.run, checked, reads, capacity=CAPACITY)
+        proof = model_past_repair_worker.released(self.run, self.checked_reads, reads, capacity=CAPACITY)
         require(proof["status"] == "Reported" and proof["head"] == 12 and proof["decision"][0] == owner
                 and len(reads) == 13, "incomplete cold recovery")
         for name, refs, writer, body in (("first", first, report, one), ("second", second, lost, two)):

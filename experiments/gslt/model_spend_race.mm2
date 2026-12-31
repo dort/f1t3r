@@ -1,0 +1,28 @@
+; Check the settled observations on one isolated copy. These conclusions
+; classify recorded outcomes only. Neither one authorizes a send.
+(exec 11 (, (ModelStarted $v $n $input $step $start $client $at)
+            (Confirmed $v $n $input $step $start $client $at))
+         (, (Winner $v $n $input $step $start $client $at)))
+
+; The pin includes the immutable report, owner command and previous link.
+; The second debit survives the advance from head 13 to head 14.
+(exec 12 (, (Winner $v 35 $input $step $start $client $at)
+            (Released $v $input $ask $first $report $owner)
+            (Open $v 13 $ask $first $report $owner $pin $step $input 1 $ask $first)
+            (Ask $v 13 $pin $step $client $start $at $input 2 $step $start)
+            (Reported $v 14 $pin $step $client $start $at $input 2 $step $start $lost)
+            (NoReply $v $step $client $start $lost))
+         (, (Action $v Held $owner $start $lost)))
+
+; Each client saw the same open question and confirmed history. The
+; loser, Note and next archive slot must agree on the winning grant.
+(exec 13 (, (Winner $v 37 $input $step $start $client $at)
+            (Read $v clientA $open)
+            (Read $v clientB $open)
+            (Past $v clientA $input $step $open $pair $previous)
+            (Past $v clientB $input $step $open $pair $previous)
+            (Ignored $v $input $step $client $start $at)
+            (SpendPast $v Empty)
+            (Note $v $client $start $note $offer)
+            (Stored $v 15 $previous $step $client $start $at $note $offer $input 1 $step $start))
+         (, (Action $v Noted $client $start $note)))

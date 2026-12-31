@@ -16,9 +16,11 @@ from .test_trial_check import receipt, row
 
 
 class Nine(BufferedFixture):
+    script = race
+
     def __init__(self, scenario, *, reverse=False, stride=8, heights=None):
-        super().__init__(race.fixture(RUN, self.keys, scenario), first=2000)
-        self.actors = {slot: actor for actor, slot in race.SLOTS[scenario].items()}
+        super().__init__(self.script.fixture(RUN, self.keys, scenario), first=2000)
+        self.actors = {slot: actor for actor, slot in self.script.SLOTS[scenario].items()}
         self.reverse, self.stride = reverse, stride
         self.heights = heights
 
@@ -31,16 +33,32 @@ class Nine(BufferedFixture):
         actor = self.actors[request["role"]]
         height = (self.first + self.batch * self.stride if self.heights is None
                   else self.heights[self.batch, request["queue"]])
-        kind, self.state, effect, details = race.MODEL.transition(
+        kind, self.state, effect, details = self.script.MODEL.transition(
             self.state, actor, model_counted.convert(signal, expand=True), deploy,
             run=run, height=height, preferred="clientA")
         reply = dict(run=run, kind=kind, height=height, effect=effect, details=details)
-        if kind not in (*race.READS, "QueryAttempt"):
+        if kind not in (*self.script.READS, "QueryAttempt"):
             reply.update(state=self.state[:3])
         return model_flat.pack(reply)
 
 
-class NineTests(unittest.TestCase):
+class CheckpointTests(unittest.TestCase):
+    def assert_checkpoint(self, host):
+        facts, store, job, decisions, index, slots, steps, trail, confirmations, pages = host.state
+        initial, = re.findall(r"^  cell!\((.*)\) \|$", host.source, re.M)
+        self.assertEqual(json.loads("[" + initial + "]"),
+                         model_flat.pack([facts, store, job, [decisions, trail, steps]]))
+        self.assertEqual(json.loads(re.search(r"^  archive!\((.*)\) \|$", host.source, re.M)[1]), model_flat.pack(index))
+        entries = re.findall(r"^  @\[\*(\w+), (.*?)\]!\((.*)\) \|$", host.source, re.M)
+        expected = [("notes", [[i]], slots[i]) for i in range(1, index[0] + 1)]
+        expected.extend(("sends", [i], v) for i, v in slots["sends"].items())
+        expected.extend(("confirmations", list(k), v) for k, v in confirmations.items())
+        expected.extend(("pages", [i], v) for i, v in pages.items())
+        self.assertCountEqual([(name, json.loads("[" + k + "]"), json.loads(v)) for name, k, v in entries],
+                              [(name, k, model_flat.pack(v)) for name, k, v in expected])
+
+
+class NineTests(CheckpointTests):
     @classmethod
     def setUpClass(cls):
         seed = model_window.repaired(RUN)
@@ -183,19 +201,8 @@ class NineTests(unittest.TestCase):
 
     def test_cold_prefix_and_both_fresh_reports(self):
         host = Nine("ModelRepairCold")
-        facts, store, job, decisions, index, slots, steps, trail, confirmations, pages = host.state
-        self.assertEqual((len(pages), index[0]), (11, 10))
-        initial, = re.findall(r"^  cell!\((.*)\) \|$", host.source, re.M)
-        self.assertEqual(json.loads("[" + initial + "]"),
-                         model_flat.pack([facts, store, job, [decisions, trail, steps]]))
-        self.assertEqual(json.loads(re.search(r"^  archive!\((.*)\) \|$", host.source, re.M)[1]), model_flat.pack(index))
-        entries = re.findall(r"^  @\[\*(\w+), (.*?)\]!\((.*)\) \|$", host.source, re.M)
-        expected = [("notes", [[i]], slots[i]) for i in range(1, 11)]
-        expected.extend(("sends", [i], v) for i, v in slots["sends"].items())
-        expected.extend(("confirmations", list(k), v) for k, v in confirmations.items())
-        expected.extend(("pages", [i], v) for i, v in pages.items())
-        self.assertCountEqual([(name, json.loads("[" + k + "]"), json.loads(v)) for name, k, v in entries],
-                              [(name, k, model_flat.pack(v)) for name, k, v in expected])
+        self.assertEqual((len(host.state[-1]), host.state[4][0]), (11, 10))
+        self.assert_checkpoint(host)
         result = host.run("ModelRepairCold")
         self.assertEqual((result["observations"], result["reads"]), (26, 13))
         self.assertEqual([receipt(host.trace, i)["kind"] for i in range(14, 27)],

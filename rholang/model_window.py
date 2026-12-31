@@ -183,9 +183,9 @@ def exercise(run, seed, batch, scenario="ModelWindow"):
     return dict(result, start=writer)
 
 
-def compete(through, read, batch, accept):
+def compete(through, read, batch, accept, *, open_client=model_flat.live_start):
     read("runner")
-    sessions = {A: model_flat.live_start(read(A))}
+    sessions = {A: open_client(read(A))}
     start = next(sessions[A])
     # Observe progress with bounded, read-only commands. Never submit a
     # Start on B's behalf before B itself sees an eligible open question.
@@ -195,7 +195,7 @@ def compete(through, read, batch, accept):
             break
     else:
         raise ValueError("window still open at the last probe")
-    sessions[B] = model_flat.live_start(before)
+    sessions[B] = open_client(before)
     require(next(sessions[B]) == start, "clients disagree on the question")
     pair = batch([(SLOTS[actor], start) for actor in (A, B)])
     # Both were eligible, so an Ignored reply must show the winning
