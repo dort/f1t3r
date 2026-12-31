@@ -1,3 +1,5 @@
+RESUME_RELEASE
+
   // A Start spends its unit before a Note exists. Select the live Step
   // and the preceding Note together, even if the winner now answers.
   // readClaim checks the adoption and GSLT wait on the same snapshot.

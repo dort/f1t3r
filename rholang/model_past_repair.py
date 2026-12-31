@@ -2,7 +2,8 @@
 from pathlib import Path
 
 from . import (check_replies, last_batch, model_allowance, model_claim, model_clients,
-               model_encoding, model_flat, model_past_pair, model_release_race, model_serial, pending_query)
+               model_encoding, model_flat, model_past_pair, model_release_race, model_release_refusal,
+               model_serial, pending_query)
 from .probe import require
 
 
@@ -56,6 +57,7 @@ class Repair(model_past_pair.PastPair):
         ):
             require(source.count(old) == 1, f"unexpected PastPair controller near {old}")
             source = source.replace(old, new)
+        source = model_release_refusal.guard_wake(source)
         check_replies.check(source)
         return source
 
@@ -70,6 +72,8 @@ class Repair(model_past_pair.PastPair):
                 and (sent is None or noted <= sent <= height))
 
     def transition(self, state, actor, signal, deploy, *, run, height, preferred):
+        if model_release_refusal.incomplete_release(state, actor, signal):
+            return "Ignored", state, ["Quiet"], []
         if actor != "runner" and signal[:1] in (
                 ["RepairLink"], ["RepairPage"], ["RepairHead"], ["RepairClaim"], ["RepairHold"], ["RepairReturn"]):
             return "Ignored", state, ["Quiet"], []

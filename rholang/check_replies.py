@@ -399,7 +399,8 @@ class Processes:
                 start = self.tokens.index(token, bodies[name]) - expected.index(token)
                 require(self.tokens[start:start + len(expected)] == expected, f"unexpected {name} pair lookup")
         if "repairClaim" in bodies:
-            require({"readClaim", "repairPage", "repairReturn", "repairHold"} <= bodies.keys()
+            require({"readClaim", "repairPage", "repairReturn", "repairHold", "releasedAttempt", "resumeRelease"} <= bodies.keys()
+                    and self.tokens.count("wakeStep") == 3
                     and self.tokens.count("repairClaim") == 4 and self.tokens.count("repairReturn") == 3
                     and self.tokens.count("repairHold") == 3
                     and self.signatures["repairHold"] == self.signatures["repairClaim"]
@@ -409,6 +410,12 @@ class Processes:
                                                            "@index", "@target", "@height", "out"],
                     "unexpected repair claim channels")
             for name, token, pattern in (
+                ("entry", "resumeRelease", """["agent", ["ResumeModel", _, _, _, _, _]] =>
+                    resumeRelease!(actor, signal, *actual.toString(), facts, store, job, decisions.nth(0), height, *result)"""),
+                ("resumeRelease", "releasedAttempt", """releasedAttempt!(facts, store, job, decisions, *prior) |
+                    for (@attempt <- prior) { match attempt {
+                    [[], _, _] => wakeStep!(actor, signal, identity, facts, store, job, height, *out)
+                    _ => decline!(facts, store, job, *out) } }"""),
                 ("entry", '"RepairClaim"', """["RepairClaim"]] => { for (@actor <- role) { if (actor == "runner") {
                     for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
                     new result in { repairClaim!(facts, store, job, journal.nth(0), index, height, *result)"""),

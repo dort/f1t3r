@@ -1227,6 +1227,33 @@ class RepairTests(unittest.TestCase):
             self.assertEqual(worker.held(RUN, resume, [], capacity=65536), before)
             self.assertIs(reads.state, second)
 
+    def test_wake_after_a_hold_rechecks_the_second_adoption(self):
+        for mode, client in product(("Augment", "Replace"), model_clients.CLIENTS):
+            row, _, _ = self.saved_copy(mode, client)
+            held, _ = self.report_loss(row)
+            _, n, event, step, (active, _), start, *_ = row["answer"]
+            close = ["SupersedeModel", n, event, step, active, start, "report", "owner"]
+            wake = ["ResumeModel", event, step, start, "report", "release"]
+            kind, released, *_ = issue(repair.MODEL, held, "owner", close, "release", 2901)
+            self.assertEqual(kind, "Superseded")
+            ticket = released[1][2][0]
+            self.assertEqual(ticket, "local-169")
+            for field in (None, 0, 1, 2, 3, 4):
+                changed = deepcopy(released)
+                if field is None:
+                    del changed[3][ticket]
+                else:
+                    changed[3][ticket][field] = "other"
+                self.assertEqual(issue(repair.MODEL, changed, "agent", wake, "bad", 2902),
+                                 ("Ignored", changed, ["Quiet"], []))
+            for role, signal in (("runner", wake), ("agent", [*wake[:-1], "old"])):
+                self.assertEqual(issue(repair.MODEL, released, role, signal, "stale", 2902)[:2],
+                                 ("Ignored", released))
+            kind, awake, *_ = issue(repair.MODEL, released, "agent", wake, "wake", 2902)
+            self.assertEqual((kind, awake[4], awake[0][3]), ("Ask", released[4], held[0][3]))
+            self.assertEqual(model_flat.pack(awake[0][4]), ["Model", ["Number", 32]])
+            self.assertEqual(issue(repair.MODEL, awake, "agent", wake, "again", 2903)[:2], ("Ignored", awake))
+
     def test_hold_rejects_different_live_facts_report_and_reused_writers(self):
         row, _, _ = self.saved_copy("Augment", "clientB")
         held, _ = self.report_loss(row)
@@ -1817,6 +1844,15 @@ class RepairTests(unittest.TestCase):
         source = repair.MODEL.install(RUN, model_clients.KEYS, preferred=past.A)
         self.assertEqual(check_replies.check(source), set(check_replies.SHAPES))
         self.assertEqual(self.source.count("=> role!("), 9)
+        self.assertEqual(source.count("wakeStep!("), 1)
+        for old, new in (
+            ("resumeRelease!(actor, signal, *actual.toString(), facts, store, job, decisions.nth(0)",
+             "resumeRelease!(actor, signal, *actual.toString(), facts, store, job, decisions.nth(1)"),
+            ("[[], _, _] => wakeStep!", "_ => wakeStep!"),
+        ):
+            self.assertEqual(source.count(old), 1)
+            with self.assertRaises(ValueError):
+                check_replies.check(source.replace(old, new))
         for role, key in model_clients.KEYS.items():
             self.assertEqual(self.source.count(f'"{key}" => role!("{role}")'), 1)
         for old, new in (

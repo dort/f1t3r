@@ -7,6 +7,25 @@ from . import (check_replies, last_batch, model_allowance, model_clients, model_
 from .probe import require
 
 
+def guard_wake(source):
+    """Only entry can pass the adoption journal to the six-field wake."""
+    contracts = Path(__file__).with_name("model_resume_release.rho").read_text()
+    report = '                    [_, ["ReportModel", _, _, _, _, _, _]] =>'
+    for old, new in (
+        ("RESUME_RELEASE", contracts.rstrip()),
+        ("liveStep, wakeStep,", "liveStep, releasedAttempt, resumeRelease, wakeStep,"),
+        # The five-field wake after a known 402 keeps its own route.
+        ('["Released" ...rest] => wakeStep!(actor, signal, identity, facts, store, job, height, *out)',
+         '["Released" ...rest] => decline!(facts, store, job, *out)'),
+        (report, '''                    ["agent", ["ResumeModel", _, _, _, _, _]] =>
+                      resumeRelease!(actor, signal, *actual.toString(), facts, store, job, decisions.nth(0), height, *result)
+''' + report),
+    ):
+        require(source.count(old) == 1, f"unexpected wake route near {old}")
+        source = source.replace(old, new)
+    return source
+
+
 class ReleaseRefusal(model_fresh_release.FreshRelease):
     def install(self, run, keys, *, preferred):
         source = super().install(run, keys, preferred=preferred)
@@ -24,7 +43,6 @@ class ReleaseRefusal(model_fresh_release.FreshRelease):
             "@facts, @store, @job, @journal <<- cell & @index <<- archive",
             "refusedRelease!(facts, store, job, index, height, journal, *result)")
         generic = f'            ["{run}", ["ReleaseHistory", target]] =>'
-        report = '                    [_, ["ReportModel", _, _, _, _, _, _]] =>'
         for old, new in (
             ("readFresh, readOutcome,", "readFresh, checkedFresh, checkedOutcome, readOutcome,"),
             (pinned, fresh + pinned),
@@ -32,14 +50,6 @@ class ReleaseRefusal(model_fresh_release.FreshRelease):
              "checkedFresh!(facts, store, job, journal, index, [step, start], buffer, pause, height, *result)"),
             ("readOutcome!(facts, store, job, decisions.nth(0), index, target, height, *result)",
              "checkedOutcome!(facts, store, job, decisions.nth(0), index, target, height, *result)"),
-            ("liveStep, wakeStep,", "liveStep, releasedAttempt, resumeRelease, wakeStep,"),
-            # The six-field wake needs the adoption journal supplied by entry.
-            # The five-field wake after a known 402 keeps its own route.
-            ('["Released" ...rest] => wakeStep!(actor, signal, identity, facts, store, job, height, *out)',
-             '["Released" ...rest] => decline!(facts, store, job, *out)'),
-            (report, '''                    ["agent", ["ResumeModel", _, _, _, _, _]] =>
-                      resumeRelease!(actor, signal, *actual.toString(), facts, store, job, decisions.nth(0), height, *result)
-''' + report),
             ("resolvedNote, releasedDelivery,",
              "resolvedNote, readRelease, priorRelease, checkedRelease, checkedReport, "
              "refusedRelease, joinRefusal, releasedDelivery,"),
@@ -50,6 +60,7 @@ class ReleaseRefusal(model_fresh_release.FreshRelease):
         ):
             require(source.count(old) == 1, f"unexpected release route near {old}")
             source = source.replace(old, new)
+        source = guard_wake(source)
         check_replies.check(source)
         return source
 
@@ -73,9 +84,8 @@ class ReleaseRefusal(model_fresh_release.FreshRelease):
             if view is None:
                 return None
             return "ReleaseHistory", state, ["Quiet"], [deploy, view]
-        if actor == "agent" and len(signal) == 6 and signal[0] == "ResumeModel":
-            if len(released_attempt(*state[:4])) != 2:
-                return "Ignored", state, ["Quiet"], []
+        if incomplete_release(state, actor, signal):
+            return "Ignored", state, ["Quiet"], []
         return super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
 
     def fresh_claim(self, state, run, target, buffer, pause, height, preferred):
@@ -127,6 +137,11 @@ def first_hold(state, target, height):
             or pending_query.read([facts, store, ["Question", event, step], decisions]) != [base, wait]):
         return []
     return ["Held", report, lost, ["Recorded", height, count, *head], late]
+
+
+def incomplete_release(state, actor, signal):
+    return (actor == "agent" and len(signal) == 6 and signal[0] == "ResumeModel"
+            and len(released_attempt(*state[:4])) != 2)
 
 
 def released_attempt(facts, store, job, decisions):

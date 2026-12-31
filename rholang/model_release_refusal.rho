@@ -71,35 +71,7 @@
     }
   } |
 
-  // Rest retains the next counter and Past. Reconstruct the question
-  // that spent the first unit and check its adoption in this same cell.
-  contract releasedAttempt(@facts, @store, @job, @decisions, out) = {
-    match [job, facts] {
-      [["Released", input, step, _, _, _],
-       ["State", ["Turn", ["Rest"]], ["At", ["Number", nextNumber]], past, ["Ready"]]] => {
-        if (nextNumber > 0) {
-          queryAttempt!(["State", ["NoTurn"], facts.nth(2), past, ["Model", ["Number", (nextNumber - 1)]]],
-                        store, ["Question", input, step], decisions, *out)
-        } else { out!([]) }
-      }
-      _ => out!([])
-    }
-  } |
-
-  // Entry owns cell here. Recheck the adoption even on an old proposal.
-  // Only the runner waits on the private report. wakeStep checks the
-  // owner, head, counter and unspent unit before advancing.
-  contract resumeRelease(@actor, @signal, @identity, @facts, @store, @job, @decisions, @height, out) = {
-    new prior in {
-      releasedAttempt!(facts, store, job, decisions, *prior) |
-      for (@attempt <- prior) {
-        match attempt {
-          [[], _, _] => wakeStep!(actor, signal, identity, facts, store, job, height, *out)
-          _ => decline!(facts, store, job, *out)
-        }
-      }
-    }
-  } |
+RESUME_RELEASE
 
   // Until the successor reports, the head is the original NoReply.
   // Both a second NoReply and a Note move the head. Follow its link.
