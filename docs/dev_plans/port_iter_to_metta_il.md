@@ -912,6 +912,14 @@ zero arrivals and one logged arrival. In a separate offline
 check the original POST arrived after the first recovery.
 Neither client could spend again. The turn stayed unresolved.
 
+[After the answer and before helper Start](../handoffs/claude_and_iterfly_mm2_spend_route.md#the-offer-at-the-first-observation)
+a runner checked the live offer and adopted tool against the
+route and Note at 17. In 68 offline races the helper won while
+the runner recovered the exchange. The observation still named
+the original height and gave no permission to send. When
+NoReply won first, the same bytes stayed with the report.
+Only the answer that won first put A, C and D in memory.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

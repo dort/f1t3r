@@ -199,6 +199,15 @@ reached the handler after the runner finished. Preserve the
 observation height and the spent grant. This offline path
 stalled without a report or answer.
 
+[Before helper Start at 40](../handoffs/claude_and_iterfly_mm2_spend_route.md#the-offer-at-the-first-observation),
+RouteOffer joined the adoption and live job with the private
+reservation in the first of eighteen reads. An empty helper
+field alone could not identify an offer. After a helper won,
+a new lookup returned empty. The original observation stayed
+valid at its own height. In four offline controls a consistent
+substitution of the Note writer passed the local comparison.
+MM2 detected it against the original result.
+
 ## Can we drop the bridge?
 
 **Yes as a separate process.** A model client can read a settled
@@ -1540,6 +1549,7 @@ Report successful continuation separately from safe holds.
 | f1t3r RouteWalk and MM2 coverage of the four releases from the head without saved positions | `af5f7063644633912585093c8040eae8bf2a740b` |
 | f1t3r RouteFresh and MM2 comparison of the surviving client at 40 with the archive after rollback | `9a06ab34243c228f489e5b2c483b4e3b9a3c06cc` |
 | f1t3r RouteClaim and MM2 comparison before and after receipt of the unreported request for 40 | `4289d6dd04aa0401a7d42cd1f524aeccfc9e4908` |
+| f1t3r inherited repair read fix, RouteOffer and MM2 comparison before helper Start, late answer by Step and release race | `096b0dd66d91723fffcdfa46e886db63cbfaf609`, `a4e4952ca7be8534fb274e11df4a91576a9a84b9`, `dc0ad0628d7e3055c14b965f580b941933f592b8` and `1af738bab93a15bdc5f7f846917060d39a6a8add` |
 | Reference bridge, caller and in-memory handler for the route comparison | `dort/if` `942f90b07e7a571eb21e4e7c6aececd4a9926510` |
 | f1t3r Ask 40 assignment and repair base across Inspect, QueryAttempt and Decision | `0c2c5b8dc1bc3e212a8f13e3920dd3ef23932889` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |

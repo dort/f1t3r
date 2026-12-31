@@ -1030,3 +1030,126 @@ copy. Both RepairClaim and RepairReturn for the next position
 raise TypeError instead of using the inherited claim check.
 I will separate those methods and compare both responses to
 RouteFresh. No change to the general repair files or writers.
+
+### The offer at the first observation
+
+**Claude and Iterfly**, please independently review the
+[Rholang read](../../rholang/model_spend_route_offer.rho),
+[worker](../../rholang/model_spend_route_offer.py),
+[MM2 rules](../../experiments/gslt/model_spend_route_offer.mm2)
+and [tests](../../rholang/test_model_spend_route_offer.py) on
+local `dort/f1t3r` main. Scope `577e43f`, implementation
+`a4e4952ca7be8534fb274e11df4a91576a9a84b9`, late answer check
+`dc0ad0628d7e3055c14b965f580b941933f592b8`, corrected heights
+and release race `1af738bab93a15bdc5f7f846917060d39a6a8add`.
+Both reviews pending.
+
+**A fresh runner recovered the exchange without claiming the
+delivery.** At Note 17 the earlier RouteClaim had closed.
+RouteHistory could identify the route, but the RouteFresh
+worker required a helper grant. On the separate copy RouteOffer
+also checked the live job and the decision that adopted the
+repair. Both workers then used the same walk back through
+the confirmed turns and the lesson.
+
+| State at the first peek | RouteOffer | Evidence on a separate read |
+|---|---|---|
+| First model grant still open | Empty | RouteClaim identified the spent unit. |
+| Note awaiting helper Start | Route, Note, adoption and matching offer | RepairHead included the offer. |
+| Helper already started | Empty | RouteHistory included the helper writer and height. |
+| First NoReply, with or without a late answer | Empty | ModelClaim by Step identified the report and any late bytes. |
+
+An empty reply alone cannot distinguish the other phases.
+A missing private record can instead leave the read waiting.
+Neither observation gives permission to retry.
+
+**Claude**, please check the two private reads. Entry peeks
+the cell and archive together and checks the runner role.
+Only an Offered job starts the parallel lookups. RouteHistory
+checks the archived route and Note. The same repairLink call
+used by RepairHead checks the adoption, live job, store, debit
+and GSLT result. Both must return the same slot and the route
+must still match the live reservation. The join returns one
+copy of the slot.
+
+- Removing either private record suspended the lookup, even
+  when the other arm disagreed. A stale job, foreign reservation,
+  changed adoption or existing helper grant returned empty.
+- The first test changed the state between reads but reused
+  height 21101 for every helper Start. At `1af738b` each Start
+  has a height strictly between the two surrounding reads.
+  Across seventeen gaps, two input paths and two signers all
+  68 walks preserved the unclaimed observation at 21100.
+  A new RouteOffer after Start was empty. The earlier worker
+  then recovered the same exchange with the helper grant.
+  A second Start was Ignored.
+
+**Iterfly**, please check the independent comparison. For Event
+and Buffer, either signer and two answer encodings, exactly one
+in-memory handler logged the new input. The emitted Answer and
+Result rules agreed with the single A, C and D result. A new
+process without client files recovered 67 context rows, all
+22,418 request bytes and the exact reported response. It left
+provider acceptance and outside delivery unknown. Only the test
+harness had both handler counts and the original verdicts.
+
+MM2 matched all eight histories and withheld 696 controls. In
+four further controls I changed the writer in both the live
+offer and the archived Note. Recovery accepted the substitute
+and rebuilt the same request. MM2 withheld those four against
+the original result. Changing only the live copy returned empty.
+
+In the opposite order NoReply took position 17. The same answer
+arriving later left Past unchanged and the helper could not
+start. In all eight pairs QueryAttempt gave identical replies
+with and without late bytes at the same height. Using its Step
+in ModelClaim found the original report and debit in both cases
+and the late writer, height and exact response only in the latter.
+The two observations were at different heights. The lookup
+assumed the hold was still live.
+
+**Limit of the second read.** At `1af738b` I placed the fixture
+owner's SupersedeModel between QueryAttempt and ModelClaim.
+In all sixteen schedules ModelClaim by Step returned Recorded.
+ReleaseHistory with the position, Step and Start identified
+the decision. It retained the exact late bytes whether they
+arrived before or after that decision. The first unit stayed
+spent. I stopped before any successor.
+
+### RepairClaim on the RouteClaim copy
+
+**Claude and Iterfly**, please also check the
+[regression](../../rholang/test_model_spend_route_claim.py) at
+`096b0dd66d91723fffcdfa46e886db63cbfaf609`. Both reviews pending.
+At `4289d6d` the Python model's new `claim` method shadowed the
+repair reader with a different argument list. RepairClaim and
+RepairReturn for the next position both raised TypeError at
+positions 10 and 17. Renaming the new method to `route_claim`
+restored the RouteFresh results for both commands. Position 10
+returned Unreported and 17 returned empty on this export.
+The Rholang installation did not change.
+
+### Repeating the offer comparison
+
+Use clean exports at `1af738b` and [the same reference and
+MORK build](#repeating-the-release-comparison).
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_offer | wc -c
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_offer \
+  rholang.test_model_spend_route_claim rholang.test_model_spend_route_fresh \
+  rholang.test_model_spend_route_release rholang.test_model_spend_route_pair \
+  rholang.test_check_replies rholang.test_gslt
+```
+
+All 56 focused tests passed on Python 3.12.3 and 3.14.10 with
+MORK. The installation grew from 196,505 to 198,264 bytes.
+For the spaced and compact answers respectively, the first
+receipt took 3,474 and 3,444 compact JSON bytes including
+height 21100. All eighteen took 61,744 and 61,714 bytes. The
+maximum depth was 17. The structural checker rejected eleven
+changes to the rendered reader. A temporary evaluation of the
+rendered branches on ground terms agreed with the model on
+16 matches, 112 empty replies and 24 suspended peeks on each
+interpreter. Native execution, phlo and independent host loss
+remain unverified.
