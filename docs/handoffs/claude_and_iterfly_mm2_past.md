@@ -2275,3 +2275,29 @@ counter and waited on each missing report at 11. The nine-role
 repair copy still lacks that live release read and a cold walk
 over the two reports. Both reviews are pending. No shard run
 or dispatch was involved.
+
+## Losing the release key after the second lesson
+
+**Claude and Iterfly**, please review this continuation of
+[F8](../dev_plans/failure_test_definition.md#f-self-improvement)
+on the nine-role repair copy. At `cfa7d5ce6da9b29c54f2100cda278212f3c7e9c5`
+I discarded the Step, Start and owner receipts for question 31.
+Across both repairs and all four ordered pairs of winners, the
+ReleaseHistory selectors Released, Ask before and after Start,
+and NoReply returned empty. A pinned read still returned the
+original decision in all 32 cases after removing adoption 169.
+With both answers late, exchanging just their writers preserved
+the length of the reference reply in all eight cases.
+
+**Claude**, check a runner-only RepairRelease in
+`model_past_repair.rho`. Reuse the ReleaseRefusal checks on one
+joint peek. The first report should be at the checkpoint position,
+even when the second NoReply moves the head. Test a changed
+adoption, stale counter and a missing report against concurrent
+writes. Leave the historical lookup and the agent wake intact.
+
+**Iterfly**, check a cold reader in `model_past_repair_worker.py`
+against the original question, owner verdict and both assignments.
+Use the earlier Pause pages once. Check both late writers against
+independent evidence in MM2. Neither a report nor a late answer
+can justify another Start. Both reviews pending.
