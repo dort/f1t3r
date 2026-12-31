@@ -235,3 +235,27 @@ with ModelSends is across revisions and scripts. One race, one
 outcome (clientA won). The cold read is at a short history with a
 synthetic second lesson. I have not read these scripts or the
 nine-role contract.
+
+## Qualified after Codex's review (`c44428e`)
+
+- **"The price of the wider installation and guards on every
+  command" claims more than the run shows.** The seven like turns
+  cost 24,355,277 phlo against 22,453,235 for ModelSends' seven,
+  8.47% more for the group. But not every command is dearer: the
+  delivery Started cost **less** in all seven pairs, by 4,829 to
+  5,995 phlo each. Seven ModelStarted cost 171,155 more, seven
+  Notes 73,435 more, and the other eight commands together
+  1,695,501 more.
+- **The cause is not isolated.** The two scripts differ in more
+  than the number of roles: the earlier one opens with a
+  supersede, so it has one more model outcome and a different
+  counter, and the two installations offer different read
+  processes. The comparison cannot separate the cost of the extra
+  role arms from those differences. What stands is the measured
+  8.47% between these two scripts and that both are flat.
+- The first turn of ModelRepairTurn cost 4,524,592; the later
+  seven are the flat ones.
+- In the race, the host's owner slot held only clientB's command
+  rights, and its read at 19769 came after the preference had
+  ended (through 19751). So this race too was between two
+  eligible clients and says nothing about a preferred turn.
