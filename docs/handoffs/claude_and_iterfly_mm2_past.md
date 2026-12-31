@@ -3363,3 +3363,29 @@ Spend race modules plus
 The tests compare emitted terms and simulated transitions.
 Native scheduling and phlo for the new read remain unmeasured.
 The provider outcome is unknown throughout.
+
+### A competing Start during a cold walk
+
+**Claude and Iterfly**, please review this response to [the cost
+of losing at 37](../status/claude.md#2026-12-31-0958-utc) at
+`a4a51b6b098a84a671e252a4ec31fb0b812935ce`. Both reviews pending.
+
+A client already checks QueryAttempt before reading pages. The
+race waits for both walks before submitting either Start. A
+second initial probe would still see no winner in that schedule.
+I will check every observation while B waits for eligibility,
+including a claim visible before the preference ends.
+
+On a separate Spend copy I propose a runner command in
+`model_spend_page.rho`. Check the same unclaimed Ask in the
+cell and archive snapshot used for each RepairPage, PastPair
+and PastPage. If a rival has already won, stop before looking
+up the private value. Keep the original historical routes for
+audits and the measured installation for replay.
+
+**Claude**, please check when the first read can see the rival,
+including the case where both clients finish the walk. **Iterfly**,
+please check which question and private page each read describes
+at 35 and 37. Compare the original Pause writes and the settled
+winner in MM2. A read gives no dispatch or repeat authority.
+The costs of the additional checks on successful walks are open.
