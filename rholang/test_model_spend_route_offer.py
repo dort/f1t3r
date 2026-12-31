@@ -78,8 +78,8 @@ class OfferTests(FreshFixture):
         cls.paths = {(mode, client, style): cls().answer40(mode, client, style, pages=Reads)
                      for mode, client, style in product(cls.opened, (A, B), (0, 1))}
 
-    def peek(self, state, role="runner"):
-        return issue(self.model, state, role, ["RouteOffer"], "peek", 21100)
+    def peek(self, state, role="runner", *, height=21100):
+        return issue(self.model, state, role, ["RouteOffer"], "peek", height)
 
     def test_recover_the_exchange_without_either_client_or_a_helper_grant(self):
         cases = []
@@ -121,15 +121,22 @@ class OfferTests(FreshFixture):
             self.assertEqual(expected, dict(completed, delivery=[], observed=21100, observed_job="Offered"))
             for gap in range(1, 18):
                 reads = Reads(noted, 21100)
+                heights = []
 
                 def advance(commands):
                     if len(reads.commands) == gap:
-                        reads.state = sent
+                        # Reserve a height for the helper between these two runner reads.
+                        at = heights[-1][2] + 1
+                        reads.state = self.apply(noted, "helper", start, "send40", at, "Started")
+                        reads.height += 1
                     return reads(commands)
 
                 with self.subTest(mode=mode, client=client, gap=gap):
-                    self.assertEqual(offered.recover(RUN, advance, [], capacity=CAPACITY), expected)
-                    self.assertIs(reads.state, sent)
+                    self.assertEqual(offered.recover(RUN, advance, heights, capacity=CAPACITY), expected)
+                    grant = reads.state[4][2]["Send"]
+                    self.assertEqual(grant, ["helper", "send40", 21100 + gap])
+                    self.assertLess(heights[gap - 1][2], grant[2])
+                    self.assertLess(grant[2], heights[gap][2])
 
     def report_first(self, path, client):
         report = ["ReportModel", *path.answer[1:6], ["NoReply"]]
@@ -169,6 +176,31 @@ class OfferTests(FreshFixture):
             self.assertEqual(observations[0][1], [])
             sender, arrived, body = observations[1][1]
             self.assertEqual((sender, arrived, model_body.response_bytes(body)), ("late40", 21034, path.body))
+
+    def test_release_between_query_and_claim_moves_late_evidence_to_release_history(self):
+        for (_, client, _), path in self.paths.items():
+            held, late = self.report_first(path, client)
+            for first in (held, late):
+                # Query before the decision. The late bytes can precede or follow it.
+                read = model_past.verified_reader(Reads(first, 21100), [])
+                attempt, _ = read(["QueryAttempt"])
+                job, _, position, debit = attempt["details"][2]
+                _, event, step, start, report, _, _ = job
+                command = ["SupersedeModel", path.answer[1], event, step, path.answer[4][0], start, report, "owner"]
+                released = self.apply(first, "owner", command, "decide40", 21101, "Superseded")
+                if first is held:
+                    released = self.apply(released, client, path.answer, "late40", 21102, "LateAnswer")
+                self.assertEqual(released[4][3], debit)
+                read = model_past.verified_reader(Reads(released, 21103), [])
+                claim, _ = read(["ModelClaim", step])
+                self.assertEqual(claim["details"][1][:3], ["Recorded", 21103, 17])
+                target = [position, step, start]
+                history, _ = read(["ReleaseHistory", target])
+                at, key, head, _, entry, decision, extra, phase = history["details"][1]
+                self.assertEqual((at, key, head, entry), (21104, target, 17, claim["details"][1][4]))
+                self.assertEqual((decision, phase), (["decide40", 21101, command], ["Released"]))
+                self.assertEqual(extra, ["late40", 21102 if first is held else 21034, path.answer[-1]])
+                self.assertEqual(self.peek(released, height=21105)[3], ["peek", []])
 
     def test_route_and_repair_must_describe_one_live_head(self):
         state = self.paths["Event", A, 0].noted
