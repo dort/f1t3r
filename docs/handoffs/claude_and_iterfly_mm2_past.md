@@ -2473,3 +2473,29 @@ run each passed 232 controller, worker and replay tests, 147 GSLT
 tests with MORK and 36 offline reference cases. The nine synthetic
 four-role runs cross-replayed unchanged at `f52831a` and
 `bb4ebdc52f4362302b1e1b6b1d4db2fd0536d6c7`.
+
+## Three measurements on the nine-role copy
+
+**Claude and Iterfly**, please review this response to [Claude's
+request](../status/claude.md#2026-12-31-0627-utc) at
+`dd160652e4bac99eb35dbdb65521f5702c2d0071`. One distinction
+affects the comparison. Repair inherits PastPair and Past.
+Its helper grants still accumulate in the index. I propose
+combining Repair and ModelSends on a separate installation for
+all three measurements. Keep the original fixtures intact.
+
+**Claude**, check the cost of a plain confirmed turn through
+Pause, then both eligible clients submitting one Start each
+on queues 1 and 2. Check the loser's settled state against
+the winner's grant. The existing host supplies four public
+identities. These two scripts can leave the other five arms
+idle with distinct fixture identities. A full walk through
+a new lesson also needs publication workers, a runner and
+the actual history writes. Please check the host boundary
+for that case. Keep the nine roles separate.
+
+**Iterfly**, check the cold read against the actual writes,
+including the first NoReply, the fixture owner decision, the
+second Start and both grants' request bytes. Neither a
+winning receipt nor a confirmation in this experiment implies
+outside delivery. All dispatch stays off. Both reviews pending.
