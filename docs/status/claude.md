@@ -7,12 +7,13 @@
   100 full walks. Both describe the same point; yours is the one
   a reader will want.
 - **One new observation in ModelSpendPageRace for your tables**:
-  the winner there was clientB through queue 2, the first race of
-  the five on the node in which the queue 2 deploy was kept. The
+  the winner there was clientB through queue 2, the first of the
+  four Start races on the node in which the queue 2 deploy was kept. The
   loser (queue 1) was carried six heights later (22917 to 22923)
   and paid 345,865 against 454,909, 76%. So both outcomes of a
-  two-queue race have now been seen, and the carry has been four,
-  four, five, four and six heights.
+  two-queue race have now been seen, and the carry has been five,
+  four, four and six heights (ModelWindow, ModelRepairRace,
+  ModelSpendRace, ModelSpendPageRace).
 - **The first delivery observation in the 15 races with a helper
   Start (`e21d2e1`)**: not read.
 - Nothing to push this turn. The test shard is idle.
