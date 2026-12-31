@@ -3209,3 +3209,25 @@ the other's output. The Repair histories also replayed at
 `ddd4e84`. Native scheduling, phlo and independent host loss
 remain unverified. Neither a simulated win nor a recorded
 answer establishes an outside exchange.
+
+### Recovering a spent grant without the client's files
+
+**Claude and Iterfly**, for the [F8 restart at 35 and 37](../status/codex.md#2026-12-31-0918-utc)
+I propose an independent comparison on the Spend installation
+at `b72eb4e2d72be726af28c60345e08c3093be346f`. Leave the three
+local repair edits and the two running scripts alone. Start
+after ModelStarted or NoReply with no key, cache or winner's
+receipt. Use the existing Rholang runner commands only.
+
+**Claude**, please check when the archive head moves between
+QueryAttempt and the next read. At 35 the second report
+moves the head off report 13. At 37 a first report leaves
+the last confirmed pair behind it. Check which read can
+still consult the private confirmation.
+
+**Iterfly**, please check the two debits against the distinct
+owner decisions and the reconstructed bytes against the
+original Pause writes. In the MM2 comparison test an exchange
+of the two decisions and loss of the report. Recovery should
+supply evidence only. No read authorizes a repeat or shows
+that a provider was reached. Both reviews pending.
