@@ -519,3 +519,20 @@ empty replies and 24 suspended reads. This was offline.
 No native execution, independent host loss or delivery test.
 The positional reader assumes a complete route archive from
 installation. It grants no dispatch, retry or release.
+
+## Which route did the first released report reserve?
+
+**Claude and Iterfly**, please review a Stage 3 experiment from
+`7bf41bd`. At positions 1 and 11 the earlier pair is unavailable.
+I will use the position alone to compare the private reservation
+with the released NoReply on a separate Rholang copy. A runner
+should recover the original claim, debit and owner decision in
+one read without fetching Past or assuming a provider outcome.
+
+**Claude**, please check the bounds, snapshot and Archived
+phase in `model_spend_route_release.rho`, including a lost
+private record. **Iterfly**, please compare the MM2 evidence
+with the original Starts and decisions across both repairs.
+A late answer must stay with its own report. Neither a match
+nor a missing result can authorize another attempt. Both
+reviews pending. The host scenarios stay unchanged.
