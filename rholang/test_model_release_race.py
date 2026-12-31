@@ -37,6 +37,12 @@ def compact_size(value):
     return len(json.dumps(value, separators=(",", ":")).encode())
 
 
+def deploy_width(prefix):
+    """The short DER length excludes two header bytes. Include both in the hex width."""
+    require(re.fullmatch(r"`304[345]02[0-9a-f]{10}`", prefix), "unexpected deploy prefix")
+    return 2 * (2 + bytes.fromhex(prefix[1:-1])[1])
+
+
 def levels(value):
     if isinstance(value, dict):
         value = list(value.values())
@@ -281,7 +287,7 @@ class ReleaseRaceTests(unittest.TestCase):
 
     def fit_table(self, rows, fixture, scenario, controller, *, widths=None, known=()):
         """Check public receipt shapes at the supplied heights. IDs here are synthetic."""
-        count = {"ModelPast": 108, "ModelSends": 108, "ModelRestart": 42,
+        count = {"ModelPast": 108, "ModelSends": 108, "ModelPastPair": 117, "ModelRestart": 42,
                  "ModelRestartHeld": 42, "ModelRestartNote": 48}.get(scenario, 100)
         self.assertEqual([r[0] for r in rows], list(range(1, count + 1)))
         heights = [r[3] for r in rows]
@@ -451,10 +457,7 @@ class ReleaseRaceTests(unittest.TestCase):
             for side, (cost, length, height, level, prefix) in enumerate(
                     ((left, a, h1, d1, id1), (right, b, h2, d2, id2))):
                 price, size, at, depth = map(int, (cost, length, height, level))
-                # The short DER sequence length excludes its two header
-                # bytes. Predict the hex width independently of receipt size.
-                self.assertRegex(prefix, r"^`304[345]02[0-9a-f]{10}`$")
-                widths[side][i] = 2 * (2 + bytes.fromhex(prefix[1:-1])[1])
+                widths[side][i] = deploy_width(prefix)
                 if i in searches:
                     name, prices, sizes, depths = searches[i]
                     self.assertEqual((kind, price, size, depth), (name, prices[side], sizes[side], depths[side]))

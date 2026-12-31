@@ -9,8 +9,10 @@ from unittest.mock import patch
 
 from experiments.gslt.check_row_evidence import compare_actions
 from . import (activation_race, activation_replay, check_replies, evidence, model_clients, model_counted,
-               model_flat, model_past, model_past_pair as pair, model_past_worker as worker, model_window)
+               model_flat, model_past, model_past_pair as pair, model_past_worker as worker, model_window,
+               test_model_release_race as release)
 from .test_activation_race import RUN, URI
+from .test_gslt import emitted
 from .test_model_past import PAUSES, PastFixture, page_comparison
 from .test_model_release_race import WRITES, compact_size, levels, observations
 from .test_model_return import broken_relay_evidence
@@ -120,6 +122,77 @@ class PairTests(unittest.TestCase):
         self.assertEqual(sum(compact_size(receipt(walks[0], i)) for i in range(110, 118)), 19710)
         self.assertEqual([sum(compact_size(receipt(trace, i)) for i in range(101, 110))
                           for trace in walks], [19517, 19513])
+
+    def reported(self):
+        report = Path(__file__).resolve().parents[1] / "docs/handoffs/claude_shard_runs_of_model_past_pair.md"
+        table = report.read_text().split("## Every batch", 1)[1].split("\n## ", 1)[0]
+        rows, widths = [], {}
+        for line in table.splitlines():
+            fields = [item.strip().replace(",", "") for item in line.strip("|").split("|")]
+            if not fields[0].isdigit():
+                continue
+            batch, role, kind, height, cost, size, depth, prefix = fields
+            rows.append((int(batch), role, kind, *map(int, (height, cost, size, depth))))
+            widths[int(batch)] = release.deploy_width(prefix)
+        self.assertEqual([r[0] for r in rows], list(range(1, 118)))
+        return rows, widths
+
+    def test_reported_prices_and_bytes_separate_the_lookups_and_the_initial_lesson(self):
+        rows, widths = self.reported()
+
+        def totals(first, last):
+            group = rows[first - 1:last]
+            return sum(r[4] for r in group), sum(r[5] for r in group)
+
+        self.assertEqual(totals(1, 117), (38212041, 260250))
+        self.assertEqual(totals(1, 100), (35117301, 221049))
+        self.assertEqual(totals(101, 102), (461000, 7017))
+        self.assertEqual(totals(110, 110), (448327, 7214))
+        self.assertEqual(totals(103, 108), (926131, 9986))
+        self.assertEqual(totals(111, 116), (926268, 9988))
+        for batch in (109, 117):
+            self.assertEqual(rows[batch - 1][4:], (166507, 2498, 11))
+        self.assertEqual(totals(101, 109), (1553638, 19501))
+        self.assertEqual(totals(110, 117), (1541102, 19700))
+        for first, second in zip(rows[102:109], rows[110:], strict=True):
+            delta = tuple(b - a for a, b in zip(first[4:], second[4:], strict=True))
+            self.assertEqual(delta, (137, 2, 0) if first[0] == 104 else (0, 0, 0))
+            self.assertEqual(delta[1], widths[second[0]] - widths[first[0]])
+
+    def test_reported_schedule_recovers_both_grants_and_the_emitted_pause_rows(self):
+        rows, widths = self.reported()
+        fit = release.ReleaseRaceTests().fit_table
+        host, result = fit(rows, self.fixture, "ModelPastPair", PairFixture, widths=widths)
+        trace = host.trace
+        self.assertEqual(result["request_bytes"], [12463, 11000])
+        self.assertEqual(restart(trace[100:109], joined=False), restart(trace[109:]))
+        current, prior, joined = (receipt(trace, i)["details"][1] for i in (101, 102, 110))
+        self.assertEqual(joined[1:4], [*current[1:3], current[3:]])
+        self.assertEqual(joined[4][1:-1], prior[1:])
+        self.assertEqual(joined[4][-1], ["OwnerConfirmed", *receipt(trace, 84)["details"]])
+        self.assertEqual(compact_size(joined[4][-1]), 451)
+
+        # Execute the emitted Pause arm before sealPast replaces the rows
+        # with a cursor. Neither recovery route supplies the expected data.
+        arms = host.source.split("match [actor, facts, signal] {")[1].split("_ =>")[0].splitlines()
+        pause_arm, = (arm.strip() for arm in arms if '["Rests"]' in arm)
+        cases = []
+        for position, pause in enumerate(PAUSES[:-1], 1):
+            ask = receipt(trace, pause - 1)
+            signal = ["Answer", ask["effect"][1], ["Rests"]]
+            kind, after, effect, details = emitted(pause_arm, "helper", ask["state"][0], signal)
+            self.assertEqual((kind, effect, details), ("Pause", ["Quiet"], []))
+            cursor = ["Checkpoint", position, 11 + 4 * position, host.deploy_id(pause)]
+            self.assertEqual(len(after[3][1]), 15 if position == 1 else 5)
+            self.assertEqual(receipt(trace, pause)["details"], [cursor, after[3][1]])
+            for batch in (110 - position, 118 - position):
+                self.assertEqual(receipt(trace, batch)["details"][1], [cursor, after[3][1]])
+                cases.append(page_comparison(trace, pause, batch))
+        if os.getenv("MORK_BIN"):
+            mork = Path(os.environ["MORK_BIN"])
+            self.assertEqual(compare_actions(mork, "model_past.mm2", cases), {"Recovered": 14})
+            grant = comparison(trace, 9, receipt(trace, 110))
+            self.assertEqual(compare_actions(mork, "model_past_pair.mm2", [grant]), {"Recovered": 1})
 
     def test_only_the_most_recent_page_has_a_second_owner_record_in_the_join(self):
         original = restart(self.host.trace)
