@@ -20,7 +20,7 @@ from .test_model_release_spend import A, B, start
 from .test_model_return import broken_relay_evidence
 from .test_model_spend_return import fresh_recovery
 from .test_model_spend_route import tagged
-from .test_model_spend_route_fresh import FreshFixture, Reads as Original
+from .test_model_spend_route_fresh import FreshFixture, Prefix, Reads as Original
 from .test_model_spend_route_pair import replace
 from .test_query_start import CHECKOUT
 
@@ -109,6 +109,24 @@ class ClaimTests(FreshFixture):
             self.assertTrue(query_start_worker.matches_bytes(logs[route], request, body, status=200))
         return SimpleNamespace(won=won, opened=reads.views[0][0], win=grant[1], command=command,
                                route=route, request=request, logs=logs, counts=counts)
+
+    def test_inherited_claim_and_targeted_return_still_use_the_repair_reader(self):
+        script = Prefix(self.source, self.model)
+        script.turns(release=True)
+        script.lesson()
+        script.ask()
+        live, _, _ = script.grant()
+        live.close()
+        opened = self.opened["Event"]
+        won, _ = self.win(opened, A, tagged(start(opened), "East1"))
+        for state in (script.state, won):
+            target = [state[4][0] + 1, *state[4][3][3]]
+            for command in (["RepairClaim"], ["RepairReturn", target]):
+                with self.subTest(position=target[0], command=command[0]):
+                    expected = issue(fresh.MODEL, state, "runner", command, "peek", 21100)
+                    if state is script.state:
+                        self.assertEqual(expected[3][1][0], "Unreported")
+                    self.assertEqual(issue(self.model, state, "runner", command, "peek", 21100), expected)
 
     def test_two_counts_and_one_identical_unreported_grant(self):
         cases = []

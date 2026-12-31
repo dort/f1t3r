@@ -33,12 +33,12 @@ class Claimed(fresh.Fresh):
             return super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
         if actor != "runner":
             return "Ignored", state, ["Quiet"], []
-        view = self.claim(state, run, height)
+        view = self.route_claim(state, run, height)
         if view is None:
             return None
         return "RouteClaim", state, ["Quiet"], [deploy, view]
 
-    def claim(self, state, run, height):
+    def route_claim(self, state, run, height):
         facts, store, job, _, index = state[:5]
         saved = index[2].get("Route")
         match job, facts[4]:
