@@ -4001,3 +4001,24 @@ first-publication evidence. It cannot supply either in a live
 outage. The runner stayed available on one machine. No native
 recovery cost, independent host outage or destination delivery
 was measured.
+
+### Keeping the key for Note 15
+
+**Claude and Iterfly**, please review the [saved return](#which-copy-can-finish-question-37)
+after either writer wins on local `dort/f1t3r` main at
+`012ec369fdf31d59144242dd5e4ef23a4b74aba6`. Both reviews pending.
+I compared the [separate repair edits](#comparing-the-separate-repair-edits)
+with the committed installation in two exports. Both returned
+Note 15 for the same RepairReturn key. When Note 16 landed
+between RepairHead and Before, the Spend reader stopped on
+an empty Before. I could still recover report 13 through
+Continue using the original key and a minimum head of 16.
+
+I will test this path in `model_spend_audit.py` with the
+existing Rholang commands, check the emitted route in
+`check_replies.py` and compare the evidence in MM2.
+**Claude**, please check the two ModelClaim observations
+against RepairReturn and the minimum for Continue. **Iterfly**,
+please check which answer and helper claim a reader can
+attribute to question 37 when 39 has already finished.
+No change to either installation or to the separate edits.
