@@ -346,19 +346,47 @@ ROUTE_HISTORY_GUARDS = (
 )
 
 
-def live_route_entry(kind, reader):
+def live_route_entry(kind, reader, target=None):
     return ("entry", f'"{kind}"', """["RUN_ID", ["%s"]] => {
         for (@actor <- role) { if (actor == "runner") {
         for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
-        new result in { %s!(facts, store, job, journal, index, height, *result) |
+        new result in { %s!(facts, store, job, journal, index, %sheight, *result) |
         for (@record <- result) { reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "%s",
         "effect": ["Quiet"], "details": [*actual.toString(), record]}) } } } } else {
         reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []}) } } }"""
-            % (kind, reader, kind))
+            % (kind, reader, f'"{target}", ' if target else "", kind))
 
 
 ROUTE_RESTART_GUARDS = (
-    live_route_entry("RouteRestart", "routeRestart"),
+    live_route_entry("RouteRestart", "routeRestart", "NoReply"),
+    live_route_entry("RouteNote", "routeRestart", "Noted"),
+    ("readRelease", '"Noted"', """
+        "Noted" => { new live in {
+        match job {
+        ["Offered", _] => live!(true)
+        ["Started", _, _] => live!(true)
+        ["Held", _, _, _] => live!(true)
+        [] => live!(journal.nth(2) != [])
+        _ => live!(false) } |
+        for (@active <- live) { match index {
+        [count, key, _, [_, 2, 2, grant, []]] => {
+        if (active and count > 1 and key == grant) {
+            priorRelease!(facts, store, job, index, count, height, journal, *out)
+        } else { out!([]) } }
+        _ => out!([]) } } } }"""),
+    ("checkedRelease", "sendStep", """queryAttempt!(before, store, question, journal.nth(0), *repair) |
+        sendStep!("helper", ["Answer", offer.nth(4), ["Wants", "open_tasks"]], offer.nth(6),
+                  before, store, question, *replayed) |
+        for (@current <- repair; @kind, @after, @chosen, @waiting, @effect, @details <- replayed) {
+        match current { [[], origin, _] => {
+        if (origin == base and chosen == store and kind == "Note" and effect == ["Quiet"] and
+            after == ["State", ["Turn", ["Think"]], before.nth(2),
+                      ["Past", [["Did", "open_tasks", offer.nth(7)]] ++ past], ["Ready"]] and
+            waiting == ["Offered", offer] and details == [store.nth(1), offer.nth(7), prediction]) {
+        out!(release) } else { out!([]) } }"""),
+    ("afterDelivery", "sent", """[["Offered"], [], []] => out!(before)
+        [["Started", _], [], ["helper", _, sent]] =>
+        out!(before and not (sent < noted) and not (height < sent))"""),
     ("readRelease", '"NoReply"', """
         "NoReply" => {
         match [index, job] {
@@ -378,19 +406,21 @@ ROUTE_RESTART_GUARDS = (
         [count, _, records, _] => {
         if (count > 4 and records.contains("Route")) {
           new found in {
-          readRelease!(facts, store, job, index, "NoReply", height, journal, *found) |
+          readRelease!(facts, store, job, index, target, height, journal, *found) |
           for (@release <- found) { match release {
             [_, [position, step, _], _, _,
              [_, ["ModelReport", [fields, _, ["AwaitAnswer", ["Number", n],
                 ["Context", _, ["Question", input, _], _]]], _, _], _, _], _, _,
-             ["Reported", ask, assignment, _, _, _, _]] => {
+             [kind, ask, assignment ...rest]] => {
+              if ((target == "NoReply" and kind == "Reported" and rest.length() == 4) or
+                  (target == "Noted" and kind == "Noted" and rest.length() == 7)) {
               new first, second, previous in {
                 reportRoute!([position], ["Number", n], input, step, store.nth(1), fields, *first) |
                 reportRoute!([count], ["Number", (n + 1)], input, ask, store.nth(1), assignment, *second) |
                 withPrior!(facts, store, job, journal, index, release, height, *previous) |
                 for (@original <- first; @current <- second; @result <- previous) {
                   if (original != [] and current != [] and current == records.get("Route") and result != []) {
-                    out!([original, current, result]) } else { out!([]) } } } }
+                    out!([original, current, result]) } else { out!([]) } } } } else { out!([]) } }
             _ => out!([]) } } }
         } else { out!([]) } } _ => out!([]) }"""),
 )
@@ -1202,8 +1232,8 @@ class Processes:
                             "unexpected shared prior lookup")
                     guards += ROUTE_DECISION_GUARDS
                 if restart:
-                    require(self.tokens.count("routeRestart") == 3 and
-                            self.signatures["routeRestart"] == self.signatures["spendPast"] and
+                    require(self.tokens.count("routeRestart") == 4 and
+                            self.signatures["routeRestart"] == self.signatures["spendPrior"] and
                             self.tokens.count("reportRoute") == 4 and self.signatures["reportRoute"] ==
                             ["@pair", "@number", "@input", "@step", "@repair", "@fields", "out"],
                             "unexpected routed restart")

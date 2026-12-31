@@ -1,4 +1,4 @@
-  // The caller supplies a position already allocated to a report.
+  // The caller supplies a position already allocated to an outcome.
   // Read each immutable reservation against its own frozen assignment.
   contract reportRoute(@pair, @number, @input, @step, @repair, @fields, out) = {
     for (@saved <<- @[*routes, pair]) {
@@ -15,30 +15,33 @@
     }
   } |
 
-  // Follow the head's own predecessor. readRelease checks both reports,
-  // the owner target, live debit and adopted repair on this snapshot.
-  contract routeRestart(@facts, @store, @job, @journal, @index, @height, out) = {
+  // Entry fixes the selector. readRelease checks the owner target,
+  // live debit and adoption, replaying the tool privately for a Note.
+  contract routeRestart(@facts, @store, @job, @journal, @index, @target, @height, out) = {
     match index {
       [count, _, records, _] => {
         if (count > 4 and records.contains("Route")) {
           new found in {
-            readRelease!(facts, store, job, index, "NoReply", height, journal, *found) |
+            readRelease!(facts, store, job, index, target, height, journal, *found) |
             for (@release <- found) {
               match release {
                 [_, [position, step, _], _, _,
                  [_, ["ModelReport", [fields, _, ["AwaitAnswer", ["Number", n],
                     ["Context", _, ["Question", input, _], _]]], _, _], _, _], _, _,
-                 ["Reported", ask, assignment, _, _, _, _]] => {
-                  new first, second, previous in {
-                    reportRoute!([position], ["Number", n], input, step, store.nth(1), fields, *first) |
-                    reportRoute!([count], ["Number", (n + 1)], input, ask, store.nth(1), assignment, *second) |
-                    withPrior!(facts, store, job, journal, index, release, height, *previous) |
-                    for (@original <- first; @current <- second; @result <- previous) {
-                      if (original != [] and current != [] and current == records.get("Route") and result != []) {
-                        out!([original, current, result])
-                      } else { out!([]) }
+                 [kind, ask, assignment ...rest]] => {
+                  if ((target == "NoReply" and kind == "Reported" and rest.length() == 4) or
+                      (target == "Noted" and kind == "Noted" and rest.length() == 7)) {
+                    new first, second, previous in {
+                      reportRoute!([position], ["Number", n], input, step, store.nth(1), fields, *first) |
+                      reportRoute!([count], ["Number", (n + 1)], input, ask, store.nth(1), assignment, *second) |
+                      withPrior!(facts, store, job, journal, index, release, height, *previous) |
+                      for (@original <- first; @current <- second; @result <- previous) {
+                        if (original != [] and current != [] and current == records.get("Route") and result != []) {
+                          out!([original, current, result])
+                        } else { out!([]) }
+                      }
                     }
-                  }
+                  } else { out!([]) }
                 }
                 _ => out!([])
               }

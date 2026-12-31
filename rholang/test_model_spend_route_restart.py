@@ -85,7 +85,7 @@ def evidence(path, other, verdict, reports, schedule, view, proof):
     yield [tuple(swap.get(field, field) for field in fact) for fact in facts], None
 
 
-class RestartTests(DecisionFixture):
+class RestartFixture(DecisionFixture):
     model = restart.MODEL
     pages = Reads
 
@@ -135,6 +135,8 @@ class RestartTests(DecisionFixture):
         self.assertEqual((item["observed"], item["status"], item["provider"]), (21123, status, None))
         self.assertTrue({"command", "offer", "relay", "value", "delivery"}.isdisjoint(item))
 
+
+class RestartTests(RestartFixture):
     def test_both_reservations_and_reports_survive_a_restart_at_18(self):
         cases = []
         for (_, client, style), path in self.paths.items():
@@ -331,7 +333,7 @@ class RestartTests(DecisionFixture):
         for anchor, old, new in (
             ('["RouteRestart"]]', 'actor == "runner"', 'actor == "owner"'),
             ('["RouteRestart"]]', '@index <<- archive', '@index <- archive'),
-            ('["RouteRestart"]]', 'index, height, *result', 'index, 0, *result'),
+            ('["RouteRestart"]]', '"NoReply", height, *result', '"NoReply", 0, *result'),
             ('["RouteRestart"]]', '*actual.toString(), record', '*actual.toString(), []'),
             ("contract readRelease(", 'budget == [input, 2, 2, key, []]', 'true'),
             ("contract priorRelease(", 'count - 1, old, first', 'count, old, first'),
@@ -341,7 +343,17 @@ class RestartTests(DecisionFixture):
             ("contract reportRoute(", 'client == "clientB"', 'client == "clientA"'),
             ("contract reportRoute(", 'recipe, route], client, at', 'recipe, route], client, 0'),
             ("contract routeRestart(", 'count > 4', 'count > 0'),
-            ("contract routeRestart(", 'index, "NoReply"', 'index, "Noted"'),
+            ('["RouteRestart"]]', 'index, "NoReply"', 'index, "Noted"'),
+            ('["RouteNote"]]', 'index, "Noted"', 'index, "NoReply"'),
+            ('["RouteNote"]]', 'actor == "runner"', 'actor == "owner"'),
+            ('["RouteNote"]]', '@index <<- archive', '@index <- archive'),
+            ("contract routeRestart(", 'index, target, height', 'index, "Noted", height'),
+            ("contract routeRestart(", 'kind == "Noted"', 'kind == "Reported"'),
+            ("contract routeRestart(", 'rest.length() == 7', 'rest.length() == 4'),
+            ("contract readRelease(", 'key == grant', 'true'),
+            ("contract checkedRelease(", 'origin == base and chosen', 'true and chosen'),
+            ("contract checkedRelease(", 'offer.nth(7), prediction]', 'offer.nth(7), []]'),
+            ("contract afterDelivery(", 'not (sent < noted)', 'true'),
             ("contract routeRestart(", 'reportRoute!([position]', 'reportRoute!([count]'),
             ("contract routeRestart(", 'reportRoute!([count]', 'reportRoute!([position]'),
             ("contract routeRestart(", 'input, ask, store.nth(1), assignment', 'input, ask, store.nth(1), fields'),

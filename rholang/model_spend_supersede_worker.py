@@ -135,12 +135,12 @@ def rebuild_successor(run, batch, heights, capacity, writers, ref, view, *, sett
     if status == "Held":
         repair.no_reply(second, writers, at, writer, lost, late)
     elif status == "Noted":
-        _checked_note(run, release, answer, second, writers)
+        checked_note(run, release, answer, second, writers)
     full = expand(run, batch, heights, capacity, release, prior, answer, confirmed, writers)
     return requests(run, release, full, second, assignment, recipe, capacity), release
 
 
-def _checked_note(run, release, answer, second, writers):
+def checked_note(run, release, answer, second, writers):
     """The successor ran the same repaired query on the same rows as the prior confirmed Note."""
     at, _, _, _, original, _, _, phase = release
     _, _, _, _, offer, prediction, noted, body, delivery, steps = phase
@@ -154,7 +154,7 @@ def _checked_note(run, release, answer, second, writers):
         case _:
             raise ValueError("missing successor offer")
     check_receipt(dict(offer=offer, prediction=prediction), dict(
-        offer=["send.0", "fixture", event, step, ["Number", 38], store[1], writer, answer[3][-1]],
+        offer=["send.0", "fixture", event, step, ["Number", second["number"]], store[1], writer, answer[3][-1]],
         prediction=answer[4]))
     match delivery:
         case []:

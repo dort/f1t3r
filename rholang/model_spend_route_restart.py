@@ -1,9 +1,10 @@
-"""Reconstruct both requests from a second NoReply. Neither reservation proves arrival."""
+"""Reconstruct both requests after a second NoReply or a Note. Neither reservation proves arrival."""
 from pathlib import Path
 
 from . import (check_replies, last_batch, model_clients, model_past, model_past_repair_worker as repair,
                model_past_worker as past, model_release_refusal, model_spend_audit as audit,
-               model_spend_route as routed, model_spend_route_decision as decision, model_spend_route_fresh as fresh)
+               model_spend_route as routed, model_spend_route_decision as decision, model_spend_route_fresh as fresh,
+               model_spend_supersede_worker as supersede)
 from .probe import require
 from .protocol import run_id
 
@@ -16,13 +17,17 @@ def report_route(saved, number, event, step, version, fields):
     return []
 
 
+READS = {"RouteRestart": "NoReply", "RouteNote": "Noted"}
+
+
 class Restart(decision.Decided):
     def install(self, run, keys, *, preferred):
         source = super().install(run, keys, preferred=preferred)
-        route = last_batch.reader_route(
-            run, "RouteRestart", '["RouteRestart"]',
+        route = "".join(last_batch.reader_route(
+            run, kind, f'["{kind}"]',
             "@facts, @store, @job, @journal <<- cell & @index <<- archive",
-            "routeRestart!(facts, store, job, journal, index, height, *result)")
+            f'routeRestart!(facts, store, job, journal, index, "{target}", height, *result)')
+            for kind, target in READS.items())
         prior = f'            ["{run}", ["RouteDecision"]] =>'
         layer = Path(__file__).with_suffix(".rho").read_text()
         for old, new in (("routeDecision, checkSpend,", "routeDecision, reportRoute, routeRestart, checkSpend,"),
@@ -33,27 +38,29 @@ class Restart(decision.Decided):
         return source
 
     def transition(self, state, actor, signal, deploy, *, run, height, preferred):
-        if signal != ["RouteRestart"]:
+        if signal not in (["RouteRestart"], ["RouteNote"]):
             return super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
         if actor != "runner":
             return "Ignored", state, ["Quiet"], []
-        view = self.route_restart(state, run, height)
+        kind = signal[0]
+        view = self.route_restart(state, run, height, target=READS[kind])
         if view is None:
             return None
-        return "RouteRestart", state, ["Quiet"], [deploy, view]
+        return kind, state, ["Quiet"], [deploy, view]
 
-    def route_restart(self, state, run, height):
+    def route_restart(self, state, run, height, *, target="NoReply"):
         count, _, records, _ = state[4]
         if count <= 4 or "Route" not in records:
             return []
-        release = model_release_refusal.read_release(state[:8], run, "NoReply", height)
+        release = model_release_refusal.read_release(state[:8], run, target, height)
         match release:
             case None:
                 return None
             case [_, [position, step, _], _, _,
                   [_, ["ModelReport", [fields, _, ["AwaitAnswer", number,
                     ["Context", _, ["Question", event, _], _]]], _, _], _, _], _, _,
-                  ["Reported", ask, assignment, _, _, _, _]]:
+                  [kind, ask, assignment, *rest]] if (target, kind, len(rest)) in (
+                        ("NoReply", "Reported", 4), ("Noted", "Noted", 7)):
                 version = state[1][1]
             case _:
                 return []
@@ -74,20 +81,39 @@ MODEL = Restart(decision.MODEL.client, decision.MODEL.cutoff)
 
 def recover(run, batch, heights, *, capacity):
     """Keep the first observation of both late fields while following the shared Past."""
+    return _recover(run, batch, heights, capacity, "RouteRestart")
+
+
+def recover_note(run, batch, heights, *, capacity):
+    """Observe the second answer and helper claim without granting delivery or another call."""
+    return _recover(run, batch, heights, capacity, "RouteNote")
+
+
+def _recover(run, batch, heights, capacity, command):
     run_id(run)
     require(type(capacity) is int and capacity > 0, "invalid byte capacity")
-    reader, view = audit.checked_read(run, model_past.verified_reader(batch, heights), ["RouteRestart"])
+    reader, view = audit.checked_read(run, model_past.verified_reader(batch, heights), [command])
     at = heights[-1][2]
     first, frozen, latest, phase, writers = decision.released_report(run, reader, at, view, head=18)
-    match phase:
-        case ["Reported", str(step), fields, debit, report, lost, late]:
-            second = decision.check_grant(first, step, fields, debit, view[1], writers)
+    match command, phase:
+        case "RouteRestart", ["Reported", str(step), fields, debit, _, _, _]:
+            status = "Held"
+        case "RouteNote", ["Noted", str(step), fields, debit, _, _, _, _, _, _]:
+            status = "Noted"
         case _:
-            raise ValueError("missing second NoReply")
+            raise ValueError("wrong second outcome")
+    second = decision.check_grant(first, step, fields, debit, view[1], writers)
     require(second is not None, "missing successor grant")
-    second.update(status="Held", position=18, key=[step, second["start"]], spent=2, cap=2,
+    second.update(status=status, position=18, key=[step, second["start"]], spent=2, cap=2,
                   event=first["event"], repair=first["repair"], recipe=fields[3], observed=at)
-    repair.no_reply(second, writers, at, report, lost, late)
+    if status == "Held":
+        repair.no_reply(second, writers, at, *phase[4:])
+    else:
+        # The same adopted program and rows ran at 38. The walk below
+        # checks that answer against the recorded comparison and Pause.
+        answer, _ = audit.prior_pair(run, reader, at, 18, 17, latest)
+        supersede.checked_note(run, view[2][0], answer, second, writers)
+        second["noted"] = phase[6]
     full = fresh.follow(run, batch, heights, capacity, frozen, latest, first["previous"], writers, initial=18)
     following = ["Context", full[1], ["Question", first["event"], step], full[3]]
     return dict(first=past.expanded_note(run, first, frozen[0][:3], first["recipe"], full, capacity),
