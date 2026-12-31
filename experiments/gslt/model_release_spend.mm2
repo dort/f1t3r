@@ -1,0 +1,13 @@
+; The latest debit, the owner command and the cause of the live Ask
+; must identify the same attempt. This checks evidence only.
+(exec 11 (, (NoReply $v $n $input $step $first $report $repair)
+            (SupersedeModel $v $owner $n $input $step $first $report $repair owner)
+            (Head $v $step $first)
+            (Allowance $v $input 1 2 $step $first Empty))
+         (, (Closed $v $n $input $step $first $report $repair $owner)))
+(exec 12 (, (Closed $v $n $input $step $first $report $repair $owner)
+            (Released $v $input $step $first $report $owner $next $writer $repair)
+            (Successor $v $n $next)
+            (Adopted $v $repair)
+            (Open $v $input $next $writer $repair))
+         (, (Action $v Matched $writer $first $owner)))

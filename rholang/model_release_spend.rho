@@ -1,0 +1,51 @@
+  // Entry owns cell. No writer can change the archive until this
+  // command finishes. Only consult the index and the live adoption.
+  contract checkSpend(@facts, @store, @job, @journal, @height, out) = {
+    new live in {
+      queryAttempt!(facts, store, job, journal.nth(0), *live) |
+      for (@attempt <- live) { for (@index <<- archive) {
+        match [attempt, journal.nth(2)] {
+          [[[_, through, [], _], _, ["AwaitAnswer", number, ["Context", _, ["Question", input, step], _]]],
+           ["ModelAsk", writer, at, prior, repair, counter]] => {
+            if (writer == step and (at + WINDOW) == through and not (at > height) and
+                repair == store.nth(1) and counter == ["At", number]) {
+              match prior {
+                ["Request", event] => {
+                  match index.nth(3) {
+                    [] => out!(event == input)
+                    [previous, _, _, _, _] => out!(event == input and previous != input)
+                    _ => out!(false)
+                  }
+                }
+                ["Released", event, ask, start, report, owner] => {
+                  if (event == input and ask != step and index.nth(1) == [ask, start] and
+                      index.nth(3) == [input, 1, 2, [ask, start], []] and index.nth(2).contains(start)) {
+                    match index.nth(2).get(start) {
+                      ["Superseded", [decision, closed,
+                        ["SupersedeModel", ["Number", n], source, old, base, first, lost, "owner"]], _, _] =>
+                        out!(decision == owner and not (closed > at) and number == ["Number", (n + 1)] and
+                             source == input and old == ask and base == repair and first == start and lost == report)
+                      _ => out!(false)
+                    }
+                  } else { out!(false) }
+                }
+                // A known refusal has its own writer, delay and summary.
+                ["Reported", event, ask, start, report, lost, REFUSAL] => {
+                  new endpoint in {
+                    endpoint!([[ask, start], report, lost]) |
+                    for (@last <- endpoint) {
+                      out!(event == input and ask != step and not ((lost + DELAY) > at) and
+                           index.nth(1) == [ask, start] and not (index.nth(2).contains(start)) and
+                           index.nth(3) == [input, 1, 2, [ask, start], [1, last, last]])
+                    }
+                  }
+                }
+                _ => out!(false)
+              }
+            } else { out!(false) }
+          }
+          _ => out!(false)
+        }
+      } }
+    }
+  } |
