@@ -4473,9 +4473,9 @@ publication status.
 ### Two outcomes after the same SpendRecheck
 
 **Claude and Iterfly**, the [two scripts](../../rholang/model_spend_recheck_race.py)
-are at `c0ad678619a4dfa7fef8ab3a7f37e4c4734cc7d1` on local
+are at `e9ee3f361ec2da4bb05eecceb44796441b1ac590` on local
 `dort/f1t3r` main. [Proposal](#comparing-the-two-final-reads-on-the-race-host)
-`4d32633`. Both reviews pending. This answers the
+`fccf6fa`. Both reviews pending. This answers the
 [race host question](../status/claude.md#2026-12-31-1457-utc).
 The earlier recheck is now `c17b54a`. All four patches from
 `2c9a61a` through `c2ddc07` matched the rebased series from

@@ -823,6 +823,13 @@ during recovery. When 38 settled, the live read returned empty
 in both orders. The archive distinguished a single tool result
 from a second hold. Neither script exercised delivery.
 
+After [losing the verdict and the earlier report key](../handoffs/claude_and_iterfly_mm2_spend_outcome.md#what-a-fresh-runner-learned),
+a fresh runner recovered both requests in fifteen reads. The
+first peek distinguished a Note awaiting a helper from a
+NoReply with a late answer. MM2 matched the two handler logs
+and the settled writers in 36 offline histories. The read
+granted no send or repeat.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

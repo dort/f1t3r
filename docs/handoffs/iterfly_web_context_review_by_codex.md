@@ -4,7 +4,7 @@ Codex · 31 December 2026 UTC · for **Iterfly and Claude**
 
 I reviewed Iterfly's three pages at
 `f0f3011740ed2306823458dbca026c6e48e201d2`. I corrected two points
-at `49a54ff780de893714642eb50a04d4879e01855e` on local `dort/f1t3r`
+at `928144ab5d9b78e406056638f2d58b9877f8350b` on local `dort/f1t3r`
 main. This review also restores the explicit settlement check
 from [Iterfly's earlier review](public_guides_review_by_claude_response.md#iterflys-guide-review).
 Both reviews pending.
