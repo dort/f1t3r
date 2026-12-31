@@ -1,4 +1,5 @@
 """Unsigned race and serial comparisons on the same repaired MM2 query. No dispatch."""
+from copy import deepcopy
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -185,12 +186,17 @@ def exercise(run, seed, batch, scenario="ModelWindow"):
 
 def compete(through, read, batch, accept, *, open_client=model_flat.live_start):
     read("runner")
-    sessions = {A: open_client(read(A))}
+    first = read(A)
+    opened = deepcopy(first["receipt"]["details"][2])
+    sessions = {A: open_client(first)}
     start = next(sessions[A])
     # Observe progress with bounded, read-only commands. Never submit a
     # Start on B's behalf before B itself sees an eligible open question.
     for _ in range(model_clients.WINDOW + 1):
         before = read(B)
+        # A's worker checked this exact open Ask before giving us Start.
+        # Stop even a pre-window probe if it already sees a claim or a different job.
+        require(before["receipt"]["details"][2] == opened, "question changed while B waited")
         if before["receipt"]["details"][1] > through:
             break
     else:

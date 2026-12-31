@@ -1,0 +1,11 @@
+; A page read while the Ask was open must match the historical route.
+; Compare it with the eventual grant and independent Pause expansion.
+; This conclusion is retrospective and cannot propose a Start.
+(exec 11 (, (Open $v $n $event $step $repair $recipe)
+            (Requested $v $n $event $step $repair $recipe $page)
+            (Returned $v $n $step $page $value)
+            (History $v $page $value)
+            (ModelStarted $v $n $event $step $repair $recipe $client $start)
+            (Granted $v $step $start $client $bytes)
+            (Rebuilt $v $step $start $client $bytes))
+         (, (Action $v Compared $step $start $page)))

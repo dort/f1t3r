@@ -106,7 +106,22 @@ def facts(first, resumed, second, pages, before, reads, warm, cold, *, finished=
     ]
 
 
-class SpendWalkTests(SpendFixture):
+class ColdFixture(SpendFixture):
+    def path(self, mode="Replace", one=A, two=B, three=A):
+        initial, cache = self.prefix[mode]
+        pages = cache.copy()
+        first = self.wake(initial, one, 31, 2900, pages)
+        resumed = self.complete(first, two, 2920, pages)
+        held, released, awake = self.release_path(resumed, three, 34, 3100, pages)
+        return pages, first, resumed, held, released, awake
+
+    def fresh(self, mode="Replace", one=A, two=B, three=A, last=B):
+        pages, first, resumed, _, _, awake = self.path(mode, one, two, three)
+        finished = self.complete(awake, last, 3180, pages)
+        return pages, first, resumed, awake, finished, self.open(finished, 37, 3200)
+
+
+class SpendWalkTests(ColdFixture):
     def test_emitted_peeks_and_spend_use_the_same_key(self):
         source = spend.MODEL.install(RUN, model_clients.KEYS, preferred=A)
         for name, old, new in (
@@ -138,19 +153,6 @@ class SpendWalkTests(SpendFixture):
                 self.assertIn(old, source[offset:].split("contract ", 2)[1])
                 with self.assertRaisesRegex(ValueError, "Spend guard"):
                     check_replies.check(source[:offset] + source[offset:].replace(old, new, 1))
-
-    def path(self, mode="Replace", one=A, two=B, three=A):
-        initial, cache = self.prefix[mode]
-        pages = cache.copy()
-        first = self.wake(initial, one, 31, 2900, pages)
-        resumed = self.complete(first, two, 2920, pages)
-        held, released, awake = self.release_path(resumed, three, 34, 3100, pages)
-        return pages, first, resumed, held, released, awake
-
-    def fresh(self, mode="Replace", one=A, two=B, three=A, last=B):
-        pages, first, resumed, _, _, awake = self.path(mode, one, two, three)
-        finished = self.complete(awake, last, 3180, pages)
-        return pages, first, resumed, awake, finished, self.open(finished, 37, 3200)
 
     def test_general_reader_against_spend_at_both_offsets(self):
         # The measured installation selects by the head minus the page.

@@ -1,0 +1,25 @@
+  // Entry peeked at the cell and archive together. Only the unclaimed
+  // Ask that the client saw can start a private lookup on this route.
+  // A Start after this peek can still beat the client to the grant.
+  contract spendPage(@facts, @store, @job, @journal, @index, @pin, @page, @height, out) = {
+    match [facts.nth(4), job] {
+      [["Model", number], ["ModelJob", ["Question", input, step], "clientA", _, [], recipe]] => {
+        if (pin == [number, input, step, [store.nth(1), recipe]]) {
+          new loaded in {
+            match page {
+              ["RepairPage", cursor, target] =>
+                repairPage!(facts.nth(3).nth(1), index, journal.nth(0), cursor, target,
+                            height, facts, store, job, journal.nth(2), *loaded)
+              ["PastPair", target] => pastPair!(index, target, height, *loaded)
+              ["PastPage", cursor] => readPage!(facts.nth(3).nth(1), cursor, *loaded)
+              _ => loaded!([])
+            } |
+            // The page already carries its cursor or archive target.
+            // Keep its depth and identify the live Ask by number and writer.
+            for (@value <- loaded) { out!([number, step] ++ value) }
+          }
+        } else { out!([]) }
+      }
+      _ => out!([])
+    }
+  } |

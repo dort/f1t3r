@@ -216,6 +216,23 @@ def check_path(path, contract):
 # Spend can follow a release across two snapshots or a fresh Ask
 # through the preceding confirmed pair. Pin the lookups, bindings and
 # final decision check. Swapping the previous Step and Start preserves arity.
+SPEND_PAGE_GUARDS = (
+    ("entry", '"SpendPage"', """["RUN_ID", ["SpendPage", pin, page]] => {
+        for (@actor <- role) { if (actor == "runner") {
+        for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
+        new result in { spendPage!(facts, store, job, journal, index, pin, page, height, *result)"""),
+    ("spendPage", "match", """match [facts.nth(4), job] {
+        [["Model", number], ["ModelJob", ["Question", input, step], "clientA", _, [], recipe]] => {
+        if (pin == [number, input, step, [store.nth(1), recipe]]) {
+        new loaded in { match page {
+        ["RepairPage", cursor, target] => repairPage!(facts.nth(3).nth(1), index, journal.nth(0), cursor, target,
+            height, facts, store, job, journal.nth(2), *loaded)
+        ["PastPair", target] => pastPair!(index, target, height, *loaded)
+        ["PastPage", cursor] => readPage!(facts.nth(3).nth(1), cursor, *loaded)
+        _ => loaded!([]) } | for (@value <- loaded) { out!([number, step] ++ value) }
+        } } else { out!([]) } } _ => out!([]) }"""),
+)
+
 SPEND_CONFIRMATION_GUARDS = (
     ("entry", '"SpendConfirmation"', """["SpendConfirmation"]] => { for (@actor <- role) { if (actor == "runner") {
         for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
@@ -434,11 +451,17 @@ class Processes:
             self.signatures[name] = args
             bodies[name] = self.pos
         require("entry" in bodies and "govern" in bodies, "missing controller")
-        if {"checkSpend", "spendPast", "spendConfirmation"} & bodies.keys():
+        paged = "spendPage" in bodies
+        if paged or {"checkSpend", "spendPast", "spendConfirmation"} & bodies.keys():
             require(self.tokens.count("checkSpend") == self.tokens.count("spendPast") == 3
                     and "readRecorded" in bodies, "unexpected Spend routes")
             run = self.tokens[self.tokens.index('"Accepted"', bodies["readRecorded"]) + 2]
             guards = SPEND_GUARDS
+            if paged:
+                require(self.tokens.count("spendPage") == 3 and self.signatures["spendPage"] ==
+                        ["@facts", "@store", "@job", "@journal", "@index", "@pin", "@page", "@height", "out"],
+                        "unexpected Spend page route")
+                guards += SPEND_PAGE_GUARDS
             if "spendConfirmation" in bodies:
                 require(self.tokens.count("spendConfirmation") == 3 and
                         self.signatures["spendConfirmation"] == self.signatures["spendPast"],
@@ -485,7 +508,7 @@ class Processes:
             require("pages" in self.tokens[:self.tokens.index("in")]
                     and {"pastInfo", "sealPast", "readPage"} <= bodies.keys()
                     and self.tokens.count("sealPast") == 3
-                    and self.tokens.count("readPage") == 3 + len({"repairPage", "spendPast"} & bodies.keys())
+                    and self.tokens.count("readPage") == 3 + len({"repairPage", "spendPast", "spendPage"} & bodies.keys())
                     and self.tokens.count(PAGE) == 2, "unexpected Past page channels")
             for name, token, pattern in (
                 ("entry", "sealPast", 'if (kind == "Pause") { sealPast!(after, *actual.toString(), *sealed) }'),
@@ -520,7 +543,7 @@ class Processes:
             start = self.tokens.index("if", self.tokens.index(CONFIRMATION, bodies["readRecorded"]))
             require(self.tokens[start:start + len(MATCH_ROW)] == MATCH_ROW, "expected the same offer and send writer")
         if "pastPair" in bodies:
-            require({"readRecorded", "sealPast"} <= bodies.keys() and self.tokens.count("pastPair") == 3,
+            require({"readRecorded", "sealPast"} <= bodies.keys() and self.tokens.count("pastPair") == 3 + paged,
                     "unexpected Past pair channels")
             for name, token, pattern in (
                 ("entry", "pastPair", "for (@index <<- archive) { new result in { pastPair!(index, target, height, *result)"),
@@ -659,7 +682,7 @@ class Processes:
                 start = self.tokens.index(token, bodies[name]) - expected.index(token)
                 require(self.tokens[start:start + len(expected)] == expected, f"unexpected {name} guard near {token}")
             require({"repairLink", "readPage", "saveConfirmation"} <= bodies.keys()
-                    and self.tokens.count("repairPage") == 3, "unexpected repair page channels")
+                    and self.tokens.count("repairPage") == 3 + paged, "unexpected repair page channels")
             for name, token, pattern in (
                 ("entry", "repairPage", """["RepairPage", cursor, target]] => {
                     for (@actor <- role) { if (actor == "runner") {

@@ -20,6 +20,15 @@ def number(n):
 
 def command_term(run, uri, signal):
     """Check the same closed literal alphabet without expanding a number into a tree."""
+    if signal[:1] == ["SpendPage"]:
+        match signal:
+            case ["SpendPage", [["Number", n], str(event), str(step), [str(repair), str(recipe)]],
+                  (["RepairPage", _, _] | ["PastPair" | "PastPage", _]) as page]:
+                number(n)
+                gslt.Call([event, step, repair, recipe]).term(run, uri)
+                command_term(run, uri, page)
+                return bound.invoke(uri, [run_id(run), signal])
+        raise ValueError("expected an Ask and a historical page")
     if signal[:1] == ["RepairReturn"]:
         require(len(signal) == 2 and signal[1] != [], "expected a saved return target")
         model_counted.command_term(run, uri, ["ModelHistory", signal[1]])
