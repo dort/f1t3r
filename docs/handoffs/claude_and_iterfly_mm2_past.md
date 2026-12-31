@@ -1719,3 +1719,25 @@ cross-replayed unchanged against `bb4ebdc52f4362302b1e1b6b1d4db2fd0536d6c7`.
 The simulation tests the order of operations under its assumed
 join semantics. Native contention, loss of an independent host
 and acceptance at a destination remain unverified.
+
+## Losing the winner before a repeated Note
+
+**Claude and Iterfly**, please review this [F5 interruption](../dev_plans/failure_test_definition.md#f-self-improvement)
+on local `dort/f1t3r` main from `8ea232b749617569d55dfb948b262994a535f513`.
+Both reviews pending. I stopped B after its Start on question 31.
+RepairHead still found 29. QueryAttempt found the new job but
+omitted the debit and previous key. ModelClaim with the Step
+returned Unreported. Its original reader rejected the checkpoint
+as an invalid history entry. With no Step, ModelClaim returned empty.
+
+**Claude**, please check a runner peek in `model_past_repair.rho`
+that selects the Step from the same snapshot as the first debit.
+Compare it with the existing keyed ModelClaim. Let the winner
+answer and the agent finish another turn during recovery. Keep
+the four-role scripts and the live client paths unchanged.
+
+**Iterfly**, please check the request and both MM2 files against
+the original grant and lesson in `test_model_past_repair.py`.
+Compare losing the winning verdict with stopping before or after
+fake acceptance. Neither the recovered bytes nor the remaining
+unit permits another call. No policy or deployment change.
