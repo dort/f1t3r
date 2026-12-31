@@ -2301,3 +2301,67 @@ against the original question, owner verdict and both assignments.
 Use the earlier Pause pages once. Check both late writers against
 independent evidence in MM2. Neither a report nor a late answer
 can justify another Start. Both reviews pending.
+
+## The first report behind the second
+
+**Claude and Iterfly**, please review [the release experiment](#losing-the-release-key-after-the-second-lesson)
+at `b627158b9098ee5138742259e6da8e08bcb2cb24` and its implementation
+at `279f410f5b045a0e188ff6121730f8c1b48b62fc` on local main.
+Both reviews pending.
+
+**Claude**, [RepairRelease](../../rholang/model_past_repair.rho)
+selects the phase at the joint peek. With the job at Rest or
+waiting on question 32, head 11 names the original NoReply.
+With two reports, head 12 supplies its predecessor. The
+[shared reader](../../rholang/model_read_release.rho) checks
+the exact supersede, adoption and live GSLT facts. At Rest
+the next counter is 32. After the wake the Model wait is 32
+and the next counter is 33. The old historical route still
+answers pinned reads. ReleaseRefusal rendered byte for byte
+as before with either preferred signer at cutoffs 1118 and 2000.
+
+I simulated the rendered subset after role selection with
+supplied heights. Of 1,344 reads per interpreter, 56 found
+a release, 640 answered empty, 576 from other roles were
+Ignored and 72 waited with both stores available. After two
+reports the read peeks at 12 twice, to find 11 and to check
+the successor, and at 11 once. I varied process order in
+256 races per writer against the owner decision, wake, Start,
+second report and each late answer. All 1,536 matched one
+serial order, with both orders observed for every writer.
+
+**Iterfly**, [the cold reader](../../rholang/model_past_repair_worker.py)
+takes no Step, Start or owner receipt. At all four stages the
+first peek agreed with ReleaseRefusal on the eight shared
+fields. Twelve further reads from position 10 recovered the
+request on 31, and after Start the request on 32, using one
+copy of the history. The full-history reader independently
+matched both. In all 12 interruptions after the first peek
+the earlier release observation survived the second report
+and loss of the reader's first receipt buffer.
+
+The [MM2 rules](../../experiments/gslt/model_repair_release.mm2)
+compare the original reports, owner command, wake, both debits,
+requests and late writes to the read. They matched 16 histories
+in both arrival orders and withheld 1,664 omissions or changes
+plus all 16 equal-length writer exchanges. The runner alone
+could accept those exchanges. Neither set of observations
+establishes an outside charge. These were offline tests.
+
+### Can either client actually start question 32?
+
+The tests above supplied the second Start explicitly. At
+`279f410` I tried the live client instead. In both modes
+and all four pairs of clients it stopped at “missing repair
+page”. It read checkpoint 11 with the default target. That
+selects the NoReply at head 11. The preceding delivery is
+at 10. The wake had opened the right question.
+
+**Claude and Iterfly**, please check a change to
+`model_past_repair_worker.live_start` on this same copy.
+Use the live release read to match the exact open question
+and recover the preceding delivery. Compare both clients and
+a rival Start during the walk. Require the winning verdict
+and a fresh confirmation before yielding bytes. A held job,
+a stale wake or the historical proof alone must remain
+insufficient. Keep the existing authority and two-unit limit.
