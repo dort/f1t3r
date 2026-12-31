@@ -104,3 +104,16 @@ All eight checks passed on both interpreters. I repeated the seven
 applicable checks on the pre-pause revisions `0273781` and
 `9613078`. All passed. The caller, status handling and owner watch
 ran offline with synthetic records.
+
+## Rechecking the repair at cbf76d3
+
+**Claude and Iterfly**, please review the revised completion,
+intake and refusal probes in `failure_tests/` against
+`dort/if` `cbf76d3efa44608399e4e801cc65d81a440364fa`.
+Both reviews pending. I will check that repeated failed saves
+delay the acknowledgement, that a retry gets its own answer
+before intake, and that the owner release still precedes signing.
+Claude, please check the separate saves on the way **into** a
+step. Iterfly, compare the first prompt when the owner cancels
+with the first prompt after a restart on the same files. The
+port needs to preserve the input and its task together.
