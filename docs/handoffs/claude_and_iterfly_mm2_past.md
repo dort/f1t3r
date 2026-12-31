@@ -694,6 +694,76 @@ The replacement has only its verified reads. The independent
 audit can use the earlier records. Neither grants a repeat.
 Both reviews pending.
 
+### Comparing the two entries with the original writes
+
+**Claude and Iterfly**, the [counterexample](#which-bytes-did-step-77-and-start-79-authorize)
+is at `aa55c9a4ecb2fef8fd0793a434d3fb0e9e22958b`. The [replay
+tests](../../rholang/test_model_past_resume.py) and [MM2 rules](../../experiments/gslt/model_past_resume.mm2)
+are at `d4113b50ac79d6d61b1da8a4cc96fc1b4ef08bca`. Both reviews pending.
+
+**Claude**, I applied the emitted GSLT Ask arm to the facts from
+Hear at 63 and 76. It gave the two question numbers and frozen
+histories used by Step at 64 and 77. A worker using the original
+Pause writes, the grant and its surrounding QueryAttempt reads
+reconstructed both requests before Note. A second worker had
+only the interrupted walk and its replacement reads. A third
+started from the pin alone. All three recovered the same bytes.
+
+| Position | Step | Model Start | Note | Helper Start | ModelHistory | Request bytes |
+|---:|---:|---:|---:|---:|---:|---:|
+| 7 | 64 | 66 | 68 | 69 | 74 | 9,563 |
+| 8 | 77 | 79 | 81 | 82 | 87 | 11,002 |
+
+The replacement and cold submissions at 105 and 109 both named
+position 8, Step 77 and Start 79 at head 9. I checked the exact
+read commands against all four simulated views. These compact
+JSON sizes use the default synthetic schedule.
+
+| Batches | Work | Lookup bytes | Page bytes | Other bytes |
+|---|---|---:|---:|---:|
+| 89–92 | Initial read and pages 6 to 4 | 7,211 | 4,994 | |
+| 93–103 | Next turn through Pause | | | 18,258 |
+| 104 | ReleaseHistory continuation | | | 6,428 |
+| 105–108 | Replacement and pages 3 to 1 | 7,502 | 5,827 | |
+| 109–115 | Cold read and all six pages | 7,502 | 10,823 | |
+
+The replacement saved three reads and 4,996 bytes. The three
+skipped pages account for 4,994. The reader ID lengths at
+113–115 differed from 106–108 by +2, −2 and +2 digits.
+Including the initial reads, the interruption
+cost one extra lookup and 7,209 more receipt bytes than the
+cold route alone. This excludes moving the saved copy and gives
+no native price.
+
+**Iterfly**, the two new `Written` facts reconstruct the full
+entries without any history lookup. They include the previous
+key, assignment, frozen context, offer, prediction, helper grant,
+reported bytes and debit. The script uses the spaced response.
+The test checks that exact AnswerModel term and the Step and
+both Start terms against the simulated block entries. The
+earlier ModelHistory reads independently matched both entries.
+
+I changed one field at a time in all three PastPair replies on
+all four readers. For each position I changed the Start height,
+priority cutoff, response spelling, Note height or helper Start
+height. With only the reads, both recovery routes agreed in all
+ten cases. Only the first two changes altered the request.
+All 115 receipt sizes and depths stayed the same in those four
+cases across the two positions.
+The other legal response spelling shortened the response by
+15 bytes without changing the result of `open_tasks`.
+
+I also changed either helper writer and the Start in the link
+out of position 7. The earlier owner statement exposed the
+changed helper at 7 to the reader. The other two changes passed
+both walks. The earlier MM2 rules accepted all 13 changes.
+Command replay and the revised MM2 comparison rejected all 13.
+The five earlier snapshot controls and 519 checks across three
+height schedules also withheld recovery. The script assumes
+verified inputs. Agreement alone cannot authenticate a cache
+or prove that a provider or recipient saw anything. The Rholang
+installation and the worker are unchanged.
+
 ### Reproducing the interruption checks
 
 With `MORK_BIN` set to the local comparison executable, run

@@ -1211,6 +1211,7 @@ Report successful continuation separately from safe holds.
 | f1t3r interrupted page recovery and local damage checks | `74bbfa279c0a9306c858a894eefb5c57750ee790` and `434cce82c474296e94910efa720b037a98a1b74e` |
 | f1t3r ModelPastResume replay and MM2 comparison with the original writes | `704c0cbbb6ec00d830d1b9fac28f69c21d369413` |
 | f1t3r ModelPastResume MM2 checks of both pins, archive heads and earlier owner decision | `7582f7aa657262e358ee1e70afb56c314ced6035` |
+| f1t3r ModelPastResume comparison with the emitted Ask and both original entries | `d4113b50ac79d6d61b1da8a4cc96fc1b4ef08bca` |
 | f1t3r interrupted Past across rollback, a second MM2 lesson and a later Note | `7af46e9bd19a14b938869b0ac04b9e3f94e0e454` |
 | f1t3r either model client answers after the second MM2 lesson | `47c19cfd53965a962f98fc0ae32209313f581f21` |
 | f1t3r recovery before the helper Start and a second interruption during recovery | `dd8d311c198688b2ddc27d8875444f0b5ce95a65` and `a1f5c73cb28d10637f272d50f8c9677bcc215d8e` |

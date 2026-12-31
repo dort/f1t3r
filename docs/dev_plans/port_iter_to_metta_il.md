@@ -555,8 +555,12 @@ the agent finished another turn during the interruption. MM2
 matched all six pages to their original Pause writes. The
 [revised comparison](../handoffs/claude_and_iterfly_mm2_past.md#checking-position-8-after-the-new-turn)
 also checked that both replacements read position 8 at head 9.
-It rejected a stale head even when all readers agreed. These are
-offline results. Native cost and loss of a separate host remain open.
+It rejected a stale head even when all readers agreed. At the
+correct head, changing a Start height in all three reads changed
+the reconstructed request without changing its size. The
+[check against both original entries](../handoffs/claude_and_iterfly_mm2_past.md#comparing-the-two-entries-with-the-original-writes)
+now catches that change for either question. These are offline
+results. Native cost and loss of a separate host remain open.
 
 When [the tool changed during recovery](../handoffs/claude_and_iterfly_mm2_past.md#resuming-across-rollback-and-a-second-repair),
 a rollback, local query and new MM2 lesson put three Pause pages
