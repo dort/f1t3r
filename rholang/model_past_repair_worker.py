@@ -68,7 +68,7 @@ def recover(run, batch, heights, *, capacity, walk=None, target=None):
 
     def expand(context, n, value, prediction):
         return expand_history(run, read, saved, old, writers, context, n,
-                              confirmation=confirmation, outcome=(value, prediction))
+                              confirmation=confirmation, outcomes=[(value, prediction)])
 
     new = worker.checked_note(run, ref, at, position, key, current, capacity, expand,
                               clients=model_clients.CLIENTS, job=job)
@@ -81,26 +81,118 @@ def recover(run, batch, heights, *, capacity, walk=None, target=None):
 
 
 def live_start(before, batch, *, capacity):
-    """Rebuild an open question under the original repair or after the second lesson."""
+    """Rebuild one open question. A completed walk confers no right to send."""
     def expand(run, ref, observed, opened):
         (_, through, _, _), base, (_, (_, n), context) = opened
-        _, store, (_, event, step), rows = context
-        require(len(rows) == 2, "expected one lesson checkpoint")
         heights = [[ref, "QueryAttempt", observed]]
-        saved = {}
-        old, earlier = previous_pair(run, batch, heights, capacity=capacity, walk=saved)
-        require(old["delivery"][2] <= through - model_clients.WINDOW, "send after the next Ask")
-        writers = [ref, event, step]
-        if store[0] == 2:
-            require(base == old["base"], "different original base")
-        else:
-            writers.extend([base, *store[2][:3]])
-        read = model_past.verified_reader(batch, heights)
-        expanded = expand_history(run, read, saved, old, writers, context, n)
-        check_writers(run, saved, old, earlier, writers)
-        return expanded, heights[-1][2]
+        history = prompt(run, batch, heights, capacity, base, through, context, n, [ref])
+        return history, heights[-1][2]
 
     return worker.checked_start(before, expand, clients=model_clients.CLIENTS, capacity=capacity)
+
+
+def latest(run, batch, heights, *, capacity):
+    """Recover a revised Note after the helper claim, even after more revised turns."""
+    run_id(run)
+    read = model_past.verified_reader(batch, heights)
+    reply, ref = read(["ModelHistory", []])
+    match reply:
+        case {"details": [_, [at, _, count, [str(step), str(start)] as previous, entry]]}:
+            require(type(count) is int and 4 < count < 2**63, "invalid revised head")
+        case _:
+            raise ValueError("missing revised head")
+    check_receipt(reply, dict(run=run, kind="ModelHistory", effect=["Quiet"],
+                              details=[ref, [heights[-1][2], [], count, previous, entry]]))
+    slot = [previous, entry]
+    proof, assignment, recipe = worker.checked_slot(run, ref, at, count, [], slot, clients=model_clients.CLIENTS)
+    writers = [ref, proof["key"][1], proof["note"], proof["delivery"][1]]
+    expanded = prompt(run, batch, heights, capacity, proof["base"], proof["through"],
+                      proof["context"], proof["number"], writers, target=[count - 1, step, start],
+                      outcome=(proof["value"], proof["prediction"]))
+    return worker.expanded_note(run, proof, assignment, recipe, expanded, capacity)
+
+
+def prompt(run, batch, heights, capacity, base, through, context, n, writers, *, target=None, outcome=None):
+    """Follow later confirmed turns back to the comparison, then the two original Notes."""
+    _, store, (_, event, step), rows = context
+    require(len(rows) == 2, "expected one lesson checkpoint")
+    writers.extend([event, step])
+    saved = {}
+    read = model_past.verified_reader(batch, heights)
+    lesson, prefix = None, []
+    results = [] if outcome is None else [outcome]
+    count = target[0] + 1 if target else 0
+    if store[0] == 4:
+        writers.extend([base, *store[2][:3]])
+        cursor = rows[1]
+        while True:
+            position, _, _ = model_past.cursor_fields(cursor)
+            reply, reader = read(["RepairPage", cursor, target or []])
+            match reply:
+                case {"details": [_, [_, head, [pos, str(ask), str(start)] as pin,
+                                      [_, page], [kind, evidence]]]}:
+                    require(type(head) is int and count <= head < 2**63 and type(pos) is int
+                            and 3 < pos <= head and pos + 1 == position, "invalid repair page position")
+                case _:
+                    raise ValueError("missing repair page")
+            count = head
+            at = heights[-1][2]
+            expected = target if target else [head, ask, start]
+            check_receipt(reply, dict(run=run, kind="RepairPage", effect=["Quiet"],
+                                      details=[reader, [at, head, expected, [cursor, page], [kind, evidence]]]))
+            chunk, tail = checked_page(cursor, page, 4, reader, writers)
+            if kind == "Lesson":
+                check_receipt({"adoption": evidence}, {"adoption": decision(store, base)})
+                lesson, target = (chunk, tail), pin
+                break
+            require(kind == "Delivery", "unknown repair page")
+            slot = evidence
+            proof, _, _ = worker.checked_slot(run, reader, at, pos, pin[1:], slot, clients=model_clients.CLIENTS)
+            require(proof["number"] + 2 == n and proof["base"] == base
+                    and proof["delivery"][2] <= through - model_clients.WINDOW, "unrelated revised turn")
+            check_receipt({"store": proof["context"][1], "tail": proof["context"][3][1]},
+                          {"store": store, "tail": tail})
+            offer = slot[1][1][4]
+            check_delivery(run, chunk, offer, proof, writers)
+            writers.extend([proof["event"], *proof["key"], proof["note"], proof["delivery"][1]])
+            # Every answer and prediction must match the original comparison.
+            results.append((proof["value"], proof["prediction"]))
+            prefix.extend(chunk)
+            target, cursor, n, through = proof["earlier"], tail, proof["number"], proof["through"]
+    else:
+        require(store[0] == 2 and outcome is None, "expected a repaired question")
+    old, earlier = previous_pair(run, batch, heights, capacity=capacity, walk=saved, target=target)
+    require(saved["head"] >= count and old["delivery"][2] <= through - model_clients.WINDOW,
+            "send after the next Ask or stale archive")
+    if not lesson:
+        require(base == old["base"], "different original base")
+    expanded = expand_history(run, read, saved, old, writers, context, n, lesson_page=lesson, outcomes=results)
+    check_writers(run, saved, old, earlier, writers)
+    expanded[3][1:1] = prefix
+    return expanded
+
+
+def checked_page(cursor, rows, length, reader, writers):
+    pos, total, writer = model_past.cursor_fields(cursor)
+    require(isinstance(rows, list) and len(rows) == length + 1, "incomplete repair page")
+    before, size, _ = model_past.cursor_fields(rows[-1])
+    require(pos == before + 1 and total == size + length, "discontinuous repair pages")
+    writers.extend((reader, writer))
+    return rows[:-1], rows[-1]
+
+
+def check_delivery(run, delivery, offer, old, writers, confirmation=None):
+    match delivery[1]:
+        case ["Did", "send.0", ["OwnerConfirmed", _, hold, owner]]:
+            writers.extend((hold, owner))
+        case _:
+            raise ValueError("missing previous confirmation")
+    send = old["delivery"][1]
+    if confirmation is not None:
+        check_receipt({"statement": confirmation}, {"statement": ["OwnerConfirmed", send, hold, owner]})
+    confirmed = ["Did", "send.0", ["OwnerConfirmed", ["Accepted", run, offer, send], hold, owner]]
+    check_receipt({"rows": delivery}, {"rows": [
+        ["Rested"], confirmed, ["Did", "open_tasks", old["value"]], ["User", "query-send"]]})
 
 
 def check_writers(run, saved, old, earlier, writers):
@@ -113,28 +205,26 @@ def check_writers(run, saved, old, earlier, writers):
     worker.check_turns(run, pages, old, earlier, [*saved["lookups"], *writers])
 
 
-def expand_history(run, read, saved, old, writers, context, n, *, confirmation=None, outcome=None):
+def expand_history(run, read, saved, old, writers, context, n, *,
+                   confirmation=None, outcomes=(), lesson_page=None):
     """Verify a delivery page, plus the local query and lesson only after the change."""
     original = old["context"][1]
     _, (_, (_, _, _, old_context, offer, _, _), _, _) = saved["slots"][0]
     last = old_context[3][-1]
 
     def page(cursor, length):
-        pos, total, writer = model_past.cursor_fields(cursor)
+        model_past.cursor_fields(cursor)
         result, reader = read(["PastPage", cursor])
         match result:
             case {"details": [_, [_, list() as rows]]} if len(rows) == length + 1:
                 check_receipt(result, dict(run=run, kind="PastPage", effect=["Quiet"], details=[reader, [cursor, rows]]))
             case _:
                 raise ValueError("incomplete repair page")
-        before, size, _ = model_past.cursor_fields(rows[-1])
-        require(pos == before + 1 and total == size + length, "discontinuous repair pages")
-        writers.extend((reader, writer))
-        return rows[:-1], rows[-1]
+        return checked_page(cursor, rows, length, reader, writers)
 
     _, store, _, (user, cursor) = context
     match store:
-        case [2, *_] if outcome is None:
+        case [2, *_] if not outcomes:
             check_receipt({"store": store}, {"store": original})
             require(n == old["number"] + 2, "unexpected original question")
             lesson, local, prior = [], [], cursor
@@ -142,24 +232,13 @@ def expand_history(run, read, saved, old, writers, context, n, *, confirmation=N
             require(mode in ("Augment", "Replace") and task_tool.legal(program)
                     and fallback == original[3] and data == original[4] + [["D", "open"]]
                     and n == old["number"] + 7, "unexpected repair or question")
-            lesson, previous = page(cursor, 4)
+            lesson, previous = lesson_page or page(cursor, 4)
             local, prior = page(previous, 3)
         case _:
             raise ValueError("missing second repair")
     delivery, tail = page(prior, 4)
-    # Before Start use the statement on the delivery page. After Note,
-    # RepairLink also supplies the private confirmation for comparison.
-    match delivery[1]:
-        case ["Did", "send.0", ["OwnerConfirmed", _, hold, owner]]:
-            writers.extend((hold, owner))
-        case _:
-            raise ValueError("missing previous confirmation")
-    send = old["delivery"][1]
-    if confirmation is not None:
-        check_receipt({"statement": confirmation}, {"statement": ["OwnerConfirmed", send, hold, owner]})
-    confirmed = ["Did", "send.0", ["OwnerConfirmed", ["Accepted", run, offer, send], hold, owner]]
-    check_receipt({"tail": tail, "rows": delivery}, {"tail": last, "rows": [
-        ["Rested"], confirmed, ["Did", "open_tasks", old["value"]], ["User", "query-send"]]})
+    check_receipt({"tail": tail}, {"tail": last})
+    check_delivery(run, delivery, offer, old, writers, confirmation)
     history = [*context[:3], [user, *lesson, *local, *delivery, *old["context"][3][1:]]]
     if not lesson:
         return history
@@ -176,6 +255,6 @@ def expand_history(run, read, saved, old, writers, context, n, *, confirmation=N
             ["Compared", ticket, test, failed, store[2][4], report]], "different second comparison")
     require(local == [["Rested"], ["Did", "open_tasks", report[0][1]], ["User", "query"]],
             "different rollback query")
-    if outcome is not None:
+    for outcome in outcomes:
         require([mode, *outcome] in report, "different selected answer or prediction")
     return history

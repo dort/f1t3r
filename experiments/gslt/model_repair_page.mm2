@@ -1,0 +1,28 @@
+; Compare the winning client and the two MM2 results to the original
+; grant and Note. A prediction never substitutes for the selected answer.
+(exec 11 (, (Grant $v $step $start $assignment $base $repair $root $value $shadow $offer)
+            (ReadNote $v $step $start $assignment $base $repair $root $value $shadow $offer)
+            (Debit $v $step $start 1 2)
+            (Adopted $v $ticket $check $base $repair $mode)
+            (Compared $v $ticket $check $mode $value $shadow))
+         (, (CheckedNote $v $step $start $root $offer $value $mode)))
+
+; A delivery is evidence for the following prompt only when its original
+; Pause, the row on the private channel and the page agree.
+(exec 12 (, (CheckedNote $v $step $start $root $offer $value $mode)
+            (Pause $v $next $row $value $root)
+            (ReadPage $v $step $start $next $row $value $root)
+            (Confirmation $v $offer $winner $row)
+            (Helper $v $step $start $winner))
+         (, (Answered $v $step $start $root $next $mode)))
+
+; Join the three questions twice, by the model keys and by the frozen
+; history. This observation cannot authorize another model or helper call.
+(exec 13 (, (Lesson $v $first $ticket $check)
+            (Adopted $v $ticket $check $base $repair $mode)
+            (Answered $v $a $one $first $second $mode)
+            (Answered $v $b $two $second $third $mode)
+            (CheckedNote $v $c $three $third $offer $value $mode)
+            (Previous $v $c $three $b $two)
+            (Previous $v $b $two $a $one))
+         (, (Action $v Recovered $a $one $b $two $c $three $mode $value)))

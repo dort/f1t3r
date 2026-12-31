@@ -10,6 +10,9 @@ class Repair(model_past_pair.PastPair):
     def install(self, run, keys, *, preferred):
         source = super().install(run, keys, preferred=preferred)
         layer = Path(__file__).with_suffix(".rho").read_text().replace("WINDOW", str(model_clients.WINDOW))
+        page = last_batch.reader_route(run, "RepairPage", '["RepairPage", cursor, target]',
+                                       "@facts, _, _, @journal <<- cell & @index <<- archive",
+                                       "repairPage!(facts.nth(3).nth(1), index, journal.nth(0), cursor, target, height, *result)")
         route = last_batch.reader_route(run, "RepairLink", '["RepairLink", target]',
                                         "@facts, @store, @job, @journal <<- cell & @index <<- archive",
                                         "repairLink!(index, journal.nth(0), facts, store, job, target, height, *result)")
@@ -38,9 +41,9 @@ class Repair(model_past_pair.PastPair):
                                 not (priorStart > priorNote) and
                                 not (priorNote > sent) and not (sent > height) and
                                 priorEvent == source and source != event and spent =='''),
-            ("readPage, pastPair,", "readPage, pastPair, repairLink,"),
-            ("  contract entry(", layer + "\n  contract entry("),
-            (history, route + history),
+            ("readPage, pastPair,", "readPage, pastPair, repairPage, repairLink,"),
+            ("  contract entry(", layer.replace("RUN_ID", run) + "\n  contract entry("),
+            (history, page + route + history),
         ):
             require(source.count(old) == 1, f"unexpected PastPair controller near {old}")
             source = source.replace(old, new)
@@ -54,14 +57,62 @@ class Repair(model_past_pair.PastPair):
                 and (sent is None or noted <= sent <= height))
 
     def transition(self, state, actor, signal, deploy, *, run, height, preferred):
-        if len(signal) != 2 or signal[0] != "RepairLink":
-            return super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
-        if actor != "runner":
+        if signal[:1] in (["RepairLink"], ["RepairPage"]) and actor != "runner":
             return "Ignored", state, ["Quiet"], []
-        view = self.link(state, run, signal[1], height)
+        match signal:
+            case ["RepairPage", cursor, target]:
+                result = super().transition(state, actor, ["PastPage", cursor], deploy,
+                                            run=run, height=height, preferred=preferred)
+                if result is None:
+                    return None
+                view = self.page(state, run, result[3][1], target, height)
+            case ["RepairLink", target]:
+                view = self.link(state, run, target, height)
+            case _:
+                return super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
         if view is None:
             return None
-        return "RepairLink", state, ["Quiet"], [deploy, view]
+        return signal[0], state, ["Quiet"], [deploy, view]
+
+    def page(self, state, run, page, target, height):
+        index, slots = state[4:6]
+        pin = target if target != [] else [index[0], *index[1]]
+        match pin, model_flat.pack(page):
+            case ([int(pos), str(step), str(start)], [["Checkpoint", number, total, _], rows]) if (
+                    type(pos) is int and 3 < pos <= index[0] and number == pos + 1):
+                pass
+            case _:
+                return []
+        match rows:
+            case [["Rested"], ["Did", "propose", ["Compared", ticket, _, _, _, _]],
+                  ["Did", "propose", _], ["User", "include-waiting"], _]:
+                if ticket in state[3]:
+                    return [height, index[0], pin, page, ["Lesson", state[3][ticket]]]
+                return []
+            case [["Rested"], ["Did", "send.0", ["OwnerConfirmed", _, hold, owner]],
+                  ["Did", "open_tasks", value], ["User", "query-send"], ["Checkpoint", prior, size, _] as tail]:
+                pass
+            case _:
+                return []
+        try:
+            slot = model_allowance.lookup(index, slots, pin)
+            match model_flat.pack(slot):
+                case [[_, _], [ask, ["ModelNote", ["clientA", through, [client, won, at], _], _,
+                      ["Context", [4, repair, _, _, _], ["Question", event, question], [["User", "query-send"], root]],
+                      ["send.0", "fixture", source, ref, _, active, note, answer] as offer, _, noted],
+                      ["helper", winner, sent], [["HTTP", "200", _, writer, _, _], debit]]]:
+                    if (step == ask == question == ref and source == event and start == won == writer
+                            and debit == [event, 1, 2, [step, start], []]
+                            and self.valid_grant(client, through, at, noted, height, sent=sent)
+                            and prior == pos and total == size + 4 and root == tail
+                            and active == repair and answer == value):
+                        saved = model_flat.pack(state[-2][note, winner])
+                        expected = ["OwnerConfirmed", ["Accepted", run, offer, winner], hold, owner]
+                        if saved == rows[1] == ["Did", "send.0", expected]:
+                            return [height, index[0], pin, page, ["Delivery", slot]]
+        except KeyError:
+            return None
+        return []
 
     def link(self, state, run, target, height):
         decisions, index, slots = state[3:6]

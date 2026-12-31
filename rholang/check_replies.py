@@ -138,7 +138,8 @@ def check_path(path, contract):
                     and count == 1, "unexpected Past page operation")
             continue
         if channel == CONFIRMATION:
-            require((contract, operation) in (("saveConfirmation", "!"), ("readRecorded", "<<-"))
+            require((contract, operation) in (("saveConfirmation", "!"), ("readRecorded", "<<-"),
+                                              ("repairPage", "<<-"))
                     and count == 1, "unexpected confirmation operation")
             continue
         if channel == NOTE:
@@ -312,7 +313,8 @@ class Processes:
         if "sealPast" in bodies or PAGE in self.tokens:
             require("pages" in self.tokens[:self.tokens.index("in")]
                     and {"pastInfo", "sealPast", "readPage"} <= bodies.keys()
-                    and self.tokens.count("sealPast") == self.tokens.count("readPage") == 3
+                    and self.tokens.count("sealPast") == 3
+                    and self.tokens.count("readPage") == 3 + int("repairPage" in bodies)
                     and self.tokens.count(PAGE) == 2, "unexpected Past page channels")
             for name, token, pattern in (
                 ("entry", "sealPast", 'if (kind == "Pause") { sealPast!(after, *actual.toString(), *sealed) }'),
@@ -334,7 +336,7 @@ class Processes:
                     and self.signatures.get("readRecorded") == ["@index", "@target", "@height", "out"]
                     and self.tokens.count("saveConfirmation") == 3
                     and self.tokens.count("readRecorded") == 3 + len({"pastPair", "repairLink"} & bodies.keys())
-                    and self.tokens.count(CONFIRMATION) == 2, "unexpected confirmation channels")
+                    and self.tokens.count(CONFIRMATION) == 2 + int("repairPage" in bodies), "unexpected confirmation channels")
             start = bodies["saveConfirmation"]
             writer = TOKEN.findall("{ @[*confirmations, note, winner]!(row) | out!(true) }")
             require(self.tokens[start:start + len(writer)] == writer, "unexpected confirmation row")
@@ -357,6 +359,44 @@ class Processes:
                 expected = TOKEN.findall(pattern)
                 start = self.tokens.index(token, bodies[name]) - expected.index(token)
                 require(self.tokens[start:start + len(expected)] == expected, f"unexpected {name} pair lookup")
+        if "repairPage" in bodies:
+            require({"repairLink", "readPage", "saveConfirmation"} <= bodies.keys()
+                    and self.tokens.count("repairPage") == 3, "unexpected repair page channels")
+            for name, token, pattern in (
+                ("entry", "repairPage", """["RepairPage", cursor, target]] => {
+                    for (@actor <- role) { if (actor == "runner") {
+                    for (@facts, _, _, @journal <<- cell & @index <<- archive) {
+                    new result in { repairPage!(facts.nth(3).nth(1), index, journal.nth(0), cursor, target, height, *result)"""),
+                ("repairPage", "readPage", """match target {
+                    [] => selected!([index.nth(0)] ++ index.nth(1))
+                    [Int, String, String] => selected!(target) _ => selected!([]) } |
+                    readPage!(past, cursor, *loaded) |
+                    for (@pin <- selected; @page <- loaded) { match [pin, page] {
+                    [[position, step, start], [["Checkpoint", number, total, _], rows]] => {
+                    if (position > 3 and not (position > index.nth(0)) and number == (position + 1))"""),
+                ("repairPage", "decisions", """if (decisions.contains(ticket)) {
+                    out!([height, index.nth(0), pin, page, ["Lesson", decisions.get(ticket)]])"""),
+                ("repairPage", "lookupNote", """["User", "query-send"], ["Checkpoint", prior, size, _]] => {
+                    new found in { lookupNote!(index, pin, *found) | for (@slot <- found) { match slot {"""),
+                ("repairPage", CONFIRMATION, """if (step == ask and step == question and step == ref and source == event and
+                    start == won and start == writer and debit == [event, 1, 2, [step, start], []] and
+                    (client == "clientA" or (client == "clientB" and at > through)) and
+                    not (4 > through) and not ((through - 4) > at) and
+                    not (at > noted) and not (noted > sent) and not (sent > height) and
+                    prior == position and total == (size + 4) and root == rows.nth(4) and
+                    active == repair and answer == value) {
+                    for (@saved <<- @[*confirmations, note, winner]) {
+                    if (saved == rows.nth(1) and saved == ["Did", "send.0", ["OwnerConfirmed", ["Accepted","""),
+            ):
+                expected = TOKEN.findall(pattern)
+                start = self.tokens.index(token, bodies[name]) - expected.index(token)
+                require(self.tokens[start:start + len(expected)] == expected, "unexpected repair page guard")
+            start = self.tokens.index('"Accepted"', self.tokens.index(CONFIRMATION, bodies["repairPage"]))
+            # Use the installation's run, already embedded by readRecorded.
+            run = self.tokens[self.tokens.index('"Accepted"', bodies["readRecorded"]) + 2]
+            tail = TOKEN.findall(f'"Accepted", {run}, slot.nth(1).nth(1).nth(4), winner], hold, owner]]) '
+                                 '{ out!([height, index.nth(0), pin, page, ["Delivery", slot]]) }')
+            require(self.tokens[start:start + len(tail)] == tail, "unexpected repair confirmation")
         if "repairLink" in bodies:
             require("pastPair" in bodies and self.tokens.count("repairLink") == 3, "unexpected repair channels")
             # On the repair copy both lookups follow the actual holder of

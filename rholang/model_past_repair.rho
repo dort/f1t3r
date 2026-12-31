@@ -1,3 +1,68 @@
+  // The first question under revision four points at the lesson.
+  // Each subsequent Pause adds one delivery page and the associated
+  // Note adds one archive position. Follow both back to the lesson.
+  contract repairPage(@past, @index, @decisions, @cursor, @target, @height, out) = {
+    new selected, loaded in {
+      match target {
+        [] => selected!([index.nth(0)] ++ index.nth(1))
+        [Int, String, String] => selected!(target)
+        _ => selected!([])
+      } |
+      readPage!(past, cursor, *loaded) |
+      for (@pin <- selected; @page <- loaded) {
+        match [pin, page] {
+          [[position, step, start], [["Checkpoint", number, total, _], rows]] => {
+            if (position > 3 and not (position > index.nth(0)) and number == (position + 1)) {
+              match rows {
+                [["Rested"], ["Did", "propose", ["Compared", ticket, _, _, _, _]],
+                 ["Did", "propose", _], ["User", "include-waiting"], _] => {
+                  if (decisions.contains(ticket)) {
+                    out!([height, index.nth(0), pin, page, ["Lesson", decisions.get(ticket)]])
+                  } else { out!([]) }
+                }
+                [["Rested"], ["Did", "send.0", ["OwnerConfirmed", _, hold, owner]], ["Did", "open_tasks", value],
+                 ["User", "query-send"], ["Checkpoint", prior, size, _]] => {
+                  new found in {
+                    lookupNote!(index, pin, *found) |
+                    for (@slot <- found) {
+                      match slot {
+                        [[_, _], [ask, ["ModelNote", ["clientA", through, [client, won, at], _], _,
+                          ["Context", [4, repair, _, _, _], ["Question", event, question],
+                           [["User", "query-send"], root]],
+                          ["send.0", "fixture", source, ref, _, active, note, answer], _, noted],
+                          ["helper", winner, sent], [["HTTP", "200", _, writer, _, _], debit]]] => {
+                          if (step == ask and step == question and step == ref and source == event and
+                              start == won and start == writer and debit == [event, 1, 2, [step, start], []] and
+                              (client == "clientA" or (client == "clientB" and at > through)) and
+                              not (WINDOW > through) and not ((through - WINDOW) > at) and
+                              not (at > noted) and not (noted > sent) and not (sent > height) and
+                              prior == position and total == (size + 4) and root == rows.nth(4) and
+                              active == repair and answer == value) {
+                            for (@saved <<- @[*confirmations, note, winner]) {
+                              if (saved == rows.nth(1) and
+                                  saved == ["Did", "send.0", ["OwnerConfirmed",
+                                    ["Accepted", "RUN_ID", slot.nth(1).nth(1).nth(4), winner],
+                                    hold, owner]]) {
+                                out!([height, index.nth(0), pin, page, ["Delivery", slot]])
+                              } else { out!([]) }
+                            }
+                          } else { out!([]) }
+                        }
+                        _ => out!([])
+                      }
+                    }
+                  }
+                }
+                _ => out!([])
+              }
+            } else { out!([]) }
+          }
+          _ => out!([])
+        }
+      }
+    }
+  } |
+
   // The runner peeked at the cell and archive together. Follow the
   // model link between Notes. A local query and a new MM2 lesson
   // each produced a Pause without adding a model outcome.

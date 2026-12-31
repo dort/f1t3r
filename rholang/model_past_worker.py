@@ -20,6 +20,11 @@ def number(n):
 
 def command_term(run, uri, signal):
     """Check the same closed literal alphabet without expanding a number into a tree."""
+    if signal[:1] == ["RepairPage"]:
+        require(len(signal) == 3, "expected a checkpoint and a Note target")
+        model_counted.command_term(run, uri, ["PastPage", signal[1]])
+        model_counted.command_term(run, uri, ["ModelHistory", signal[2]])
+        return bound.invoke(uri, [run_id(run), signal])
     if signal[:1] in (["PastPage"], ["ModelHistory"], ["PastPair"], ["RepairLink"]):
         return model_counted.command_term(run, uri, signal)
 
@@ -215,6 +220,19 @@ def flat_note(run, read, height, position, key, slot, pages, capacity, *, client
 
 def checked_note(run, read, height, position, key, slot, capacity, expand, *, clients=(A,), job=None):
     """Verify the shared claim and debit. Each schedule checks its own pages and MM2 lesson."""
+    result, assignment, recipe = checked_slot(run, read, height, position, key, slot, clients=clients, job=job)
+    expanded = expand(result["context"], result["number"], result["value"], result["prediction"])
+    return expanded_note(run, result, assignment, recipe, expanded, capacity)
+
+
+def expanded_note(run, result, assignment, recipe, expanded, capacity):
+    prompt = wire(expanded, (", ", ": "), capacity).decode("ascii")
+    payload = request(run, result["number"], result["key"][0], prompt, assignment, recipe, capacity)["payload"]
+    return dict(result, context=expanded, request_body=payload.hex())
+
+
+def checked_slot(run, read, height, position, key, slot, *, clients, job=None):
+    """Check an immutable Note without serializing its entire prompt during a longer walk."""
     match slot:
         case [previous, [step, ["ModelNote", fields, base,
               ["Context", store, ["Question", event, ask], [["User", "query-send"], _]] as context,
@@ -237,17 +255,15 @@ def checked_note(run, read, height, position, key, slot, capacity, expand, *, cl
     require(start and assignment[0] == A and assignment[2][0] in clients, "wrong model client")
     pending_query_worker.manifest(base, store, event, step, run, read, start, note, *senders)
     require(repair == store[1] and body in model_body.reports(start), "wrong repair or response")
-    expanded = expand(context, number(n), value, prediction)
-    prompt = wire(expanded, (", ", ": "), capacity).decode("ascii")
-    payload = request(run, n, step, prompt, assignment, recipe, capacity)["payload"]
+    number(n)
     response = dict(status=200, body=model_body.response_bytes(body).hex())
     proof = dict(start=start, assignment=assignment, offer=offer, prediction=prediction, delivery=delivery,
-                 request_body=payload.hex(), client_response=response, provider=None)
+                 request_body=None, client_response=response, provider=None)
     linked = model_history_worker.link(proof, read, key, step, previous)
     indexed = model_allowance_worker.link(dict(linked, recipe=recipe), position)
     result = model_debits_worker.with_debit(indexed, record, debit, read, 2)
     require(result["spent"] == 1, "expected a fresh input")
-    return dict(result, context=expanded)
+    return result, assignment, recipe
 
 
 def check_turns(run, pages, current, prior, observations):
