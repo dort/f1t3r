@@ -184,12 +184,13 @@ def exercise(run, seed, batch, scenario="ModelWindow"):
     return dict(result, start=writer)
 
 
-def compete(through, read, batch, accept, *, open_client=model_flat.live_start):
+def prepare_clients(through, read, open_client):
+    """Prepare A's Start and give B its own eligible observation of the same Ask."""
     read("runner")
     first = read(A)
     opened = deepcopy(first["receipt"]["details"][2])
-    sessions = {A: open_client(first)}
-    start = next(sessions[A])
+    live = open_client(first)
+    start = next(live)
     # Observe progress with bounded, read-only commands. Never submit a
     # Start on B's behalf before B itself sees an eligible open question.
     for _ in range(model_clients.WINDOW + 1):
@@ -198,10 +199,13 @@ def compete(through, read, batch, accept, *, open_client=model_flat.live_start):
         # Stop even a pre-window probe if it already sees a claim or a different job.
         require(before["receipt"]["details"][2] == opened, "question changed while B waited")
         if before["receipt"]["details"][1] > through:
-            break
-    else:
-        raise ValueError("window still open at the last probe")
-    sessions[B] = open_client(before)
+            return live, start, before
+    raise ValueError("window still open at the last probe")
+
+
+def compete(through, read, batch, accept, *, open_client=model_flat.live_start):
+    live, start, before = prepare_clients(through, read, open_client)
+    sessions = {A: live, B: open_client(before)}
     require(next(sessions[B]) == start, "clients disagree on the question")
     pair = batch([(SLOTS[actor], start) for actor in (A, B)])
     # Both were eligible, so an Ignored reply must show the winning

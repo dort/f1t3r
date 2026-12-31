@@ -19,11 +19,15 @@ def fixture(run, keys, scenario):
 
 
 class Script(repair.Script):
+    def walk(self, before, fresh):
+        route = worker.fresh_start if fresh else worker.live_start
+        return route(before, self.checked_reads, capacity=repair.CAPACITY)
+
     def cold_start(self, before, *, fresh=True):
         """Give each client only its own observation and a new sequence of verified runner replies."""
-        route, n, reads = (worker.fresh_start, 37, 14) if fresh else (worker.live_start, 35, 15)
+        n, reads = (37, 14) if fresh else (35, 15)
         offset = len(self.heights)
-        with closing(route(before, self.checked_reads, capacity=repair.CAPACITY)) as live:
+        with closing(self.walk(before, fresh)) as live:
             start = next(live)
             require(start[1] == ["Number", n] and len(self.heights) - offset == reads, "wrong cold walk")
             writer, won, after = yield start
@@ -69,6 +73,10 @@ class Script(repair.Script):
         through = asked["state"][2][3]
         index, live, won, writer = model_window.compete(
             through, self.read, host, self.accept, open_client=self.cold_start)
+        return self.finish(through, index, live, won, writer)
+
+    def finish(self, through, index, live, won, writer):
+        """Confirm the winner, check the closed read and verify the archived scripted answer."""
         winner = model_clients.CLIENTS[index]
         request = live.send((writer, won, self.read(winner)))
         late, _ = self.issue("runner", ["SpendPast"], "SpendPast")

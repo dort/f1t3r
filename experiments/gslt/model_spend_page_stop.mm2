@@ -1,0 +1,13 @@
+; Classify one already verified serial schedule. An explicit empty
+; reply can stop the reader. Only the settled grant, confirmation
+; and archive tell us who won and which question the grant spent.
+(exec 11 (, (Probe $v clientB 37 $input $step $version Open)
+            (Successor $v 37 $step 12 12 $cursor $previous $first)
+            (Delivery $v 37 $step 11 10 $cursor $previous)
+            (Serial $v $first $start $last)
+            (ModelStarted $v 37 $input $step $version clientA $start $at)
+            (Lookup $v 37 $input $step $version 11 10 $cursor $previous $last)
+            (SpendPage $v $last Empty)
+            (Confirmed $v 37 $input $step clientA $start $at)
+            (Stored $v 15 $input 1 2 $step $start clientA $start $at))
+         (, (Action $v Stopped clientB $last clientA $start)))

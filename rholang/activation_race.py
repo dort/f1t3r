@@ -31,7 +31,8 @@ RESTART_MODELS = {"ModelRestart": "Refused", "ModelRestartHeld": "Reported", "Mo
 SERIAL_MODELS = ("ModelAtAsk", "ModelOpen", "ModelPreferred", "ModelBuffered", *RELEASE_MODELS, *RESTART_MODELS)
 REPAIR_MODELS = ("ModelRepairTurn", "ModelRepairRace", "ModelRepairCold")
 SPEND_MODELS = ("ModelSpendRelease", "ModelSpendRace")
-NINE_ROLE_MODELS = (*REPAIR_MODELS, *SPEND_MODELS)
+PAGE_MODELS = ("ModelSpendPageRace", "ModelSpendPageStop")
+NINE_ROLE_MODELS = (*REPAIR_MODELS, *SPEND_MODELS, *PAGE_MODELS)
 MODEL_SCENARIOS = ("ModelWindow", *SERIAL_MODELS, *NINE_ROLE_MODELS)
 SCENARIOS = ("Keep", "Activate", "Race", "PendingCall", *MODEL_SCENARIOS, *TRIAL_SCENARIOS, *DRAFT_SCENARIOS,
              *USE_SCENARIOS, *ROW_SCENARIOS)
@@ -215,7 +216,9 @@ def exercise(run, keys, scenario, submit, *, replay_installation_hash=None):
         model_slots = scenario in SERIAL_MODELS or scenario in NINE_ROLE_MODELS
         if scenario in NINE_ROLE_MODELS:
             from . import model_past_worker
-            if scenario in SPEND_MODELS:
+            if scenario in PAGE_MODELS:
+                from . import model_spend_page_race as script
+            elif scenario in SPEND_MODELS:
                 from . import model_spend_race as script
             else:
                 from . import model_repair_race as script

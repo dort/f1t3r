@@ -51,6 +51,10 @@ class Paged(spend.Spend):
 MODEL = Paged(spend.MODEL.client, spend.MODEL.cutoff)
 
 
+class EmptyPage(ValueError):
+    """An explicit empty reply. It supplies no evidence of who won."""
+
+
 def live_start(before, batch, *, capacity, fresh):
     """Keep both original initial checks and bind each subsequent response to this Ask and page."""
     before = deepcopy(before)
@@ -69,6 +73,10 @@ def live_start(before, batch, *, capacity, fresh):
         require(page[0] in ("RepairPage", "PastPair", "PastPage"), "unexpected cold lookup")
         (reply, writer), = batch([(actor, ["SpendPage", deepcopy(pin), deepcopy(page)])])
         match reply:
+            case {"height": at, "details": [_, []]} if type(at) is int:
+                check_receipt(reply, dict(run=run, kind="SpendPage", height=at, effect=["Quiet"],
+                                          details=[writer, []]))
+                raise EmptyPage("missing page for the open Ask")
             case {"height": at, "details": [_, [_, _, *value]]} if value:
                 check_receipt(reply, dict(run=run, kind="SpendPage", height=at, effect=["Quiet"],
                                           details=[writer, [number, step, *value]]))
