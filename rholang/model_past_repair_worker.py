@@ -119,7 +119,7 @@ def held(run, batch, heights, *, capacity):
     return _claim(run, batch, heights, capacity, held=True)
 
 
-def first_debit(run, ref, at, position, previous, debit, frozen, writers):
+def first_debit(run, ref, at, position, previous, debit, frozen, writers, *, after_pair=False):
     """Same grant at Start, on hold and after release. Only its archive position changes from vacant to occupied."""
     match frozen:
         case [fields, base, ["AwaitAnswer", ["Number", n],
@@ -135,7 +135,9 @@ def first_debit(run, ref, at, position, previous, debit, frozen, writers):
     require(priority == worker.A and start, "missing or unrelated model winner")
     writers.extend([ref, start])
     files = pending_query_worker.manifest(base, store, event, step, run, *writers)
-    require(store[0] == 4 and position > 4 and model_past.cursor_fields(cursor)[0] == position,
+    page = model_past.cursor_fields(cursor)[0]
+    require(store[0] == 4 and position > 4 and
+            (page == position or after_pair and page + 1 == position and n == 2 * page + 10),
             "wrong repair or checkpoint")
     key = [step, start]
     _, spent, cap, _, _ = model_debits_worker.check_debit(
@@ -172,14 +174,16 @@ def _claim(run, batch, heights, capacity, *, writer=None, recheck=False, held=Fa
     check_receipt(reply, dict(run=run, kind=kind, effect=["Quiet"], details=[ref, record]))
     position = count if held else count + 1
     writers = [] if writer is None else [writer]
-    proof, assignment, base, context = first_debit(run, ref, at, position, previous, debit, frozen, writers)
+    proof, assignment, base, context = first_debit(
+        run, ref, at, position, previous, debit, frozen, writers, after_pair=True)
     if held:
         require(tag == "Held" and len(extra) == 3 and not recheck and writer is None, "wrong hold evidence")
         no_reply(proof, writers, at, *extra)
     else:
         require(tag == "Unreported" and not extra, "wrong unreported claim")
     expanded = prompt(run, batch, heights, capacity, base, proof["through"], context, proof["number"], writers,
-                      target=[position - 1, *previous], head=count, recheck=record if recheck else None)
+                      target=[position - 1, *previous], head=count, recheck=record if recheck else None,
+                      require_successor=context[3][1][1] != position)
     proof.update(status=tag, observed=at, head=count)
     return worker.expanded_note(run, proof, assignment, proof["recipe"], expanded, capacity)
 

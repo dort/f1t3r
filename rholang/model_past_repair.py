@@ -105,6 +105,13 @@ class Repair(model_past_pair.PastPair):
             return None
         return signal[0], state, ["Quiet"], [deploy, view]
 
+    @staticmethod
+    def first_position(facts, page, position):
+        # A completed pair left one additional Ask but no additional
+        # Pause. The worker still has to prove the pair on this history.
+        return (position == page or
+                position == page + 1 and model_flat.pack(facts[4]) == ["Model", ["Number", 2 * page + 10]])
+
     def claim(self, state, height):
         """A first debit on the revised tool. The previous Note is still the archive head."""
         facts, store, job, _, index, *_ = state
@@ -112,7 +119,8 @@ class Repair(model_past_pair.PastPair):
             case (["ModelJob", ["Question", event, step], "clientA", through, [client, start, at], recipe],
                   [count, [old, prior], _, debit], ["Past", [["User", "query-send"], ["Checkpoint", page, _, _]]]):
                 expected = "Spaced1" if through - model_clients.WINDOW < model_encoding.SWITCH else "Compact1"
-                if (store[0] == 4 and 3 < count == page - 1 and old != step and prior != start
+                if (store[0] == 4 and count > 3 and self.first_position(facts, page, count + 1)
+                        and old != step and prior != start
                         and debit == [event, 1, 2, [step, start], []] and recipe == expected
                         and self.valid_start(client, through, at, height) and height < self.cutoff):
                     return model_claim.snapshot(state[:6], step, height)
@@ -125,7 +133,8 @@ class Repair(model_past_pair.PastPair):
             case (["Reported", event, step, start, report, lost, ["NoReply"], [client, through, recipe], late],
                   [count, key, saved, debit], ["Past", [["User", "query-send"], ["Checkpoint", page, _, _]]]):
                 expected = "Spaced1" if through - model_clients.WINDOW < model_encoding.SWITCH else "Compact1"
-                if (store[0] != 4 or not 4 < count == page or key != [step, start] or start in saved
+                if (store[0] != 4 or count <= 4 or not self.first_position(facts, page, count)
+                        or key != [step, start] or start in saved
                         or debit != [event, 1, 2, key, []] or not lost <= height < self.cutoff or recipe != expected):
                     return []
             case _:

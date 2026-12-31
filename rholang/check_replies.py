@@ -448,7 +448,9 @@ class Processes:
                     for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
                     new result in { repairClaim!(facts, store, job, journal.nth(0), index, height, *result)"""),
                 ("repairClaim", "debit", """[count, [old, prior], _, debit]] => {
-                    if (count > 3 and page == (count + 1) and old != step and prior != start and
+                    if (count > 3 and (page == (count + 1) or
+                      (page == count and facts.nth(4) == ["Model", ["Number", (page + page + 10)]])) and
+                    old != step and prior != start and
                     debit == [input, 1, 2, [step, start], []] and
                     (client == "clientA" or (client == "clientB" and at > through)) and
                     not (4 > through) and not ((through - 4) > at) and not (at > height)"""),
@@ -458,7 +460,9 @@ class Processes:
                     for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
                     new result in { repairHold!(facts, store, job, journal.nth(0), index, height, *result)"""),
                 ("repairHold", "debit", """[count, key, saved, debit]] => {
-                    if (count > 4 and page == count and key == [step, start] and
+                    if (count > 4 and (page == count or
+                      ((page + 1) == count and facts.nth(4) == ["Model", ["Number", (page + page + 10)]])) and
+                    key == [step, start] and
                     debit == [input, 1, 2, key, []] and not (saved.contains(start)) and not (lost > height)"""),
                 ("repairHold", "lookupNote", """lookupNote!(index, [], *found) |
                     queryAttempt!(facts, store, ["Question", input, step], decisions, *current) |

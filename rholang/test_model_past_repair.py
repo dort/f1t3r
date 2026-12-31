@@ -1593,6 +1593,7 @@ class RepairTests(unittest.TestCase):
                 wait[2][3] = [["User", "query-send"], *pause[1][:-1], *row["original"]["context"][3][1:]]
                 full = model_encoding_worker.reconstruct(RUN, test_model_past_worker.linked(wait), fields[:3], fields[3])
                 self.assertEqual(request, full)
+                self.check_interrupted_after_pair(won, start, next_client, request)
                 body = model_body.response_bytes(model_body.reports("fresh")[0])
                 answer34 = live.send((200, body))
                 live.close()
@@ -1637,6 +1638,29 @@ class RepairTests(unittest.TestCase):
         if os.getenv("MORK_BIN"):
             counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_repair_successor.mm2", cases)
             self.assertEqual(counts, dict(Completed=8, withheld=len(cases) - 8))
+
+    def check_interrupted_after_pair(self, won, start, client, request):
+        report = ["ReportModel", *start[1:], "fresh", ["NoReply"]]
+        kind, held, *_ = issue(repair.MODEL, won, client, report, "stopped", 3127)
+        self.assertEqual(kind, "ModelReported")
+        for state, method in ((won, worker.unreported), (held, worker.held)):
+            reads = Reads(state, 3130)
+            proof = method(RUN, reads, [], capacity=65536)
+            self.assertEqual((proof["number"], proof["spent"], proof["key"], proof["provider"]),
+                             (34, 1, ["next-step", "fresh"], None))
+            self.assertEqual(proof["request_body"], request["payload"].hex())
+            self.assertEqual(reads.commands[1], ["RepairPage", state[-1][12][0], [12, "wake", "second"]])
+            self.assertEqual(len(reads.commands), 14)
+            for who in model_clients.CLIENTS:
+                self.assertEqual(issue(repair.MODEL, state, who, start, "copy", 3150)[:2], ("Ignored", state))
+            for field, value in (((4, 3, 1), 2), ((3,), {}), ((4, 2, "q31-start", 1, 2, 6), "other")):
+                broken = [deepcopy(part) for part in state]
+                part = broken
+                for key in field[:-1]:
+                    part = part[key]
+                part[field[-1]] = value
+                with self.subTest(field=field), self.assertRaises(ValueError):
+                    method(RUN, Reads(broken, 3130), [], capacity=65536)
 
     def test_completed_successor_needs_the_release_and_private_confirmation(self):
         row, _, _ = self.saved_copy("Replace", "clientB")
@@ -2363,6 +2387,7 @@ class RepairTests(unittest.TestCase):
         start = source.index("contract repairClaim(")
         for old, new in (
             ("journal.nth(0), index, height, *result", "journal.nth(1), index, height, *result"),
+            ("page + page + 10", "page + page + 9"),
             ("debit == [input, 1, 2, [step, start], []]", "true"),
             ("old != step", "true"), ("at > through", "at > (through - 1)"),
             ("decisions, index, step, height, *out", "decisions, index, old, height, *out"),
@@ -2373,6 +2398,7 @@ class RepairTests(unittest.TestCase):
                 check_replies.check(source[:offset] + source[offset:].replace(old, new, 1))
         start = source.index("contract repairHold(")
         for old, new in (
+            ("(page + 1) == count", "true"),
             ("not (saved.contains(start))", "true"), ("wait == question", "true"),
             ("called > through", "true"), ("writer == report", "true"), ("spent == debit", "true"),
             ("[fields, base, wait], report, lost, late", "[fields, base, wait], report, lost, []"),

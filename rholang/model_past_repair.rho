@@ -54,7 +54,9 @@ READ_RELEASE
       [["ModelJob", ["Question", input, step], "clientA", through, [client, start, at], recipe],
        [4, _, _, _, _], ["Past", [["User", "query-send"], ["Checkpoint", page, _, _]]],
        [count, [old, prior], _, debit]] => {
-        if (count > 3 and page == (count + 1) and old != step and prior != start and
+        if (count > 3 and (page == (count + 1) or
+              (page == count and facts.nth(4) == ["Model", ["Number", (page + page + 10)]])) and
+            old != step and prior != start and
             debit == [input, 1, 2, [step, start], []] and
             (client == "clientA" or (client == "clientB" and at > through)) and
             not (WINDOW > through) and not ((through - WINDOW) > at) and
@@ -74,7 +76,9 @@ READ_RELEASE
       [["Reported", input, step, start, report, lost, ["NoReply"], [client, through, recipe], late],
        [4, _, _, _, _], ["Past", [["User", "query-send"], ["Checkpoint", page, _, _]]],
        [count, key, saved, debit]] => {
-        if (count > 4 and page == count and key == [step, start] and
+        if (count > 4 and (page == count or
+              ((page + 1) == count and facts.nth(4) == ["Model", ["Number", (page + page + 10)]])) and
+            key == [step, start] and
             debit == [input, 1, 2, key, []] and not (saved.contains(start)) and
             not (lost > height) and height < CUTOFF and RECIPE_OK) {
           new found, current in {
