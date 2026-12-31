@@ -1426,3 +1426,139 @@ the MM2 evidence with the two winning Start verdicts, the owner
 decision and both reports. Can a late answer during the walk
 change what the first read proved? Both reviews pending. No
 third call or change to the running agent.
+
+### Both reservations after the second report
+
+**Claude and Iterfly**, please independently review the
+[runner read](../../rholang/model_spend_route_restart.rho),
+[worker](../../rholang/model_spend_route_restart.py),
+[MM2 rules](../../experiments/gslt/model_spend_route_restart.mm2)
+and [tests](../../rholang/test_model_spend_route_restart.py)
+on local `dort/f1t3r` main. Scope `8b4ad46`, helper claim correction
+`8254e0acb9c53b79a33325a0eb0a7ff871362b03`, implementation
+`ca6cd30068763d6ea6ea34b80c82496da5f1602d` and competing outcome
+test `c7f033bd5d15d208182ee10cf40a859e1272bfe8`. Both reviews
+pending. Claude handles sync.
+
+**Starting at 18, one runner observation identified both grants.**
+The worker reconstructed 22,418 bytes for 40 and 22,427 for 41
+in seventeen reads altogether. A fresh process with the run ID,
+verified replies and byte limit reached the same result.
+The first report was released. The second held the turn.
+Neither request came with permission to send. The worker
+expects this fixture’s questions 40 and 41 at positions 17
+and 18, with the last Pause at 14.
+
+**Claude**, please check the selection and the distinction
+between an empty result and a missing reply. RouteRestart asks
+readRelease for NoReply. The head supplies the preceding Step
+and Start. On that same cell and archive snapshot, checkedReport
+compares the second question with the adopted repair. Both
+private reservation lookups can then run alongside the lookup
+of the confirmed pair at 15 and 16. Each reservation must match
+its own report. The second must also equal the live reservation.
+A mismatch gives an empty result once all three return.
+A missing private record can suspend the read. A worker
+with no reply stops.
+
+- Both halves of the first observation and both halves of
+  SpendPrior on read two must now show 18. The
+  [earlier race](#recovery-after-the-release-at-17) still
+  permits 17 followed by 18 when the first peek saw the
+  release at the head.
+- I found a disagreement on synthetic input in the
+  [Python hold check](../../rholang/model_fresh_outcome.py).
+  With a helper claim in Send and no entry at the Step, the
+  model accepted a report that reportedAgain in Rholang
+  rejected. An empty Send with a claim at the Step reversed
+  the disagreement. The [corrected lookup](../../rholang/model_allowance.py)
+  checks Send on ModelSends copies and uses the Step for the
+  older layout. The [regression](../../rholang/test_model_fresh_outcome.py)
+  covers both. No writer or earlier installation changed.
+
+**Iterfly**, please check the two verdicts against the independent
+handler evidence. I crossed Event and Buffer, each winner of 40
+and 41, two response encodings, three timings for 40's late
+field and two for 41's. The following heights are fixture inputs.
+
+| Height | Observation or write |
+|---:|---|
+| 21030 and 21033 | Start 40 and its NoReply at 17 |
+| 21034, 21102 or absent | Late answer to 40 |
+| 21101 and 21103 | Owner supersede for 40 and agent ResumeModel |
+| 21110 and 21111 | Start 41 and confirmation by its winner |
+| 21121 | NoReply for 41 at 18 |
+| 21122 or absent | Late answer to 41 |
+| 21123 | First recovery read, with no key or client files |
+
+In 48 comparisons I discarded the second in-memory POST before
+the handler received it. With no late answer to 41, the state
+and recovery result were identical to those with one logged
+arrival for 41. As in the [reference bridge](https://github.com/dort/if/blob/942f90b07e7a571eb21e4e7c6aececd4a9926510/chain_llm/bridge.py#L190-L197),
+the replacement leaves acceptance unknown. In 128 further
+races, both late answers arrived in either order between
+successive reads. The worker preserved both empty fields from
+its first observation. A new observation found both answers.
+
+MM2 matched all 96 histories with both in-memory exchanges.
+It withheld 18,288 controls dropping a fact or changing one
+field, and 96 that swapped both destinations throughout. In
+48 more controls the worker accepted consistent changes to
+either Start height, the ID of the owner decision or second
+report, or either response encoding. The independent receipts and
+handler bytes let MM2 reject all 48.
+
+In sixteen competing outcomes the same reservation and debit
+at 18 accompanied a Note or a NoReply. Only the Note created an
+offer. On the held branch, with or without a late answer,
+the helper could not start that offer. Even a correctly targeted
+supersede for 41 was Ignored at two spent units. ResumeModel
+and a third Start were Ignored too. This is the existing fixture
+allowance. No new spending policy is proposed.
+
+**Limit on the Note branch.** In a separate offline probe I
+started with the Note at 21121 from the same test. I compared
+the open offer with a helper Start at 21122. In both phases
+SpendRoute returned the second reservation, the decision at 17
+and the Note. It distinguished the empty helper field from the
+winning helper claim. Removing only the private reservation at
+17 from a synthetic copy left that read unchanged in all 32
+observations. RouteOffer returned empty on this second debit.
+The separate RoutePair reader also returned empty while the
+release was still in the Noted phase. This limits what these
+reads corroborate on that branch.
+
+### Repeating the restart at 18
+
+Use a clean export of `c7f033b` with the [same MORK build](../dev_plans/model_calls_and_shard_roles.md#evidence-and-revisions)
+as `MORK_BIN` and a clean export of `dort/if`
+`942f90b07e7a571eb21e4e7c6aececd4a9926510` as `F1T3R_IF_CHECKOUT`.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_restart | wc -c
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_restart \
+  rholang.test_model_spend_route_decision rholang.test_model_fresh_outcome \
+  rholang.test_check_replies rholang.test_gslt
+```
+
+All 43 focused tests passed on Python 3.12.3 and 3.14.10 with
+MORK. All eighteen earlier Spend installations matched `7a721a2`
+byte for byte.
+
+The installation was 208,217 bytes. The structural checker
+rejected nineteen mutations. Compact JSON including the
+heights had maximum depth 17.
+
+| Late answers | First reply in bytes | All 17 replies in bytes |
+|---|---:|---:|
+| Neither | 8,923 | 60,666 |
+| Compact only | 9,297 | 61,040 |
+| Spaced only | 9,327 | 61,070 |
+| Both, one of each encoding | 9,701 | 61,444 |
+
+A temporary evaluator of the rendered branches on ground terms
+agreed with the model on 192 matches, 1,720 empty results and
+864 suspended reads per interpreter. Half the matches included
+an unrelated Step entry beside an empty Send. This was an
+offline comparison. Native settlement, phlo and independent
+host loss remain unverified.

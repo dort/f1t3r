@@ -225,6 +225,16 @@ MM2 used independent verdicts and handler bytes to reject 24
 consistent substitutions that passed the local comparison.
 Only question 40 reached the in-memory provider.
 
+On the [RouteRestart copy](../handoffs/claude_and_iterfly_mm2_spend_route.md#both-reservations-after-the-second-report)
+the second NoReply moved the head to 18. The runner followed
+the link back to the original decision and checked both private
+reservations against their reports. Even two grants on one
+route had distinct request bytes. In 48 comparisons the second
+request could be lost before reaching the handler or logged
+there with the same recovery result. MM2 used the separate
+receipts and logs to check 96 histories with both arrivals.
+The worker left acceptance unknown for each request.
+
 ## Can we drop the bridge?
 
 **Yes as a separate process.** A model client can read a settled
@@ -1569,6 +1579,7 @@ Report successful continuation separately from safe holds.
 | f1t3r inherited repair read fix, RouteOffer and MM2 comparison before helper Start, late answer by Step and release race | `096b0dd66d91723fffcdfa46e886db63cbfaf609`, `a4e4952ca7be8534fb274e11df4a91576a9a84b9`, `dc0ad0628d7e3055c14b965f580b941933f592b8` and `1af738bab93a15bdc5f7f846917060d39a6a8add` |
 | f1t3r RouteHold at the first NoReply for 40, MM2 comparison and recovery of the release without a saved key | `bcf89bd7a4c62fea575284883be7b6cc76e8ef34` and `c91e06acbfdf91a79759c5d9cffd01369beed406` |
 | f1t3r shared pair checks, RouteDecision and MM2 after release at 17, recovery through a second report and restart test at 18 | `e443057260b09bee80afd3828e88fbb40934f55a`, `aa49e3db94455da741e071d90c353f78b51a8da1`, `6abde46b859c5eb066eaf1c9a16815147545e3fd` and `ac8264f1d2648188eecff6fdea6407df2018c25a` |
+| f1t3r helper claim check, RouteRestart and MM2 at 18, offer and allowance controls | `8254e0acb9c53b79a33325a0eb0a7ff871362b03`, `ca6cd30068763d6ea6ea34b80c82496da5f1602d` and `c7f033bd5d15d208182ee10cf40a859e1272bfe8` |
 | Reference bridge, caller and in-memory handler for the route comparison | `dort/if` `942f90b07e7a571eb21e4e7c6aececd4a9926510` |
 | f1t3r Ask 40 assignment and repair base across Inspect, QueryAttempt and Decision | `0c2c5b8dc1bc3e212a8f13e3920dd3ef23932889` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |

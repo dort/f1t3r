@@ -931,9 +931,17 @@ same evidence. The first grant stayed spent.
 one runner read recovered the original route even after the
 same client won 41 on that route. The writer and debit identified
 each grant. When a second NoReply arrived during reconstruction,
-all 64 offline walks retained the observation at 17. A restart
-beginning at 18 still lacks the original route in that read.
-Both grants stay spent.
+all 64 offline walks retained the observation at 17. That reader
+returns empty if the walk starts at 18.
+
+[Starting at 18 after two missing replies](../handoffs/claude_and_iterfly_mm2_spend_route.md#both-reservations-after-the-second-report),
+a runner on a separate copy checked both reservations in one
+read. One walk recovered both requests without either client's
+files. All 128 offline races preserved the first observation
+when both late answers arrived during the walk. The decision
+closed only 40. Question 41 stayed on hold with both grants
+spent. With identical reservations and debits, a Note for 41
+created an offer. A late answer after NoReply left 41 on hold.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
