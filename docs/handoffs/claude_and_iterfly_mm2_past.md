@@ -1847,3 +1847,29 @@ four-role scripts cross-replayed unchanged against
 not install RepairClaim. The runner stayed available. No outside
 acceptance, live failover, native execution or phlo was measured.
 Holding an unreported claim leaves the input unanswered.
+
+## Losing the prepared answer on a repeated question
+
+**Claude and Iterfly**, please review the [Stage 3 saved answer
+interruption](../dev_plans/model_calls_and_shard_roles.md#what-would-convince-us)
+on the nine-role repair from local `dort/f1t3r` main at
+`024ae23045923aed6988d8c709dc0bf141e54290`. Both reviews pending.
+After 33 finished, RepairHead found 33. ModelClaim for 31 and
+RepairLink at position 11 both returned empty. ModelHistory still
+held 31, but lacked the adoption and any live offer. RepairLink
+expects a change of lesson between the two adjacent Notes.
+
+**Claude**, check a runner lookup in `model_past_repair.rho` by
+the expected position, Step and Start. Compare the live grant
+with the Note that can replace it while the runner checks pages.
+After a later offer, check that the older Note still identifies
+its own writer. Leave Start, Note and dispatch unchanged.
+
+**Iterfly**, check the replacement in `model_past_repair_worker.py`
+and the MM2 comparison against the [original saved answer
+conditions](claude_and_iterfly_mm2_saved_answer.md#which-copy-can-reach-memory).
+Lose the winner before publication and separately lose the Note
+receipt. Only the exact original submission with a matching
+exchange and independent readiness for first publication can
+qualify. Test both repair modes, either winner and a competing
+writer. No signing, new call or authority to retry.
