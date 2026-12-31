@@ -10,12 +10,13 @@ from . import check_replies, model_clients, model_flat, model_spend_outcome
 from .test_activation_race import RUN
 from .test_gslt import emitted
 from .test_model_past_repair import issue
+from .test_model_release_spend import start
 from .test_model_return import broken_relay_evidence
 from .test_model_spend_outcome import Reads
 from .test_model_spend_supersede import SupersedeFixture
 
 
-def evidence(boundary, target, observed, query=None):
+def evidence(boundary, target, observed, query=None, decision=None):
     """Project a settled Inspect against a known input and pre-intake checkpoint."""
     symbols = {}
 
@@ -46,13 +47,20 @@ def evidence(boundary, target, observed, query=None):
         case ["Request", source]:
             facts.append(("Request", source))
         case ["ModelJob", ["Question", source, step], _, _, [], _]:
-            facts.append(("Question", source, step, "Open"))
+            facts.append(("Question", source, step, "Open", atom(job[2:])))
+            revision, writer, (ticket, check, owner, mode, _), _, _ = store
+            facts.append(("Repair", atom(store), atom(ticket), atom(check), mode, atom(owner),
+                          atom(writer), str(revision - 1), str(revision)))
     if pending[0] == "Model":
         n = pending[1][1]
         facts.append(("Pending", str(n), str(n + 1)))
     match query:
-        case [[_, _, [], _], _, ["AwaitAnswer", ["Number", n], ["Context", active, ["Question", source, step], past]]]:
-            facts.append(("AwaitAnswer", atom(active), str(n), source, step, *tail(past)))
+        case [assignment, base, ["AwaitAnswer", ["Number", n], ["Context", active, ["Question", source, step], past]]]:
+            facts.append(("AwaitAnswer", atom(active), str(n), source, step, atom(assignment), atom(base), *tail(past)))
+    match decision:
+        case [_, lookup, [["Decide", ticket, check, mode], writer, "Adopted", [previous, base], [revision, active]]]:
+            facts.append(("Adopted", atom(lookup), atom(ticket), atom(check), mode, atom(writer),
+                          str(previous), atom(base), str(revision), atom(active)))
     return facts
 
 
@@ -81,6 +89,20 @@ class IntakeTests(SupersedeFixture):
         kind, same, effect, details = issue(self.model, state, "runner", ["Inspect"], read, at)
         self.assertEqual((kind, same, effect, details), ("Observed", state, ["Quiet"], [read]))
         return model_flat.pack(same[:3])
+
+    def query(self, state):
+        kind, same, effect, details = issue(self.model, state, "runner", ["QueryAttempt"], "query", 21118)
+        self.assertEqual((kind, same, effect), ("QueryAttempt", state, ["Quiet"]))
+        ref, height, query = model_flat.pack(details)
+        self.assertEqual((ref, height), ("query", 21118))
+        return query
+
+    def decision(self, state, ticket):
+        command = ["Decision", ticket]
+        kind, same, effect, details = issue(self.model, state, "runner", command, "decision", 21120)
+        self.assertEqual((kind, same, effect), ("Decision", state, ["Quiet"]))
+        self.assertEqual(details[:2], ["decision", ticket])
+        return model_flat.pack(details)
 
     def pause(self, queued):
         state = self.held
@@ -134,14 +156,33 @@ class IntakeTests(SupersedeFixture):
         self.assertEqual((kind, following[:2]), ("Ask", [frozen, store]))
         self.assertEqual(following[2][1], ["Question", source, "ask40"])
         self.assertEqual(following[2][4], [])
-        kind, same, effect, details = issue(self.model, asked, "runner", ["QueryAttempt"], "query", 21117)
-        self.assertEqual((kind, same, effect), ("QueryAttempt", asked, ["Quiet"]))
-        ref, height, query = model_flat.pack(details)
-        self.assertEqual((ref, height), ("query", 21117))
+        query = self.query(asked)
+        self.assertEqual(query[0], following[2][2:])
         self.assertEqual(query[2], ["AwaitAnswer", proposal[1], ["Context", store, following[2][1], proposal[2]]])
         self.assertEqual(proposal[2], [["User", "query-send"], *before[3][1]])
         self.assertEqual(asked[4], paused[4])  # No new model debit.
-        return boundary, current, following, query
+        # Use the ticket from Inspect. The repair base is absent from Inspect itself.
+        revision, writer, (ticket, check, owner, mode, _), _, _ = store
+        decision = self.decision(asked, ticket)
+        self.assertEqual(owner, writer)
+        self.assertEqual(decision[2], [["Decide", ticket, check, mode], writer, "Adopted",
+                                       [revision - 1, query[1]], [revision, writer]])
+
+        # QueryAttempt at the cutoff sees A if it started earlier. On a
+        # separate copy B can still win before the historical Decision read.
+        self.assertEqual(query[0][:3], ["clientA", 21118, []])
+        command = start(asked)
+        early = self.apply(asked, "clientA", command, "early", 21117, "ModelStarted")
+        claimed = self.query(early)
+        self.assertEqual(claimed[0][2], ["clientA", "early", 21117])
+        self.assertEqual(claimed[1:], query[1:])
+        self.apply(asked, "clientB", command, "too-soon", 21118, "Ignored")
+        late = self.apply(asked, "clientB", command, "late", 21119, "ModelStarted")
+        for state, winner, peer in ((early, "early", "clientB"), (late, "late", "clientA")):
+            self.assertEqual(state[4][3], [source, 1, 2, ["ask40", winner], []])
+            self.assertEqual(self.decision(state, ticket), decision)
+            self.apply(state, peer, command, "other", 21121, "Ignored")
+        return boundary, current, following, query, decision, claimed
 
     def test_only_the_event_or_buffer_writer_identifies_the_input(self):
         for queued in (False, True):
@@ -166,9 +207,19 @@ class IntakeTests(SupersedeFixture):
             ("entry", 'sealed!([after, details])', 'sealed!([facts, details])'),
             ("entry", 'cell!(saved.nth(0), chosen, waiting,', 'cell!(saved.nth(0), chosen, job,'),
             ("entry", 'cell!(saved.nth(0), chosen, waiting,', 'cell!(facts, chosen, waiting,'),
+            ("entry", 'confirmModel!(actor, facts, store, job,', 'confirmModel!(actor, facts, store, [],'),
+            ("entry", 'found!(decisions.nth(0).get(ticket))', 'found!(decisions.nth(0).get("other"))'),
+            ("entry", '[*actual.toString(), ticket, record]', '[*actual.toString(), ticket, []]'),
+            ("queryAttempt", 'unpack!(question, [preferred,', 'unpack!(question, ["clientB",'),
+            ("queryAttempt", '[preferred, through, claim, recipe]', '[preferred, 0, claim, recipe]'),
+            ("queryAttempt", '[preferred, through, claim, recipe]', '[preferred, through, [], recipe]'),
+            ("queryAttempt", '[preferred, through, claim, recipe]', '[preferred, through, claim, "Spaced1"]'),
+            ("queryAttempt", 'adoption == writer', 'true'),
+            ("queryAttempt", 'result!([base, ["AwaitAnswer", n,', 'result!([origin, ["AwaitAnswer", n,'),
+            ("queryAttempt", 'out!([start, base, wait])', 'out!([start, [], wait])'),
         ):
-            start = self.source.index("contract " + name + "(")
-            changed = self.source[:start] + self.source[start:].replace(old, new, 1)
+            offset = self.source.index("contract " + name + "(")
+            changed = self.source[:offset] + self.source[offset:].replace(old, new, 1)
             self.assertNotEqual(changed, self.source)
             with self.subTest(name=name, old=old, new=new), self.assertRaisesRegex(ValueError, f"Spend guard in {name}"):
                 check_replies.check(changed)
@@ -178,18 +229,31 @@ class IntakeTests(SupersedeFixture):
         cases = []
         for queued in (False, True):
             for first, second in (("left", "right"), ("right", "left")):
-                boundary, heard, asked, query = self.race(queued, first, second)
+                boundary, heard, asked, query, decision, claimed = self.race(queued, first, second)
                 source = "buffer" if queued else first
-                for state, extra, expected in (
-                    (boundary, None, ("Queued", source) if queued else None),
-                    (heard, None, ("Heard", source)),
-                    (asked, query, ("Asked", source, "ask40")),
+                for state, reads, expected in (
+                    (boundary, (), ("Queued", source) if queued else None),
+                    (heard, (), ("Heard", source)),
+                    (asked, (query, decision), ("Asked", source, "ask40")),
                 ):
-                    facts = evidence(boundary, source, state, extra)
+                    facts = evidence(boundary, source, state, *reads)
                     cases.append((facts, expected))
                     if expected:
                         cases.extend(broken_relay_evidence(facts))
-                    cases.append((evidence(boundary, second, state, extra), None))
+                    cases.append((evidence(boundary, second, state, *reads), None))
+                # The same prompt alone cannot corroborate an open assignment.
+                cases.append((evidence(boundary, source, asked, claimed, decision), None))
+                for index, value in ((0, "clientB"), (1, 22000), (3, "Spaced1")):
+                    changed = deepcopy(query)
+                    self.assertNotEqual(changed[0][index], value)
+                    changed[0][index] = value
+                    cases.append((evidence(boundary, source, asked, changed, decision), None))
+                old_base = [query[0], "stale", query[2]]
+                cases.append((evidence(boundary, source, asked, old_base, decision), None))
+                cases.append((evidence(boundary, source, asked, query, None), None))
+                other = deepcopy(decision)
+                other[2][3][1] = "stale"
+                cases.append((evidence(boundary, source, asked, query, other), None))
                 # C4 and C5, plus the old job beside the new history.
                 duplicate, stale, uncleared = (deepcopy(heard) for _ in range(3))
                 duplicate[0][3][1].insert(0, ["User", "query-send"])
@@ -198,4 +262,4 @@ class IntakeTests(SupersedeFixture):
                 for changed in (duplicate, stale, uncleared):
                     cases.append((evidence(boundary, source, changed), None))
         counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_intake.mm2", cases)
-        self.assertEqual(counts, dict(Queued=2, Heard=4, Asked=4, withheld=242))
+        self.assertEqual(counts, dict(Queued=2, Heard=4, Asked=4, withheld=358))

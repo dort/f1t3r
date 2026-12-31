@@ -347,6 +347,37 @@ SPEND_INTAKE_GUARDS = (
           if (actor == "runner") {
             reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "Observed", "state": [facts, active, pending],
                     "effect": ["Quiet"], "details": [*actual.toString()]}) }"""),
+    # Check the two reads that corroborate the first Ask after Hear.
+    ("entry", '"QueryAttempt"', """["RUN_ID", ["QueryAttempt"]] => {
+        for (@actor <- role) { if (actor == "runner" or actor == "clientA" or actor == "clientB") {
+          for (@facts, @store, @job, @decisions <<- cell & @index <<- archive) {
+            new result in {
+              confirmModel!(actor, facts, store, job, decisions.nth(0), index, height, *result) |
+              for (@record <- result) {
+                reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "QueryAttempt", "effect": ["Quiet"],
+                        "details": [*actual.toString(), height, record]}) } } } }"""),
+    ("queryAttempt", "match", """match pending {
+        ["ModelJob", question, preferred, through, claim, recipe] => unpack!(question, [preferred, through, claim, recipe])
+        _ => unpack!(pending, []) } |
+        for (@job, @start <- unpack) { match [job, facts, store] {"""),
+    ("queryAttempt", '"Adopted"', """match decisions.get(ticket) {
+        [command, adoption, "Adopted", [previous, base], active] => {
+          if (command == ["Decide", ticket, check, mode] and adoption == writer and
+              active == [revision, writer] and revision == (previous + 1) and
+              ((previous == 1 and base == origin) or (previous > 1 and base != origin))) {
+            result!([base, ["AwaitAnswer", n, ["Context", store, job, facts.nth(3).nth(1)]]])
+          } else { result!(["Incomplete"]) } }"""),
+    ("queryAttempt", "wait", """for (@record <- result) { match record {
+        [base, wait] => out!([start, base, wait])
+        _ => out!(record) } }"""),
+    ("entry", '"Decision"', """["RUN_ID", ["Decision", ticket]] => {
+        for (@actor <- role) { if (actor == "runner") {
+          for (_, _, _, @decisions <<- cell) { new found in {
+            if (decisions.nth(0).contains(ticket)) { found!(decisions.nth(0).get(ticket)) }
+            else { found!([]) } |
+            for (@record <- found) {
+              reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "Decision", "effect": ["Quiet"],
+                      "details": [*actual.toString(), ticket, record]}) } } } }"""),
 )
 
 

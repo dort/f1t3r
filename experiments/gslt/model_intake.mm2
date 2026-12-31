@@ -12,12 +12,18 @@
             (Request $v $input))
          (, (Action $v Heard $input)))
 
-; Compare the following open question with a separate QueryAttempt.
-; These observations never authorize Start or an external effect.
-(exec 13 (, (Target $v $input $store $n $page)
+; Inspect identifies the adopted repair. Decision corroborates its base.
+(exec 13 (, (Repair $v $store $ticket $check $mode $writer $writer $previous $revision)
+            (Adopted $v $ticket $ticket $check $mode $writer $previous $base $revision $writer))
+         (, (RepairBase $v $store $base)))
+
+; Require the same assignment (client, cutoff, empty claim and encoding)
+; in Inspect and QueryAttempt. A later Start can still spend the grant.
+(exec 14 (, (Target $v $input $store $n $page)
             (Observed $v $store NoTurn $next Model)
             (Pending $v $n $next)
             (Tail $v 1 query-send $page)
-            (Question $v $input $step Open)
-            (AwaitAnswer $v $store $n $input $step 1 query-send $page))
+            (Question $v $input $step Open $assignment)
+            (RepairBase $v $store $base)
+            (AwaitAnswer $v $store $n $input $step $assignment $base 1 query-send $page))
          (, (Action $v Asked $input $step)))
