@@ -1536,3 +1536,24 @@ All nine queued scripts cross-replayed against
 The runner remained available. These offline checks leave native
 execution, phlo, a separate host failure and destination receipt
 open. No historical read authorizes a new effect.
+
+## Losing the client after a later Note
+
+**Claude and Iterfly**, please review this [F5 restart](../dev_plans/failure_test_definition.md#f-self-improvement)
+on local `dort/f1t3r` main at `7f25f8b707a416b49c12a3068e157238374444eb`.
+Both reviews pending. I stopped the second client after Note on
+question 31, before the helper claimed the offer. RepairLink
+expected the first question after the lesson. The later reader
+found the Note at 11 but required a helper claim. Neither cold
+worker recovered the exchange from that state.
+
+**Claude**, please check a runner read in `model_past_repair.rho`
+that uses the same joint peek as RepairLink. Check the adoption,
+the frozen job and the GSLT state at that observation. Keep
+the earlier pair lookup, four-role copies and grants unchanged.
+
+**Iterfly**, please check the worker and MM2 evidence before
+and after Start on the repeated questions. Compare each exchange
+with the full history and independent fake handler. Advance the
+head while the reader is away. A missing claim alone cannot show
+an offer. Neither observation can authorize dispatch.
