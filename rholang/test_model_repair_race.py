@@ -61,7 +61,8 @@ class CheckpointTests(unittest.TestCase):
         rows, result, host = self.reported_host(scenario, width_hint, fixture=fixture, report=report)
         return rows, result, host.trace
 
-    def reported_host(self, scenario, width_hint=None, *, fixture=Nine, report="model_repair"):
+    def reported_host(self, scenario, width_hint=None, *, fixture=Nine, report="model_repair",
+                      carried=()):
         """Check every public row at its execution height. The writer IDs are synthetic."""
         path = Path(__file__).resolve().parents[1] / f"docs/handoffs/claude_shard_runs_of_{report}.md"
         section = re.split(rf"^## {scenario}[:,\n]", path.read_text(), maxsplit=1, flags=re.M)[1]
@@ -79,10 +80,14 @@ class CheckpointTests(unittest.TestCase):
         self.assertEqual(len(heights), len(rows))
         # These reports list submissions in queue order. Execute the earlier
         # carrier first without renumbering either writer in the batch.
+        # A single submission can also be carried after a merge. Match
+        # those annotations explicitly, without inventing a second writer.
+        self.assertEqual({key: label for key, label in merges.items()
+                          if (key[0], 2) not in heights and label},
+                         {key: "rejected, carried" for key in carried})
         orders = {}
         for (b, q), merge in merges.items():
             if (b, 2) not in heights:
-                self.assertEqual(merge, "", b)
                 continue
             self.assertNotEqual(heights[b, 1], heights[b, 2], b)
             earlier = 1 if heights[b, 1] < heights[b, 2] else 2

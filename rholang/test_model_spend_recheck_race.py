@@ -135,24 +135,78 @@ class RecheckRaceTests(CheckpointTests):
             self.assertEqual(host.commands[49, 1], host.commands[47 if name == NOTE else 48, 1])
             self.assertEqual(receipt(host.trace, 49)["kind"], "Ignored")
 
+    def test_reported_heights_costs_and_archived_writers(self):
+        runs = {}
+        for name, carried, totals, pages, recovery, saved in (
+            (NOTE, (), (23343232, 173972), (4672485, 41527), (6408566, 58769), (705825, 6539)),
+            (HOLD, ((29, 1),), (23300824, 175675), (4674909, 41525), (6411820, 58773), (705993, 6539)),
+        ):
+            rows, result, host = self.reported_host(name, fixture=Host, report="model_spend_recheck",
+                                                    carried=carried)
+            runs[name] = host, result
+            self.assertEqual([r[0] for r in rows], list(range(1, 52)))
+            self.assertTrue(all(a[3] < b[3] for a, b in zip(rows, rows[1:])))
+
+            def cost(batches):
+                return tuple(sum(rows[b - 1][i] for b in batches) for i in (4, 5))
+
+            # 30 writes the late answer. 46 repeats the read for comparison.
+            self.assertEqual(cost(range(1, 52)), totals)
+            self.assertEqual(cost(range(31, 45)), pages)
+            self.assertEqual(cost([29, *range(31, 46)]), recovery)
+            self.assertEqual(tuple(rows[45][i] - rows[44][i] for i in (4, 5)), saved)
+            trace = host.trace
+            narrow = receipt(trace, 45)["details"][1]
+            self.assertEqual(narrow[6], receipt(trace, 30)["details"])
+            self.assertEqual(narrow[1:], receipt(trace, 46)["details"][1][0][1:])
+            self.assertEqual(receipt(trace, 50)["details"][1], [])
+            phase = receipt(trace, 51)["details"][1][0][7]
+            writer = row(trace, 47)["deploy"]
+            self.assertEqual(result["writer"], writer)
+            if name == NOTE:
+                self.assertEqual((phase[0], phase[4][6], phase[8]), ("Noted", writer, []))
+            else:
+                self.assertEqual((phase[0], phase[4], phase[6][0]),
+                                 ("Reported", writer, row(trace, 48)["deploy"]))
+            # Give all readers the same wrong writer, using the real ID
+            # of the Ignored duplicate. Receipt size and depth still fit.
+            altered = deepcopy(trace)
+            duplicate = row(trace, 49)["deploy"]
+            self.assertEqual(len(duplicate), len(writer))
+            for view in row(altered, 51)["views"].values():
+                phase = view["receipts"][0]["details"][1][0][7]
+                if name == NOTE:
+                    phase[4][6] = duplicate
+                else:
+                    phase[4] = duplicate
+            with self.assertRaises(ValueError):
+                host.replay(result, altered)
+        self.check_reductions(runs)
+        if os.getenv("MORK_BIN"):
+            self.check_mm2(runs)
+
     def test_emitted_answer_and_result_apply_only_in_the_note_order(self):
-        noted, held = (self.runs[name][0] for name in (NOTE, HOLD))
+        self.check_reductions(self.runs)
+
+    def check_reductions(self, runs):
+        noted, held = (runs[name][0] for name in (NOTE, HOLD))
+        self.assertEqual(noted.source, held.source)
         arms = noted.source.split("match [actor, facts, signal] {")[1].split("_ =>")[0].strip().splitlines()
 
         def reduce(facts, signal):
             match, = (r for arm in arms if (r := emitted(arm.strip(), "helper", facts, signal)))
             return match
 
-        before, store, _ = receipt(noted.trace, 27)["state"]
-        old = noted.commands[30, 1]
-        self.assertEqual(reduce(before, ["Answer", old[1], old[6]])[0], "Ignored")
-        answer = noted.commands[47, 1]
-        step = reduce(before, ["Answer", answer[1], answer[6]])
-        self.assertEqual(step[0], "Act")
-        value = task_tool.select(store[2][4][3], store[4])
-        result = reduce(step[1], ["Result", answer[1], "open_tasks", value])
-        self.assertEqual(result[0], "Note")
-        for host in (noted, held):
+        for host, batch in ((noted, 47), (held, 48)):
+            before, store, _ = receipt(host.trace, 27)["state"]
+            old = host.commands[30, 1]
+            self.assertEqual(reduce(before, ["Answer", old[1], old[6]])[0], "Ignored")
+            answer = host.commands[batch, 1]
+            step = reduce(before, ["Answer", answer[1], answer[6]])
+            self.assertEqual(step[0], "Act")
+            value = task_tool.select(store[2][4][3], store[4])
+            result = reduce(step[1], ["Result", answer[1], "open_tasks", value])
+            self.assertEqual(result[0], "Note")
             self.assertEqual(receipt(host.trace, 30)["state"][0], before)
             for b in (47, 48, 49):
                 self.assertEqual(receipt(host.trace, b)["effect"], ["Quiet"])
@@ -196,8 +250,11 @@ class RecheckRaceTests(CheckpointTests):
 
     @skipUnless(os.getenv("MORK_BIN"), "set MORK_BIN to run the MM2 comparison")
     def test_mm2_binds_the_late_answer_and_the_settled_writer(self):
+        self.check_mm2(self.runs)
+
+    def check_mm2(self, runs):
         cases = []
-        for host, _ in self.runs.values():
+        for host, _ in runs.values():
             facts, decision = evidence(host)
             cases.append((facts, decision))
             cases.extend(broken_relay_evidence(facts))
