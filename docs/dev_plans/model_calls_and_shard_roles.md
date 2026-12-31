@@ -750,6 +750,14 @@ keeps the original order in one script and settles A's Start
 between two of B's reads in the other. Only the latter saved
 submissions offline. Native phlo for these scripts is unknown.
 
+The [MM2 comparison](../handoffs/claude_and_iterfly_mm2_past.md#the-first-eligible-probe-and-a-lost-winner)
+now finds B's first eligible probe after up to four earlier
+probes. A's confirmation ties the empty page to the grant.
+Only the completed script supplied a Note and matching offer
+at position 15. When A stopped on either side of acceptance,
+the archive stayed at 14. A cold reader recovered the request
+but needed the independent handler log to count arrivals.
+
 On the [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#which-snapshot-supplies-a-grant),
 the head keeps one helper grant. The next Note or report archives
 the previous Step, model Start and grant, including an explicit
@@ -1364,6 +1372,7 @@ Report successful continuation separately from safe holds.
 | f1t3r Spend race summary and separate SpendPage comparison at both offsets | `a4a51b6b098a84a671e252a4ec31fb0b812935ce` and `26a7e09e7719e8982b13ca10f76c33f4c7f13d9d` |
 | f1t3r Spend shard tables and offline replay by submission | `932ddfb219fb56124b01c8c0025193295dc23308` and `8747827e779134ed1de98e4db406e3d9cb9333af` |
 | f1t3r ModelSpendPageRace and ModelSpendPageStop scripts and MM2 comparison | `7a8e66c30d5d18323dda94d1fd4783472de6d677` |
+| f1t3r guarded MM2 comparison across waiting probes and loss of the winner after confirmation | `a4d0dccbe4551cdca002ae155c03fa75674b0b8f` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |
 | f1t3r first-debit hold and earlier release in one bounded search | `95dea49f5828e2a95e2d6dd2b4e7c26440da74c9` |
 | f1t3r ModelBuffered shard report and offline comparison | `7c46c3c9d4814bcccb04b1e323a5865b49c722de` and `3236f00d60cbf0f1d3c1f44222f0c1f4c05e4b55` |

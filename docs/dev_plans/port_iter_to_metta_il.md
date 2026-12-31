@@ -751,10 +751,16 @@ won during that part of the walk. The next read stopped the
 loser before Start. In four races the rival won after the last
 page and the losing Start still settled Ignored. In the
 [two guarded scripts](../handoffs/claude_and_iterfly_mm2_past.md#two-guarded-schedules-for-question-37)
-the complete race took 40 submissions offline. With A winning
-between B's first and second guarded pages, B stopped on its
-third runner read and the script took 28. Native phlo for
-both guarded schedules remains open.
+the complete race took 40 submissions offline with one probe by B.
+When A won between B's first and second guarded pages, B stopped
+on its third runner read and the script took 28. Each additional
+probe delayed both schedules by one batch. Native phlo remains open.
+
+When [A disappeared after B stopped](../handoffs/claude_and_iterfly_mm2_past.md#the-first-eligible-probe-and-a-lost-winner),
+18 offline reads recovered the exact request for 37. The same
+grant and debit survived with zero or one arrival at the fake
+provider. Neither client could repeat the call. The agent still
+owed an answer.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
