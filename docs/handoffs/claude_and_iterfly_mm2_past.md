@@ -2499,3 +2499,21 @@ including the first NoReply, the fixture owner decision, the
 second Start and both grants' request bytes. Neither a
 winning receipt nor a confirmation in this experiment implies
 outside delivery. All dispatch stays off. Both reviews pending.
+
+### A confirmed successor before question 34
+
+**Claude and Iterfly**, for F8 I also propose extending RepairPage
+on the nine-role installation. At the [stop after Pause](#after-the-successor-succeeds)
+the same counter offset describes two situations. The owner
+has released the first attempt and the second Ask is open, or
+the second answer already reached the tool and a new input
+arrived. An empty release lookup can grant neither.
+
+**Claude**, check a joint peek at the checkpoint and archive.
+Before accepting the extra debit require the private confirmation,
+the first report and its exact owner command, and the link from
+the second Note. A missing private record may stall the read.
+**Iterfly**, please compare the resulting prompt with the original
+Pause writes in both adoption modes. Only the successor's tool
+result belongs in memory. A later question needs its own Start
+and confirmation. Both reviews pending.
