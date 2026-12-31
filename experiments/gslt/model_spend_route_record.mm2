@@ -1,0 +1,34 @@
+; The winning receipt is an independent test input. The replacement
+; has only the saved details and the release with its second debit.
+(exec 11 (, (ModelStarted $v $start 38 $event $step $repair $recipe $route $client $at)
+            (Saved $v $start 38 $event $step $repair $recipe $route $client $at)
+            (Released $v 37 $event $repair $decision)
+            (Claim $v $step $client $start $at $recipe $event 2 2 $step $start)
+            (Prepared $v $step $route $payload)
+            (Rebuilt $v 38 $step $start $client $at $route $payload $repair $decision Unknown))
+         (, (Reservation $v $client $route $step $start $payload)))
+
+; Compare both handler counters. Only this harness knows a zero count.
+(exec 12 (, (Reservation $v clientA East1 $step $start $payload)
+            (Handler $v West1 0) (Handler $v East1 $n))
+         (, (Count $v East1 $step $start $payload $n)))
+(exec 13 (, (Reservation $v clientB West1 $step $start $payload)
+            (Handler $v East1 0) (Handler $v West1 $n))
+         (, (Count $v West1 $step $start $payload $n)))
+
+; A late response belongs to the hold. Only Noted reached the tool.
+(exec 14 (, (Ask $v) (Status $v Unreported None))
+         (, (Evidence $v None)))
+(exec 15 (, (Reported $v $report $body) (Status $v Held $body) (Hold $v $report))
+         (, (Evidence $v $body)))
+(exec 16 (, (Noted $v $writer $body) (Status $v Noted $body) (Note $v $writer))
+         (, (Evidence $v $body)))
+
+(exec 17 (, (Count $v $route $step $start $payload 0) (Evidence $v None))
+         (, (Action $v NoArrival $route $start)))
+(exec 18 (, (Count $v $route $step $start $payload 1) (Evidence $v None)
+            (Arrival $v $route $step $payload 200))
+         (, (Action $v Arrival $route $start)))
+(exec 19 (, (Count $v $route $step $start $payload 1) (Evidence $v $body)
+            (Arrival $v $route $step $payload 200 $body))
+         (, (Action $v Answer $route $start)))

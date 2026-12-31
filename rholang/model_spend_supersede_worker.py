@@ -104,6 +104,11 @@ def _successor(run, batch, heights, capacity, writers, *, settled):
     read = model_past.verified_reader(batch, heights)
     command = "SpendOutcome" if settled else "SpendInterrupted"
     ref, view = audit.checked_read(run, read, [command])
+    return rebuild_successor(run, batch, heights, capacity, writers, ref, view, settled=settled)
+
+
+def rebuild_successor(run, batch, heights, capacity, writers, ref, view, *, settled):
+    """Check the pair from the first verified peek before walking the frozen pages."""
     at = heights[-1][2]
     match view:
         case [[*_, ["Ask", step, fields, debit]], _] if not settled:
@@ -113,7 +118,7 @@ def _successor(run, batch, heights, capacity, writers, *, settled):
         case [[*_, ["Noted", step, fields, debit, _, _, _, _, _, _]], _] if settled:
             count, status = 16, "Noted"
         case _:
-            raise ValueError(f"unexpected successor phase for {command}")
+            raise ValueError("unexpected successor phase")
     writers.append(ref)
     release, prior, answer, confirmed = checked_pair(run, ref, at, count, view, writers)
     _, _, _, _, original, decision, _, _ = release

@@ -256,6 +256,44 @@ SPEND_PRIOR_GUARDS = (
               debit, writer, lost, late]) } else { out!([]) } } _ => out!([])"""),
 )
 
+# A successful reservation is the only writer of the latest model route.
+# The two old readers take the very same snapshot, selected by the job.
+SPEND_ROUTE_GUARDS = (
+    ("modelStep", '"East1"', """((actor == "clientA" and signal ==
+        ["StartModel", n, input, ask, [store.nth(1), recipe, "East1"]]) or
+        (actor == "clientB" and signal == ["StartModel", n, input, ask, [store.nth(1), recipe, "West1"]]))) {
+        reserveModel!(input, ask, facts, store, job,
+            ["ModelJob", job.nth(1), available.nth(2), through, [actor, identity, height], recipe],
+            [identity, n, input, ask, signal.nth(4), actor, height], *out)
+        } else { decline!(facts, store, job, *out) }"""),
+    ("reserveModel", '"Route"', """for (@spent, @summary <- choose) {
+        if (spent < 2) { archive!([index.nth(0), index.nth(1), index.nth(2).set("Route", details),
+            [input, spent + 1, 2, [ask, details.nth(0)], summary]]) |
+            out!("ModelStarted", facts, store, waiting, ["Quiet"], details)
+        } else { archive!(index) | decline!(facts, store, job, *out) } }"""),
+    ("entry", '"SpendRoute"', """["RUN_ID", ["SpendRoute"]] => {
+        for (@actor <- role) { if (actor == "runner") {
+        for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
+        new result in { spendRoute!(facts, store, job, journal, index, height, *result) |
+        for (@record <- result) { reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "SpendRoute",
+        "effect": ["Quiet"], "details": [*actual.toString(), record]}) } } } } else {
+        reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []}) } } }"""),
+    ("spendRoute", "contains", """if (index.nth(2).contains("Route")) { new found in {
+        match job {
+          ["ModelJob" ...rest] => spendInterrupted!(facts, store, job, journal, index, height, *found)
+          _ => spendOutcome!(facts, store, job, journal, index, height, *found)
+        } | for (@pair <- found) { match pair {
+        [[_, _, _, _, _, [_, _, ["SupersedeModel", ["Number", n], input, _, repair, _, _, "owner"]], _,
+          [_, step, [_, _, [client, start, at], recipe], debit ...tail]], _] => {
+          match index.nth(2).get("Route") { [_, _, _, _, [_, _, route], _, _] => {
+          if (((client == "clientA" and route == "East1") or (client == "clientB" and route == "West1")) and
+              debit == [input, 2, 2, [step, start], []] and debit == index.nth(3) and
+              index.nth(2).get("Route") == [start, ["Number", (n + 1)], input, step, [repair, recipe, route], client, at]) {
+            out!([index.nth(2).get("Route"), pair])
+          } else { out!([]) } } _ => out!([]) } } _ => out!([]) } }
+        } } else { out!([]) }"""),
+)
+
 SPEND_INTERRUPTED_GUARDS = (
     ("entry", '"SpendInterrupted"', """["RUN_ID", ["SpendInterrupted"]] => {
         for (@actor <- role) { if (actor == "runner") {
@@ -648,6 +686,10 @@ class Processes:
             if "reserveModel" in self.signatures:
                 writes = SEND_WRITES if self.sealed_sends else POSITION_WRITES
                 value = re.sub(r"spent\+1,[1-9][0-9]*,", "spent+1,LIMIT,", value)
+                if self.name == "reserveModel" and "spendRoute" in self.signatures:
+                    writes = {("reserveModel", "index"), ("reserveModel",
+                        '[index.nth(0),index.nth(1),index.nth(2).set("Route",details),'
+                        '[input,spent+1,LIMIT,[ask,details.nth(0)],summary]]')}
                 if "resolvedNote" in self.signatures and self.name == "putResolution":
                     # A resolution may add evidence by Start, never move
                     # the head or reclaim a unit from the allowance.
@@ -736,7 +778,8 @@ class Processes:
         interrupted = "spendInterrupted" in bodies
         recheck = "spendRecheck" in bodies
         outcome = "spendOutcome" in bodies
-        if (paged or interrupted or recheck or outcome
+        routed = "spendRoute" in bodies
+        if (paged or interrupted or recheck or outcome or routed
                 or {"checkSpend", "spendPast", "spendConfirmation", "spendPrior"} & bodies.keys()):
             require(self.tokens.count("checkSpend") == self.tokens.count("spendPast") == 3
                     and "readRecorded" in bodies, "unexpected Spend routes")
@@ -754,7 +797,7 @@ class Processes:
                         "unexpected Spend prior route")
                 guards += SPEND_PRIOR_GUARDS
             if interrupted:
-                require("spendPrior" in bodies and self.tokens.count("spendInterrupted") == 3 and
+                require("spendPrior" in bodies and self.tokens.count("spendInterrupted") == 3 + routed and
                         self.signatures["spendInterrupted"] == self.signatures["spendPast"],
                         "unexpected interrupted Spend route")
                 guards += SPEND_INTERRUPTED_GUARDS
@@ -764,10 +807,15 @@ class Processes:
                         "unexpected Spend recheck route")
                 guards += SPEND_RECHECK_GUARDS
             if outcome:
-                require(recheck and self.tokens.count("spendOutcome") == 3 and
+                require(recheck and self.tokens.count("spendOutcome") == 3 + routed and
                         self.signatures["spendOutcome"] == self.signatures["spendRecheck"],
                         "unexpected Spend outcome route")
                 guards += SPEND_OUTCOME_GUARDS + SPEND_INTAKE_GUARDS
+            if routed:
+                require(outcome and self.tokens.count("spendRoute") == 3 and
+                        self.signatures["spendRoute"] == self.signatures["spendOutcome"],
+                        "unexpected route record reader")
+                guards += SPEND_ROUTE_GUARDS
             if "spendConfirmation" in bodies:
                 require(self.tokens.count("spendConfirmation") == 3 and
                         self.signatures["spendConfirmation"] == self.signatures["spendPast"],

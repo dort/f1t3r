@@ -1,0 +1,31 @@
+  // The runner supplies no Start key. Read the last winning reservation
+  // and both attempts from the same cell and archive snapshot.
+  contract spendRoute(@facts, @store, @job, @journal, @index, @height, out) = {
+    if (index.nth(2).contains("Route")) {
+      new found in {
+        match job {
+          ["ModelJob" ...rest] => spendInterrupted!(facts, store, job, journal, index, height, *found)
+          _ => spendOutcome!(facts, store, job, journal, index, height, *found)
+        } |
+        for (@pair <- found) {
+          match pair {
+            [[_, _, _, _, _, [_, _, ["SupersedeModel", ["Number", n], input, _, repair, _, _, "owner"]], _,
+              [_, step, [_, _, [client, start, at], recipe], debit ...tail]], _] => {
+              match index.nth(2).get("Route") {
+                [_, _, _, _, [_, _, route], _, _] => {
+                  if (((client == "clientA" and route == "East1") or (client == "clientB" and route == "West1")) and
+                      debit == [input, 2, 2, [step, start], []] and debit == index.nth(3) and
+                      index.nth(2).get("Route") ==
+                        [start, ["Number", (n + 1)], input, step, [repair, recipe, route], client, at]) {
+                    out!([index.nth(2).get("Route"), pair])
+                  } else { out!([]) }
+                }
+                _ => out!([])
+              }
+            }
+            _ => out!([])
+          }
+        }
+      }
+    } else { out!([]) }
+  } |

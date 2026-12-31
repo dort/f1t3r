@@ -65,14 +65,16 @@ class RouteReads(Reads):
     model = routed.MODEL
 
 
-class RouteTests(SupersedeFixture):
+class RouteFixture(SupersedeFixture):
+    route_reads = RouteReads
+
     @classmethod
     def setUpClass(cls):
         # Fork only at the held and released checkpoints. Nothing rewrites the prefix.
         cls.model, cls.reads = model_spend_outcome.MODEL, Reads
         super().setUpClass()
         cls.reference = cls().granted(cls.sample, accept=False)
-        cls.model = routed.MODEL
+        cls.model, cls.reads = cls.route_reads.model, cls.route_reads
         cls.source = cls.model.install(RUN, model_clients.KEYS, preferred=A)
 
     def observe(self, state, role, ref, height):
@@ -81,6 +83,23 @@ class RouteTests(SupersedeFixture):
         receipt = model_flat.pack(dict(run=RUN, kind=kind, effect=effect, details=details))
         return dict(run=RUN, client=role, read=ref, records=[], receipt=receipt)
 
+    def session(self, client, current):
+        awake = self.reference.awake
+        before = self.observe(awake, client, "before", 21035)
+        reads = self.reads(awake, 21036)
+        live = self.enterContext(closing(routed.live_start(before, reads, capacity=CAPACITY, current_route=current)))
+        command = next(live)
+        self.assertEqual(command, tagged(start(awake), routed.ROUTES[client]))
+        self.assertEqual(len(reads.commands), 16)
+        kind, won, effect, details = issue(self.model, awake, client, command, "s38", 21055)
+        self.assertEqual((kind, effect, won[4][3]), ("ModelStarted", ["Quiet"],
+                         [command[2], 2, 2, ["wake38", "s38"], []]))
+        receipt = model_flat.pack(dict(run=RUN, kind=kind, state=won[:3], effect=effect, details=details))
+        after = self.observe(won, client, "confirm", 21058)
+        return live, won, before, reads, command, receipt, after
+
+
+class RouteTests(RouteFixture):
     def test_rendered_start_checks_both_signers_before_the_only_reservation(self):
         original = model_spend_outcome.MODEL.install(RUN, model_clients.KEYS, preferred=A)
         # Compare every other token, including the live-Ask guard and both decline paths.
@@ -116,21 +135,6 @@ class RouteTests(SupersedeFixture):
             self.apply(won, peer, tagged(legacy, routed.ROUTES[peer]), "rival", 21056, "Ignored")
             self.apply(won, client, good, "again", 21057, "Ignored")
         self.apply(awake, B, tagged(legacy, "West1"), "early", awake[2][3], "Ignored")
-
-    def session(self, client, current):
-        awake = self.reference.awake
-        before = self.observe(awake, client, "before", 21035)
-        reads = RouteReads(awake, 21036)
-        live = self.enterContext(closing(routed.live_start(before, reads, capacity=CAPACITY, current_route=current)))
-        command = next(live)
-        self.assertEqual(command, tagged(start(awake), routed.ROUTES[client]))
-        self.assertEqual(len(reads.commands), 16)
-        kind, won, effect, details = issue(self.model, awake, client, command, "s38", 21055)
-        self.assertEqual((kind, effect, won[4][3]), ("ModelStarted", ["Quiet"],
-                         [command[2], 2, 2, ["wake38", "s38"], []]))
-        receipt = model_flat.pack(dict(run=RUN, kind=kind, state=won[:3], effect=effect, details=details))
-        after = self.observe(won, client, "confirm", 21058)
-        return live, won, before, reads, command, receipt, after
 
     def test_changed_route_cannot_redirect_or_refund_a_winning_start(self):
         for client, peer in ((A, B), (B, A)):
