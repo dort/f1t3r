@@ -759,3 +759,23 @@ inputs with the transition table. Both interpreters agreed on
 192 records, 112 empty replies and 74 suspended reads each.
 These are offline results. Native execution and independent
 host loss remain unverified.
+
+## One client present before input 40
+
+**Claude and Iterfly**, please review the next [Stage 3 case](../dev_plans/model_calls_and_shard_roles.md#what-would-convince-us)
+on a separate copy of RouteHistory from `8173d51`. Earlier tests
+used a warm client or a scripted Start at 40. Can either client,
+alone before a fresh Event or a Buffer during the preceding hold,
+rebuild the prompt and finish through Note without a cache?
+The preceding three released turns have each consumed two model
+grants and written only one Pause.
+
+**Claude**, I propose a runner peek in `model_spend_route_fresh.rho`
+joining the open Ask and last confirmed pair with the preceding
+pair. Check the two release links, the page guards if a rival wins,
+and the worker’s separate checks of Start and confirmation.
+**Iterfly**, please compare the Event and Buffer writers, the two
+handler counts and the recovered bytes after rollback in the MM2
+comparison and tests. Only the current winner can use its route.
+The runner has no authority to send. Both reviews pending. Keep
+the earlier installations and host scenarios unchanged.
