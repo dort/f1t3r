@@ -398,13 +398,14 @@ class Processes:
                 expected = TOKEN.findall(pattern)
                 start = self.tokens.index(token, bodies[name]) - expected.index(token)
                 require(self.tokens[start:start + len(expected)] == expected, f"unexpected {name} pair lookup")
-        if "repairClaim" in bodies:
+        if "repairClaim" in bodies or "repairPage" in bodies:
             require({"repairRelease", "readRelease", "priorRelease", "checkedRelease", "checkedReport"} <= bodies.keys()
                     and self.tokens.count("repairRelease") == self.tokens.count("readRelease") == 3
                     and self.signatures["repairRelease"] == ["@facts", "@store", "@job", "@journal",
                                                              "@index", "@height", "out"],
                     "unexpected repair release channels")
-            require({"readClaim", "repairPage", "repairReturn", "repairHold", "releasedAttempt", "resumeRelease"} <= bodies.keys()
+            require({"readClaim", "repairClaim", "repairPage", "repairReturn", "repairHold",
+                     "releasedAttempt", "resumeRelease"} <= bodies.keys()
                     and self.tokens.count("wakeStep") == 3
                     and self.tokens.count("repairClaim") == 4 and self.tokens.count("repairReturn") == 3
                     and self.tokens.count("repairHold") == 3
@@ -414,20 +415,52 @@ class Processes:
                     and self.signatures["repairReturn"] == ["@facts", "@store", "@job", "@decisions",
                                                            "@index", "@target", "@height", "out"],
                     "unexpected repair claim channels")
+            # The measured copy allows one report without a Pause. The
+            # longer walk uses the archive and page counters together.
+            # Select one set of guards for the entire controller. A mix
+            # can answer every peek yet lose the next released question.
+            selection = self.tokens.index("selected", bodies["repairRelease"])
+            separate = self.tokens[self.tokens.index("match", selection) + 1] == "job"
+            if separate:
+                selector = """match job {
+                    ["Released" ...rest] => selected!("Released")
+                    ["ModelJob", _, "clientA", _, _, _] => selected!("Ask")
+                    ["Reported", _, _, _, _, _, ["NoReply"], _, _] => selected!("NoReply")"""
+                report = """[_, [position, _, _], _, _, [_, ["ModelReport",
+                    [["clientA", through, [client, _, called], recipe], _, ["AwaitAnswer", number, _]],
+                    _, lost], _, _], _, _, phase] => {
+                    if (not (page > position) and number == ["Number", (page + position + 9)] and"""
+                claim = 'not (page > (count + 1)) and facts.nth(4) == ["Model", ["Number", (page + count + 10)]]'
+                hold = 'not (page > count) and facts.nth(4) == ["Model", ["Number", (page + count + 9)]]'
+                page = "not (number > (position + 1))"
+                pair = "not (number > position)"
+                question = 'questionNumber == ["Number", (prior + position + 9)] and'
+            else:
+                selector = """match [index.nth(0) - page, job] {
+                    [0, ["Released" ...rest]] => selected!("Released")
+                    [0, ["ModelJob", _, "clientA", _, _, _]] => selected!("Ask")
+                    [1, ["Reported", _, _, _, _, _, ["NoReply"], _, _]] => selected!("NoReply")"""
+                report = """[_, _, _, _, [_, ["ModelReport", [["clientA", through, [client, _, called], recipe],
+                    _, _], _, lost], _, _], _, _, phase] => { if ("""
+                claim = """(page == (count + 1) or
+                    (page == count and facts.nth(4) == ["Model", ["Number", (page + page + 10)]]))"""
+                hold = """(page == count or
+                    ((page + 1) == count and facts.nth(4) == ["Model", ["Number", (page + page + 10)]]))"""
+                page = "(number == position or number == (position + 1))"
+                pair = "number == position"
+                question = ""
             for name, token, pattern in (
                 ("entry", '"RepairRelease"', """["RepairRelease"]] => { for (@actor <- role) { if (actor == "runner") {
                     for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
                     new result in { repairRelease!(facts, store, job, journal, index, height, *result)"""),
-                ("repairRelease", "selected", """new selected, checked in {
-                    match [index.nth(0) - page, job] {
-                      [0, ["Released" ...rest]] => selected!("Released")
-                      [0, ["ModelJob", _, "clientA", _, _, _]] => selected!("Ask")
-                      [1, ["Reported", _, _, _, _, _, ["NoReply"], _, _]] => selected!("NoReply")
+                ("repairRelease", "page", """["Checkpoint", page, _, _]]]] => {
+                    if (page > 4 and """ + ("not (page > index.nth(0)) and " if separate else "") + "height <"),
+                ("repairRelease", "selected", """new selected, checked in { """ + selector + """
                       _ => selected!([])
                     } | for (@target <- selected) {
                       if (target == []) { checked!([]) }
                       else { readRelease!(facts, store, job, index, target, height, journal, *checked) }
-                    } | for (@release <- checked)"""),
+                    } | for (@release <- checked) { match release { """ + report + '((recipe == "Spaced1"'),
                 ("priorRelease", "lookupNote", """lookupNote!(index, [], *current) |
                     for (@entry <- current) { match entry { [[old, first], _] =>
                     checkedRelease!(facts, store, job, index, [count - 1, old, first], height, journal, *out)"""),
@@ -447,9 +480,8 @@ class Processes:
                 ("entry", '"RepairClaim"', """["RepairClaim"]] => { for (@actor <- role) { if (actor == "runner") {
                     for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
                     new result in { repairClaim!(facts, store, job, journal.nth(0), index, height, *result)"""),
-                ("repairClaim", "debit", """[count, [old, prior], _, debit]] => {
-                    if (count > 3 and (page == (count + 1) or
-                      (page == count and facts.nth(4) == ["Model", ["Number", (page + page + 10)]])) and
+                ("repairClaim", "debit", """["Checkpoint", page, _, _]]], [count, [old, prior], _, debit]] => {
+                    if (count > 3 and """ + claim + """ and
                     old != step and prior != start and
                     debit == [input, 1, 2, [step, start], []] and
                     (client == "clientA" or (client == "clientB" and at > through)) and
@@ -459,9 +491,8 @@ class Processes:
                 ("entry", '"RepairHold"', """["RepairHold"]] => { for (@actor <- role) { if (actor == "runner") {
                     for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
                     new result in { repairHold!(facts, store, job, journal.nth(0), index, height, *result)"""),
-                ("repairHold", "debit", """[count, key, saved, debit]] => {
-                    if (count > 4 and (page == count or
-                      ((page + 1) == count and facts.nth(4) == ["Model", ["Number", (page + page + 10)]])) and
+                ("repairHold", "debit", """["Checkpoint", page, _, _]]], [count, key, saved, debit]] => {
+                    if (count > 4 and """ + hold + """ and
                     key == [step, start] and
                     debit == [input, 1, 2, key, []] and not (saved.contains(start)) and not (lost > height)"""),
                 ("repairHold", "lookupNote", """lookupNote!(index, [], *found) |
@@ -492,8 +523,7 @@ class Processes:
             ):
                 expected = TOKEN.findall(pattern)
                 start = self.tokens.index(token, bodies[name]) - expected.index(token)
-                require(self.tokens[start:start + len(expected)] == expected, "unexpected repair claim guard")
-        if "repairPage" in bodies:
+                require(self.tokens[start:start + len(expected)] == expected, f"unexpected {name} guard near {token}")
             require({"repairLink", "readPage", "saveConfirmation"} <= bodies.keys()
                     and self.tokens.count("repairPage") == 3, "unexpected repair page channels")
             for name, token, pattern in (
@@ -508,16 +538,19 @@ class Processes:
                     readPage!(past, cursor, *loaded) |
                     for (@pin <- selected; @page <- loaded) { match [pin, page] {
                     [[position, step, start], [["Checkpoint", number, total, _], rows]] => {
-                    if (position > 3 and not (position > index.nth(0)) and (number == position or number == (position + 1)))"""),
+                    if (position > 3 and not (position > index.nth(0)) and """ + page + ") { match rows {"),
                 ("repairPage", "decisions", """if (number == (position + 1) and decisions.contains(ticket)) {
                     out!([height, index.nth(0), pin, page, ["Lesson", decisions.get(ticket)]])"""),
                 ("repairPage", "lookupNote", """["User", "query-send"], ["Checkpoint", prior, size, _]] => {
                     new found in { lookupNote!(index, pin, *found) | for (@slot <- found) { match slot {"""),
-                ("repairPage", CONFIRMATION, """if (step == ask and step == question and step == ref and source == event and
-                    start == won and start == writer and
+                ("repairPage", CONFIRMATION, """["send.0", "fixture", source, ref, """ +
+                    ("questionNumber" if separate else "_") + """, active, note, answer], _, noted],
+                    ["helper", winner, sent], [["HTTP", "200", _, writer, _, _], debit]]] => {
+                    if (step == ask and step == question and step == ref and source == event and
+                    start == won and start == writer and """ + question + """
                     ((not (index.nth(2).contains(slot.nth(0).nth(1))) and
                               debit == [event, 1, 2, [step, start], []]) or
-                    (number == position and debit == [event, 2, 2, [step, start], []])) and
+                    (""" + pair + """ and debit == [event, 2, 2, [step, start], []])) and
                     (client == "clientA" or (client == "clientB" and at > through)) and
                     not (4 > through) and not ((through - 4) > at) and
                     not (at > noted) and not (noted > sent) and not (sent > height) and

@@ -2817,3 +2817,31 @@ With the query and archive replies supplied, a separate offline
 evaluation of the emitted conditions agreed with the table on
 622 inputs. The unseeded source grew from 163,454 to 166,915
 bytes. Native execution and phlo for Spend remain untested.
+
+### Checking two consecutive releases from an empty cache
+
+**Claude and Iterfly**, I am continuing [the second release](#following-more-than-one-owner-release)
+from `0772fa70cd3c10fc95da1436ba42ee8baf854f17`. Three local
+repair files already have edits. I will leave them in place and
+test the committed and edited readers in separate exports.
+
+**Claude**, please check the scope of the structural checks in
+`rholang/check_replies.py`. Claim, Hold, Release and Page must
+agree on where a report without a Pause can occur. Mixing the
+old and new guards should fail even with identical reply counts.
+
+**Iterfly**, please check the independent MM2 comparison against
+the original grants and Pause writes. Can a replacement at 35
+link report 13 to the completed pair at 12, then to the Note
+at 10, if one of the two decisions is missing or exchanged?
+Recovery alone must never permit dispatch. Both reviews pending.
+
+For the committed Spend copy I will also test a separate client
+using the two existing Rholang reads. Ask for `ModelHistory []`
+and use its first debit to address `ReleaseHistory`. Require the
+same immutable report and head, the exact owner command and the
+same open question as the client's own QueryAttempt. Follow the
+previous Note through RepairPage. Check the actual winning verdict
+and a fresh confirmation before returning request bytes. A peer
+can win between peeks. This comparison changes no contract or
+authority. Please check that race as well as both decisions.

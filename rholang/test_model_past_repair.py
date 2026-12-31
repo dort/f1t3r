@@ -2347,6 +2347,47 @@ class RepairTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     check_replies.check(source[:offset] + source[offset:].replace(old, new, 1))
 
+    def test_repair_positions_use_one_consistent_set_of_guards(self):
+        source = repair.MODEL.install(RUN, model_clients.KEYS, preferred=past.A)
+        changes = [
+            ("repairRelease", "page > 4", "true"),
+            ("repairClaim", '"Checkpoint", page, _, _', '"Checkpoint", _, page, _'),
+            ("repairHold", '"Checkpoint", page, _, _', '"Checkpoint", _, page, _'),
+            ("repairPage", "number == (position + 1) and decisions", "number == position and decisions"),
+            ("repairPage", '"Checkpoint", prior, size', '"Checkpoint", size, prior'),
+        ]
+        if "index.nth(0) - page, job" in source:
+            changes.extend([
+                ("repairRelease", "index.nth(0) - page, job", "index.nth(0) - 1, job"),
+                ("repairClaim", "page + page + 10", "page + page + 9"),
+                ("repairClaim", "page + page + 10", "page + count + 10"),
+                ("repairHold", "(page + 1) == count", "true"),
+                ("repairPage", "(number == position or number == (position + 1))", "not (number > (position + 1))"),
+                ("repairPage", "number == position and debit", "not (number > position) and debit"),
+            ])
+        else:
+            changes.extend([
+                ("repairRelease", "not (page > index.nth(0))", "true"),
+                ("repairRelease", "not (page > position)", "true"),
+                ("repairRelease", "page + position + 9", "page + page + 9"),
+                ("repairRelease", '"AwaitAnswer", number, _', '"AwaitAnswer", _, number'),
+                ("repairClaim", "page + count + 10", "page + page + 10"),
+                ("repairClaim", "not (page > (count + 1))", "true"),
+                ("repairHold", "page + count + 9", "page + count + 10"),
+                ("repairHold", "not (page > count)", "true"),
+                ("repairPage", "not (number > (position + 1))", "(number == position or number == (position + 1))"),
+                ("repairPage", "not (number > position) and debit", "number == position and debit"),
+                ("repairPage", "prior + position + 9", "number + position + 9"),
+                ("repairPage", "ref, questionNumber, active", "ref, _, active"),
+            ])
+        for name, old, new in changes:
+            start = source.index(f"contract {name}(")
+            body = source[start:source.index("contract ", start + 1)]
+            with self.subTest(name=name, old=old):
+                self.assertEqual(body.count(old), 1)
+                with self.assertRaises(ValueError):
+                    check_replies.check(source[:start] + source[start:].replace(old, new, 1))
+
     def test_original_nine_roles_and_one_joined_peek(self):
         source = repair.MODEL.install(RUN, model_clients.KEYS, preferred=past.A)
         self.assertEqual(check_replies.check(source), set(check_replies.SHAPES))
@@ -2354,7 +2395,6 @@ class RepairTests(unittest.TestCase):
         self.assertEqual(source.count("wakeStep!("), 1)
         for old, new in (
             ("repairRelease!(facts, store, job, journal, index", "repairRelease!(facts, store, job, index, journal"),
-            ("index.nth(0) - page, job", "index.nth(0) - 1, job"),
             ("[count - 1, old, first], height, journal", "[count, old, first], height, journal"),
             ("attempt == [[], base, wait]", "true"),
             ("queryAttempt!(facts, store, job, journal.nth(0), *resumed)",
@@ -2387,7 +2427,6 @@ class RepairTests(unittest.TestCase):
         start = source.index("contract repairClaim(")
         for old, new in (
             ("journal.nth(0), index, height, *result", "journal.nth(1), index, height, *result"),
-            ("page + page + 10", "page + page + 9"),
             ("debit == [input, 1, 2, [step, start], []]", "true"),
             ("old != step", "true"), ("at > through", "at > (through - 1)"),
             ("decisions, index, step, height, *out", "decisions, index, old, height, *out"),
@@ -2398,7 +2437,6 @@ class RepairTests(unittest.TestCase):
                 check_replies.check(source[:offset] + source[offset:].replace(old, new, 1))
         start = source.index("contract repairHold(")
         for old, new in (
-            ("(page + 1) == count", "true"),
             ("not (saved.contains(start))", "true"), ("wait == question", "true"),
             ("called > through", "true"), ("writer == report", "true"), ("spent == debit", "true"),
             ("[fields, base, wait], report, lost, late", "[fields, base, wait], report, lost, []"),
