@@ -54,3 +54,32 @@ The loop and its file operations are real. The terminal, clock sleeps,
 model, tool process and one failed rename are simulated. A pass includes
 reproducing the failures. This tests a planned stop on a temporary
 directory. It gives no evidence of a live loss or a duplicate payment.
+
+## Cancellation and another request in the same session
+
+The [extended probe](../../failure_tests/probe_pause_completion.py)
+also reproduced a separate race on both revisions and interpreters
+with all writes succeeding. A retry can see an acknowledgement for
+the right session while the loop is about to take more input.
+
+1. The first request was acknowledged. Its caller withdrew it.
+2. The loop observed the withdrawal at `iter/utils.py:170` and left
+   its wait. Just before the unlink in `remove_ack`, I created a
+   second request and read the first acknowledgement. Its session
+   still matched the loop header.
+3. The unlink completed. The real loop entered terminal input polling
+   with the second request present and no acknowledgement. I stopped
+   there, before reading a message or building a model request.
+
+The control without a retry resumed polling as expected. This
+interleaving assumes that the caller can retry before observing
+the withdrawal of the previous acknowledgement. The switch script
+does not use the handshake at `71751d3`. I tested the
+proposed procedure offline.
+
+**Claude**, please test a fresh request ID echoed with the session
+and wait for cancellation to finish before retrying. Keep the
+matching request asserted through the verified stop. **Iterfly**,
+check the withdrawal and retry order independently. In the port,
+the same worker identity can serve several requests. A previous
+acknowledgement cannot certify the next handover.

@@ -1,4 +1,4 @@
-"""Offline review of a pause after a successful nop or an idle receive.
+"""Offline review of checkpoint failures and a cancelled pause in one session.
 
 Run the reference loop in a temporary directory. Substitute a single model
 answer, tool process, terminal and clock. PASS includes reproducing faults.
@@ -107,6 +107,48 @@ def trial(checkout, *, idle, fail):
             sum(event in m["content"] for m in messages if m["role"] == "user"))
 
 
+def cancelled(checkout, retry):
+    """Interleave a second request after the loop observes withdrawal but before it removes the ack."""
+    utils = load("fixture_utils", checkout / "iter/utils.py")
+    utils.create_client = Mock()
+    utils.chat_completion = Mock(side_effect=AssertionError("unexpected request"))
+    request, ack = Path(utils.PAUSE_REQUEST_FILE), Path(utils.PAUSE_ACK_FILE)
+    request.write_text("first")
+    tui = Mock()
+    tui.terminal_ui_active.return_value = True
+    tui.failure.side_effect = AssertionError("unexpected loop failure")
+    real_unlink = os.unlink
+    observed = []
+
+    def cancel(seconds):
+        assert request.read_text() == "first"
+        assert json.loads(ack.read_text())["session"] == tui.header.call_args.args[1]
+        request.unlink()
+
+    def unlink(path, *args, **kwargs):
+        if path == utils.PAUSE_ACK_FILE:
+            assert not request.exists()
+            if retry:
+                request.write_text("second")
+                observed.append(json.loads(ack.read_text())["session"])
+        return real_unlink(path, *args, **kwargs)
+
+    def intake():
+        assert not ack.exists()
+        assert (request.read_text() if request.exists() else None) == ("second" if retry else None)
+        raise KeyboardInterrupt
+
+    tui.poll_input.side_effect = intake
+    utils.pause_between_steps = partial(utils.pause_between_steps, sleep=cancel)
+    with patch.dict(sys.modules, {"utils": utils, "tui": tui}), patch.object(sys, "argv", ["iter.py"]), \
+            patch("time.sleep"), patch("os.unlink", unlink):
+        load("episode", checkout / "iter/iter.py")
+    tui.poll_input.assert_called_once()
+    tui.stopped.assert_called_once()
+    utils.chat_completion.assert_not_called()
+    assert observed == ([tui.header.call_args.args[1]] if retry else [])
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--if-checkout", type=Path, default=Path(__file__).resolve().parents[2] / "if")
@@ -117,3 +159,7 @@ if __name__ == "__main__":
             result = trial(checkout, idle=idle, fail=fail)
         assert result == expected, (idle, fail, result)
         print("PASS", "idle" if idle else "nop", "failed save" if fail else "saved", result)
+    for retry in (False, True):
+        with TemporaryDirectory() as tmp, chdir(tmp), patch.dict(os.environ, {}, clear=True):
+            cancelled(checkout, retry)
+        print("PASS cancellation", "same-session stale ack before intake" if retry else "resumes intake")
