@@ -554,7 +554,8 @@ also checks the owner's confirmation of the earlier send. In
 [one shard run](../handoffs/claude_shard_runs_of_model_past_pair_review_by_codex.md#what-the-two-routes-cost-on-modelpastpair)
 the joined lookup and seven pages cost 1,541,102 phlo against
 1,553,638 for the two lookups and seven pages on that installation.
-The joined walk saved one submission. In offline tests, both walks
+The joined walk saved one submission and returned 19,700 bytes
+against 19,501. In offline tests, both walks
 accepted a changed owner decision ID in any of the six older pages.
 Comparing with the original Pause records caught all six changes. The worker
 still needs independent submissions to audit the model Start and
@@ -1206,8 +1207,10 @@ Report successful continuation separately from safe holds.
 | f1t3r emitted GSLT rules with checkpoints and cold Note recovery boundary | `ccb221579b851d6c0dbf463bb475c4ca9161f5ce` |
 | f1t3r adjacent Note recovery and checks on all sealed turns | `17e823b8aedc28225d926c50c89ee580f3f35cbb` and `5ca3cdc16464958f05e62ac7968edcf587a081a9` |
 | f1t3r ModelPastPair shard summary and independent checks of both recovery routes | `b5ca27f40b0fb5cbea82d863471ac9001d638fc6` and `26e6215d4033c997435a1bbf03950a6c79bf139b` |
+| f1t3r ModelPastPair full shard table and replay against the emitted Pause rule | `6a9cff33b3d59b2eea3ec425042b6b4d241f8120` and `b3e239e9e4e81eaff98d2aa67de9bb8b91f44008` |
 | f1t3r interrupted page recovery and local damage checks | `74bbfa279c0a9306c858a894eefb5c57750ee790` and `434cce82c474296e94910efa720b037a98a1b74e` |
 | f1t3r ModelPastResume replay and MM2 comparison with the original writes | `704c0cbbb6ec00d830d1b9fac28f69c21d369413` |
+| f1t3r ModelPastResume MM2 checks of both pins, archive heads and earlier owner decision | `7582f7aa657262e358ee1e70afb56c314ced6035` |
 | f1t3r interrupted Past across rollback, a second MM2 lesson and a later Note | `7af46e9bd19a14b938869b0ac04b9e3f94e0e454` |
 | f1t3r either model client answers after the second MM2 lesson | `47c19cfd53965a962f98fc0ae32209313f581f21` |
 | f1t3r recovery before the helper Start and a second interruption during recovery | `dd8d311c198688b2ddc27d8875444f0b5ce95a65` and `a1f5c73cb28d10637f272d50f8c9677bcc215d8e` |

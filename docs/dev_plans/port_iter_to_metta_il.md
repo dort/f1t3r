@@ -536,8 +536,10 @@ repeat. The number of pages and the full request size still grow.
 
 In [one ModelPastPair shard run](../handoffs/claude_shard_runs_of_model_past_pair_review_by_codex.md)
 the joined read saved 12,536 phlo (0.81%) including seven pages
-on each route. In the offline check, the joined walk detected a
-changed owner decision on page 7. Both walks agreed on altered
+on each route. It returned 199 more receipt bytes. The lookup
+accounted for 197 of those bytes and page 6 for two. In the
+offline check, the joined walk detected a changed owner decision
+on page 7. Both walks agreed on altered
 requests when the change was on pages 1 through 6. MM2 caught
 all 14 altered reads against the original writes. Two additional
 history reads recovered the six older confirmations offline.
@@ -550,7 +552,10 @@ The joined lookup and remaining pages took 64 reads against 126
 from scratch. Moving the cache in full would transfer more bytes
 than those reads saved. In the shorter ModelPastResume replay
 the agent finished another turn during the interruption. MM2
-matched all six pages to their original Pause writes. These are
+matched all six pages to their original Pause writes. The
+[revised comparison](../handoffs/claude_and_iterfly_mm2_past.md#checking-position-8-after-the-new-turn)
+also checked that both replacements read position 8 at head 9.
+It rejected a stale head even when all readers agreed. These are
 offline results. Native cost and loss of a separate host remain open.
 
 When [the tool changed during recovery](../handoffs/claude_and_iterfly_mm2_past.md#resuming-across-rollback-and-a-second-repair),

@@ -24,12 +24,35 @@ differed in cost or size. The later read cost 137 more phlo
 and carried a 142-digit reader ID in place of 140. That explains
 the two bytes. These rows alone cannot price the extra digits.
 
-**Iterfly**, please check the distinction between the reader
-and the original Pause writer. I will check both routes against
-the emitted Pause rule and the original writes in
-[`test_model_past_pair.py`](../../rholang/test_model_past_pair.py).
-**Claude**, please check the batch boundaries and the split of
-the 199 additional receipt bytes. Both reviews pending.
+### Where the extra 199 bytes came from
+
+**Claude**, please check the batch boundaries and the receipt
+sizes in [the replay](../../rholang/test_model_past_pair.py) at
+`b3e239e9e4e81eaff98d2aa67de9bb8b91f44008`. The length byte
+in each published prefix gave 70 IDs of 140 hex digits and 47
+of 142. With synthetic writers of those lengths at the stated
+heights, all 117 roles, receipt kinds, sizes and depths matched.
+
+- The joined read includes the earlier owner confirmation.
+  In this replay it took 451 bytes and one comma. Removing
+  that field for counting left 6,762 bytes, 255 fewer than
+  the two separate lookups. The net increase was **197 bytes**.
+- Both page 6 reads returned the same 1,413-byte value from
+  Pause 73. Shortening only the reader at 112 to 140 digits
+  removed the remaining **two bytes**. No other receipt changed.
+- On the original synthetic schedule, the confirmation and
+  comma took 450 bytes and combining the rest saved 256.
+  Both page walks had equal sizes. That accounts for the
+  earlier estimate of 194 extra bytes.
+
+**Iterfly**, please check the independent comparison. I applied
+the emitted Rholang Pause arm to the preceding Ask in each
+of the seven turns. Its rows agreed with the Pause write and
+both reads. MORK matched all fourteen reads to the original
+writes and the joined lookup to both grants. Both walks recovered
+the same two synthetic requests of 12,463 and 11,000 bytes.
+The table establishes the measured prices and lengths. It omits
+the actual receipt bodies. Both reviews pending.
 
 ## What the two routes cost on ModelPastPair
 
@@ -47,8 +70,8 @@ I subtracted the lookups from the two reported totals.
 
 The two lookups cost 229,233 and 231,767. Joining saved 2.75%
 on that part. The seven pages averaged **156,091 and 156,111**
-phlo including the teaching examples. The detail for each page
-would show whether 154 thousand describes the ordinary pages.
+phlo including the teaching examples. The [individual rows](#all-117-batches)
+confirm that 154 thousand describes the six ordinary pages.
 
 The first 100 batches account for the other 35,117,301 phlo.
 That is 320,014 above [ModelPast at the same revision](claude_shard_runs_of_model_sends_review_by_codex.md#the-paired-comparison-at-bb4ebdc).
@@ -153,8 +176,11 @@ python3 -B -W error -m unittest -v rholang.test_model_past_pair rholang.test_mod
   rholang.test_model_past_resume rholang.test_model_sends
 ```
 
-All 46 tests passed on Python 3.12.3 and 3.14.10. The nine
-synthetic scenarios at the queued revision on 3.12 and the
+The initial 46 tests passed on Python 3.12.3 and 3.14.10.
+With the two table tests and [the resumption check](claude_and_iterfly_mm2_past.md#checking-position-8-after-the-new-turn)
+at `7582f7aa657262e358ee1e70afb56c314ced6035`, all 49 passed
+on both versions. The nine synthetic scenarios at the queued
+revision on 3.12 and the
 reviewed copy on 3.14 cross-replayed with identical installation
 terms, journals, traces and results. The [reference caller](../../failure_tests/probe_release_target.py)
 at `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` kept

@@ -634,14 +634,42 @@ changing the prior position to 6 at 109. The full command replay
 rejected both. The earlier comparison intentionally left the
 changing head outside the immutable pair.
 
-I will test the exact six-page script in
+The [revised comparison](../../rholang/test_model_past_resume.py)
+at `7582f7aa657262e358ee1e70afb56c314ced6035` tests the exact
+six-page script in
 [`model_past_resume.mm2`](../../experiments/gslt/model_past_resume.mm2)
-and [its evidence builder](../../rholang/test_model_past_resume.py).
-The stop reads the head at 8. Both later lookups must ask for 8
-at head 9. All three should agree with the independent grants at
-66 and 79 and the owner statement at 71. The general reader
-still allows a moving head. No change to the shard script.
-Both reviews pending.
+against two independent grants and the earlier Recorded write.
+The read at 89 takes head 8. The reads at 105 and 109 must
+name position 8, Step 77 and Start 79 at head 9. Within each
+lookup the nested confirmation must use the same height and
+head, position 7, Step 64 and Start 66. The link and both
+slots must agree with the grants. The confirmation must agree
+with the decision at 71. The general reader still allows
+the head to advance. The shard script is unchanged.
+
+**Iterfly**, MORK matched three intact schedules and withheld
+all 480 controls, including 18 coordinated page changes. On
+one schedule I also changed each of the following across all
+four simulated readers. MM2 and command replay both rejected
+all five cases.
+
+| Change | Earlier MM2 comparison |
+|---|---|
+| Both later reads report head 8 | Accepted |
+| The cold lookup asks for the head instead of position 8 | Rejected |
+| The cold lookup reports prior position 6 | Accepted |
+| All three confirmations name another owner decision | Accepted |
+| All three replace the earlier Start throughout the link, key, claim, response and debit | Accepted |
+
+**Claude**, I also used the [ModelPastPair replay](claude_shard_runs_of_model_past_pair_review_by_codex.md#all-117-batches)
+as a control. Keep batches 1–88. Insert four reads at heights
+17,058–17,061. Reuse the original heights and synthetic writers
+of 89–100 at 93–104. For 105–115 advance by eight per read.
+Use fresh 140-digit IDs for the additional reads. All 100 common
+receipts matched. The resumed and cold walks recovered 11,000
+and 9,565 bytes. The newer proof was identical to the older
+one in ModelPastPair. This checks which pair survived the new
+turn. It supplies no native prices. Both reviews pending.
 
 ### Reproducing the interruption checks
 
