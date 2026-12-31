@@ -69,15 +69,24 @@ def evidence(mode, prefix, path, view, proof):
            for fact in facts], None
 
 
-class OfferTests(FreshFixture):
+class OfferFixture(FreshFixture):
     model = offered.MODEL
+    pages = Reads
 
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.paths = {(mode, client, style): cls().answer40(mode, client, style, pages=Reads)
+        cls.paths = {(mode, client, style): cls().answer40(mode, client, style, pages=cls.pages)
                      for mode, client, style in product(cls.opened, (A, B), (0, 1))}
 
+    def report_first(self, path, client):
+        report = ["ReportModel", *path.answer[1:6], ["NoReply"]]
+        held = self.apply(path.won, client, report, "lost40", 21033, "ModelReported")
+        late = self.apply(held, client, path.answer, "late40", 21034, "LateAnswer")
+        return held, late
+
+
+class OfferTests(OfferFixture):
     def peek(self, state, role="runner", *, height=21100):
         return issue(self.model, state, role, ["RouteOffer"], "peek", height)
 
@@ -137,12 +146,6 @@ class OfferTests(FreshFixture):
                     self.assertEqual(grant, ["helper", "send40", 21100 + gap])
                     self.assertLess(heights[gap - 1][2], grant[2])
                     self.assertLess(grant[2], heights[gap][2])
-
-    def report_first(self, path, client):
-        report = ["ReportModel", *path.answer[1:6], ["NoReply"]]
-        held = self.apply(path.won, client, report, "lost40", 21033, "ModelReported")
-        late = self.apply(held, client, path.answer, "late40", 21034, "LateAnswer")
-        return held, late
 
     def test_the_same_bytes_after_noreply_cannot_create_an_offer(self):
         for (_, client, _), path in self.paths.items():

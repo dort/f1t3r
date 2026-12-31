@@ -1,0 +1,51 @@
+  // The live job is the only source of late evidence before release.
+  // Read the private reservation and report under the same index as that job.
+  contract routeHold(@facts, @store, @job, @journal, @index, @height, out) = {
+    match [job, index] {
+      [["Reported", input, step, start, report, lost, ["NoReply"], [client, through, recipe], late],
+       [count, key, records, debit]] => {
+        if (count > 3 and key == [step, start] and debit == [input, 1, 2, key, []] and
+            not (records.contains(start)) and not (lost > height)) {
+          new selected, loaded, live in {
+            selected!([count]) |
+            lookupNote!(index, [], *loaded) |
+            queryAttempt!(facts, store, ["Question", input, step], journal.nth(0), *live) |
+            for (@pair <- selected) {
+              for (@saved <<- @[*routes, pair]) {
+                for (@slot <- loaded; @current <- live) {
+                  match [saved, slot, current] {
+                    [[_, _, _, _, [_, _, route], _, called], [[old, first], entry],
+                     [[], base, wait]] => {
+                      if (((client == "clientA" and route == "East1") or
+                           (client == "clientB" and route == "West1")) and
+                          not (called > lost) and saved == records.get("Route") and
+                          saved == [start, wait.nth(1), input, step, [store.nth(1), recipe, route], client, called] and
+                          entry == [step, ["ModelReport", [["clientA", through, [client, start, called], recipe],
+                                    base, wait], report, lost], [], [["NoReply"], debit]]) {
+                        new prior in {
+                          priorDelivery!(facts, store, job, index, count - 1, old, first, called,
+                                         height, journal.nth(2), [], *prior) |
+                          for (@latest <- prior) {
+                            match latest {
+                              [_, [position, _, _], _, _, _, _, _, ["Archived" ...rest]] => {
+                                if (position == (count - 2)) {
+                                  out!([saved, height, count, slot, late, latest])
+                                } else { out!([]) }
+                              }
+                              _ => out!([])
+                            }
+                          }
+                        }
+                      } else { out!([]) }
+                    }
+                    _ => out!([])
+                  }
+                }
+              }
+            }
+          }
+        } else { out!([]) }
+      }
+      _ => out!([])
+    }
+  } |

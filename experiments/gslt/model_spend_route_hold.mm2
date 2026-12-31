@@ -1,0 +1,30 @@
+; Compare the first debit, the observed reservation and the original request.
+(exec 11 (, (Input $v Event $event)) (, (Source $v $event)))
+(exec 12 (, (Input $v Buffer $event)) (, (Source $v $event)))
+(exec 13 (, (Source $v $event)
+            (ModelStarted $v $start 40 $event $step $repair $recipe $route $client $at)
+            (Saved $v $start 40 $event $step $repair $recipe $route $client $at)
+            (Prepared $v $step $route $bytes)
+            (Rebuilt $v Held 40 $event $step $start $repair $recipe $route $client $at $bytes Unknown))
+         (, (Spent $v $event $step $start $client $route $bytes)))
+
+; A logged arrival can coexist with a NoReply. Only the harness sees these counts.
+(exec 14 (, (Spent $v $event $step $start clientA East1 $bytes) (Counts $v 1 0))
+         (, (Routed $v $event $step $start East1 $bytes)))
+(exec 15 (, (Spent $v $event $step $start clientB West1 $bytes) (Counts $v 0 1))
+         (, (Routed $v $event $step $start West1 $bytes)))
+(exec 16 (, (Routed $v $event $step $start $route $bytes)
+            (Arrival $v $route $step $bytes 200 $body)
+            (Script $v $event $step $start $writer $lost $body)
+            (Head $v $height 17 $event 1 2 $step $start NoReply $writer $lost)
+            (Report $v $height 17 $writer $lost NoReply))
+         (, (Evidence $v $height $route $start $writer $body)))
+
+; An empty late field is an observation at one height. Both outcomes keep the hold.
+(exec 17 (, (Evidence $v $height $route $start $writer $body)
+            (Schedule $v $height Empty) (Slot $v Empty) (Copy $v Empty))
+         (, (Action $v Held $route $start $writer)))
+(exec 18 (, (Evidence $v $height $route $start $writer $body)
+            (Schedule $v $height Late $answer $at $body)
+            (Slot $v Late $answer $at $body) (Copy $v Late $answer $at $body))
+         (, (Action $v Late $route $start $writer $answer)))

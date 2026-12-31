@@ -120,17 +120,32 @@ def rebuild(run, batch, heights, capacity, reader, saved, checked):
     # Before ties 16 to this first debit. SpendPrior follows 15 to 14.
     # The first report may acquire a late answer between the two peeks.
     ref, latest = audit.checked_read(run, read, ["ReleaseHistory", "Before", [17, step, start]])
-    latest_at = heights[-1][2]
     match latest:
-        case [_, [15, str(), str(original)] as pin, _, _, _, _, old_late,
+        case [_, _, _, _, _, _, _,
               ["Archived", _, _, _, [_, _, _, _, _, _, _, value], prediction, *_]]:
             check_receipt(dict(result=value, prediction=prediction),
                           dict(result=proof["value"], prediction=proof["prediction"]))
         case _:
             raise ValueError("missing release before 40")
+    writers = [reader, ref, start, proof["note"], *proof["delivery"][1:2]]
+    frozen = [[*assignment, recipe], proof["base"], ["AwaitAnswer", ["Number", 40], proof["context"]]]
+    full = follow(run, batch, heights, capacity, frozen, latest, proof["previous"], writers)
+    proof.update(model_route=route, observed=observed, destination="Unknown")
+    return past.expanded_note(run, proof, assignment, recipe, full, capacity)
+
+
+def follow(run, batch, heights, capacity, frozen, latest, previous, writers):
+    """Follow the same two confirmed turns from a Note or a held first report at 17."""
+    latest_at = heights[-1][2]
+    match latest:
+        case [_, [15, str(), str(original)] as pin, _, _, _, _, old_late, _]:
+            pass
+        case _:
+            raise ValueError("missing release before 40")
+    read = model_past.verified_reader(batch, heights)
     second, pair = audit.checked_read(run, read, ["SpendPrior", pin])
     at = heights[-1][2]
-    writers = [reader, ref, second, start, proof["note"], *proof["delivery"][1:2]]
+    writers.append(second)
     match pair:
         case [[_, _, _, _, _, _, late, _] as release, prior]:
             check_receipt(dict(release=release), dict(release=[at, *latest[1:6], late, ["Archived"]]))
@@ -140,13 +155,10 @@ def rebuild(run, batch, heights, capacity, reader, saved, checked):
                 writers.append(sender)
         case _:
             raise ValueError("missing previous release")
-    context = proof["context"]
+    context = frozen[2][2]
     page_reader, page = audit.checked_read(run, read, ["PastPage", context[3][1]])
-    frozen = [[*assignment, recipe], proof["base"], ["AwaitAnswer", ["Number", 40], context]]
-    full = expand(run, batch, heights, capacity, frozen, latest, prior, page, page_reader, writers,
-                  head=17, latest_at=latest_at, prior_at=at, grant=proof["previous"])
-    proof.update(model_route=route, observed=observed, destination="Unknown")
-    return past.expanded_note(run, proof, assignment, recipe, full, capacity)
+    return expand(run, batch, heights, capacity, frozen, latest, prior, page, page_reader, writers,
+                  head=17, latest_at=latest_at, prior_at=at, grant=previous)
 
 
 if __name__ == "__main__":

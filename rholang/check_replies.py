@@ -172,7 +172,7 @@ def check_path(path, contract):
     for channel, operation, count, waits in path:
         if channel == ROUTE:
             require((contract, operation) in (("writeNote", "!"), ("routeHistory", "<<-"),
-                                              ("routePair", "<<-"), ("routeRelease", "<<-"))
+                                              ("routePair", "<<-"), ("routeRelease", "<<-"), ("routeHold", "<<-"))
                     and count == 1, "unexpected archived route operation")
             continue
         if channel == SEND:
@@ -331,14 +331,50 @@ ROUTE_HISTORY_GUARDS = (
         } else { out!([]) } } _ => out!([]) }"""),
 )
 
-ROUTE_OFFER_GUARDS = (
-    ("entry", '"RouteOffer"', """["RUN_ID", ["RouteOffer"]] => {
+
+def live_route_entry(kind, reader):
+    return ("entry", f'"{kind}"', """["RUN_ID", ["%s"]] => {
         for (@actor <- role) { if (actor == "runner") {
         for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
-        new result in { routeOffer!(facts, store, job, journal, index, height, *result) |
-        for (@record <- result) { reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "RouteOffer",
+        new result in { %s!(facts, store, job, journal, index, height, *result) |
+        for (@record <- result) { reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "%s",
         "effect": ["Quiet"], "details": [*actual.toString(), record]}) } } } } else {
-        reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []}) } } }"""),
+        reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []}) } } }"""
+            % (kind, reader, kind))
+
+
+ROUTE_HOLD_GUARDS = (
+    live_route_entry("RouteHold", "routeHold"),
+    ("routeHold", "lookupNote", """match [job, index] {
+        [["Reported", input, step, start, report, lost, ["NoReply"], [client, through, recipe], late],
+         [count, key, records, debit]] => {
+          if (count > 3 and key == [step, start] and debit == [input, 1, 2, key, []] and
+              not (records.contains(start)) and not (lost > height)) {
+            new selected, loaded, live in { selected!([count]) |
+            lookupNote!(index, [], *loaded) |
+            queryAttempt!(facts, store, ["Question", input, step], journal.nth(0), *live) |
+            for (@pair <- selected) { for (@saved <<- @[*routes, pair]) {
+            for (@slot <- loaded; @current <- live) { match [saved, slot, current] {
+              [[_, _, _, _, [_, _, route], _, called], [[old, first], entry], [[], base, wait]] => {
+                if (((client == "clientA" and route == "East1") or (client == "clientB" and route == "West1")) and
+                    not (called > lost) and saved == records.get("Route") and
+                    saved == [start, wait.nth(1), input, step, [store.nth(1), recipe, route], client, called] and
+                    entry == [step, ["ModelReport", [["clientA", through, [client, start, called], recipe],
+                              base, wait], report, lost], [], [["NoReply"], debit]]) {
+                  new prior in { priorDelivery!(facts, store, job, index, count - 1, old, first, called,
+                                                height, journal.nth(2), [], *prior) |
+                  for (@latest <- prior) { match latest {
+                    [_, [position, _, _], _, _, _, _, _, ["Archived" ...rest]] => {
+                      if (position == (count - 2)) { out!([saved, height, count, slot, late, latest]) }
+                      else { out!([]) } }
+                    _ => out!([]) } } }
+                } else { out!([]) } }
+              _ => out!([]) } } } } }
+          } else { out!([]) } } _ => out!([]) }"""),
+)
+
+ROUTE_OFFER_GUARDS = (
+    live_route_entry("RouteOffer", "routeOffer"),
     ("routeOffer", "routeHistory", """match job { ["Offered", _] => {
         new routed, live in {
           routeHistory!(index, index.nth(0), height, *routed) |
@@ -352,13 +388,7 @@ ROUTE_OFFER_GUARDS = (
 )
 
 ROUTE_CLAIM_GUARDS = (
-    ("entry", '"RouteClaim"', """["RUN_ID", ["RouteClaim"]] => {
-        for (@actor <- role) { if (actor == "runner") {
-        for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
-        new result in { routeClaim!(facts, store, job, journal, index, height, *result) |
-        for (@record <- result) { reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "RouteClaim",
-        "effect": ["Quiet"], "details": [*actual.toString(), record]}) } } } } else {
-        reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []}) } } }"""),
+    live_route_entry("RouteClaim", "routeClaim"),
     ("routeClaim", "spendConfirmation", """match [job, facts.nth(4), index.nth(2).get("Route")] {
         [["ModelJob", ["Question", input, step], "clientA", _, [client, start, at], recipe],
          ["Model", number], [_, _, _, _, [_, _, route], _, _]] => {
@@ -991,16 +1021,18 @@ class Processes:
         fresh = "routeFresh" in bodies
         claimed = "routeClaim" in bodies
         offered = "routeOffer" in bodies
+        held = "routeHold" in bodies
         paired = "routePair" in bodies
         released = "routeRelease" in bodies
         walk = "routeWalk" in bodies
-        if historical or fresh or claimed or offered or paired or released or walk or ROUTE in self.tokens:
+        if historical or fresh or claimed or offered or held or paired or released or walk or ROUTE in self.tokens:
+            require(not held or (offered and "priorDelivery" in bodies), "route hold needs the prior turn")
             require(not offered or (claimed and "repairLink" in bodies), "route offer needs the live repair head")
             require(not claimed or (fresh and "spendConfirmation" in bodies and "spendPrior" in bodies),
                     "route claim needs both confirmed turns")
             require(not walk or released, "route walk needs release comparison")
             require(routed and historical and "routes" in self.tokens[:self.tokens.index("in")]
-                    and SEND in self.tokens and self.tokens.count(ROUTE) == 2 + paired + released
+                    and SEND in self.tokens and self.tokens.count(ROUTE) == 2 + paired + released + held
                     and self.tokens.count("routeHistory") == 3 + paired + offered and self.signatures["routeHistory"] ==
                     ["@index", "@position", "@height", "out"], "unexpected route history")
         if (paged or interrupted or recheck or outcome or routed
@@ -1057,6 +1089,11 @@ class Processes:
                             self.signatures["routeOffer"] == self.signatures["spendPast"],
                             "unexpected route offer reader")
                     guards += ROUTE_OFFER_GUARDS
+                if held:
+                    require(self.tokens.count("routeHold") == 3 and
+                            self.signatures["routeHold"] == self.signatures["spendPast"],
+                            "unexpected route hold reader")
+                    guards += ROUTE_HOLD_GUARDS
                 if paired:
                     require(self.tokens.count("routePair") == 3 and self.signatures["routePair"] ==
                             ["@facts", "@store", "@job", "@journal", "@index", "@position", "@height", "out"],
