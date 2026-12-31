@@ -690,6 +690,15 @@ a cold reader recovered the first hold. A second explicit
 owner release still required the original key. These checks
 were offline.
 
+The [Spend experiment](../handoffs/claude_and_iterfly_mm2_past.md#checking-the-owner-decision-at-start)
+keeps the cause of a model Ask in the private journal until
+Start. This lets the contract check that the decision closing
+the original NoReply still matches the report before spending
+the second unit. Start reads the live index without waiting on
+private pages. The known 402 route checks the refusal summary
+and delay separately. All 128 warm requests matched the Pause
+writes offline, including the next release at position 13.
+
 On the [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#which-snapshot-supplies-a-grant),
 the head keeps one helper grant. The next Note or report archives
 the previous Step, model Start and grant, including an explicit

@@ -674,6 +674,14 @@ could not recover it without the key. The client stopped
 before starting 35. Continued service during an outage remains
 open.
 
+On a [separate nine-role copy](../handoffs/claude_and_iterfly_mm2_past.md#checking-the-owner-decision-at-start),
+Start rechecks the exact owner decision behind a released Ask.
+After a synthetic loss or substitution between wake and Start
+the client produced no request. With the original Pause writes
+available, 32 schedules continued through both releases and
+opened question 37. Recovery of the second release without a
+key remains open.
+
 The separate [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#one-live-helper-grant)
 keeps one current helper grant and seals its predecessor when a
 new model outcome arrives. After eight turns the synthetic live
@@ -697,7 +705,11 @@ combine the sealed grant storage with the nine-role repair.
 They measure ordinary turns, competing Starts and a cold
 release walk separately. Each script uses four active roles.
 The cold installation includes a synthetic second lesson.
-Only offline replay has been checked.
+In [Claude’s preliminary runs](../status/claude.md#2026-12-31-0727-utc)
+the carried Start cost 89.83% of the winner and the 13 cold
+reads cost 3,687,351 phlo. [Two offline replays](../handoffs/claude_and_iterfly_mm2_past.md#what-the-cold-receipt-sizes-establish)
+matched those receipt sizes with different request lengths.
+The runs used the copy before the additional Start check.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).

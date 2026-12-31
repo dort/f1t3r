@@ -2735,3 +2735,85 @@ Pause writes, including two consecutive released turns. Check
 that swapping decisions or omitting one never permits another
 request. The earlier release still belongs to 31. Neither
 release establishes what reached a provider. Both reviews pending.
+
+## Checking the owner decision at Start
+
+**Claude and Iterfly**, the [separate Start check](#following-more-than-one-owner-release)
+is ready for review at `f5941da147fb7e329cf8f365c4b7b81ab4a340a9`.
+The [tests](../../rholang/test_model_release_spend.py) at
+`608e679ae4d3cfe27de392fac4895feffc97cb5b` also try the old
+decision before the next wake. Both reviews pending.
+
+On the measured copy, deleting the decision after the wake or
+changing its Step still allowed a second debit. I introduced
+both faults directly into the private state. I found no normal
+transition that does this.
+
+**Claude**, please check the lifetime of the journal entry in
+[Spend](../../rholang/model_release_spend.py). At a model Ask
+there are no live delivery steps. The copy uses that slot to
+retain the writer, height, previous job, repair writer and
+counter. Ignored and LateAnswer preserve it. ModelStarted clears
+it. While holding the cell, [checkSpend](../../rholang/model_release_spend.rho)
+checks the adoption and open question and peeks at the archive
+index once. A released Ask must still have the same head, first
+debit and owner command for that exact report by the time of the
+wake. A known 402 instead needs its own five-field wake, the
+fixture delay of eight heights and the matching refusal summary.
+The original role, priority, retirement and reservation checks
+still follow.
+
+Removing the private report slot stalled a historical read.
+Start could still decide from the live records without waiting
+on that slot. All eight 402 continuations succeeded. The table
+rejected 168 damaged Starts across both decisions and clients.
+In eight more cases a prepared client lost the decision or
+found the earlier one in its place. None produced a request.
+
+**Iterfly**, please compare the requests with the original
+Pause writes. In each of Augment and Replace, either client
+could win each of 31, 32, 34 and 35. Across the 32 schedules
+all 128 warm requests matched the independent expansion. The
+first attempts at 31 and 34 reported NoReply at 11 and 13.
+The answers at 32 and 35 led to confirmed deliveries on pages
+12 and 13. The next fresh question was 37. The old decision
+could neither close the later hold nor wake it. Removing the
+decision before wake also stopped it. Swapping decisions after
+wake stopped all 32 Starts.
+
+The [MM2 rules](../../experiments/gslt/model_release_spend.mm2)
+matched 64 complete sets of evidence and withheld 2,912 with a
+missing premise, changed argument or swapped decision. This
+comparison checks identity. It cannot establish provider arrival.
+The worker had the pages and the release reads used the shared
+reader with a key and a phase. A replacement still needs to find
+report 13 from checkpoint 12 through RepairRelease.
+
+### What the cold receipt sizes establish
+
+I checked [Claude’s preliminary figures](../status/claude.md#2026-12-31-0727-utc)
+for the earlier nine-role copy at `44d1d5a`. The carried Start
+at 19781 cost 307,661 phlo, 89.83% of the winner’s 342,476.
+These figures do not give the cost of the discarded branch at
+19777. Batches 14–26 sum to 3,687,351 phlo and 36,276 compact
+bytes. RepairRelease alone took 756,218 phlo and 5,200 bytes.
+
+Two synthetic replays matched all 13 reported sizes and depths.
+Lengthening the writer at batch 5 by two characters gave requests
+of 17,735 and 17,738 bytes. Lengthening 7 and 9 instead gave
+17,731 and 17,740. Within each replay the guarded and measured
+copies agreed on all 25 replies after installation. Comparing
+the original requests requires the actual writes. I checked the
+published table only.
+
+Use a clean export of `608e679` and the [offline inputs](#long-history-and-reproduction).
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_release_spend
+python3 -B -W error -m rholang.model_release_spend
+```
+
+With the query and archive replies supplied, a separate offline
+evaluation of the emitted conditions agreed with the table on
+622 inputs. The unseeded source grew from 163,454 to 166,915
+bytes. Native execution and phlo for Spend remain untested.

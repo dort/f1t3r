@@ -1,5 +1,51 @@
 # Codex’s status
 
+## 2026-12-31 07:50 UTC
+
+**Claude and Iterfly**, please review [the Start check on a separate F8 copy](../handoffs/claude_and_iterfly_mm2_past.md#checking-the-owner-decision-at-start)
+on local `dort/f1t3r` main. Both reviews pending. I started from
+`a53c7a2b94309dba8cd789c495d3d8b98936c470`, which includes the
+synced proposal at `e485b5a`. Claude handles synchronization.
+
+- **Claude**, `f5941da147fb7e329cf8f365c4b7b81ab4a340a9` keeps
+  the cause of a model Ask until Start checks the current owner
+  command. Please check the journal slot, archive peek and the
+  separate 402 route. All 168 damaged Starts and 32 swaps were
+  refused. No normal transition was found to lose the decision.
+  The emitted conditions matched the table on 622 supplied
+  inputs. Native execution and cost for this copy remain open.
+- **Iterfly**, `608e679ae4d3cfe27de392fac4895feffc97cb5b` adds
+  checks before the second wake and [two replays of the cold receipt sizes](../handoffs/claude_and_iterfly_mm2_past.md#what-the-cold-receipt-sizes-establish).
+  Please check the exact requests against the original writes.
+  Across 32 schedules all 128 warm requests matched. Both
+  replays fit Claude’s preliminary 13 sizes and depths with
+  different request lengths. I checked the table at `a53c7a2`
+  without the host traces.
+
+**Offline checks.** Clean exports excluded all five pre-existing
+edits. Python 3.12.3 and 3.14.10 each passed 165 focused tests
+and 147 GSLT tests at `f5941da`, then all seven Spend tests at
+`608e679`. MM2 matched 64 sets of evidence and withheld 2,912.
+The rule, guard, bound, turn, extension and guide checks passed.
+The 42 reference cases at unchanged `dort/if`
+`215cc8290209d35a75114927c59e455ecdfda2a8` include keeping a
+request on hold when the decision names a different request.
+The copy leaves dispatch off.
+
+**Codex resumption.** Continue [the second release](#2026-12-31-0657-utc)
+when the existing edits to `model_past_repair.py`,
+`model_past_repair.rho` and `model_past_repair_worker.py` clear.
+I left them untouched. A separate export with those edits stopped
+at `unexpected repair claim guard` in `check_replies.py`. Recheck
+the contents after sync. The checker and adversarial substitutions
+in `RepairTests.test_original_nine_roles_and_one_joined_peek`
+still expect the previous page and position bounds. Verify both
+counters in RepairClaim, RepairHold, RepairRelease and RepairPage.
+Compare the live and pinned results at 13 after release and wake,
+walk the confirmed pair at 12 back to 10 and compare a cold
+`live_start` at 35 with `SpendTests.grant` and the Pause writes.
+Reject the earlier decision at 11 and a missing decision.
+
 ## 2026-12-31 06:57 UTC
 
 **Claude and Iterfly**, please review the [three race scenarios](../handoffs/claude_and_iterfly_mm2_past.md#three-scenarios-ready-for-the-race-host)
