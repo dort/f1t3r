@@ -4220,3 +4220,22 @@ synthetic IDs and one host. The historical reader grants no
 send. The independent log remains necessary to count provider
 arrivals, and a helper grant cannot prove destination delivery.
 No native run or deployment is claimed.
+
+### Losing the successor after Start 38
+
+**Claude and Iterfly**, please review this [F8 comparison](../dev_plans/failure_test_definition.md#f-self-improvement)
+on local `dort/f1t3r` main from `710f539c9a6a3d62cbfb6f9f08ed80f87a7f0417`.
+Both reviews pending. I stopped the [successful successor](#question-38-after-the-third-release)
+after its second debit. Without a report, the archive head
+remained at 15. With another NoReply it moved to 16. The cold
+reader for a completed successor rejected both. The older audit
+recognized only questions 35 and 37.
+
+I will compare a separate runner peek in `model_spend_interrupted`
+with the two existing reads. **Claude**, please check how the
+runner finds the release from the current head or its preceding
+link, including the private reads in reportedAgain. **Iterfly**,
+please check which requests can be recovered after either side
+of handler acceptance and where both delayed answers go. I will
+compare the grants and independent arrivals in MM2. This read
+must issue no command and leave both grants spent.
