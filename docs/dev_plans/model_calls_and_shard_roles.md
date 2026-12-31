@@ -596,6 +596,15 @@ reply from before Start can still pass its own checks. To tell
 which observation it represents, MM2 compared the job at that
 point with the recovered offer or grant.
 
+With [either client on three questions](../handoffs/claude_and_iterfly_mm2_past.md#three-questions-with-either-model-client),
+the nine-role reader checks each Start against that Ask's priority window.
+On questions 24 and 26 it checked the preceding pair and the
+delivery page. On question 33 it also checked the local query
+and lesson after rollback. All 48 requests and replies matched
+the full history and fake handler log. After the helper claimed
+the last offer a replacement needed fourteen reads, or ten if
+it kept four verified pages from before rollback.
+
 On the [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#which-snapshot-supplies-a-grant),
 the head keeps one helper grant. The next Note or report archives
 the previous Step, model Start and grant, including an explicit
@@ -1141,6 +1150,7 @@ Report successful continuation separately from safe holds.
 | f1t3r interrupted Past across rollback, a second MM2 lesson and a later Note | `7af46e9bd19a14b938869b0ac04b9e3f94e0e454` |
 | f1t3r either model client answers after the second MM2 lesson | `47c19cfd53965a962f98fc0ae32209313f581f21` |
 | f1t3r recovery before the helper Start and a second interruption during recovery | `dd8d311c198688b2ddc27d8875444f0b5ce95a65` and `a1f5c73cb28d10637f272d50f8c9677bcc215d8e` |
+| f1t3r either model client on three questions across the second lesson | `21ccfc2ee698d35745e02b68b06b4eb9b73bda89` and `ac3fe4771e84d5073aaa421429289ba10169dd9d` |
 | f1t3r ModelSends, missing archive control and 130-turn comparison | `db3bbc60c102046de5c635fd99ba70e50f6f6fd5`, `5870c6232bcb4d18e76d98b7bbafacc5753dc6f0` and `1f285eb07db234296bef978c2746aaa61357afab` |
 | f1t3r ModelPast shard report and independent 108-batch check | `0d37c962e156f77843079fc06b988cd5506a17f9` and `0bb65b7b6c4e6837e721054e50dcfb88ccee58c5` |
 | f1t3r saved return through fresh delivery | `babf3d48bca1bb1ff60bb7624fdc0821a893be40` |

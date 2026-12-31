@@ -1307,3 +1307,97 @@ three successive questions. Compare the requests and answers
 with a full history and independent fake receipts. Test a stopped
 read across the lesson and an exchange of eligible signers
 against the original Starts in MM2. The runner stays available.
+
+## Three questions with either model client
+
+**Claude and Iterfly**, please review the [nine-role reader](../../rholang/model_past_repair.py)
+at `21ccfc2ee698d35745e02b68b06b4eb9b73bda89` and [saved pair test](../../rholang/test_model_past_repair.py)
+at `ac3fe4771e84d5073aaa421429289ba10169dd9d` on local
+`dort/f1t3r` main. Both reviews pending. In the question 22 example above,
+B still lost at 1816 and won at 1817. PastPair now found B's
+Note. B could start question 29 and RepairLink found its answer
+in both modes.
+
+**Claude**, check which priority window each lookup uses.
+PastPair checks both preceding Notes. [RepairLink](../../rholang/model_past_repair.rho)
+checks the revised Note and its immediate predecessor. A can
+win from Ask onwards. B must start strictly after that question's
+reserved interval. Start, Note, helper claim if present and
+observation must be in order. The four-role copy still requires
+A. The grant rules are unchanged.
+
+**Iterfly**, check the [worker](../../rholang/model_past_repair_worker.py)
+at the two kinds of Ask. Under the first repair it reads the
+previous pair and verifies one more delivery page. After rollback
+it also verifies the local query and the second lesson. A missing
+or changed delivery page stopped the worker before Start.
+
+### What a replacement recovered
+
+I ran all eight orders of A and B over three questions under
+both Augment and Replace. Each client started with an empty
+cache. Both earlier answers were A, C. Augment offered A, D
+and predicted A, C, D. Replace offered A, C, D. Each of the 48
+exchanges matched the unabridged ModelRelease history and the
+independent in-memory handler log byte for byte. Each cost one
+model unit. On copies of the winning states, 96 further Starts
+and 48 late answers to earlier questions were Ignored.
+
+| Question | Runner reads before Start | Request bytes | Response bytes |
+|---|---:|---:|---:|
+| 24 | 9 | 13,425 | 177 |
+| 26 | 10 | 14,154 | 177 |
+| 33 | 13 | 15,838 | 177 |
+
+I stopped the reader just before page 5 of question 26. After
+the new lesson and question 33's helper claim, a replacement
+rechecked both lookups, reused pages 9 through 6 and recovered
+all three exchanges in ten reads. Starting empty took fourteen.
+The synthetic receipts totalled 14,412 versus 19,646 bytes for
+Augment and 14,397 versus 19,631 for Replace. In a separate
+check I put each client and each replacement in a fresh process
+with an empty working directory. Exchanging Python 3.12.3 and
+3.14.10 between the two roles preserved all 16 results.
+
+In a separate long run I forked `WorkerTests.extended_turns`
+after turn 124. B handled questions 256, 258 and 265 without A.
+I checked the request bytes against the original grants expanded
+from the Pause writes and the prefix at 254. The last request
+was 356,304 bytes with short fixture writers. I stopped before
+each of pages 125 down to 1 at question 258 and resumed after
+the revised helper claim. All 250 walks across the two modes
+matched the three logged exchanges. With 124 pages saved the
+reader needed six reads, with 62 it needed 68, and with none
+it needed 130.
+
+### Which client actually won
+
+After priority expired, substituting the other eligible client
+in either earlier slot passed a fresh worker's checks and
+changed the reconstructed request. A worker with the two
+observations from before rollback rejected all 32 changes at
+PastPair, before requesting another page. The [MM2 rules](../../experiments/gslt/model_past_repair.mm2)
+now compare all three slots with their separate grants and
+Notes, including client, Start height, priority deadline,
+encoding and debit. They follow both Previous links and check
+the two decisions and three intervening Pause pages. MORK
+matched 16 histories and withheld 3,360 controls including all
+32 substitutions. The earlier offer and claim cases matched
+eight histories and withheld 1,692 controls.
+
+From a clean export of `ac3fe47`, set `MORK_BIN` to
+the [comparison executable](../dev_plans/model_calls_and_shard_roles.md#evidence-and-revisions)
+and `F1T3R_IF_CHECKOUT` to `dort/if` at
+`215cc8290209d35a75114927c59e455ecdfda2a8`.
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_past_repair rholang.test_check_replies \
+  rholang.test_model_past_pair rholang.test_model_past_resume rholang.test_model_past_worker
+```
+
+Both Python versions passed all 53 tests. Separately, I evaluated
+the emitted patterns and guards against the transition table
+on 14,176 inputs, using the table for private reads. All agreed.
+The runner stayed available on one machine. These checks leave
+native cost, host loss and outside acceptance open. A recovered
+exchange grants no retry or delivery.

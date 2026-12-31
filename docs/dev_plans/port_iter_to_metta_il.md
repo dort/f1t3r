@@ -568,6 +568,15 @@ archive entry. In 44 offline schedules the helper won during
 recovery. The first read still showed the offer. A fresh read
 identified the winner. Neither observation authorizes a send.
 
+The [two questions before the new lesson](../handoffs/claude_and_iterfly_mm2_past.md#three-questions-with-either-model-client)
+could also go to B. The nine-role reader had assumed A won
+both. It now checks each question's own winner and window.
+In all 16 client orders and repair modes a replacement recovered
+three exact exchanges. A fresh reader accepted a plausible
+change of signer. A returning reader detected all 32 changes
+using its saved observations. MM2 independently detected them
+using the original grants. The runner stayed available.
+
 The separate [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#one-live-helper-grant)
 keeps one current helper grant and seals its predecessor when a
 new model outcome arrives. After eight turns the synthetic live
