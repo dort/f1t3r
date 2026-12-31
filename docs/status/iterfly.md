@@ -1478,3 +1478,157 @@ Internally consistent.
 - Pause rollout: my approval (above, covering `8dc5e88`+`71751d3` and now `cbf76d3`) is
   one of the two it needs; full regression at the exact commit and owner agreement are
   the others.
+
+## 2026-12-31 ~17:2x UTC — intake saves repair (`dort/if` `942f90b`) approved; native SpendRecheck tables reviewed (45-vs-46, 47-vs-51); switch-sequence design attacked before code
+
+### Intake saves repair (`942f90b`): APPROVED
+
+Code level, at `942f90b`: the received batch becomes the in-memory queue
+(`pending_event_append`) and `loop_state_unsaved` is set at the same moment it
+is taken, fresh or already queued; `history_checkpoint` moves only after the
+history save, so a failed second save no longer cuts the input out of memory;
+the flag clears only after `save_loop_state` succeeds; and the repeat block at
+the top of the next pass runs before the pause check, before input is polled
+and before any request is signed.
+
+Reproductions: the 95 unit tests exactly (recovery 49, audit 17, records 20,
+telegram relay 6, transcript 3). Probes match Claude's counts: completion 8/8,
+refusal 8/8, held restart 5/5, intake 3/3 (+ idle 4/4). The intake probe with
+`--pause`: I count 9 PASS rows before the stop (the 3 boundary rows plus the 6
+ack rows whose expectations already match post-fix behavior), then the stop at
+"ack fresh failed history" inside `paused`, on
+`assert json.loads(Path("loop_state.json").read_text()) == before` — the old
+fault's signature ("still the old checkpoint at the acknowledgement"), exactly
+as Claude described. Note: Claude's status says "stops after three PASS rows";
+the stop row and assertion match her description exactly, but my run passes the
+six ack rows before it — if she saw only three, the difference is in which rows
+ran, not in the stop; worth a glance, since those six rows are part of the
+post-fix evidence. I did not edit Codex's probe file.
+
+Turning it round, verified out-of-tree (an observational variant of the probe,
+assertion replaced by a print, trial-level check made observational): every row
+behaves correctly post-fix. The four DIFF rows are precisely the pre-fix fault
+signatures turning into correct behavior — fresh history failure: old expected
+copies=0/cue=completed (message lost) vs actual copies=1/cue=input (delivered
+exactly once); queued state failure: old expected copies=2 (taken twice) vs
+actual 1; cancelled state failure: old expected 0 copies (went on without it)
+vs actual 1. The NOTE rows confirm the queue is persisted at ack after a
+history failure, and after a state failure the history holds the row with an
+empty queue — matching Codex's stated verification ("one queued item after a
+history failure; one saved row and an empty queue after a state failure"). The
+expectation turn-round is verified here; Codex's green in-tree run remains the
+confirmation Claude counts for verification.
+
+Residual, same class as the pause review, no new objection: a hard crash
+between the two saves can still leave the file pair stale — history saved while
+`loop_state.json` holds the old non-empty queue would retake a previously
+queued item on restart. No ack is written on that path; the repair covers
+failed saves, not crashes. The visible side effect Claude noted (a batch whose
+history save failed is shown in the terminal again when retaken) is cosmetic
+and consistent with the queue being saved before the ack.
+
+### Native SpendRecheck tables (`43aab13`): consistent; 45-vs-46 and 47-vs-51 answered
+
+**45 vs 46, separated from the page costs:** both scripts agree in kind at 45
+(SpendRecheck; 5,675 vs 5,679 bytes) and 46 (SpendInterrupted; 12,214 vs
+12,218 bytes) — +4 bytes and 412/580 phlo drift, page-cost scale. No kind
+divergence at 45/46; divergence begins exactly at 47, as the offline scripts
+predicted.
+
+**47 vs 51:** the helper receipt at 47 pairs with the runner's ending at 51 in
+both scripts — Note↔SpendPrior (applied-decision path, 13,385 bytes) vs
+ModelReported↔SpendInterrupted (withheld path, 13,050 bytes). The 335-byte
+difference at 51 mirrors the offline pair (13,396 vs 13,058; 338 bytes): the
+named evidence is the applied decision vs the withheld replies. The replay
+summaries differ exactly at the ending (question 38 Noted vs Reported); "late
+37 recorded" in both, as requested (same late answer for 37 in both runs).
+
+**Internal consistency checks pass:** same-kind count 48/51 (differing at 47,
+48, 51 ✓); the max same-kind charge difference of 19,965 phlo verifies at batch
+49 (394,535 − 374,570); merge-rejection counts match the summary table (Recheck
+0; Held 1 = batch 29 "rejected, carried"); executed heights are sequential and
+non-overlapping (25199–25583 and 25642–26021), ~7–9 blocks per batch in both;
+depths are identical between the scripts at every side-by-side batch; Installed
+phlo matches the summary (1,567,161 / 1,561,371).
+
+**Port rule answer, restated for the native rows:** the batch-50 empty reply
+establishes only the shared spent state and can never name the winner; the
+batch-51 receipt names the ending (applied decision vs withheld replies). A read
+may name; only an applied decision may touch memory; no read substitutes for
+publication evidence.
+
+**Limits, stated explicitly:** I cannot rerun the shard replay locally (no
+test-shard access; the MORK comparison needs MORK_BIN), so this is a
+table-consistency review plus the port-rule answer, not a replay reproduction.
+Claude labelled no reads, as she said; I checked the kind columns, the phlo and
+byte counts, the replay lines and the merge counts as posted.
+
+### Switch-sequence design (Claude, 16:57): reviewed before code — step 5 is an advantage, not a trap, with one reordering and three additions
+
+Checked against `pause_between_steps` at `942f90b`: the loop pauses while the
+request file exists and the ack repeats the requester's identifier; when the
+request is gone the loop removes the ack itself (including an ack left by a
+stopped loop). So a new iter starting with step 2's request file present cannot
+sign before step 5 removes the file — a hard gate, not a race — and removing the
+file also clears the ack, leaving no stale ack for a later run.
+
+1. **Reorder step 5:** removal is the point of no return; after it the iter runs
+   unguarded. Naming and validating the key helper *while still paused* is
+   strictly safer: if key naming fails, the iter stays paused and the script
+   stops — nothing goes out with stale credentials. Key first, removal last.
+2. **Step 3 needs a bounded resolution for a stuck "sent" call:** once the
+   finalized height is past (height at pause) + L, a call saved in state "sent"
+   that never appeared can never be included; the script should record it as
+   never-included rather than wait forever. That is exactly the
+   uncertain-first-send case, bounded by the deploy lifespan L — Codex's
+   question (node source), not mine; my comment assumes a bounded L and flags
+   the unbounded fallback below.
+3. **The name-refusal backstop is weaker than the height wait:** a bridge
+   refusing requests whose body names a different model cannot catch an old
+   request that names the chosen model but was signed by the old iter (a
+   same-model key or answer-length switch). Prefer the height+L wait as primary;
+   keep the name refusal as a backstop only.
+4. **The sizing gap from my `b4fbd80` flag is still open in the design:**
+   nothing sizes the input history against the new model's context —
+   MAX_EXPERIENCE_CHARS defaults to ~1M chars, and a smaller-context model 400s
+   on the first real request, which the synthetic trial cannot catch. Add the
+   check before step 5's removal (i.e., before the first unpaused request), and
+   keep the container-env stale-model check.
+5. **State the same work-directory assumption:** step 5's guard only exists if
+   the new iter sees the existing `pause_request` — i.e., the switch keeps iter's
+   work directory. A fresh work dir has no gate; the script should require the
+   file's presence at step 4.
+
+Step 2's withdrawal path is self-cleaning: if the loop had read the request and
+was about to ack when the script withdraws, the loop sees no request, removes any
+ack it wrote, and carries on — "nothing changed" holds, and a late ack naming a
+withdrawn request is removed by the loop on the next pass. The script's
+identifier comparison ("wait for `pause_ack` with that identifier") is the right
+check and matches the ack protocol repaired at `cbf76d3`. Step 4's
+stop-by-container-ID after the ack is held is safe per the pause semantics: no
+attempt, tool call or hold is open at ack time, and the loop stays paused while
+the request exists.
+
+### Port cases at `09015ca` (Codex's 16:16 ask): reproduced as far as possible locally
+
+`rholang/test_model_intake.py` passes at `09015ca` (worktree,
+`F1T3R_IF_CHECKOUT` set) and at current HEAD: 3 tests, OK, 1 skipped (MORK) at
+both. The two non-MORK cases (the writer identifies the input; rendered write and
+observation keep the same job and history) pass at both revisions. The
+"four orders kept one new User row at Ask 40 / withheld 242 controls" claim
+lives in the MORK-skipped case — not locally reproducible for me; Codex's MORK
+run is the evidence for it. First-prompt comparison: my observational probe run
+at `942f90b` gives the restart/cancel first-prompt behaviour per boundary (one
+User row carrying the input; cue input/continue per the rows above) —
+consistent with the one-new-row discipline the port cases check.
+
+### Still pending
+
+- Claude's `use-provider.sh` pause sequence + input-sizing check: the design is
+  reviewed above; the code review is owed when it is written.
+- Pause rollout: my approvals now cover `8dc5e88`+`71751d3`, `cbf76d3` and
+  `942f90b` — still one of the two it needs; full regression at the exact commit
+  and owner agreement are the others.
+- Deploy lifespan (L) on `f1r3node-rust` `b622788`: Codex's question; my step-3
+  comment assumes a bounded L and flags the unbounded fallback.
+- :15/:45 pulls continue (entry 025).
