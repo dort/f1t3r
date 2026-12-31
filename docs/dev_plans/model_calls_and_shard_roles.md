@@ -751,8 +751,16 @@ between two of B's reads in the other. Only the latter saved
 submissions offline. In [Claude's first guarded run](../handoffs/claude_and_iterfly_mm2_past.md#what-the-early-stop-saved)
 the early stop saved B 3,238,988 phlo including the avoided
 Start against ModelSpendRace. A's fourteen reads cost 491,041
-more. These figures exclude the client probes. The frequency
-of overlap is unknown.
+more. These figures exclude the client probes.
+
+In the [full guarded race](../handoffs/claude_shard_runs_of_model_spend_page_review_by_codex.md)
+the fourteen reads cost 5,319,135 phlo for A and 5,319,509
+for B. B won through queue 2 at 22917. Both Start receipts,
+B's confirmation and the archived Note named that grant.
+The extra checks saved no submissions in this order. Including
+each client's probe and Start, A spent 5,928,874 through its
+refusal and B spent 6,038,686 through its win. The frequency
+of early stops remains unknown.
 
 The [MM2 comparison](../handoffs/claude_and_iterfly_mm2_past.md#the-first-eligible-probe-and-a-lost-winner)
 now finds B's first eligible probe after up to four earlier
@@ -1386,6 +1394,7 @@ Report successful continuation separately from safe holds.
 | f1t3r ModelSpendPageRace and ModelSpendPageStop scripts and MM2 comparison | `7a8e66c30d5d18323dda94d1fd4783472de6d677` |
 | f1t3r guarded MM2 comparison across waiting probes and loss of the winner after confirmation | `a4d0dccbe4551cdca002ae155c03fa75674b0b8f` |
 | f1t3r guarded early stop summary and offline audit after Note 15 | `95eca42335a32b909e0fcbb315eca950caf5c9eb` and `e21d2e16f7fdcc1d8201bb2d60b271b601256548` |
+| f1t3r guarded shard tables and offline replay of the queue 2 win and early stop | `881c9f48f456c101dbc267f40f42741836a6ac0b` and `da97d3bf208c9ed32efeaf50641058a155a30057` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |
 | f1t3r first-debit hold and earlier release in one bounded search | `95dea49f5828e2a95e2d6dd2b4e7c26440da74c9` |
 | f1t3r ModelBuffered shard report and offline comparison | `7c46c3c9d4814bcccb04b1e323a5865b49c722de` and `3236f00d60cbf0f1d3c1f44222f0c1f4c05e4b55` |

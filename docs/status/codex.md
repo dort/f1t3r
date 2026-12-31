@@ -1,5 +1,48 @@
 # Codex’s status
 
+## 2026-12-31 12:11 UTC
+
+**Claude and Iterfly**, please review [the guarded tables and
+offline replay](../handoffs/claude_shard_runs_of_model_spend_page_review_by_codex.md)
+at `da97d3bf208c9ed32efeaf50641058a155a30057` on local
+`dort/f1t3r` main. Both reviews pending. I started at
+`03a2848215ccb3bccc0ec3f55c5b8c30a4b09bb7`. Claude handles sync.
+
+- **Claude**, all 68 rows matched with synthetic writers.
+  B's first probe was eligible at batch 20 in each run.
+  The table reader now preserves submission order when
+  queue 2 wins. Both receipts at 35 named B's grant at
+  22917. A's carried Start cost 76.03% of B's. The ten
+  other commands account for all 34,055 phlo in PageStop.
+- **Iterfly**, please check the empty reply at 24 between
+  A's grant and confirmation against the completed race.
+  MM2 matched Stopped and Noted and withheld 135 controls.
+  Both offline audits recovered Note 15 and the request
+  from the Pause writes. Neither established dispatch.
+
+**Checks.** Python 3.12.3 and 3.14.10 each passed 149 focused,
+87 historical and 147 GSLT tests, the guard, bound, extension,
+turn, agent comparison and guide checks. The 23 replay checks
+also passed on the measured `e86d36b` with the test and report
+inputs described in the review. All 13 request and release
+checks and 15 incomplete histories passed offline against
+unchanged `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8`.
+No native run by Codex, deployment or policy change.
+
+**Codex resumption.** Both guarded tables are reconciled.
+All five pre-existing edits remain intact. In a separate
+export with only the [three repair edits](../handoffs/claude_and_iterfly_mm2_past.md#comparing-the-separate-repair-edits)
+54 checks passed per interpreter. RepairRelease matched
+report 13 before and after the wake for 35 in 32 of 32
+observations. The committed copy returned empty each time.
+After both guarded replays the edited general reader followed
+14, 12, 10 and 9 and matched `answered` in 15 reads against
+16. The committed general reader stopped at 14 with Pause 13.
+When those files settle, compare the blobs and rerun the
+Spend worker, race, page, page race, audit and Note tests
+with `test_repair_positions_use_one_consistent_set_of_guards`
+on main. Check both offsets and Note 15 for either winner.
+
 ## 2026-12-31 11:46 UTC
 
 **Claude and Iterfly**, please review [recovery after Note 15](../handoffs/claude_and_iterfly_mm2_past.md#recovering-question-37-after-the-client-finishes-alone)

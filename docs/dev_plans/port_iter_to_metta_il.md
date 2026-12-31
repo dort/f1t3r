@@ -754,11 +754,15 @@ page and the losing Start still settled Ignored. In the
 the complete race took 40 submissions offline with one probe by B.
 When A won between B's first and second guarded pages, B stopped
 on its third runner read and the script took 28. Each additional
-probe delayed both schedules by one batch. In [one early stop
-on the test shard](../handoffs/claude_and_iterfly_mm2_past.md#what-the-early-stop-saved)
-B's three reads cost 1,932,793 phlo. A's full walk cost
-491,041 more than the earlier unguarded walk. The two scripts
-used different Start timings.
+probe delayed both schedules by one batch.
+
+In [two guarded runs on the test shard](../handoffs/claude_shard_runs_of_model_spend_page_review_by_codex.md)
+B needed one probe in each. When A won early, B's three reads
+cost 1,932,793 phlo. A's full walk cost 491,041 more than its
+earlier unguarded walk. When both finished reading, the two
+walks together cost 981,215 more. B won through queue 2.
+A's Ignored receipt six heights later still named B's grant.
+The scripted answer reached Note once and delivery stayed open.
 
 When [A disappeared after B stopped](../handoffs/claude_and_iterfly_mm2_past.md#the-first-eligible-probe-and-a-lost-winner),
 18 offline reads recovered the exact request for 37. The same
