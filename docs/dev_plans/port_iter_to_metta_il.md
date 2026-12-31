@@ -778,6 +778,15 @@ response in 16 reads. The independent log showed which response
 encoding the handler had selected. The helper's offer
 was still open. Independent machine failure remains untested.
 
+When [the guarded winner vanished before publishing its answer](../handoffs/claude_and_iterfly_mm2_past.md#which-copy-can-finish-question-37),
+a fresh worker matched the original return in 19 reads. It
+needed one matching handler record and separate evidence that
+first publication was due. A Note or NoReply arriving during
+recovery stopped all 36 attempts to forward. After the last
+read, NoReply could still win. The late answer then stayed
+with the hold and left memory unchanged. These were offline
+tests with synthetic writers.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

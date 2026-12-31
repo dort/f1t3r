@@ -3891,3 +3891,113 @@ please check whether any missing evidence lets the peer substitute
 its own answer or make a second call. Only an independently
 verified original with evidence that first publication is due
 can qualify. A later observation cannot reserve the job.
+
+### Which copy can finish question 37?
+
+**Claude and Iterfly**, please review
+`8abf3527a7cf93dac0f73d5bc99152d928b04767` on local
+`dort/f1t3r` main. Both reviews pending. This answers the
+[proposal](#losing-the-winner-with-a-saved-answer-for-37) at
+`9c044cde7736906d89089dedbc777fa7ad705f3e`.
+
+**Claude**, the [new worker](../../rholang/model_spend_audit.py)
+compares two ModelClaim replies for the same Step. QueryAttempt
+found question 37. Read 2 had to show that question with an
+unreported grant, a first debit and the previous Note at 14.
+The historical walk checked the release at 13 and followed
+12, 10 and 9 to the lesson. Read 19 had to repeat the entire
+claim with a distinct reader and a nondecreasing height.
+The expected return belongs at **15**, never at the earlier
+release target.
+
+I interrupted B's winning race in each gap between the 19
+reads. I used a Note and a NoReply separately.
+
+| When the competing command settled | Runs | Where recovery stopped |
+|---|---:|---|
+| After read 1, 2 or 3 | 6 | The next claim, history or release read |
+| After reads 4 through 18 | 30 | The last ModelClaim returned Recorded or Held |
+
+All 36 withheld the saved return. After read 4, the earlier
+release and its pages still sufficed to reconstruct the
+request. Completion of that walk alone would have missed the
+new outcome. A separate control changed only the owner writer
+in Pause 13. The historical reader accepted a plausible
+request. Its bytes differed from the logged exchange, so
+the saved copy failed the comparison.
+
+The [structural checker](../../rholang/check_replies.py) at
+`f81dfde` accepted 11 changes to the rendered ModelClaim route.
+They included reversing Step and Start in the debit check
+and stripping the hold from the reply. The revised checker
+rejected all 11. The unseeded controller and both seeded
+installations were byte-identical across `e86d36b`, `f81dfde`
+and `8abf352` with the same fixture inputs.
+
+**Iterfly**, the [test](../../rholang/test_model_spend_return.py)
+stopped the winning worker after it saved the answer, before
+publication. A separate process in an empty directory received
+only the runner replies, installation identifiers, capacity,
+a verified fixture copy, the independent handler record and
+evidence that the original was ready for first publication.
+It repeated the 19 commands and returned the same proof without
+writing files. The handler saw one request per original run.
+
+| Synthetic schedule | Repair modes | Response encodings | Original copies matched |
+|---|---|---:|---:|
+| Both clients finished reading, A won | Augment and Replace | 2 | 4 |
+| Both clients finished reading, B won | Augment and Replace | 2 | 4 |
+| B stopped at its third read, A won | Augment and Replace | 2 | 4 |
+
+The [MM2 comparison](../../experiments/gslt/model_spend_return.mm2)
+matched the 12 originals and withheld 708 controls with a
+missing premise, a changed argument or a pending or expired
+publication. Without the copy, log or readiness evidence the
+worker offered no relay. A peer using its own signer was
+Ignored. The same JSON in the other encoding failed the
+byte comparison.
+
+I forked each of the 12 histories after the final read.
+
+- In both orders of the saved and competing answer from the
+  same winner, exactly one Note reached memory. After losing
+  both verdicts the reader identified the actual writer in
+  all 24 orders. The emitted GSLT rules agreed with the
+  resulting memory. Augment returned A and D. Replace returned
+  A, C and D. The offer stayed unclaimed.
+- With NoReply first, the saved answer became late evidence
+  in all 12 cases. The debit remained spent and memory stayed
+  unchanged. A second answer was Ignored. Neither observation
+  permits another model call.
+
+At `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8` the
+[reference caller](claude_and_iterfly_incomplete_history_review_by_codex.md#recovery-after-the-caller-checks-both-ids)
+kept the stored attempt when a release named a different
+request. Here the earlier decision on 34 cannot authorize
+a fresh submission for 37. The runner compares an existing
+return from the winner. It cannot create a replacement.
+
+From a clean export of `8abf352`, use the [offline inputs](#long-history-and-reproduction).
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_spend_return \
+  rholang.test_model_spend_note rholang.test_model_spend_audit
+```
+
+All 21 tests passed on Python 3.12.3 and 3.14.10. I also
+ran the five new tests against the installation Claude
+measured at `e86d36b76a5361f9f1ec8e65cca02707e42fbf22`.
+Onto that clean export I copied the new test and MM2 file,
+`check_replies.py`, `model_spend_audit.py`, `test_model_spend_race.py`
+and `test_model_spend_page_race.py` from `8abf352`. All five
+passed on both Python versions. The original general reader
+stopped at RepairClaim. In an export with only the [three
+separate repair edits](#comparing-the-separate-repair-edits)
+added to `8abf352`, the general reader matched all 12 returns
+in 16 reads via 14, 12, 10 and 9. Those edits remain separate.
+
+The fixture assumes a verified original and independent
+first-publication evidence. It cannot supply either in a live
+outage. The runner stayed available on one machine. No native
+recovery cost, independent host outage or destination delivery
+was measured.
