@@ -287,8 +287,8 @@ class ReleaseRaceTests(unittest.TestCase):
 
     def fit_table(self, rows, fixture, scenario, controller, *, widths=None, known=()):
         """Check public receipt shapes at the supplied heights. IDs here are synthetic."""
-        count = {"ModelPast": 108, "ModelSends": 108, "ModelPastPair": 117, "ModelRestart": 42,
-                 "ModelRestartHeld": 42, "ModelRestartNote": 48}.get(scenario, 100)
+        count = {"ModelPast": 108, "ModelSends": 108, "ModelPastPair": 117, "ModelPastResume": 115,
+                 "ModelRestart": 42, "ModelRestartHeld": 42, "ModelRestartNote": 48}.get(scenario, 100)
         self.assertEqual([r[0] for r in rows], list(range(1, count + 1)))
         heights = [r[3] for r in rows]
         self.assertTrue(all(a < b for a, b in zip(heights, heights[1:])))

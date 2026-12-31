@@ -11,6 +11,7 @@ from experiments.gslt.check_row_evidence import compare_actions
 from . import (activation_race, activation_replay, check_replies, evidence, model_clients, model_counted,
                model_flat, model_past, model_past_pair as pair, model_past_worker as worker, model_window,
                test_model_release_race as release)
+from .probe import require
 from .test_activation_race import RUN, URI
 from .test_gslt import emitted
 from .test_model_past import PAUSES, PastFixture, page_comparison
@@ -28,6 +29,33 @@ class PairFixture(PastFixture):
         if self.batch == 86:
             self.earlier = self.state
         return result
+
+    def emitted_page(self, position, pause):
+        """Run the emitted Pause arm on the preceding Ask, before sealPast replaces its rows."""
+        arms = self.source.split("match [actor, facts, signal] {")[1].split("_ =>")[0].splitlines()
+        pause_arm, = (arm.strip() for arm in arms if '["Rests"]' in arm)
+        ask = receipt(self.trace, pause - 1)
+        signal = ["Answer", ask["effect"][1], ["Rests"]]
+        kind, after, effect, details = emitted(pause_arm, "helper", ask["state"][0], signal)
+        require((kind, effect, details) == ("Pause", ["Quiet"], []), "unexpected Pause reduction")
+        cursor = ["Checkpoint", position, 11 + 4 * position, self.deploy_id(pause)]
+        require(len(after[3][1]) == (15 if position == 1 else 5), "unexpected Pause length")
+        return [cursor, after[3][1]]
+
+
+def reported_walk(name):
+    report = Path(__file__).resolve().parents[1] / f"docs/handoffs/claude_shard_runs_of_model_past_{name}.md"
+    table = report.read_text().split("## Every batch", 1)[1].split("\n## ", 1)[0]
+    rows, widths = [], {}
+    for line in table.splitlines():
+        fields = [item.strip().replace(",", "") for item in line.strip("|").split("|")]
+        if not fields[0].isdigit():
+            continue
+        batch, role, kind, height, cost, size, depth, prefix = fields
+        require(int(batch) == len(rows) + 1, "missing or repeated batch")
+        rows.append((int(batch), role, kind, *map(int, (height, cost, size, depth))))
+        widths[int(batch)] = release.deploy_width(prefix)
+    return rows, widths
 
 
 def observe(state, signal, batch=200, role="runner"):
@@ -123,22 +151,9 @@ class PairTests(unittest.TestCase):
         self.assertEqual([sum(compact_size(receipt(trace, i)) for i in range(101, 110))
                           for trace in walks], [19517, 19513])
 
-    def reported(self):
-        report = Path(__file__).resolve().parents[1] / "docs/handoffs/claude_shard_runs_of_model_past_pair.md"
-        table = report.read_text().split("## Every batch", 1)[1].split("\n## ", 1)[0]
-        rows, widths = [], {}
-        for line in table.splitlines():
-            fields = [item.strip().replace(",", "") for item in line.strip("|").split("|")]
-            if not fields[0].isdigit():
-                continue
-            batch, role, kind, height, cost, size, depth, prefix = fields
-            rows.append((int(batch), role, kind, *map(int, (height, cost, size, depth))))
-            widths[int(batch)] = release.deploy_width(prefix)
-        self.assertEqual([r[0] for r in rows], list(range(1, 118)))
-        return rows, widths
-
     def test_reported_prices_and_bytes_separate_the_lookups_and_the_initial_lesson(self):
-        rows, widths = self.reported()
+        rows, widths = reported_walk("pair")
+        self.assertEqual(len(rows), 117)
 
         def totals(first, last):
             group = rows[first - 1:last]
@@ -160,7 +175,7 @@ class PairTests(unittest.TestCase):
             self.assertEqual(delta[1], widths[second[0]] - widths[first[0]])
 
     def test_reported_schedule_recovers_both_grants_and_the_emitted_pause_rows(self):
-        rows, widths = self.reported()
+        rows, widths = reported_walk("pair")
         fit = release.ReleaseRaceTests().fit_table
         host, result = fit(rows, self.fixture, "ModelPastPair", PairFixture, widths=widths)
         trace = host.trace
@@ -172,21 +187,12 @@ class PairTests(unittest.TestCase):
         self.assertEqual(joined[4][-1], ["OwnerConfirmed", *receipt(trace, 84)["details"]])
         self.assertEqual(compact_size(joined[4][-1]), 451)
 
-        # Execute the emitted Pause arm before sealPast replaces the rows
-        # with a cursor. Neither recovery route supplies the expected data.
-        arms = host.source.split("match [actor, facts, signal] {")[1].split("_ =>")[0].splitlines()
-        pause_arm, = (arm.strip() for arm in arms if '["Rests"]' in arm)
         cases = []
         for position, pause in enumerate(PAUSES[:-1], 1):
-            ask = receipt(trace, pause - 1)
-            signal = ["Answer", ask["effect"][1], ["Rests"]]
-            kind, after, effect, details = emitted(pause_arm, "helper", ask["state"][0], signal)
-            self.assertEqual((kind, effect, details), ("Pause", ["Quiet"], []))
-            cursor = ["Checkpoint", position, 11 + 4 * position, host.deploy_id(pause)]
-            self.assertEqual(len(after[3][1]), 15 if position == 1 else 5)
-            self.assertEqual(receipt(trace, pause)["details"], [cursor, after[3][1]])
+            page = host.emitted_page(position, pause)
+            self.assertEqual(receipt(trace, pause)["details"], page)
             for batch in (110 - position, 118 - position):
-                self.assertEqual(receipt(trace, batch)["details"][1], [cursor, after[3][1]])
+                self.assertEqual(receipt(trace, batch)["details"][1], page)
                 cases.append(page_comparison(trace, pause, batch))
         if os.getenv("MORK_BIN"):
             mork = Path(os.environ["MORK_BIN"])

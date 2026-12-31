@@ -9,11 +9,11 @@ from unittest.mock import patch
 
 from experiments.gslt.check_row_evidence import compare_actions
 from . import (activation_race, activation_replay, evidence, model_body, model_flat, model_past, model_past_pair as pair,
-               model_past_worker as worker, model_window)
+               model_past_worker as worker, model_window, test_model_release_race as release)
 from .test_activation_race import RUN, URI
 from .test_gslt import emitted
-from .test_model_past import PAUSES
-from .test_model_past_pair import PairFixture, observe
+from .test_model_past import PAUSES, page_comparison
+from .test_model_past_pair import PairFixture, observe, reported_walk
 from .test_model_past_worker import observation
 from .test_model_release_race import WRITES, compact_size
 from .test_model_return import broken_relay_evidence
@@ -223,7 +223,80 @@ class ResumeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unexpected deploy receipt"):
             self.host.replay(self.result, changed)
 
-    def recover_both(self, trace):
+    def test_reported_saving_separates_the_skipped_pages_from_the_common_reads(self):
+        rows, widths = reported_walk("resume")
+        self.assertEqual(len(rows), 115)
+
+        def totals(first, last):
+            group = rows[first - 1:last]
+            return sum(r[4] for r in group), sum(r[5] for r in group)
+
+        self.assertEqual(totals(1, 115), (38327862, 264947))
+        self.assertEqual(totals(1, 88), (31031676, 196329))
+        initial = totals(89, 92)
+        self.assertEqual(initial, (900787, 12231))
+        self.assertEqual(totals(93, 103), (3309153, 18262))
+        self.assertEqual(totals(104, 104), (773900, 6434))
+        resumed, cold = totals(105, 108), totals(109, 115)
+        self.assertEqual(resumed, (924384, 13343))
+        self.assertEqual(cold, (1387962, 18348))
+        skipped = totals(110, 112)
+        self.assertEqual(skipped, (463306, 5001))
+        # Compare each page with its other read. The first three were
+        # read before the stop, so exclude those deltas from the saving.
+        for left, right, difference in (
+            (90, 110, (-8, 0)), (91, 111, (-10, 0)), (92, 112, (262, 4)),
+            (105, 109, (136, 2)), (106, 113, (0, 0)), (107, 114, (0, 0)), (108, 115, (136, 2)),
+        ):
+            self.assertEqual(tuple(rows[right - 1][i] - rows[left - 1][i] for i in (4, 5)), difference)
+            self.assertEqual(widths[right] - widths[left], difference[1])
+        saving = tuple(c - r for c, r in zip(cold, resumed))
+        self.assertEqual(saving, (skipped[0] + 272, skipped[1] + 4))
+        self.assertEqual(tuple(i - s for i, s in zip(initial, saving)), (437209, 7226))
+
+    def test_reported_schedule_keeps_the_original_pair_across_the_eighth_pause(self):
+        rows, widths = reported_walk("resume")
+        fit = release.ReleaseRaceTests().fit_table
+        host, result = fit(rows, self.fixture, "ModelPastResume", PairFixture, widths=widths)
+        trace = host.trace
+        pin = [8, host.deploy_id(77), host.deploy_id(79)]
+        for batch, target, head in ((89, [], 8), (105, pin, 9), (109, pin, 9)):
+            self.assertEqual(receipt(trace, batch)["details"][1][1:3], [target, head])
+
+        # The eighth Pause and the release continuation belong to the new
+        # turn and earlier search. Neither supplies a page of this pair.
+        self.assertEqual(receipt(trace, 103)["details"], host.emitted_page(8, 103))
+        before = list(release.observations(trace, 88))
+        after = list(release.observations(trace, 104))
+        self.assertEqual([p for p, *_ in before], [7, 6, 5, 4, 3])
+        self.assertEqual([p for p, *_ in after], [2])
+        saved = {}
+        proofs = self.recover_both(trace, saved=saved)
+        self.assertEqual((saved["target"], saved["head"], compact_size(saved)), (pin, 8, 12816))
+        self.assertEqual(result["request_bytes"], [11000, 9567])
+        self.check_live_grants(host, proofs)
+
+        # Match both copies of each page to the emitted Pause and to the
+        # original confirmation. Page 4 names the first fresh read at 106.
+        self.assertEqual(receipt(trace, 92)["details"][1][1][-1], receipt(trace, 106)["details"][1][0])
+        cases = []
+        reads = (90, 91, 92, 106, 107, 108)
+        for first, cold, record in zip(reads, range(110, 116), before + after, strict=True):
+            index, _, offer, (status, send, hold, owner) = record
+            position = index - 1  # The first archive slot was a missing reply.
+            pause = PAUSES[position - 1]
+            page = host.emitted_page(position, pause)
+            self.assertEqual(receipt(trace, pause)["details"], page)
+            self.assertEqual(page[1][1], ["Did", "send.0", [status, ["Accepted", RUN, offer, send], hold, owner]])
+            for batch in (first, cold):
+                self.assertEqual(receipt(trace, batch)["details"][1], page)
+                cases.append(page_comparison(trace, pause, batch))
+        if os.getenv("MORK_BIN"):
+            mork = Path(os.environ["MORK_BIN"])
+            self.assertEqual(compare_actions(mork, "model_past.mm2", cases), {"Recovered": 12})
+            self.assertEqual(compare_actions(mork, "model_past_resume.mm2", [comparison(trace)]), {"Recovered": 1})
+
+    def recover_both(self, trace, *, saved=None):
         """Only the runner reads survive. Check the commands, including the first page after the stop."""
         def walk(first, last, saved, pin):
             batches = iter(range(first, last + 1))
@@ -246,7 +319,8 @@ class ResumeTests(unittest.TestCase):
             self.assertEqual(list(batches), [])
             return proofs
 
-        saved = {}
+        if saved is None:
+            saved = {}
         with self.assertRaises(InterruptedError):
             walk(89, 92, saved, [])
         pin = saved["target"]
@@ -255,11 +329,14 @@ class ResumeTests(unittest.TestCase):
         return resumed
 
     def test_both_recovered_requests_match_the_emitted_steps_and_live_grants(self):
-        trace = self.host.trace
-        arms = self.host.source.split("match [actor, facts, signal] {")[1].split("_ =>")[0].splitlines()
+        self.check_live_grants(self.host, self.recover_both(self.host.trace))
+
+    def check_live_grants(self, host, proofs):
+        trace = host.trace
+        arms = host.source.split("match [actor, facts, signal] {")[1].split("_ =>")[0].splitlines()
         ask, = (arm.strip() for arm in arms if '["Step"]' in arm)
         pages = {i: receipt(trace, pause)["details"] for i, pause in enumerate(PAUSES[:6], 1)}
-        for proof, position, step in zip(self.recover_both(trace), (8, 7), (77, 64), strict=True):
+        for proof, position, step in zip(proofs, (8, 7), (77, 64), strict=True):
             heard = receipt(trace, step - 1)["state"][0]
             kind, facts, effect, details = emitted(ask, "agent", heard, ["Step"])
             self.assertEqual((kind, facts, details), ("Ask", receipt(trace, step)["state"][0], []))
