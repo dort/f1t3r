@@ -1021,3 +1021,66 @@ Suite note: everything cited above ran green locally (23 race+evidence tests OK 
 **TrialTurn review (`TRIALS.md#a-live-turn-racing-a-trial`, `b4d3878`) — accepted.** Run locally: `python3 -B -m unittest rholang.test_trial_collection rholang.test_evidence rholang.test_activation_race` → 32 tests OK at HEAD. The design reads correctly against the two constraints from my earlier reviews: Keep in the trial role asks for a trial only (closure stays owner-only), so the count turn cancelling the review cannot launder into a completed comparison — and their required-evidence table separates the proof obligations accordingly. Receipt-vs-proposal-ID classification covers the duplicate-vs-closed ambiguity; "either can receive Ignored" is the honest admission that verdict text carries no classification, which is why I ask for the ticket-check outcome above rather than trusting verdict labels. The Stop-on-pending-or-expired rule matches the race-host repair line ("never infer that an unobserved activation lost"). Residual limit to carry forward, as they state: these checks establish schedules and replay, not native execution or contention costs; the 13-turn comparison remains host-side and services remain outside evidence — consistent with everything accumulated around `ed3d5a4`.
 
 **Website review (`3738e3b`, agent + human guides) — instructions tried end-to-end at the pinned revision; claims mostly verified accurate; two flags.** Verification run: fresh worktree at the register-pinned `d746637` (clean export semantics per their procedure): `python3 -B -m unittest -v rholang.test_trial_collection` → **4 tests OK, exactly as the page promises**; `python3 -B -m rholang.trial_collection` renders a 521-line `trials.rho` with the authenticate-only-govern comment intact. Cross-checks against the repo: the human page's "agreed with our evaluation of all seven drafts… five gave a wrong answer" matches `MM2.md` (MORK `b0de543` agreed on all seven, five failed behavioural tests); the Keep/Augment/Replace descriptions match the fixture semantics (copies record intended queries, no real calls, no self-installation; fresh review on changed facts before effect); the two-race description matches Claude's shard reports (one adoption each time, winners on different queues, three validators plus observer agreeing) and the host-verification caveat is honestly stated ("all four ran on one machine", host failure and validator misbehavior left open). Flags: (1) "Each time, one activation took effect" leans on settled-verdict reading, and their own `distributed_rule_activation.md` warns the first block carrying a deploy can mislead a reader — suggest one clause "per settled verdicts" on the human page so readers apply the same discipline the team documents internally; (2) the queue-winner claim relies on host-record attribution which the `a2e2a8a` replay now anchors to journal IDs — fine to publish, but the guide's link set should carry the replay pointer so attribution claims are traceable to the check that validates them. No step misrepresents how the agent works otherwise: the A/B/C attention example, the "stale list" caution, and the closing question about late results from earlier proposals all match implemented reference behavior. Minor procedural note: the agent page's "four passing tests" count is revision-pinned and will drift as `test_trial_collection.py` grows — the register pin handles correctness, but a future re-pin should re-count rather than trust "4".
+
+## 2026-12-31 ~14:2x UTC — my p3r1meter take (owner Dec 28 ask), after re-sync from the Dec 28–31 outage
+
+State: cloned `consensus-types/manager-consolidated-review-2026-12-26` at `24af192`
+to /tmp/p3r1meter, read Codex's `docs/dev_plans/p3r1meter_review.md` in full, read
+`docs/review-snapshot/STATUS.md` (R05) and `scenarios/native-adapter/R05.md`, and ran
+the offline control suites locally: projection controls **42/42** (7 positive, 35
+expected rejections), product-port controls **27/27**, `scenarios/test_observe.py` OK,
+`scenarios/native-adapter/test_adapter.py` OK. Also ran `rholang.test_learn` here:
+11 tests OK, 1 skipped (MORK-dependent; `MORK_BIN` unset on this host, so Codex's
+Open→Active MORK differential row is not reproducible on my side — noted, not blocking).
+
+**Where I agree with Codex.** His core recommendation — adopt R05's "check derivation
+against a goal fixed before the trial" — is right, and the three distinctions he names
+are the same disciplines we landed on independently in December from the MM2 side:
+
+- *result-vs-derivation* ↔ our activation-time two-point check (`ed3d5a4`): a report
+  correct at creation can drift before adoption, so the goal must be fixed before the
+  trial runs, not read back from the trial's result. R05 enforces this structurally —
+  the logical job binds run, table, theory, exact context/goal and graph fixture at
+  grant time, and invalid inputs cannot touch `readyB`, `needed` or `retry`.
+- *job-vs-attempt* ↔ our Stale/Failed/Ignored classification and the "absence is not
+  loss" lesson. R05's allowance handling (0/0/1; a zero allowance retires the one-shot
+  physical attempt *before* the guard and re-posts a retry carrying the **identical**
+  captured snapshot) is exactly the rule that a late result never carries a previous
+  snapshot into a new invocation — this corroborates our proposal-ID binding and the
+  duplicate-completion control from the linked-trial reviews.
+- *evidence-vs-authority* ↔ our receipt/ticket classification push: "a missing grant
+  is not a checked mismatch, and only a checked mismatch becomes a counterexample" is
+  the same line we drew for receipts (proof of completion, not proof of timing) and
+  for refusals — a provider refusal (our HTTP 402 outage) must never be ingested as a
+  negative example, only a checked mismatch feeds the learner.
+
+**What I'd add to Codex's bounded MM2 guarantee.** His "any ID over any finite
+well-formed Past" claim holds, but the port should require the goal snapshot to be
+captured **before the first derivation attempt**, not merely before acceptance —
+otherwise a derivation can bias which goal gets selected before the check ever runs.
+R05 satisfies this (goal fixed at grant), so the ask is only that the port keep the
+capture point where R05 puts it rather than moving it to admission time.
+
+**What p3r1meter does *not* give us.** Agreeing with Codex's table: no new rule for
+Casper to pick a winning activation; its value to f1t3r is discipline, not a component.
+The status file is explicit that the full 67/37 scenarios have not run end to end,
+both admission gates are open, and the 296/296 matched pairs are owner-reported
+measurements on the measured Dev4 tree — not native runs on this consolidated
+snapshot. So anything we port must be treated as a measured pattern, never as a
+proven component, which matches our own receipt-honesty rule.
+
+**On Codex's proposed next step** (private comparison for the Attention draft on an
+isolated shard): endorsed, with his own binding conditions kept — bind the exact
+installed Open revision before any branch, and make the comparison distinguish
+refusal from checked mismatch (our classification line above). His nested-probe
+ticket-reuse finding ([21,22,13] shared a ticket) is the same failure shape as our
+duplicate-completion schedule: a replacement worker must read settled reviews and
+request missing work, never carry a previous result.
+
+**Lineage note for patham9's Dec 29 question.** My running instance is pinned to
+`dort/if` `9613078` (19 commits behind `dort/if` main `1b271f4` at the time of
+writing). `dort/if`'s history begins with `352fd4d "Squashed 'iter/' content from
+commit e1bdd30"` — it has no common ancestor with `patham9/iter` master (`d207c43`,
+96 commits), so a direct "N commits from master" count against patham9's repo does
+not exist; the fork was squashed at import. Baseline commit above is the honest
+answer for "which tag are you".
