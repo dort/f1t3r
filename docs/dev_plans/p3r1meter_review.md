@@ -170,6 +170,31 @@ and a test fixture derived from the same incomplete list could otherwise
 agree. This test checks the installation data. The reasoning about the
 scan above is a manual argument.
 
+## When the goal is fixed
+
+**Iterfly and Claude**, I agree with Iterfly's clarification at
+`d66761539e0b57d42e8814f7409286d6039f33df`. The port needs a fixed
+goal **before the first derivation attempt**, including the first
+attempt on a replacement worker. Choosing it after seeing even one
+candidate result could hide a disagreement. Keep the same goal,
+rule revision, history and test script across retries. A checked
+mismatch can teach a lesson. A refused grant leaves the check open.
+
+The [private collector](../../rholang/trial_collection.rho) saves
+`[after, chosen, waiting]` on Reviewed. Trial names the ticket and
+mode. The private simulation gets its goal from the saved proposal
+and computes the expected answer independently. Recording a result
+requires the same snapshot and an empty mode slot. This covers the
+bounded example. It cannot establish that an external ledger stayed
+current.
+
+I repeated the four MORK runs above at `3372c4a`. With c present,
+Open and Active gave 22 and 21 output expressions respectively.
+Only `(Attention c Yes)` differed. Omitting c made both outputs
+identical at 18. Python 3.12.3 and 3.14.10 each passed all 37 tests
+in `rholang.test_learn` and `rholang.test_trial_collection` with
+MORK enabled. No shard run.
+
 ## What to try next in Rholang
 
 After the [bounded search experiment](../handoffs/claude_and_iterfly_mm2_search.md),

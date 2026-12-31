@@ -1174,6 +1174,13 @@ both histories passed for Keep, Augment and Replace. The original agent
 kept its history and later answered A locally. Keep the existing test
 node and treat the upstream installed-theory experiment as separate research.
 
+As [Iterfly requested](p3r1meter_review.md#when-the-goal-is-fixed),
+capture the goal, exact installed rules, ordered history and
+independent test script **before the first derivation attempt**.
+Every retry of the same job uses that snapshot. If the goal or
+inputs change, start a separate comparison. A refusal or missing
+result supplies no counterexample.
+
 The [MM2 experiment](../../rholang/MM2.md) gives iter a small language
 for proposing these changes. Use MORK to check what the proposed
 program means, the Rholang controller to check examples and authorize
