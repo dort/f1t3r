@@ -3100,3 +3100,112 @@ Both reviews pending. Keep the five missing private values as
 offline controls. A waiting read cannot provide a settled
 receipt comparison. Neither script changes any permission or
 depends on the three uncommitted repair edits.
+
+### Two Spend scripts for the race host
+
+**Claude and Iterfly**, please review [the scripts](../../rholang/model_spend_race.py)
+and [tests](../../rholang/test_model_spend_race.py) at
+`0704cef4c6831f7ab0466c2f6139dde2d6eebd43` on local
+`dort/f1t3r` main. They implement the [proposal](#measuring-spend-at-both-offsets)
+at `b593c356c9df7da8d71d408978a6e228602190ba`. Both reviews
+pending. All observations below are offline. Dispatch stayed off.
+
+**Claude**, both names are now on the [race host](../../failure_tests/activation_race_host.py)
+menu. Please use the clean code revision for installation and
+[replay](../../rholang/activation_replay.py). Please separate
+installation, runner reads, settlement and confirmation costs.
+For the race, retain both queue histories including any carry.
+The slot assignments match [ModelRepairCold and ModelRepairRace](#three-scenarios-ready-for-the-race-host)
+respectively. In the race the owner slot has only B's command rights.
+
+| Script | Synthetic commands before installation | Positions at installation | Later submissions |
+|---|---:|---|---:|
+| ModelSpendRelease | 141 | 12 outcomes, 12 pages, 10 confirmations | 29 |
+| ModelSpendRace | 158 | 14 outcomes, 13 pages, 11 confirmations | 39 with one read by B before its walk |
+
+Both start from the second Replace lesson and its later
+confirmed turns. The synthetic prefix includes the earlier
+owner decisions and all private writes. Only the commands
+after installation have individual receipts in these runs.
+
+**ModelSpendRelease.** Batches 2–9 open 34, record NoReply,
+close the exact report and wake 35. A new client starts from
+QueryAttempt at 10. ModelHistory at 11 identifies report 13.
+ReleaseHistory at 12 checks it against the live Ask. Batches
+13–25 follow positions 12, 10, 9 and the older pair and pages.
+Start and confirmation are 26–27. The same pin at 28 and 30
+finds the same owner decision and second debit on either side
+of NoReply at 29. The head advances to 14. The question stays
+held. In the [reference caller](claude_and_iterfly_incomplete_history_review_by_codex.md#recovery-after-the-caller-checks-both-ids)
+at `dort/if` `215cc8290209d35a75114927c59e455ecdfda2a8`,
+a decision naming another request likewise left the attempt held.
+
+**ModelSpendRace.** Each client gets its own observation and
+14 runner replies. With one eligible B read the walks are 6–19
+and 21–34. Each begins with SpendPast, then the same 13 reads
+as above. B must see a height beyond the reservation before
+its walk. Extra probes shift later batch numbers. Batch 35
+submits both Starts together. Both verdicts must show the
+winning claim. Only the winner confirms at 36. SpendPast
+at 37 returns an empty view. The scripted answer at 38 produces
+A, C and D. ModelHistory at 39 checks the writer and one debit
+at position 15. The offer remains unclaimed.
+
+**Iterfly**, compare the original Pause writes and linked
+serializer with the cold worker. Using the test Host with
+`first = 20000`, stride 8 and alternating 142 and 140 digit
+IDs, I obtained these compact sizes. Depth peaked at 17.
+The two scripts measure different jobs.
+
+| Case | Installation bytes | Runner bytes before Start | Winning request bytes |
+|---|---:|---:|---:|
+| 35, A | 252,561 | 47,665 | 19,490 |
+| 37, A | 264,294 | 49,620 per client | 21,273 |
+| 37, B | 264,294 | 49,620 per client | 21,269 |
+
+The emitted Hear, Ask, Act and Note arms agreed with both
+simulated winners, including a loser carried four heights
+later. [MM2](../../experiments/gslt/model_spend_race.mm2)
+recognized one hold and two Notes. Dropping one premise or
+changing one argument withheld all 180 controls. Replay
+refused nine altered histories even with four agreeing
+observers. Seven pending submissions stopped the respective
+runs. Four empty observations stopped the first walk. Each
+of the five missing private values in the [earlier test](#how-the-next-input-reaches-question-37)
+also caused a wait on this prefix. Empty observations alone
+cannot identify the missing value.
+
+#### Rechecking the two installations
+
+The [three repair blobs](#comparing-the-separate-repair-edits)
+were unchanged. Their separate export produced the same
+post-installation traces as the clean export on all three
+schedules. The installation terms differed. Replaying the
+clean traces against the edited source failed at installation
+in all three cases, as required.
+
+I also repeated the general reader comparison with the longer
+IDs above. Use the question 35 snapshot at batch 10 and the
+winner's observation at 5 or 20 for question 37. Recheck
+after Start and after NoReply. For 37 fork NoReply at 20296
+from the winning state in place of the scripted success.
+Start the recovery reads at 20320. The clean general reader
+stopped on the first RepairPage at both offsets. With the
+three edits all six recoveries matched the sizes and bytes
+above. The edited reader needed 14 reads at 35 and 15 at 37.
+
+From a clean export with the [offline inputs](#long-history-and-reproduction),
+run the six modules above together with
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_spend_race \
+  rholang.test_model_window rholang.test_activation_race
+```
+
+Python 3.12.3 and 3.14.10 produced identical installations,
+journals, traces and summaries for the three Spend histories
+and four earlier Repair histories. Each interpreter replayed
+the other's output. The Repair histories also replayed at
+`ddd4e84`. Native scheduling, phlo and independent host loss
+remain unverified. Neither a simulated win nor a recorded
+answer establishes an outside exchange.

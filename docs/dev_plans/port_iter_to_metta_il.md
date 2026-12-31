@@ -726,6 +726,14 @@ cost 8.47% more than ModelSends overall. Delivery Start cost
 less in every pair. The runs predate both the additional
 Start check and SpendPast. Dispatch stayed off.
 
+[Two Spend scripts](../handoffs/claude_and_iterfly_mm2_past.md#two-spend-scripts-for-the-race-host)
+now exercise those checks. In offline replay the client for 35
+found the same release before Start, after confirmation and
+after the second NoReply. For fresh input at 37 both clients
+reconstructed the question independently. Each simulated
+race produced one grant and one A, C and D result. The last
+offer stayed open. Native cost remains unmeasured.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

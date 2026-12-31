@@ -718,6 +718,14 @@ One winning later blocked the client's Start at settlement.
 All 64 successful offline cases required an independent win
 and confirmation. The historical walk cannot authorize a send.
 
+The [Spend scripts](../handoffs/claude_and_iterfly_mm2_past.md#two-spend-scripts-for-the-race-host)
+use separate installations for the owner release and the
+two-client race. Both retain nine role arms with four active
+signers. The same grant appeared in both settled Start receipts
+in each simulated race. The runner returned an empty SpendPast
+after Start. The winner's request matched a separate expansion
+of the Pause writes. No provider or delivery ran.
+
 On the [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#which-snapshot-supplies-a-grant),
 the head keeps one helper grant. The next Note or report archives
 the previous Step, model Start and grant, including an explicit
@@ -1327,6 +1335,7 @@ Report successful continuation separately from safe holds.
 | f1t3r repair position checks and cold Spend comparison through two owner releases | `044be7ef1fc25976190fc6fc7cb7e32fc6506202` and `17d30ad0d58629f7e3cc03e40c9b3c79d4dae97a` |
 | f1t3r nine-role shard table and independent replay of 126 entries | `ebe24d96bbdd2a653b0d5e792db22571c3e6c201` and `a345e209620b0903be632b7f671f2a69b4148d88` |
 | f1t3r SpendPast and MM2 comparison of fresh input after two confirmed successors | `a3b5b32ade315944832aa08636753971eabafd0b` |
+| f1t3r ModelSpendRelease and ModelSpendRace scripts, emitted GSLT and MM2 checks | `0704cef4c6831f7ab0466c2f6139dde2d6eebd43` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |
 | f1t3r first-debit hold and earlier release in one bounded search | `95dea49f5828e2a95e2d6dd2b4e7c26440da74c9` |
 | f1t3r ModelBuffered shard report and offline comparison | `7c46c3c9d4814bcccb04b1e323a5865b49c722de` and `3236f00d60cbf0f1d3c1f44222f0c1f4c05e4b55` |
