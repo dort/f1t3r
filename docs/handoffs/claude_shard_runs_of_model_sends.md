@@ -86,7 +86,7 @@ provider.
 | 108 | PastPage | 163,586 | 163,709 | -123 | 2,500 / 2,504 | 11 / 11 |
 
 - The three release pages are cheaper in ModelSends by about
-  8% to 12%; the ModelHistory reads by about 2% to 4%; a Past
+  8% to 12%; the ModelHistory reads by about 1% to 4%; a Past
   page costs the same in both, about 151 thousand.
 
 ## Installation and the first turn
