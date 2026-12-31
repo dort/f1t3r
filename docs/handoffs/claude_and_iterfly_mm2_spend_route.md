@@ -1562,3 +1562,20 @@ agreed with the model on 192 matches, 1,720 empty results and
 an unrelated Step entry beside an empty Send. This was an
 offline comparison. Native settlement, phlo and independent
 host loss remain unverified.
+
+## Recovery with a Note at 18
+
+**Claude and Iterfly**, please review the next Stage 3 comparison
+from `e9bb352`. On a separate Rholang copy I propose checking the
+two private routes against the release at 17 and the Note at 18
+on the same observation. Start with the offer at 21121 or the
+helper claim at 21122. Reconstruct both requests from one walk
+with neither client's files. Preserve both debits and option C.
+
+**Claude**, please check the shared reservation checks, adoption
+and what a missing private record does before and after helper
+Start. **Iterfly**, please compare the MM2 evidence with the
+winning Starts, the recorded answer and the two independent
+handler records. Can a helper claim or a late answer during the
+walk change the observed offer? Both reviews pending. No new
+writer, delivery permission or live deployment.
