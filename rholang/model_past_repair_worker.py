@@ -1,6 +1,11 @@
 """Check the new question after a repair, or read the finished history without a grant."""
-from . import (model_clients, model_clients_worker, model_debits_worker, model_encoding_worker,
-               model_past, model_past_worker as worker, pending_query_worker, task_tool)
+from copy import deepcopy
+import json
+
+from experiments.gslt.task_changes import encode
+from . import (model_body, model_clients, model_clients_worker, model_debits_worker, model_encoding_worker,
+               model_past, model_past_worker as worker, model_return_worker, pending_query_worker,
+               query_start_worker, task_tool)
 from .probe import require
 from .protocol import check_receipt, run_id
 
@@ -27,6 +32,14 @@ def offer_witness(extra, *, at_head):
             raise ValueError("missing or inconsistent repair delivery")
 
 
+def repair_key(target):
+    match target:
+        case [int(pos), str(ask), str(winner)] if (type(pos) is int and 4 < pos < 2**63
+                                                   and ask and winner and ask != winner):
+            return [ask, winner]
+    raise ValueError("invalid repair target")
+
+
 def recover(run, batch, heights, *, capacity, walk=None, target=None):
     """Read the repair at the head or at [position, Step, Start].
 
@@ -40,14 +53,7 @@ def recover(run, batch, heights, *, capacity, walk=None, target=None):
     require(type(saved) is dict, "invalid saved Past walk")
     read = model_past.verified_reader(batch, heights)
     target = [] if target is None else target
-    match target:
-        case []:
-            key = []
-        case [int(pos), str(ask), str(winner)] if (type(pos) is int and 4 < pos < 2**63
-                                                   and ask and winner and ask != winner):
-            key = [ask, winner]
-        case _:
-            raise ValueError("invalid repair target")
+    key = [] if target == [] else repair_key(target)
     reply, ref = read(["RepairLink", target])
     match reply:
         case {"details": [_, [at, count, [[str(step), str(start)], _] as current,
@@ -97,11 +103,17 @@ def live_start(before, batch, *, capacity):
 
 def unreported(run, batch, heights, *, capacity):
     """Recover a first debit before Note. Only the original live session can dispatch."""
+    return _claim(run, batch, heights, capacity)
+
+
+def _claim(run, batch, heights, capacity, *, writer=None, recheck=False):
     run_id(run)
     require(type(capacity) is int and capacity > 0, "invalid byte capacity")
     read = model_past.verified_reader(batch, heights)
     reply, ref = read(["RepairClaim"])
-    match reply:
+    # The reader can reuse its receipt buffer while we follow the pages.
+    # Use one private copy for both reconstruction and the final comparison.
+    match deepcopy(reply):
         case {"details": [_, ["Unreported", at, count, previous, debit,
                               [fields, base, ["AwaitAnswer", ["Number", n],
                                ["Context", store, ["Question", event, step],
@@ -123,41 +135,92 @@ def unreported(run, batch, heights, *, capacity):
     _, spent, cap, _, _ = model_debits_worker.check_debit(
         debit, ref, store[1], limit=2, position=count + 1, key=key, source=event, previous=previous, through=through)
     require(spent == 1, "expected a first debit")
-    expanded = prompt(run, batch, heights, capacity, base, through, context, n, [ref, start],
-                      target=[count, *previous])
+    writers = [ref, start]
+    if writer is not None:
+        writers.append(writer)
+    expanded = prompt(run, batch, heights, capacity, base, through, context, n, writers,
+                      target=[count, *previous], recheck=record if recheck else None)
     proof = dict(status="Unreported", observed=at, head=count, number=n, event=event, key=key, previous=previous,
                  client=claim[0], started=claim[2], through=through, recipe=recipe, spent=spent, cap=cap,
                  repair=store[1], provider=None, **files)
     return worker.expanded_note(run, proof, assignment, recipe, expanded, capacity)
 
 
-def latest(run, batch, heights, *, capacity):
-    """Recover the revised Note as observed, even if the helper wins during the walk."""
+def saved_return(run, batch, heights, *, capacity, uri, records=None, prepared=None, submission=None):
+    """Compare an independently verified fixture copy. Never prepare, sign or send one.
+
+    Readiness for first publication comes from outside this walk. A final
+    observation can rule out forwarding, but cannot reserve the live job.
+    """
+    writer = None
+    if prepared is None:
+        require(submission is None, "publication evidence without a copy")
+    else:
+        require(isinstance(prepared, str), "missing original deploy text")
+        match json.loads(prepared):
+            case {"deploy": str(identity)} if identity:
+                writer = identity
+            case _:
+                raise ValueError("missing saved writer")
+    ready = writer is not None and submission == {"ready": writer}
+    has_log = records is not None and records != []
+    proof = _claim(run, batch, heights, capacity, writer=writer, recheck=ready and has_log)
+    step, start = proof["key"]
+    proof["target"] = [proof["head"] + 1, step, start]
+    reports = model_body.reports(start)
+    if has_log:
+        expected = dict(run=run, request_id=step, attempt=proof["number"] + 1,
+                        payload=bytes.fromhex(proof["request_body"]))
+        reports = [report for report in reports if query_start_worker.matches_bytes(
+            records, expected, model_body.response_bytes(report), status=200)]
+        require(len(reports) == 1, "different repair exchange")
+        proof["provider"] = 200
+    if writer is None:
+        return proof
+    prefix = ["AnswerModel", ["Number", proof["number"]], proof["event"], step,
+              [proof["repair"], proof["recipe"]], start, ["Wants", "open_tasks"]]
+    terms = (worker.command_term(run, uri, [*prefix, report]) for report in reports)
+    require(any(prepared == encode(dict(signer=proof["client"], deploy=writer, term=term)).decode()
+                for term in terms), "different saved return")
+    if ready:
+        if proof["provider"] == 200:
+            proof["relay"] = prepared
+    elif submission is not None:
+        proof["submission"] = model_return_worker.observed_status(submission, writer)
+    return proof
+
+
+def latest(run, batch, heights, *, capacity, target=None):
+    """Recover the revised Note at the head or at a saved claim's exact position and key."""
     run_id(run)
     require(type(capacity) is int and capacity > 0, "invalid byte capacity")
     read = model_past.verified_reader(batch, heights)
-    reply, ref = read(["RepairHead"])
-    match reply:
-        case {"details": [_, [at, count, [[str(step), str(start)], _] as slot, adopted, *extra]]}:
-            require(type(count) is int and 4 < count < 2**63, "invalid revised head")
+    key = [] if target is None else repair_key(target)
+    signal = ["RepairHead"] if target is None else ["RepairReturn", target]
+    reply, ref = read(signal)
+    match deepcopy(reply):
+        case {"details": [_, [at, position, [[str(step), str(start)], _] as slot, adopted, *extra]]}:
+            require(type(position) is int and 4 < position < 2**63, "invalid revised head")
         case _:
             raise ValueError("missing revised head")
-    check_receipt(reply, dict(run=run, kind="RepairHead", effect=["Quiet"],
-                              details=[ref, [heights[-1][2], count, slot, adopted, *extra]]))
+    require(target is None or position == target[0], "wrong return position")
+    check_receipt(reply, dict(run=run, kind=signal[0], effect=["Quiet"],
+                              details=[ref, [heights[-1][2], position, slot, adopted, *extra]]))
     job = offer_witness(extra, at_head=True)
-    proof, assignment, recipe = worker.checked_slot(run, ref, at, count, [], slot,
+    proof, assignment, recipe = worker.checked_slot(run, ref, at, position, key, slot,
                                                     clients=model_clients.CLIENTS, job=job)
     store = proof["context"][1]
     require(store[0] == 4, "expected the revised tool")
     check_receipt({"adoption": adopted}, {"adoption": decision(store, proof["base"])})
     writers = [ref, proof["key"][1], proof["note"], *proof["delivery"][1:2]]
     expanded = prompt(run, batch, heights, capacity, proof["base"], proof["through"],
-                      proof["context"], proof["number"], writers, target=[count - 1, step, start],
+                      proof["context"], proof["number"], writers, target=[position - 1, step, start],
                       outcome=(proof["value"], proof["prediction"]))
     return worker.expanded_note(run, proof, assignment, recipe, expanded, capacity)
 
 
-def prompt(run, batch, heights, capacity, base, through, context, n, writers, *, target=None, outcome=None):
+def prompt(run, batch, heights, capacity, base, through, context, n, writers, *,
+           target=None, outcome=None, recheck=None):
     """Follow later confirmed turns back to the comparison, then the two original Notes."""
     _, store, (_, event, step), rows = context
     require(len(rows) == 2, "expected one lesson checkpoint")
@@ -214,6 +277,12 @@ def prompt(run, batch, heights, capacity, base, through, context, n, writers, *,
     if not lesson:
         require(base == old["base"], "different original base")
     expanded = expand_history(run, read, saved, old, writers, context, n, lesson_page=lesson, outcomes=results)
+    if recheck is not None:
+        tag, _, position, previous, debit, live = recheck
+        again, reader = read(["RepairReturn", [position + 1, *debit[3]]])
+        current = [tag, heights[-1][2], position, previous, debit, live]
+        check_receipt(again, dict(run=run, kind="RepairReturn", effect=["Quiet"], details=[reader, current]))
+        writers.append(reader)
     check_writers(run, saved, old, earlier, writers)
     expanded[3][1:1] = prefix
     return expanded

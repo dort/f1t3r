@@ -399,9 +399,12 @@ class Processes:
                 start = self.tokens.index(token, bodies[name]) - expected.index(token)
                 require(self.tokens[start:start + len(expected)] == expected, f"unexpected {name} pair lookup")
         if "repairClaim" in bodies:
-            require({"readClaim", "repairPage"} <= bodies.keys() and self.tokens.count("repairClaim") == 3
+            require({"readClaim", "repairPage", "repairReturn"} <= bodies.keys()
+                    and self.tokens.count("repairClaim") == 4 and self.tokens.count("repairReturn") == 3
                     and self.signatures["repairClaim"] == ["@facts", "@store", "@job", "@decisions",
-                                                          "@index", "@height", "out"],
+                                                          "@index", "@height", "out"]
+                    and self.signatures["repairReturn"] == ["@facts", "@store", "@job", "@decisions",
+                                                           "@index", "@target", "@height", "out"],
                     "unexpected repair claim channels")
             for name, token, pattern in (
                 ("entry", '"RepairClaim"', """["RepairClaim"]] => { for (@actor <- role) { if (actor == "runner") {
@@ -414,6 +417,19 @@ class Processes:
                     not (4 > through) and not ((through - 4) > at) and not (at > height)"""),
                 ("repairClaim", "readClaim", """{ readClaim!(facts, store, job, decisions, index, step, height, *out)
                     } else { out!([]) }"""),
+                ("entry", '"RepairReturn"', """["RepairReturn", target]] => {
+                    for (@actor <- role) { if (actor == "runner") {
+                    for (@facts, @store, @job, @journal <<- cell & @index <<- archive) {
+                    new result in { repairReturn!(facts, store, job, journal.nth(0), index, target, height, *result)"""),
+                ("repairReturn", "repairClaim", """match target { [Int, String, String] => {
+                    if (target.nth(0) == (index.nth(0) + 1)) {
+                      match index.nth(3) { [_, 1, 2, [step, start], []] => {
+                        if (target == [index.nth(0) + 1, step, start]) {
+                          repairClaim!(facts, store, job, decisions, index, height, *out)
+                        } else { out!([]) }
+                      } _ => out!([]) }
+                    } else { repairLink!(index, decisions, facts, store, job, target, height, true, *out) }
+                    } _ => out!([]) }"""),
             ):
                 expected = TOKEN.findall(pattern)
                 start = self.tokens.index(token, bodies[name]) - expected.index(token)
@@ -457,9 +473,9 @@ class Processes:
                                  '{ out!([height, index.nth(0), pin, page, ["Delivery", slot]]) }')
             require(self.tokens[start:start + len(tail)] == tail, "unexpected repair confirmation")
         if "repairLink" in bodies:
-            require("pastPair" in bodies and self.tokens.count("repairLink") == 4
+            require("pastPair" in bodies and self.tokens.count("repairLink") == 5
                     and self.signatures["repairLink"] == ["@index", "@decisions", "@facts", "@store", "@job",
-                                                          "@target", "@height", "@headOnly", "out"],
+                                                          "@target", "@height", "@singleNote", "out"],
                     "unexpected repair channels")
             # On the repair copy both lookups follow the actual holder of
             # the preceding grant. Its priority window belongs to its Ask.
@@ -497,7 +513,8 @@ class Processes:
                         (client == "clientA" or (client == "clientB" and started > through)) and
                         not (4 > through) and not ((through - 4) > started) and not (started > noted) and
                         not (noted > claimed) and not (claimed > height) and"""),
-                ("repairLink", "if", """if (position > 4 and key == [step, start] and step == ask and step == ref and
+                ("repairLink", "if", """if (position > 4 and (position != index.nth(0) or key == index.nth(1)) and
+                    key == [step, start] and step == ask and step == ref and
                     (client == "clientA" or (client == "clientB" and started > through)) and
                     not (4 > through) and not ((through - 4) > started) and not (started > noted) and
                     not (noted > height) and event == input and active == repair and repair == owner and start == writer and
@@ -513,7 +530,7 @@ class Processes:
                       phase!(true, [job]) } else { phase!(false, []) } }
                     ["helper", sender, claimed] => {
                       if (noted > claimed or claimed > height) { phase!(false, []) }
-                      else { match [headOnly, job] {
+                      else { match [singleNote and position == index.nth(0), job] {
                         [true, ["Offered", _]] => phase!(false, [])
                         [true, ["Started", offer, winner]] =>
                           phase!(offer == current.nth(1).nth(1).nth(4) and winner == sender, [])
@@ -525,7 +542,7 @@ class Processes:
                       } }
                     }
                     _ => phase!(false, [])
-                    } | for (@valid, @witness <- phase) { match [valid, headOnly] {
+                    } | for (@valid, @witness <- phase) { match [valid, singleNote] {
                       [true, true] => {
                         if (decisions.get(ticket) == [["Decide", ticket, test, mode], repair,
                             "Adopted", [3, restored], [4, repair]]) {

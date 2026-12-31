@@ -17,6 +17,8 @@ class Repair(model_past_pair.PastPair):
         snapshot = "@facts, @store, @job, @journal <<- cell & @index <<- archive"
         claim = last_batch.reader_route(run, "RepairClaim", '["RepairClaim"]', snapshot,
                                         "repairClaim!(facts, store, job, journal.nth(0), index, height, *result)")
+        saved = last_batch.reader_route(run, "RepairReturn", '["RepairReturn", target]', snapshot,
+                                       "repairReturn!(facts, store, job, journal.nth(0), index, target, height, *result)")
         route = last_batch.reader_route(run, "RepairLink", '["RepairLink", target]', snapshot,
                                         "repairLink!(index, journal.nth(0), facts, store, job, target, height, false, *result)")
         head = last_batch.reader_route(run, "RepairHead", '["RepairHead"]', snapshot,
@@ -46,9 +48,9 @@ class Repair(model_past_pair.PastPair):
                                 not (priorStart > priorNote) and
                                 not (priorNote > sent) and not (sent > height) and
                                 priorEvent == source and source != event and spent =='''),
-            ("readPage, pastPair,", "readPage, pastPair, repairClaim, repairPage, repairLink,"),
+            ("readPage, pastPair,", "readPage, pastPair, repairClaim, repairReturn, repairPage, repairLink,"),
             ("  contract entry(", layer.replace("RUN_ID", run) + "\n  contract entry("),
-            (history, page + route + head + claim + history),
+            (history, page + route + head + claim + saved + history),
         ):
             require(source.count(old) == 1, f"unexpected PastPair controller near {old}")
             source = source.replace(old, new)
@@ -66,11 +68,14 @@ class Repair(model_past_pair.PastPair):
                 and (sent is None or noted <= sent <= height))
 
     def transition(self, state, actor, signal, deploy, *, run, height, preferred):
-        if signal[:1] in (["RepairLink"], ["RepairPage"], ["RepairHead"], ["RepairClaim"]) and actor != "runner":
+        if actor != "runner" and signal[:1] in (
+                ["RepairLink"], ["RepairPage"], ["RepairHead"], ["RepairClaim"], ["RepairReturn"]):
             return "Ignored", state, ["Quiet"], []
         match signal:
             case ["RepairClaim"]:
                 view = self.claim(state, height)
+            case ["RepairReturn", target]:
+                view = self.saved_return(state, run, target, height)
             case ["RepairPage", cursor, target]:
                 result = super().transition(state, actor, ["PastPage", cursor], deploy,
                                             run=run, height=height, preferred=preferred)
@@ -80,7 +85,7 @@ class Repair(model_past_pair.PastPair):
             case ["RepairLink", target]:
                 view = self.link(state, run, target, height)
             case ["RepairHead"]:
-                view = self.link(state, run, [], height, head_only=True)
+                view = self.link(state, run, [], height, single_note=True)
             case _:
                 return super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
         if view is None:
@@ -98,6 +103,16 @@ class Repair(model_past_pair.PastPair):
                         and debit == [event, 1, 2, [step, start], []] and recipe == expected
                         and self.valid_start(client, through, at, height) and height < self.cutoff):
                     return model_claim.snapshot(state[:6], step, height)
+        return []
+
+    def saved_return(self, state, run, target, height):
+        """Use the same position before and after the winning AnswerModel."""
+        match target:
+            case [int(position), str(step), str(start)] if type(position) is int:
+                if position == state[4][0] + 1:
+                    claim = self.claim(state, height)
+                    return claim if claim and claim[4][3] == [step, start] else []
+                return self.link(state, run, target, height, single_note=True)
         return []
 
     def page(self, state, run, page, target, height):
@@ -140,7 +155,7 @@ class Repair(model_past_pair.PastPair):
             return None
         return []
 
-    def link(self, state, run, target, height, *, head_only=False):
+    def link(self, state, run, target, height, *, single_note=False):
         decisions, index, slots = state[3:6]
         count, head = index[:2]
         match target:
@@ -160,7 +175,8 @@ class Repair(model_past_pair.PastPair):
                    ["Question", event, ask], [["User", "query-send"], ["Checkpoint", page, total, _]] as past],
                   ["send.0", "fixture", source, query, ["Number", n], active, _, value] as offer, _, noted],
                   delivery, [["HTTP", "200", _, writer, _, _], debit]]]:
-                if not (position > 4 and key == [step, start] and step == ask == query and event == source
+                if not (position > 4 and (position != count or key == head)
+                        and key == [step, start] and step == ask == query and event == source
                         and self.valid_grant(client, through, started, noted, height)
                         and repair == active == owner and start == writer and debit == [event, 1, 2, key, []]
                         and mode in ("Augment", "Replace") and ticket in decisions):
@@ -178,7 +194,7 @@ class Repair(model_past_pair.PastPair):
                     return []
                 witness = [state[2]]
             case ["helper", sender, claimed] if noted <= claimed <= height and job != ["Offered", offer]:
-                if head_only:
+                if single_note and position == count:
                     match job:
                         case ["Offered", _]:
                             return []
@@ -190,10 +206,10 @@ class Repair(model_past_pair.PastPair):
                                 return []
             case _:
                 return []
-        if head_only:
+        if single_note:
             if decisions[ticket] != [["Decide", ticket, check, mode], repair, "Adopted", [3, base], [4, repair]]:
                 return []
-            return [height, count, current, decisions[ticket], *witness]
+            return [height, position, current, decisions[ticket], *witness]
         prior = self.read_prior(state[-2], state, run, [position - 1, old, grant], height)
         if not prior:
             return prior

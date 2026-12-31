@@ -18,6 +18,28 @@
     }
   } |
 
+  // The next Note will occupy count + 1. A replacement following a
+  // particular Start must not switch to a newer job while checking Past.
+  contract repairReturn(@facts, @store, @job, @decisions, @index, @target, @height, out) = {
+    match target {
+      [Int, String, String] => {
+        if (target.nth(0) == (index.nth(0) + 1)) {
+          match index.nth(3) {
+            [_, 1, 2, [step, start], []] => {
+              if (target == [index.nth(0) + 1, step, start]) {
+                repairClaim!(facts, store, job, decisions, index, height, *out)
+              } else { out!([]) }
+            }
+            _ => out!([])
+          }
+        } else {
+          repairLink!(index, decisions, facts, store, job, target, height, true, *out)
+        }
+      }
+      _ => out!([])
+    }
+  } |
+
   // The first question under revision four points at the lesson.
   // Each subsequent Pause adds one delivery page and the associated
   // Note adds one archive position. Follow both back to the lesson.
@@ -86,7 +108,7 @@
   // The runner peeked at the cell and archive together. Follow the
   // model link between Notes. A local query and a new MM2 lesson
   // each produced a Pause without adding a model outcome.
-  contract repairLink(@index, @decisions, @facts, @store, @job, @target, @height, @headOnly, out) = {
+  contract repairLink(@index, @decisions, @facts, @store, @job, @target, @height, @singleNote, out) = {
     new selected, loaded in {
       match target {
         [] => selected!(index.nth(0), index.nth(1))
@@ -103,7 +125,8 @@
             delivery, [["HTTP", "200", _, writer, _, _], debit]]] => {
             // A retains priority through the last reserved height. Either
             // client can win later. Only the recorded winner owns this Note.
-            if (position > 4 and key == [step, start] and step == ask and step == ref and
+            if (position > 4 and (position != index.nth(0) or key == index.nth(1)) and
+                key == [step, start] and step == ask and step == ref and
                 (client == "clientA" or (client == "clientB" and started > through)) and
                 not (WINDOW > through) and
                 not ((through - WINDOW) > started) and not (started > noted) and
@@ -130,7 +153,7 @@
                     else {
                       // A historical link can coexist with a later job.
                       // At the head a live send must name this exact grant.
-                      match [headOnly, job] {
+                      match [singleNote and position == index.nth(0), job] {
                         [true, ["Offered", _]] => phase!(false, [])
                         [true, ["Started", offer, winner]] =>
                           phase!(offer == current.nth(1).nth(1).nth(4) and winner == sender, [])
@@ -145,7 +168,7 @@
                   _ => phase!(false, [])
                 } |
                 for (@valid, @witness <- phase) {
-                  match [valid, headOnly] {
+                  match [valid, singleNote] {
                     // Later Notes need not immediately follow the lesson.
                     // The reader follows their sealed pages by the keys here.
                     [true, true] => {

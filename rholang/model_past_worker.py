@@ -20,6 +20,10 @@ def number(n):
 
 def command_term(run, uri, signal):
     """Check the same closed literal alphabet without expanding a number into a tree."""
+    if signal[:1] == ["RepairReturn"]:
+        require(len(signal) == 2 and signal[1] != [], "expected a saved return target")
+        model_counted.command_term(run, uri, ["ModelHistory", signal[1]])
+        return bound.invoke(uri, [run_id(run), signal])
     if signal[:1] == ["RepairPage"]:
         require(len(signal) == 3, "expected a checkpoint and a Note target")
         model_counted.command_term(run, uri, ["PastPage", signal[1]])

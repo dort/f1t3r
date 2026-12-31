@@ -1,0 +1,18 @@
+; The two snapshots omit only the read height. Match the live grant
+; again after checking the pages. Only a ready original can qualify.
+(exec 11 (, (Before $v $position $step $start $snapshot $grant)
+            (After $v $position $step $start $snapshot)
+            (Grant $v $step $start $grant)
+            (Unreported $v $client $event $step $start $repair $recipe $n $request)
+            (Logged $v $step $start $client $request 200 $response)
+            (Copy $v $client $event $step $start $repair $recipe $n $response $writer)
+            (Publication $v $writer Ready))
+         (, (Action $v Relay $writer)))
+
+; After settlement use the actual offer, even when another deploy
+; from the same winner carried identical bytes.
+(exec 12 (, (Target $v $position $step $start)
+            (Answered $v $position $step $start $client $event $repair $request $response $writer $value)
+            (Logged $v $step $start $client $request 200 $response)
+            (Offer $v $event $step $repair $writer $value))
+         (, (Action $v Applied $writer)))
