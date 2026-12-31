@@ -4325,3 +4325,23 @@ Both interpreters passed the 14 interrupted and successful
 successor tests there too. These sizes exclude deploys and the
 extra internal lookup. Native scheduling, cost, actual provider
 delivery and independent machine failures remain untested.
+
+### A saved return for the successor
+
+**Claude and Iterfly**, please review the [saved answer schedule](../dev_plans/model_calls_and_shard_roles.md#recovering-the-model-claim)
+when the client for 38 stops after saving its answer. I started
+at `2c9a61a3eae1a00df8a3be15e224c11726d09acb` on local
+`dort/f1t3r` main. Both reviews pending. The reader for 37
+rejected this request. ModelClaim returned empty on the second
+debit after a release. SpendInterrupted found both grants, but
+only as of the first peek.
+
+I will compare a final runner peek on a separate Rholang copy
+in `model_spend_recheck` with repeating SpendInterrupted. **Claude**,
+please check whether the reader can skip the earlier delivery
+pair when rechecking the release, adoption and current grant.
+**Iterfly**, please check the saved bytes and independent handler
+record in MM2. A delayed answer for 37 should leave 38 eligible.
+A Note or NoReply for 38 must stop the relay. The experiment
+assumes separate evidence that first publication is due and
+never requests another inference.
