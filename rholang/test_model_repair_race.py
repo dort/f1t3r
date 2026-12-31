@@ -58,32 +58,51 @@ class CheckpointTests(unittest.TestCase):
                               [(name, k, model_flat.pack(v)) for name, k, v in expected])
 
     def reported(self, scenario, width_hint=None, *, fixture=Nine, report="model_repair"):
+        rows, result, host = self.reported_host(scenario, width_hint, fixture=fixture, report=report)
+        return rows, result, host.trace
+
+    def reported_host(self, scenario, width_hint=None, *, fixture=Nine, report="model_repair"):
         """Check every public row at its execution height. The writer IDs are synthetic."""
         path = Path(__file__).resolve().parents[1] / f"docs/handoffs/claude_shard_runs_of_{report}.md"
-        section = re.split(rf"^## {scenario}[:\n]", path.read_text(), maxsplit=1, flags=re.M)[1]
+        section = re.split(rf"^## {scenario}[:,\n]", path.read_text(), maxsplit=1, flags=re.M)[1]
         table = section.split("\n## ", 1)[0]
-        rows, heights = [], {}
+        rows, heights, merges = [], {}, {}
         for line in table.splitlines():
             fields = [item.strip() for item in line.strip("|").split("|")]
             if len(fields) != 9 or not fields[0].isdigit():
                 continue
             batch, queue, role, kind, at, price, size, depth, merge = fields
             b, q, h, cost, length, level = (int(s.replace(",", "")) for s in (batch, queue, at, price, size, depth))
-            self.assertEqual(merge, "rejected, carried" if q == 2 else "")
             rows.append((b, role, kind, h, cost, length, level))
             heights[b, q] = h
+            merges[b, q] = merge
         self.assertEqual(len(heights), len(rows))
+        # These reports list submissions in queue order. Execute the earlier
+        # carrier first without renumbering either writer in the batch.
+        orders = {}
+        for (b, q), merge in merges.items():
+            if (b, 2) not in heights:
+                self.assertEqual(merge, "", b)
+                continue
+            self.assertNotEqual(heights[b, 1], heights[b, 2], b)
+            earlier = 1 if heights[b, 1] < heights[b, 2] else 2
+            self.assertEqual(merge, "" if q == earlier else "rejected, carried", (b, q))
+            orders[b] = (0, 1) if earlier == 1 else (1, 0)
         widths = width_hint
 
         class Reported(fixture):
+            def __init__(self):
+                super().__init__(scenario, heights=heights)
+                self.orders.update(orders)
+
             def deploy_id(self, number):
                 return str(number).zfill((widths or {}).get(number, 140))
 
         if widths is None:
-            probe = Reported(scenario, heights=heights)
+            probe = Reported()
             probe.run(scenario)
             widths = release.ReleaseRaceTests().infer_widths(rows, probe.trace)
-        host = Reported(scenario, heights=heights)
+        host = Reported()
         result = host.run(scenario)
         self.assertEqual(host.replay(result, host.trace), result)
         for (b, role, kind, at, _, size, depth), (batch, queue), item in zip(rows, heights, host.trace, strict=True):
@@ -92,7 +111,7 @@ class CheckpointTests(unittest.TestCase):
             self.assertEqual((reply["kind"], release.compact_size(reply), release.levels(reply)), (kind, size, depth), b)
             if b > 1:
                 self.assertEqual(reply["height"], at)
-        return rows, result, host.trace
+        return rows, result, host
 
 
 class NineTests(CheckpointTests):

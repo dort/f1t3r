@@ -127,6 +127,83 @@ class PageRaceTests(SpendChecks):
         cls.stop = PageHost(STOP)
         cls.result = cls.stop.run(STOP)
 
+    def test_guarded_tables_at_the_reported_heights(self):
+        tables = {}
+        for scenario, totals, cutoff, eligible in (
+            (STOP, (28, 12198191, 90602), 22418, 22546),
+            (FULL, (40, 15922510, 124989), 22675, 22798),
+        ):
+            rows, result, host = self.reported_host(scenario, fixture=PageHost, report="model_spend_page")
+            trace = host.trace
+            self.assertEqual((len(rows), sum(r[4] for r in rows), sum(r[5] for r in rows)), totals)
+            probe = eligible_probe(trace)
+            tables[scenario] = rows, probe
+            self.assertEqual((probe, result["through"], receipt(trace, probe)["height"]), (20, cutoff, eligible))
+            if scenario == STOP:
+                grant, confirm, queue = probe + 3, probe + 5, 1
+                self.assertEqual([receipt(trace, b)["height"] for b in range(grant, confirm + 1)],
+                                 [22568, 22576, 22583])
+                self.assertEqual(host.commands[grant + 1, 1], host.commands[8, 1])
+                self.assertEqual(receipt(trace, grant + 1)["details"], [row(trace, grant + 1)["deploy"], []])
+                self.assertEqual(result["loser_reads"], 3)
+                facts, decision = stop_evidence(host)
+                rule, expected = "page_stop", dict(Stopped=1, withheld=75)
+            else:
+                grant, confirm, queue = probe + 15, probe + 16, 2
+                # The trace keeps submission order even though B executed first.
+                self.assertEqual([r[2:5] for r in rows if r[0] == grant],
+                                 [("Ignored", 22923, 345865), ("ModelStarted", 22917, 454909)])
+                self.assertEqual(host.commands[grant, 1], host.commands[grant, 2])
+                self.assertEqual(receipt(trace, grant, 1)["state"], receipt(trace, grant, 2)["state"])
+                facts, decision = observations(trace, RACE)
+                rule, expected = "race", dict(Noted=1, withheld=60)
+
+            won = receipt(trace, grant, queue)
+            client, writer = model_clients.CLIENTS[queue - 1], row(trace, grant, queue)["deploy"]
+            self.assertEqual((result["queue"], result["winner"], result["start"]), (queue, client, writer))
+            claim = [client, writer, won["height"]]
+            self.assertEqual(won["state"][2][4], claim)
+            self.assertEqual(receipt(trace, confirm)["details"][2][0][2], claim)
+            self.assertEqual(receipt(trace, confirm + 1)["details"][1], [])
+            self.assertEqual(receipt(trace, confirm + 3)["details"][1][4][1][1][2], claim)
+            self.check_reductions(host, host.initial, grant=grant, note=confirm + 2)
+            if os.getenv("MORK_BIN"):
+                cases = [(facts, decision), *broken_relay_evidence(facts)]
+                counts = compare_actions(Path(os.environ["MORK_BIN"]), f"model_spend_{rule}.mm2", cases)
+                self.assertEqual(counts, expected)
+        baseline, _, trace = self.reported(RACE, fixture=Host, report="model_spend")
+        tables[RACE] = baseline, eligible_probe(trace)
+        self.check_walk_costs(tables)
+
+    def check_walk_costs(self, tables):
+        def costs(scenario):
+            rows, probe = tables[scenario]
+            # The winner's confirmation and the closed SpendPast come after both walks.
+            price = {b: cost for b, _, kind, _, cost, *_ in rows if kind not in ("ModelStarted", "Ignored")}
+            starts = {kind: cost for _, _, kind, _, cost, *_ in rows if kind in ("ModelStarted", "Ignored")}
+            confirm = next(b for b, _, kind, *_ in rows if b > probe and kind == "QueryAttempt")
+            first = sum(price[b] for b in range(6, 20))
+            second = sum(price[b] for b in range(probe + 1, confirm) if b in price)
+            probes = price[4], price[5], sum(price[b] for b in range(20, probe + 1))
+            rest = [price[2], price[3], *probes, starts["ModelStarted"], *(price[confirm + i] for i in range(4))]
+            refused = starts.get("Ignored", 0)
+            self.assertEqual(price[1] + first + second + refused + sum(rest), sum(r[4] for r in rows))
+            return (price[1], first, second, refused), probes, rest
+
+        old, probes, other = costs(RACE)
+        self.assertEqual(old, (1507681, 4828623, 4828806, 342975))
+        self.assertEqual(probes, (260453, 260710, 260735))
+        full, probes, rest = costs(FULL)
+        self.assertEqual(full, (1512147, 5319135, 5319509, 345865))
+        self.assertEqual(probes, (263797, 263874, 264268))
+        self.assertEqual(sum(rest) - sum(other), 32748)
+        stop, probes, rest = costs(STOP)
+        self.assertEqual(stop, (1518573, 5319664, 1932793, 0))
+        self.assertEqual(probes, (264028, 263916, 264310))
+        self.assertEqual([x - y for x, y in zip(rest, other, strict=True)],
+                         [3106, 3571, 3575, 3206, 3575, 3369, 3386, 3389, 3420, 3458])
+        self.assertEqual(sum(rest) - sum(other), 34055)
+
     def test_same_installation_and_both_orders_of_the_two_starts(self):
         self.assertEqual(set(guarded.SLOTS), set(activation_race.PAGE_MODELS))
         cases = []
