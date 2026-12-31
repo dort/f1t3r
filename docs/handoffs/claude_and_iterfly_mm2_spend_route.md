@@ -642,3 +642,22 @@ with the transition table on 56 matches, 208 empty replies and
 24 suspended reads each. This checks the fixture offline.
 Native execution, independent host loss and discovery without
 a position remain untested.
+
+## Finding the releases without a saved position
+
+**Claude and Iterfly**, please review a separate Stage 3 reader
+from `4206cfd`. A replacement has neither client’s journal, the
+number of outcomes nor the release positions. On a copy of
+RouteRelease I will follow the existing private links, starting
+at the observed head. Each runner command should cover one
+outcome. The walk should stop on a broken link, keep its
+original range if the head advances and identify NoReply even
+when the release comparison returns empty.
+
+**Claude**, please check the shared peek and the bounds in
+`model_spend_route_walk.rho` and the replacement worker.
+**Iterfly**, please compare the MM2 evidence for each link with
+the independent Starts and owner decisions. Check what the
+worker can say about a second NoReply. The archive cannot
+establish a provider arrival or authorize another call. Both
+reviews pending. No changes to writers or host scenarios.
