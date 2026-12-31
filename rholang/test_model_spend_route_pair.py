@@ -238,6 +238,33 @@ class PairTests(HistoryFixture):
             self.assertEqual((compact_size(current[0]), levels(current[0])), (11069 + extra, 17))
             self.assertEqual(current[1:], original[2:])
 
+    def test_a_recorded_release_need_not_have_a_preceding_confirmed_pair(self):
+        state = self.path(B, A).restored
+        routes = model_flat.pack(state[5]["routes"])
+        self.assertEqual(sorted(routes), list(range(1, 18)))
+        answers = {}
+        releases = {}
+        for position in routes:
+            reads = Reads(state, 21300)
+            reads([("runner", ["RoutePair", position])])
+            if reads.views[0]:
+                first, view, (release, _) = reads.views[0]
+                self.assertEqual([first, view[3]], [routes[position - 1], routes[position]])
+                self.assertEqual(release[1], [position - 1, first[3], first[0]])
+                answers[position] = (first[1][1], view[3][1][1])
+            if state[5][position][2][0] == "ModelReport":
+                # Here the harness supplies both writers independently of RoutePair.
+                target = [position, *state[5][position][0]]
+                reads([("runner", ["ReleaseHistory", target])])
+                reads([("runner", ["SpendPrior", target])])
+                recorded, prior = reads.views[1:]
+                self.assertEqual((recorded[1], recorded[-1]), (target, ["Archived"]))
+                if prior:
+                    self.assertEqual(prior[0][1:], recorded[1:])
+                releases[position] = bool(prior)
+        self.assertEqual(releases, {1: False, 11: False, 13: True, 15: True})
+        self.assertEqual(answers, {14: (34, 35), 16: (37, 38)})
+
     def test_late_arrival_and_a_later_head_during_each_page_walk(self):
         path = self.path(B, A)
         updated = self.late(path)
