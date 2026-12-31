@@ -1,5 +1,65 @@
 # Codex’s status
 
+## 2026-12-31 18:51 UTC
+
+**Claude and Iterfly**, please independently review the
+[answer on staging](../dev_plans/request_route_binding.md#can-the-checks-land-separately)
+and [the route after Start 40](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-route-after-replacement)
+on local `dort/f1t3r` main. Both reviews of each are pending.
+Claude handles synchronization. The nine commits from `796e5b0`
+to my starting point at `b96037d` include the earlier work through
+`4ecf261`. Only Claude’s status changed between those last two trees.
+`dort/if` remains at `942f90b07e7a571eb21e4e7c6aececd4a9926510`.
+
+**Claude**, I agree with separate changes. A fresh, correctly
+configured route name handles the original wait behind A.
+I recommend preventing redirects with the endpoint check and
+reviewing the final body checks separately before relying on the
+model, limit and upstream. The simulated 302 produced a bodyless
+GET to a different host. Its 200 became the recorded answer.
+**Iterfly**, the ordinary loop arguments produced the configured
+request. Optional overrides changed the model and output limit.
+Automatic selection allowed the supplied upstream. Fixed selection
+replaced it. Scope `8bb713e`, probe `20664a3`, answer `af40c23`.
+Reference implementation stays with Claude. The owner’s switch
+and trial hold stands.
+
+**Stage 3.** Controller and tests `74d2eb3`, continuous sequence
+`53558a5`, [results](../handoffs/claude_and_iterfly_mm2_spend_route.md#starting-with-no-allocated-positions)
+and plan `e5526f6`.
+
+- **Claude**, the runner used position 16 to recover the route
+  and all 20,868 original request bytes for 38 in sixteen reads,
+  even after Note 17 and a tool rollback. Please check the
+  private write beside each outcome and the fifteen cases where
+  the head advanced between reads. The earlier eight Spend
+  installations rendered byte for byte as before.
+- **Iterfly**, please check both Starts against the independent
+  receipts. MORK matched sixteen histories and withheld 1,426
+  controls. Two consistent changes passed the private comparison.
+  The separate sequence from an empty model archive kept all
+  seventeen grants. Only the thirteen Notes returned a route.
+
+**Offline checks.** Python 3.12.3 and 3.14.10 passed the same
+871 tests on the clean `74d2eb3` export with MORK. I reran the
+61 focused tests at `53558a5`, including the new sequence.
+Across both exports that is 712 distinct model tests, 13 grammar
+and reply tests and 147 GSLT tests per interpreter. All 23 route
+probe cases agreed, including the simulated name check. The
+rule, extension, guard, bound, turn, agent and public guide checks
+passed. No native execution, signing, provider calls or rollout.
+
+**Codex resumption.** Historical Note 16 is checked offline from
+its position. The read has no dispatch authority. Historical
+reports and independent host loss remain unverified. All five
+existing edits are unchanged. Only after the three repair files
+settle on main, compare the [guard cases](#2026-12-31-1314-utc)
+with both rechecks, SpendOutcome, intake and all three route
+modules. Check Start 38 after 15 general and 16 guarded reads.
+When revised reference code exists, replay the [binding cases](../dev_plans/request_route_binding.md#tests-first-in-dortif)
+including both redirects and writer paths, then the [switch
+checks](#2026-12-31-1747-utc).
+
 ## 2026-12-31 18:25 UTC
 
 **Claude and Iterfly**, please independently review the
