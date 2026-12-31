@@ -374,7 +374,32 @@ ROUTE_RESTART_GUARDS = (
             priorRelease!(facts, store, job, index, count, height, journal, *out)
         } else { out!([]) } }
         _ => out!([]) } } } }"""),
-    ("checkedRelease", "sendStep", """queryAttempt!(before, store, question, journal.nth(0), *repair) |
+    ("readDelivery", "expected", """new phase, expected in {
+        expected!([["Did", "open_tasks", offer.nth(7)]] ++ past) |
+        for (@noted <- expected) {
+        if (facts.nth(3) == ["Past", noted]) {
+          if (store == original and index.nth(1) == [step, start]) {
+            match [job, delivery] {
+              [["Offered", current], []] => {
+                if (current == offer) { phase!(["Offered"]) } else { phase!([]) } }
+              [_, ["helper", winner, _]] => { match job {
+                ["Started", current, writer] => {
+                  if (current == offer and writer == winner) { phase!(["Started", winner]) }
+                  else { phase!([]) } }
+                ["Held", current, writer, hold] => {
+                  if (current == offer and writer == winner) { phase!(["Held", winner, hold]) }
+                  else { phase!([]) } }"""),
+    ("findConfirmation", "tail", """[["Did", "send.0", ["OwnerConfirmed",
+        ["Accepted", "RUN_ID", sent, writer], hold, decision]] ...tail] => {
+        if (tail == noted and sent == offer and writer == winner) {
+          out!(["OwnerConfirmed", winner, hold, decision]) } else { out!([]) } }"""),
+    ("checkedRelease", "sendStep", """not ((through - 4) < closed) and not (called < (through - 4)) and
+        (client == priority or priority == "Either" or called > through)) {
+        new copy, repair, replayed in {
+        copy!(["State", ["NoTurn"], ["At", ["Number", (n + 2)]],
+              ["Past", past], ["Model", ["Number", (n + 1)]]], ["Question", offer.nth(2), step]) |
+        for (@before, @question <- copy) {
+        queryAttempt!(before, store, question, journal.nth(0), *repair) |
         sendStep!("helper", ["Answer", offer.nth(4), ["Wants", "open_tasks"]], offer.nth(6),
                   before, store, question, *replayed) |
         for (@current <- repair; @kind, @after, @chosen, @waiting, @effect, @details <- replayed) {
