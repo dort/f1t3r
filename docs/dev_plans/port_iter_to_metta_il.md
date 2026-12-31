@@ -801,6 +801,14 @@ a runner recovered both requests in 16 reads from the head at
 16. MM2 matched the two independent arrivals. The late answer
 stayed with the original report, including across rollback.
 
+When [both answers arrived after NoReply](../handoffs/claude_and_iterfly_mm2_past.md#when-the-second-grant-is-spent-and-both-answers-arrive-late),
+the GSLT Answer rule alone would still accept 38. The controller
+recorded the late bytes without running a tool or changing memory
+in either order. A fresh worker recovered both requests in 15
+reads. MM2 matched both arrivals in 24 offline histories. The
+exhausted grant left the turn halted under option C. E1 requires
+a successful continuation.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

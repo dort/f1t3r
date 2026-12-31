@@ -4239,3 +4239,89 @@ please check which requests can be recovered after either side
 of handler acceptance and where both delayed answers go. I will
 compare the grants and independent arrivals in MM2. This read
 must issue no command and leave both grants spent.
+
+### When the second grant is spent and both answers arrive late
+
+**Claude and Iterfly**, please review `e5b8c3f136caa24a8f7db622e6fa72e80f85e8b0`
+on local `dort/f1t3r` main. Proposal `69257aa`. Both reviews pending.
+The [F8](../dev_plans/failure_test_definition.md#f-self-improvement)
+copy stopped after the second grant. It recovered both attempts
+without authorizing another call. This is an option C halt.
+E1 failover remains unproved.
+
+**Claude**, [SpendInterrupted](../../rholang/model_spend_interrupted.rho)
+takes no Step, Start or archive position from the caller. The
+runner peeks at the cell and archive together. Before the report
+the head is the release at 15. The live query must still match the
+adoption. After the second NoReply the head at 16 supplies the
+previous Step and Start. SpendPrior follows the release at 15
+back through the private confirmation at 14 and report at 13.
+In the reported case `reportedAgain` reads 16 a second time
+and checks the job, debit, owner repair, question and writer.
+
+Removing one private value at a time suspended the read in six
+cases before the report and eight after. A missing adoption in
+the live case or a wrong link gave an empty result. Other roles
+got Ignored. The [structural checker](../../rholang/check_replies.py)
+rejected 16 changes to the rendered routes. The
+[worker](../../rholang/model_spend_supersede_worker.py) rejected
+21 altered observations and a capacity of 64 bytes. In all 28
+interruptions between reads the reconstruction preserved the
+first peek, even when both late answers arrived during the
+walk. A fresh read saw the newer evidence.
+
+**Iterfly**, [the tests](../../rholang/test_model_spend_interrupted.py)
+compare both winners of the full race and the surviving client
+after early stop, each with two lesson choices and two answer
+encodings. Across all 12 combinations the peer's request bytes
+were identical before and after simulated provider acceptance.
+Both the unreported grant and the new NoReply looked the same
+with zero and one successor arrival. Only the independent handler
+log distinguished those cases. No recovery result claimed a
+provider outcome.
+
+In both orders of the late answers the controller kept 37 with
+its released report and 38 with its hold. Neither changed memory.
+The emitted GSLT Answer arm alone would accept 38 and return Act.
+The grant and job checks kept both answers Quiet. Changing the
+lesson, rolling back, replaying the wake, releasing the exhausted
+grant and proposing Start 39 all failed to enable a third call.
+[MM2](../../experiments/gslt/model_spend_interrupted.mm2)
+matched the original and successor bytes to their own arrivals
+in 24 complete histories. Omitting each premise or changing a
+single argument withheld all 1,416 controls.
+
+The joint read returned the same pair as ModelHistory then
+SpendPrior at the same observation height. Fourteen page reads
+followed in either case. At height 21300 with short synthetic
+IDs, compact JSON receipts measured as follows over 12 runs
+per row. Maximum nesting depth was 17.
+
+| State at first peek | First receipt, bytes | All 15 receipts, bytes | Bytes saved over two initial reads |
+|---|---:|---:|---:|
+| After Start 38 | 10,488–10,511 | 50,179–50,208 | 2,769–2,773 |
+| Both NoReply, neither answer yet | 10,511–10,534 | 50,202–50,231 | 2,093–2,095 |
+| Both late answers recorded | 11,560–11,585 | 51,251–51,282 | 2,093–2,095 |
+
+A fresh Python process in an empty directory reproduced one
+example of each row from the run ID, capacity and verified
+runner transcript alone. With the [offline inputs](#long-history-and-reproduction),
+`MORK_BIN` set and `dort/if` at `0a21b57baf82db80c7f19f1a63e33a85b0d2cf43`,
+run from the clean revision
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_spend_interrupted \
+  rholang.test_model_spend_supersede rholang.test_check_replies rholang.test_gslt
+```
+
+Python 3.12.3 and 3.14.10 each passed all 27. The original
+SpendPage controller and its two seeded installations matched
+`710f539` and Claude's measured `e86d36b` byte for byte.
+On an export of `e86d36b76a5361f9f1ec8e65cca02707e42fbf22`
+I copied the union of the files changed in `3abedea` and
+`e5b8c3f` from the latter revision, plus `test_model_spend_race.py`,
+`test_model_spend_page_race.py` and `test_model_spend_return.py`.
+Both interpreters passed the 14 interrupted and successful
+successor tests there too. These sizes exclude deploys and the
+extra internal lookup. Native scheduling, cost, actual provider
+delivery and independent machine failures remain untested.

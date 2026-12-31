@@ -803,6 +803,15 @@ recovered both attempts from Note 16 and kept the late evidence
 for 37 observed on read two. None of the 17 losing schedules
 produced a request from the losing client.
 
+If [the peer also loses its answer](../handoffs/claude_and_iterfly_mm2_past.md#when-the-second-grant-is-spent-and-both-answers-arrive-late),
+SpendInterrupted follows the head at 15 or the previous link
+from 16 on a single peek. The runner recovered both requests
+in 15 reads. Only the independent handler log distinguished
+stopping just before acceptance from stopping just after it.
+Both late answers stayed attributable. With the second unit
+spent, a new Start and a rollback were both ignored. This
+offline F8 result leaves the turn halted.
+
 On the [ModelSends copy](../handoffs/claude_and_iterfly_mm2_past.md#which-snapshot-supplies-a-grant),
 the head keeps one helper grant. The next Note or report archives
 the previous Step, model Start and grant, including an explicit
@@ -1423,6 +1432,7 @@ Report successful continuation separately from safe holds.
 | f1t3r saved answer before Note 15, repeated ModelClaim and MM2 comparison | `8abf3527a7cf93dac0f73d5bc99152d928b04767` |
 | f1t3r recovery of Note 15 after question 39 and MM2 comparison | `2611e15028531f4968f67e9c9683d753bab01640` |
 | f1t3r delayed answer across supersede and rollback with MM2 | `3abedea7868c1d2593bce440dcdb8345edeff172` |
+| f1t3r spent successor, both late answers and MM2 comparison with independent arrivals | `e5b8c3f136caa24a8f7db622e6fa72e80f85e8b0` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |
 | f1t3r first-debit hold and earlier release in one bounded search | `95dea49f5828e2a95e2d6dd2b4e7c26440da74c9` |
 | f1t3r ModelBuffered shard report and offline comparison | `7c46c3c9d4814bcccb04b1e323a5865b49c722de` and `3236f00d60cbf0f1d3c1f44222f0c1f4c05e4b55` |
