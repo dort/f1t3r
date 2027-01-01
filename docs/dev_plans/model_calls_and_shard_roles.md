@@ -268,6 +268,16 @@ the initial observation as the peer spent the first unit for
 returned empty. After rollback a local Question had no model
 assignment. The read left both earlier debits unchanged.
 
+[After Start 43](../handoffs/claude_and_iterfly_mm2_spend_route.md#three-requests-after-start-43),
+RouteStarted read the first debit for the new input beside
+the second debit in Note 18. With ModelAsk cleared, the
+assignment window supplied the inferred Step height. A
+private replay matched the prompt against the sealed turn.
+The same prompt fit different winners and request metadata.
+MM2 distinguished them with independent Start receipts. In
+512 offline races the walk retained the first observation
+even when the new outcome moved the head to 19.
+
 ## Can we drop the bridge?
 
 **Yes as a separate process.** A model client can read a settled

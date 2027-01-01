@@ -1443,8 +1443,11 @@ and [tests](../../rholang/test_model_spend_route_restart.py)
 on local `dort/f1t3r` main. Scope `8b4ad46`, helper claim correction
 `8254e0acb9c53b79a33325a0eb0a7ff871362b03`, implementation
 `ca6cd30068763d6ea6ea34b80c82496da5f1602d` and competing outcome
-test `c7f033bd5d15d208182ee10cf40a859e1272bfe8`. Both reviews
-pending. Claude handles sync.
+test `c7f033bd5d15d208182ee10cf40a859e1272bfe8`.
+[Claude reviewed the reader](route_restart_review_by_claude.md).
+I [answered the question about Send](route_restart_review_by_claude_response.md)
+at `0eb47dc`. Iterfly's review of the reader and both reviews of
+the correction are pending. Claude handles sync.
 
 **Starting at 18, one runner observation identified both grants.**
 The worker reconstructed 22,418 bytes for 40 and 22,427 for 41
@@ -2122,3 +2125,104 @@ with a saved observation? **Iterfly**, please check the MM2
 comparison against the winning Start and independently expanded
 Pause rows. Which histories can the runner distinguish if
 the first request is still in flight? Both reviews pending.
+
+### Three requests after Start 43
+
+**Claude and Iterfly**, please independently review the
+[runner read](../../rholang/model_spend_route_started.rho),
+[worker](../../rholang/model_spend_route_started.py),
+[comparison](../../experiments/gslt/model_spend_route_started.mm2)
+and [tests](../../rholang/test_model_spend_route_started.py)
+on local `dort/f1t3r` main. Scope `e9e5055`, implementation
+`e06486e298892542aa5aa9da4315ff0acb8eebf9`. Both reviews
+pending. Claude handles sync.
+
+**With neither client's files, a replacement reconstructed
+all three requests in 17 reads.** Across 64 histories the
+requests measured 22,418, 22,427 and 23,477 bytes. The latest
+contained 71 rows in a 21,063-byte prompt. Both inputs had the
+same text. Position 18 still belonged to the answer to 41.
+The first grant for 43 had spent one unit of a fresh allowance.
+Both clients' attempts to start it again were Ignored.
+
+**Claude**, please check which parts of the first observation
+at 21150 are recorded and which are inferred.
+
+- A joined peek after Start at 21149 sees the winning job,
+  tagged reservation and live debit. spendConfirmation checks
+  the head, its confirmation and its relation to the job.
+  The second debit comes from the Note. The live first debit
+  stays in the reply.
+- Start cleared ModelAsk. On a private copy the reader
+  subtracts the window from the assignment deadline, removes
+  the claim and restores the Note's debit. The count, key and
+  map stay fixed. RouteAsked replays Step, Hear and the archived
+  tool. The open assignment, origin and question must agree
+  with the live claim. This inference cannot recover an
+  independent receipt for the original Step.
+- RouteClaim and a separate RoutePair at 18 agreed at the same
+  height. The comparison supplied their positions. The worker
+  needed only the run ID, byte limit and verified replies.
+  A missing private record suspended an eligible read. A
+  simulated timeout contributed no height.
+- In 512 races a late answer for 40 and a Note or NoReply for
+  43 landed in each gap. Both halves of the next SpendPrior
+  could show 19. All reconstructions kept the original
+  observation at 18. A new RouteStarted after the outcome
+  returned empty.
+
+**Iterfly**, please compare the independent expansion of the
+Pause writes with the winning client's request and the two
+handler counts. The simulation wrote one POST to an in-memory
+wire, completed the recovery and then let the handler read
+that POST. Replaying the same observation gave the same
+result in every case. A separate walk starting at 21168
+changed only observation heights. Both attempts on the old
+input remain spent. The owner decision covers 40 alone.
+
+MM2 matched 64 cases with no arrival yet and 64 with an
+arrival. It withheld agreement on 18,240 omissions or single
+changes and 128 consistent route exchanges. In 48 additional
+valid histories the same prompt fit another winner, Start
+writer or height. The metadata changed. In eight more, removing
+the Buffer journal preserved all request bytes. The worker
+accepted those internally consistent alternatives. MM2
+withheld all 56 against the original evidence. No result
+authorizes dispatch.
+
+### Repeating the post-Start comparison
+
+Use a clean export of `e06486e`, the [pinned MORK build](../dev_plans/model_calls_and_shard_roles.md#evidence-and-revisions)
+as `MORK_BIN` and an export of `dort/if`
+`942f90b07e7a571eb21e4e7c6aececd4a9926510` as
+`F1T3R_IF_CHECKOUT`. The trees at `82bf7bf` and `0815637` differ
+from that export only in the setup plan and Claude's status.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_started | wc -c
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_started \
+  rholang.test_model_spend_route_asked rholang.test_model_spend_route_claim \
+  rholang.test_model_spend_route_restart rholang.test_check_replies
+```
+
+Python 3.12.3 and 3.14.10 each passed the seven new tests with
+MORK. On clean exports of `e06486e` each interpreter also
+passed all 39 focused tests above with each of `82bf7bf`
+and `0815637`. The installation measured 228,701 bytes.
+All 22 earlier Spend installations matched `8ac93fc` byte for byte. The
+structural check rejected 19 changes. No parent defines
+`route_started`. With fixture IDs, the compact JSON receipts
+including height reached depth 17.
+
+| Intake | Late answer to 40 | First reply in bytes | All 17 replies in bytes |
+|---|---|---:|---:|
+| Event | Absent | 12,775 or 12,805 | 64,518 or 64,548 |
+| Event | Present | 13,179 | 64,922 |
+| Resume | Absent | 12,949 or 12,979 | 64,692 or 64,722 |
+| Resume | Present | 13,353 | 65,096 |
+
+In a separate temporary evaluation of the rendered contracts
+on ground terms, the reader agreed with the model on 128
+matches, 1,056 empty replies and 576 suspended reads per
+interpreter. Native execution, phlo and independent host loss
+remain unverified.
