@@ -1083,6 +1083,15 @@ worker recovered the input under revision five and the
 previous answer under revision four. The next Step opened
 an ordinary Question with no model assignment.
 
+[After Start 47](../handoffs/claude_and_iterfly_mm2_spend_route.md#the-winner-and-the-resume-writer-after-start-47),
+the runner checked the live debit and the surviving journal
+in one observation. A private replay recovered the Step after
+Start cleared ModelAsk. A replacement rebuilt all five requests
+in 22 to 24 reads. In 420 offline races it kept the original
+grant through a report, an answer or a second Pause. The first
+arrival at the in-memory handler left the observation unchanged.
+The grant stayed spent.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
