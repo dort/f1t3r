@@ -571,6 +571,50 @@ ROUTE_REST_GUARDS = (
 )
 
 
+ROUTE_INTAKE_GUARDS = (
+    live_route_entry("RouteIntake", "routeIntake"),
+    ("routeIntake", "routeInput", """new live in {
+      routeInput!(facts, store, job, journal, index, height, *live) |
+      for (@view <- live) {
+        match view {
+          [_, request, evidence, attempt, [[cursor, _], _] ...extra] => {
+            new clock, history in {
+              if (journal.nth(2) == []) { clock!([facts.nth(2), height]) }
+              else { clock!([journal.nth(2).nth(5), journal.nth(2).nth(2)]) } |
+              if (evidence == []) { history!([[], journal.nth(1)]) }
+              else {
+                history!([["Buffered", evidence.nth(0), []],
+                          [evidence.nth(0), evidence.nth(1).slice(0, 4), []]])
+              } |
+              for (@time <- clock; @before <- history) {
+                new found in {
+                  routeClosed!(["State", ["Turn", ["Rest"]], time.nth(0), ["Past", [cursor]], ["Ready"]],
+                               store, before.nth(0), [journal.nth(0), before.nth(1), []], index, height, *found) |
+                  for (@prior <- found) {
+                    match prior {
+                      [seal, _, [_, _, events], _] => {
+                        if (seal != view.nth(4)) { out!([]) } else {
+                          if (events == []) { out!([prior, [facts, request, evidence, attempt, extra]]) }
+                          else {
+                            if (events.nth(events.length() - 1).nth(2) > time.nth(1)) { out!([]) }
+                            else { out!([prior, [facts, request, evidence, attempt, extra]]) }
+                          }
+                        }
+                      }
+                      _ => out!([])
+                    }
+                  }
+                }
+              }
+            }
+          }
+          _ => out!([])
+        }
+      }
+    }"""),
+)
+
+
 ROUTE_CLOSED_GUARDS = (
     live_route_entry("RouteClosed", "routeClosed"),
     ("trackFollowing", '"Pause"', """["Pause", [[_, _, "query-send"], _, ["Ask", send, held, owner, _, _]]] => {
@@ -2369,7 +2413,9 @@ class Processes:
         route_input = "routeInput" in bodies
         receipt = "routeReceipt" in bodies
         local_ask = "routeFollowing" in bodies
+        intake = "routeIntake" in bodies
         closed = "routeClosed" in bodies
+        require(not intake or closed, "new input needs the preceding closed turn")
         require(not closed or local_ask, "closed turn needs the following Ask and journal")
         require(not local_ask or receipt, "local Ask needs the delivery and input replay")
         result = "routeResult" in bodies
@@ -2574,7 +2620,7 @@ class Processes:
                             "unexpected reader for a later outcome")
                     guards += ROUTE_CHANGE_GUARDS
                 if route_input:
-                    require(self.tokens.count("routeInput") == 3 + grant and
+                    require(self.tokens.count("routeInput") == 3 + grant + intake and
                             self.signatures["routeInput"] == self.signatures["spendPast"],
                             "unexpected input reader")
                     guards += ROUTE_INPUT_GUARDS
@@ -2599,10 +2645,15 @@ class Processes:
                             "unexpected local Ask and journal reader")
                     guards += ROUTE_FOLLOWING_GUARDS
                 if closed:
-                    require(self.tokens.count("routeClosed") == 3 and
+                    require(self.tokens.count("routeClosed") == 3 + intake and
                             self.signatures["routeClosed"] == self.signatures["spendPast"],
                             "unexpected reader after Pause")
                     guards += ROUTE_CLOSED_GUARDS
+                if intake:
+                    require(self.tokens.count("routeIntake") == 3 and
+                            self.signatures["routeIntake"] == self.signatures["spendPast"],
+                            "unexpected input and closed turn reader")
+                    guards += ROUTE_INTAKE_GUARDS
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],

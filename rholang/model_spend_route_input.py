@@ -113,12 +113,21 @@ def check_opening(at, attempt, source, item, writers):
     require(item["delivery"][2] <= when, "Ask predates helper Start")
     context = ["Context", item["context"][1], ["Question", source, step],
                [["User", "query-send"], item["checkpoint"]]]
-    check_receipt(dict(attempt=attempt), dict(attempt=[fields, item["base"], ["AwaitAnswer", ["Number", 47], context]]))
+    number = item["number"] + 2
+    check_receipt(dict(attempt=attempt),
+                  dict(attempt=[fields, item["base"], ["AwaitAnswer", ["Number", number], context]]))
     writers.append(step)
-    return dict(observed=at, number=47, source=source, step=step, asked=when, assignment=assignment, recipe=recipe)
+    return dict(observed=at, number=number, source=source, step=step, asked=when, assignment=assignment, recipe=recipe)
 
 
-def check_trail(trail, source, item, opening, writers):
+def check_trail(trail, source, item, opening, writers, *, prior=None):
+    limit = opening["asked"] if opening else item["observed"]
+    if prior is not None:
+        # The prior journal was already checked against this seal and
+        # its writers registered. Only the Resume and Ask can be new.
+        _, pending, events = prior
+        require(bool(pending) == bool(trail), "input does not match the preceding job")
+        require(not events or events[-1][2] <= limit, "input predates the recorded Pause")
     if trail == []:
         writers.append(source)
         return
@@ -127,9 +136,11 @@ def check_trail(trail, source, item, opening, writers):
             pass
         case _:
             raise ValueError("invalid input journal")
-    journal = [["Number", 46], ["Buffered", saved, []], [a, b, c, d]]
-    require(rest.check_rest(item, journal, writers) == source, "input differs from Buffer")
-    limit = opening["asked"] if opening else item["observed"]
+    journal = [["Number", item["number"] + 1], ["Buffered", saved, []], [a, b, c, d]]
+    if prior is None:
+        require(rest.check_rest(item, journal, writers) == source, "input differs from Buffer")
+    else:
+        check_receipt(dict(journal=journal, source=source), dict(journal=prior, source=saved[1]))
     require(type(when) is int and pause <= when <= limit, "invalid Resume height")
     check_receipt(dict(end=end), dict(end=[["Ask", opening["step"], limit]] if opening else []))
     writers.append(resumed)
@@ -137,6 +148,41 @@ def check_trail(trail, source, item, opening, writers):
 
 def reject_routed_change(*args, **kwargs):
     raise ValueError("the restored tool cannot explain a new routed outcome")
+
+
+def checked_input(at, facts, source, trail, attempt, extra, item, writers, *, prior=None):
+    """Check the input immediately following the sealed Note and local Pause."""
+    number = item["number"] + 2
+    rows = [["User", "query-send"], item["checkpoint"]]
+    if attempt == []:
+        opening = None
+        expected = ["State", ["Turn", ["Think"]], ["At", ["Number", number]], ["Past", rows], ["Ready"]]
+    else:
+        opening = check_opening(at, attempt, source, item, writers)
+        expected = ["State", ["NoTurn"], ["At", ["Number", number + 1]], ["Past", rows], ["Model", ["Number", number]]]
+    check_receipt(dict(facts=facts), dict(facts=expected))
+    check_trail(trail, source, item, opening, writers, prior=prior)
+    heard = dict(observed=at, number=number, source=source, checkpoint=item["checkpoint"], buffer=trail)
+    if extra:
+        match extra:
+            case [["Restored", [_, str(writer), _, _, _] as store]] if not opening and not trail:
+                revision, _, _, fallback, tasks = item["context"][1]
+                require(fallback != [], "missing rollback target")
+                check_receipt(dict(store=store), dict(store=[revision + 1, writer, fallback, [], tasks]))
+                writers.append(writer)
+                heard["restored"] = store
+            case _:
+                raise ValueError("unexpected change of tool at input")
+    return heard, opening
+
+
+def expand_opening(proof, heard, opening, attempt, chunk, last, capacity):
+    proof["heard"] = heard
+    if opening:
+        # The sealed page already contains the User row of the preceding turn.
+        full = [*attempt[2][2][:3], [["User", "query-send"], *chunk, *last["context"][3][1:]]]
+        prompt = past.wire(full, (", ", ": "), capacity).decode("ascii")
+        proof["asked"] = dict(opening, context=full, prompt=prompt)
 
 
 def recover(run, batch, heights, *, capacity):
@@ -152,36 +198,11 @@ def recover(run, batch, heights, *, capacity):
             raise ValueError("missing input after Pause 46")
     item, fields, chunk, writers = sealed.checked_seal(run, reader, at, seal, position=20, max_head=20)
     writers.extend([item["event"], item["key"][0]])
-    rows = [["User", "query-send"], item["checkpoint"]]
-    if attempt == []:
-        opening = None
-        expected = ["State", ["Turn", ["Think"]], ["At", ["Number", 47]], ["Past", rows], ["Ready"]]
-    else:
-        opening = check_opening(at, attempt, source, item, writers)
-        expected = ["State", ["NoTurn"], ["At", ["Number", 48]], ["Past", rows], ["Model", ["Number", 47]]]
-    check_receipt(dict(facts=facts), dict(facts=expected))
-    check_trail(trail, source, item, opening, writers)
-    heard = dict(observed=at, number=47, source=source, checkpoint=item["checkpoint"], buffer=trail)
-    check = change.checked_change
-    if extra:
-        match extra:
-            case [["Restored", [_, str(writer), _, _, _] as store]] if not opening and not trail:
-                revision, _, _, fallback, tasks = item["context"][1]
-                require(fallback != [], "missing rollback target")
-                check_receipt(dict(store=store), dict(store=[revision + 1, writer, fallback, [], tasks]))
-                writers.append(writer)
-                heard["restored"] = store
-                check = reject_routed_change
-            case _:
-                raise ValueError("unexpected change of tool at input")
+    heard, opening = checked_input(at, facts, source, trail, attempt, extra, item, writers)
+    check = reject_routed_change if "restored" in heard else change.checked_change
     proof = rest.follow(run, batch, heights, capacity, item, fields, seal, writers, check,
                         earliest_ask=None if opening else at, pinned_event=source, opening=opening)
-    proof["heard"] = heard
-    if opening:
-        # The sealed page already contains the User row that began 45.
-        full = [*attempt[2][2][:3], [rows[0], *chunk, *proof["next"]["context"][3][1:]]]
-        prompt = past.wire(full, (", ", ": "), capacity).decode("ascii")
-        proof["asked"] = dict(opening, context=full, prompt=prompt)
+    expand_opening(proof, heard, opening, attempt, chunk, proof["next"], capacity)
     return proof
 
 

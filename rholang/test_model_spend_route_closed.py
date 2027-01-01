@@ -84,7 +84,7 @@ def evidence(script, ref, accepted, queued, step, cursor, view, proof, handlers,
     return facts, ("Delivered" if log else "NoArrival", mode, writer, step, route)
 
 
-class ClosedTests(ReceiptFixture):
+class ClosedFixture(ReceiptFixture):
     model = closed.MODEL
     pages = Reads
 
@@ -105,6 +105,32 @@ class ClosedTests(ReceiptFixture):
         accepted, states = self.deliveries(outcomes[-1])
         return asked, accepted, states
 
+    def later_states(self, state, *, intake_at=21220):
+        # With the first read at 21199 all 21 gaps can precede height 21220.
+        if state[2]:
+            command, writer = ["Resume", state[2][1]], "resume49"
+        else:
+            command, writer = ["Event", ["Number", 49], state[1][1], "query-send"], "event49"
+        heard = self.apply(state, "agent", command, writer, intake_at, "Hear")
+        asked = self.apply(heard, "agent", ["Step"], "ask49", intake_at, "Ask")
+        won = self.apply(asked, A, tagged(start(asked), routed.ROUTES[A]), "s49", 21220, "ModelStarted")
+        claim = [*start(asked)[1:], "s49"]
+        report = ["ReportModel", *claim, ["NoReply"]]
+        answer = ["AnswerModel", *claim, ["Wants", "open_tasks"], model_body.reports("s49")[0]]
+        reported = self.apply(won, A, report, "report49", 21220, "ModelReported")
+        noted = self.apply(won, A, answer, "note49", 21220, "Note")
+        offer = model_flat.pack(noted[2][1])
+        started = self.apply(noted, "helper", ["Start", offer], "send49", 21220, "Started")
+        held = self.apply(started, "owner", ["Unknown", offer, "send49"], "held49", 21220, "Held")
+        buffered = self.apply(held, "agent", ["Buffer", "held49", "query-send"], "input51", 21220, "Buffered")
+        confirm = ["Confirm", "held49", [["Accepted", RUN, offer, "send49"]]]
+        done = self.apply(buffered, "owner", confirm, "owner49", 21220, "Recorded")
+        local = self.apply(done, "agent", ["Step"], "local50", 21220, "Ask")
+        sealed = self.apply(local, "helper", ["Answer", ["Number", 50], ["Rests"]], "pause50", 21220, "Pause")
+        return heard, asked, won, reported, noted, sealed
+
+
+class ClosedTests(ClosedFixture):
     def test_rebuild_against_original_commands_and_independent_logs(self):
         cases, controls = [], []
         for client, encoding in product((A, B), (0, 1)):
@@ -204,30 +230,6 @@ class ClosedTests(ReceiptFixture):
         if os.getenv("MORK_BIN"):
             counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_spend_route_closed.mm2", cases + controls)
             self.assertEqual(counts, dict(Delivered=48, NoArrival=48, withheld=len(controls)))
-
-    def later_states(self, state):
-        # With the first read at 21199 all 21 gaps can precede height 21220.
-        if state[2]:
-            command, writer = ["Resume", state[2][1]], "resume49"
-        else:
-            command, writer = ["Event", ["Number", 49], state[1][1], "query-send"], "event49"
-        heard = self.apply(state, "agent", command, writer, 21220, "Hear")
-        asked = self.apply(heard, "agent", ["Step"], "ask49", 21220, "Ask")
-        won = self.apply(asked, A, tagged(start(asked), routed.ROUTES[A]), "s49", 21220, "ModelStarted")
-        claim = [*start(asked)[1:], "s49"]
-        report = ["ReportModel", *claim, ["NoReply"]]
-        answer = ["AnswerModel", *claim, ["Wants", "open_tasks"], model_body.reports("s49")[0]]
-        reported = self.apply(won, A, report, "report49", 21220, "ModelReported")
-        noted = self.apply(won, A, answer, "note49", 21220, "Note")
-        offer = model_flat.pack(noted[2][1])
-        started = self.apply(noted, "helper", ["Start", offer], "send49", 21220, "Started")
-        held = self.apply(started, "owner", ["Unknown", offer, "send49"], "held49", 21220, "Held")
-        buffered = self.apply(held, "agent", ["Buffer", "held49", "query-send"], "input51", 21220, "Buffered")
-        confirm = ["Confirm", "held49", [["Accepted", RUN, offer, "send49"]]]
-        done = self.apply(buffered, "owner", confirm, "owner49", 21220, "Recorded")
-        local = self.apply(done, "agent", ["Step"], "local50", 21220, "Ask")
-        sealed = self.apply(local, "helper", ["Answer", ["Number", 50], ["Rests"]], "pause50", 21220, "Pause")
-        return heard, asked, won, reported, noted, sealed
 
     def test_first_seal_survives_the_next_turn_in_every_gap(self):
         for resumed, client in product((False, True), (A, B)):

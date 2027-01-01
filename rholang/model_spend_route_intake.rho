@@ -1,0 +1,43 @@
+  // The current input and the preceding two seals share one peek. Only
+  // a Resume consumes a pending job. Event leaves the old result intact.
+  contract routeIntake(@facts, @store, @job, @journal, @index, @height, out) = {
+    new live in {
+      routeInput!(facts, store, job, journal, index, height, *live) |
+      for (@view <- live) {
+        match view {
+          [_, request, evidence, attempt, [[cursor, _], _] ...extra] => {
+            new clock, history in {
+              if (journal.nth(2) == []) { clock!([facts.nth(2), height]) }
+              else { clock!([journal.nth(2).nth(5), journal.nth(2).nth(2)]) } |
+              if (evidence == []) { history!([[], journal.nth(1)]) }
+              else {
+                history!([["Buffered", evidence.nth(0), []],
+                          [evidence.nth(0), evidence.nth(1).slice(0, 4), []]])
+              } |
+              for (@time <- clock; @before <- history) {
+                new found in {
+                  routeClosed!(["State", ["Turn", ["Rest"]], time.nth(0), ["Past", [cursor]], ["Ready"]],
+                               store, before.nth(0), [journal.nth(0), before.nth(1), []], index, height, *found) |
+                  for (@prior <- found) {
+                    match prior {
+                      [seal, _, [_, _, events], _] => {
+                        if (seal != view.nth(4)) { out!([]) } else {
+                          if (events == []) { out!([prior, [facts, request, evidence, attempt, extra]]) }
+                          else {
+                            if (events.nth(events.length() - 1).nth(2) > time.nth(1)) { out!([]) }
+                            else { out!([prior, [facts, request, evidence, attempt, extra]]) }
+                          }
+                        }
+                      }
+                      _ => out!([])
+                    }
+                  }
+                }
+              }
+            }
+          }
+          _ => out!([])
+        }
+      }
+    }
+  } |

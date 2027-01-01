@@ -1,0 +1,72 @@
+"""Check the current input and preceding sealed turns in a single runner observation."""
+from pathlib import Path
+
+from . import (check_replies, last_batch, model_clients, model_past, model_spend_audit as audit,
+               model_spend_route_closed as closed)
+from .probe import require
+from .protocol import run_id
+
+
+class RouteIntake(closed.RouteClosed):
+    def install(self, run, keys, *, preferred):
+        source = super().install(run, keys, preferred=preferred)
+        route = last_batch.reader_route(
+            run, "RouteIntake", '["RouteIntake"]',
+            "@facts, @store, @job, @journal <<- cell & @index <<- archive",
+            "routeIntake!(facts, store, job, journal, index, height, *result)")
+        prior = f'            ["{run}", ["RouteClosed"]] =>'
+        layer = Path(__file__).with_suffix(".rho").read_text()
+        for old, new in (("routeFollowing, routeClosed,", "routeFollowing, routeClosed, routeIntake,"),
+                         ("  contract entry(", layer + "\n  contract entry("), (prior, route + prior)):
+            require(source.count(old) == 1, "unexpected RouteClosed installation")
+            source = source.replace(old, new)
+        check_replies.check(source)
+        return source
+
+    def transition(self, state, actor, signal, deploy, *, run, height, preferred):
+        if signal != ["RouteIntake"]:
+            return super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
+        if actor != "runner":
+            return "Ignored", state, ["Quiet"], []
+        view = self.route_intake(state, run, height, deploy, preferred)
+        if view is None:
+            return None
+        return "RouteIntake", state, ["Quiet"], [deploy, view]
+
+    def route_intake(self, state, run, height, deploy, preferred):
+        live = self.route_input(state, run, height, deploy, preferred)
+        if not live:
+            return live
+        facts, request, evidence, attempt, seal, *extra = live
+        # RouteInput verified the User row, the Step (if present) and
+        # the active journal. Event leaves an older result in the cell.
+        counter, limit = (state[6][5], state[6][2]) if attempt else (facts[2], height)
+        before = ["State", ["Turn", ["Rest"]], counter, ["Past", facts[3][1][2]], ["Ready"]]
+        if evidence:
+            pending, trail = ["Buffered", evidence[0], []], [evidence[0], evidence[1][:4], []]
+        else:
+            pending, trail = [], state[7]
+        copy = [before, state[1], pending, *state[3:6], [], trail, *state[8:]]
+        prior = self.route_closed(copy, run, height, deploy, preferred)
+        if not prior:
+            return prior
+        events = prior[2][2]
+        if prior[0] != seal or (events and events[-1][2] > limit):
+            return []
+        return [prior, [facts, request, evidence, attempt, extra]]
+
+
+MODEL = RouteIntake(closed.MODEL.client, closed.MODEL.cutoff)
+
+
+def recover(run, batch, heights, *, capacity):
+    """Recover the five archived requests and any open prompt. No Start is implied."""
+    run_id(run)
+    require(type(capacity) is int and capacity > 0, "invalid byte capacity")
+    reader, view = audit.checked_read(run, model_past.verified_reader(batch, heights), ["RouteIntake"])
+    require(isinstance(view, list) and len(view) == 2 and isinstance(view[1], list), "missing input after Pause 48")
+    return closed.rebuild(run, batch, heights, capacity, reader, view[0], live=view[1])
+
+
+if __name__ == "__main__":
+    print(MODEL.install("0" * 32, model_clients.KEYS, preferred="clientA"), end="")

@@ -107,11 +107,16 @@ def recover(run, batch, heights, *, capacity):
     run_id(run)
     require(type(capacity) is int and capacity > 0, "invalid byte capacity")
     reader, view = audit.checked_read(run, model_past.verified_reader(batch, heights), ["RouteClosed"])
+    return rebuild(run, batch, heights, capacity, reader, view)
+
+
+def rebuild(run, batch, heights, capacity, reader, view, *, live=None):
+    """A later input may project this Rest privately. Check it before reading further."""
     require(isinstance(view, list) and len(view) == 4, "missing closed turn")
     latest, prior, journal, trail = view
     at = heights[-1][2]
     previous, fields, chunk, writers = sealed.checked_seal(run, reader, at, prior, position=20, max_head=21)
-    item, assignment, _, added = sealed.checked_seal(run, reader, at, latest, position=21, max_head=21)
+    item, assignment, latest_chunk, added = sealed.checked_seal(run, reader, at, latest, position=21, max_head=21)
     require(previous["head"] == 21, "preceding seal from another observation")
     successor.check_predecessor(previous, item, item["base"], item["context"])
     check_receipt(dict(value=item["value"], prediction=item["prediction"]),
@@ -124,14 +129,28 @@ def recover(run, batch, heights, *, capacity):
     else:
         opening = dict(asked=item["through"] - model_clients.WINDOW, step=item["key"][0])
         intake.check_trail(trail, item["event"], previous, opening, writers)
+    if live is not None:
+        match live:
+            case [facts, ["Request", str(source)], evidence, attempt, list(extra)]:
+                heard, opening = intake.checked_input(at, facts, source, evidence, attempt, extra, item, writers,
+                                                       prior=journal)
+            case _:
+                raise ValueError("missing current input")
     proof = rest.follow(run, batch, heights, capacity, previous, fields, prior, writers, change=None, max_head=22)
     context = item["context"]
     full = [*context[:3], [context[3][0], *chunk, *proof["next"]["context"][3][1:]]]
-    item.update(buffer=trail, pending_input=pending)
+    item["buffer"] = trail
+    if live is None:
+        item["pending_input"] = pending
     proof["result"] = past.expanded_note(run, item, assignment, item["recipe"], full, capacity)
     events = journal[2]
-    proof["rest"] = dict(observed=at, number=48, job=journal[1], events=events, pause=item["checkpoint"][3],
-                         step=events[-2][1] if events else None, confirmed=events[1][2] if pending else None)
+    phase = dict(observed=at, number=48, job=journal[1], events=events, pause=item["checkpoint"][3],
+                 step=events[-2][1] if events else None, confirmed=events[1][2] if pending else None)
+    if live is None:
+        proof["rest"] = phase
+    else:
+        proof["prior_rest"] = phase
+        intake.expand_opening(proof, heard, opening, attempt, latest_chunk, proof["result"], capacity)
     return proof
 
 
