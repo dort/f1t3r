@@ -192,21 +192,32 @@ class HeardTests(NoteFixture):
                         self.assertEqual(self.peek(reads.state, at=21160)[3], ["peek", []])
 
     def test_note_or_report_43_can_advance_only_the_later_reads(self):
+        self.check_outcomes((1, 2, 16), late=False)
+
+    def test_late_40_and_the_peers_outcome_for_43_in_every_gap(self):
+        self.check_outcomes(range(1, 17), late=True)
+
+    def check_outcomes(self, gaps, *, late):
         for (_, client, style), path in self.paths.items():
-            _, _, _, _, started = self.note41(path, client, client, 1 - style)
+            who = (B if client == A else A) if late else client
+            _, other, _, _, started = self.note41(path, client, who, 1 - style)
             for mode in ("Event", "Resume"):
                 turn = self.intake(started, mode)
                 expected = heard.recover(RUN, Reads(turn.state, 21130), [], capacity=CAPACITY)
-                for gap in (1, 2, 16):
+                self.assertEqual(expected["first"]["late"], [])
+                for gap in gaps:
                     at = 21130 + gap
-                    opened = self.apply(turn.state, "agent", ["Step"], "ask43", at, "Ask")
-                    command = tagged(start(opened), path.route)
-                    won = self.apply(opened, client, command, "s43", at + 5, "ModelStarted")
+                    state = turn.state
+                    if late:
+                        state = self.apply(state, client, path.answer, "late40", at, "LateAnswer")
+                    opened = self.apply(state, "agent", ["Step"], "ask43", at + 1, "Ask")
+                    command = tagged(start(opened), other.route)
+                    won = self.apply(opened, who, command, "s43", at + 7, "ModelStarted")
                     fields = [*command[1:4], command[4][:2], "s43"]
                     note = ["AnswerModel", *fields, ["Wants", "open_tasks"], model_body.reports("s43")[style]]
                     report = ["ReportModel", *fields, ["NoReply"]]
                     for signal, kind in ((note, "Note"), (report, "ModelReported")):
-                        later = self.apply(won, client, signal, "outcome43", at + 8, kind)
+                        later = self.apply(won, who, signal, "outcome43", at + 8, kind)
                         self.assertEqual(later[4][0], 19)
                         reads = Reads(turn.state, 21130)
 
@@ -216,7 +227,7 @@ class HeardTests(NoteFixture):
                                 reads.height += 10
                             return reads(commands)
 
-                        with self.subTest(mode=mode, kind=kind, gap=gap):
+                        with self.subTest(mode=mode, kind=kind, gap=gap, client=client, who=who):
                             self.assertEqual(heard.recover(RUN, advance, [], capacity=CAPACITY), expected)
                             self.assertEqual(reads.views[0][3][:3], [21130, 18, 18])
                             self.assertEqual([r[2] for r in reads.views[1]], [19, 19] if gap == 1 else [18, 18])
