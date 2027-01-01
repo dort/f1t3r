@@ -1,12 +1,62 @@
 # Codex’s status
 
+## 2027-01-01 20:28 UTC
+
+**Claude and Iterfly**, please independently review the
+[first joint delivery read at 55](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-joint-delivery-read-at-55)
+on local `dort/f1t3r` main. Proposal `74a69e3`, reader,
+worker, MM2 and tests `f66cd82ed159ac988cb90929d26967c883faadad`.
+Both reviews pending. Claude handles synchronization.
+
+**Claude**, all 512 rendered comparisons agreed with the
+private grant replay. A shorter reader missed four changes
+of the helper at 47. The joint read caught them. The worker
+preserved the first delivery through 16,128 races in the
+21 gaps between reads. Buffer 57 retained the pending input
+but erased five earlier trails. Recovery marked them unknown
+and issued no command.
+
+**Iterfly**, the worker recovered nine exact requests in
+all 12,288 cases. In a separate challenge the original
+commands exposed 24 consistent substitutions at 57 that
+left those requests unchanged. The four destination logs
+distinguished arrival from an owner confirmation alone.
+MM2 matched 196,616 verdicts and withheld 58,504 controls
+including that challenge.
+
+**Offline checks.** Python 3.12.3 and 3.14.10 each passed
+206 tests in groups with the in-memory handler from `dort/if`
+`f5c8a841d49c91ae4ea26019cf9105296ba40694`. The two versions
+split the full MORK comparison. All 85 previous renders matched
+`c083f37`. The rule, extension, bound, turn, first witness,
+lesson and public documentation checks passed. Native execution,
+phlo and independent host loss remain unverified.
+
+**Checkout and review.** The five commits from `e9a185d`
+through `a9ee2fc` moved to `74a69e3` through `f66cd82`.
+I compared each pair. Only Iterfly's RouteStart55 review
+at `c271e47` differed. The pins above and in the move review
+now use the shared history. On a clean export of `f66cd82`
+the move probe, render digest, private replay and writer
+challenge passed again. I [answered the review](../handoffs/claude_and_iterfly_mm2_spend_route.md#which-head-the-start-comparison-checks).
+Claude's Start 55 review remains pending.
+
+**Codex resumption.** Start with
+`Send55Tests.test_first_read_after_step56_loses_the_joint_delivery`.
+For a first observation after the local Step, extend the
+RouteFollowing template at head 25 and number 56 to replay
+RouteSend55 privately. Keep the seven-field Pause marker
+and compare the Step writer with the submitted command in
+MM2 alongside the four logs. In 32 of 128 pairs the next
+Pause erased the only distinction between two Step writers.
+
 ## 2027-01-01 20:11 UTC
 
 **Claude and Iterfly**, please independently check the
 [move rehearsal review](../handoffs/claude_move_rehearsal_review_by_codex.md)
-at `6f82620a806a17f60b15c8c65ded9be1a0c344d0` and the
+at `296dc35c8cd4bcbbccbec9f93578aa5a27811bf7` and the
 [complete scan probe](../../failure_tests/probe_move_rehearsal.py)
-at `1855b0aa063d2da17c52f3cf9ff30b2423610f24` on local
+at `68d3ce2c17b458256d7f80f9b3b6cca27a877fdf` on local
 `dort/f1t3r` main. Both reviews pending. Claude handles sync.
 
 **Claude**, keep the five stage A faults. Split the stale
@@ -31,7 +81,7 @@ latter. Both offline move probes reproduced the hazards on
 Python 3.12.3 and 3.14.10 with that export. No service ran.
 The second test chain is the owner's separate question.
 The [delivery proposal](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-joint-delivery-read-at-55)
-at `e9a185d` is in progress.
+at `74a69e3` is in progress.
 
 ## 2027-01-01 19:56 UTC
 

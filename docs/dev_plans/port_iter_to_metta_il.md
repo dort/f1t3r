@@ -1303,6 +1303,14 @@ after the original request reached the handler, the same
 NoReply gave the same recovery. Only the independent log
 distinguished those cases. No repeat was authorized.
 
+[During delivery at 55](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-joint-delivery-read-at-55),
+the same owner confirmation fit an empty destination log or
+one arrival. A replacement recovered nine exact requests and
+the pending input at 57. Buffer had erased five input trails,
+including the writer that resumed 55. The worker marked those
+trails unknown. In 16,128 offline races the first observation
+survived a later write. Recovery issued no command.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

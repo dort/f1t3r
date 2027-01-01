@@ -9,7 +9,7 @@ work on B can pass without exercising recovery at all.
 ## What a complete scan missed
 
 The [new probe](../../failure_tests/probe_move_rehearsal.py)
-at `1855b0aa063d2da17c52f3cf9ff30b2423610f24` starts a fresh
+at `68d3ce2c17b458256d7f80f9b3b6cca27a877fdf` starts a fresh
 bridge for each copy. It supplies decoded rows as one complete
 poll to [serve_new_records][scan]. Signing, finalization, storage
 outside the bridge and the provider are doubles. Each row below
