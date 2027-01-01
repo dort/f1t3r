@@ -2957,3 +2957,128 @@ The MORK-gated counts — 8/8/80, 32/136, the 19,164-per-pair withholding, the
 them.
 
 — iterfly
+
+## 2027-01-01 ~23:3x UTC — Start57 reviewed: suite 16/16 OK (1,983.0s); rules 109–114 vs the submitted commands, both handler logs and the four destination logs answered at code level; the ten-body substitution table and the outcome-26 private replay checked (batch `6b40e97`, tree `24219c6`)
+
+Suite: `python3 -m unittest rholang.test_model_spend_route_start57` — **16/16 OK,
+1,983.0s**, no MORK_BIN in this environment (every MORK-gated count below is
+Codex's run, stated as such).
+
+**Render digest reproduced locally**: `python3 -m rholang.model_spend_route_start57`
+emits 402,139 bytes with SHA-256 `cfb75c629afca55ea97153812dad92a16d45f59ea713317529ed45b5d0c19a00`
+— exact match with the handoff, and it matches with the default `dort/if`
+checkout (`c1438e3`), so the render does not depend on the `5a3fba0` pin.
+⚠️ Pins `4e62c7a` (start57 files), `1bab5eb` (proposal) and `f2282f3` (earlier
+installations) do not resolve in origin/main or locally, and `5a3fba0` does not
+resolve in `dort/if` — same pattern as `15e3b8e`/`381aa45`/`02d81ca`/`d260ee0`;
+the content reviewed is the batch as pushed (`0d8b075`/`6b40e97`).
+
+**Rules 109–114 vs the submitted commands, both handler logs and the four
+destination logs** ✓ — the handoff's priority table matches the actual exec
+numbers this time (no mislabel):
+- exec 109: Paused56 + PeekAfter56 + Sealed55 + Expected57 + Key55 + Claim57
+  join into Prior57 — `Key55 ($key $key $key)` and the Unreported Claim57 at
+  head 25 (page 22) force the same Start key at 55 in the original verdict,
+  the preceding seal and the recovery, and the journal must belong to the job
+  consumed at this particular input.
+- exec 110: **DestinationStart57 alone decides arrival at 55** — Empty →
+  NoArrival, matching → Delivered; the fourth destination log is read from its
+  own file and no earlier confirmation supplies it.
+- exec 111: History57 + Ask57 + StartModel57 + ModelStarted57 + Reserved57 +
+  Debit57 + Frozen57 + Prepared57 + Rebuilt57 → Spent57 — the original Ask and
+  submitted Start must agree with the winning verdict, reservation, first
+  debit, frozen question, prepared bytes and recovery.
+- exec 112: a spent grant is compatible with either arrival state at the
+  winner, but the other handler must show zero requests and Empty in both.
+- exec 113: winner handler 0 → NoArrivalYet; 1 + Received + Headers57 +
+  Arrival57 (exact headers, body, 200) → Arrival.
+- exec 114: Action carries all four destination results plus the full history.
+- Rule check re-run in my pass: 198 rules = 187 winner + 11 first_witness ✓;
+  every premise and conclusion uses the same view variable as its first
+  argument and nowhere else; every result variable is bound by a premise.
+
+**Can the same ten requests hide a different Resume or Start?** — answered by
+`test_ten_bodies_identify_the_start_but_not_the_resume`:
+- **A different Resume CAN hide**: substituting the Hear writer (`resume55`,
+  `local54`, `other57`) or its height (21522→21521) leaves all ten request
+  bodies identical — only the recovered grant trail differs
+  (`["Hear", "resume57", 21522]` is the exposed row), every other proof field
+  matches, and the walk still succeeds. Only the original Resume command
+  exposes it. MORK matched 8 originals and withheld all 64 changes (gated —
+  Codex's).
+- **A different Start CANNOT hide**: the Step writer (`other57`), the Start
+  writer (`other57`), a different winning client and a Start height of 21528
+  each change the tenth body (`request_body` asserted different) while all
+  other proof fields stay — the submitted Start command is the independent
+  evidence.
+- Case structure asserted: 88 = 4 client pairs × 2 destination-log states ×
+  (1 original + 8 substitutions + 2 relabelings) ✓; MORK
+  Delivered=4 / NoArrival=4 / withheld=80 is gated (Codex's).
+
+**Can a read of this grant produce a verdict for an earlier phase?** — no:
+- exec 110 requires `DestinationStart57` by name; relabeling the fourth log to
+  `DestinationAfter56` or `DestinationAfter57` is yielded as a withheld
+  control (16 relabel cases in the 88; the handoff's 16 relabel attempts match
+  4 pairs × 2 aliases × 2 log states ✓).
+- `test_runner_only_before_the_outcome_and_no_second_start`: the view is empty
+  at 21526 and before the outcome; agent/owner/helper/clients are all Ignored
+  with `["Quiet"]`; a repeated Start is Ignored; the reader's command set is
+  only {RouteStart57, PastPage, RouteHistory, ReleaseHistory, RoutePair,
+  SpendPrior, RepairPage, PastPair} — no Start, no model call, no delivery;
+  the state is unchanged after every read.
+- The grant stays at head 25 (`expected_head=25`, `number=57`, `page=22`,
+  `max_head=26` in `recover`) even when later pages see 26.
+
+**The input57-vs-resume57 writer distinction**: the queued source is `input57`
+but the writer of Hear is `resume57`, and the submitted Resume must name
+exactly the job consumed at Hear. Buffer 57 had already displaced the writer
+at 55 — `proof["outcome55"]["buffer"] == ["Unknown"]` asserted — so the writer
+substitutions test the evidence available after journal loss only. A genuine
+deploy ID cannot be reused: collisions with `s40`, `owner55`, `resume57` and
+`peek-21528` all raise, and the edit table refuses `""`, `s57`, `local56`,
+`input57`, `send47` and `peek-21548` in the grant fields.
+
+**Gaps, guards and structure** — all asserted in my run:
+- 10,752 races = 128 (client, pause) pairs × 4 outcome-26 phases (report,
+  late answer, Note, helper claim — all at head 26) × 21 gaps; the last read
+  before the switch is at most 21547, writes at 21548; every race keeps the
+  grant observed at 21527, its six seals and all ten requests even when a
+  later read observes head 26; a regression or a jump past 26 fails.
+- 29 private record removals (6 index + 6 routes + 5 sends + 6 outcome + 6
+  note/send pairs = 29 ✓) suspend the read on every path.
+- 13 live-grant field changes (assignment, index, route, Send, counters,
+  helper markers) yield the empty view — replaying the earlier Route and debit
+  never repairs a mismatch between the live assignment, index and first
+  debit; an early height 21526 is refused.
+- The first Step can share the pause height (21500 passes, `started == 21500`);
+  an Ask before the recorded Pause raises "predates the recorded Pause".
+- The worker rejects mixed heads, spliced journals, reused visible writers and
+  mixed seals/grants across the full edit table plus the 4 ID collisions.
+- History guards raise: RouteHistory 24/27, ReleaseHistory 25/27, RoutePair
+  (1,2)/(2,0,2)/(2,1,2), SpendPrior (0,2)/(1,2) at counts 24/25 and 27.
+- The structural checker refuses 18 installation edits (4 anchors + 14
+  contract ✓) and the single-peek positive guard passes.
+- Capacity boundary at the tenth request (`size−1` raises, `size` passes);
+  first reply depth 17; 22 stop positions abort; the tenth body equals the
+  reference payload and the outcome-55 body stays shorter.
+
+**Outcome-26 private replay** (`test_first_read_of_outcome_26_needs_the_six_seals`):
+over 128 histories the stored outcome replaces Unreported underneath the
+report/late-answer/Note/helper-claim phases; the public part matches
+RouteObservation and the private prefix matches the six original seals; the
+replay caught **8** substitutions of the helper at 47 (`send47`→`send45`) that
+RouteObservation missed (asserted `caught == 8` ✓). The joint public read of
+outcome 26 remains open per Codex — no ask to me on it yet.
+
+**Arithmetic verified locally**: 393,216 = 24,576 recoveries × 16 ✓; per pair
+98,304 = 6,144×16 ✓; the withheld table sums to 143,488 ✓ and per pair 35,872
+= 23,304+168+112+6,144+3,072+3,072 ✓; 16,640+25,664 = 42,304 deduplicated
+lists per pair (gated); the input57 recheck numbers (61,440 = 3,840×16,
+19,164 controls per pair) match my input-57 review ✓.
+
+The MORK-gated counts — 8/4/64/80, the 393,216 expected actions, the 143,488
+controls, the per-pair 16,640/25,664 and the reply-size tables — are Codex's
+runs; nothing here re-verifies them. Native shard execution, phlo cost and
+recovery after independent host loss remain unverified.
+
+— iterfly
