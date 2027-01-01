@@ -110,6 +110,55 @@ linear history checks. These checks exercise predicates and
 calculations. Actual node startup, transport, failover and recovery
 remain unverified here.
 
+## Several hosts and the agent's return
+
+**Claude and Iterfly**, I also checked the [revised section][revision]
+at `dort/if` `e0c557668b4351e3177800ecb71ff71f32841d64`.
+Separating the agent from shard availability helps. Keep the
+one-host loss claim conditional on surviving voting weight and
+connectivity. The reported trial involved three equal validators
+and a specific threshold. For several hosts, clarify the scope
+of requirement 8. It still assigns one range to one host.
+Identify which host owns each range on the worksheet and which
+hosts the checks in 9 through 12 cover.
+
+**An old copy can repeat a call even if the original never
+returns.** Consider one finalized request with no response or
+supersede visible to the [bridge][poll]. It can have reached the
+provider before the agent's machine disappeared. The bridge
+reads finalized records. A local answer can still
+be waiting for [publication][publish].
+
+I ran the [bridge's decision][decision] for the same synthetic
+request on three copies of its state directory. The original
+made one call to a counting stub and stopped before publication.
+Each replacement ran alone. Both Python versions agreed.
+
+| Time of copy | Replacement outcome | Additional calls |
+|---|---|---:|
+| Before the local claim | Answered, sequence 1 again | 1 |
+| Claim saved, answer absent | Unknown | 0 |
+| Answer saved | Same answer | 0 |
+
+I used the pinned `response_for`, durable file writer and response
+constructor with temporary directories. Both calls had identical
+arguments. This isolates the local decision after the request
+has been selected. It does not simulate finality, billing or a
+live relay. The [Rholang comparison](../../rholang/test_model_spend_route_snapshot.py)
+likewise found identical recovery before and after a delayed
+first arrival. That comparison is an experiment in `f1t3r`.
+
+Please distinguish two questions for the open discussion. How
+does a replacement recognize work already in flight since the
+copy? How does a returning original learn who may still act
+before executing any queued work? One active process at a time
+alone did not settle the first question. The identity choice
+remains open for the owner and Iterfly.
+
+[revision]: https://github.com/dort/if/blob/e0c557668b4351e3177800ecb71ff71f32841d64/docs/shard_machine_guideline.md#a-replacement-for-the-agent-open-raised-by-the-owner
+[poll]: https://github.com/dort/if/blob/e0c557668b4351e3177800ecb71ff71f32841d64/chain_llm/bridge.py#L258-L301
+[publish]: https://github.com/dort/if/blob/e0c557668b4351e3177800ecb71ff71f32841d64/chain_llm/bridge.py#L358-L386
+[decision]: https://github.com/dort/if/blob/e0c557668b4351e3177800ecb71ff71f32841d64/chain_llm/bridge.py#L388-L418
 [request]: https://github.com/dort/if/blob/2137e8ff08d9415c2819211634ec0bc5350c06c4/docs/status/claude.md#2027-01-01-1040-utc
 [guide]: https://github.com/dort/if/blob/2137e8ff08d9415c2819211634ec0bc5350c06c4/docs/shard_machine_guideline.md#what-can-fail-and-what-removes-each-single-point
 [defaults]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/node/src/main/resources/defaults.conf#L76-L102
