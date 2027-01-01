@@ -412,3 +412,48 @@ class ObservationTests(ObservationFixture):
                             self.assertEqual(self.view(wrong, ["RouteTransit"], 21280), short)
                             changed = [*copy[:7], wrong[7], *copy[8:]]
                             self.assertEqual(self.view(changed, ["RouteObservation"], 21280), [])
+
+    def test_buffer_53_erases_the_last_resume_writer_without_state_edits(self):
+        # Vary one accepted Resume, with ordinary Events after it. No
+        # private state edits. Hold alone must leave the writer intact.
+        def branch(number, writer, first, second, third):
+            def opened(rest, n, at):
+                if n == number:
+                    command, source = ["Resume", rest[2][1]], writer
+                else:
+                    command, source = ["Event", ["Number", n], rest[1][1], "query-send"], f"event{n}"
+                heard = self.apply(rest, "agent", command, source, at, "Hear")
+                return self.apply(heard, "agent", ["Step"], f"ask{n}", at, "Ask")
+
+            (_, _, ask47), _ = self.turns(number == 47, writer=writer if number == 47 else None)
+            _, _, outcomes = self.outcomes47(ask47, first)
+            _, (_, done, _, buffered) = self.deliveries(outcomes[-1])
+            _, rest, _ = self.close_turn(buffered if number == 49 else done)
+            _, _, _, outcomes = self.results49(opened(rest, 49, 21200), second)
+            _, (_, done, _, buffered) = self.deliveries49(outcomes[-1])
+            _, rest = self.finish49(buffered if number == 51 else done)
+            _, _, outcomes = self.outcomes51(opened(rest, 51, 21253), third)
+            helper = outcomes[-1]
+            _, proof = self.walk(helper)
+            return proof, self.delivery51(helper, 21280)
+
+        for (number, key), clients in product(((47, "result"), (49, "outcome"), (51, "outcome51")),
+                                              product((A, B), repeat=3)):
+            with self.subTest(number=number, clients=clients):
+                proof, states = branch(number, "resume", *clients)
+                other, alternatives = branch(number, "alternate", *clients)
+                self.assertEqual(proof[key]["buffer"][1][4][1], "resume")
+                # The only difference in the proof is the writer, even
+                # when comparing the full contexts and all seven bodies.
+                copy = deepcopy(proof)
+                copy[key]["buffer"][1][4][1] = "alternate"
+                self.assertEqual(copy, other)
+                for index, (left, right) in enumerate(zip(states, alternatives, strict=True)):
+                    if index in (0, 2):  # Hold or confirmation without a new Buffer.
+                        self.assertNotEqual(left[7], right[7])
+                        self.assertEqual(left[:7] + left[8:], right[:7] + right[8:])
+                        a, b = (self.view(s, ["RouteTransit"], 21280) for s in (left, right))
+                        self.assertTrue(a and b)
+                        self.assertEqual(a == b, number == 47)
+                    else:
+                        self.assertEqual(left, right)
