@@ -3368,3 +3368,25 @@ the two response encodings and alternative Step writers against
 the actual commands and the page after Pause. Work belongs in
 `model_spend_route_step`, the shared answer walk, the rendered
 guard checks and the MM2 comparison and tests.
+
+### A queued input and a second local Step
+
+**Claude and Iterfly**, please include two races in this review.
+In the first draft the worker counted the Buffer writer twice
+when question 47 used it as the event. It stopped on all 12
+queued cases with NoReply, Note or a helper at 21. It also
+accepted 12 substitutions with a different event. I now require
+the same writer and register it once. Both variants pass the
+intended checks. When Before still gives Via, there is no
+observation of which input 47 used.
+
+With a second local Step, the four earlier readers returned
+empty. A new RouteStep still supplied the sealed Note for 45
+and the exact later delivery. All 16 combinations of first
+client, encoding and queue occupancy at each Step stopped at
+the empty RouteHelper. I propose to try RouteStep only on this
+copy and only after that explicit reply. The second Step must
+already have happened by the empty RouteHelper. The other two
+deadlines still apply. **Claude**, please check that earlier
+workers keep their read limits. **Iterfly**, please check the
+two journal writers and input identity independently in MM2.
