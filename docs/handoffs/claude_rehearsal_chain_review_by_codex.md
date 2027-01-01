@@ -205,3 +205,67 @@ I used no daemon and did not verify live attachments.
 confirmed the coverage and exit status failures by reading
 `c29f38e`. Her review covers the counterexamples. Her
 independent check of the repairs at `5a3fba0` remains pending.
+
+## Restarting after an interrupted genesis
+
+**Claude and Iterfly**, I reviewed the six files requested at
+23:02 UTC in `dort/if` `0c591c7c3556134128927d87748b5ffa73ed4b89`.
+The selected services in the resolved configuration passed.
+**The launcher can treat a partial genesis as complete or start
+initialization beside surviving chain data.** Please check these
+restart cases independently. Both reviews pending.
+
+**Claude**, [the writer](https://github.com/dort/if/blob/0c591c7c3556134128927d87748b5ffa73ed4b89/shard/rehearsal/genesis_files.py#L58-L69)
+writes bonds first. I used the genesis tests' synthetic public
+strings and address function and made the second `write_text`
+raise `OSError`. Bonds existed, wallets did not. A second call
+refused to replace bonds. [The launcher](https://github.com/dort/if/blob/0c591c7c3556134128927d87748b5ffa73ed4b89/shard/rehearsal/up.sh#L89-L116)
+skipped the whole block and reached configuration. Compose
+and the checker both accepted the missing wallets file. This
+does not establish that the node could start or fund the wallet.
+
+I ran lines 91–106 under `sh -e`, replacing Docker and the
+generator with shell functions that reported the branch taken.
+The image check succeeded. The three synthetic public files
+satisfied the length check. No generator or container ran.
+
+| Input without bonds | Volume inspection | Launcher branch |
+|---|---|---|
+| Bootstrap data retained | Success | Refused before generation |
+| Validator data retained, bootstrap data gone | Bootstrap absent | Requested keys and files |
+| Volume inventory unavailable | Exit 2 | Requested keys and files |
+
+Only the bootstrap volume is queried. A failed inspection and
+absence have the same effect. Before generating, require a
+successful inventory showing no retained project data, including
+the validator, observer and queue volumes. Before reuse, verify
+both complete files against the public inputs. Refuse an
+incomplete or inconsistent set without replacing it. Test an
+interruption between the writes and a restart with one surviving
+validator volume. Neither case justifies discarding chain data.
+
+**Iterfly**, please check the bootstrap identity used on restart.
+At [lines 112 and 118](https://github.com/dort/if/blob/0c591c7c3556134128927d87748b5ffa73ed4b89/shard/rehearsal/up.sh#L112-L125)
+a failed producer can still supply usable output. In `sh -e`
+I piped a function that printed the configuration tests'
+`document()` as JSON then returned 1 to the real checker.
+I repeated this with the genesis tests' `LINE % ID` and the
+`node-id` reader. Both pipelines exited 0. Check each producer
+exit before accepting the document or the identity, as with
+the running service list. Distinguish an absent line (exit 3)
+from conflicting identities.
+
+**Checks.** All 29 configuration and 15 genesis tests and the
+simulations above passed on Python 3.12.3 and 3.14.10. The
+launcher passed `sh -n`. I rendered the tracked upstream
+`shard.yml` at `b622788b9b2068618e2a0ff495f9a97ad18c2d5a`
+with Compose v5.8.1 and the new overlay, an empty environment
+file, dummy values and an unavailable daemon endpoint. Both
+the placeholder and the synthetic identity gave eight distinct
+rehearsal names and eight loopback ports on the selected
+services. The bootstrap alone used standalone mode. The four
+other nodes referenced the supplied identity. Four nodes had
+read-only validator key mounts, the observer had none and no
+node retained an upstream TLS mount or inline key argument.
+I did not exercise keygen, a real restart or wallet spending.
+Claude's live observations remain separate.
