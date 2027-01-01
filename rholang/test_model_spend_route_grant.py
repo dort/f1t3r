@@ -95,6 +95,23 @@ class GrantFixture(InputFixture):
         ref.request = model_encoding_worker.reconstruct(RUN, linked([*wait[:2], ref.full]), fields[:3], fields[3])
         return won, ref
 
+    def grant_prefix47(self, state):
+        # Reconstruct the prefix using only the later state.
+        # A new outcome at 21 sealed the helper for 45 at 20.
+        index, slots = state[4:6]
+        previous, (_, record, _, (_, debit)) = model_allowance.lookup(index, slots, [])
+        if record[0] == "ModelReport":
+            frozen = record[1]
+        else:
+            _, fields, base, context, offer, _, _ = record
+            frozen = [fields, base, ["AwaitAnswer", offer[4], context]]
+        fields, _, (_, number, (_, _, question, rows)) = frozen
+        _, (_, _, helper, _) = model_allowance.lookup(index, slots, [20, *previous])
+        self.assertEqual((index[0], index[3], helper[0]), (21, debit, "helper"))
+        prefix = [20, previous, dict(index[2], Send=helper), debit]
+        facts = ["State", ["NoTurn"], ["At", ["Next", number]], ["Past", rows], ["Model", number]]
+        return [facts, state[1], ["ModelJob", question, *fields], state[3], prefix, *state[5:]]
+
 
 class GrantTests(GrantFixture):
     def walk(self, state, at=21188, *, later=None, gap=1, edit=None, capacity=CAPACITY):
@@ -224,23 +241,9 @@ class GrantTests(GrantFixture):
                             self.assertNotEqual(state[7], journal)
                         twins[phase] = changed, state[7]
 
-                    # Reconstruct the prefix using only the later state.
-                    # A new outcome at 21 sealed the helper for 45 at 20.
-                    index, slots = state[4:6]
-                    previous, (_, record, _, (_, debit)) = model_allowance.lookup(index, slots, [])
-                    if record[0] == "ModelReport":
-                        frozen = record[1]
-                    else:
-                        _, fields, base, context, offer, _, _ = record
-                        frozen = [fields, base, ["AwaitAnswer", offer[4], context]]
-                    fields, _, (_, number, (_, _, question, rows)) = frozen
-                    _, (_, _, helper, _) = model_allowance.lookup(index, slots, [20, *previous])
-                    self.assertEqual((index[0], index[3], helper[0]), (21, debit, "helper"))
-                    prefix = [20, previous, dict(index[2], Send=helper), debit]
-                    facts = ["State", ["NoTurn"], ["At", ["Next", number]], ["Past", rows], ["Model", number]]
-                    copy = [facts, state[1], ["ModelJob", question, *fields], state[3], prefix, *state[5:]]
+                    copy = self.grant_prefix47(state)
                     self.assertEqual(self.view(copy, ["RouteGrant"], 21196), original)
-                    prefix[2]["Send"] = []
+                    copy[4][2]["Send"] = []
                     self.assertEqual(self.view(copy, ["RouteGrant"], 21196), [])
 
     def test_keep_the_first_grant_when_the_head_changes_in_every_gap(self):

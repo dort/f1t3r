@@ -251,6 +251,34 @@ class ResultTests(GrantFixture):
                 self.assertEqual(self.view(a, ["RouteChange"], 21196), self.view(b, ["RouteChange"], 21196))
             self.assertEqual(left[3], right[3])
 
+    def test_private_grant_replay_with_or_without_the_new_delivery_marker(self):
+        for who, encoding, client in product((A, B), (0, 1), (A, B)):
+            for writer in ("event47", "resume47", "alternate47"):
+                queued = writer != "event47"
+                (_, _, asked), _ = self.turns(queued, who=who, encoding=encoding, writer=writer)
+                won, _, (_, _, _, claimed) = self.outcomes47(asked, client, encoding)
+                original = self.view(won, ["RouteGrant"], 21197)
+                self.assertTrue(original)
+                send = model_flat.pack(claimed[2][1])
+                held = self.apply(claimed, "owner", ["Unknown", send, "send47"], "held47", 21195, "Held")
+                buffered = self.apply(held, "agent", ["Buffer", "held47", "query-send"], "input49", 21196, "Buffered")
+                confirm = ["Confirm", "held47", [["Accepted", RUN, send, "send47"]]]
+                marker = [["held47", 21195], ["owner47", 21197]]
+                for pending, events, expected in ((held, marker, original), (buffered, [], [])):
+                    done = self.apply(pending, "owner", confirm, "owner47", 21197, "Recorded")
+                    self.assertEqual((pending[6], done[6]), (events[:1], events))
+                    for state, phase in ((pending, "Held"), (done, "OwnerConfirmed")):
+                        changed = self.view(state, ["RouteChange"], 21197)
+                        self.assertEqual((changed[0], changed[1][0], changed[1][1][-1][0]),
+                                         ("Helper", original[0], phase))
+                        self.assertEqual(self.view(state, ["RouteResult"], 21197), [])
+                        # Only this test sees the slots. A new hold belongs to
+                        # delivery 47, not to the Ask which preceded its grant.
+                        copy = self.grant_prefix47(state)
+                        self.assertEqual(self.view(copy, ["RouteGrant"], 21197), [])
+                        copy[6] = []
+                        self.assertEqual(self.view(copy, ["RouteGrant"], 21197), expected)
+
     def test_joint_peek_requires_the_live_outcome_and_archived_helper(self):
         (_, heard, asked), _ = self.turns(True)
         won, _, states = self.outcomes47(asked)
