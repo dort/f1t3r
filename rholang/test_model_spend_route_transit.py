@@ -13,6 +13,8 @@ from . import (check_replies, helpers, model_body, model_flat, model_spend_route
                model_spend_route_transit as transit)
 from .model_repair_race import CAPACITY
 from .test_activation_race import RUN
+from .test_buffer_journal import Trackers
+from .test_gslt import emitted
 from .test_model_past_repair import issue
 from .test_model_release_spend import A, B, start
 from .test_model_return import broken_relay_evidence
@@ -368,3 +370,57 @@ class TransitTests(TransitFixture):
                 self.assertNotEqual(changed, self.source)
                 with self.subTest(old=old), self.assertRaises(ValueError):
                     check_replies.check(changed)
+
+    def test_what_a_first_observation_after_step50_can_still_check(self):
+        tracker = Trackers(self.source)
+        arms = self.source.split("match [actor, facts, signal] {")[1].split("_ =>")[0].strip().splitlines()
+        for resumed, queued, peer, client in product((False, True), (False, True), (A, B), (A, B)):
+            _, _, _, (_, _, _, helper) = self.results49(self.opening(resumed, queued, peer), client)
+            _, deliveries = self.deliveries49(helper)
+            for buffered, pending in zip((False, True), deliveries[1::2], strict=True):
+                grant, head, journal, prior = self.view(pending, ["RouteTransit"], 21232)
+                pauses = []
+                for writer in ("local50", "alternate50"):
+                    local = self.apply(pending, "agent", ["Step"], writer, 21232, "Ask")
+                    self.assertEqual(self.view(local, ["RouteTransit"], 21232), [])
+                    following = self.view(local, ["RouteFollowing"], 21232)
+                    self.assertEqual(following[:2], [grant, head])
+                    number, job, events = following[3]
+                    self.assertEqual(number, ["Number", 50])
+                    self.assertEqual(events, [*journal[2], ["Ask", writer, 21232]])
+                    self.assertEqual(following[4], journal[0])
+
+                    # Recreate the prefix from the new cell alone. Only the
+                    # six-field result belongs to this Ask. A seven-field
+                    # result includes an older Pause and must survive.
+                    facts, marker, trail = local[0], local[6], local[7]
+                    before = ["State", ["Turn", ["Think"]], ["At", facts[4][1]], facts[3], ["Ready"]]
+                    if buffered:
+                        trail = [trail[0], trail[1][:2], []]
+                    else:
+                        marker = marker[:2]
+                        if len(trail[2]) == 6:
+                            trail = [trail[0], trail[1], []]
+                    copy = [before, *local[1:6], marker, trail, *local[8:]]
+                    flat = model_flat.pack(before)
+                    rule, = (r for arm in arms if (r := emitted(arm.strip(), "agent", flat, ["Step"])))
+                    self.assertEqual(rule, ["Ask", model_flat.pack(facts), ["AskModel", number, flat[3][1]], []])
+                    updated = tracker.run("trackFollowing", model_flat.pack(trail), "Ask", writer, 21232, [], rule[1])
+                    self.assertEqual(updated, model_flat.pack(local[7]))
+                    self.assertEqual(copy, pending)
+                    self.assertEqual(self.view(copy, ["RouteTransit"], 21232), [grant, head, journal, prior])
+                    if resumed and not queued and not buffered:
+                        # RouteFollowing misses a surviving writer from 47.
+                        changed = deepcopy(local)
+                        changed[7][2][1] = "send45"
+                        self.assertEqual(self.view(changed, ["RouteFollowing"], 21232), following)
+                        bad = [*copy[:7], changed[7], *copy[8:]]
+                        self.assertEqual(self.view(bad, ["RouteTransit"], 21232), [])
+
+                    pause = ["Answer", number, ["Rests"]]
+                    paused = self.apply(local, "helper", pause, "pause50", 21233, "Pause")
+                    pauses.append(paused)
+                    closed = self.view(paused, ["RouteClosed"], 21233)
+                    kept = [*events, ["Pause", "pause50", 21233]]
+                    self.assertEqual(closed[2], [number, job, kept if buffered else kept[2:] if queued else []])
+                self.assertEqual(pauses[0] == pauses[1], not buffered and not queued)
