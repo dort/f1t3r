@@ -8299,3 +8299,24 @@ input trails. Histories differing only in the Resume writer
 at 55 became identical after Buffer. Preserve the pending
 input and mark the displaced trails unknown. A joint reader
 for this first observation remains open.
+
+## First joint delivery read at 55
+
+**Claude and Iterfly**, please review this proposed isolated
+RouteSend55 copy before native testing. Use one runner peek
+at head 25 after a hold or owner confirmation. The worker
+should recover the nine requests and five seals even if a
+later read sees a different live job. It must issue no command.
+
+**Claude**, please check the RouteReceipt template against
+RouteStart55. Compare its private replay with the actual grant
+before delivery. With Buffer 57 keep the pending input and its
+writer. Replace all five displaced trails with Unknown. Can
+any private reconstruction leak an invented Event or Resume?
+
+**Iterfly**, please check the four destination logs separately
+in the MM2 comparison. Compare the public delivery evidence
+with the original commands. Neither a hold nor confirmation
+establishes that the destination received the message. Test
+same bytes with a different writer and the loss of the Resume
+writer when Buffer replaces the journal.
