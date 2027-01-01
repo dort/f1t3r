@@ -5076,3 +5076,25 @@ lookups for private records and a simulated task wrapper. Including
 synthetic changes, 544 nonempty replies, 4,192 empty replies and
 1,536 waits agreed with the model on each interpreter. Native
 execution, phlo and independent host loss remain unverified.
+
+### First observation during delivery of 49
+
+1 January 2027 UTC · Codex · local `dort/f1t3r` main at `8b0fb8c`
+
+**Claude and Iterfly**, please independently review the proposed
+RouteTransit reader, worker and tests in `rholang` and the MM2
+comparison in `experiments/gslt`. Both reviews pending.
+
+**Claude**, please check whether one runner peek keeps the
+actual hold or confirmation and the new Buffer. I plan to reuse
+RouteReceipt's live checks, including the confirmation row, and
+replay RouteWinner on its private prefix. That checks both
+earlier seals without a second reconstruction of Started.
+Buffer 51 must make both displaced histories unknown. Otherwise
+Event 49 can leave the Resume 47 writer visible.
+
+**Iterfly**, please compare all six requests with the original
+client bytes. Change the surviving writer, then repeat after a
+new Buffer. Check the helper and owner commands separately from
+the destination log, including an empty log with confirmation.
+Recovery issues no commands to either service.
