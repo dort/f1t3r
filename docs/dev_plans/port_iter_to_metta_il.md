@@ -1295,6 +1295,14 @@ writer could leave all nine requests unchanged. MM2 compared
 the original commands, both model handlers and the three
 earlier destination logs. Recovery authorized no repeat.
 
+[At outcome 25](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-read-at-outcome-25),
+a replacement recovered the report, late answer, Note or
+helper claim together with five earlier seals. The first
+observation survived all 9,408 offline races. Before and
+after the original request reached the handler, the same
+NoReply gave the same recovery. Only the independent log
+distinguished those cases. No repeat was authorized.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

@@ -604,6 +604,16 @@ Only the handler logs could distinguish the first arrival
 from an outstanding request. A private comparison at outcome
 25 caught eight changes to the helper at 47.
 
+[RouteResult55](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-read-at-outcome-25)
+restored the helper at 53 only in the private grant replay.
+Its public reply preserved the live outcome at 25. In 512
+offline comparisons the rendered replay arguments matched
+the actual earlier grant. The worker recovered nine requests
+in 22 reads and kept a late answer with its report. The MM2
+comparison checked the exact response bytes independently of
+the tool value. Buffer 57 later erased the Resume writer at
+55 in a separate delivery comparison.
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
@@ -615,7 +625,8 @@ RouteWinner, RouteSnapshot, RouteTransit, RouteLocal,
 RouteArchive, RouteOpening, RouteReservation, RouteObservation,
 RouteSend, RouteAsk52, RoutePause52, RouteInput53,
 RouteStart53, RouteResult53, RouteSend53, RouteAsk54,
-RoutePause54, RouteInput55 and RouteStart55 have only run offline.
+RoutePause54, RouteInput55, RouteStart55 and RouteResult55 have
+only run offline.
 
 ## Can we drop the bridge?
 
@@ -2031,8 +2042,10 @@ Report successful continuation separately from safe holds.
 | Reference checkout for the RouteResult53, RouteSend53, RouteAsk54 and RoutePause54 handlers | `dort/if` `e30aa8149d139e2ad3cf66778de56f2e743fc4af` |
 | f1t3r RouteInput55, MM2 and the private comparison after Start 55 | `aa746a2780560e76492475448da9708844d3da38` |
 | Reference checkout for the RouteInput55 handler | `dort/if` `3ac0a3165330b2e7324ebc561a45338933f281aa` |
-| f1t3r RouteStart55, MM2 and the private comparison at outcome 25 | `cbf77655381e317195b8fac06ffcf22facd41244` |
+| f1t3r RouteStart55, MM2 and the private comparison at outcome 25 | `2ed1e116ec28a55c3e4299ffd02dfd2b56d14efe` |
 | Reference checkout for the RouteStart55 handler | `dort/if` `ab1afee6e570f11cc9af0dd2397aef26dd06882b` |
+| f1t3r RouteResult55, MM2 and the private comparison during delivery at 55 | `cf9008b1a8e2d57de340c3d695b660b9e0efb057` |
+| Reference checkout for the RouteResult55 handler | `dort/if` `c1438e378c65fc8c91307caf0d8f7622ef4a82bb` |
 | Reference checkout for the RouteReservation handler | `dort/if` `9faff051e9f8f2b563cfda6094d4713ff431171e` |
 | Reference checkout for the RouteLocal handler | `dort/if` `25b5c7e49bf6dd29674e47d09a7f9b6f08f2d4bd` |
 | Reference checkout for the RouteTransit handler | `dort/if` `e9db305de59f73f36514a418d325f954b13703bf` |

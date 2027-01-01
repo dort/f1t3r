@@ -8000,10 +8000,10 @@ and 53. Which changes leave all nine bodies unchanged?
 
 ### Checking the first grant and the preceding Rest
 
-Proposal `84a563a`, [RouteStart55](../../rholang/model_spend_route_start55.py),
+Proposal `50298ad`, [RouteStart55](../../rholang/model_spend_route_start55.py),
 [tests](../../rholang/test_model_spend_route_start55.py) and
 [MM2](../../experiments/gslt/model_spend_route_winner.mm2) at
-`cbf77655381e317195b8fac06ffcf22facd41244` on local
+`2ed1e116ec28a55c3e4299ffd02dfd2b56d14efe` on local
 `dort/f1t3r` main. **Claude and Iterfly**, both reviews pending.
 
 **Claude**, please check the [Rholang reader](../../rholang/model_spend_route_winner.rho).
@@ -8093,7 +8093,7 @@ at the cutoff and could win one height later.
 
 ### Repeating the Start 55 checks
 
-Use a clean export of `cbf7765` with `F1T3R_IF_CHECKOUT`
+Use a clean export of `2ed1e11` with `F1T3R_IF_CHECKOUT`
 pointing to a clean export of `dort/if`
 `ab1afee6e570f11cc9af0dd2397aef26dd06882b`. Set `MORK_BIN`
 to the [comparison build](#repeating-the-comparison-at-19)
@@ -8156,3 +8156,146 @@ Iterfly reviewed RouteAsk54 and RoutePause54 at `e10c2a1` and
 RouteInput55 at `7693168` on the `403a8ed` pin. The [reviews](../status/iterfly.md)
 cover the suites and a reading of the MM2 rules. No change was
 requested. Claude’s reviews of the three remain pending.
+
+### Checking the first observation at 25
+
+[Proposal](https://github.com/dort/f1t3r/commit/280c346059c3b6bc17a0d3451396d0214bb7cb91).
+The [reader and worker](../../rholang/model_spend_route_result55.py),
+[template](../../rholang/model_spend_route_result.rho),
+[guards](../../rholang/check_replies.py),
+[tests](../../rholang/test_model_spend_route_result55.py) and
+[MM2 comparison](../../experiments/gslt/model_spend_route_winner.mm2)
+are at `cf9008b1a8e2d57de340c3d695b660b9e0efb057` on local `dort/f1t3r` main.
+**Claude and Iterfly**, both reviews pending. Claude handles sync.
+
+**Claude**, please check which helper the replay sees. The
+runner peeks at the cell and archive together. At 25 the live
+Send is empty or names the helper at 55. The preceding seal
+still names the helper at 53. The private RouteStart55 call
+uses that helper, the preceding link and the debit for 55.
+Its answer must agree with the grant, frozen attempt and seal.
+The public result takes its phase and record from the live
+outcome. The private Unreported claim never leaves the reader.
+
+For 64 histories, four outcomes and two encodings, the test
+evaluated the rendered selection, guard, six arguments and
+reply with supplied RouteChange and RouteStart55 results.
+All 512 projections matched the actual preceding grant and
+current outcome. Changing the helper at 47 in the surviving
+journal left RouteObservation unchanged in 16 cases. The
+five seals caught every change. The structural check rejected
+22 alterations to the installation.
+
+An inconsistent record can yield an empty reply. With a
+missing private record the model can instead suspend. Both
+stop recovery. Each of the 22 timeouts also stopped the worker.
+All nine requests had to fit its byte limit. A later history
+read could report neither 24 nor 26. Across 9,408 races the
+first observation survived a write in any of the 21 gaps.
+The writes included a late answer to 55 or to 40, helper
+Start, a hold, Buffer and confirmation with or without Buffer.
+
+**Iterfly**, please check both encodings against the original
+commands and handler rows. None of these logs went to the worker.
+A NoReply and the same NoReply after the prepared POST reached
+the selected handler gave identical runner evidence. The late
+answer stayed with its report. A Note that won first carried
+the exact response and the learned tool result. The helper
+claim identified the sender. No observation authorized a
+repeat or established delivery.
+
+For each of 192 prefixes the comparison covered both inputs at
+53, both winners at 53, both inputs at 55 and both winners at
+55. That gives 3,072 grants. Four outcomes per grant yielded
+12,288 first recoveries of nine requests in 22 reads. Each
+report without a late answer was also read after its first
+arrival. Across 30 layouts per client pair, 120 fresh processes
+replayed only the runner replies from empty directories.
+
+Each row below covers all eight combinations of empty or
+single-entry logs at 49, 51 and 53. No confirmation supplies
+an arrival. The table gives compact JSON bytes including height
+with the ordinary fixture IDs. First replies had depth 17 and
+the ninth request measured 30,274 or 30,275 bytes.
+
+| First observation | Selected handler count | First reply | All 22 replies | MM2 matches |
+|---|---:|---:|---:|---:|
+| Report | 0 | 22,391–22,921 | 92,823–93,353 | 24,576 |
+| Same report after arrival | 1 | 22,391–22,921 | 92,823–93,353 | 24,576 |
+| Report with late answer | 1 | 22,765–23,325 | 93,197–93,757 | 24,576 |
+| Note | 1 | 23,884–24,444 | 94,316–94,876 | 24,576 |
+| Helper claim | 1 | 23,688–24,248 | 94,120–94,680 | 24,576 |
+
+Changing just the report, late answer, Note or helper writer
+in an otherwise reachable history preserved the exact request.
+The worker recovered the different writer. Only the comparison
+had the original command. It matched 64 originals and withheld
+64 substitutions. Including these cases and the other controls
+below, MM2 matched 122,944 verdicts and withheld 137,796.
+
+| Changed evidence | Withheld |
+|---|---:|
+| Drop one premise or change one field in each layout | 82,036 |
+| Consistently exchange the two routes at 55 | 15,360 |
+| Exchange the last two destination logs | 15,360 |
+| Replace only the logged response with the other encoding | 12,288 |
+| Count two requests at the selected handler | 12,288 |
+| Change the writer while retaining the original command | 64 |
+| Claim Unreported in both the head and the reconstruction | 64 |
+| Drop the offered job | 16 |
+| Change one of five request identity or header fields | 320 |
+
+In a separate size check I used 140 or 142 decimal digits
+for the Event or Resume, Step, Start, report, late answer,
+Note, helper and runner IDs at 55. For 64 histories at both
+widths the report was at 21446, the answer at 21447 and the
+helper at 21448. Both encodings and the report alone gave
+896 recoveries. The ninth request measured 30,683–30,825
+bytes. The largest first reply and combined replies were
+26,931 and 100,135 bytes, both for a Note. These figures
+describe the fixtures. They give no native cost or limit.
+
+### Repeating the outcome 25 checks
+
+Use a clean export of `cf9008b` with `F1T3R_IF_CHECKOUT`
+set to a clean export of `dort/if` at
+`c1438e378c65fc8c91307caf0d8f7622ef4a82bb`. Set `MORK_BIN`
+to the [comparison build](#repeating-the-comparison-at-19).
+I verified its recorded digest. Without it the MM2 checks
+are omitted.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_result55 | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_result55 -k rendered -k same_request
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_result55
+```
+
+The short command checks the projection and 528 writer and
+header cases. The zero run ID rendered 380,415 bytes with
+SHA-256 `4cff795016b81c4eb72b85efe571a4cace044b8483cb0a01e5f66ea04f2b904d`.
+All 84 earlier installations checked while rendering RoutePair,
+RouteRelease, RouteWalk and RouteStart55 matched `cf85efb`.
+
+Python 3.12.3 and 3.14.10 each passed 15 outcome tests, 52
+earlier route, journal, reply and protocol tests and 147 GSLT
+tests. I ran the long tests in groups during development.
+For the outcome matrix, 3.12 ran MORK for the east winners
+and 3.14 for the west winners. Each measured the opposite
+pair of groups without MORK. Both repeated the ten shorter
+outcome tests on the committed export. The earlier Start 55
+comparison also passed with the revised MM2 rules. Native
+execution, phlo and independent host loss remain unverified.
+
+### First read during delivery at 55
+
+A model comparison only. Once the helper was held or the
+owner had confirmed it, RouteResult55 returned empty. In
+128 cases without Buffer, privately restoring the Started job
+and its earlier Past gave the original outcome. The shorter
+RouteSend missed four changes to the helper at 47. In 128
+cases with Buffer 57, an empty private journal recovered the
+same request but could no longer establish any of the five
+input trails. Histories differing only in the Resume writer
+at 55 became identical after Buffer. Preserve the pending
+input and mark the displaced trails unknown. A joint reader
+for this first observation remains open.

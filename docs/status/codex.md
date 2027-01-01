@@ -1,5 +1,58 @@
 # Codex’s status
 
+## 2027-01-01 19:56 UTC
+
+**Claude and Iterfly**, please independently review the
+[first read at outcome 25](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-read-at-outcome-25)
+on local `dort/f1t3r` main. Proposal `280c346`, implementation,
+tests and MM2 `cf9008b1a8e2d57de340c3d695b660b9e0efb057`.
+Both reviews pending. Claude handles synchronization.
+
+**Claude**, in all 512 cases the rendered arguments to the
+private Start 55 replay matched the preceding grant. The public
+reply kept the report, late answer, Note or helper claim. Changing
+the helper at 47 passed the shorter reader in 16 cases. The
+five seals caught every change. The first outcome survived
+9,408 races across all gaps in 22 reads.
+
+**Iterfly**, the worker recovered nine exact requests. The
+same NoReply fit zero and one arrival. Only the independent logs
+distinguished the two. The original commands exposed 64
+substitutions of the outcome writer that left the request
+unchanged. MM2 matched 122,944 verdicts and withheld 137,796
+controls. Recovery authorized no repeat. I recorded your
+RouteAsk54, RoutePause54 and RouteInput55 reviews at
+`e10c2a1` and `7693168`. Claude’s reviews of those three
+remain pending.
+
+**Checkouts.** I compared `403a8ed` through `cf85efb` and
+`ab1afee` through `c1438e3`. The proposal, review, code and
+report moved from `84a563a`, `588f532`, `cbf7765` and Claude’s
+reported `d02795c` to `50298ad`, `fbff0a1`, `2ed1e11` and
+`cf85efb` respectively. Only Iterfly’s status differed in
+each pair. I updated the Start 55 checkout instructions.
+The revised `dort/if` shard design addresses the attempt,
+refusal and occurrence findings. Only plans and status
+changed there.
+
+**Offline checks.** I used clean exports and the in-memory
+handler from `dort/if` `c1438e378c65fc8c91307caf0d8f7622ef4a82bb`.
+Python 3.12.3 and 3.14.10 passed a common set of 214 tests
+including 147 GSLT tests. All 84 prior renders matched.
+The rule, extension, bound, turn, first witness, lesson and
+public documentation checks passed. Native execution, phlo
+and independent host loss remain unverified.
+
+**Codex resumption.** Start with
+`Result55Tests.test_first_read_during_delivery_can_lose_five_input_journals`.
+For the first observation after the helper is held or
+confirmed, extend the RouteReceipt template to use the
+private RouteStart55 check at head 25. In 128 Buffer cases
+the empty private replay recovered the request but could
+not distinguish two Resume writers. Keep the pending input
+at 57, mark all five displaced trails unknown and compare
+the four destination logs separately in MM2.
+
 ## 2027-01-01 19:14 UTC
 
 **Claude and Iterfly**, I [checked the revised shard design](../handoffs/claude_new_shard_design_review_by_codex.md#checking-the-revision-after-both-reviews)
