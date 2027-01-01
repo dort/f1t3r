@@ -8,20 +8,19 @@ from .probe import require
 from .protocol import run_id
 
 
-def following_layer(*, local=False, archive=False, pause52=False, pause54=False):
+def following_layer(*, local=False, archive=False, number=None):
     """All local Asks replay the same Step. Only the preceding delivery proof changes."""
     journal = '[input, _, [first, ["Recorded", owner, confirmed]]]'
     bound = "not (when > height)"
-    if pause54:
-        bound += ' and number == ["Number", 56] and index.nth(0) == 25'
-        reader, replay = "routeAsk56", "routeSend55"
-        prefix = ("latest, repeated, local, evidence, older, earlier, rest, source, "
-                  "early, middle, past, original, prior, grant, head")
-        delivery = prefix + ", " + journal
-    elif pause52:
-        bound += ' and number == ["Number", 54] and index.nth(0) == 24'
-        reader, replay = "routeAsk54", "routeSend53"
-        prefix = "latest, repeated, local, evidence, older, earlier, rest, source, prior, grant, head"
+    if number is not None:
+        # Each later Pause prepends two seals, its journal and the input
+        # trail. Pass those fields through in order, including Unknown.
+        turns = ("latest, repeated, local, evidence", "older, earlier, rest, source",
+                 "early, middle, past, original", "initial, previous50, journal50, input50")
+        depth, head = {54: (2, 24), 56: (3, 25), 58: (4, 26)}[number]
+        bound += f' and number == ["Number", {number}] and index.nth(0) == {head}'
+        reader, replay = f"routeAsk{number}", f"routeSend{number - 1}"
+        prefix = ", ".join((*turns[:depth], "prior, grant, head"))
         delivery = prefix + ", " + journal
     elif archive:
         bound += ' and number == ["Number", 52] and index.nth(0) == 23'
@@ -38,6 +37,24 @@ def following_layer(*, local=False, archive=False, pause52=False, pause54=False)
         require(layer.count(key) == 1, "unexpected local Ask template")
         layer = layer.replace(key, value)
     return layer
+
+
+def install_after_send(source, run, *, number):
+    """Add one runner peek for the Step immediately after a confirmed delivery."""
+    name, reader = f"RouteAsk{number}", f"routeAsk{number}"
+    route = last_batch.reader_route(
+        run, name, f'["{name}"]',
+        "@facts, @store, @job, @journal <<- cell & @index <<- archive",
+        f"{reader}!(facts, store, job, journal, index, height, *result)")
+    prior = f'            ["{run}", ["RouteSend{number - 1}"]] =>'
+    replay = f"routeSend{number - 1},"
+    layer = following_layer(number=number)
+    for old, new in ((replay, f"{replay} {reader},"),
+                     ("  contract entry(", layer + "\n  contract entry("), (prior, route + prior)):
+        require(source.count(old) == 1, f"unexpected RouteSend{number - 1} installation")
+        source = source.replace(old, new)
+    check_replies.check(source)
+    return source
 
 
 class RouteFollowing(receipt.RouteReceipt):
@@ -67,7 +84,7 @@ class RouteFollowing(receipt.RouteReceipt):
         return "RouteFollowing", state, ["Quiet"], [deploy, view]
 
     def route_following(self, state, run, height, deploy, preferred, *,
-                        winner=None, archive=False, pause52=False, pause54=False):
+                        winner=None, archive=False, pause52=False, pause54=False, pause56=False):
         facts, store, job = state[:3]
         match facts:
             case ["State", ["NoTurn"], _, ["Past", rows], ["Model", number]]:
@@ -89,6 +106,8 @@ class RouteFollowing(receipt.RouteReceipt):
         replay = super().transition(copy, "agent", ["Step"], step, run=run, height=at, preferred=preferred)
         if at > height or replay != ("Ask", state, ["AskModel", number, ["Context", store, [], rows]], []):
             return []
+        if pause56 and (model_flat.pack(number) != ["Number", 58] or state[4][0] != 26):
+            return []
         if pause54 and (model_flat.pack(number) != ["Number", 56] or state[4][0] != 25):
             return []
         if pause52 and (model_flat.pack(number) != ["Number", 54] or state[4][0] != 24):
@@ -96,10 +115,11 @@ class RouteFollowing(receipt.RouteReceipt):
         if archive and (model_flat.pack(number) != ["Number", 52] or state[4][0] != 23):
             return []
         view = self.route_receipt(copy, run, height, deploy, preferred,
-                                  winner=winner, archive=archive, pause52=pause52, pause54=pause54)
+                                  winner=winner, archive=archive, pause52=pause52, pause54=pause54,
+                                  pause56=pause56)
         if not view:
             return view
-        if winner is not None and not (archive or pause52 or pause54):
+        if winner is not None and not (archive or pause52 or pause54 or pause56):
             # RouteTransit carries the journal before the pair of seals.
             grant, head, journal, prior = view
             view = [grant, head, prior, journal]

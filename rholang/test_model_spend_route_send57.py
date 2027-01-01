@@ -24,9 +24,10 @@ class Reads(Original):
     model = send.MODEL
 
 
-def evidence(commands, resumed, ref, handlers, answer, arrival, target, confirmed, buffered, view, proof, logs):
+def evidence(commands, resumed, ref, handlers, answer, arrival, target, confirmed, buffered, view, proof, logs,
+             *, atom=None, at_step=False):
     """Compare the submission and five separate logs with what the runner actually recovered."""
-    atom = atoms()
+    atom = atom or atoms()
     *prior, saved, head, (trail, pending, events) = view
     status = "OwnerConfirmed" if confirmed else "Held"
     snapshot = [*prior, "Helper", saved, head, trail]
@@ -48,8 +49,9 @@ def evidence(commands, resumed, ref, handlers, answer, arrival, target, confirme
         ("HelperStart57", atom(target[2]), atom(["helper", "send57", 21548]), atom([target])),
         ("Decision57", atom([target]), status, atom(phase), atom(job), atom(expected)),
         ("Receipt57", atom(note[4]), atom(delivery), atom(head[4]), atom(pending), atom(events)),
-        ("Recovered57", atom(item["delivery_status"]), atom(item["pending_input"]), atom(item["delivery_events"])),
-        ("DestinationSend57", atom([target]), atom(logs[4])),
+        ("Recovered57", "RouteAsk58" if "local" in proof else "RouteSend57", atom(item["delivery_status"]),
+         atom(item["pending_input"]), atom(item["delivery_events"])),
+        ("DestinationAt58" if at_step else "DestinationSend57", atom([target]), atom(logs[4])),
     ])
     fourth, third, second, first, *writers, _, _, route, step, start_id = verdict
     return rows, ("Delivered" if logs[4] else "NoArrival", fourth, third, second, first, status,
@@ -85,20 +87,6 @@ class Send57Fixture(Result57Fixture):
         pause = ["Answer", ["Number", 58], ["Rests"]]
         return local, self.apply(local, "helper", pause, "pause58", 21600, "Pause")
 
-
-class Send57Tests(Send57Fixture):
-    def test_east55_after_east53(self):
-        self.compare_histories(A, A)
-
-    def test_east55_after_west53(self):
-        self.compare_histories(B, A)
-
-    def test_west55_after_east53(self):
-        self.compare_histories(A, B)
-
-    def test_west55_after_west53(self):
-        self.compare_histories(B, B)
-
     def prior_examples(self):
         # The result tests cover all earlier combinations. For the new
         # delivery compare each surviving input shape in both encodings.
@@ -114,6 +102,20 @@ class Send57Tests(Send57Fixture):
                 break
         self.assertEqual(seen, set(product(("event47", "resume47", "resume49", "resume51"), (0, 1))))
 
+
+class Send57Tests(Send57Fixture):
+    def test_east55_after_east53(self):
+        self.compare_histories(A, A)
+
+    def test_east55_after_west53(self):
+        self.compare_histories(B, A)
+
+    def test_west55_after_east53(self):
+        self.compare_histories(A, B)
+
+    def test_west55_after_west53(self):
+        self.compare_histories(B, B)
+
     def compare_histories(self, client53, client55):
         outcomes, layouts, withheld = self.compare_projections(
             client53, client55, self.compare_delivery, lambda v: v[:6], histories=self.prior_examples())
@@ -124,7 +126,7 @@ class Send57Tests(Send57Fixture):
         # Omit each premise and change each field, swap ten pairs
         # and double five logs per layout. Damage both handler counts
         # per read and splice old journals into each new Buffer.
-        self.assertEqual(withheld, 14_056 + 15 * layouts + 2 * 512 + 256)
+        self.assertEqual(withheld, 14_072 + 15 * layouts + 2 * 512 + 256)
 
     def compare_delivery(self, previous, args, logs, client, encoding, seen):
         for pause, commands, cuts in self.histories57(previous, args, logs, client, encoding):

@@ -77,6 +77,109 @@ class Ask56Fixture(Send55Fixture):
         noted = self.apply(won, client, answer, "note57", 21527, "Note")
         return heard, asked, won, held, noted
 
+    def check_rendered_steps(self, cases, finish, number, at):
+        # Evaluate the actual selectors, rewrite, tracker, guards, private
+        # arguments and outgoing reply. Supply the private delivery from the model.
+        tracker = Trackers(self.source)
+        begin = tracker.tokens.index(f"routeAsk{number}", tracker.tokens.index("contract"))
+        end = tracker.tokens.index("contract", begin)
+
+        def locate(*tokens):
+            tracker.pos, = (i for i in range(begin, end) if tracker.tokens[i:i + len(tokens)] == list(tokens))
+
+        def pattern(name):
+            locate("match", name, "{")
+            tracker.pos += 3
+            return tracker.expression("=>")
+
+        outer, choice = pattern("facts"), pattern("choice")
+        locate("match", "[", "job", ",")
+        select = tracker.action("selected")
+        locate("copy", "!", "(")
+        before = tracker.action("copy")
+        locate("if", "(", "result")
+        tracker.take("if")
+        guard = tracker.expression("{")
+        locate(f"routeSend{number - 1}", "!", "(")
+        tracker.pos += 3
+        arguments = []
+        for _ in range(6):
+            arguments.append(tracker.expression(","))
+            tracker.take(",")
+        self.assertEqual(tracker.until((")",)), "*checked")
+        locate("match", "view", "{")
+        reply = tracker.action()
+        arms = self.source.split("match [actor, facts, signal] {")[1].split("_ =>")[0].strip().splitlines()
+
+        def snapshot(state):
+            facts, store, job, decisions, index, _, marker, journal, *_ = state
+            return model_flat.pack([facts, store, job, [decisions, journal, marker], index, at])
+
+        checked = missed = erased = 0
+        for pause, deliveries in cases:
+            for done in deliveries:
+                delivery = self.view(done, [f"RouteSend{number - 1}"], at)
+                twins = []
+                for writer in (f"local{number}", f"alternate{number}"):
+                    state, rested = finish(done, writer)
+                    twins.append(rested)
+                    facts, store, job, journal, index, height = snapshot(state)
+                    env = dict(facts=facts, store=store, job=job, journal=journal, index=index, height=height)
+                    self.assertTrue(bind(outer, facts, env))
+                    self.assertTrue(bind(choice, tracker.evaluate(select, env), env))
+                    flat = env["before"] = tracker.evaluate(before, env)
+                    rule, = (r for arm in arms if (r := emitted(arm.strip(), "agent", flat, ["Step"])))
+                    env["result"] = rule
+                    env["updated"] = tracker.run("trackFollowing", env["trail"], "Ask", env["writer"],
+                                                 env["when"], [], facts)
+                    self.assertTrue(read(guard, env))
+                    for change in (dict(updated=["other"]), dict(when=at + 1), dict(number=["Number", number - 2]),
+                                   dict(index=[index[0] - 1, *index[1:]]), dict(result=[])):
+                        self.assertFalse(read(guard, dict(env, **change)))
+                    self.assertEqual([read(arg, env) for arg in arguments], snapshot(done))
+                    view = self.view(state, [f"RouteAsk{number}"], height)
+                    self.assertEqual(tracker.evaluate(reply, dict(env, view=delivery)), view)
+                    self.assertEqual(tracker.evaluate(reply, dict(env, view=delivery[:-1])), [])
+                    confirmed = delivery[-1][2][1][2]
+                    self.assertEqual(tracker.evaluate(reply, dict(env, view=delivery, when=confirmed - 1)), [])
+                    self.assertEqual(view[-2][2][-1], ["Ask", writer, height])
+                    checked += 1
+                    if state[7] and state[7][2] and state[7][2][1] == "send47":
+                        self.assertEqual(len(state[7][2]), 7)
+                        wrong = deepcopy(state)
+                        wrong[7][2][1] = "send45"
+                        short = self.view(state, ["RouteLocal"], height)
+                        self.assertTrue(short)
+                        self.assertEqual(self.view(wrong, ["RouteLocal"], height), short)
+                        self.assertEqual(self.view(wrong, [f"RouteAsk{number}"], height), [])
+                        missed += 1
+                self.assertEqual(twins[0] == twins[1], not done[2] and not pause[2])
+                erased += twins[0] == twins[1]
+        return checked, missed, erased
+
+    def check_step_guards(self, number, head, *extra):
+        check_replies.check(self.source.replace('reply!({"run":', 'reply!({"height": height, "run":'))
+        for anchor, edits in (
+            (f'["RouteAsk{number}"]]', (('actor == "runner"', 'actor == "helper"'), ("@journal <<-", "@journal <-"),
+                                       ("@index <<-", "@index <-"), ("height, *result", "0, *result"))),
+            (f"contract routeAsk{number}(", (
+                ('["Ask", _, _, _, _, _]', '["Ask", _, _, _, _, _, _]'), ("prior, [a, b]", "[], [a, b]"),
+                ("[ref, [a, b], []]", "[ref, [], []]"), ('rewrite!("agent"', 'rewrite!("helper"'),
+                ("trackFollowing!(trail", "trackFollowing!([]"), ("updated == journal.nth(1)", "true"),
+                ("when > height", "false"), (f'["Number", {number}]', f'["Number", {number - 2}]'),
+                (f"index.nth(0) == {head}", "true"),
+                (f"routeSend{number - 1}!(before", f"routeSend{number - 3}!(before"), ("trail, marker", "trail, []"),
+                ("when < confirmed", "false"), ("out!([latest, repeated", "out!([repeated, latest"),
+                ("early, middle, past, original", "early, middle, past, evidence"),
+                ('["Ask", writer, when]', '["Ask", owner, when]'), ("]], input]", "]], []]"), *extra)),
+        ):
+            offset = self.source.index(anchor)
+            for old, new in edits:
+                changed = self.source[:offset] + self.source[offset:].replace(old, new, 1)
+                self.assertNotEqual(changed, self.source)
+                with self.subTest(old=old), self.assertRaises(ValueError):
+                    check_replies.check(changed)
+
 
 class Ask56Tests(Ask56Fixture):
     def test_east_after_east(self):
@@ -230,84 +333,8 @@ class Ask56Tests(Ask56Fixture):
             self.assertEqual(counts, dict(Delivered=8, withheld=16))
 
     def test_rendered_step_reconstructs_the_exact_private_delivery(self):
-        # Evaluate the actual selectors, rewrite, tracker, guards, private
-        # arguments and outgoing reply. Supply the model's RouteSend55 result.
-        tracker = Trackers(self.source)
-        begin = tracker.tokens.index("routeAsk56", tracker.tokens.index("contract"))
-        end = tracker.tokens.index("contract", begin)
-
-        def locate(*tokens):
-            tracker.pos, = (i for i in range(begin, end) if tracker.tokens[i:i + len(tokens)] == list(tokens))
-
-        def pattern(name):
-            locate("match", name, "{")
-            tracker.pos += 3
-            return tracker.expression("=>")
-
-        outer, choice = pattern("facts"), pattern("choice")
-        locate("match", "[", "job", ",")
-        select = tracker.action("selected")
-        locate("copy", "!", "(")
-        before = tracker.action("copy")
-        locate("if", "(", "result")
-        tracker.take("if")
-        guard = tracker.expression("{")
-        locate("routeSend55", "!", "(")
-        tracker.pos += 3
-        arguments = []
-        for _ in range(6):
-            arguments.append(tracker.expression(","))
-            tracker.take(",")
-        self.assertEqual(tracker.until((")",)), "*checked")
-        locate("match", "view", "{")
-        reply = tracker.action()
-        arms = self.source.split("match [actor, facts, signal] {")[1].split("_ =>")[0].strip().splitlines()
-
-        def snapshot(state):
-            facts, store, job, decisions, index, _, marker, journal, *_ = state
-            return model_flat.pack([facts, store, job, [decisions, journal, marker], index, 21500])
-
-        checked = missed = erased = 0
-        for client, pause in self.pauses54():
-            helper = self.helper55(pause, client)[0]
-            for done in self.delivery55(helper)[2:]:
-                delivery = self.view(done, ["RouteSend55"], 21500)
-                twins = []
-                for writer in ("local56", "alternate56"):
-                    state, rested = self.finish55(done, writer)
-                    twins.append(rested)
-                    facts, store, job, journal, index, height = snapshot(state)
-                    env = dict(facts=facts, store=store, job=job, journal=journal, index=index, height=height)
-                    self.assertTrue(bind(outer, facts, env))
-                    self.assertTrue(bind(choice, tracker.evaluate(select, env), env))
-                    flat = env["before"] = tracker.evaluate(before, env)
-                    rule, = (r for arm in arms if (r := emitted(arm.strip(), "agent", flat, ["Step"])))
-                    env["result"] = rule
-                    env["updated"] = tracker.run("trackFollowing", env["trail"], "Ask", env["writer"],
-                                                 env["when"], [], facts)
-                    self.assertTrue(read(guard, env))
-                    for change in (dict(updated=["other"]), dict(when=21501), dict(number=["Number", 54]),
-                                   dict(index=[24, *index[1:]]), dict(result=[])):
-                        self.assertFalse(read(guard, dict(env, **change)))
-                    self.assertEqual([read(arg, env) for arg in arguments], snapshot(done))
-                    view = self.view(state, ["RouteAsk56"], height)
-                    self.assertEqual(tracker.evaluate(reply, dict(env, view=delivery)), view)
-                    self.assertEqual(tracker.evaluate(reply, dict(env, view=delivery[:-1])), [])
-                    self.assertEqual(tracker.evaluate(reply, dict(env, view=delivery, when=21469)), [])
-                    self.assertEqual(view[15][2][-1], ["Ask", writer, height])
-                    checked += 1
-                    if state[7] and state[7][2] and state[7][2][1] == "send47":
-                        self.assertEqual(len(state[7][2]), 7)
-                        wrong = deepcopy(state)
-                        wrong[7][2][1] = "send45"
-                        short = self.view(state, ["RouteLocal"], height)
-                        self.assertTrue(short)
-                        self.assertEqual(self.view(wrong, ["RouteLocal"], height), short)
-                        self.assertEqual(self.view(wrong, ["RouteAsk56"], height), [])
-                        missed += 1
-                self.assertEqual(twins[0] == twins[1], not done[2] and not pause[2])
-                erased += twins[0] == twins[1]
-        self.assertEqual((checked, missed, erased), (256, 4, 32))
+        cases = ((pause, self.delivery55(self.helper55(pause, client)[0])[2:]) for client, pause in self.pauses54())
+        self.assertEqual(self.check_rendered_steps(cases, self.finish55, 56, 21500), (256, 4, 32))
 
     def test_runner_only_after_confirmation_and_no_call_for_the_local_ask(self):
         for client, pause in zip((A, B), self.examples54(), strict=True):
@@ -432,26 +459,7 @@ class Ask56Tests(Ask56Fixture):
                     self.walk(state, later=later, edit=edit)
 
     def test_guard_the_joint_peek_private_step_and_five_seals(self):
-        check_replies.check(self.source.replace('reply!({"run":', 'reply!({"height": height, "run":'))
-        for anchor, edits in (
-            ('["RouteAsk56"]]', (('actor == "runner"', 'actor == "helper"'), ("@journal <<-", "@journal <-"),
-                                 ("@index <<-", "@index <-"), ("height, *result", "0, *result"))),
-            ("contract routeAsk56(", (
-                ('["Ask", _, _, _, _, _]', '["Ask", _, _, _, _, _, _]'), ("prior, [a, b]", "[], [a, b]"),
-                ("[ref, [a, b], []]", "[ref, [], []]"), ('rewrite!("agent"', 'rewrite!("helper"'),
-                ("trackFollowing!(trail", "trackFollowing!([]"), ("updated == journal.nth(1)", "true"),
-                ("when > height", "false"), ('["Number", 56]', '["Number", 54]'), ("index.nth(0) == 25", "true"),
-                ("routeSend55!(before", "routeSend53!(before"), ("trail, marker", "trail, []"),
-                ("when < confirmed", "false"), ("out!([latest, repeated", "out!([repeated, latest"),
-                ("early, middle, past, original", "early, middle, past, evidence"),
-                ('["Ask", writer, when]', '["Ask", owner, when]'), ("]], input]", "]], []]"))),
-        ):
-            offset = self.source.index(anchor)
-            for old, new in edits:
-                changed = self.source[:offset] + self.source[offset:].replace(old, new, 1)
-                self.assertNotEqual(changed, self.source)
-                with self.subTest(old=old), self.assertRaises(ValueError):
-                    check_replies.check(changed)
+        self.check_step_guards(56, 25)
 
     def test_first_read_after_pause56_needs_the_sixth_seal_even_after_rollback(self):
         # Probe the next boundary without assuming a surviving Step reply.

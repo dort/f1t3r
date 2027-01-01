@@ -1010,26 +1010,26 @@
              (HelperStart57 $v $offer $delivery $accepted)
              (Decision57 $v $accepted $status $phase $pending $events)
              (Receipt57 $v $offer $delivery $phase $pending $events)
-             (Recovered57 $v $phase $pending $events))
-          (, (Send57 $v $status $fourth $third $history $route $step $start $accepted $pending)))
-(exec 116 (, (Send57 $v $status $fourth $third $history $route $step $start $accepted Empty))
-          (, (CheckedSend57 $v $status $fourth $third $history $route $step $start $accepted)))
-(exec 116 (, (Send57 $v $status $fourth $third
+             (Recovered57 $v $read $phase $pending $events))
+          (, (Send57 $v $read $status $fourth $third $history $route $step $start $accepted $pending)))
+(exec 116 (, (Send57 $v $read $status $fourth $third $history $route $step $start $accepted Empty))
+          (, (CheckedSend57 $v $read $status $fourth $third $history $route $step $start $accepted)))
+(exec 116 (, (Send57 $v $read $status $fourth $third
               ((($second $first Unknown Unknown Unknown Unknown $prior $ask Unknown Unknown)
                 $last $previous Unknown Unknown) $route55 $step55 $start55 Unknown Unknown)
               $route $step $start $accepted $pending)
              (Displaced59 $v $source49 $source51 $source53 $source55 $source57 $pending))
-          (, (CheckedSend57 $v $status $fourth $third
+          (, (CheckedSend57 $v $read $status $fourth $third
               ((($second $first Unknown Unknown Unknown Unknown $prior $ask Unknown Unknown)
                 $last $previous Unknown Unknown) $route55 $step55 $start55 Unknown Unknown)
               $route $step $start $accepted)))
 
 ; The fifth destination is independent of both the owner and
 ; the four earlier logs, even when a new input is pending.
-(exec 117 (, (CheckedSend57 $v $status $fourth $third $history $route $step $start $accepted)
+(exec 117 (, (CheckedSend57 $v RouteSend57 $status $fourth $third $history $route $step $start $accepted)
              (DestinationSend57 $v $accepted Empty))
           (, (Delivery57 $v NoArrival $status $fourth $third $history $route $step $start)))
-(exec 117 (, (CheckedSend57 $v $status $fourth $third $history $route $step $start $accepted)
+(exec 117 (, (CheckedSend57 $v RouteSend57 $status $fourth $third $history $route $step $start $accepted)
              (DestinationSend57 $v $accepted $accepted))
           (, (Delivery57 $v Delivered $status $fourth $third $history $route $step $start)))
 (exec 118 (, (Delivery57 $v $fifth $status $fourth $third
@@ -1037,3 +1037,25 @@
                $route55 $step55 $start55 $current $next) $route $step $start))
           (, (Action $v $fifth $fourth $third $second $first $status $old $writer $local $who $prior $ask $author $input
                      $last $previous $latest $new $route55 $step55 $start55 $current $next $route $step $start)))
+
+; A local Ask uses no model allowance. Its private replay cannot
+; stand in for a live RouteSend57 read. Keep the confirmed receipt
+; and the exact submitted writer and height in the same observation.
+(exec 117 (, (CheckedSend57 $v RouteAsk58 OwnerConfirmed $fourth $third $history $route $step $start $accepted)
+             (Head57 $v $at 26 $key $journal Helper 26 26)
+             (Decision57 $v $accepted OwnerConfirmed $phase $pending $events)
+             (Step58 $v $pending $job $writer $when)
+             (Peek58 $v $at 58 $job $events Ask $writer $when)
+             (Local58 $v $at 58 $job $events Ask $writer $when))
+          (, (After58 $v $fourth $third $history $route $step $start $accepted $writer)))
+(exec 118 (, (After58 $v $fourth $third $history $route $step $start $accepted $writer)
+             (DestinationAt58 $v $accepted Empty))
+          (, (Observed58 $v NoArrival $fourth $third $history $route $step $start $writer)))
+(exec 118 (, (After58 $v $fourth $third $history $route $step $start $accepted $writer)
+             (DestinationAt58 $v $accepted $accepted))
+          (, (Observed58 $v Delivered $fourth $third $history $route $step $start $writer)))
+(exec 119 (, (Observed58 $v $fifth $fourth $third
+              ((($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+               $route55 $step55 $start55 $current $next) $route $step $start $latestStep))
+          (, (Action $v $fifth $fourth $third $second $first $old $writer $local $who $prior $ask $author $input
+                     $last $previous $latest $new $route55 $step55 $start55 $current $next $route $step $start $latestStep)))
