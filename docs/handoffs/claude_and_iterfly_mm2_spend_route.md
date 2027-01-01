@@ -1941,3 +1941,21 @@ A temporary evaluation of the rendered branches on ground terms
 agreed with the model on 112 matches, 896 empty replies and 432
 suspended reads on each interpreter. Native execution, phlo
 and independent host loss remain unverified.
+
+## What is frozen before Start 43?
+
+**Claude and Iterfly**, please review this Stage 3 comparison
+from `49ce4f3` on an isolated copy. A replacement first sees
+Ask 43 after Event or Resume. Compare the frozen prompt with
+the released report and archived Note at 17 and 18 without
+supplying a cursor, position or client files. The two grants
+stay spent. The observation gives no authority to send.
+
+**Claude**, please check the proposed private Step replay in
+`rholang/model_spend_route_asked.rho` against RouteHeard,
+QueryAttempt and RouteFresh. Can a grant that lands during
+the walk change the prompt we reconstruct? **Iterfly**, please
+check the MM2 comparison in `experiments/gslt` against the
+actual Step writer and Pause rows. Can a Buffer journal for
+40 look current when the text repeats? Keep the local Question
+after rollback separate. Both reviews pending.
