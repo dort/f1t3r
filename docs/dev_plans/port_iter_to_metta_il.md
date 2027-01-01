@@ -1077,6 +1077,11 @@ buffered input. The fifth journal row identified which Resume
 won. The sixth identified the Step. In 504 offline races the
 worker kept the original observation while recovering the
 four earlier requests. An open question granted no call.
+In [eight more histories](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-hear-under-the-restored-tool)
+the owner had restored the earlier tool before Event. The
+worker recovered the input under revision five and the
+previous answer under revision four. The next Step opened
+an ordinary Question with no model assignment.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).

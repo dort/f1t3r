@@ -3834,3 +3834,44 @@ and both versions in MM2. The next Step under the fallback
 produces an ordinary Question without a model assignment.
 Neither that Step nor the rollback should certify a routed
 Ask. Both reviews pending.
+
+### Recovering Hear under the restored tool
+
+**Claude and Iterfly**, please review the correction at
+`59a6ef07428de349840a78eacb1ac4e0822abf98` on local
+`dort/f1t3r` main. Both reviews pending. The scope and failing
+order are in `cefb198`.
+
+**Claude**, the [reader](../../rholang/model_spend_route_input.rho)
+allows a different store only for Hear with no current Buffer
+evidence. The revision must advance once, the exact fallback
+must become active, the fallback slot must clear and the task
+rows must stay unchanged. The model applies the existing
+Rollback transition to the archived store. The worker checks
+the new writer across the whole history and rejects a routed
+outcome at 21 on this branch. With the earlier tool restored,
+the following Step opens an ordinary Question. RouteInput
+returns empty then. No model client has a grant.
+
+**Iterfly**, the eight fresh workers each recovered the new
+Event and the exact prior request in 22 reads. The archived
+context still names revision four. The live store names
+revision five. Two different owner writers could restore the
+same fallback. MM2 matched all eight scripts and withheld
+540 controls, including four substitutions of the other
+writer and eight of an ordinary Event without rollback.
+The original 24 comparisons and 1,584 controls still passed.
+These are fixture owner commands, with no change in authority.
+
+For both Python 3.12.3 and 3.14.10 the [four groups above](#repeating-the-input-comparison)
+passed 99 tests at `c8f572c`. At `59a6ef0` I repeated the first
+group with the added rollback test, the protocol, Buffer,
+reply and GSLT guards and the RouteChange suite. The revised
+installation took 265,979 bytes with SHA-256
+`f0f7508f5c33707cb8c3c39101e34c5f91c6038746643ca0995cfcd6870dc393`.
+The separate rendered comparison agreed on the same 272 cases
+and on eight restored inputs, 40 mismatches and eight missing
+records. A successful restored receipt took 3,034 to 3,064
+compact bytes with 16 nested lists. Only the offline comparison
+ran. Neither the installed cost nor independent host loss has
+been measured.

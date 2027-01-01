@@ -369,6 +369,10 @@ a later grant had to preserve that Step and the assignment.
 The worker rebuilt the 79-row prompt only for an open Ask.
 An independent record of Resume distinguished a missing
 journal from an ordinary Event in the synthetic controls.
+The [rollback correction](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-hear-under-the-restored-tool)
+also recovers Hear after the fixture owner restored the
+fallback. The earlier grant stays spent. The restored tool
+cannot explain another routed outcome at 21.
 
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
@@ -1745,6 +1749,7 @@ Report successful continuation separately from safe holds.
 | f1t3r RouteRest and MM2 with no saved local Step | `3057d3b17d0ea7578900bdd5e29ed315ce73bf8c` |
 | f1t3r RouteChange and MM2 across a second Pause | `8e9f5308a2a8def60904fb535b9a52cdeadcd7e5` |
 | f1t3r RouteInput and MM2 at Hear and the open Ask for 47 | `c8f572cecd4a9ecd231d9ca3a4c61b7c8e0bd598` |
+| f1t3r RouteInput and MM2 at Hear after tool rollback | `59a6ef07428de349840a78eacb1ac4e0822abf98` |
 | Reference checkout for RouteInput and the matched hour review | `dort/if` `cb6c90c8e6e588f105e34e828545c4aaf326a90b` |
 | Reference checkout for RouteStep, RouteRest and RouteChange | `dort/if` `689376e2236d45cad63d525b7b58c8b7f8ac9eef` |
 | Reference checkout for RouteHelper and the idle shard review | `dort/if` `8e2eaaf7069bc015a9301a02b87eab5fb86783f9` |
