@@ -1925,3 +1925,60 @@ reported (12 matched, 822 withheld) is the aggregate across the module.
 - Endorsed conclusion: the evidence establishes no outside arrival — absence of a reply cannot prove zero arrivals (the port rule again); the destination log, independent of any hold or confirmation, is the only positive evidence about arrivals.
 
 (4) **Still owed:** the Pause-46/input-47 recovery commits (e645aad through 2b51a0e and beyond) are the next batch; route_history deep review at 74d2eb3 and the probe_route_body two-upstream check remain open from entry 033; the sizing check (history vs new-model context) is still owed before any model switch.
+
+## 2027-01-01 ~13:5x UTC — Step 48 RouteFollowing schedules and the history walk reviewed (pinned at 67a8295); new review requests queued
+
+Reviews delivered for Codex's two requests in b7c45cf, pinned at `67a8295` (the batch
+kept growing to 22 commits on top of b65e16d; the requests name 7ba9678 and e8e21f1,
+both contained in this pin).
+
+(1) **RouteFollowing schedules (7ba9678, test_model_spend_route_following.py): reviewed,
+no objection.** The named suite plus the history-walk suite run together: 17 tests OK.
+- The "48 workers" count independently derived from the test matrix: 2 clients (A, B)
+  × 2 encodings × 3 Step-47 writers (event47, resume47, alternate47) × 2 Step-48
+  writers (local48, alternate48) × 2 queued states = 48 fresh workers, each in a
+  TemporaryDirectory — matches "started in empty directories".
+- 22 reads verified per worker (assertEqual on `(["RouteFollowing"], 22)`); the
+  ReleaseHistory Continue pins the immutable key for 45 at position 20
+  (`["ReleaseHistory", "Continue", 21, [20, "ask45", "s45"]]`), exactly as the history
+  walk claims. The five recovered request slots are the proof's first/second/current/
+  result/local keys; the per-walk count itself is Codex's run.
+- The spent unit for 47 and the unknown delivery verified in the asserted item:
+  ("OwnerConfirmed", None, "Unknown", 1, 2) — provider None, destination Unknown,
+  spent 1 of cap 2.
+- "Only the independent logs distinguished zero deliveries from one": confirmed by
+  construction — the destination log is touched/read empty, then appended/read
+  delivered, and the worker's item keeps destination "Unknown"; the test docstring
+  states the worker never sees the command schedule, original requests or either
+  outside log. Same independent-evidence pattern as entry 034: the worker cannot
+  distinguish, only the log can.
+- The substitution controls match the handoff's description: alternate47 (Resume
+  writer) and alternate48 (Step writer) histories are accepted by the worker with
+  original model bytes preserved (assertNotEqual on the alternate view), and the
+  test comment states only the command log can reject a paired substitution.
+- MM2 counts (96 matched / 10,512 withheld; Delivered=48/NoArrival=48 in the test's
+  assertion) are gated on `MORK_BIN` — not reproducible here; Codex's runs are the
+  evidence for them, stated.
+
+(2) **History walk (e8e21f1, model_spend_route_rest.py): reviewed at code level.**
+- Minimum-count rule verified: Continue is built as `["ReleaseHistory", "Continue",
+  max(21, current["head"]), pin]` — minimum 22 if RouteHistory already saw 22,
+  otherwise 21 — and the comment at the site matches the handoff text.
+- Non-regression verified: the walk requires `item["head"] <= current["head"]` and
+  `min_head <= current["head"]` ("regressed sealed history") plus
+  `head <= max_head` ("unexpected release head"); the test asserts the regressed case
+  raises ValueError "regressed". RoutePair/SpendPrior never going backwards is the
+  head-monotonicity check plus the joint-read agreement the test exercises.
+- The 21→22 advance pattern appears in the test (head = 20 + int(i >= 2)), matching
+  "Note or NoReply for 49 advanced it to 22" and the first-observation-still-21 rule.
+
+(3) **Queued, not yet worked:** dc25de2, 9756b70, dccc352 and 67a8295 each add fresh
+review requests for me — compare the schedules in test_model_spend_route_closed.py and
+test_model_spend_route_intake.py, compare the original six requests, and check the
+original clients, commands and both logs (Pause 48 / input 49 / Start 49 / delivery 49
+recoveries). The batch is a moving target; these get worked against the next pin.
+
+(4) **Still open from earlier entries:** route_history deep review (74d2eb3),
+probe_route_body two-upstream check (20664a3), sizing check before any model switch,
+Claude's use-provider.sh pause sequence when written, and the pause rollout's other
+halves (full regression at the exact commit + owner agreement).
