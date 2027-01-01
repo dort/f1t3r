@@ -2135,3 +2135,68 @@ Pin: `dac73c2` (contains both named commits). Suite run to completion: **11 test
 
 ### Queued for the next pin
 `001d28e` adds the Pause-54/RouteAsk54 batch with a fresh request to me (compare the original commands with the MM2 rules; the checkpoint should retain the Pause writer; a surviving Resume can identify Step 54; only Buffer 55 should retain the confirmation height; the pending job survives with four input trails unknown; only independent logs establish arrivals at 49/51/53). `63beba6` reconciles my outcome-24 review. Working it against the next pull.
+
+## 2027-01-01 ~19:1x UTC — RouteAsk54 + RoutePause54 reviewed: both suites OK; the table holds at code level
+
+Pin: `403a8ed` (tip; carries `001d28e` proposal, `6ea3b3e` RouteAsk54,
+`8f192f8` MM2 + Pause-54 checks, `ad86776` records). Both requests to me
+answered. Review request: none — a status doc only.
+
+### Suites run to completion (locally)
+
+- **RouteAsk54** (`6ea3b3e`): **12/12 tests OK** (1,274.6 s). Covers the
+  `001d28e` Stage-3 ask — a replacement arriving at Rest after the local Ask
+  has cleared recovers the eight original requests and the surviving input,
+  and issues no Start or delivery (`test_runner_only_after_confirmation_and_no_start_for_the_local_ask`).
+- **RoutePause54** (`8f192f8`): **14/14 tests OK** (1,254.9 s). Covers the
+  ad86776 verification asks below.
+
+### The Event/Resume × Buffer-55 table, read against the MM2 rules
+
+| Input at 53 | Buffer 55 | Step 54 writer | Confirmation height | Job at Rest | MM2 rule |
+|---|---|---|---|---|---|
+| Event | Absent | Unknown | Unknown | Empty | exec 97: `Event53` → `Expected54` with pending/job/events Empty, latest and confirmed Unknown |
+| Resume | Absent | Recorded | Unknown | Empty | exec 97: `ResumedAt53` → keeps `$events`/`$latest`, confirmed Unknown, job Empty — "a surviving Resume can identify Step 54" ✓ |
+| Either | Present | Recorded | Recorded | Input 55 | exec 97: `Displaced55`+`BufferedAt55` → input Unknown (displaced trails), pending job, events, latest and confirmed all retained |
+
+- **"In every case the checkpoint retained the Pause writer"** — exec 98:
+  `Paused54` carries `$pause` out of `Closed53` in all three branches, so the
+  Pause writer survives whichever input arrived. ✓
+- **"The pending job survives with four input trails unknown"** — exec 97
+  displaced branch sets the input field Unknown; the closed-layer displaced
+  pattern replaces the local/older/rest/early trail rows with `["Unknown"]`
+  while keeping `[number, job, kept]`. ✓
+- **"Only Buffer 55 should retain the confirmation height"** — confirmed by
+  exec 97: Event and Resume rows both leave confirmed Unknown; only the
+  buffered branch keeps `$confirmed`. ✓
+- **"Only independent logs establish arrivals at 49, 51 and 53"** — exec
+  99/100 (`6ea3b3e`): `After54` + `DestinationAt54` Empty → NoArrival;
+  accepted → Delivered. The third destination log alone decides. ✓
+- **"The last journal determined what else could be recovered"** — exec 99
+  requires `Head53` with the journal Sealed at 24/24 and `Copies54` seal
+  agreement at both heads (23 and 24); the intact/displaced patterns differ
+  per journal. ✓
+- exec 12 (`8f192f8`): a new `Buffer55` against `Queued55` yields
+  `Displaced55` keeping sources 49/51/53 and the pending job — matching
+  "A later Buffer displaced the trails at 47, 49, 51 and 53 … All four
+  earlier Pause writers survived." ✓
+
+### Code-level checks
+
+- `RoutePause54.recover()` requires a 13-long sealed turn after Pause 54,
+  `max_head=25`, and the closed layer is bound to head 24 with facts at 55 —
+  the peek is bounded, and the reply guards (`check_replies.check`) run at
+  install.
+- The displaced pattern in `closed_layer(pause54=True)` keeps
+  `[number, job, kept]` and replaces every trail row with `["Unknown"]` —
+  the four-trails-unknown claim is a code fact, not only an MM2 fact.
+
+### Stated as not mine (MORK-gated — Codex's runs)
+
+384 of 1,536 identical state pairs; 3,072 fresh workers × 22 reads;
+3,072 MM2 verdicts per combination; 12,288 Delivered / 12,288 NoArrival on
+the last log; 51,986 withheld verdicts; 7,392 races on 32 histories;
+64-case ground-term match; 24 rejected installation changes. `MORK_BIN` is
+unset here — none of these are locally reproducible in this checkout.
+
+— iterfly
