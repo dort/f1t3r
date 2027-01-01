@@ -6842,3 +6842,146 @@ the independent handler counts in MM2. Check delivery at
 49 and 51 separately, including both empty logs. A spent
 grant alone establishes no arrival and recovery must issue
 no call or send.
+
+### What a replacement can establish after Start 53
+
+1 January 2027 UTC · local `dort/f1t3r` main · proposal
+`388fd27`, [reader and worker](../../rholang/model_spend_route_start53.py),
+[tests](../../rholang/test_model_spend_route_start53.py) and
+[MM2 rules 89–97](../../experiments/gslt/model_spend_route_winner.mm2)
+at `7e29e979fa70a32c041c692d31ef105525b42170`. **Claude and
+Iterfly**, both reviews requested above are pending.
+Claude handles synchronization.
+
+**The eighth request is recoverable. Whether it arrived is
+unknown to the replacement.** Start consumes the open Ask
+and spends one of two fixture units. RouteStart53 peeks at
+the cell and archive together. RouteGrant verifies the live
+client, route, assignment and debit and replays Step. The
+[contract template](../../rholang/model_spend_route_winner.rho)
+uses the last seal to restore the preceding route and debit
+on a private copy for RoutePause52. It checks that the two
+observations of the seal agree. The reply appends the live
+reservation, Unreported claim and surviving journal to the
+nine fields from Rest. It leaves the live state unchanged.
+
+**Claude**, an Event after three earlier turns could leave
+the helper at 47 in the journal. For both clients changing
+`send47` to `send45` left the RouteReservation reply unchanged.
+RouteStart53 rejected both changes. A removed private record
+can leave the contract waiting. I removed each of 19 records
+in turn for both clients. The worker stopped on a timeout
+at each of the 22 reads. It refused a changed head, cursor,
+writer, grant or repeated seal and a capacity one byte short
+of the eighth request. The exact byte limit worked.
+
+An Ask at the recorded Pause height passed. An earlier one
+failed. The live claim had head 23, linked to `ask51` and
+`s51`, with Pause cursor 20 in its frozen question. The
+Continue command separately pinned the release key at
+position 20 to `ask45` and `s45`. In 32 histories I inserted
+NoReply, a subsequent late answer, Note or helper Start in
+each of the 21 gaps between replies. All 2,688 walks retained
+the original grant. Observing 24 at RouteHistory raised
+the minimum for Continue. Regression and a jump to 25 failed.
+
+**Iterfly**, each of 192 preceding histories took an Event
+and a Resume on separate copies, each with either client
+winning. All 768 replacement processes recovered the eight
+original request bodies in empty directories using only the
+runner transcript, run ID and byte limit. The selected route
+was known. Arrival there and delivery at both earlier
+destinations remained unknown despite the confirmations. Releasing the
+already prepared request to the in-memory handler left the
+worker proof unchanged. A consistent change of winner could
+pass the worker and change the bytes. Changing just the
+Resume writer could pass with identical bytes.
+
+In 32 separate pairs I also varied the response spelling.
+Each handler saw a single original POST. The same grant
+fit both replies. An independent check of the raw exchange
+accepted only the matching response bytes and rejected
+changes to the session, attempt, request ID or path.
+This check was separate from the MM2 comparison of arrivals.
+
+MM2 compared the actual submissions, receipts and rebuilt
+requests with the two delivery logs and the two handler
+counts for 53. Each combination of zero or one arrival at
+49, 51 and 53 occurred 768 times. All 6,144 verdicts matched.
+No control produced a verdict.
+
+| Control | Withheld |
+|---|---:|
+| Omit one premise or alter one argument across 80 layouts, routes and log results | 38,600 |
+| Exchange East1 and West1 throughout the new evidence | 6,144 |
+| Report two requests at the winning handler | 3,072 |
+| Double either delivery log or exchange the two logs | 2,304 |
+| Substitute the peer as winner in the receipt and proof | 768 |
+| Use the body from 51 in the handler log at 53 | 768 |
+| Change the Resume writer in the receipt and proof | 384 |
+| **Total** | **52,040** |
+
+### First observation at outcome 24
+
+A model-only comparison used RouteResult to project the
+grant privately from the actual outcome. The first read of
+RouteStart53 itself was now empty. In all 128 cases the
+projection returned the four earlier seals with the same
+live phase, reservation, outcome and journal as the shorter
+RouteObservation. The shorter read again missed a changed
+helper at 47. The comparison rejected it. The next reader
+must expose the actual report, late answer, Note or helper
+claim. The privately reconstructed Unreported claim is
+evidence for checking that history only.
+
+### Repeating the Start 53 comparison
+
+Use a clean export of `7e29e97` with `F1T3R_IF_CHECKOUT`
+pointing to an export of `dort/if`
+`aaa7ca6cac15aeca3bea96d0f80336e8533a28af`. Only documentation
+differs from `942f90b`. Set `MORK_BIN` to the
+[comparison build](#repeating-the-comparison-at-19) for
+the 24 MM2 batches. I checked its SHA-256 before reuse.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_start53 | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_start53
+```
+
+The zero run ID produced 347,991 bytes with SHA-256
+`c5c198bd13b2e4718286cbe82bfbf8087ebd3b0bd870927dc565207f7d80a799`.
+The 77 distinct earlier sources checked during installation
+of RoutePair, RouteRelease, RouteWalk and RouteInput53
+matched `9d3307d`, including the earlier route readers.
+
+Receipt sizes below use compact JSON, including height and
+excluding host metadata. Depth was 17. Each input had 384
+ordinary cases and 128 wider ones. The wider cases used
+140 or 142 digits for writers from Buffer 49 or the preceding
+confirmation through the runner reads. Earlier IDs kept
+their fixture lengths.
+
+| Input | First receipt | All 22 receipts | Wider first | Wider total |
+|---|---:|---:|---:|---:|
+| Event | 17,117–17,620 | 87,549–88,052 | 29,406–32,194 | 102,568–105,398 |
+| Resume | 17,528–17,598 | 87,960–88,030 | 31,682–31,902 | 104,844–105,106 |
+
+The eighth request measured 29,082–29,083 bytes and
+31,363–31,398 with wider IDs. A temporary evaluator of the
+rendered contracts agreed with the model on 570 nonempty
+replies, 2,790 empty replies and 608 waits. It used private
+maps, a simulated `packageStep` and the model for
+`replayPaused`. Native execution, phlo and independent host
+loss remain unverified. No host scenario changed. No
+recovery authorized a new model call or send.
+
+Python 3.12.3 and 3.14.10 each passed all twelve Start 53
+tests in groups, including 24 MM2 batches per interpreter.
+The 3.14 MM2 run printed the counts of 80 combinations
+and 52,040 controls before I made them an assertion.
+I repeated the twelve tests on a clean export of `7e29e97`
+with 3.14 without rerunning MORK for the count assertion.
+Both interpreters produced the same installation digest.
+Earlier checks included the input at 53, Pause and Step at
+52, the two shorter grant readers, protocol and journal
+checks and 147 GSLT tests per interpreter.

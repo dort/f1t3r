@@ -1234,6 +1234,15 @@ kept the restored store even when the fallback Step ran
 during recovery. Across 5,040 offline races the original
 observation survived. A prompt alone granted no model call.
 
+[After Start 53](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-first-debit-at-53),
+the first read identified the winning client, its one spent
+unit and four earlier sealed turns. Across 2,688 offline
+races the original grant survived while the head advanced.
+A replacement recovered all eight request bodies. Only the
+outside logs distinguished zero arrivals from one at each
+earlier destination and at the new handler. Recovery gave
+no permission to repeat a call or send.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
