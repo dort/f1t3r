@@ -396,3 +396,46 @@
 (exec 88 (, (Checked53 $v $kind $first $old $writer $local $who $route $step $author $accepted $input)
             (DestinationAfter53 $v $accepted $accepted))
          (, (Action $v $kind Delivered $first $old $writer $local $who $route $step $author $input)))
+
+; Start 53 has spent a unit. Match the link to the last original
+; submission and the sealed turn before checking the new assignment.
+(exec 89 (, (PriorArrival52 $v $first $old $writer $local $who $route $step $author $accepted)
+            (PeekAfter52 $v $at 52 $job $events)
+            (Sealed51 $v $at 23 23 $accepted $phase $cursor $pause)
+            (Expected53 $v $job $event $input $journal Empty)
+            (Key51 $v $key $key $key)
+            (Claim53 $v Unreported $at 23 $key $journal 23))
+         (, (Prior53 $v $at $key $cursor $event $journal $first $old $writer $local $who $route $step $author $accepted $input)))
+
+; Each earlier destination has its own independent log.
+(exec 90 (, (Prior53 $v $at $key $cursor $event $journal $first $old $writer $local $who $route $step $author $accepted $input)
+            (DestinationAfter53 $v $accepted Empty))
+         (, (History53 $v $at $key $cursor $event $journal (NoArrival $first $old $writer $local $who $route $step $author $input))))
+(exec 91 (, (Prior53 $v $at $key $cursor $event $journal $first $old $writer $local $who $route $step $author $accepted $input)
+            (DestinationAfter53 $v $accepted $accepted))
+         (, (History53 $v $at $key $cursor $event $journal (Delivered $first $old $writer $local $who $route $step $author $input))))
+
+(exec 92 (, (History53 $v $at $key $cursor $event $journal $history)
+            (Ask53 $v 53 $event $step $cursor $through $context)
+            (StartModel53 $v 53 $event $step $version $route $client)
+            (ModelStarted53 $v 53 $event $step $start $version $route $client $when)
+            (Reserved53 $v 53 $event $step $start $version $route $client $when)
+            (Debit53 $v $event 1 2 $step $start Empty)
+            (Frozen53 $v 53 $event $step $cursor $through $client $start $when $attempt)
+            (Prepared53 $v $route $step $attempt $body)
+            (Rebuilt53 $v $at Unreported 53 $key $event $journal $step $start $client $when
+                       $through $version $route $context $body 1 2 Unknown Unknown))
+         (, (Spent53 $v $history $client $route $step $body)))
+
+; A spent grant can precede the first arrival. Check both handlers.
+(exec 93 (, (Spent53 $v $history clientA East1 $step $body) (Handler53 $v West1 0 Empty))
+         (, (Selected53 $v $history East1 $step $body)))
+(exec 94 (, (Spent53 $v $history clientB West1 $step $body) (Handler53 $v East1 0 Empty))
+         (, (Selected53 $v $history West1 $step $body)))
+(exec 95 (, (Selected53 $v $history $route $step $body) (Handler53 $v $route 0 Empty))
+         (, (ArrivalStatus53 $v NoArrivalYet $history $route $step)))
+(exec 96 (, (Selected53 $v $history $route $step $body)
+            (Handler53 $v $route 1 Received) (Arrival53 $v $route $step $body 200))
+         (, (ArrivalStatus53 $v Arrival $history $route $step)))
+(exec 97 (, (ArrivalStatus53 $v $status ($second $first $old $writer $local $who $prior $ask $author $input) $route $step))
+         (, (Action $v $status $second $first $old $writer $local $who $prior $ask $author $input $route $step)))

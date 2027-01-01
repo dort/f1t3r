@@ -40,7 +40,7 @@ def evidence(args, target, cursor, queued, writer, when, view, proof, log49, cur
     rows, (_, first, *writers) = outcome_evidence(
         *args, "Archived", snapshot, proof, log49, current, received, atom=atom, displaced=queued)
     item, rest = proof["outcome51"], proof["rest52"]
-    if "heard" in proof:
+    if "heard" in proof or "grant" in proof:
         # The input has consumed the job. Only the private Rest can
         # tell us what was pending before this observation.
         pending = rest["job"][1] if rest["job"] else []

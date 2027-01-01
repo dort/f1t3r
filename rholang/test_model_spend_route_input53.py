@@ -39,6 +39,23 @@ def evidence(prefix, queued, question, restored, view, proof, log49, current, re
         ("Heard53", str(heard["observed"]), str(heard["number"]), heard["source"],
          atom(heard["checkpoint"]), atom(heard["buffer"]), atom(observed)),
     ])
+    who, event = input_rows(rows, atom, queued, journal, question, change)
+    if question:
+        opened = proof["asked"]
+        rows.extend([
+            ("Step53", question.full[2][1], question.step, str(question.height), atom(question.query),
+             atom(question.fields), atom(question.full), atom(question.prompt)),
+            ("Open53", str(opened["observed"]), str(opened["number"]), opened["source"], opened["step"],
+             str(opened["asked"]), atom([*opened["assignment"], opened["recipe"]]),
+             atom(opened["context"]), atom(opened["prompt"])),
+        ])
+    else:
+        rows.append(("HearOnly53", "21321", event, atom(change)))
+    return rows, ("Ask" if question else "Hear", *verdict, who)
+
+
+def input_rows(rows, atom, queued, journal, question, change):
+    """Check the same submitted input before or after the first debit."""
     if queued:
         who, event = "resume53", "input53"
         saved = ["held51", event, "query-send"]
@@ -53,18 +70,7 @@ def evidence(prefix, queued, question, restored, view, proof, log49, current, re
     else:
         who = event = "event53"
         rows.append(("Event53", event, "query-send", atom(change)))
-    if question:
-        opened = proof["asked"]
-        rows.extend([
-            ("Step53", question.full[2][1], question.step, str(question.height), atom(question.query),
-             atom(question.fields), atom(question.full), atom(question.prompt)),
-            ("Open53", str(opened["observed"]), str(opened["number"]), opened["source"], opened["step"],
-             str(opened["asked"]), atom([*opened["assignment"], opened["recipe"]]),
-             atom(opened["context"]), atom(opened["prompt"])),
-        ])
-    else:
-        rows.append(("HearOnly53", "21321", event, atom(change)))
-    return rows, ("Ask" if question else "Hear", *verdict, who)
+    return who, event
 
 
 class Input53Fixture(Pause52Fixture):
@@ -92,6 +98,26 @@ class Input53Fixture(Pause52Fixture):
                 for done in self.delivery51(helper, 21280)[2:4]:
                     yield client, self.finish51(done)[1]
 
+    def examples(self):
+        _, (_, _, _, helper) = self.before_pause52(True, True, B)
+        return [self.finish51(done)[1] for done in self.delivery51(helper, 21280)[2:4]]
+
+    def histories53(self, script, prior, body, accepted, logs, rested, asked, client, encoding):
+        """Yield each Pause with the original submissions and independent logs."""
+        handlers, arrival, *logs49 = logs
+        _, ref, phases = self.outcomes51(asked, client, encoding)
+        helper = phases[-1]
+        answer = model_body.reports("s51")[encoding]
+        target = ["Accepted", RUN, model_flat.pack(helper[2][1]), "send51"]
+        current, received, *logs51 = self.logs49(routed.ROUTES[client], ref, answer, target)
+        previous = model_flat.pack(rested[0][3][1])[0]
+        args = script, prior, body, accepted, bool(rested[2]), previous, handlers, arrival, ref, answer
+        for queued, done in zip((False, True), self.delivery51(helper, 21280)[2:4], strict=True):
+            _, pause = self.finish51(done)
+            cursor = model_flat.pack(pause[0][3][1])[0]
+            prefix = args, target, cursor
+            yield queued, pause, prefix, logs49, (current, received), logs51
+
 
 class Input53Tests(Input53Fixture):
     def test_original_input_seven_requests_optional_prompt_and_both_destinations(self):
@@ -115,18 +141,11 @@ class Input53Tests(Input53Fixture):
             self.assertEqual(counts, dict(Hear=2304, Ask=1536, withheld=len(controls)))
 
     def compare_inputs(self, script, prior, body, accepted, logs, rested, asked, client, encoding, cases, controls):
-        handlers, arrival, empty49, delivered49 = logs
-        _, ref, phases = self.outcomes51(asked, client, encoding)
-        helper = phases[-1]
-        answer = model_body.reports("s51")[encoding]
-        target = ["Accepted", RUN, model_flat.pack(helper[2][1]), "send51"]
-        current, received, empty51, delivered51 = self.logs49(routed.ROUTES[client], ref, answer, target)
-        previous = model_flat.pack(rested[0][3][1])[0]
-        args = script, prior, body, accepted, bool(rested[2]), previous, handlers, arrival, ref, answer
-        for queued, done in zip((False, True), self.delivery51(helper, 21280)[2:4], strict=True):
-            _, pause = self.finish51(done)
-            cursor = model_flat.pack(pause[0][3][1])[0]
-            prefix = args, target, cursor
+        args = script, prior, body, accepted, logs, rested, asked, client, encoding
+        for queued, pause, prefix, logs49, (current, received), logs51 in self.histories53(*args):
+            *_, ref, _ = prefix[0]
+            empty49, delivered49 = logs49
+            empty51, delivered51 = logs51
             heard, opened = self.after_pause52(pause, client)[:2]
             question = self.written(opened, "ask53", 21321, 21321)
             paths = [(heard, None, []), (opened, question, [])]
@@ -283,10 +302,6 @@ class Input53Tests(Input53Fixture):
                     del data[path[-1]]
                     with self.subTest(path=path):
                         self.assertIsNone(issue(self.model, missing, "runner", ["RouteInput53"], "read", 21321))
-
-    def examples(self):
-        _, (_, _, _, helper) = self.before_pause52(True, True, B)
-        return [self.finish51(done)[1] for done in self.delivery51(helper, 21280)[2:4]]
 
     def test_same_height_is_possible_but_an_opening_before_the_pause_is_not(self):
         # Resume 51 or Buffer 53 preserved the time of Pause 52.
