@@ -10,28 +10,33 @@ from .probe import require
 from .protocol import check_receipt, run_id
 
 
-def closed_layer(*, archive=False, pause52=False, pause54=False):
+def closed_layer(*, archive=False, pause52=False, pause54=False, pause56=False):
     """Replay the first debit with the sealed store at each depth of history."""
     bound = "index.nth(0) > 1"
     grant = 'grant, ["Unreported", _, _, _, _, attempt], trail'
-    if pause54:
-        reader, replay = "routePause54", "routeStart53"
-        bound = 'index.nth(0) == 24 and facts.nth(2) == ["At", ["Number", 55]]'
-        pattern = ("[seal, repeated, local, _, older, first, rest, _, "
-                   f"[early, oldest, journal48, _], [{grant}]]")
-        intact = "[latest, prior, [number, [], kept], trail] ++ result.slice(0, 9)"
-        displaced = ('[latest, prior, [number, job, kept], ["Unknown"], '
-                     'seal, repeated, [local.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"], '
-                     'older, first, [rest.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"], '
-                     '[early, oldest, [journal48.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"]]]')
-    elif pause52:
-        reader, replay = "routePause52", "routeReservation"
-        bound = 'index.nth(0) == 23 and facts.nth(2) == ["At", ["Number", 53]]'
-        pattern = f"[seal, repeated, local, _, [older, first, rest, _], [{grant}]]"
-        intact = "[latest, prior, [number, [], kept], trail] ++ result.slice(0, 5)"
-        displaced = ('[latest, prior, [number, job, kept], ["Unknown"], '
-                     'seal, repeated, [local.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"], '
-                     '[older, first, [rest.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"]]]')
+    if pause52 or pause54 or pause56:
+        # The oldest pair remains a single nested field. Each later
+        # private turn contributes two seals, its journal and its trail.
+        groups = (("seal, repeated", "local"), ("older, first", "rest"), ("early, middle", "past"))
+        if pause56:
+            reader, replay, head, counter = "routePause56", "routeStart55", 25, 57
+            turns, pair = groups, ("initial, oldest", "journal48")
+        elif pause54:
+            reader, replay, head, counter = "routePause54", "routeStart53", 24, 55
+            turns, pair = groups[:2], ("early, oldest", "journal48")
+        else:
+            reader, replay, head, counter = "routePause52", "routeReservation", 23, 53
+            turns, pair = groups[:1], groups[1]
+        bound = f'index.nth(0) == {head} and facts.nth(2) == ["At", ["Number", {counter}]]'
+        prefix = "".join(f"{seals}, {journal}, _, " for seals, journal in turns)
+        pattern = f"[{prefix}[{pair[0]}, {pair[1]}, _], [{grant}]]"
+        intact = f"[latest, prior, [number, [], kept], trail] ++ result.slice(0, {4 * len(turns) + 1})"
+
+        def unknown(seals, journal):
+            return f'{seals}, [{journal}.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"]'
+
+        earlier = ", ".join(unknown(*turn) for turn in turns)
+        displaced = f'[latest, prior, [number, job, kept], ["Unknown"], {earlier}, [{unknown(*pair)}]]'
     elif archive:
         reader, replay, history = "routeArchive", "routeWinner", "[seal, older, rest, _]"
         intact = "[latest, prior, [number, [], kept], trail, result.nth(3)]"
@@ -41,7 +46,7 @@ def closed_layer(*, archive=False, pause52=False, pause54=False):
         reader, replay, history = "routeClosed", "routeGrant", "seal"
         intact = "[latest, prior, [number, [], kept], trail]"
         displaced = '[latest, prior, [number, job, kept], ["Unknown"]]'
-    if not (pause52 or pause54):
+    if not (pause52 or pause54 or pause56):
         pattern = f"[{grant}, {history}]"
     layer = Path(__file__).with_suffix(".rho").read_text()
     for key, value in (("READER", reader), ("REPLAY", replay), ("PATTERN", pattern), ("BOUND", bound),
@@ -77,7 +82,10 @@ class RouteClosed(following.RouteFollowing):
             return None
         return "RouteClosed", state, ["Quiet"], [deploy, view]
 
-    def route_closed(self, state, run, height, deploy, preferred, *, winner=None, pause52=False, pause54=False):
+    def route_closed(self, state, run, height, deploy, preferred, *, winner=None,
+                     pause52=False, pause54=False, pause56=False):
+        if pause56 and (state[4][0] != 25 or model_flat.pack(state[0][2]) != ["At", ["Number", 57]]):
+            return []
         if pause54 and (state[4][0] != 24 or model_flat.pack(state[0][2]) != ["At", ["Number", 55]]):
             return []
         if pause52 and (state[4][0] != 23 or model_flat.pack(state[0][2]) != ["At", ["Number", 53]]):
@@ -126,12 +134,13 @@ class RouteClosed(following.RouteFollowing):
         if winner is None:
             return [latest, prior, [number, job, events], ["Unknown"] if job else replay[2]]
         _, _, _, trail, earlier = replay
+        extended = pause52 or pause54 or pause56
         if job:
             # An empty prefix checks immutable records without establishing Event.
             trail = ["Unknown"]
-            earlier = receipt.displaced_history(earlier) if pause52 or pause54 else receipt.displaced_turn(earlier)
+            earlier = receipt.displaced_history(earlier) if extended else receipt.displaced_turn(earlier)
         view = [latest, prior, [number, job, events], trail]
-        return [*view, *earlier] if pause52 or pause54 else [*view, earlier]
+        return [*view, *earlier] if extended else [*view, earlier]
 
 
 MODEL = RouteClosed(following.MODEL.client, following.MODEL.cutoff)
@@ -232,7 +241,7 @@ def check_input_trail(item, trail, previous, journal, writers):
 
 
 def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=None, outcome=None, archive=None,
-            delivery=None, pause52=None, pause54=None, max_head=22):
+            delivery=None, pause52=None, pause54=None, pause56=None, max_head=22):
     """A later input may project this Rest privately. Check it before reading further."""
     require(outcome is None or winner is None, "conflicting input phases")
     require(live is None or (winner is None and outcome is None), "input requires a sealed predecessor")
@@ -248,6 +257,9 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
     if pause54 is not None:
         require(pause52 is not None, "missing Pause 52")
         views.append(pause54)
+    if pause56 is not None:
+        require(pause54 is not None, "missing Pause 54")
+        views.append(pause56)
     queued, check = delivery if delivery is not None else ([], None)
     at_rest = live is None and winner is None and outcome is None
     first, fields, chunk, writers, turns = checked_turns(
@@ -288,7 +300,7 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
         last = past.expanded_note(run, item, assignment, item["recipe"], expanded, capacity)
         key, phase = {21: ("result", "rest" if at_rest and len(turns) == 1 else "prior_rest"),
                       22: ("outcome", "rest"), 23: ("outcome51", "rest52"),
-                      24: ("outcome53", "rest54")}[item["position"]]
+                      24: ("outcome53", "rest54"), 25: ("outcome55", "rest56")}[item["position"]]
         proof[key] = last
         proof[phase] = rest_phase(item, journal)
         chunk = rows

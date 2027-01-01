@@ -13,6 +13,9 @@
 (exec 11 (, (Buffer57 $v $source49 $source51 $source53 $source55 $pending)
             (Receipt55 $v $offer $delivery $phase $pending $events))
          (, (Displaced57 $v $source49 $source51 $source53 $source55 $pending)))
+(exec 11 (, (Buffer57 $v $source49 $source51 $source53 $source55 $pending)
+            (Queued57 $v $pending))
+         (, (Displaced57 $v $source49 $source51 $source53 $source55 $pending)))
 (exec 12 (, (Displaced57 $v $source49 $source51 $source53 $source55 $pending))
          (, (Displaced55 $v $source49 $source51 $source53 Unknown)))
 
@@ -787,3 +790,38 @@
               $route $step $start $current))
           (, (Action $v $fourth $third $second $first $old $writer $local $who $prior $ask $author $input
                      $last $previous $latest $new $route $step $start $current)))
+
+; After Pause the same seal at 24 occurs at two heads. Check the
+; submitted confirmation and Pause against the live seal and recovery.
+(exec 106 (, (Noted55 $v Sealed Archived $third $history $route $step $start $delivery $phase)
+             (Head55 $v $at 25 $key $journal Sealed 25 25)
+             (Copies56 $v $at 24 25 $seal $at 24 24 $seal)
+             (Confirmed55 $v $delivery $accepted $phase $cursor $pause)
+             (Sealed55 $v $at 25 25 $accepted $phase $cursor $pause)
+             (Read55 $v $at 25 25 $phase $cursor $pending))
+          (, (Closed55 $v $at $third $history $route $step $start $pause $pending $accepted)))
+
+; Event leaves no local Step evidence. Resume keeps two events.
+; Buffer 57 keeps all four and displaces the preceding journals.
+(exec 106 (, (Event55 $v $input query-send Empty))
+          (, (Expected56 $v $input Empty Empty Empty Unknown Unknown)))
+(exec 106 (, (ResumedAt55 $v $input $events $writer))
+          (, (Expected56 $v $input Empty Empty $events $writer Unknown)))
+(exec 106 (, (Displaced57 $v $source49 $source51 $source53 $source55 $pending)
+             (BufferedAt57 $v $pending $job $events $writer $confirmed))
+          (, (Expected56 $v Unknown $pending $job $events $writer $confirmed)))
+(exec 107 (, (Closed55 $v $at $third ($history $last $previous $latest $input)
+                       $route $step $start $pause $pending $accepted)
+             (Expected56 $v $input $pending $job $events $writer $confirmed)
+             (PeekAfter56 $v $at 56 $job $events)
+             (Rest56 $v $at 56 $job $events $pause $writer $confirmed))
+          (, (Paused56 $v $third ($history $last $previous $latest $input)
+                       $route $step $start $writer $accepted)))
+
+; The sealed owner confirmation still says nothing about arrival.
+(exec 108 (, (Paused56 $v $third $history $route $step $start $writer $accepted)
+             (DestinationAfter56 $v $accepted Empty))
+          (, (Observed56 $v NoArrival $third $history $route $step $start $writer)))
+(exec 108 (, (Paused56 $v $third $history $route $step $start $writer $accepted)
+             (DestinationAfter56 $v $accepted $accepted))
+          (, (Observed56 $v Delivered $third $history $route $step $start $writer)))
