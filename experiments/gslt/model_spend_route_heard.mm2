@@ -1,0 +1,42 @@
+; The positional comparison has both Start receipts and the two prepared
+; requests. Neither is an input to the replacement worker.
+(exec 11 (, (Won $v 40 $old $ask $start $client $route $bytes)
+            (Route $v 40 $old $ask $start $client $route)
+            (Rebuilt $v $at 40 17 Released $old $ask $start $client $route 1 2 $bytes Unknown))
+         (, (First $v $at $old $start)))
+(exec 12 (, (Won $v 41 $old $ask $start $client $route $bytes)
+            (Route $v 41 $old $ask $start $client $route)
+            (Rebuilt $v $at 41 18 Archived $old $ask $start $client $route 2 2 $bytes Unknown))
+         (, (Second $v $at $old $start)))
+
+; Compare the whole pair and page against the two independent reads.
+; Bind the new row to the checkpoint written by this Pause.
+(exec 13 (, (Position $v $at 18 $pair)
+            (PastPage $v $cursor $rows)
+            (Pause $v $pause $cursor $rows)
+            (Joint $v $at $pair $cursor $rows $pause $hold $owner)
+            (Recorded $v $hold $owner)
+            (Inspect $v Think 43 User query-send $cursor Ready Request $source)
+            (Peek $v Think 43 User query-send $cursor Ready Request $source $trail)
+            (Heard $v $at 43 $source $cursor $trail))
+         (, (After $v $at $source $cursor $pause $hold $owner $trail)))
+
+; An absent trace alone cannot show how input arrived. Require the
+; successful command. For Resume compare all five journal rows.
+(exec 14 (, (After $v $at $source $cursor $pause $hold $owner Empty)
+            (Event $v $source 43 query-send)
+            (Checkpoint $v $cursor $pause)
+            (Confirmed $v $hold $owner))
+         (, (Input $v $at Event $source $source $pause)))
+(exec 15 (, (After $v $at $source $cursor $pause $hold $owner $trail)
+            (Buffered $v $hold $source query-send)
+            (Resume $v $resume $hold $source query-send)
+            (Checkpoint $v $cursor $pause)
+            (Confirmed $v $hold $owner)
+            (Written $v $source $owner $local $pause $resume $trail)
+            (Writers $v $source $owner $local $pause $resume $trail))
+         (, (Input $v $at Resume $source $resume $pause)))
+(exec 16 (, (First $v $at $old $first)
+            (Second $v $at $old $second)
+            (Input $v $at $mode $source $writer $pause))
+         (, (Action $v $mode $source $writer $pause $first $second)))

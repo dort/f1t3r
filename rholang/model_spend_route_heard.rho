@@ -1,0 +1,59 @@
+  // Only one new row may precede the checkpoint. Replay Hear on the
+  // preceding facts while checking the sealed pair on that same copy.
+  contract routeHeard(@facts, @store, @job, @journal, @index, @height, out) = {
+    match [facts, job, index] {
+      [["State", ["Turn", ["Think"]], ["At", ["Number", n]],
+        ["Past", [["User", "query-send"], cursor]], ["Ready"]],
+       ["Request", source], [_, _, _, [previous, 2, 2, _, []]]] => {
+        if (source != previous) {
+          new copy, checked, loaded in {
+            copy!(["State", ["Turn", ["Rest"]], ["At", ["Number", n]], ["Past", [cursor]], ["Ready"]]) |
+            for (@before <- copy) {
+              rewrite!("agent", before, ["Event", "query-send"], *checked) |
+              routePaused!(before, store, [], journal, index, height, *loaded) |
+              for (@step <- checked; @history <- loaded) {
+                if (step == ["Hear", facts, ["Quiet"], []] and history != []) {
+                  new selected in {
+                    heardBuffer!(journal.nth(1), source, history, height, *selected) |
+                    for (@result <- selected) {
+                      match result {
+                        [trail] => out!([[facts, job, trail]] ++ history)
+                        _ => out!([])
+                      }
+                    }
+                  }
+                } else { out!([]) }
+              }
+            }
+          }
+        } else { out!([]) }
+      }
+      _ => out!([])
+    }
+  } |
+
+  // An earlier completed Buffer survives a later Event. Only a path
+  // ending at this Hear can supply the local Step and Resume writers.
+  contract heardBuffer(@trail, @source, @history, @height, out) = {
+    match history {
+      [[["Checkpoint", _, _, pause], [_, ["Did", "send.0", ["OwnerConfirmed", _, hold, owner]] ...rest]],
+       _, [_, _, _, _, [_, [_, _, ["helper", _, sent], _]]], _] => {
+        match trail {
+          [] => out!([[]])
+          [[_, old, _], [_, _, _, ["Pause", prior, _], _, ["Ask", _, _]], _] => {
+            if (old != source and prior != pause) { out!([[]]) } else { out!([]) }
+          }
+          [[ref, input, "query-send"], [["Buffered", writer, a], ["Recorded", decision, b],
+           ["Ask", _, c], ["Pause", sealed, d], ["Hear", _, e]], []] => {
+            if (ref == hold and input == source and writer == source and decision == owner and
+                sealed == pause and not (a < sent) and not (b < a) and not (c < b) and
+                not (d < c) and not (e < d) and not (e > height)) {
+              out!([trail])
+            } else { out!([]) }
+          }
+          _ => out!([])
+        }
+      }
+      _ => out!([])
+    }
+  } |

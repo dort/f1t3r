@@ -135,7 +135,7 @@ def rebuild(run, batch, heights, capacity, reader, saved, checked):
 
 
 def follow(run, batch, heights, capacity, frozen, latest, previous, writers, *, initial=17, max_head=None):
-    """Pin the first count. Only a release at 17 allows the count to advance on the later read."""
+    """Pin the first count. A caller can allow a new outcome on the later read."""
     if max_head is None:
         max_head = initial
     latest_at = heights[-1][2]
@@ -150,7 +150,7 @@ def follow(run, batch, heights, capacity, frozen, latest, previous, writers, *, 
     writers.append(second)
     match pair:
         case [[_, _, head, _, _, _, late, _] as release, prior]:
-            # A second outcome can advance the head without changing report 15.
+            # A later outcome can advance the head without changing report 15.
             # Both halves of SpendPrior must carry the same new count. The
             # original pair still has to match the count at the earlier height.
             require(type(head) is int and initial <= head <= max_head, "unexpected archive head after 40")

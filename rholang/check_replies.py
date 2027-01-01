@@ -357,6 +357,63 @@ def live_route_entry(kind, reader, target=None):
             % (kind, reader, f'"{target}", ' if target else "", kind))
 
 
+ROUTE_HEARD_GUARDS = (
+    live_route_entry("RouteHeard", "routeHeard"),
+    ("routeHeard", "rewrite", """
+        match [facts, job, index] {
+          [["State", ["Turn", ["Think"]], ["At", ["Number", n]],
+            ["Past", [["User", "query-send"], cursor]], ["Ready"]],
+           ["Request", source], [_, _, _, [previous, 2, 2, _, []]]] => {
+            if (source != previous) {
+              new copy, checked, loaded in {
+                copy!(["State", ["Turn", ["Rest"]], ["At", ["Number", n]], ["Past", [cursor]], ["Ready"]]) |
+                for (@before <- copy) {
+                  rewrite!("agent", before, ["Event", "query-send"], *checked) |
+                  routePaused!(before, store, [], journal, index, height, *loaded) |
+                  for (@step <- checked; @history <- loaded) {
+                    if (step == ["Hear", facts, ["Quiet"], []] and history != []) {
+                      new selected in {
+                        heardBuffer!(journal.nth(1), source, history, height, *selected) |
+                        for (@result <- selected) {
+                          match result {
+                            [trail] => out!([[facts, job, trail]] ++ history)
+                            _ => out!([])
+                          }
+                        }
+                      }
+                    } else { out!([]) }
+                  }
+                }
+              }
+            } else { out!([]) }
+          }
+          _ => out!([])
+        }"""),
+    ("heardBuffer", "trail", """
+        match history {
+          [[["Checkpoint", _, _, pause], [_, ["Did", "send.0", ["OwnerConfirmed", _, hold, owner]] ...rest]],
+           _, [_, _, _, _, [_, [_, _, ["helper", _, sent], _]]], _] => {
+            match trail {
+              [] => out!([[]])
+              [[_, old, _], [_, _, _, ["Pause", prior, _], _, ["Ask", _, _]], _] => {
+                if (old != source and prior != pause) { out!([[]]) } else { out!([]) }
+              }
+              [[ref, input, "query-send"], [["Buffered", writer, a], ["Recorded", decision, b],
+               ["Ask", _, c], ["Pause", sealed, d], ["Hear", _, e]], []] => {
+                if (ref == hold and input == source and writer == source and decision == owner and
+                    sealed == pause and not (a < sent) and not (b < a) and not (c < b) and
+                    not (d < c) and not (e < d) and not (e > height)) {
+                  out!([trail])
+                } else { out!([]) }
+              }
+              _ => out!([])
+            }
+          }
+          _ => out!([])
+        }"""),
+)
+
+
 ROUTE_PAUSED_GUARDS = (
     live_route_entry("RoutePaused", "routePaused"),
     ("routePaused", CONFIRMATION, """
@@ -1230,6 +1287,9 @@ class Processes:
                 "route restart needs both reservations and the shared pair lookup")
         paired = "routePair" in bodies
         paused = "routePaused" in bodies
+        heard = "routeHeard" in bodies
+        require(heard == ("heardBuffer" in bodies) and (not heard or paused),
+                "heard read requires the paused pair and buffer check")
         require(paused == ("replayPaused" in bodies) and (not paused or paired),
                 "paused read requires the archived pair and private replay")
         released = "routeRelease" in bodies
@@ -1331,12 +1391,19 @@ class Processes:
                             "unexpected route pair reader")
                     guards += ROUTE_PAIR_GUARDS
                 if paused:
-                    require(self.tokens.count("routePaused") == 3 and
+                    require(self.tokens.count("routePaused") == 3 + heard and
                             self.signatures["routePaused"] == self.signatures["spendPast"] and
                             self.tokens.count("replayPaused") == 3 and self.signatures["replayPaused"] ==
                             ["@decisions", "@record", "out"],
                             "unexpected paused route reader")
                     guards += ROUTE_PAUSED_GUARDS
+                if heard:
+                    require(self.tokens.count("routeHeard") == 3 and
+                            self.signatures["routeHeard"] == self.signatures["spendPast"] and
+                            self.tokens.count("heardBuffer") == 3 and self.signatures["heardBuffer"] ==
+                            ["@trail", "@source", "@history", "@height", "out"],
+                            "unexpected heard route reader")
+                    guards += ROUTE_HEARD_GUARDS
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],

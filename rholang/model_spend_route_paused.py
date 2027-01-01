@@ -93,6 +93,11 @@ def recover(run, batch, heights, *, capacity):
     run_id(run)
     require(type(capacity) is int and capacity > 0, "invalid byte capacity")
     reader, view = audit.checked_read(run, model_past.verified_reader(batch, heights), ["RoutePaused"])
+    return recover_pair(run, batch, heights, reader, view, capacity=capacity)
+
+
+def recover_pair(run, batch, heights, reader, view, *, capacity, extra_writers=(), max_head=18):
+    """Check the sealed turn from the initial observation, including any later input writers."""
     at = heights[-1][2]
     match view:
         case [[cursor, rows], _, [_, _, _, saved, [previous, [str(step),
@@ -102,6 +107,7 @@ def recover(run, batch, heights, *, capacity):
         case _:
             raise ValueError("missing paused route pair")
     first, frozen, latest, phase, writers = decision.released_report(run, reader, at, view[1:], head=18)
+    writers.extend(extra_writers)
     require(phase == ["Archived"], "expected archived release")
     second = restart.successor(first, step, fields, debit, saved, writers, "Archived")
     require(type(noted) is int and type(sent) is int and second["started"] <= noted <= sent <= at
@@ -121,7 +127,8 @@ def recover(run, batch, heights, *, capacity):
     second.update(note=writer, noted=noted, value=value, prediction=prediction, delivery=delivery,
                   delivery_status=["OwnerConfirmed", sender, hold, owner], checkpoint=cursor, destination="Unknown",
                   client_response=dict(status=200, body=model_body.response_bytes(body).hex()))
-    return restart.expand_requests(run, batch, heights, capacity, first, second, frozen, fields, latest, writers)
+    return restart.expand_requests(run, batch, heights, capacity, first, second, frozen, fields, latest, writers,
+                                   max_head=max_head)
 
 
 if __name__ == "__main__":
