@@ -7,21 +7,39 @@ from .probe import require
 from .protocol import run_id
 
 
+def install_intake(source, run, *, archive=False):
+    """Use the same projection at both depths, with a different private Rest reader."""
+    if archive:
+        name, reader, parent, replay = "RouteOpening", "routeOpening", "RouteArchive", "routeArchive"
+        depth, history = "three", "[seal, _, [_, _, events], _, _]"
+    else:
+        name, reader, parent, replay = "RouteIntake", "routeIntake", "RouteClosed", "routeClosed"
+        depth, history = "two", "[seal, _, [_, _, events], _]"
+    # Append one field at the third seal to keep the same depth as RouteArchive.
+    result = ("prior ++ [[facts, request, evidence, attempt, extra]]" if archive else
+              "[prior, [facts, request, evidence, attempt, extra]]")
+    layer = Path(__file__).with_suffix(".rho").read_text()
+    require(layer.count("RESULT") == 2, "expected replies with and without a recorded Pause")
+    layer = layer.replace("RESULT", result)
+    for key, value in (("DEPTH", depth), ("READER", reader), ("REPLAY", replay), ("HISTORY", history)):
+        require(layer.count(key) == 1, "unexpected intake template")
+        layer = layer.replace(key, value)
+    route = last_batch.reader_route(
+        run, name, f'["{name}"]',
+        "@facts, @store, @job, @journal <<- cell & @index <<- archive",
+        f"{reader}!(facts, store, job, journal, index, height, *result)")
+    prior = f'            ["{run}", ["{parent}"]] =>'
+    for old, new in ((f"{replay},", f"{replay}, {reader},"),
+                     ("  contract entry(", layer + "\n  contract entry("), (prior, route + prior)):
+        require(source.count(old) == 1, f"unexpected {parent} installation")
+        source = source.replace(old, new)
+    check_replies.check(source)
+    return source
+
+
 class RouteIntake(closed.RouteClosed):
     def install(self, run, keys, *, preferred):
-        source = super().install(run, keys, preferred=preferred)
-        route = last_batch.reader_route(
-            run, "RouteIntake", '["RouteIntake"]',
-            "@facts, @store, @job, @journal <<- cell & @index <<- archive",
-            "routeIntake!(facts, store, job, journal, index, height, *result)")
-        prior = f'            ["{run}", ["RouteClosed"]] =>'
-        layer = Path(__file__).with_suffix(".rho").read_text()
-        for old, new in (("routeFollowing, routeClosed,", "routeFollowing, routeClosed, routeIntake,"),
-                         ("  contract entry(", layer + "\n  contract entry("), (prior, route + prior)):
-            require(source.count(old) == 1, "unexpected RouteClosed installation")
-            source = source.replace(old, new)
-        check_replies.check(source)
-        return source
+        return install_intake(super().install(run, keys, preferred=preferred), run)
 
     def transition(self, state, actor, signal, deploy, *, run, height, preferred):
         if signal != ["RouteIntake"]:
@@ -33,7 +51,7 @@ class RouteIntake(closed.RouteClosed):
             return None
         return "RouteIntake", state, ["Quiet"], [deploy, view]
 
-    def route_intake(self, state, run, height, deploy, preferred):
+    def route_intake(self, state, run, height, deploy, preferred, *, winner=None):
         live = self.route_input(state, run, height, deploy, preferred)
         if not live:
             return live
@@ -41,12 +59,13 @@ class RouteIntake(closed.RouteClosed):
         # RouteInput verified the User row, the Step (if present) and
         # the active journal. Event leaves an older result in the cell.
         counter, limit = (state[6][5], state[6][2]) if attempt else (facts[2], height)
-        prior = self.prior_rest(state, run, height, deploy, preferred, counter, limit, evidence, seal)
+        prior = self.prior_rest(state, run, height, deploy, preferred, counter, limit, evidence, seal, winner=winner)
         if not prior:
             return prior
-        return [prior, [facts, request, evidence, attempt, extra]]
+        current = [facts, request, evidence, attempt, extra]
+        return [*prior, current] if winner is not None else [prior, current]
 
-    def prior_rest(self, state, run, height, deploy, preferred, counter, limit, evidence, seal):
+    def prior_rest(self, state, run, height, deploy, preferred, counter, limit, evidence, seal, *, winner=None):
         """Check the Rest immediately before this input, including any surviving Pause height."""
         facts = state[0]
         before = ["State", ["Turn", ["Rest"]], counter, ["Past", facts[3][1][2]], ["Ready"]]
@@ -55,7 +74,7 @@ class RouteIntake(closed.RouteClosed):
         else:
             pending, trail = [], state[7]
         copy = [before, state[1], pending, *state[3:6], [], trail, *state[8:]]
-        prior = self.route_closed(copy, run, height, deploy, preferred)
+        prior = self.route_closed(copy, run, height, deploy, preferred, winner=winner)
         if not prior:
             return prior
         events = prior[2][2]

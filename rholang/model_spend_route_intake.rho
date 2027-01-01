@@ -1,6 +1,6 @@
-  // The current input and the preceding two seals share one peek. Only
+  // The current input and the preceding DEPTH seals share one peek. Only
   // a Resume consumes a pending job. Event leaves the old result intact.
-  contract routeIntake(@facts, @store, @job, @journal, @index, @height, out) = {
+  contract READER(@facts, @store, @job, @journal, @index, @height, out) = {
     new live in {
       routeInput!(facts, store, job, journal, index, height, *live) |
       for (@view <- live) {
@@ -16,16 +16,16 @@
               } |
               for (@time <- clock; @before <- history) {
                 new found in {
-                  routeClosed!(["State", ["Turn", ["Rest"]], time.nth(0), ["Past", [cursor]], ["Ready"]],
+                  REPLAY!(["State", ["Turn", ["Rest"]], time.nth(0), ["Past", [cursor]], ["Ready"]],
                                store, before.nth(0), [journal.nth(0), before.nth(1), []], index, height, *found) |
                   for (@prior <- found) {
                     match prior {
-                      [seal, _, [_, _, events], _] => {
+                      HISTORY => {
                         if (seal != view.nth(4)) { out!([]) } else {
-                          if (events == []) { out!([prior, [facts, request, evidence, attempt, extra]]) }
+                          if (events == []) { out!(RESULT) }
                           else {
                             if (events.nth(events.length() - 1).nth(2) > time.nth(1)) { out!([]) }
-                            else { out!([prior, [facts, request, evidence, attempt, extra]]) }
+                            else { out!(RESULT) }
                           }
                         }
                       }

@@ -132,7 +132,7 @@
             (Confirmed49 $v $delivery $accepted $phase $cursor $pause)
             (Sealed49 $v $at 22 22 $accepted $phase $cursor $pause)
             (Read49 $v $at 22 22 $phase $cursor $pending))
-         (, (Closed49 $v $at $old $writer $route $step $pause $pending $accepted)))
+         (, (Closed49 $v $at $old $writer $route $step $pause $pending $accepted $cursor)))
 
 ; Event can leave the preceding Pause intact. It gives no local Step
 ; writer for 50. Only a new Buffer retains the confirmation height.
@@ -142,14 +142,43 @@
          (, (Expected50 $v $writer Empty Empty $events $local Unknown)))
 (exec 37 (, (BufferedAt51 $v $pending $job $events $local $confirmed))
          (, (Expected50 $v Unknown $pending $job $events $local $confirmed)))
-(exec 38 (, (Closed49 $v $at $old $writer $route $step $pause $pending $accepted)
+(exec 38 (, (Closed49 $v $at $old $writer $route $step $pause $pending $accepted $cursor)
             (Expected50 $v $writer $pending $job $events $local $confirmed)
             (Peek50 $v $at 50 $job $events)
             (Rest50 $v $at 50 $job $events $pause $local $confirmed))
-         (, (Paused50 $v $old $writer $route $step $local $accepted)))
-(exec 39 (, (Paused50 $v $old $writer $route $step $local $accepted)
+         (, (Paused50 $v $at $old $writer $route $step $local $accepted $cursor $job)))
+(exec 39 (, (Paused50 $v $at $old $writer $route $step $local $accepted $cursor $job)
             (Destination $v $accepted Empty))
          (, (Action $v NoArrival $old $writer $route $step $local)))
-(exec 40 (, (Paused50 $v $old $writer $route $step $local $accepted)
+(exec 40 (, (Paused50 $v $at $old $writer $route $step $local $accepted $cursor $job)
             (Destination $v $accepted $accepted))
          (, (Action $v Delivered $old $writer $route $step $local)))
+
+; At input 51 compare the original command with the surviving journal.
+; Resume consumes the exact job that was pending at the private Rest.
+(exec 41 (, (Event51 $v $source query-send $extra))
+         (, (Expected51 $v Empty $source $source Empty $extra)))
+(exec 42 (, (Resume51 $v $job $source $resume $journal)
+            (Resumed51 $v $resume $journal))
+         (, (Expected51 $v $job $source $resume $journal Empty)))
+(exec 43 (, (Paused50 $v $at $old $writer $route $step $local $accepted $cursor $job)
+            (Expected51 $v $job $source $who $journal $extra)
+            (Live51 $v $source $cursor $journal $attempt $extra)
+            (Heard51 $v $at 51 $source $cursor $journal $extra))
+         (, (Opening51 $v $at $old $writer $route $step $local $accepted $source $who $attempt $extra)))
+
+; Only Hear can carry the restored store. An open Ask must match the
+; original Step, query, assignment, expanded context and exact prompt.
+(exec 44 (, (Opening51 $v $at $old $writer $route $step $local $accepted $source $who Empty $extra)
+            (HearOnly51 $v $at $source $extra))
+         (, (Checked51 $v Hear $old $writer $route $step $local $accepted $who)))
+(exec 45 (, (Opening51 $v $at $old $writer $route $step $local $accepted $source $who $attempt Empty)
+            (Step51 $v $source $ask $height $attempt $fields $context $prompt)
+            (Open51 $v $at 51 $source $ask $height $fields $context $prompt))
+         (, (Checked51 $v Ask $old $writer $route $step $local $accepted $who)))
+(exec 46 (, (Checked51 $v $kind $old $writer $route $step $local $accepted $who)
+            (Destination51 $v $accepted Empty))
+         (, (Action $v $kind NoArrival $old $writer $route $step $local $who)))
+(exec 47 (, (Checked51 $v $kind $old $writer $route $step $local $accepted $who)
+            (Destination51 $v $accepted $accepted))
+         (, (Action $v $kind Delivered $old $writer $route $step $local $who)))

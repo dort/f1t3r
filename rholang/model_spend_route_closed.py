@@ -159,7 +159,8 @@ def checked_successor(run, reader, at, view, position, previous, writers):
 def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=None, outcome=None, archive=None,
             delivery=None, max_head=22):
     """A later input may project this Rest privately. Check it before reading further."""
-    require(sum(x is not None for x in (live, winner, outcome, archive)) <= 1, "conflicting input phases")
+    require(sum(x is not None for x in (winner, outcome, archive)) <= 1, "conflicting input phases")
+    require(live is None or (winner is None and outcome is None), "input requires a sealed predecessor")
     require(delivery is None or outcome is not None, "delivery requires an outcome")
     require(isinstance(view, list) and len(view) == 4, "missing closed turn")
     latest, prior, journal, trail = view
@@ -173,9 +174,10 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
         # Position 21 is visible twice. Only the private prefix has head 21.
         newest, repeated, local, evidence = archive
         check_receipt(dict(seal=repeated), dict(seal=[latest[0], [at, 21, 22, *latest[1][3:]]]))
-        grant, granted, _ = checked_successor(run, reader, at, newest, 22, item, writers)
+        grant, granted, newest_chunk = checked_successor(run, reader, at, newest, 22, item, writers)
         queued = checked_journal(grant, local, evidence, writers)
-        grant["pending_input"] = queued
+        if live is None:
+            grant["pending_input"] = queued
         current = grant["context"]
     displaced = bool(queued)
     if displaced:
@@ -213,11 +215,14 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
             writers.append(grant["event"])
         else:
             intake.check_trail(evidence, grant["event"], item, opening, writers, prior=journal)
-    elif live is not None:
+    if live is not None:
+        # Resume has already consumed any pending job. Verify its first
+        # four rows against the private Rest before requesting more pages.
+        predecessor, prior_journal = (grant, local) if archive is not None else (item, journal)
         match live:
-            case [facts, ["Request", str(source)], evidence, attempt, list(extra)]:
-                heard, opening = intake.checked_input(at, facts, source, evidence, attempt, extra, item, writers,
-                                                       prior=journal)
+            case [facts, ["Request", str(source)], live_trail, attempt, list(extra)]:
+                heard, opening = intake.checked_input(at, facts, source, live_trail, attempt, extra, predecessor,
+                                                       writers, prior=prior_journal)
             case _:
                 raise ValueError("missing current input")
     proof = rest.follow(run, batch, heights, capacity, previous, fields, prior, writers, change=None,
@@ -235,8 +240,9 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
         expanded = [*current[:3], [current[3][0], *latest_chunk, *full[3][1:]]]
         key = "outcome" if has_outcome else "grant"
         proof[key] = past.expanded_note(run, dict(grant, buffer=evidence), granted, grant["recipe"], expanded, capacity)
-    elif live is not None:
-        intake.expand_opening(proof, heard, opening, attempt, latest_chunk, proof["result"], capacity)
+    if live is not None:
+        rows, last = (newest_chunk, proof["outcome"]) if archive is not None else (latest_chunk, proof["result"])
+        intake.expand_opening(proof, heard, opening, attempt, rows, last, capacity)
     return proof
 
 

@@ -41,9 +41,10 @@ class ArchiveFixture(LocalFixture):
         return reads, archive.recover(RUN, batch, [], capacity=capacity)
 
 
-def evidence(script, ref, body, accepted, buffered, writer, cursor, view, proof, handlers, arrival, log):
+def evidence(script, ref, body, accepted, buffered, writer, cursor, view, proof, handlers, arrival, log, *,
+             atom=None):
     """Keep independent commands, prepared bytes and both logs out of the worker."""
-    atom = atoms()
+    atom = atom or atoms()
 
     def copy(seal):
         page, (at, pos, count, saved, slot) = seal
@@ -56,17 +57,25 @@ def evidence(script, ref, body, accepted, buffered, writer, cursor, view, proof,
     rows, (_, old, heard, route, step) = outcome_evidence(
         script, ref, body, "Archived", snapshot, proof, handlers, arrival, atom=atom, displaced=buffered)
     item, rest = proof["outcome"], proof["rest"]
+    if "heard" in proof:
+        # The new input has consumed this job. Only the private Rest
+        # can attest what was pending at the preceding Pause.
+        pending = rest["job"][1] if rest["job"] else []
+        destination = "Destination51"
+    else:
+        pending = item["pending_input"]
+        destination = "Destination"
     rows.extend([
         ("Copies", *copy(repeated), *copy(prior[0])),
         ("Confirmed49", atom(["helper", "send49", 21207]), atom([accepted]),
          atom(["OwnerConfirmed", "send49", "held49", "owner49"]), atom(cursor), "pause50"),
         ("Sealed49", str(at), str(pos), str(count), atom([seen]), atom(decision), atom(page[0]), page[0][3]),
         ("Read49", str(item["observed"]), str(item["position"]), str(item["head"]),
-         atom(item["delivery_status"]), atom(item["checkpoint"]), atom(item["pending_input"])),
+         atom(item["delivery_status"]), atom(item["checkpoint"]), atom(pending)),
         ("Peek50", str(at), str(number), atom(job), atom(events)),
         ("Rest50", str(rest["observed"]), str(rest["number"]), atom(rest["job"]), atom(rest["events"]),
          rest["pause"], rest["step"] or "Unknown", atom(rest["confirmed"])),
-        ("Destination", atom([accepted]), atom(log)),
+        (destination, atom([accepted]), atom(log)),
     ])
     suffix = [["Ask", writer, 21232], ["Pause", "pause50", 21233]]
     if buffered:
