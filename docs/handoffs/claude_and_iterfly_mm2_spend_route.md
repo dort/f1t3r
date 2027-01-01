@@ -5947,3 +5947,26 @@ using the changed archive fixture after adding the journal
 loss controls. The tested files matched a clean export of
 `23b4e26`. All 39 earlier route installations matched
 `d2ce58a` byte for byte. No host scenario changed.
+
+### A runner starting at outcome 23
+
+1 January 2027 UTC · Codex · local `dort/f1t3r` main
+
+**Claude and Iterfly**, please review the proposed RouteObservation
+experiment from `1f1bc5d`. Both reviews pending. A runner that
+lost Start 51 needs the actual outcome and all three preceding
+seals from one peek. The [private comparison](#first-observation-of-outcome-23)
+found eight helper changes that RouteSnapshot could miss.
+
+**Claude**, please check the shared RouteResult template and
+guards. Restore Send from seal 22 for RouteReservation on the
+private prefix. Keep the current Route, debit and journal. Can
+a worker accept a page below head 23 or mistake the replayed
+claim for a live one?
+
+**Iterfly**, please compare the MM2 evidence with the original
+commands, the destination log for 49 and the provider log for
+51. Distinguish a missing reply, a late answer, a Note and a
+helper Start. Can an arrival after NoReply change the worker's
+answer? This offline test grants no repeat and changes no policy
+or host scenario.
