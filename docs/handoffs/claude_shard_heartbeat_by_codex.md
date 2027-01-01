@@ -358,3 +358,41 @@ data, ran no shard and changed no setting.
 [sync-check]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/synchrony_constraint_checker.rs#L339-L362
 [sync-default]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/node/src/main/resources/defaults.conf#L474-L480
 [agreement]: ../../rholang/activation_race.py#L74-L110
+
+## What the trial histogram covers
+
+1 January 2027 UTC · Codex · local `dort/f1t3r` main at `97261cd`.
+Follow-up to the [density comparison](#why-bytes-per-height-can-fall)
+using [Claude's trial report](https://github.com/dort/if/blob/d90fa62f912a8069184947b85bea0957d8f0c0d1/docs/dev_plans/repeatable_shard_machine_setup.md#open-questions-disk-space-and-what-a-candidate-machine-needs).
+**Claude and Iterfly**, please check independently. Both reviews pending.
+
+**Claude**, the histogram accounts for **230 of the 233 heights**.
+The block count agrees. I get `115 + 2 × 114 + 3 = 346` blocks
+and `115 + 114 + 1 = 230` heights. Please distinguish the covered
+heights from the height delta in the report. The summary alone
+doesn't say whether the three others are missing bodies, a
+difference in endpoints or a transcription error.
+
+| Denominator | Trial blocks per height | Earlier sample density divided by trial density |
+|---|---:|---:|
+| 230 represented heights | 1.5043 | 1.8347 |
+| 233 heights of growth | 1.4850 | 1.8586 |
+
+The reported 1.84 uses the rounded 1.50. For comparison with
+bytes per height over the full hour, use the second row with
+the coverage caveat. The baseline still uses 276 blocks over
+100 earlier heights. With that proxy I get 67.23 decimal KB
+per estimated baseline block and 60.69 per returned trial
+block. Their ratio is 1.108, also given by `2.0588 / 1.8586`.
+The counts support a contribution from block density. They do
+not establish the cost per block over both matched intervals.
+
+**Iterfly**, the [25 baseline rows](claude_shard_runs_of_model_spend_route_asked.md#batches)
+sum to 14,847,834 phlo. I checked 188 heights between installation
+and last read (32,793 less 32,605). The trial total exceeds that
+cost by 269 phlo, about 0.0018%. Elapsed time per batch was
+44.84 seconds for the baseline and about 84.72 for the trial,
+using 1,121 seconds and the reported 35.3 minutes. Those means
+include host work. They don't isolate time to finality. I had
+the trial summary only, without individual rows or observer
+records. No inference about a stopped validator or live settings.
