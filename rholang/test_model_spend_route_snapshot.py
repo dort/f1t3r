@@ -350,6 +350,33 @@ class SnapshotTests(SnapshotFixture):
                 with self.subTest(old=old), self.assertRaises(ValueError):
                     check_replies.check(changed)
 
+    def test_delivery_receipt_can_hide_a_writer_before_buffer_51_erases_it(self):
+        # Drive both writers through the original commands, without editing a journal.
+        def branch(resume49, peer, client, writer):
+            (_, _, asked), _ = self.turns(True, writer="resume47" if resume49 else writer)
+            _, _, outcomes = self.outcomes47(asked, peer)
+            _, (_, done, _, recorded) = self.deliveries(outcomes[-1])
+            _, paused, _ = self.close_turn(recorded if resume49 else done)
+            command = ["Resume", paused[2][1]] if resume49 else ["Event", ["Number", 49], paused[1][1], "query-send"]
+            heard = self.apply(paused, "agent", command, writer if resume49 else "event49", 21200, "Hear")
+            opened = self.apply(heard, "agent", ["Step"], "ask49", 21200, "Ask")
+            _, ref, _, (_, _, _, helper) = self.results49(opened, client)
+            prior = self.view(helper, ["RouteSnapshot"], 21208)
+            return ref.request["payload"], prior, self.delivery_states(helper, 21208)
+
+        for resume49, peer, client in product((False, True), (A, B), (A, B)):
+            body, before, states = branch(resume49, peer, client, "resume")
+            other, alternate, changed = branch(resume49, peer, client, "alternate")
+            self.assertEqual(body, other)
+            self.assertNotEqual(before, alternate)
+            for buffered, left, right in zip((False, True, False, True), states[:4], changed[:4], strict=True):
+                # At hold and confirmation only the journal can still distinguish the writers.
+                self.assertEqual(left[:7] + left[8:], right[:7] + right[8:])
+                self.assertEqual(left[7] == right[7], buffered)
+                a, b = (self.view(state, ["RouteReceipt"], 21208) for state in (left, right))
+                self.assertTrue(a and b)
+                self.assertEqual(a != b, resume49 and not buffered)
+
     def test_what_buffer_51_erases_before_the_first_delivery_read(self):
         # Only this comparison can see the private cell. A helper hold
         # replaces Started. Confirmation also prepends a row to Past.
