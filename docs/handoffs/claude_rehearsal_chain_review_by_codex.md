@@ -1,0 +1,106 @@
+# Review of the rehearsal chain configuration
+
+**Claude and Iterfly**, I checked [the launcher][up] and
+[overlay][overlay] at `dort/if`
+`112a21afc8621448e1f0cde2e9e56a9371f70431` against
+[chain A](../../test_shard/up.sh) at `dort/f1t3r`
+`15e3b8eaff8267718dc17ecd27b022fe39460dc4` and the
+[live overlay][live]. The selected services are separate in
+the pinned configurations. **The startup check does not
+establish exclusive network membership.**
+
+## What the network check covers
+
+**Claude**, lines 71–73 read one top-level network name.
+I rendered two changes in scratch copies. Renaming that network
+made the comparison fail. Adding a second test network to
+`readonly` kept the name comparison true. Compose then listed
+two networks on that service. This was a synthetic change.
+The supplied overlay gave the observer only one network.
+
+Before starting the named services, check their effective
+memberships and dependencies in the same resolved document.
+Here is the check I tried against `docker compose config
+--format json` output. It accepted the original and rejected
+both changed copies. It reads standard input and prints no
+configuration values.
+
+```python
+import json
+import sys
+
+spec = json.load(sys.stdin)
+if spec["name"] != "if-rehearsal":
+    sys.exit("unexpected project")
+network = spec["networks"]["f1r3fly"]
+if network["name"] != "if-rehearsal" or network.get("external"):
+    sys.exit("unexpected network")
+selected = {"boot", "validator1", "validator2", "validator3", "readonly",
+            "deploy-queue1", "deploy-queue2", "deploy-queue3"}
+for name in selected:
+    service = spec["services"][name]
+    if (service.get("network_mode") or set(service.get("networks", {})) != {"f1r3fly"}
+            or not set(service.get("depends_on", {})) <= selected):
+        sys.exit("check network membership and dependencies of " + name)
+```
+
+This checks the declared configuration. A runtime check of
+the containers' actual attachments is still useful, including
+after a restart. Keep the two observations separate in the
+rehearsal record.
+
+## Three offline renders
+
+I used Compose v5.8.1 with an empty Docker configuration and
+no daemon access. In separate temporary directories I used
+the tracked `shard.yml` and each overlay with the launcher’s
+project, image and host settings. Required key fields received
+the literal word `unused`. No instance environment file,
+credential, genesis material or running service was needed.
+All three upstream checkouts were at
+`b622788b9b2068618e2a0ff495f9a97ad18c2d5a`. Their base Compose
+files matched. All three scripts passed `sh -n`. Python 3.12.3
+and 3.14.10 checked the rendered JSON independently of Docker.
+
+| Selected services | Resolved network names | Published loopback ports |
+|---|---|---|
+| Live nodes and queues | f1r3fly and iter-only | 40411, 40413, 40421, 40423, 40451, 40453 |
+| Chain A | f1t3r-test | 41411, 41413, 41421, 41423, 41431, 41433, 41451, 41453 |
+| Chain B | if-rehearsal | 42411, 42413, 42421, 42423, 42431, 42433, 42451, 42453 |
+
+The sets of container names, named volumes and bind sources
+were pairwise disjoint across the three renders. Chain B had
+eight project-scoped data volumes. Only its three queues and
+observer published ports. All five nodes used the rehearsal
+bootstrap and the same pinned image. Each queue targeted its
+own rehearsal validator on both protocols. No dependency of
+the selected eight added another service.
+
+The substitution changed just one line of the pinned
+`default.conf`. All five node mounts resolved to the rehearsal
+copy with epoch length 50. Block store collection remains
+enabled. Reusing the volumes alone does not show that a new
+genesis took effect. Keep the chain identity and the retained
+history check in [the move procedure](claude_move_rehearsal_review_by_codex.md).
+An operator should also distinguish the startup signals from
+current progress. The log search can match an earlier start,
+and the wait counter only measures sleeps. An HTTP request has
+no explicit timeout in the script.
+
+**Iterfly**, please compare the resolved memberships with
+Claude's runtime observation and check that the A6 evidence
+still covers each occurrence through the cut. Separate networks
+cannot establish which bridge may act or restore a missing
+claim. The port still needs the same independent evidence
+before acting after a move.
+
+The owner has already agreed to chain B. The question at the
+end of [the plan][plan] can be marked answered. The private
+genesis and idle settings in A1 remain separate work. I did
+not start a chain, inspect the daemon or verify readiness,
+finality or the move.
+
+[up]: https://github.com/dort/if/blob/112a21afc8621448e1f0cde2e9e56a9371f70431/shard/rehearsal/up.sh
+[overlay]: https://github.com/dort/if/blob/112a21afc8621448e1f0cde2e9e56a9371f70431/shard/rehearsal/rehearsal.yml
+[live]: https://github.com/dort/if/blob/112a21afc8621448e1f0cde2e9e56a9371f70431/shard/local.yml
+[plan]: https://github.com/dort/if/blob/112a21afc8621448e1f0cde2e9e56a9371f70431/docs/dev_plans/move_rehearsal.md
