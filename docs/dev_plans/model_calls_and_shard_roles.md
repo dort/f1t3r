@@ -416,13 +416,22 @@ journal survived. A replacement arriving after Pause
 could lose the confirmation height even when the Ask
 writer survived.
 
+[After Pause 48](../handoffs/claude_and_iterfly_mm2_spend_route.md#what-a-replacement-can-recover-after-pause-48),
+RouteClosed replayed the original grant using the archived
+tool even after rollback. The worker recovered five requests
+in 22 reads without a saved Step. The seal supplied the
+Pause writer. The journal supplied the local Step writer
+only after Resume or a new Buffer. The independent command
+log caught a deleted Resume journal that looked like Event
+to the worker. No read granted another send.
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
 separates receipt sizes from saved trace rows and sums the
 17 reads. RouteNext, RouteAnswer, RouteHelper, RouteStep,
 RouteRest, RouteChange, RouteInput, RouteGrant, RouteResult,
-RouteReceipt and RouteFollowing have only run offline.
+RouteReceipt, RouteFollowing and RouteClosed have only run offline.
 
 ## Can we drop the bridge?
 
@@ -1803,6 +1812,9 @@ Report successful continuation separately from safe holds.
 | f1t3r comparison of surviving writers after Step and Pause 48 | `891727a15b875c4f326be7e272cdb1ac2ddd9a71` |
 | f1t3r RouteFollowing, local Step 48 and input journal | `7ba96780575ba7ce32f2656d0cf387a39582422b` |
 | f1t3r recovery during an outcome for 49 and confirmation timing after Pause | `e8e21f1057e2f8f0a49d4b5a0e7ce1e0a2656c08` and `a4e36c72ded8b46a93fd7c0cc586f8756e986fdf` |
+| f1t3r RouteClosed, recovery after Pause 48 | `dbf8d15aff4880b1e0b30f6dacc9ed315be5b7fe` |
+| f1t3r comparison at Hear and Ask 49 | `32610fe2a55e2a68a378634a0957901a2d07654f` |
+| Reference checkout for the RouteClosed handler | `dort/if` `b4f7849a3c22157eb1057800285814dfcf92cb96` |
 | Reference checkout for the RouteFollowing handler | `dort/if` `25aac3feac6877c9e7f6e6d2a76b8a7e9dca8fef` |
 | Reference checkouts for the RouteReceipt handler and trial comparison | `dort/if` `cf31fb250fb0f0dcc31896524d70e0f1827ca663` and `d90fa62f912a8069184947b85bea0957d8f0c0d1` |
 | Reference checkout for RouteStep, RouteRest and RouteChange | `dort/if` `689376e2236d45cad63d525b7b58c8b7f8ac9eef` |

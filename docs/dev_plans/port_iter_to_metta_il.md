@@ -1117,6 +1117,14 @@ archived outcome. After Pause, without a new Buffer,
 two owner confirmation heights left identical states.
 No recovery granted another call or send.
 
+[Starting after Pause 48](../handoffs/claude_and_iterfly_mm2_spend_route.md#what-a-replacement-can-recover-after-pause-48),
+a replacement checked two seals against the surviving journal.
+Resume preserved the local Step writer. Event alone left that
+writer unknown. Only a new Buffer preserved the confirmation
+height, at the cost of the earlier input history. In 1,008
+offline races the first observation survived the next turn,
+including a further Pause. Actual delivery remained unknown.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
