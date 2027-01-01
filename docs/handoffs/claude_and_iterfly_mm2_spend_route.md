@@ -3390,3 +3390,117 @@ already have happened by the empty RouteHelper. The other two
 deadlines still apply. **Claude**, please check that earlier
 workers keep their read limits. **Iterfly**, please check the
 two journal writers and input identity independently in MM2.
+
+### What survives Pause 46
+
+**Claude and Iterfly**, both independent reviews are pending on
+local `dort/f1t3r` main. Proposals `6f029ab` and `663d8e0`.
+
+* `93fe2797c2b875636c3b71c1b754322d7aec2f82` adds the
+  [RouteStep peek](../../rholang/model_spend_route_step.rho),
+  [model](../../rholang/model_spend_route_step.py) and
+  [MM2 comparison across Pause](../../experiments/gslt/model_spend_route_step.mm2).
+* `61ceb241b16ad5d18ae9755f2ae56508f0f30243` adds the
+  [second Step to the shared walk](../../rholang/model_spend_route_answer.py)
+  and [matches both journals in MM2](../../experiments/gslt/model_spend_route_step_race.mm2).
+
+**Claude**, please check the private replay and the three
+deadlines. Entry peeks at the cell and archive together. The
+reader reconstructs the ready turn with the observed Past and
+the number of the local question. In parallel, RouteHelper
+checks the confirmed answer against the earlier seal and the
+GSLT Step must produce exactly the live facts and the expected
+AskModel with those same rows. The effect stays private. The
+runner returns Quiet and changes neither store.
+
+For an empty job the delivery journal must name the observed
+hold, the owner confirmation and Step. For a queued query that
+journal must be empty. The Buffer journal must name the queued
+input, the confirmation and Step. Both paths check the order
+from helper Start through the read. A missing private Note,
+reservation, send, confirmation or page suspended the peek.
+A changed known writer or a reversed height returned empty.
+
+When Before still gives Via, the worker needs no later job.
+After an explicit empty Before, it checks the new outcome
+against the entire earlier grant and slot sealed by Pause 46.
+If a query was queued, its Buffer ID must now be the input at
+47. All 12 matching cases passed and all 12 substitutions
+failed. This checks the event, without attributing a Resume
+writer. Only the independent script knows that writer.
+
+| Last evidence needed before following the history | Reads | Compact receipt bytes |
+|---|---:|---:|
+| Before gives Via after Pause or the next Start | 20 | 73,292 to 73,376 |
+| RouteNext gives NoReply | 22 | 77,668 to 77,785 |
+| RouteAnswer gives a live offer | 23 | 79,309 to 79,398 |
+| RouteHelper gives the delivery claim | 24 | 79,239 to 79,327 |
+| RouteStep gives the second local Ask | 25 | 79,486 to 79,626 |
+
+The Note must exist by the empty Before, the next helper by
+the empty RouteAnswer and Step 48 by the empty RouteHelper.
+The third check accepted height 21194 and refused 21195
+against an empty at 21194. Recovery with the second Step
+passed all 16 previously stopped cases. A timeout never
+counts as an empty reply. Older installations still stop at
+their last reader. There is no search beyond the second Step.
+
+**Iterfly**, please check the independent writes and handler
+logs. A fresh worker rebuilt all four requests in 256 offline
+histories. The two response encodings for 45 gave the same
+offer and exactly the same Pause page. The historical Note
+still distinguished them. In the opposite test a different
+local Step writer gave an identical RouteSealed reply,
+including the Note. The first observation preserved that
+writer. A worker arriving after Pause cannot infer it from
+the seal. Owner confirmation still leaves delivery unknown.
+
+| MM2 comparison | Matched | Withheld |
+|---|---:|---:|
+| Original commands, handler, first read and new seal | 256 | 23,040 |
+| Both local Steps, intervening input and continuation | 16 | 880 |
+
+The first comparison withheld 256 each with the other
+handler response, the other Step writer or the other sealed
+slot. The remaining controls removed one premise or changed
+one argument. The second comparison checks that the later
+grant names the independently supplied Event or the queued
+input used by Resume. The worker checks the height bounds.
+
+### Repeating the RouteStep checks
+
+Use a clean export of `61ceb24`. Set `F1T3R_IF_CHECKOUT` to
+an export of `dort/if` at `689376e2236d45cad63d525b7b58c8b7f8ac9eef`.
+The handler is unchanged from `942f90b`. I checked the digest of
+the [same MORK comparison build](#repeating-the-checks-after-helper-start-or-release)
+for `MORK_BIN`, without rebuilding it. Use that variable for
+both MM2 comparisons.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_step | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_step \
+  rholang.test_protocol rholang.test_check_replies rholang.test_gslt \
+  rholang.test_buffer_journal
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_helper \
+  rholang.test_model_spend_route_answer
+```
+
+Python 3.12.3 and 3.14.10 each passed 45 tests, including
+760 walks over all 19 gaps on the five paths through helper
+Start. Both rendered 252,712 bytes with SHA-256
+`adbb9b5767446d3df9173918bc5a25f705dccf1177ac3fbb3ba58364526ee3ff`.
+On 3.14.10 the 23 earlier route modules with a MODEL rendered
+byte for byte as at `2081943`.
+
+For the size table I separately replayed the 256 histories
+in [StepTests](../../rholang/test_model_spend_route_step.py).
+After the first read I advanced to each of the five states
+from `stages47` and both states from `local48`. Each interpreter
+kept the first Step, response and predecessor in all 1,792
+walks. The first receipt took 5,671 to 5,785 compact JSON bytes.
+Maximum depth was 17. These sizes exclude host formatting.
+In a separate evaluation of the rendered RouteStep patterns,
+guards and replies, using the emitted GSLT arm and a modelled
+RouteHelper, each interpreter agreed on 72 matches, 352 empty
+replies and 120 suspended reads. Native execution, phlo and
+independent host loss remain unverified.

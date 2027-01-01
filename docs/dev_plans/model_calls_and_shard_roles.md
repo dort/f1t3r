@@ -343,12 +343,21 @@ the respective reads. All 36 such walks recovered in 24
 reads. Only the independent comparison saw the destination
 log. Owner confirmation alone cannot prove arrival.
 
+[At the local Step for 46](../handoffs/claude_and_iterfly_mm2_spend_route.md#what-survives-pause-46),
+RouteStep joined the precise response for 45 to the local
+writer before Pause could clear it. The queued path needed
+the Buffer journal. If an outcome for 47 had displaced the
+Note, the same queued input had to appear in the new grant.
+A second local Step could explain the loss of the live
+confirmation only if it had already happened by that read.
+All 16 such walks recovered in 25 reads.
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
 separates receipt sizes from saved trace rows and sums the
-17 reads. RouteNext, RouteAnswer and RouteHelper have only
-run offline.
+17 reads. RouteNext, RouteAnswer, RouteHelper and RouteStep
+have only run offline.
 
 ## Can we drop the bridge?
 
@@ -1713,6 +1722,9 @@ Report successful continuation separately from safe holds.
 | f1t3r RouteAnswer through a later live offer at 21 | `70323957ad220a00238316e64433cffb1108c7a3` |
 | f1t3r RouteHelper and MM2 comparison of the first delivery observation for 45 | `6adf21de52fa0fb03b40e6e9943cb31e33042ca1` |
 | f1t3r RouteHelper and MM2 after a second helper wins for 47 | `5ba8dc4a8dd40f1f86c3d287d82000272b67c294` |
+| f1t3r RouteStep and MM2 before and after Pause 46 | `93fe2797c2b875636c3b71c1b754322d7aec2f82` |
+| f1t3r RouteStep and MM2 when the second local Step wins | `61ceb241b16ad5d18ae9755f2ae56508f0f30243` |
+| Reference checkout for RouteStep | `dort/if` `689376e2236d45cad63d525b7b58c8b7f8ac9eef` |
 | Reference checkout for RouteHelper and the idle shard review | `dort/if` `8e2eaaf7069bc015a9301a02b87eab5fb86783f9` |
 | Reference checkout for RouteAfter through RouteAnswer, including the unsigned script | `dort/if` `d71dbfc5c3474aaf6d20fc5870df04607f4b2a85` |
 | Reference bridge, caller and in-memory handler for the route comparison | `dort/if` `942f90b07e7a571eb21e4e7c6aececd4a9926510` |

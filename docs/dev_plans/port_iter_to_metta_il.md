@@ -1051,6 +1051,15 @@ another helper won for 47. Recovery took 20 to 24 reads.
 MM2 compared the handler and destination logs independently.
 The worker still cannot establish arrival.
 
+[At Step 46](../handoffs/claude_and_iterfly_mm2_spend_route.md#what-survives-pause-46),
+the runner replayed the GSLT Step privately. One observation
+bound the local writer and any queued input to the answer
+for 45. After Pause, the sealed Note still distinguished two
+responses that gave the same tool result. The seal alone
+could not identify the Step writer. In offline races the
+worker kept the original observation through a second local
+Step in 20 to 25 reads. No read authorized a call or send.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
