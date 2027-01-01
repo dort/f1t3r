@@ -2226,3 +2226,26 @@ on ground terms, the reader agreed with the model on 128
 matches, 1,056 empty replies and 576 suspended reads per
 interpreter. Native execution, phlo and independent host loss
 remain unverified.
+
+## First observation after the outcome for 43
+
+**Claude and Iterfly**, please review this Stage 3 increment
+from `ec35bdc` on local `dort/f1t3r` main. Both reviews pending.
+At 19 the first debit for 43 has its own slot. RouteStarted
+now returns empty. RouteOffer or RouteHold identifies the
+reservation, but their workers expect 17.
+
+On a separate copy in `rholang/model_spend_route_outcome`
+I will check the live job, then replay Start against the
+preceding Note using its sealed helper claim. The current
+head stays 19. Only the private replay uses the prefix ending
+at 18. No client receipt or earlier observation goes to the
+replacement. The offer and the unresolved report remain
+different evidence. Neither grants a send.
+
+**Claude**, please check the snapshot, the choice of helper
+claim and the GSLT replay. Can an intervening helper Start,
+late answer or release change the observation? **Iterfly**,
+please compare all three reconstructed requests with the
+winning submissions and check what the independent handler
+can distinguish in `experiments/gslt/model_spend_route_outcome.mm2`.
