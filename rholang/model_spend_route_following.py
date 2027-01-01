@@ -8,6 +8,18 @@ from .probe import require
 from .protocol import run_id
 
 
+def following_layer(*, local=False):
+    """Both local Asks replay the same Step. Only the preceding delivery proof changes."""
+    reader, replay = ("routeLocal", "routeTransit") if local else ("routeFollowing", "routeReceipt")
+    journal = '[input, _, [first, ["Recorded", owner, confirmed]]]'
+    delivery = f"{journal}, seal" if local else f"seal, {journal}"
+    layer = Path(__file__).with_suffix(".rho").read_text()
+    for key, value in (("READER", reader), ("REPLAY", replay), ("DELIVERY", delivery)):
+        require(layer.count(key) == 1, "unexpected local Ask template")
+        layer = layer.replace(key, value)
+    return layer
+
+
 class RouteFollowing(receipt.RouteReceipt):
     def install(self, run, keys, *, preferred):
         source = super().install(run, keys, preferred=preferred)
@@ -16,7 +28,7 @@ class RouteFollowing(receipt.RouteReceipt):
             "@facts, @store, @job, @journal <<- cell & @index <<- archive",
             "routeFollowing!(facts, store, job, journal, index, height, *result)")
         prior = f'            ["{run}", ["RouteReceipt"]] =>'
-        layer = Path(__file__).with_suffix(".rho").read_text()
+        layer = following_layer()
         for old, new in (("routeResult, routeReceipt,", "routeResult, routeReceipt, routeFollowing,"),
                          ("  contract entry(", layer + "\n  contract entry("), (prior, route + prior)):
             require(source.count(old) == 1, "unexpected RouteReceipt installation")
@@ -34,7 +46,7 @@ class RouteFollowing(receipt.RouteReceipt):
             return None
         return "RouteFollowing", state, ["Quiet"], [deploy, view]
 
-    def route_following(self, state, run, height, deploy, preferred):
+    def route_following(self, state, run, height, deploy, preferred, *, winner=None):
         facts, store, job = state[:3]
         match facts:
             case ["State", ["NoTurn"], _, ["Past", rows], ["Model", number]]:
@@ -56,9 +68,13 @@ class RouteFollowing(receipt.RouteReceipt):
         replay = super().transition(copy, "agent", ["Step"], step, run=run, height=at, preferred=preferred)
         if at > height or replay != ("Ask", state, ["AskModel", number, ["Context", store, [], rows]], []):
             return []
-        view = self.route_receipt(copy, run, height, deploy, preferred)
+        view = self.route_receipt(copy, run, height, deploy, preferred, winner=winner)
         if not view:
             return view
+        if winner is not None:
+            # RouteTransit carries the journal before the pair of seals.
+            grant, head, journal, prior = view
+            view = [grant, head, prior, journal]
         match view:
             case [grant, head, seal, [source, _, [first, ["Recorded", _, confirmed] as recorded]]] if confirmed <= at:
                 return [grant, head, seal, [number, job, [first, recorded, ["Ask", step, at]]], source]
@@ -73,17 +89,23 @@ def recover(run, batch, heights, *, capacity):
     run_id(run)
     require(type(capacity) is int and capacity > 0, "invalid byte capacity")
     reader, view = audit.checked_read(run, model_past.verified_reader(batch, heights), ["RouteFollowing"])
-    require(isinstance(view, list) and len(view) == 5, "missing local Ask after delivery of 47")
+    local, delivery = checked_local(view, 48, heights[-1][2])
+    proof = result.rebuild(run, batch, heights, capacity, reader, ["Helper", view[:3], view[4]],
+                           delivery=delivery, max_head=22)
+    return dict(proof, local=local)
+
+
+def checked_local(view, number, at):
+    """Pin the local writer and any Buffer writer alongside all earlier writers."""
+    require(isinstance(view, list) and len(view) == 5, f"missing local Ask after delivery of {number - 1}")
     extra = []
-    local = answer.checked_step(view[:4], 48, heights[-1][2], extra)
+    local = answer.checked_step(view[:4], number, at, extra)
 
     def delivery(item, writers):
         writers.extend([*item["delivery_status"][1:], *extra])
         item.update(pending_input=local["job"][1] if local["job"] else [], delivery_events=local["events"][:2])
 
-    proof = result.rebuild(run, batch, heights, capacity, reader, ["Helper", view[:3], view[4]],
-                           delivery=delivery, max_head=22)
-    return dict(proof, local=local)
+    return local, delivery
 
 
 if __name__ == "__main__":

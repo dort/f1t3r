@@ -4,8 +4,8 @@ from pathlib import Path
 from . import (check_replies, last_batch, model_clients, model_past, model_past_worker as past,
                model_spend_audit as audit, model_spend_route_following as following,
                model_spend_route_input as intake, model_spend_route_next as successor,
-               model_spend_route_receipt as receipt, model_spend_route_rest as rest,
-               model_spend_route_result as result, model_spend_route_sealed as sealed)
+               model_spend_route_rest as rest, model_spend_route_result as result,
+               model_spend_route_sealed as sealed)
 from .probe import require
 from .protocol import check_receipt, run_id
 
@@ -111,7 +111,8 @@ def recover(run, batch, heights, *, capacity):
     return rebuild(run, batch, heights, capacity, reader, view)
 
 
-def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=None, outcome=None, delivery=None):
+def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=None, outcome=None,
+            delivery=None, max_head=22):
     """A later input may project this Rest privately. Check it before reading further."""
     require(sum(x is not None for x in (live, winner, outcome)) <= 1, "conflicting input phases")
     require(delivery is None or outcome is not None, "delivery requires an outcome")
@@ -126,7 +127,10 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
                   dict(value=previous["value"], prediction=previous["prediction"]))
     added.remove(reader)  # Both seals have one reader.
     writers.extend([*added, previous["event"], previous["key"][0], item["key"][0]])
-    displaced = delivery is not None and bool(delivery[0])
+    # Both delivery and the following local Step can expose a new Buffer.
+    # Its writer is checked with the live delivery, alongside the seal writers.
+    queued, check = delivery if delivery is not None else ([], None)
+    displaced = bool(queued)
     if displaced:
         # Buffer 51 overwrites the only journal for both preceding inputs.
         # Check the surviving sources as writers, never as proof of Event.
@@ -145,10 +149,8 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
     if has_debit:
         if outcome is not None:
             status, saved, head, evidence = outcome
-            check = None
             if delivery is not None:
                 require(status == "Helper", "missing delivery phase")
-                check = receipt.delivery_check(*delivery)
             grant, granted, current = result.checked_outcome(
                 run, reader, at, status, saved, head, item, writers, position=22, delivery=check)
         else:
@@ -170,7 +172,7 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
             case _:
                 raise ValueError("missing current input")
     proof = rest.follow(run, batch, heights, capacity, previous, fields, prior, writers, change=None,
-                        min_head=22 if outcome is not None else 21, max_head=22)
+                        min_head=22 if outcome is not None else 21, max_head=max_head)
     context = item["context"]
     full = [*context[:3], [context[3][0], *chunk, *proof["next"]["context"][3][1:]]]
     item["buffer"] = trail

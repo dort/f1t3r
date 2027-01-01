@@ -43,8 +43,9 @@ def recover(run, batch, heights, *, capacity):
     reader, view = audit.checked_read(run, model_past.verified_reader(batch, heights), ["RouteTransit"])
     match view:
         case [saved, head, [trail, list(queued), events], prior]:
+            check = receipt.delivery_check(queued, events)
             return closed.rebuild(run, batch, heights, capacity, reader, prior,
-                                  outcome=("Helper", saved, head, trail), delivery=(queued, events))
+                                  outcome=("Helper", saved, head, trail), delivery=(queued, check))
         case _:
             raise ValueError("missing delivery for question 49")
 

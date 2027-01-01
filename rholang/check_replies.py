@@ -750,8 +750,7 @@ ROUTE_CLOSED_GUARDS = (
 )
 
 
-ROUTE_FOLLOWING_GUARDS = (
-    live_route_entry("RouteFollowing", "routeFollowing"),
+ROUTE_TRACK_FOLLOWING_GUARD = (
     ("trackFollowing", "if", """
         match after {
           ["State", ["NoTurn"], _, ["Past",
@@ -765,7 +764,15 @@ ROUTE_FOLLOWING_GUARDS = (
           _ => out!(prior)
         }
       }"""),
-    ("routeFollowing", "routeReceipt", """match facts {
+)
+
+
+def route_following_guards(*, local=False):
+    name, contract, replay = (("RouteLocal", "routeLocal", "routeTransit") if local else
+                              ("RouteFollowing", "routeFollowing", "routeReceipt"))
+    journal = '[input, _, [first, ["Recorded", owner, confirmed]]]'
+    delivery = journal + ", seal" if local else "seal, " + journal
+    pattern = """match facts {
       ["State", ["NoTurn"], _, ["Past", rows], ["Model", number]] => {
         new selected in {
           match [job, journal.nth(2), journal.nth(1)] {
@@ -789,10 +796,10 @@ ROUTE_FOLLOWING_GUARDS = (
                         if (result == ["Ask", facts, ["AskModel", number, rows], []] and
                             updated == journal.nth(1) and not (when > height)) {
                           new checked in {
-                            routeReceipt!(before, store, job, [journal.nth(0), trail, marker], index, height, *checked) |
+                            REPLAY!(before, store, job, [journal.nth(0), trail, marker], index, height, *checked) |
                             for (@view <- checked) {
                               match view {
-                                [grant, head, seal, [input, _, [first, ["Recorded", owner, confirmed]]]] => {
+                                [grant, head, DELIVERY] => {
                                   if (not (when < confirmed)) {
                                     out!([grant, head, seal, [number, job,
                                           [first, ["Recorded", owner, confirmed], ["Ask", writer, when]]], input])
@@ -814,8 +821,9 @@ ROUTE_FOLLOWING_GUARDS = (
         }
       }
       _ => out!([])
-    }"""),
-)
+    }"""
+    return (live_route_entry(name, contract),
+            (contract, replay, pattern.replace("REPLAY", replay).replace("DELIVERY", delivery)))
 
 
 def route_receipt_guards(*, transit=False):
@@ -2485,7 +2493,9 @@ class Processes:
         route_input = "routeInput" in bodies
         receipt = "routeReceipt" in bodies
         local_ask = "routeFollowing" in bodies
+        local = "routeLocal" in bodies
         transit = "routeTransit" in bodies
+        require(not local or transit, "local Ask at 50 needs the confirmed delivery and both seals")
         snapshot = "routeSnapshot" in bodies
         require(not transit or snapshot, "delivery after 49 needs the extended history")
         winner = "routeWinner" in bodies
@@ -2721,7 +2731,7 @@ class Processes:
                     require(self.tokens.count("routeFollowing") == 3 and
                             self.signatures["routeFollowing"] == self.signatures["spendPast"],
                             "unexpected local Ask and journal reader")
-                    guards += ROUTE_FOLLOWING_GUARDS
+                    guards += ROUTE_TRACK_FOLLOWING_GUARD + route_following_guards()
                 if closed:
                     require(self.tokens.count("routeClosed") == 3 + intake + winner and
                             self.signatures["routeClosed"] == self.signatures["spendPast"],
@@ -2743,10 +2753,15 @@ class Processes:
                             "unexpected outcome and sealed turn reader")
                     guards += route_result_guards(snapshot=True)
                 if transit:
-                    require(self.tokens.count("routeTransit") == 3 and
+                    require(self.tokens.count("routeTransit") == 3 + local and
                             self.signatures["routeTransit"] == self.signatures["spendPast"],
                             "unexpected delivery and sealed turn reader")
                     guards += route_receipt_guards(transit=True)
+                if local:
+                    require(self.tokens.count("routeLocal") == 3 and
+                            self.signatures["routeLocal"] == self.signatures["spendPast"],
+                            "unexpected local Ask and sealed turn reader")
+                    guards += route_following_guards(local=True)
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],

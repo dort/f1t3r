@@ -30,9 +30,9 @@ class Reads(Original):
     model = transit.MODEL
 
 
-def evidence(script, ref, body, accepted, buffered, confirmed, view, proof, handlers, arrival, log):
+def evidence(script, ref, body, accepted, buffered, confirmed, view, proof, handlers, arrival, log, *, atom=None):
     """Compare actual submissions and logs, including an empty log after confirmation."""
-    atom = atoms()
+    atom = atom or atoms()
     saved, head, (trail, pending, events), prior = view
     item = proof["outcome"]
     status = "OwnerConfirmed" if confirmed else "Held"
@@ -51,7 +51,8 @@ def evidence(script, ref, body, accepted, buffered, confirmed, view, proof, hand
         ("HelperStart", atom(accepted[2]), atom(["helper", "send49", 21207]), atom([accepted])),
         ("Decision", atom([accepted]), status, atom(phase), atom(queued), atom(expected)),
         ("Receipt", atom(note[4]), atom(delivery), atom(head[4]), atom(pending), atom(events)),
-        ("Recovered", atom(item["delivery_status"]), atom(item["pending_input"]), atom(item["delivery_events"])),
+        ("RecoveredAtStep" if "local" in proof else "Recovered", atom(item["delivery_status"]),
+         atom(item["pending_input"]), atom(item["delivery_events"])),
         ("Destination", atom([accepted]), atom(log)),
     ])
     return rows, ("Delivered" if log else "NoArrival", status, old, writer, route, step)
@@ -80,6 +81,25 @@ class TransitFixture(SnapshotFixture):
         done = self.apply(held, "owner", confirm, "owner49", 21210, "Recorded")
         recorded = self.apply(queued, "owner", confirm, "owner49", 21210, "Recorded")
         return accepted, (held, done, queued, recorded)
+
+    def finish49(self, state):
+        local = self.apply(state, "agent", ["Step"], "local50", 21232, "Ask")
+        pause = ["Answer", ["Number", 50], ["Rests"]]
+        return local, self.apply(local, "helper", pause, "pause50", 21233, "Pause")
+
+    def logs49(self, route, ref, body, accepted):
+        handlers = {r: helpers.provider_handler(CHECKOUT) for r in routed.ROUTES.values()}
+        with TemporaryDirectory() as root, closing(helpers.send_request(**ref.request)) as wire:
+            log = Path(root) / route
+            response = model_body.response_bytes(body)
+            self.assertEqual(helpers.finish_exchange(handlers[route], log, wire, response), (200, response))
+            arrival, = helpers.read(log)
+            destination = Path(root) / "destination"
+            destination.touch()
+            empty = helpers.read(destination)
+            helpers.append(destination, accepted)
+            delivered = helpers.read(destination)
+        return handlers, arrival, empty, delivered
 
 
 class TransitTests(TransitFixture):
@@ -112,17 +132,8 @@ class TransitTests(TransitFixture):
         accepted, states = self.deliveries49(helper)
         original = self.view(helper, ["RouteSnapshot"], 21210)
         route = routed.ROUTES[client]
-        handlers = {r: helpers.provider_handler(CHECKOUT) for r in routed.ROUTES.values()}
-        with TemporaryDirectory() as root, closing(helpers.send_request(**ref.request)) as wire:
-            log = Path(root) / route
-            response = model_body.response_bytes(body)
-            self.assertEqual(helpers.finish_exchange(handlers[route], log, wire, response), (200, response))
-            arrival, = helpers.read(log)
-            destination = Path(root) / "destination"
-            destination.touch()
-            empty = helpers.read(destination)
-            helpers.append(destination, accepted)
-            delivered = helpers.read(destination)
+        handlers, arrival, empty, delivered = self.logs49(route, ref, body, accepted)
+        response = model_body.response_bytes(body)
         for (buffered, confirmed), state in zip(product((False, True), repeat=2), states, strict=True):
             reads, proof = fresh_recovery(state, dict(capacity=CAPACITY), pages=Reads,
                                           recover=transit.recover, height=21210)
@@ -186,11 +197,6 @@ class TransitTests(TransitFixture):
                     self.assertEqual(view[:3], prior[:3])
                     self.assertNotEqual(view[3], prior[3])
                     controls.append((evidence(*args, prior, old, handlers, arrival, delivered)[0], None))
-
-    def finish49(self, state):
-        local = self.apply(state, "agent", ["Step"], "local50", 21232, "Ask")
-        pause = ["Answer", ["Number", 50], ["Rests"]]
-        return local, self.apply(local, "helper", pause, "pause50", 21233, "Pause")
 
     def test_all_gaps_through_lost_journals_confirmations_and_pause(self):
         for resumed, queued, client in product((False, True), (False, True), (A, B)):
