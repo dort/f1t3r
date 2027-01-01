@@ -94,7 +94,7 @@ def recover(run, batch, heights, *, capacity):
     return recover_prompt(run, batch, heights, reader, view, capacity=capacity)
 
 
-def recover_prompt(run, batch, heights, reader, view, *, capacity, winner=None):
+def recover_prompt(run, batch, heights, reader, view, *, capacity, winner=None, extra_writers=(), min_head=18):
     """Bind the frozen prompt to an open job or a separately checked winning Start."""
     observed = heights[-1][2]
     match view:
@@ -114,7 +114,8 @@ def recover_prompt(run, batch, heights, reader, view, *, capacity, winner=None):
         attempt=[fields, origin, ["AwaitAnswer", ["Number", 43], expected]],
         request=["Request", source]))
     writers = [step, start] if start else [step]
-    proof = heard.recover_input(run, batch, heights, reader, view[1:], capacity=capacity, extra_writers=writers)
+    proof = heard.recover_input(run, batch, heights, reader, view[1:], capacity=capacity,
+                                extra_writers=[*writers, *extra_writers], min_head=min_head)
     second = proof["second"]
     require(second["delivery"][2] <= asked and (not trail or trail[1][-1][2] <= asked),
             "Ask predates the helper or Resume")

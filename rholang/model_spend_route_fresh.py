@@ -134,8 +134,10 @@ def rebuild(run, batch, heights, capacity, reader, saved, checked):
     return past.expanded_note(run, proof, assignment, recipe, full, capacity)
 
 
-def follow(run, batch, heights, capacity, frozen, latest, previous, writers, *, initial=17, max_head=None):
+def follow(run, batch, heights, capacity, frozen, latest, previous, writers, *, initial=17, min_head=None, max_head=None):
     """Pin the first count. A caller can allow a new outcome on the later read."""
+    if min_head is None:
+        min_head = initial
     if max_head is None:
         max_head = initial
     latest_at = heights[-1][2]
@@ -153,7 +155,7 @@ def follow(run, batch, heights, capacity, frozen, latest, previous, writers, *, 
             # A later outcome can advance the head without changing report 15.
             # Both halves of SpendPrior must carry the same new count. The
             # original pair still has to match the count at the earlier height.
-            require(type(head) is int and initial <= head <= max_head, "unexpected archive head after 40")
+            require(type(head) is int and initial <= min_head <= head <= max_head, "unexpected archive head after 40")
             check_receipt(dict(release=release), dict(
                 release=[at, pin, head, *latest[3:6], late, ["Archived"]]))
             if late != old_late:

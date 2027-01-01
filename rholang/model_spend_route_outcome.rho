@@ -1,0 +1,68 @@
+  // Only the live job selects the outcome. A blank Send alone proves neither.
+  contract routeOutcome(@facts, @store, @job, @journal, @index, @height, out) = {
+    new current in {
+      match job {
+        ["Offered", _] => routeOffer!(facts, store, job, journal, index, height, *current)
+        ["Reported" ...rest] => routeHold!(facts, store, job, journal, index, height, *current)
+        _ => current!([])
+      } |
+      for (@view <- current) {
+        match view {
+          [_, [_, _, [_, [_, ["ModelNote", fields, base, context, offer, _, _], [], _]], _, _]] => {
+            new replay in {
+              replayPaused!(journal.nth(0), view.nth(1).nth(2).nth(1).nth(1), *replay) |
+              for (@ok <- replay) {
+                if (ok) {
+                  outcomePrefix!(store, journal, index, height, view.nth(1),
+                                 [fields, base, ["AwaitAnswer", offer.nth(4), context]], *out)
+                } else { out!([]) }
+              }
+            }
+          }
+          [_, at, count, [_, [_, ["ModelReport", frozen, _, _], [], _]], late, _] => {
+            outcomePrefix!(store, journal, index, height, [at, count, view.nth(3), ["Held", late]], frozen, *out)
+          }
+          _ => out!([])
+        }
+      }
+    }
+  } |
+
+  // writeNote sealed the preceding helper grant and cleared Send. Read
+  // that exact predecessor before projecting the private Start replay.
+  contract outcomePrefix(@store, @journal, @index, @height, @head, @frozen, out) = {
+    match [head.nth(2), frozen] {
+      [[[old, first], [_, _, [], [_, debit]]],
+       [[priority, through, claim, recipe], _, ["AwaitAnswer", ["Number", n], ["Context", _, question, past]]]] => {
+        if (index.nth(0) > 6 and debit == index.nth(3)) {
+          new prior in {
+            lookupNote!(index, [index.nth(0) - 1, old, first], *prior) |
+            for (@slot <- prior) {
+              match slot {
+                [_, [_, _, ["helper", _, _], _]] => {
+                  new replay in {
+                    routeStarted!(["State", ["NoTurn"], ["At", ["Number", (n + 1)]], ["Past", past],
+                                   ["Model", ["Number", n]]], store,
+                                  ["ModelJob", question, priority, through, claim, recipe], journal,
+                                  [index.nth(0) - 1, [old, first], index.nth(2).set("Send", slot.nth(1).nth(2)), debit],
+                                  height, *replay) |
+                    for (@result <- replay) {
+                      match result {
+                        [saved, [_, _, _, _, _, attempt] ...history] => {
+                          if (attempt == frozen) { out!([saved, head] ++ history) }
+                          else { out!([]) }
+                        }
+                        _ => out!([])
+                      }
+                    }
+                  }
+                }
+                _ => out!([])
+              }
+            }
+          }
+        } else { out!([]) }
+      }
+      _ => out!([])
+    }
+  } |

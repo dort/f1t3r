@@ -96,7 +96,7 @@ def recover(run, batch, heights, *, capacity):
     return recover_pair(run, batch, heights, reader, view, capacity=capacity)
 
 
-def recover_pair(run, batch, heights, reader, view, *, capacity, extra_writers=(), max_head=18):
+def recover_pair(run, batch, heights, reader, view, *, capacity, extra_writers=(), min_head=18, max_head=18):
     """Check the sealed turn from the initial observation, including any later input writers."""
     at = heights[-1][2]
     match view:
@@ -128,7 +128,7 @@ def recover_pair(run, batch, heights, reader, view, *, capacity, extra_writers=(
                   delivery_status=["OwnerConfirmed", sender, hold, owner], checkpoint=cursor, destination="Unknown",
                   client_response=dict(status=200, body=model_body.response_bytes(body).hex()))
     return restart.expand_requests(run, batch, heights, capacity, first, second, frozen, fields, latest, writers,
-                                   max_head=max_head)
+                                   min_head=min_head, max_head=max_head)
 
 
 if __name__ == "__main__":

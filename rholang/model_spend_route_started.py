@@ -82,8 +82,14 @@ def recover(run, batch, heights, *, capacity):
                                                   expected_head=18, number=43, page=15)
         case _:
             raise ValueError("missing started question")
+    return rebuild(run, batch, heights, reader, current, frozen, history, capacity=capacity)
+
+
+def rebuild(run, batch, heights, reader, current, frozen, history, *, capacity, outcome_writers=()):
+    """The private prefix ends at 18, even when the initial peek already saw outcome 19."""
     proof = asked.recover_prompt(run, batch, heights, reader, [frozen, *history], capacity=capacity,
-                                 winner=current["key"][1])
+                                 winner=current["key"][1], extra_writers=outcome_writers,
+                                 min_head=current["head"])
     check_receipt(dict(previous=current["previous"]), dict(previous=proof["second"]["key"]))
     prompt = proof.pop("asked")
     body = past.request(run, current["number"], prompt["step"], prompt["prompt"],

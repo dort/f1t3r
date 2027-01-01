@@ -85,7 +85,7 @@ def evidence(path, other, decision, turn, win, view, proof, handlers, row):
     return facts, ("Arrival" if row else "NoArrivalYet", win.route, ref.step, win.grant[0])
 
 
-class StartedTests(AskedFixture):
+class StartedFixture(AskedFixture):
     model = started.MODEL
     pages = Reads
 
@@ -114,6 +114,8 @@ class StartedTests(AskedFixture):
         win.pair = model_flat.pack(issue(self.model, won, "runner", ["RoutePair", 18], "pair", 21150)[3][1])
         win.claim = model_flat.pack(self.peek(won, at=21150, kind="RouteClaim")[3][1])
 
+
+class StartedTests(StartedFixture):
     def test_cold_reconstruction_before_and_after_the_original_request_arrives(self):
         cases = []
         for (_, client, style), path in self.paths.items():

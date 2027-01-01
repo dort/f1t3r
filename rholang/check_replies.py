@@ -357,6 +357,73 @@ def live_route_entry(kind, reader, target=None):
             % (kind, reader, f'"{target}", ' if target else "", kind))
 
 
+ROUTE_OUTCOME_GUARDS = (
+    live_route_entry("RouteOutcome", "routeOutcome"),
+    ("routeOutcome", "routeOffer", """
+    new current in {
+      match job {
+        ["Offered", _] => routeOffer!(facts, store, job, journal, index, height, *current)
+        ["Reported" ...rest] => routeHold!(facts, store, job, journal, index, height, *current)
+        _ => current!([])
+      } |
+      for (@view <- current) {
+        match view {
+          [_, [_, _, [_, [_, ["ModelNote", fields, base, context, offer, _, _], [], _]], _, _]] => {
+            new replay in {
+              replayPaused!(journal.nth(0), view.nth(1).nth(2).nth(1).nth(1), *replay) |
+              for (@ok <- replay) {
+                if (ok) {
+                  outcomePrefix!(store, journal, index, height, view.nth(1),
+                                 [fields, base, ["AwaitAnswer", offer.nth(4), context]], *out)
+                } else { out!([]) }
+              }
+            }
+          }
+          [_, at, count, [_, [_, ["ModelReport", frozen, _, _], [], _]], late, _] => {
+            outcomePrefix!(store, journal, index, height, [at, count, view.nth(3), ["Held", late]], frozen, *out)
+          }
+          _ => out!([])
+        }
+      }
+    }"""),
+    ("outcomePrefix", "routeStarted", """
+    match [head.nth(2), frozen] {
+      [[[old, first], [_, _, [], [_, debit]]],
+       [[priority, through, claim, recipe], _, ["AwaitAnswer", ["Number", n], ["Context", _, question, past]]]] => {
+        if (index.nth(0) > 6 and debit == index.nth(3)) {
+          new prior in {
+            lookupNote!(index, [index.nth(0) - 1, old, first], *prior) |
+            for (@slot <- prior) {
+              match slot {
+                [_, [_, _, ["helper", _, _], _]] => {
+                  new replay in {
+                    routeStarted!(["State", ["NoTurn"], ["At", ["Number", (n + 1)]], ["Past", past],
+                                   ["Model", ["Number", n]]], store,
+                                  ["ModelJob", question, priority, through, claim, recipe], journal,
+                                  [index.nth(0) - 1, [old, first], index.nth(2).set("Send", slot.nth(1).nth(2)), debit],
+                                  height, *replay) |
+                    for (@result <- replay) {
+                      match result {
+                        [saved, [_, _, _, _, _, attempt] ...history] => {
+                          if (attempt == frozen) { out!([saved, head] ++ history) }
+                          else { out!([]) }
+                        }
+                        _ => out!([])
+                      }
+                    }
+                  }
+                }
+                _ => out!([])
+              }
+            }
+          }
+        } else { out!([]) }
+      }
+      _ => out!([])
+    }"""),
+)
+
+
 ROUTE_STARTED_GUARDS = (
     live_route_entry("RouteStarted", "routeStarted"),
     ("routeStarted", "spendConfirmation", """
@@ -1322,7 +1389,11 @@ class Processes:
                     # its NoReply. No caller can enlarge the snapshot.
                     # After Start, replay the open Ask with the head's
                     # archived debit. Count, key and map stay identical.
+                    # A first outcome has sealed the preceding helper.
+                    # Restore it only for replay on the shorter prefix.
                     expected = {
+                        ("outcomePrefix", "routeStarted"):
+                            '[index.nth(0)-1,[old,first],index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("resolveStep", "readDebit"): "[index.nth(0)-1,previous,index.nth(2),debit]",
                         ("routeStarted", "routeAsked"): "[index.nth(0),index.nth(1),index.nth(2),spent]",
                     }.get((self.name, channel), "index")
@@ -1403,6 +1474,9 @@ class Processes:
         heard = "routeHeard" in bodies
         asked = "routeAsked" in bodies
         started = "routeStarted" in bodies
+        routed_outcome = "routeOutcome" in bodies
+        require(routed_outcome == ("outcomePrefix" in bodies) and (not routed_outcome or (started and held)),
+                "outcome read requires the started replay and both live outcomes")
         require(not started or (asked and claimed), "started read needs the open Ask and claim checks")
         require(asked == ("beforeAsk" in bodies) and (not asked or heard),
                 "asked read requires the heard replay and buffer projection")
@@ -1479,12 +1553,12 @@ class Processes:
                             "unexpected route claim reader")
                     guards += ROUTE_CLAIM_GUARDS
                 if offered:
-                    require(self.tokens.count("routeOffer") == 3 and
+                    require(self.tokens.count("routeOffer") == 3 + routed_outcome and
                             self.signatures["routeOffer"] == self.signatures["spendPast"],
                             "unexpected route offer reader")
                     guards += ROUTE_OFFER_GUARDS
                 if held:
-                    require(self.tokens.count("routeHold") == 3 and
+                    require(self.tokens.count("routeHold") == 3 + routed_outcome and
                             self.signatures["routeHold"] == self.signatures["spendPast"],
                             "unexpected route hold reader")
                     guards += ROUTE_HOLD_GUARDS
@@ -1511,7 +1585,7 @@ class Processes:
                 if paused:
                     require(self.tokens.count("routePaused") == 3 + heard and
                             self.signatures["routePaused"] == self.signatures["spendPast"] and
-                            self.tokens.count("replayPaused") == 3 and self.signatures["replayPaused"] ==
+                            self.tokens.count("replayPaused") == 3 + routed_outcome and self.signatures["replayPaused"] ==
                             ["@decisions", "@record", "out"],
                             "unexpected paused route reader")
                     guards += ROUTE_PAUSED_GUARDS
@@ -1530,10 +1604,17 @@ class Processes:
                             "unexpected open Ask reader")
                     guards += ROUTE_ASKED_GUARDS
                 if started:
-                    require(self.tokens.count("routeStarted") == 3 and
+                    require(self.tokens.count("routeStarted") == 3 + routed_outcome and
                             self.signatures["routeStarted"] == self.signatures["spendPast"],
                             "unexpected started route reader")
                     guards += ROUTE_STARTED_GUARDS
+                if routed_outcome:
+                    require(self.tokens.count("routeOutcome") == 3 and
+                            self.signatures["routeOutcome"] == self.signatures["spendPast"] and
+                            self.tokens.count("outcomePrefix") == 4 and self.signatures["outcomePrefix"] ==
+                            ["@store", "@journal", "@index", "@height", "@head", "@frozen", "out"],
+                            "unexpected routed outcome replay")
+                    guards += ROUTE_OUTCOME_GUARDS
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],
