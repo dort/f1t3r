@@ -870,3 +870,59 @@
               $route $step $start $current $next))
           (, (Action $v $fourth $third $second $first $old $writer $local $who $prior $ask $author $input
                      $last $previous $latest $new $route $step $start $current $kind $next)))
+
+; Start 57 observes the live grant and privately reconstructs Pause 56.
+; Match the preceding Start key in the submissions, the seal and the walk.
+; The journal must belong to the job consumed at this particular input.
+(exec 109 (, (Paused56 $v $third $history $last $previous $latest $writer $accepted)
+             (PeekAfter56 $v $at 56 $job $events)
+             (Sealed55 $v $at 25 25 $accepted $confirmed $cursor $pause)
+             (Expected57 $v $job $event $input $journal Empty)
+             (Key55 $v $key $key $key)
+             (Claim57 $v Unreported $at 25 $key $journal 25))
+          (, (Prior57 $v $at $key $cursor $event $journal $third
+                      ($history $last $previous $latest $writer $input) $accepted)))
+
+; Only the fourth destination log establishes arrival at 55.
+(exec 110 (, (Prior57 $v $at $key $cursor $event $journal $third $history $accepted)
+             (DestinationStart57 $v $accepted Empty))
+          (, (History57 $v $at $key $cursor $event $journal NoArrival $third $history)))
+(exec 110 (, (Prior57 $v $at $key $cursor $event $journal $third $history $accepted)
+             (DestinationStart57 $v $accepted $accepted))
+          (, (History57 $v $at $key $cursor $event $journal Delivered $third $history)))
+
+; Join the original Ask, submitted Start and its verdict to the grant,
+; the exact prepared POST and the independently reconstructed request.
+(exec 111 (, (History57 $v $at $key $cursor $event $journal $fourth $third $history)
+             (Ask57 $v 57 $event $step $cursor $through $context)
+             (StartModel57 $v 57 $event $step $version $route $client)
+             (ModelStarted57 $v 57 $event $step $start $version $route $client $when)
+             (Reserved57 $v 57 $event $step $start $version $route $client $when)
+             (Debit57 $v $event 1 2 $step $start Empty)
+             (Frozen57 $v 57 $event $step $cursor $through $client $start $when $attempt)
+             (Prepared57 $v $route $step $attempt $body)
+             (Rebuilt57 $v $at Unreported 57 $key $event $journal $step $start $client $when
+                        $through $version $route $context $body 1 2 Unknown Unknown))
+          (, (Spent57 $v $fourth $third $history $client $route $step $start $body)))
+
+; A spent grant is compatible with either arrival state at the winner.
+; Require the other handler to have served zero requests in both cases.
+(exec 112 (, (Spent57 $v $fourth $third $history clientA East1 $step $start $body)
+             (Handler57 $v West1 0 Empty))
+          (, (Selected57 $v $fourth $third $history East1 $step $start $body)))
+(exec 112 (, (Spent57 $v $fourth $third $history clientB West1 $step $start $body)
+             (Handler57 $v East1 0 Empty))
+          (, (Selected57 $v $fourth $third $history West1 $step $start $body)))
+(exec 113 (, (Selected57 $v $fourth $third $history $route $step $start $body)
+             (Handler57 $v $route 0 Empty))
+          (, (ArrivalStatus57 $v NoArrivalYet $fourth $third $history $route $step $start)))
+(exec 113 (, (Selected57 $v $fourth $third $history $route $step $start $body)
+             (Handler57 $v $route 1 Received)
+             (Headers57 $v $route $step $headers)
+             (Arrival57 $v $route $step $headers $body 200))
+          (, (ArrivalStatus57 $v Arrival $fourth $third $history $route $step $start)))
+(exec 114 (, (ArrivalStatus57 $v $status $fourth $third
+              ((($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+               $route55 $step55 $start55 $current $next) $route $step $start))
+          (, (Action $v $fourth $third $second $first $old $writer $local $who $prior $ask $author $input
+                     $last $previous $latest $new $route55 $step55 $start55 $current $next $status $route $step $start)))

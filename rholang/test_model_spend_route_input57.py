@@ -103,21 +103,7 @@ class Input57Fixture(Pause56Fixture):
         helper = self.helper55(previous, B)[0]
         return [self.finish55(done)[1] for done in self.delivery55(helper)[2:]]
 
-
-class Input57Tests(Input57Fixture):
-    def test_east_after_east(self):
-        self.compare_histories(A, A)
-
-    def test_east_after_west(self):
-        self.compare_histories(B, A)
-
-    def test_west_after_east(self):
-        self.compare_histories(A, B)
-
-    def test_west_after_west(self):
-        self.compare_histories(B, B)
-
-    def compare_histories(self, previous, client):
+    def compare_projections(self, previous, client, scenarios, key):
         # Interning hides payload differences once the exact byte comparisons
         # have passed. Run every recovery, but send each distinct fact vector
         # to MORK once. Equal vectors must predict the same complete verdict.
@@ -127,9 +113,9 @@ class Input57Tests(Input57Fixture):
         withheld = 0
         for history in self.histories51():
             for pause, args, logs in self.histories55(previous, history):
-                for rows, verdict in self.compare_inputs(pause, args, logs, client, history[-1], seen):
+                for rows, verdict in scenarios(pause, args, logs, client, history[-1], seen):
                     if verdict:
-                        outcomes[(*verdict[:4], *verdict[-2:])] += 1
+                        outcomes[key(verdict)] += 1
                     else:
                         withheld += 1
                     vector = tuple(rows)
@@ -146,6 +132,25 @@ class Input57Tests(Input57Fixture):
             if pending:
                 counts.update(compare_actions(Path(mork), "model_spend_route_winner.mm2", pending))
             self.assertEqual(counts, Counter(v[0] if v else "withheld" for v in projections.values()))
+        return outcomes, len(seen), withheld
+
+
+class Input57Tests(Input57Fixture):
+    def test_east_after_east(self):
+        self.compare_histories(A, A)
+
+    def test_east_after_west(self):
+        self.compare_histories(B, A)
+
+    def test_west_after_east(self):
+        self.compare_histories(A, B)
+
+    def test_west_after_west(self):
+        self.compare_histories(B, B)
+
+    def compare_histories(self, previous, client):
+        outcomes, layouts, withheld = self.compare_projections(
+            previous, client, self.compare_inputs, lambda verdict: (*verdict[:4], *verdict[-2:]))
         arrivals = product(("Delivered", "NoArrival"), repeat=4)
         paths = {("Hear", "event57"): 1536, ("Hear", "resume57"): 768,
                  ("Ask", "event57"): 768, ("Ask", "resume57"): 768}
@@ -153,7 +158,7 @@ class Input57Tests(Input57Fixture):
         # Each surviving layout has a Hear and an Ask. Only Event can follow rollback.
         # Drop each premise, change each argument, swap or duplicate
         # destination logs and replace the newest writer per recovery.
-        self.assertEqual((len(seen), withheld), (20, 15_124 + 20 * 10 + 3840))
+        self.assertEqual((layouts, withheld), (20, 15_124 + 20 * 10 + 3840))
 
     def compare_inputs(self, previous, args, logs, client, encoding, seen):
         script, first, *_, second, _ = args[0][0]
