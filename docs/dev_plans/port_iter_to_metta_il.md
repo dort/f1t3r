@@ -1200,6 +1200,14 @@ histories, Buffer 53 erased the last distinction between two
 Resume writers. A worker starting during delivery must leave
 the displaced input histories unknown.
 
+[During delivery of 51](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-delivery-at-51-and-three-preceding-seals),
+one runner peek checked the hold or confirmation and three
+sealed turns. It kept the surviving Resume writer even at 47.
+After Buffer 53 it recovered the pending input and left the
+older journals unknown. Across 4,032 offline races the first
+observation survived through Pause 52. Only independent logs
+established delivery at 49 and 51. Recovery granted no repeat.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

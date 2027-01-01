@@ -508,6 +508,14 @@ after NoReply. In the [delivery comparison](../handoffs/claude_and_iterfly_mm2_s
 two different Resume writers could still leave identical
 request bytes. Buffer 53 made the entire states identical.
 
+[During delivery of 51](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-delivery-at-51-and-three-preceding-seals),
+the runner checked the live delivery against three earlier
+seals. After Buffer 53 a synthetic substitution reused the
+displaced Step 50 writer as the new input writer. The seven
+requests stayed identical. The worker could no longer detect
+the reuse. MM2 rejected it against the original Buffer command.
+Confirmation alone left both destination arrivals unknown.
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
@@ -516,8 +524,8 @@ separates receipt sizes from saved trace rows and sums the
 RouteRest, RouteChange, RouteInput, RouteGrant, RouteResult,
 RouteReceipt, RouteFollowing, RouteClosed, RouteIntake,
 RouteWinner, RouteSnapshot, RouteTransit, RouteLocal,
-RouteArchive, RouteOpening, RouteReservation and RouteObservation
-have only run offline.
+RouteArchive, RouteOpening, RouteReservation, RouteObservation
+and RouteSend have only run offline.
 
 ## Can we drop the bridge?
 
@@ -1914,9 +1922,11 @@ Report successful continuation separately from safe holds.
 | Reference checkout for the RouteArchive and RouteOpening handler | `dort/if` `ab73f011489fff01de27afc116310caa2792f41a` |
 | f1t3r RouteReservation, recovery after Start 51 and private comparison at outcome 23 | `f042e74f7f1559e3f23d5e3c38947621822ce2c5` |
 | f1t3r RouteReservation, comparison after losing a surviving journal | `23b4e2665e6babba87113a9192a47ab86927323c` |
-| f1t3r RouteObservation and MM2 at outcome 23 | `1ddf60862b12abad742904bbfdf9c2621987ec9d` |
-| f1t3r comparison of Resume writers before and after Buffer 53 | `4701a9222e737e5ee4f08d844e1cc393d92405f8` |
+| f1t3r RouteObservation and MM2 at outcome 23 | `7c3a91adc3ed928eb547e028d2e074bdac8815f2` |
+| f1t3r comparison of Resume writers before and after Buffer 53 | `1595dbbf0ac51fba0da3005dc838ecc245035695` |
 | Reference checkout for the RouteObservation handler | `dort/if` `9918aca42b8c131cf0d5f89dd9cf5d682c78e339` |
+| f1t3r RouteSend, MM2 and first observation at Step 52 | `7866f3011b31ceb66ac50476e54b054a8f4629a9` |
+| Reference checkout for the RouteSend handler | `dort/if` `dab29a80fc107029c663e698fcfa42bd4c09222c` |
 | Reference checkout for the RouteReservation handler | `dort/if` `9faff051e9f8f2b563cfda6094d4713ff431171e` |
 | Reference checkout for the RouteLocal handler | `dort/if` `25b5c7e49bf6dd29674e47d09a7f9b6f08f2d4bd` |
 | Reference checkout for the RouteTransit handler | `dort/if` `e9db305de59f73f36514a418d325f954b13703bf` |
