@@ -113,21 +113,24 @@ class ClosedFixture(ReceiptFixture):
             command, writer = ["Event", ["Number", 49], state[1][1], "query-send"], "event49"
         heard = self.apply(state, "agent", command, writer, intake_at, "Hear")
         asked = self.apply(heard, "agent", ["Step"], "ask49", intake_at, "Ask")
-        won = self.apply(asked, A, tagged(start(asked), routed.ROUTES[A]), "s49", 21220, "ModelStarted")
+        return heard, asked, *self.outcomes49(asked, A, 21220, 21220)
+
+    def outcomes49(self, asked, client, at, when):
+        won = self.apply(asked, client, tagged(start(asked), routed.ROUTES[client]), "s49", at, "ModelStarted")
         claim = [*start(asked)[1:], "s49"]
         report = ["ReportModel", *claim, ["NoReply"]]
         answer = ["AnswerModel", *claim, ["Wants", "open_tasks"], model_body.reports("s49")[0]]
-        reported = self.apply(won, A, report, "report49", 21220, "ModelReported")
-        noted = self.apply(won, A, answer, "note49", 21220, "Note")
+        reported = self.apply(won, client, report, "report49", when, "ModelReported")
+        noted = self.apply(won, client, answer, "note49", when, "Note")
         offer = model_flat.pack(noted[2][1])
-        started = self.apply(noted, "helper", ["Start", offer], "send49", 21220, "Started")
-        held = self.apply(started, "owner", ["Unknown", offer, "send49"], "held49", 21220, "Held")
-        buffered = self.apply(held, "agent", ["Buffer", "held49", "query-send"], "input51", 21220, "Buffered")
+        started = self.apply(noted, "helper", ["Start", offer], "send49", when, "Started")
+        held = self.apply(started, "owner", ["Unknown", offer, "send49"], "held49", when, "Held")
+        buffered = self.apply(held, "agent", ["Buffer", "held49", "query-send"], "input51", when, "Buffered")
         confirm = ["Confirm", "held49", [["Accepted", RUN, offer, "send49"]]]
-        done = self.apply(buffered, "owner", confirm, "owner49", 21220, "Recorded")
-        local = self.apply(done, "agent", ["Step"], "local50", 21220, "Ask")
-        sealed = self.apply(local, "helper", ["Answer", ["Number", 50], ["Rests"]], "pause50", 21220, "Pause")
-        return heard, asked, won, reported, noted, sealed
+        done = self.apply(buffered, "owner", confirm, "owner49", when, "Recorded")
+        local = self.apply(done, "agent", ["Step"], "local50", when, "Ask")
+        sealed = self.apply(local, "helper", ["Answer", ["Number", 50], ["Rests"]], "pause50", when, "Pause")
+        return won, reported, noted, sealed
 
 
 class ClosedTests(ClosedFixture):

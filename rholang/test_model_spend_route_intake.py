@@ -26,8 +26,7 @@ class Reads(Original):
 KEYS = ("first", "second", "current", "next", "result")
 
 
-def evidence(script, ref, view, proof):
-    """Compare private submissions and pages with both sides of the first read."""
+def atoms():
     symbols = {}
 
     def atom(value):
@@ -35,10 +34,14 @@ def evidence(script, ref, view, proof):
             return "Unknown"
         return "Empty" if value == [] else symbols.setdefault(encode(value), f"x{len(symbols)}")
 
-    (latest, prior, ((_, number), job, events), trail), (facts, (_, source), journal, attempt, _) = view
+    return atom
+
+
+def prior_evidence(script, ref, closed, journal, proof, atom):
+    latest, prior, ((_, number), job, events), trail = closed
     page, (at, position, count, _, slot) = latest
     previous, (when, old, head, _, _) = prior
-    last, rest, heard = proof["result"], proof["prior_rest"], proof["heard"]
+    last, rest = proof["result"], proof["prior_rest"]
     rows = [
         ("Written", script.event, atom(script.requests), atom(script.answer), atom(script.previous),
          atom(script.page), atom(script.page[0]), "pause48"),
@@ -50,9 +53,6 @@ def evidence(script, ref, view, proof):
         ("Projection", str(number), atom(job), atom(events), atom(trail)),
         ("Rest", str(rest["observed"]), str(rest["number"]), atom(rest["job"]), atom(rest["events"]),
          rest["pause"], rest["step"] or "Unknown", atom(rest["confirmed"])),
-        ("Live", source, atom(facts[3][1][1]), atom(journal), atom(attempt)),
-        ("Heard", str(heard["observed"]), str(heard["number"]), heard["source"],
-         atom(heard["checkpoint"]), atom(heard["buffer"])),
     ]
     if script.job:
         old_writer, local = "Replaced", "local48"
@@ -74,6 +74,20 @@ def evidence(script, ref, view, proof):
             old_writer, local = "Event", "Unknown"
             rows.append(("Event47", "query-send"))
     who = "resume49" if script.job else "event49"
+    return rows, old_writer, local, who
+
+
+def evidence(script, ref, view, proof):
+    """Compare private submissions and pages with both sides of the first read."""
+    atom = atoms()
+    closed, (facts, (_, source), journal, attempt, _) = view
+    rows, old_writer, local, who = prior_evidence(script, ref, closed, journal, proof, atom)
+    heard = proof["heard"]
+    rows.extend([
+        ("Live", source, atom(facts[3][1][1]), atom(journal), atom(attempt)),
+        ("Heard", str(heard["observed"]), str(heard["number"]), heard["source"],
+         atom(heard["checkpoint"]), atom(heard["buffer"])),
+    ])
     if ref:
         opened = proof["asked"]
         rows.extend([
@@ -86,7 +100,38 @@ def evidence(script, ref, view, proof):
     return rows, ("Hear", old_writer, local, who)
 
 
-class IntakeTests(ClosedFixture):
+class IntakeFixture(ClosedFixture):
+    def first_three(self):
+        first = self.paths["Buffer", B, 1]
+        _, second, *_ = self.note41(first, B, A, 0)
+        _, third, *_ = self.fixture43()
+        return first, second, third
+
+    def sealed_inputs(self, prefix, client, encoding, writer):
+        """Original commands and five request bodies, independent of the recovery worker."""
+        resumed = writer != "event47"
+        (_, _, asked), script = self.turns(resumed, who=client, encoding=encoding, writer=writer)
+        old, won, previous, command, _, events = script
+        fourth = self.original(old, won, client)
+        _, fifth, outcomes = self.outcomes47(asked, client, encoding)
+        _, (_, done, _, recorded) = self.deliveries(outcomes[-1])
+        requests = [s.request["payload"].hex() for s in (*prefix, fourth, fifth)]
+        trail = [command[1], [*events, ["Pause", "pause46", 21185], ["Hear", writer, 21186],
+                 ["Ask", "ask47", 21187]], []] if resumed else []
+        for queued, pending in ((False, done), (True, recorded)):
+            _, paused, page = self.close_turn(pending)
+            job = ["Buffered", ["held47", "input49", "query-send"], []] if queued else []
+            kept = [["Ask", "local48", 21198], ["Pause", "pause48", 21199]] if resumed or queued else []
+            if queued:
+                kept = [["Buffered", "input49", 21196], ["Recorded", "owner47", 21197], *kept]
+            expected = SimpleNamespace(
+                requests=requests, key=[fifth.step, fifth.grant[0]], previous=previous, page=page, trail=trail,
+                event=command[1][1] if resumed else writer, writer=writer, job=job, events=kept,
+                answer=model_body.response_bytes(model_body.reports("s47")[encoding]).hex())
+            yield queued, paused, expected
+
+
+class IntakeTests(IntakeFixture):
     model = intake.MODEL
     pages = Reads
 
@@ -96,30 +141,11 @@ class IntakeTests(ClosedFixture):
 
     def test_first_read_against_five_original_requests_and_an_unclaimed_prompt(self):
         cases, controls = [], []
-        first = self.paths["Buffer", B, 1]
-        _, second, *_ = self.note41(first, B, A, 0)
-        _, third, *_ = self.fixture43()
+        prefix = self.first_three()
         for client, encoding in product((A, B), (0, 1)):
             twins = {}
             for writer in ("event47", "resume47", "alternate47"):
-                resumed = writer != "event47"
-                (_, _, asked), script = self.turns(resumed, who=client, encoding=encoding, writer=writer)
-                old, won, previous, command, _, events = script
-                fourth = self.original(old, won, client)
-                _, fifth, outcomes = self.outcomes47(asked, client, encoding)
-                _, (_, done, _, recorded) = self.deliveries(outcomes[-1])
-                requests = [s.request["payload"].hex() for s in (first, second, third, fourth, fifth)]
-                trail = [command[1], [*events, ["Pause", "pause46", 21185], ["Hear", writer, 21186],
-                         ["Ask", "ask47", 21187]], []] if resumed else []
-                for queued, pending in ((False, done), (True, recorded)):
-                    _, paused, page = self.close_turn(pending)
-                    job = ["Buffered", ["held47", "input49", "query-send"], []] if queued else []
-                    kept = [["Ask", "local48", 21198], ["Pause", "pause48", 21199]] if resumed or queued else []
-                    if queued:
-                        kept = [["Buffered", "input49", 21196], ["Recorded", "owner47", 21197], *kept]
-                    expected = SimpleNamespace(requests=requests, previous=previous, page=page, trail=trail,
-                        event=command[1][1] if resumed else writer, writer=writer, job=job, events=kept,
-                        answer=model_body.response_bytes(model_body.reports("s47")[encoding]).hex())
+                for queued, paused, expected in self.sealed_inputs(prefix, client, encoding, writer):
                     for i, state in enumerate(self.later_states(paused, intake_at=21200)[:2]):
                         ref = self.written(state, "ask49", 21200, 21200) if i else None
                         reads, proof = fresh_recovery(state, dict(capacity=CAPACITY), pages=Reads,
@@ -127,9 +153,9 @@ class IntakeTests(ClosedFixture):
                         view = reads.views[0]
                         self.assertEqual((len(reads.commands), reads.commands[0]), (22, ["RouteIntake"]))
                         self.assertEqual(view[0], self.view(paused, ["RouteClosed"], 21200))
-                        self.assertEqual([proof[k]["request_body"] for k in KEYS], requests)
-                        self.assertEqual(proof["result"]["buffer"], ["Unknown"] if queued else trail)
-                        self.assertEqual(proof["prior_rest"]["events"], kept)
+                        self.assertEqual([proof[k]["request_body"] for k in KEYS], expected.requests)
+                        self.assertEqual(proof["result"]["buffer"], ["Unknown"] if queued else expected.trail)
+                        self.assertEqual(proof["prior_rest"]["events"], expected.events)
                         self.assertNotIn("pending_input", proof["result"])
                         self.assertEqual(proof["heard"]["buffer"], state[7] if queued else [])
                         self.assertEqual(proof["heard"]["source"], "input49" if queued else "event49")
@@ -151,7 +177,8 @@ class IntakeTests(ClosedFixture):
                             # writer resumed this buffer or it looks like Event.
                             for replacement in ("alternate49", None):
                                 if replacement:
-                                    other = self.apply(paused, "agent", ["Resume", job[1]], replacement, 21200, "Hear")
+                                    other = self.apply(paused, "agent", ["Resume", expected.job[1]],
+                                                       replacement, 21200, "Hear")
                                     if ref:
                                         other = self.apply(other, "agent", ["Step"], ref.step, ref.height, "Ask")
                                 else:

@@ -41,6 +41,14 @@ class RouteIntake(closed.RouteClosed):
         # RouteInput verified the User row, the Step (if present) and
         # the active journal. Event leaves an older result in the cell.
         counter, limit = (state[6][5], state[6][2]) if attempt else (facts[2], height)
+        prior = self.prior_rest(state, run, height, deploy, preferred, counter, limit, evidence, seal)
+        if not prior:
+            return prior
+        return [prior, [facts, request, evidence, attempt, extra]]
+
+    def prior_rest(self, state, run, height, deploy, preferred, counter, limit, evidence, seal):
+        """Check the Rest immediately before this input, including any surviving Pause height."""
+        facts = state[0]
         before = ["State", ["Turn", ["Rest"]], counter, ["Past", facts[3][1][2]], ["Ready"]]
         if evidence:
             pending, trail = ["Buffered", evidence[0], []], [evidence[0], evidence[1][:4], []]
@@ -53,7 +61,7 @@ class RouteIntake(closed.RouteClosed):
         events = prior[2][2]
         if prior[0] != seal or (events and events[-1][2] > limit):
             return []
-        return [prior, [facts, request, evidence, attempt, extra]]
+        return prior
 
 
 MODEL = RouteIntake(closed.MODEL.client, closed.MODEL.cutoff)

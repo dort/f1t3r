@@ -110,8 +110,9 @@ def recover(run, batch, heights, *, capacity):
     return rebuild(run, batch, heights, capacity, reader, view)
 
 
-def rebuild(run, batch, heights, capacity, reader, view, *, live=None):
+def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=None):
     """A later input may project this Rest privately. Check it before reading further."""
+    require(live is None or winner is None, "conflicting input phases")
     require(isinstance(view, list) and len(view) == 4, "missing closed turn")
     latest, prior, journal, trail = view
     at = heights[-1][2]
@@ -129,7 +130,13 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None):
     else:
         opening = dict(asked=item["through"] - model_clients.WINDOW, step=item["key"][0])
         intake.check_trail(trail, item["event"], previous, opening, writers)
-    if live is not None:
+    if winner is not None:
+        grant, (granted, base, (_, _, current)), evidence = winner
+        successor.check_predecessor(item, grant, base, current)
+        writers.extend(grant["key"])
+        opening = dict(asked=grant["through"] - model_clients.WINDOW, step=grant["key"][0])
+        intake.check_trail(evidence, grant["event"], item, opening, writers, prior=journal)
+    elif live is not None:
         match live:
             case [facts, ["Request", str(source)], evidence, attempt, list(extra)]:
                 heard, opening = intake.checked_input(at, facts, source, evidence, attempt, extra, item, writers,
@@ -140,16 +147,19 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None):
     context = item["context"]
     full = [*context[:3], [context[3][0], *chunk, *proof["next"]["context"][3][1:]]]
     item["buffer"] = trail
-    if live is None:
+    at_rest = live is None and winner is None
+    if at_rest:
         item["pending_input"] = pending
     proof["result"] = past.expanded_note(run, item, assignment, item["recipe"], full, capacity)
     events = journal[2]
     phase = dict(observed=at, number=48, job=journal[1], events=events, pause=item["checkpoint"][3],
                  step=events[-2][1] if events else None, confirmed=events[1][2] if pending else None)
-    if live is None:
-        proof["rest"] = phase
-    else:
-        proof["prior_rest"] = phase
+    proof["rest" if at_rest else "prior_rest"] = phase
+    if winner is not None:
+        expanded = [*current[:3], [current[3][0], *latest_chunk, *full[3][1:]]]
+        proof["grant"] = past.expanded_note(run, dict(grant, buffer=evidence), granted[:3], grant["recipe"],
+                                            expanded, capacity)
+    elif live is not None:
         intake.expand_opening(proof, heard, opening, attempt, latest_chunk, proof["result"], capacity)
     return proof
 

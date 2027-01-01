@@ -571,6 +571,53 @@ ROUTE_REST_GUARDS = (
 )
 
 
+ROUTE_WINNER_GUARDS = (
+    live_route_entry("RouteWinner", "routeWinner"),
+    ("routeWinner", "routeGrant", """new live in {
+      routeGrant!(facts, store, job, journal, index, height, *live) |
+      for (@view <- live) {
+        match view {
+          [saved, ["Unreported", _, _, _, _, [[_, through, _, _], _, ["AwaitAnswer", number, _]]],
+           trail, [[cursor, _], [_, _, _, old, [_, [_, _, _, [_, spent]]]]]] => {
+            if (index.nth(2).contains(saved.nth(0))) { out!([]) } else {
+              new history in {
+                if (trail == []) { history!([[], journal.nth(1)]) }
+                else {
+                  history!([["Buffered", trail.nth(0), []],
+                            [trail.nth(0), trail.nth(1).slice(0, 4), []]])
+                } |
+                for (@before <- history) {
+                  new found in {
+                    routeClosed!(["State", ["Turn", ["Rest"]], ["At", number], ["Past", [cursor]], ["Ready"]],
+                                 store, before.nth(0), [journal.nth(0), before.nth(1), []],
+                                 [index.nth(0), index.nth(1), index.nth(2).set("Route", old), spent],
+                                 height, *found) |
+                    for (@prior <- found) {
+                      match prior {
+                        [seal, _, [_, _, events], _] => {
+                          if (seal != view.nth(3)) { out!([]) } else {
+                            if (events == []) { out!([saved, view.nth(1), trail, prior]) }
+                            else {
+                              if (events.nth(events.length() - 1).nth(2) > (through - 4)) { out!([]) }
+                              else { out!([saved, view.nth(1), trail, prior]) }
+                            }
+                          }
+                        }
+                        _ => out!([])
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+          _ => out!([])
+        }
+      }
+    }"""),
+)
+
+
 ROUTE_INTAKE_GUARDS = (
     live_route_entry("RouteIntake", "routeIntake"),
     ("routeIntake", "routeInput", """new live in {
@@ -2320,6 +2367,8 @@ class Processes:
                             '[index.nth(0)-1,[old,first],index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("resolveStep", "readDebit"): "[index.nth(0)-1,previous,index.nth(2),debit]",
                         ("routeStarted", "routeAsked"): "[index.nth(0),index.nth(1),index.nth(2),spent]",
+                        ("routeWinner", "routeClosed"):
+                            '[index.nth(0),index.nth(1),index.nth(2).set("Route",old),spent]',
                         ("routeClosed", "routeGrant"):
                             '[position,link,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routeReceipt", "routeGrant"):
@@ -2413,7 +2462,9 @@ class Processes:
         route_input = "routeInput" in bodies
         receipt = "routeReceipt" in bodies
         local_ask = "routeFollowing" in bodies
+        winner = "routeWinner" in bodies
         intake = "routeIntake" in bodies
+        require(not winner or intake, "winner needs the input and sealed turn readers")
         closed = "routeClosed" in bodies
         require(not intake or closed, "new input needs the preceding closed turn")
         require(not closed or local_ask, "closed turn needs the following Ask and journal")
@@ -2625,7 +2676,7 @@ class Processes:
                             "unexpected input reader")
                     guards += ROUTE_INPUT_GUARDS
                 if grant:
-                    require(self.tokens.count("routeGrant") == 3 + result + receipt + closed and
+                    require(self.tokens.count("routeGrant") == 3 + result + receipt + closed + winner and
                             self.signatures["routeGrant"] == self.signatures["spendPast"],
                             "unexpected grant reader")
                     guards += ROUTE_GRANT_GUARDS
@@ -2645,7 +2696,7 @@ class Processes:
                             "unexpected local Ask and journal reader")
                     guards += ROUTE_FOLLOWING_GUARDS
                 if closed:
-                    require(self.tokens.count("routeClosed") == 3 + intake and
+                    require(self.tokens.count("routeClosed") == 3 + intake + winner and
                             self.signatures["routeClosed"] == self.signatures["spendPast"],
                             "unexpected reader after Pause")
                     guards += ROUTE_CLOSED_GUARDS
@@ -2654,6 +2705,11 @@ class Processes:
                             self.signatures["routeIntake"] == self.signatures["spendPast"],
                             "unexpected input and closed turn reader")
                     guards += ROUTE_INTAKE_GUARDS
+                if winner:
+                    require(self.tokens.count("routeWinner") == 3 and
+                            self.signatures["routeWinner"] == self.signatures["spendPast"],
+                            "unexpected winner and sealed turn reader")
+                    guards += ROUTE_WINNER_GUARDS
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],

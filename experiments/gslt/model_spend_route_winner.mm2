@@ -1,0 +1,48 @@
+; The sealed history and its original writes must explain the five
+; archived requests. Both seals and the live claim share one height.
+(exec 11 (, (Written $v $event $requests $answer $previous $page $cursor $pause)
+            (Seals $v $at 20 21 $previous $at 21 21 $page $cursor $pause $answer)
+            (Archive $v $at 47 $event $requests $answer $cursor Unknown Unknown $trail)
+            (Link $v $key $key $key)
+            (Projection $v 48 $job $events $trail)
+            (Rest $v $at 48 $job $events $pause $step $confirmed))
+         (, (Prior $v $at $key $cursor $trail $job $events $step $confirmed)))
+
+; A new Buffer replaces the previous Resume evidence. Event leaves it intact.
+(exec 12 (, (Prior $v $at $key $cursor Empty Empty Empty Unknown Unknown)
+            (Event47 $v query-send) (Event49 $v $source query-send))
+         (, (Input $v $at $key $cursor Event $source $source Empty)))
+(exec 13 (, (Prior $v $at $key $cursor $trail Empty $events $step Unknown)
+            (Resume47 $v $writer $trail $events $step) (Surviving $v $writer $trail)
+            (Event49 $v $source query-send))
+         (, (Input $v $at $key $cursor $writer $source $source Empty)))
+(exec 14 (, (Prior $v $at $key $cursor Unknown $job $events $step $confirmed)
+            (Buffer49 $v $job $events $step $confirmed)
+            (Resume49 $v $job $source $writer $journal) (Resumed $v $writer $journal))
+         (, (Input $v $at $key $cursor Replaced $source $writer $journal)))
+
+; Check the command, winning receipt, frozen assignment and debit
+; against the bytes prepared before the client disappeared.
+(exec 15 (, (Input $v $at $key $cursor $old $event $writer $trail)
+            (Ask $v 49 $event $step $cursor $through $context)
+            (StartModel $v 49 $event $step $version $route $client)
+            (ModelStarted $v 49 $event $step $start $version $route $client $when)
+            (Reserved $v 49 $event $step $start $version $route $client $when)
+            (Unreported $v $at 21 $key $trail)
+            (Debit $v $event 1 2 $step $start Empty)
+            (Frozen $v 49 $event $step $cursor $through $client $start $when $attempt)
+            (Prepared $v $route $step $attempt $body)
+            (Rebuilt $v $at Unreported 49 $key $event $trail $step $start $client $when
+                     $through $version $route $context $body 1 2 Unknown Unknown))
+         (, (Spent $v $old $writer $client $route $step $body)))
+
+; Arrival comes only from an independent count and matching log entry.
+(exec 16 (, (Spent $v $old $writer clientA East1 $step $body) (Handler $v West1 0 Empty))
+         (, (Selected $v $old $writer East1 $step $body)))
+(exec 17 (, (Spent $v $old $writer clientB West1 $step $body) (Handler $v East1 0 Empty))
+         (, (Selected $v $old $writer West1 $step $body)))
+(exec 18 (, (Selected $v $old $writer $route $step $body) (Handler $v $route 0 Empty))
+         (, (Action $v NoArrivalYet $old $writer $route $step)))
+(exec 19 (, (Selected $v $old $writer $route $step $body)
+            (Handler $v $route 1 Received) (Arrival $v $route $step $body 200))
+         (, (Action $v Arrival $old $writer $route $step)))

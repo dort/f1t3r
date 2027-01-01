@@ -83,13 +83,16 @@ class GrantFixture(InputFixture):
     pages = Reads
 
     def reference47(self, asked, client, at):
-        ref = self.written(asked, step="ask47", height=21187, at=21187)
+        return self.reference_grant(asked, client, at, number=47, height=21187)
+
+    def reference_grant(self, asked, client, at, *, number, height):
+        ref = self.written(asked, step=f"ask{number}", height=height, at=height)
         ref.client = client
         ref.command = tagged(start(asked), routed.ROUTES[client])
-        kind, won, effect, details = issue(self.model, asked, client, ref.command, "s47", at)
+        kind, won, effect, details = issue(self.model, asked, client, ref.command, f"s{number}", at)
         self.assertEqual((kind, effect), ("ModelStarted", ["Quiet"]))
         ref.grant = model_flat.pack(details)
-        ref.live = self.observe(won, client, "check47", at)["receipt"]["details"][2]
+        ref.live = self.observe(won, client, f"check{number}", at)["receipt"]["details"][2]
         fields, base, wait = ref.live
         self.assertEqual([fields[:2] + [[], fields[3]], base, wait], ref.query)
         ref.request = model_encoding_worker.reconstruct(RUN, linked([*wait[:2], ref.full]), fields[:3], fields[3])
