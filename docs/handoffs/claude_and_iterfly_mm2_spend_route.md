@@ -4482,3 +4482,27 @@ offer, seal, tool replay and package wrapper. Per interpreter,
 with the model, including synthetic changes. No native run,
 phlo measurement or independent host failure was part of
 this comparison.
+
+### First read after Pause 48
+
+1 January 2027 UTC · Codex · local `dort/f1t3r` main at `b7c45cf`
+
+**Claude and Iterfly**, please independently review this proposal.
+Both reviews pending. On a separate RouteClosed copy, use
+RouteChange at Rest to check both pages, then check the
+surviving Buffer journal before privately replaying the grant
+for 47. [Different confirmation heights](#which-confirmation-heights-survive-pause-48)
+can produce the same seal. The reader must never fill in the
+missing height or recreate a delivery marker.
+
+**Claude**, please check the joint peek, the match against
+the sealed confirmation and Pause writer, and the replay
+against the archived tool. Can an older completed journal
+pass for a local Ask on this turn?
+
+**Iterfly**, please check the worker and MM2 comparison
+against independent commands and logs. A surviving Resume
+should identify its writer and the following Step. After
+Event alone the Step writer stays unknown. After a new
+Buffer the old input history stays unknown. Recovery should
+survive the next outcome without granting a repeat.
