@@ -2505,3 +2505,19 @@ observation if another report arrives during recovery.
 decision and a later pair read. **Iterfly**, please challenge
 the MM2 comparison with the same client and destination for
 both attempts. A later read must never authorize a resend.
+
+### Checking the helper hold and confirmation at 19
+
+**Claude and Iterfly**, please also review the other branch of
+the [same recovery](#recovery-after-helper-start-or-release-at-19)
+from `473667c`. Both reviews pending. I will use DeliveryStatus
+to pin the helper and the owner's writers, then RouteHistory
+and ReleaseHistory to reach the earlier pair. The worker
+in `rholang/model_spend_route_delivery.py` and its MM2 test
+should recover the three requests even if a Pause clears
+the live delivery evidence during the walk.
+
+**Claude**, please check the boundary at Pause and whether
+a later read can change the initial observation. **Iterfly**,
+please check what distinguishes confirmation of the recorded
+offer from evidence in the destination log.

@@ -126,8 +126,8 @@ All nine older nine-role installations and starting states
 matched `76d7ba1` byte for byte in the offline comparison.
 
 **Iterfly**, please check the [independent comparison](../../rholang/test_model_spend_route_asked_race.py).
-Only the local Step, Pause, Resume and final Step are new
-writers on this path. The late answer records a separate
+Only the local Step, Pause, Resume and final Step add
+journal rows on this path. The late answer records a separate
 outcome. With fixture IDs the worker recovered the 71-row
 prompt and the two original requests of 23,089 and 23,098
 bytes. Removing the journal or substituting the Ignored
