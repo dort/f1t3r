@@ -4,7 +4,8 @@ from pathlib import Path
 from . import (check_replies, last_batch, model_clients, model_past, model_past_worker as past,
                model_spend_audit as audit, model_spend_route_following as following,
                model_spend_route_input as intake, model_spend_route_next as successor,
-               model_spend_route_rest as rest, model_spend_route_sealed as sealed)
+               model_spend_route_rest as rest, model_spend_route_result as result,
+               model_spend_route_sealed as sealed)
 from .probe import require
 from .protocol import check_receipt, run_id
 
@@ -110,9 +111,9 @@ def recover(run, batch, heights, *, capacity):
     return rebuild(run, batch, heights, capacity, reader, view)
 
 
-def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=None):
+def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=None, outcome=None):
     """A later input may project this Rest privately. Check it before reading further."""
-    require(live is None or winner is None, "conflicting input phases")
+    require(sum(x is not None for x in (live, winner, outcome)) <= 1, "conflicting input phases")
     require(isinstance(view, list) and len(view) == 4, "missing closed turn")
     latest, prior, journal, trail = view
     at = heights[-1][2]
@@ -130,9 +131,17 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
     else:
         opening = dict(asked=item["through"] - model_clients.WINDOW, step=item["key"][0])
         intake.check_trail(trail, item["event"], previous, opening, writers)
-    if winner is not None:
-        grant, (granted, base, (_, _, current)), evidence = winner
-        successor.check_predecessor(item, grant, base, current)
+    has_debit = winner is not None or outcome is not None
+    at_rest = live is None and not has_debit
+    if has_debit:
+        if outcome is not None:
+            status, saved, head, evidence = outcome
+            grant, granted, current = result.checked_outcome(
+                run, reader, at, status, saved, head, item, writers, position=22)
+        else:
+            grant, (fields49, base, (_, _, current)), evidence = winner
+            successor.check_predecessor(item, grant, base, current)
+            granted = fields49[:3]
         writers.extend(grant["key"])
         opening = dict(asked=grant["through"] - model_clients.WINDOW, step=grant["key"][0])
         intake.check_trail(evidence, grant["event"], item, opening, writers, prior=journal)
@@ -143,11 +152,11 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
                                                        prior=journal)
             case _:
                 raise ValueError("missing current input")
-    proof = rest.follow(run, batch, heights, capacity, previous, fields, prior, writers, change=None, max_head=22)
+    proof = rest.follow(run, batch, heights, capacity, previous, fields, prior, writers, change=None,
+                        min_head=22 if outcome is not None else 21, max_head=22)
     context = item["context"]
     full = [*context[:3], [context[3][0], *chunk, *proof["next"]["context"][3][1:]]]
     item["buffer"] = trail
-    at_rest = live is None and winner is None
     if at_rest:
         item["pending_input"] = pending
     proof["result"] = past.expanded_note(run, item, assignment, item["recipe"], full, capacity)
@@ -155,10 +164,10 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
     phase = dict(observed=at, number=48, job=journal[1], events=events, pause=item["checkpoint"][3],
                  step=events[-2][1] if events else None, confirmed=events[1][2] if pending else None)
     proof["rest" if at_rest else "prior_rest"] = phase
-    if winner is not None:
+    if has_debit:
         expanded = [*current[:3], [current[3][0], *latest_chunk, *full[3][1:]]]
-        proof["grant"] = past.expanded_note(run, dict(grant, buffer=evidence), granted[:3], grant["recipe"],
-                                            expanded, capacity)
+        key = "outcome" if outcome is not None else "grant"
+        proof[key] = past.expanded_note(run, dict(grant, buffer=evidence), granted, grant["recipe"], expanded, capacity)
     elif live is not None:
         intake.expand_opening(proof, heard, opening, attempt, latest_chunk, proof["result"], capacity)
     return proof

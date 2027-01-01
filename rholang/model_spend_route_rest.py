@@ -134,7 +134,7 @@ def reconstruct(run, batch, heights, capacity, *, rest, change=check_change):
     return proof
 
 
-def follow(run, batch, heights, capacity, item, fields, view, writers, change, *, max_head=21, **limits):
+def follow(run, batch, heights, capacity, item, fields, view, writers, change, *, min_head=None, max_head=21, **limits):
     """Rebuild from seal 20 under the constraints established by the first observation."""
     read = model_past.verified_reader(batch, heights)
     at = item["observed"]
@@ -149,7 +149,10 @@ def follow(run, batch, heights, capacity, item, fields, view, writers, change, *
     observed = heights[-1][2]
     current, assignment, chunk, earlier = sealed.checked_seal(run, ref, observed, [[cursor, rows], history],
                                                               max_head=max_head)
-    require(item["head"] <= current["head"], "regressed sealed history")
+    # A private seal can describe a shorter prefix than the live
+    # outcome already verified by the same first read.
+    require(item["head"] <= current["head"] and (min_head is None or min_head <= current["head"]),
+            "regressed sealed history")
     following.check_predecessor(current, item, item["base"], item["context"])
     check_receipt(dict(value=item["value"], prediction=item["prediction"]),
                   dict(value=current["value"], prediction=current["prediction"]))

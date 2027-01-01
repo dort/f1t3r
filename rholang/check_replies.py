@@ -899,12 +899,19 @@ ROUTE_RECEIPT_GUARDS = (
 )
 
 
-def route_result_guards():
+def route_result_guards(*, snapshot=False):
     from .model_body import reports
     spaced, compact = (json.dumps(row).replace('"START_ID"', "start") for row in reports("START_ID"))
+    if snapshot:
+        name, contract, replay = "RouteSnapshot", "routeSnapshot", "routeWinner"
+        history = "[seal, _, _, _]"
+        receipt = "[view.nth(0), saved, view.nth(1).nth(1), trail, result.nth(3)]"
+    else:
+        name, contract, replay = "RouteResult", "routeResult", "routeGrant"
+        history, receipt = "seal", "view ++ [trail]"
     return (
-        live_route_entry("RouteResult", "routeResult"),
-        ("routeResult", "routeChange", """if (index.nth(0) > 1 and journal.nth(2) == []) {
+        live_route_entry(name, contract),
+        (contract, "routeChange", """if (index.nth(0) > 1 and journal.nth(2) == []) {
       new live in {
         match [job, index.nth(2).get("Send")] {
           [["Reported" ...tail], []] => routeChange!(facts, store, job, journal, index, height, *live)
@@ -945,17 +952,17 @@ def route_result_guards():
                       (view.nth(0) != "Held" or facts == ["State", ["NoTurn"], ["At", ["Number", (n + 1)]],
                        ["Past", rows], ["Model", ["Number", n]]])) {
                     new replay in {
-                      routeGrant!(["State", ["NoTurn"], ["At", ["Number", (n + 1)]], ["Past", rows],
+                      %s!(["State", ["NoTurn"], ["At", ["Number", (n + 1)]], ["Past", rows],
                                    ["Model", ["Number", n]]], store,
                                   ["ModelJob", question, priority, through, claim, recipe], journal,
                                   [position, previous, index.nth(2).set("Send", slot.nth(1).nth(2)), debit],
                                   height, *replay) |
                       for (@result <- replay) {
                         match result {
-                          [grant, ["Unreported", _, _, _, _, attempt], trail, seal] => {
+                          [grant, ["Unreported", _, _, _, _, attempt], trail, %s] => {
                             if (grant == saved and attempt == choice.nth(2) and
                                 seal == [page, [height, position, position, old, slot]]) {
-                              out!(view ++ [trail])
+                              out!(%s)
                             } else { out!([]) }
                           }
                           _ => out!([])
@@ -970,7 +977,7 @@ def route_result_guards():
           }
         }
       }
-    } else { out!([]) }""" % (spaced, compact)),
+    } else { out!([]) }""" % (spaced, compact, replay, history, receipt)),
     )
 
 
@@ -2373,6 +2380,8 @@ class Processes:
                             '[position,link,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routeReceipt", "routeGrant"):
                             '[position,previous,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
+                        ("routeSnapshot", "routeWinner"):
+                            '[position,previous,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routeResult", "routeGrant"):
                             '[position,previous,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routeGrant", "routeInput"): "[index.nth(0),index.nth(1),index.nth(2),spent]",
@@ -2462,7 +2471,9 @@ class Processes:
         route_input = "routeInput" in bodies
         receipt = "routeReceipt" in bodies
         local_ask = "routeFollowing" in bodies
+        snapshot = "routeSnapshot" in bodies
         winner = "routeWinner" in bodies
+        require(not snapshot or winner, "snapshot needs the winner and both seals")
         intake = "routeIntake" in bodies
         require(not winner or intake, "winner needs the input and sealed turn readers")
         closed = "routeClosed" in bodies
@@ -2666,7 +2677,7 @@ class Processes:
                             "unexpected reader at Rest")
                     guards += ROUTE_REST_GUARDS
                 if change:
-                    require(self.tokens.count("routeChange") == 3 + 3 * result + closed and
+                    require(self.tokens.count("routeChange") == 3 + 3 * (result + snapshot) + closed and
                             self.signatures["routeChange"] == self.signatures["spendPast"],
                             "unexpected reader for a later outcome")
                     guards += ROUTE_CHANGE_GUARDS
@@ -2706,10 +2717,15 @@ class Processes:
                             "unexpected input and closed turn reader")
                     guards += ROUTE_INTAKE_GUARDS
                 if winner:
-                    require(self.tokens.count("routeWinner") == 3 and
+                    require(self.tokens.count("routeWinner") == 3 + snapshot and
                             self.signatures["routeWinner"] == self.signatures["spendPast"],
                             "unexpected winner and sealed turn reader")
                     guards += ROUTE_WINNER_GUARDS
+                if snapshot:
+                    require(self.tokens.count("routeSnapshot") == 3 and
+                            self.signatures["routeSnapshot"] == self.signatures["spendPast"],
+                            "unexpected outcome and sealed turn reader")
+                    guards += route_result_guards(snapshot=True)
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],

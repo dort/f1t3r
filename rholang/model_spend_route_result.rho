@@ -1,6 +1,6 @@
   // Keep the live outcome. Its predecessor seal contains the helper
   // that writeNote moved out of Send when it installed this head.
-  contract routeResult(@facts, @store, @job, @journal, @index, @height, out) = {
+  contract READER(@facts, @store, @job, @journal, @index, @height, out) = {
     if (index.nth(0) > 1 and journal.nth(2) == []) {
       new live in {
         match [job, index.nth(2).get("Send")] {
@@ -42,17 +42,17 @@
                       (view.nth(0) != "Held" or facts == ["State", ["NoTurn"], ["At", ["Number", (n + 1)]],
                        ["Past", rows], ["Model", ["Number", n]]])) {
                     new replay in {
-                      routeGrant!(["State", ["NoTurn"], ["At", ["Number", (n + 1)]], ["Past", rows],
+                      REPLAY!(["State", ["NoTurn"], ["At", ["Number", (n + 1)]], ["Past", rows],
                                    ["Model", ["Number", n]]], store,
                                   ["ModelJob", question, priority, through, claim, recipe], journal,
                                   [position, previous, index.nth(2).set("Send", slot.nth(1).nth(2)), debit],
                                   height, *replay) |
                       for (@result <- replay) {
                         match result {
-                          [grant, ["Unreported", _, _, _, _, attempt], trail, seal] => {
+                          [grant, ["Unreported", _, _, _, _, attempt], trail, HISTORY] => {
                             if (grant == saved and attempt == choice.nth(2) and
                                 seal == [page, [height, position, position, old, slot]]) {
-                              out!(view ++ [trail])
+                              out!(RECEIPT)
                             } else { out!([]) }
                           }
                           _ => out!([])

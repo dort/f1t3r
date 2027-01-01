@@ -10,6 +10,24 @@ from .probe import require
 from .protocol import run_id
 
 
+def result_layer(*, snapshot=False):
+    """Share the live outcome checks. Only the private replay and its reply differ."""
+    layer = Path(__file__).with_suffix(".rho").read_text()
+    if snapshot:
+        # RouteWinner checks RouteGrant as well. Return its two seals once,
+        # with the actual outcome in place of the private Unreported claim.
+        reader, replay, history = "routeSnapshot", "routeWinner", "[seal, _, _, _]"
+        receipt = "[view.nth(0), saved, view.nth(1).nth(1), trail, result.nth(3)]"
+    else:
+        reader, replay, history, receipt = "routeResult", "routeGrant", "seal", "view ++ [trail]"
+    for key, value in (("READER", reader), ("REPLAY", replay), ("HISTORY", history), ("RECEIPT", receipt)):
+        require(layer.count(key) == 1, "unexpected outcome template")
+        layer = layer.replace(key, value)
+    for name, form in zip(("SPACED", "COMPACT"), model_body.reports("START_ID"), strict=True):
+        layer = layer.replace(name, json.dumps(form).replace('"START_ID"', "start"))
+    return layer
+
+
 class RouteResult(grant.RouteGrant):
     def install(self, run, keys, *, preferred):
         source = super().install(run, keys, preferred=preferred)
@@ -18,9 +36,7 @@ class RouteResult(grant.RouteGrant):
             "@facts, @store, @job, @journal <<- cell & @index <<- archive",
             "routeResult!(facts, store, job, journal, index, height, *result)")
         prior = f'            ["{run}", ["RouteGrant"]] =>'
-        layer = Path(__file__).with_suffix(".rho").read_text()
-        for name, form in zip(("SPACED", "COMPACT"), model_body.reports("START_ID"), strict=True):
-            layer = layer.replace(name, json.dumps(form).replace('"START_ID"', "start"))
+        layer = result_layer()
         for old, new in (("routeInput, routeGrant,", "routeInput, routeGrant, routeResult,"),
                          ("  contract entry(", layer + "\n  contract entry("), (prior, route + prior)):
             require(source.count(old) == 1, "unexpected RouteGrant installation")
@@ -38,7 +54,7 @@ class RouteResult(grant.RouteGrant):
             return None
         return "RouteResult", state, ["Quiet"], [deploy, view]
 
-    def route_result(self, state, run, height, deploy, preferred):
+    def route_result(self, state, run, height, deploy, preferred, *, winner=None):
         _, _, job, _, index, _, marker = state[:7]
         if index[0] <= 1 or marker != []:
             return []
@@ -65,12 +81,13 @@ class RouteResult(grant.RouteGrant):
                 frozen = [fields, base, ["AwaitAnswer", offer[4], context]]
             case _:
                 return []
-        return self.replay_grant(state, run, height, deploy, preferred, view, previous, debit, frozen)
+        return self.replay_grant(state, run, height, deploy, preferred, view, previous, debit, frozen,
+                                 winner=winner)
 
-    def replay_grant(self, state, run, height, deploy, preferred, view, previous, debit, frozen):
+    def replay_grant(self, state, run, height, deploy, preferred, view, previous, debit, frozen, *, winner=None):
         """Check the first debit against the original outcome and the preceding seal."""
         facts, store, _, decisions, index = state[:5]
-        _, (saved, _, seal) = view
+        phase, (saved, outcome, seal) = view
         match frozen:
             case [[_, _, _, _] as fields, _, ["AwaitAnswer", number, ["Context", _, question, rows]]]:
                 pass
@@ -85,16 +102,20 @@ class RouteResult(grant.RouteGrant):
         before = ["State", ["NoTurn"], ["At", ["Next", number]], ["Past", rows], ["Model", number]]
         # NoReply preserves the actual pending question. Do not let the
         # replay silently repair a different live turn or an old resolution.
-        if saved[0] in index[2] or (view[0] == "Held" and facts != before):
+        if saved[0] in index[2] or (phase == "Held" and facts != before):
             return []
         copy = [before, store, ["ModelJob", question, *fields], decisions, prefix, *state[5:]]
-        replay = self.route_grant(copy, run, height, deploy, preferred)
+        check = winner if winner is not None else self.route_grant
+        replay = check(copy, run, height, deploy, preferred)
         if not replay:
             return replay
         reservation, claim, trail, prior = replay
-        if reservation == saved and claim[5] == frozen and prior == [page, [height, position, position, old, slot]]:
-            return [*view, trail]
-        return []
+        checked = prior[0] if winner is not None else prior
+        if reservation != saved or claim[5] != frozen or checked != [page, [height, position, position, old, slot]]:
+            return []
+        if winner is not None:
+            return [phase, saved, outcome, trail, prior]
+        return [*view, trail]
 
 
 MODEL = RouteResult(grant.MODEL.client, grant.MODEL.cutoff)
@@ -108,6 +129,27 @@ def recover(run, batch, heights, *, capacity):
     return rebuild(run, batch, heights, capacity, reader, view)
 
 
+def checked_outcome(run, reader, at, phase, saved, outcome, previous, writers, *, position, delivery=None):
+    """Check the actual head and register the report, late answer, Note or helper writers."""
+    require(phase in ("Held", "Offered", "Helper"), "unexpected outcome phase")
+    if phase == "Held":
+        item, frozen = following.checked_hold(run, reader, at, saved, outcome, writers, position=position)
+        frozen_fields, base, (_, _, context) = frozen
+        following.check_predecessor(previous, item, base, context)
+        assignment = frozen_fields[:3]
+    else:
+        item, assignment, _ = answer.checked_answer(
+            run, reader, at, saved, outcome, previous, position, helper=phase == "Helper")
+        context = item["context"]
+        writers.append(item["note"])
+        if delivery is not None:
+            delivery(item, writers)
+        elif phase == "Helper":
+            require(item["status"] == "Started", "expected first helper claim")
+            writers.append(item["delivery"][1])
+    return item, assignment, context
+
+
 def rebuild(run, batch, heights, capacity, reader, view, *, delivery=None, max_head=21):
     """Follow the first outcome through the immutable history, keeping its input evidence."""
     at = heights[-1][2]
@@ -117,21 +159,8 @@ def rebuild(run, batch, heights, capacity, reader, view, *, delivery=None, max_h
             require(previous["head"] == 21, "missing successor to Pause 46")
         case _:
             raise ValueError("missing result for question 47")
-    if phase == "Held":
-        item, frozen = following.checked_hold(run, reader, at, saved, outcome, writers, position=21)
-        frozen_fields, base, (_, _, context) = frozen
-        following.check_predecessor(previous, item, base, context)
-        assignment = frozen_fields[:3]
-    else:
-        item, assignment, _ = answer.checked_answer(
-            run, reader, at, saved, outcome, previous, 21, helper=phase == "Helper")
-        context = item["context"]
-        writers.append(item["note"])
-        if delivery is not None:
-            delivery(item, writers)
-        elif phase == "Helper":
-            require(item["status"] == "Started", "expected first helper claim")
-            writers.append(item["delivery"][1])
+    item, assignment, context = checked_outcome(run, reader, at, phase, saved, outcome, previous, writers,
+                                                position=21, delivery=delivery)
     writers.extend([previous["event"], previous["key"][0], *item["key"]])
     opening = dict(asked=item["through"] - model_clients.WINDOW, step=item["key"][0])
     if item.get("pending_input"):

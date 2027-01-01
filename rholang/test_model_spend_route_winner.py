@@ -30,11 +30,23 @@ def evidence(script, ref, view, proof, handlers, arrival=None):
     """Bind both seals to the original Start, prepared request and separate handler counts."""
     atom = atoms()
     saved, (status, at, count, link, debit, frozen), journal, closed = view
+    rows, old, writer, route = request_evidence(script, ref, proof, atom, saved, journal, closed, debit, frozen,
+                                                proof["grant"])
+    rows.append((status, str(at), str(count), atom(link), atom(journal)))
+    for target, handler in handlers.items():
+        rows.append(("Handler", target, str(handler.served), "Received" if arrival and target == route else "Empty"))
+    if arrival:
+        rows.append(("Arrival", route, arrival["request_deploy_id"], atom(base64.b64decode(arrival["body"]).hex()),
+                     str(arrival["status"])))
+    return rows, ("Arrival" if arrival else "NoArrivalYet", old, writer, route, ref.step)
+
+
+def request_evidence(script, ref, proof, atom, saved, journal, closed, debit, frozen, item):
+    """Compare the original writes and request with a grant or the later outcome."""
     rows, old, _, writer = prior_evidence(script, ref, closed, journal, proof, atom)
     previous = closed[0][1][3]
     (_, through, (who, win, when), _), _, (_, (_, n), (_, _, (_, event, step), (_, cursor))) = frozen
     command, (_, number), source, ask, (repair, recipe, route) = ref.command
-    item = proof["grant"]
 
     def reservation(kind, details):
         start_id, (_, num), input_id, question, (version, encoding, target), client, height = details
@@ -45,7 +57,6 @@ def evidence(script, ref, view, proof, handlers, arrival=None):
         ("Ask", str(ref.number), ref.full[2][1], ref.step, atom(ref.cursor), str(ref.fields[1]), atom(ref.full)),
         (command, str(number), source, ask, atom([repair, recipe]), route, ref.client),
         reservation("ModelStarted", ref.grant), reservation("Reserved", saved),
-        (status, str(at), str(count), atom(link), atom(journal)),
         ("Debit", debit[0], str(debit[1]), str(debit[2]), *debit[3], atom(debit[4])),
         ("Frozen", str(n), event, step, atom(cursor), str(through), who, win, str(when), atom(frozen)),
         ("Prepared", route, ref.request["request_id"], atom(ref.live), atom(ref.request["payload"].hex())),
@@ -54,12 +65,7 @@ def evidence(script, ref, view, proof, handlers, arrival=None):
          str(item["through"]), atom([item["repair"], item["recipe"]]), item["model_route"], atom(item["context"]),
          atom(item["request_body"]), str(item["spent"]), str(item["cap"]), atom(item["provider"]), item["destination"]),
     ])
-    for target, handler in handlers.items():
-        rows.append(("Handler", target, str(handler.served), "Received" if arrival and target == route else "Empty"))
-    if arrival:
-        rows.append(("Arrival", route, arrival["request_deploy_id"], atom(base64.b64decode(arrival["body"]).hex()),
-                     str(arrival["status"])))
-    return rows, ("Arrival" if arrival else "NoArrivalYet", old, writer, route, ref.step)
+    return rows, old, writer, route
 
 
 class WinnerFixture(IntakeFixture):
