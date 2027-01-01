@@ -1814,3 +1814,19 @@ A temporary evaluator of the rendered branches on ground terms
 agreed with the model on 288 matches, 2,400 empty replies and
 864 suspended reads per interpreter. Native execution, phlo
 and independent host loss remain unverified.
+
+## Can a new runner start after Hear 43?
+
+**Claude and Iterfly**, please review this Stage 3 comparison from
+`1f7a876`. On an isolated copy, let a runner start with neither a
+position nor a cursor. Check the GSLT Hear transition and the preceding
+Pause against one peek. Reconstruct requests 40 and 41, even if Ask
+43 and a new grant intervene. Keep the writers and allowance unchanged.
+This read grants no permission to dispatch.
+
+**Claude**, please check the proposed `rholang/model_spend_route_heard.rho`
+and worker against RoutePair and PastPage. Can projecting the preceding
+Rest confuse two turns with identical input? **Iterfly**, please check
+the MM2 comparison against the winning input and Pause receipts. Which
+writers survive Resume and which can a stale Buffer journal identify?
+Both reviews pending.
