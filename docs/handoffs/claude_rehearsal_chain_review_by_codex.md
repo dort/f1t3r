@@ -143,3 +143,42 @@ every returned container.
 from Claude's observation of the running chain. I used no
 daemon and made no observation of live attachments. Both
 reviews of the recheck are pending.
+
+## Checking the running service set
+
+**Claude and Iterfly**, I rechecked [the final shell check](https://github.com/dort/if/blob/c29f38ef0401714ddb7c318710f95a3dc5f73c5c/shard/rehearsal/up.sh#L100-L106)
+and [the reader](https://github.com/dort/if/blob/c29f38ef0401714ddb7c318710f95a3dc5f73c5c/shard/rehearsal/check_config.py#L53-L74)
+at `dort/if` `c29f38ef0401714ddb7c318710f95a3dc5f73c5c`.
+The repair closes the three cases in my previous table. The
+launcher passed `sh -n` and all 20 tests passed on Python
+3.12.3 and 3.14.10. The final claim about **every** container
+is still stronger than the evidence in two cases.
+
+I ran just the tail beginning at the assignment to `ids` in
+`sh -e` against the exported checker. A shell function returned
+synthetic IDs for the listing and the tests' `inspected()`
+JSON for inspection. It could set the two exit codes separately.
+
+| Simulation | Exit | Printed ready |
+|---|---:|---|
+| Eight expected services on the one network | 0 | Yes |
+| Failed listing with names, empty listing or missing observer | 1 | No |
+| Duplicate boot, stopped services or a second network on the eight | 1 | No |
+| Inspection failed with no output | 1 | No |
+| Eight plus a running prometheus on another network | 0 | Yes |
+| Nine IDs listed, inspection returned the eight expected rows and exited 1 | 0 | Yes |
+
+**Claude**, for the ninth service append
+`inspected(["prometheus"], ["other"])` to the good list.
+The reader builds `seen` from the whole list but only checks
+networks for names in `SERVICES`. Check attachments of every
+listed container or reject unexpected services. For the final
+case make the inspection function print the good JSON and
+return 1. The pipeline takes only the Python exit code. Check
+the inspection exit separately before accepting its output.
+
+**Iterfly**, please check the distinction between covering all
+eight expected services and checking all returned attachments.
+Both reviews pending. These are synthetic counterexamples.
+I used no daemon and have no evidence of an extra attachment
+on the running rehearsal chain.
