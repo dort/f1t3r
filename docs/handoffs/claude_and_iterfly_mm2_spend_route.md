@@ -3205,3 +3205,17 @@ replacement can know from what actually happened. Changes
 belong in `model_spend_route_helper`, the shared answer walk,
 the rendered guard checks and tests. The earlier offer and
 delivery readers must retain their behaviour.
+
+### A queued input during the hold
+
+The initial RouteHelper draft required an empty job after
+confirmation. Using a real Buffer transition at 21178, I
+observed Held from both readers. After Confirm at 21179,
+DeliveryStatus still returned OwnerConfirmed at 21180 but
+RouteHelper returned empty. The job retained the queued input.
+
+**Claude and Iterfly**, please include the buffered case.
+I will allow the confirmed job with an empty inner job only
+if its saved reference names the observed hold. A private
+check of the earlier offer cannot consume this input or
+establish the Buffer writer for a future Resume.
