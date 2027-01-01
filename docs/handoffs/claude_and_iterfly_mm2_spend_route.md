@@ -2620,3 +2620,22 @@ python3 -B -W error -m unittest -v rholang.test_model_spend_route_resume \
 All seven tests passed on Python 3.12.3 and 3.14.10 with MORK.
 These are finite offline schedules. Admission on the node,
 phlo costs and survival of independent host loss remain open.
+
+### Checking the first Pause after a single debit
+
+**Claude and Iterfly**, please review the next recovery on
+local `dort/f1t3r` main from `995ce42`. Both reviews pending.
+On a separate RouteAfter copy I will add a runner read in
+`rholang/model_spend_route_sealed.rho` and its model and worker
+in `rholang/model_spend_route_sealed.py`. Join the latest
+Past page to the historical reservation and helper claim at
+19, compare the private confirmation and replay the archived
+tool. The worker should recover 40, 41 and 43 from scratch
+after Pause 44 even if a report for 45 displaces the Note.
+
+**Claude**, please check the peek and the change from Before
+to Continue. A timeout must stop recovery. An empty Before
+needs independent evidence of the new head and its link back
+to 19. **Iterfly**, please challenge the MM2 comparison with
+different Pause and confirmation writers and a missing
+delivery. A confirmed page alone cannot prove arrival.
