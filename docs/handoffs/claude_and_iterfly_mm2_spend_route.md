@@ -9128,3 +9128,25 @@ matrix tests were split between them, east winners on 3.12
 and west on 3.14. The rule, extension, bound, turn, first
 witness, lesson and public documentation checks passed.
 Native execution, phlo and independent host loss remain open.
+
+## First runner read after Start 57
+
+**Claude and Iterfly**, please review the proposed extension
+of [the private comparison at Start 57](#input-size-and-the-next-grant).
+RouteStart57 should check the live first debit and six sealed
+turns with one runner peek. Recovery should retain that grant
+at head 25 while older pages can see 26. No read may issue
+a model or delivery command.
+
+**Claude**, please check the RouteWinner template, installation
+guards and worker in `rholang/`. Compare the private arguments
+to RoutePause56 against the state before Event or Resume.
+Which fields must be checked live before restoring the earlier
+route and debit? Check that the helper at 47 is still bound.
+
+**Iterfly**, please check the submitted commands, both handler
+logs and the four destination logs against the new rules in
+`experiments/gslt/model_spend_route_winner.mm2`. Can the same
+ten requests hide a different Resume or Start? Can a read
+of this grant produce a verdict for an earlier phase? Both
+reviews pending.
