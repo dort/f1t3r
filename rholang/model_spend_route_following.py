@@ -8,11 +8,16 @@ from .probe import require
 from .protocol import run_id
 
 
-def following_layer(*, local=False, archive=False):
+def following_layer(*, local=False, archive=False, pause52=False):
     """All local Asks replay the same Step. Only the preceding delivery proof changes."""
     journal = '[input, _, [first, ["Recorded", owner, confirmed]]]'
     bound = "not (when > height)"
-    if archive:
+    if pause52:
+        bound += ' and number == ["Number", 54] and index.nth(0) == 24'
+        reader, replay = "routeAsk54", "routeSend53"
+        prefix = "latest, repeated, local, evidence, older, earlier, rest, source, prior, grant, head"
+        delivery = prefix + ", " + journal
+    elif archive:
         bound += ' and number == ["Number", 52] and index.nth(0) == 23'
         reader, replay = "routeAsk52", "routeSend"
         prefix = "latest, repeated, local, evidence, prior, grant, head"
@@ -55,7 +60,7 @@ class RouteFollowing(receipt.RouteReceipt):
             return None
         return "RouteFollowing", state, ["Quiet"], [deploy, view]
 
-    def route_following(self, state, run, height, deploy, preferred, *, winner=None, archive=False):
+    def route_following(self, state, run, height, deploy, preferred, *, winner=None, archive=False, pause52=False):
         facts, store, job = state[:3]
         match facts:
             case ["State", ["NoTurn"], _, ["Past", rows], ["Model", number]]:
@@ -77,12 +82,15 @@ class RouteFollowing(receipt.RouteReceipt):
         replay = super().transition(copy, "agent", ["Step"], step, run=run, height=at, preferred=preferred)
         if at > height or replay != ("Ask", state, ["AskModel", number, ["Context", store, [], rows]], []):
             return []
+        if pause52 and (model_flat.pack(number) != ["Number", 54] or state[4][0] != 24):
+            return []
         if archive and (model_flat.pack(number) != ["Number", 52] or state[4][0] != 23):
             return []
-        view = self.route_receipt(copy, run, height, deploy, preferred, winner=winner, archive=archive)
+        view = self.route_receipt(copy, run, height, deploy, preferred,
+                                  winner=winner, archive=archive, pause52=pause52)
         if not view:
             return view
-        if winner is not None and not archive:
+        if winner is not None and not (archive or pause52):
             # RouteTransit carries the journal before the pair of seals.
             grant, head, journal, prior = view
             view = [grant, head, prior, journal]

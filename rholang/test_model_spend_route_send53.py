@@ -28,9 +28,9 @@ class Reads(Original):
 
 
 def evidence(prefix, resumed, exchange51, ref, handlers, answer, arrival, target, confirmed, queued,
-             view, proof, log49, log51, log53):
+             view, proof, log49, log51, log53, *, atom=None, at_step=False):
     """The original commands and three destination logs stay outside the worker."""
-    atom = atoms()
+    atom = atom or atoms()
     *prior, saved, head, (trail, pending, events) = view
     status = "OwnerConfirmed" if confirmed else "Held"
     snapshot = [*prior, "Helper", saved, head, trail]
@@ -52,7 +52,7 @@ def evidence(prefix, resumed, exchange51, ref, handlers, answer, arrival, target
         ("Decision53", atom([target]), status, atom(phase), atom(job), atom(expected)),
         ("Receipt53", atom(note[4]), atom(delivery), atom(head[4]), atom(pending), atom(events)),
         ("Recovered53", atom(item["delivery_status"]), atom(item["pending_input"]), atom(item["delivery_events"])),
-        ("DestinationSend53", atom([target]), atom(log53)),
+        ("DestinationAt54" if at_step else "DestinationSend53", atom([target]), atom(log53)),
     ])
     return rows, ("Delivered" if log53 else "NoArrival", second, first, status, *writers)
 
@@ -80,6 +80,11 @@ class Send53Fixture(Result53Fixture):
         offer = model_flat.pack(noted[2][1])
         helper = self.apply(noted, "helper", ["Start", offer], "send53", 21348, "Started")
         return helper, ref, answer, ["Accepted", RUN, offer, "send53"]
+
+    def finish53(self, state, writer="local54"):
+        local = self.apply(state, "agent", ["Step"], writer, 21400, "Ask")
+        pause = ["Answer", ["Number", 54], ["Rests"]]
+        return local, self.apply(local, "helper", pause, "pause54", 21400, "Pause")
 
 
 class Send53Tests(Send53Fixture):
@@ -176,11 +181,6 @@ class Send53Tests(Send53Fixture):
                     self.assertEqual(state[7][1][4][1], "resume43")
                     self.assertEqual(alt.views[0], view)
                     self.assertEqual(rebuilt, proof)
-
-    def finish53(self, state, writer="local54"):
-        local = self.apply(state, "agent", ["Step"], writer, 21400, "Ask")
-        pause = ["Answer", ["Number", 54], ["Rests"]]
-        return local, self.apply(local, "helper", pause, "pause54", 21400, "Pause")
 
     def test_delivery_survives_changes_in_all_21_gaps(self):
         # The last preceding read can be at 21390. Each later write is at 21400.

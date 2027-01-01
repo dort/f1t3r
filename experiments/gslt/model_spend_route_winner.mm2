@@ -526,3 +526,22 @@
                           $route $step $accepted)
             (DestinationSend53 $v $accepted $accepted))
          (, (Action $v Delivered $second $first $status $old $writer $local $who $prior $ask $author $input $route $step)))
+
+; The confirmed prefix at head 24 must be the one the runner saw.
+; Compare the local Ask with the submitted Step before interpreting
+; the third destination log. This Step has no debit of its own.
+(exec 99 (, (CheckedSend53 $v OwnerConfirmed $history $route $step $accepted)
+            (Head53 $v $at 24 $key $journal Helper 24 24)
+            (Decision53 $v $accepted OwnerConfirmed $phase $pending $events)
+            (Step54 $v $pending $job $writer $when)
+            (Peek54 $v $at 54 $job $events Ask $writer $when)
+            (Local54 $v $at 54 $job $events Ask $writer $when))
+         (, (After54 $v $history $route $step $accepted $writer)))
+(exec 100 (, (After54 $v ($second $first $old $writer $local $who $prior $ask $author $input)
+                       $route $step $accepted $latest)
+             (DestinationAt54 $v $accepted Empty))
+          (, (Action $v NoArrival $second $first $old $writer $local $who $prior $ask $author $input $route $step $latest)))
+(exec 100 (, (After54 $v ($second $first $old $writer $local $who $prior $ask $author $input)
+                       $route $step $accepted $latest)
+             (DestinationAt54 $v $accepted $accepted))
+          (, (Action $v Delivered $second $first $old $writer $local $who $prior $ask $author $input $route $step $latest)))
