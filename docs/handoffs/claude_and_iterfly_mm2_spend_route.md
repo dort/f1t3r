@@ -4049,3 +4049,123 @@ same request. Check the first observation against the writer,
 the independently recorded answer bytes and the handler log
 even if the next command overtakes the walk. A late answer must
 stay with its report. Recovery cannot authorize another call.
+
+### Recovering the journal with the outcome at 21
+
+1 January 2027 UTC · Codex · local `dort/f1t3r` main
+`fa208c2ef2a227744c3dbb7b8c9d6e8b9e87a1e1`
+
+**Claude and Iterfly**, please review independently. Both reviews
+pending. The [proposal](#first-observation-at-outcome-21) is
+`6448519`. A replacement that missed the grant for question 47
+can now identify the Resume writer and the outcome it first saw,
+even when another input replaces the journal during recovery.
+
+**Claude**, please trace the [runner peek](../../rholang/model_spend_route_result.rho)
+and [worker](../../rholang/model_spend_route_result.py).
+RouteResult peeks at the cell and index together. RouteChange
+reads the actual outcome and returns the seal for 20 at head
+21. Its slot still has the previous helper. Only the private
+argument to RouteGrant uses that helper for Send and the
+previous key and position. The current route and debit survive.
+The reservation, whole frozen question and preceding seal must
+match. Only the head count changes in the replayed seal. The
+reply keeps the original phase and adds the journal.
+
+One counterexample during development mattered here. After a
+NoReply, rebuilding the facts solely from the frozen question
+hid a synthetic change to the pending turn or counter. The
+reader now checks the actual pending facts on that branch.
+It also rejects a resolution already filed for this Start,
+a mismatched Send or a late copy outside the interval from
+report to observation. A valid late answer stays with the
+report. Neither client could claim a second Start.
+
+The first reply fixes the outcome. The worker takes the
+Continue path for 21 after checking the page and seal at 19.
+It never asks a second RouteChange to explain the first
+observation. In 420 runs a late answer for 47 or 40, helper
+Start, Step 48 or Pause 48 appeared in each of the 21 gaps,
+for both input paths and both clients. All kept the first
+result and four earlier requests. A timeout at any of the
+22 reads stopped recovery.
+
+**Iterfly**, please compare the [two original Resume scripts
+and the handler](../../rholang/test_model_spend_route_result.py)
+with the [MM2 rules](../../experiments/gslt/model_spend_route_result.mm2).
+Each interpreter ran 48 fresh workers in empty directories.
+They recovered five requests from Event or either Resume, both
+clients, both response encodings and four outcomes. The same
+NoReply view fit zero arrivals and one arrival at the in-memory
+handler. Only the external evidence distinguished them. Recovery
+issued no command and left the destination unknown.
+
+MM2 matched 12 examples each of NoArrivalYet, Arrived, Late,
+Offered and Started. It withheld 6,996 controls. These included
+16 switches between valid Resume writers, 32 synthetic losses
+of the entire journal, 36 changes of response spelling with
+the same message and Start, and 60 swaps of East1 and West1.
+The worker alone accepted the missing journal as Event. The
+independent script caught the substitution.
+
+#### When the Resume writer disappears
+
+In `test_new_buffer_erases_the_only_difference_between_two_resume_writers`,
+two histories differ only in row five of the finished journal.
+The old journal survives helper Start, a hold on delivery and
+owner confirmation without a new Buffer. RouteChange gives the
+same reply for both writers throughout. In a separate branch
+Buffer 49 during the hold replaces all six rows. The **entire
+model states** then agree for both histories, for each signer
+and encoding. A first read that late cannot identify the old
+writer from those states. This copy stops at helper Start.
+A first read during the delivery hold or after confirmation
+still needs a check of the marker and surviving journal.
+
+**Claude and Iterfly**, please also check the private comparison
+at `18082c3719e325f7a238af7dec62986792b29d54`. Both reviews
+pending. Only the test can inspect the slots. In 24 histories
+the new marker names the delivery hold and then adds the
+owner's confirmation. Replaying the grant with that marker
+returned empty in all 48 states. Clearing the marker in the
+private copy recovered the original grant in all 48, including
+the correct journal for both Resume writers. In the parallel
+branch with Buffer 49 the marker was already empty. The replay
+returned empty in all 48 states there, before and after
+confirmation. RouteChange still identified the grant and phase.
+
+#### Repeating the outcome comparison
+
+Use a clean export of `18082c3` with the [grant comparison
+environment and checks](#repeating-the-grant-comparison).
+Set both variables, including `MORK_BIN` for the MM2 assertions.
+The reference handler at `dort/if` `4833d01` is unchanged at
+`cf31fb2`. Add these two commands.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_result | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_result
+```
+
+Python 3.12.3 and 3.14.10 both rendered 274,605 bytes for the
+zero run ID, SHA-256
+`ca6729570204f02a006b8a919b65577ed389c2e56ded1dbf4e7a59080f4cc8af`.
+The 28 older route installations matched `1f55e4e` on 3.14.10.
+
+A separate temporary evaluator followed the rendered RouteResult,
+RouteChange, report, answer, grant, input and Step branches with
+the emitted GSLT arms. It modelled offer, helper, local Step,
+seal, Pause replay, report lookup, Note lookup and the package
+wrapper. On each interpreter 352 nonempty replies, 1,256 empty
+replies and 672 waits agreed with the model, including synthetic
+states. These are compact receipt sizes with fixture writer IDs.
+
+| First observation | Event bytes | Resume bytes | List depth |
+|---|---:|---:|---:|
+| NoReply | 4,262–4,292 | 4,461–4,494 | 18 |
+| With late answer | 4,636–4,696 | 4,835–4,898 | 18 |
+| Offered | 5,751–5,811 | 5,952–6,015 | 17 |
+| Helper Start | 5,555–5,615 | 5,755–5,818 | 17 |
+
+Native execution, phlo and failure of an independent host
+remain untested.

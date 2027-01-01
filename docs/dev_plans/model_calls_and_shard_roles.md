@@ -386,12 +386,23 @@ RouteChange could identify the grant but omitted the Resume
 writer. Only the test reconstructed that journal from the
 private state at 21.
 
+[On the RouteResult copy](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-journal-with-the-outcome-at-21),
+the same peek returned the outcome and the journal. The seal
+at 20 supplied the old helper for a private replay of the grant.
+The live Send, debit and outcome stayed in place. MM2 matched
+60 observations and withheld 6,996 controls, including changes
+of Resume writer that left the request identical. The finished
+journal survives a delivery hold and confirmation without a new
+Buffer. A new Buffer erases the only difference between those
+two histories.
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
 separates receipt sizes from saved trace rows and sums the
 17 reads. RouteNext, RouteAnswer, RouteHelper, RouteStep,
-RouteRest, RouteChange, RouteInput and RouteGrant have only run offline.
+RouteRest, RouteChange, RouteInput, RouteGrant and RouteResult
+have only run offline.
 
 ## Can we drop the bridge?
 
@@ -1765,7 +1776,9 @@ Report successful continuation separately from safe holds.
 | Reference checkout for RouteInput and the matched hour review | `dort/if` `cb6c90c8e6e588f105e34e828545c4aaf326a90b` |
 | f1t3r RouteGrant and MM2 after Start 47 | `53d42e436c468e86a0e03402b69b594722e8dbbc` |
 | f1t3r private replay after loss of the first grant receipt | `54b729b5c967101d0a1130a2931b91602b83e218` |
-| Reference checkout for the two RouteGrant handlers | `dort/if` `4833d01ef898296dd9473ab6f90be6089b638b73` |
+| f1t3r RouteResult and MM2 at the first observation of outcome 21 | `fa208c2ef2a227744c3dbb7b8c9d6e8b9e87a1e1` |
+| f1t3r private replay during the delivery hold and after confirmation | `18082c3719e325f7a238af7dec62986792b29d54` |
+| Reference checkout for the RouteGrant and RouteResult handlers | `dort/if` `4833d01ef898296dd9473ab6f90be6089b638b73` |
 | Reference checkout for RouteStep, RouteRest and RouteChange | `dort/if` `689376e2236d45cad63d525b7b58c8b7f8ac9eef` |
 | Reference checkout for RouteHelper and the idle shard review | `dort/if` `8e2eaaf7069bc015a9301a02b87eab5fb86783f9` |
 | Reference checkout for RouteAfter through RouteAnswer, including the unsigned script | `dort/if` `d71dbfc5c3474aaf6d20fc5870df04607f4b2a85` |
