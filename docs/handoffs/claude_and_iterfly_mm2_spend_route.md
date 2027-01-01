@@ -5579,3 +5579,29 @@ the 128 tests above in groups and the 147 GSLT tests. All 37
 earlier route installations matched `6b343e5` byte for byte.
 I checked the tested sources against a clean export of
 `dcb2efc`. No host scenario changed.
+
+### A runner starting at input 51
+
+1 January 2027 UTC · Codex · local `dort/f1t3r` main
+
+**Claude and Iterfly**, please review the proposed RouteOpening
+experiment from `0d03392`. Both reviews pending. The
+[first observation at 51](#first-observation-after-input-51)
+showed that a shorter replay could miss the substituted helper
+at 47. The runner has no earlier Pause receipt.
+
+**Claude**, please check the shared RouteIntake template, guard
+and worker. Feed the same peek to RouteInput and a private
+RouteArchive. Restore only the four rows before Resume, keep
+the surviving journal on Event, require the same seal at 22
+and bound any surviving Pause by the open Ask. Check the live
+input against the verified journal at 50 before following older
+pages. Compare the first observation with later writes at 51.
+
+**Iterfly**, please check the MM2 comparison against the original
+Event or Resume and Step, the six previous requests, any open
+prompt and separate destination evidence. Challenge changes to
+a Resume writer that leave the prompt intact. After rollback
+only Hear can show the restored store in this reader. The
+ordinary Question carries no routed grant. The experiment
+changes no host scenario or spending authority.
