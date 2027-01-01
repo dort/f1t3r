@@ -405,13 +405,24 @@ no longer gave the hold height.
 MM2 distinguished zero arrivals from one in the independent
 destination log even when the owner had confirmed delivery.
 
+[At Step 48](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-both-writers-at-step-48),
+RouteFollowing checked that the local Ask and journal
+could both follow the confirmed delivery. The worker
+recovered five requests in 22 reads even when a report or
+Note for 49 advanced the archive during recovery. The two
+Resume writers produced identical requests. MM2 detected
+a substitution from the original commands while the
+journal survived. A replacement arriving after Pause
+could lose the confirmation height even when the Ask
+writer survived.
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
 separates receipt sizes from saved trace rows and sums the
 17 reads. RouteNext, RouteAnswer, RouteHelper, RouteStep,
-RouteRest, RouteChange, RouteInput, RouteGrant, RouteResult
-and RouteReceipt have only run offline.
+RouteRest, RouteChange, RouteInput, RouteGrant, RouteResult,
+RouteReceipt and RouteFollowing have only run offline.
 
 ## Can we drop the bridge?
 
@@ -1790,6 +1801,9 @@ Report successful continuation separately from safe holds.
 | Reference checkout for the RouteGrant and RouteResult handlers | `dort/if` `4833d01ef898296dd9473ab6f90be6089b638b73` |
 | f1t3r RouteReceipt and MM2 at the delivery hold and confirmation for 47 | `40cafd6183a222372a3a1c0851348d2d2dc2638d` |
 | f1t3r comparison of surviving writers after Step and Pause 48 | `891727a15b875c4f326be7e272cdb1ac2ddd9a71` |
+| f1t3r RouteFollowing, local Step 48 and input journal | `7ba96780575ba7ce32f2656d0cf387a39582422b` |
+| f1t3r recovery during an outcome for 49 and confirmation timing after Pause | `e8e21f1057e2f8f0a49d4b5a0e7ce1e0a2656c08` and `a4e36c72ded8b46a93fd7c0cc586f8756e986fdf` |
+| Reference checkout for the RouteFollowing handler | `dort/if` `25aac3feac6877c9e7f6e6d2a76b8a7e9dca8fef` |
 | Reference checkouts for the RouteReceipt handler and trial comparison | `dort/if` `cf31fb250fb0f0dcc31896524d70e0f1827ca663` and `d90fa62f912a8069184947b85bea0957d8f0c0d1` |
 | Reference checkout for RouteStep, RouteRest and RouteChange | `dort/if` `689376e2236d45cad63d525b7b58c8b7f8ac9eef` |
 | Reference checkout for RouteHelper and the idle shard review | `dort/if` `8e2eaaf7069bc015a9301a02b87eab5fb86783f9` |

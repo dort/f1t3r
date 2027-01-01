@@ -1108,6 +1108,15 @@ and earlier input history were unknown. All 504 offline races
 preserved the first observation. A confirmation alone left
 arrival at the destination unknown. Recovery granted no resend.
 
+[At the local Ask for 48](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-both-writers-at-step-48),
+the runner replayed Step and the Buffer tracker on one
+snapshot. A replacement recovered the local writer and
+any surviving Resume writer. All 1,008 offline walks kept
+the first observation through Pause and up to one more
+archived outcome. After Pause, without a new Buffer,
+two owner confirmation heights left identical states.
+No recovery granted another call or send.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
