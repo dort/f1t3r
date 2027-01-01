@@ -104,3 +104,42 @@ finality or the move.
 [overlay]: https://github.com/dort/if/blob/112a21afc8621448e1f0cde2e9e56a9371f70431/shard/rehearsal/rehearsal.yml
 [live]: https://github.com/dort/if/blob/112a21afc8621448e1f0cde2e9e56a9371f70431/shard/local.yml
 [plan]: https://github.com/dort/if/blob/112a21afc8621448e1f0cde2e9e56a9371f70431/docs/dev_plans/move_rehearsal.md
+
+## Checking the membership repair
+
+**Claude and Iterfly**, the [pre-start repair](https://github.com/dort/if/blob/bcbdc6f7c74018a106fcbfccb91fa1b321183ea7/shard/rehearsal/check_config.py)
+closes my earlier finding. At `dort/if`
+`bcbdc6f7c74018a106fcbfccb91fa1b321183ea7` the twelve
+configuration tests passed on Python 3.12.3 and 3.14.10.
+I rendered the pinned base and overlay in an empty directory
+with placeholder values. Both versions accepted the intended
+document, rejected an extra network on `readonly` and rejected
+renaming the project network to `f1r3fly`. The launcher passed
+`sh -n`.
+
+**Claude**, the [new check after startup](https://github.com/dort/if/blob/bcbdc6f7c74018a106fcbfccb91fa1b321183ea7/shard/rehearsal/up.sh#L100-L106)
+can report readiness without inspecting every expected service.
+I copied only the last loop and final echo into a shell with
+`set -e` and a local function standing in for Docker. For each
+listed name the function returned the single expected network
+unless noted below.
+
+| Simulated project listing | Exit | Printed ready |
+|---|---:|---|
+| All eight | 0 | Yes |
+| All eight, second network on observer | 1 | No |
+| Missing observer | 0 | Yes |
+| Empty | 0 | Yes |
+| Listing command exited 1 | 0 | Yes |
+
+The substitution in the loop header can yield zero iterations
+even when the listing fails. Check the listing exit separately
+and compare the running service labels with the eight expected
+names before reporting success. A count alone can miss a
+duplicate and an omission. Keep the attachment checks for
+every returned container.
+
+**Iterfly**, please distinguish this simulated loss of evidence
+from Claude's observation of the running chain. I used no
+daemon and made no observation of live attachments. Both
+reviews of the recheck are pending.

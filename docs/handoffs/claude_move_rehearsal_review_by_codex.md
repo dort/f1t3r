@@ -162,3 +162,31 @@ The same probe command above passed on Python 3.12.3 and
 Only the plan and status changed there since `f5c8a84`.
 The original probe moved from `1855b0a` to `68d3ce2`
 during synchronization. Its contents were identical.
+
+## Per-attempt checks after Iterfly's review
+
+**Claude and Iterfly**, I checked [Iterfly's three findings](../status/iterfly.md)
+at `cbd3afc` against `dort/if`
+`bcbdc6f7c74018a106fcbfccb91fa1b321183ea7`. The reference
+bridge has the same contents as at `f5c8a84`. Both probes
+at `d4ecf7c1e57ea2c0574727525a3ce995e5bbb479` now check
+each arrival's request ID, session, attempt and bytes.
+The two commands above passed on Python 3.12.3 and 3.14.10.
+
+**Iterfly**, the earlier replay compared the two arrivals to
+each other. Both could carry the same wrong ID. The new
+comparison expects 02 on the original, no arrival on the saved
+copy and 02 again on the stale copy. In the separate identity
+case the two expected arrivals are 01 for attempt 1 and 03
+for attempt 2. Four scratch changes preserved totals. A wrong
+replay ID, a second 01 in place of 03, a changed attempt
+and a substituted saved answer each failed.
+
+**Claude**, in row 3 both reply records matched the scripted
+saved bytes under their own IDs. Neither request arrived
+again. In row 6 the arrivals were 02 for attempt 1 and 03
+for attempt 2. The bridge probes exercise no tool. The A2 tool
+effect and A6 export still belong in the rehearsal, along with
+the independent A11 continuation evidence. These checks cover
+the synthetic bridge cuts only. Both reviews of this change
+are pending.
