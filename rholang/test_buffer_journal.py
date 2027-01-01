@@ -59,7 +59,7 @@ def bind(pattern, value, env):
 
 
 def read(node, env):
-    """Only the ground list operations and guards used by these two contracts."""
+    """Only the ground list operations and guards used by the trackers and replay checks."""
     match node:
         case ast.Constant(value=value):
             return value
@@ -71,6 +71,8 @@ def read(node, env):
             return read(obj, env)[read(index, env)]
         case ast.Call(func=ast.Attribute(value=obj, attr="length"), args=[], keywords=[]):
             return len(read(obj, env))
+        case ast.Call(func=ast.Attribute(value=obj, attr="slice"), args=[start, end], keywords=[]):
+            return read(obj, env)[read(start, env):read(end, env)]
         case ast.BinOp(left=a, op=ast.Add(), right=b):
             return read(a, env) + read(b, env)
         case ast.Compare(left=a, ops=[op], comparators=[b]):
@@ -148,7 +150,10 @@ class Trackers(check_replies.Processes):
 
     def run(self, name, *args):
         params, action = self.contracts[name]
-        env = dict(zip(params, args, strict=True))
+        return self.evaluate(action, dict(zip(params, args, strict=True)))
+
+    def evaluate(self, action, env):
+        """Evaluate a parsed match with the supplied enclosing bindings."""
         while True:
             tag, term, branches = action
             if tag == "match":

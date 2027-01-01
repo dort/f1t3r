@@ -91,8 +91,8 @@ def check_new_head(run, read, heights, current, cursor, writers):
 
 
 def checked_seal(run, reader, at, view, *, position=19, max_head=20):
-    """Check one of the five single-debit turns following the release at 17."""
-    require(position in (19, 20, 21, 22, 23), "unexpected sealed position")
+    """Check one of the six single-debit turns following the release at 17."""
+    require(position in (19, 20, 21, 22, 23, 24), "unexpected sealed position")
     number = 43 + 2 * (position - 19)
     match view:
         case [[cursor, rows], [_, _, head, saved, slot] as history_view] if type(head) is int and position <= head <= max_head:

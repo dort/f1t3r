@@ -110,16 +110,19 @@ class RouteReceipt(result.RouteResult):
         if queued:
             # The empty prefix was enough to check the bytes. It cannot
             # establish an Event at any input or an empty job at Rest.
-            if pause52:
-                prior = [*displaced_turn(prior), *displaced_turn(prior[4:]), displaced_turn(prior[8])]
-            elif archive:
-                prior = [*displaced_turn(prior), displaced_turn(prior[4])]
-            else:
-                prior = displaced_turn(prior)
+            prior = displaced_history(prior) if archive or pause52 else displaced_turn(prior)
         return [*prior, saved, view[1], journal] if archive or pause52 else [saved, view[1], journal, prior]
 
 
 MODEL = RouteReceipt(result.MODEL.client, result.MODEL.cutoff)
+
+
+def displaced_history(history):
+    """The oldest pair stays nested. Each subsequent turn contributes four fields."""
+    turns = []
+    for offset in range(0, len(history) - 1, 4):
+        turns.extend(displaced_turn(history[offset:offset + 4]))
+    return [*turns, displaced_turn(history[-1])]
 
 
 def displaced_turn(turn):

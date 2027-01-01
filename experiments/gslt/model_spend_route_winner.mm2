@@ -24,6 +24,9 @@
 (exec 12 (, (Buffer55 $v $source49 $source51 $source53 $pending)
             (Receipt53 $v $offer $delivery $phase $pending $events))
          (, (Displaced55 $v $source49 $source51 $source53 $pending)))
+(exec 12 (, (Buffer55 $v $source49 $source51 $source53 $pending)
+            (Queued55 $v $pending))
+         (, (Displaced55 $v $source49 $source51 $source53 $pending)))
 (exec 13 (, (Displaced55 $v $source49 $source51 $source53 $pending))
          (, (Displaced53 $v $source49 $source51 Unknown)))
 
@@ -545,3 +548,40 @@
                        $route $step $accepted $latest)
              (DestinationAt54 $v $accepted $accepted))
           (, (Action $v Delivered $second $first $old $writer $local $who $prior $ask $author $input $route $step $latest)))
+
+; After Pause 54 the same seal at 23 must appear at both heads.
+; Match the confirmation and Pause against the original submissions.
+(exec 97 (, (Noted53 $v Sealed Archived $history $route $step $delivery $phase)
+            (Head53 $v $at 24 $key $journal Sealed 24 24)
+            (Copies54 $v $at 23 24 $seal $at 23 23 $seal)
+            (Confirmed53 $v $delivery $accepted $phase $cursor $pause)
+            (Sealed53 $v $at 24 24 $accepted $phase $cursor $pause)
+            (Read53 $v $at 24 24 $phase $cursor $pending))
+         (, (Closed53 $v $at $history $route $step $pause $pending $accepted)))
+
+; Event preserves no local writer for this turn. Resume preserves
+; Step. Only a new Buffer also preserves the confirmation height.
+(exec 97 (, (Event53 $v $input query-send Empty))
+         (, (Expected54 $v $input Empty Empty Empty Unknown Unknown)))
+(exec 97 (, (ResumedAt53 $v $input $events $latest))
+         (, (Expected54 $v $input Empty Empty $events $latest Unknown)))
+(exec 97 (, (Displaced55 $v $source49 $source51 $source53 $pending)
+            (BufferedAt55 $v $pending $job $events $latest $confirmed))
+         (, (Expected54 $v Unknown $pending $job $events $latest $confirmed)))
+(exec 98 (, (Closed53 $v $at ($second $first $old $writer $local $who $prior $ask $author $input)
+                     $route $step $pause $pending $accepted)
+            (Expected54 $v $input $pending $job $events $latest $confirmed)
+            (PeekAfter54 $v $at 54 $job $events)
+            (Rest54 $v $at 54 $job $events $pause $latest $confirmed))
+         (, (Paused54 $v ($second $first $old $writer $local $who $prior $ask $author $input)
+                     $route $step $latest $accepted)))
+
+; An independent log still decides the third arrival.
+(exec 99 (, (Paused54 $v ($second $first $old $writer $local $who $prior $ask $author $input)
+                     $route $step $latest $accepted)
+            (DestinationAfter54 $v $accepted Empty))
+         (, (Action $v NoArrival $second $first $old $writer $local $who $prior $ask $author $input $route $step $latest)))
+(exec 99 (, (Paused54 $v ($second $first $old $writer $local $who $prior $ask $author $input)
+                     $route $step $latest $accepted)
+            (DestinationAfter54 $v $accepted $accepted))
+         (, (Action $v Delivered $second $first $old $writer $local $who $prior $ask $author $input $route $step $latest)))
