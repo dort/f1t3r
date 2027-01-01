@@ -27,9 +27,9 @@ class Reads(Original):
     model = pause.MODEL
 
 
-def evidence(args, queued, writer, when, view, proof, log49, log51, log53):
+def evidence(args, queued, writer, when, view, proof, log49, log51, log53, *, atom=None):
     """The submitted commands and three arrival logs stay outside recovery."""
-    atom = atoms()
+    atom = atom or atoms()
 
     def copy(seal):
         page, (at, pos, count, saved, slot) = seal
@@ -44,6 +44,14 @@ def evidence(args, queued, writer, when, view, proof, log49, log51, log53):
         prefix, resumed, exchange51, ref, handlers, answer, "Archived", snapshot, proof,
         log49, log51, arrival, atom=atom, displaced=queued)
     item, rest = proof["outcome53"], proof["rest54"]
+    if "heard" in proof:
+        # The new input consumed any pending job. Only the private
+        # projection of Rest can identify that job now.
+        pending = rest["job"][1] if rest["job"] else []
+        destination = "DestinationAfter55"
+    else:
+        pending = item["pending_input"]
+        destination = "DestinationAfter54"
     _, position, size, _ = prefix[2]
     cursor = ["Checkpoint", position + 1, size + 4, "pause54"]
     rows.extend([
@@ -52,11 +60,11 @@ def evidence(args, queued, writer, when, view, proof, log49, log51, log53):
          atom(["OwnerConfirmed", "send53", "held53", "owner53"]), atom(cursor), "pause54"),
         ("Sealed53", str(at), str(pos), str(count), atom([accepted]), atom(phase), atom(page[0]), page[0][3]),
         ("Read53", str(item["observed"]), str(item["position"]), str(item["head"]),
-         atom(item["delivery_status"]), atom(item["checkpoint"]), atom(item["pending_input"])),
+         atom(item["delivery_status"]), atom(item["checkpoint"]), atom(pending)),
         ("PeekAfter54", str(at), str(number), atom(job), atom(events)),
         ("Rest54", str(rest["observed"]), str(rest["number"]), atom(rest["job"]), atom(rest["events"]),
          rest["pause"], rest["step"] or "Unknown", atom(rest["confirmed"])),
-        ("DestinationAfter54", atom([target]), atom(log53)),
+        (destination, atom([target]), atom(log53)),
     ])
     suffix = [["Ask", writer, 21400], ["Pause", "pause54", 21400]]
     if queued:

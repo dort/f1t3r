@@ -585,3 +585,39 @@
                      $route $step $latest $accepted)
             (DestinationAfter54 $v $accepted $accepted))
          (, (Action $v Delivered $second $first $old $writer $local $who $prior $ask $author $input $route $step $latest)))
+
+; The first input at 55 must follow this Pause. Event leaves the job
+; empty. Resume consumes the exact Buffer with its four original rows.
+(exec 99 (, (Event55 $v $source query-send $extra))
+         (, (Expected55 $v Empty $source $source Empty $extra)))
+(exec 99 (, (Resume55 $v $job $source $resume $journal)
+            (Resumed55 $v $resume $journal))
+         (, (Expected55 $v $job $source $resume $journal Empty)))
+(exec 100 (, (Paused54 $v $history $route $step $latest $accepted)
+             (PeekAfter54 $v $at 54 $job $events)
+             (Sealed53 $v $at 24 24 $accepted $phase $cursor $pause)
+             (Expected55 $v $job $source $input $journal $extra)
+             (Live55 $v $source $cursor $journal $attempt $extra)
+             (Heard55 $v $at 55 $source $cursor $journal $extra))
+          (, (Opening55 $v $at $history $route $step $latest $accepted $source $input $attempt $extra)))
+
+; Only an ordinary Event at Hear can carry a restored tool. An open
+; routed prompt still needs the original Step and carries no grant.
+(exec 101 (, (Opening55 $v $at $history $route $step $latest $accepted $source $input Empty $extra)
+             (HearOnly55 $v $at $source $extra))
+          (, (Checked55 $v Hear $history $route $step $latest $accepted $input)))
+(exec 101 (, (Opening55 $v $at $history $route $step $latest $accepted $source $input $attempt Empty)
+             (Step55 $v $source $ask $height $attempt $fields $context $prompt)
+             (Open55 $v $at 55 $source $ask $height $fields $context $prompt))
+          (, (Checked55 $v Ask $history $route $step $latest $accepted $input)))
+
+; The logs at 49 and 51 are already checked in history. Neither
+; the new input nor the confirmation supplies an arrival at 53.
+(exec 102 (, (Checked55 $v $kind ($second $first $old $writer $local $who $prior $ask $author $input)
+                       $route $step $latest $accepted $new)
+             (DestinationAfter55 $v $accepted Empty))
+          (, (Action $v $kind NoArrival $second $first $old $writer $local $who $prior $ask $author $input $route $step $latest $new)))
+(exec 102 (, (Checked55 $v $kind ($second $first $old $writer $local $who $prior $ask $author $input)
+                       $route $step $latest $accepted $new)
+             (DestinationAfter55 $v $accepted $accepted))
+          (, (Action $v $kind Delivered $second $first $old $writer $local $who $prior $ask $author $input $route $step $latest $new)))

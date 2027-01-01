@@ -75,6 +75,8 @@ def read(node, env):
             return read(obj, env)[read(start, env):read(end, env)]
         case ast.BinOp(left=a, op=ast.Add(), right=b):
             return read(a, env) + read(b, env)
+        case ast.BinOp(left=a, op=ast.Sub(), right=b):
+            return read(a, env) - read(b, env)
         case ast.Compare(left=a, ops=[op], comparators=[b]):
             left, right = read(a, env), read(b, env)
             if isinstance(op, ast.Eq):
@@ -83,6 +85,8 @@ def read(node, env):
                 return left != right
             if isinstance(op, ast.Lt):
                 return left < right
+            if isinstance(op, ast.Gt):
+                return left > right
         case ast.BoolOp(op=ast.Or(), values=values):
             return any(read(v, env) for v in values)
         case ast.BoolOp(op=ast.And(), values=values):
