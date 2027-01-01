@@ -1217,6 +1217,15 @@ identical states after Pause. MM2 used the original Step to
 detect a substituted writer. The Ask spent nothing and
 authorized no call or delivery.
 
+[After Pause 52](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-four-sealed-turns-after-pause-52),
+one runner peek checked four sealed turns and caught the
+wrong helper at 47 before and after rollback. All 768 fresh
+workers rebuilt seven exact requests. Only Buffer 53 kept
+the confirmation height. The worker left three displaced
+input trails unknown and kept the first observation in
+3,696 offline races. MM2 checked both destination logs.
+Recovery authorized no repeat call or send.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
