@@ -317,6 +317,9 @@ class AskedTests(IntakeFixture):
             ('["RouteAsked"]]', '@journal <<- cell', '@journal <- cell'),
             ('["RouteAsked"]]', '@index <<- archive', '@index <- archive'),
             ('["RouteAsked"]]', 'index, height, *result', 'index, 0, *result'),
+            ("contract entry(", 'trackFollowing!(decisions.nth(1), kind', 'trackFollowing!(decisions.nth(1), "Ask"'),
+            ("contract trackFollowing(", '["LateAnswer", _] => out!(prior)', ''),
+            ("contract trackFollowing(", '["LateAnswer", _] => out!(prior)', '["LateAnswer", _] => out!([])'),
             ("contract routeAsked(", '"clientA", _, [], _', '"clientA", _, _, _'),
             ("contract routeAsked(", 'writer == step', 'true'),
             ("contract routeAsked(", 'source == event', 'true'),
@@ -346,3 +349,57 @@ class AskedTests(IntakeFixture):
             self.assertNotEqual(changed, self.source)
             with self.subTest(anchor=anchor, old=old), self.assertRaises(ValueError):
                 check_replies.check(changed)
+
+    def test_late_40_preserves_each_incomplete_buffer_prefix(self):
+        # The original trackFollowing fell through to trackBuffer on LateAnswer.
+        # Its unmatched-kind arm discards any unfinished journal. Check that the
+        # rendered copy returns the prior value before that fallback can run.
+        tracking = self.source.split("contract trackFollowing(")[1].split("contract ", 1)[0]
+        self.assertIn('match [kind, prior] {\n      ["LateAnswer", _] => out!(prior)', tracking)
+        cases = []
+        for (_, client, style), path in self.paths.items():
+            for who in (A, B):
+                _, other, _, _, started = self.note41(path, client, who, 1 - style)
+                turn = self.intake(started, "Resume")
+                offer = model_flat.pack(started[2][1])
+                held = self.apply(started, "owner", ["Unknown", offer, "send41"], "hold41", 21123, "Held")
+                actions = [
+                    ("agent", ["Buffer", "hold41", "query-send"]),
+                    ("owner", ["Confirm", "hold41", [["Accepted", RUN, offer, "send41"]]]),
+                    ("agent", ["Step"]),
+                    ("helper", ["Answer", ["Number", 42], ["Rests"]]),
+                    ("agent", turn.command),
+                    ("agent", ["Step"]),
+                ]
+                rows = [*turn.rows, ["Ask", "ask43", 21131]]
+                for gap in range(7):
+                    state = held
+                    late_at = 21123 if not gap else rows[gap - 1][2]
+                    for i in range(7):
+                        if i == gap:
+                            previous = state
+                            state = self.apply(state, client, path.answer, "late40", late_at, "LateAnswer")
+                            self.assertEqual((state[:4], state[5:]), (previous[:4], previous[5:]))
+                        if i < len(actions):
+                            role, command = actions[i]
+                            kind, writer, at = rows[i]
+                            state = self.apply(state, role, command, writer, at, kind)
+                    self.assertEqual(state[7], [turn.saved, rows, []])
+                    ref = self.written(state)
+                    reads = Reads(state, ref.at)
+                    proof = asked.recover(RUN, reads, [], capacity=CAPACITY)
+                    self.assertEqual(proof["first"]["late"], ["late40", late_at, path.answer[-1]])
+                    self.assertEqual(proof["heard"]["buffer"], [turn.saved, turn.rows, []])
+                    self.assertEqual(proof["asked"]["prompt"], ref.prompt)
+                    cases.append(evidence(path, other, turn, ref, reads.views[0], proof))
+                    if 0 < gap < len(actions):
+                        # Control with the earlier empty journal. Neither the
+                        # unchanged prompt nor the two grants detect its loss.
+                        old = Reads([*state[:7], [], *state[8:]], ref.at)
+                        missing = asked.recover(RUN, old, [], capacity=CAPACITY)
+                        self.assertEqual(missing, dict(proof, heard=dict(proof["heard"], buffer=[])))
+                        facts, _ = evidence(path, other, turn, ref, old.views[0], missing)
+                        cases.append((facts, None))
+        if os.getenv("MORK_BIN"):
+            counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_spend_route_asked.mm2", cases)
+            self.assertEqual(counts, dict(Resume=112, withheld=80))

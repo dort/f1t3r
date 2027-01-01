@@ -359,6 +359,12 @@ def live_route_entry(kind, reader, target=None):
 
 ROUTE_ASKED_GUARDS = (
     live_route_entry("RouteAsked", "routeAsked"),
+    ("entry", "trackFollowing", """
+        trackFollowing!(decisions.nth(1), kind, *actual.toString(), height, details, after, *progress)"""),
+    ("trackFollowing", "match", """
+        match [kind, prior] {
+          ["LateAnswer", _] => out!(prior)
+          ["Ask", [[_, input, "query-send"], [_, _, _, _, _, ["Ask", ask, _]], []]] => {"""),
     ("routeAsked", "modelStep", """
         match [facts, job, journal.nth(2)] {
           [["State", ["NoTurn"], _, past, ["Model", number]],

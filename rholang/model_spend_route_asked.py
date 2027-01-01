@@ -32,7 +32,11 @@ class Asked(heard.Heard):
             "routeAsked!(facts, store, job, journal, index, height, *result)")
         prior = f'            ["{run}", ["RouteHeard"]] =>'
         layer = Path(__file__).with_suffix(".rho").read_text()
-        for old, new in (("routeHeard, heardBuffer,", "routeHeard, heardBuffer, routeAsked, beforeAsk,"),
+        # A late answer updates evidence for a different attempt. It cannot
+        # interrupt Buffer, even if the current journal has fewer than six rows.
+        tracking = '      ["Ask", [[_, input, "query-send"], [_, _, _, _, _, ["Ask", ask, _]], []]] => {'
+        for old, new in ((tracking, '      ["LateAnswer", _] => out!(prior)\n' + tracking),
+                         ("routeHeard, heardBuffer,", "routeHeard, heardBuffer, routeAsked, beforeAsk,"),
                          ("  contract entry(", layer + "\n  contract entry("), (prior, route + prior)):
             require(source.count(old) == 1, "unexpected heard route installation")
             source = source.replace(old, new)
