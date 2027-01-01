@@ -516,6 +516,15 @@ requests stayed identical. The worker could no longer detect
 the reuse. MM2 rejected it against the original Buffer command.
 Confirmation alone left both destination arrivals unknown.
 
+[At the local Ask for 52](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-local-step-at-52),
+RouteAsk52 checked the counter and head before replaying
+RouteSend. The tracker had to reproduce the six-field Ask
+result. A seventh field still identified an older Pause.
+All 768 fresh workers recovered seven exact requests.
+[After Pause 52](../handoffs/claude_and_iterfly_mm2_spend_route.md#what-a-first-observation-after-pause-52-can-lose)
+a three-seal read missed a changed helper at 47. Checking
+the fourth seal caught the change even after rollback.
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
@@ -524,8 +533,8 @@ separates receipt sizes from saved trace rows and sums the
 RouteRest, RouteChange, RouteInput, RouteGrant, RouteResult,
 RouteReceipt, RouteFollowing, RouteClosed, RouteIntake,
 RouteWinner, RouteSnapshot, RouteTransit, RouteLocal,
-RouteArchive, RouteOpening, RouteReservation, RouteObservation
-and RouteSend have only run offline.
+RouteArchive, RouteOpening, RouteReservation, RouteObservation,
+RouteSend and RouteAsk52 have only run offline.
 
 ## Can we drop the bridge?
 
@@ -1926,7 +1935,8 @@ Report successful continuation separately from safe holds.
 | f1t3r comparison of Resume writers before and after Buffer 53 | `1595dbbf0ac51fba0da3005dc838ecc245035695` |
 | Reference checkout for the RouteObservation handler | `dort/if` `9918aca42b8c131cf0d5f89dd9cf5d682c78e339` |
 | f1t3r RouteSend, MM2 and first observation at Step 52 | `7866f3011b31ceb66ac50476e54b054a8f4629a9` |
-| Reference checkout for the RouteSend handler | `dort/if` `dab29a80fc107029c663e698fcfa42bd4c09222c` |
+| f1t3r RouteAsk52, MM2 and the comparison after Pause 52 | `05dce3ba7ff219daa19c987caf5e1fd872d305f1` |
+| Reference checkout for the RouteSend and RouteAsk52 handlers | `dort/if` `dab29a80fc107029c663e698fcfa42bd4c09222c` |
 | Reference checkout for the RouteReservation handler | `dort/if` `9faff051e9f8f2b563cfda6094d4713ff431171e` |
 | Reference checkout for the RouteLocal handler | `dort/if` `25b5c7e49bf6dd29674e47d09a7f9b6f08f2d4bd` |
 | Reference checkout for the RouteTransit handler | `dort/if` `e9db305de59f73f36514a418d325f954b13703bf` |

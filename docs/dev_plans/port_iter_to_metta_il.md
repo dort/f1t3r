@@ -1208,6 +1208,15 @@ older journals unknown. Across 4,032 offline races the first
 observation survived through Pause 52. Only independent logs
 established delivery at 49 and 51. Recovery granted no repeat.
 
+[At Step 52](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-local-step-at-52),
+a replacement checked the local Ask, confirmed delivery
+and three sealed turns in one peek. In 4,032 offline races
+it kept that first observation through Pause and the next
+outcome. Without a Buffer at 51 or 53 two Step writers left
+identical states after Pause. MM2 used the original Step to
+detect a substituted writer. The Ask spent nothing and
+authorized no call or delivery.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
