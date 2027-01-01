@@ -936,9 +936,23 @@ def route_following_guards(*, local=False, archive=False, pause52=False, pause54
             (contract, replay, guarded.replace("PREFIX", prefix).replace("BOUND", bound)))
 
 
-def route_receipt_guards(*, transit=False, archive=False, pause52=False, pause54=False):
-    bound = "== 25" if pause54 else "== 24" if pause52 else "> 1"
-    if pause54:
+def route_receipt_guards(*, transit=False, archive=False, pause52=False, pause54=False, pause56=False):
+    bound = "> 1"
+    if pause56:
+        bound = "== 26"
+        name, contract, replay = "RouteSend57", "routeSend57", "routeStart57"
+        pattern = ('[seal, repeated, local, _, older, first, rest, _, early, middle, past, _, '
+                   'initial, previous50, journal50, _, [earliest, oldest, prior, _], '
+                   '[grant, ["Unreported", _, _, _, _, attempt], trail]]')
+        intact = "result.slice(0, 17) ++ [saved, view.nth(1), [trail, [], proof.nth(2)]]"
+        displaced = ('[seal, repeated, [local.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"], '
+                     'older, first, [rest.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"], '
+                     'early, middle, [past.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"], '
+                     'initial, previous50, [journal50.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"], '
+                     '[earliest, oldest, [prior.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"]], '
+                     'saved, view.nth(1), [["Unknown"], queued, proof.nth(2)]]')
+    elif pause54:
+        bound = "== 25"
         name, contract, replay = "RouteSend55", "routeSend55", "routeStart55"
         pattern = ('[seal, repeated, local, _, older, first, rest, _, early, middle, past, _, '
                    '[initial, oldest, prior, _], [grant, ["Unreported", _, _, _, _, attempt], trail]]')
@@ -949,6 +963,7 @@ def route_receipt_guards(*, transit=False, archive=False, pause52=False, pause54
                      '[initial, oldest, [prior.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"]], '
                      'saved, view.nth(1), [["Unknown"], queued, proof.nth(2)]]')
     elif pause52:
+        bound = "== 24"
         name, contract, replay = "RouteSend53", "routeSend53", "routeStart53"
         pattern = ('[seal, repeated, local, _, older, first, rest, _, [early, oldest, prior, _], '
                    '[grant, ["Unreported", _, _, _, _, attempt], trail]]')
@@ -2570,6 +2585,8 @@ class Processes:
                             '[position,link,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routeClosed", "routeGrant"):
                             '[position,link,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
+                        ("routeSend57", "routeStart57"):
+                            '[position,previous,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routeSend55", "routeStart55"):
                             '[position,previous,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routeSend53", "routeStart53"):
@@ -2701,6 +2718,8 @@ class Processes:
         input57 = "routeInput57" in bodies
         start57 = "routeStart57" in bodies
         result57 = "routeResult57" in bodies
+        send57 = "routeSend57" in bodies
+        require(not send57 or result57, "delivery at 57 needs the outcome and six seals")
         require(not result57 or start57, "outcome at 57 needs Start and six seals")
         require(not start57 or input57, "Start at 57 needs the input and six seals")
         require(not input57 or pause56, "input at 57 needs all six seals")
@@ -2918,7 +2937,7 @@ class Processes:
                             "unexpected reader for the offered answer")
                     guards += route_answer_guards()
                 if helper:
-                    helper_reads = local_step + change + receipt + transit + send + send53 + send55
+                    helper_reads = local_step + change + receipt + transit + send + send53 + send55 + send57
                     require(self.tokens.count("routeHelper") == 3 + helper_reads and
                             self.signatures["routeHelper"] == self.signatures["spendPast"],
                             "unexpected helper reader")
@@ -3097,7 +3116,7 @@ class Processes:
                             "unexpected input and six-seal reader")
                     guards += route_intake_guards(pause56=True)
                 if start57:
-                    require(self.tokens.count("routeStart57") == 3 + result57 and
+                    require(self.tokens.count("routeStart57") == 3 + result57 + send57 and
                             self.signatures["routeStart57"] == self.signatures["spendPast"],
                             "unexpected grant and six-seal reader")
                     guards += route_winner_guards(pause56=True)
@@ -3106,6 +3125,11 @@ class Processes:
                             self.signatures["routeResult57"] == self.signatures["spendPast"],
                             "unexpected outcome and six-seal reader")
                     guards += route_result_guards(number=57)
+                if send57:
+                    require(self.tokens.count("routeSend57") == 3 and
+                            self.signatures["routeSend57"] == self.signatures["spendPast"],
+                            "unexpected delivery and six-seal reader")
+                    guards += route_receipt_guards(pause56=True)
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],

@@ -1,5 +1,5 @@
 """Read a held or confirmed delivery at 55 together with five seals."""
-from . import (check_replies, last_batch, model_clients, model_past, model_spend_audit as audit,
+from . import (model_clients, model_past, model_spend_audit as audit,
                model_spend_route_closed as closed, model_spend_route_receipt as receipt,
                model_spend_route_result55 as result)
 from .probe import require
@@ -9,18 +9,7 @@ from .protocol import run_id
 class RouteSend55(result.RouteResult55):
     def install(self, run, keys, *, preferred):
         source = super().install(run, keys, preferred=preferred)
-        route = last_batch.reader_route(
-            run, "RouteSend55", '["RouteSend55"]',
-            "@facts, @store, @job, @journal <<- cell & @index <<- archive",
-            "routeSend55!(facts, store, job, journal, index, height, *result)")
-        prior = f'            ["{run}", ["RouteResult55"]] =>'
-        layer = receipt.receipt_layer(pause54=True)
-        for old, new in (("routeResult55,", "routeResult55, routeSend55,"),
-                         ("  contract entry(", layer + "\n  contract entry("), (prior, route + prior)):
-            require(source.count(old) == 1, "unexpected RouteResult55 installation")
-            source = source.replace(old, new)
-        check_replies.check(source)
-        return source
+        return receipt.install_after_result(source, run, number=55)
 
     def transition(self, state, actor, signal, deploy, *, run, height, preferred):
         if signal != ["RouteSend55"]:

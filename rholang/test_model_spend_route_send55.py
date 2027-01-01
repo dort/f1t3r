@@ -84,28 +84,31 @@ class Send55Fixture(Result55Fixture):
         return local, self.apply(local, "helper", pause, "pause56", 21500, "Pause")
 
     def four_logs(self, make, complete, full, empty, *, destination, challenge):
-        """Compare independent cuts of four logs and damage each new layout."""
+        names = ["Destination51", "DestinationAfter53", "DestinationAfter55", destination]
+        yield from self.destination_logs(make, complete, full, empty, names, challenge=challenge)
+
+    def destination_logs(self, make, complete, full, empty, names, *, challenge):
+        """Vary only the destination facts across all independent cuts."""
         rows, verdict = complete
-        # Intern both states of each real log once. Only the four
-        # destination facts vary across the sixteen independent cuts.
+        count = len(names)
+        self.assertEqual((len(full), len(empty)), (count, count))
         blank, _ = make(empty)
         indices = [i for i, (a, b) in enumerate(zip(rows, blank, strict=True)) if a != b]
-        self.assertEqual([rows[i][0] for i in indices],
-                         ["Destination51", "DestinationAfter53", "DestinationAfter55", destination])
-        for arrivals in product((False, True), repeat=4):
+        self.assertEqual([rows[i][0] for i in indices], names)
+        for arrivals in product((False, True), repeat=count):
             facts = rows.copy()
             for i, arrived in zip(indices, arrivals):
                 if not arrived:
                     facts[i] = blank[i]
-            yield facts, (*("Delivered" if x else "NoArrival" for x in reversed(arrivals)), *verdict[4:])
+            yield facts, (*("Delivered" if x else "NoArrival" for x in reversed(arrivals)), *verdict[count:])
 
         if challenge:
             yield from broken_relay_evidence(rows)
-            for i, j in combinations(range(4), 2):
+            for i, j in combinations(range(count), 2):
                 swap = list(full)
                 swap[i], swap[j] = swap[j], swap[i]
                 yield make(swap)[0], None
-            for i in range(4):
+            for i in range(count):
                 twice = list(full)
                 twice[i] = full[i] * 2
                 yield make(twice)[0], None
@@ -132,6 +135,70 @@ class Send55Fixture(Result55Fixture):
                 counts.update(compare_actions(Path(mork), "model_spend_route_winner.mm2", pending))
             self.assertEqual(counts, dict(Delivered=24576, NoArrival=24576, withheld=withheld))
         return outcomes, len(seen), withheld
+
+    def delivery_terms(self, number):
+        """Read the selectors, guard and private replay from the rendered installation."""
+        tracker = Trackers(self.source)
+        begin = tracker.tokens.index(f"routeSend{number}", tracker.tokens.index("contract"))
+        end = tracker.tokens.index("contract", begin)
+
+        def locate(*tokens):
+            tracker.pos, = (i for i in range(begin, end) if tracker.tokens[i:i + len(tokens)] == list(tokens))
+
+        def first_arm(*tokens):
+            locate(*tokens)
+            tracker.take("match")
+            tracker.until(("{",))
+            tracker.take("{")
+            return tracker.expression("=>")
+
+        outer = first_arm("match", "view", "{")
+        locate("match", "[", "job", ",")
+        select = tracker.action("evidence")
+        locate("match", "[", "phase", ",")
+        check = tracker.action("checked")
+        pattern = first_arm("match", "[", "check", ",")
+        tracker.take("=>")
+        tracker.take("{")
+        tracker.take("if")
+        guard = tracker.expression("{")
+        locate(f"routeStart{number}", "!", "(")
+        tracker.pos += 3
+        arguments = []
+        for _ in range(6):
+            arguments.append(tracker.expression(","))
+            tracker.take(",")
+        self.assertEqual(tracker.until((")",)), "*replay")
+        locate("match", "result", "{")
+        branch = tracker.action()
+        return tracker, outer, select, check, pattern, guard, arguments, branch
+
+    def check_delivery_guards(self, number, head, width, journals):
+        check_replies.check(self.source.replace('reply!({"run":', 'reply!({"height": height, "run":'))
+        for anchor, edits in (
+            (f'["RouteSend{number}"]]', (
+                ('actor == "runner"', 'actor == "helper"'), ("@journal <<-", "@journal <-"),
+                ("@index <<-", "@index <-"), ("height, *result", "0, *result"))),
+            (f"contract routeSend{number}(", (
+                (f"index.nth(0) == {head}", "index.nth(0) > 1"), ("routeHelper!(", "routeAnswer!("),
+                ("ref == queued", "true"), ("winner == sender", "true"), ("writer == owner", "true"),
+                ("at > height", "false"), ("at < sent", "false"), ("at > limit", "false"),
+                ("count == index.nth(0)", "true"), ("debit == index.nth(3)", "true"),
+                ("index.nth(1) == debit.nth(3)", "true"), (f"routeStart{number}!(", f"routeStart{number - 2}!("),
+                ("position, previous, index", "count, previous, index"),
+                ('set("Send", slot.nth(1).nth(2))', 'set("Send", [])'),
+                ("slot.nth(1).nth(2)), debit", "slot.nth(1).nth(2)), []"),
+                ("grant == saved", "true"), ("attempt == [[priority", "attempt != [[priority"),
+                ("position, position", "position, count"), (f"result.slice(0, {width})", "result"),
+                *((f'{name}.nth(0), ["Unknown"]', f"{name}.nth(0), []") for name in journals),
+                ('["Unknown"], queued', "trail, queued"), ("saved, view.nth(1)", f"saved, result.nth({width})"))),
+        ):
+            offset = self.source.index(anchor)
+            for old, new in edits:
+                changed = self.source[:offset] + self.source[offset:].replace(old, new, 1)
+                self.assertNotEqual(changed, self.source)
+                with self.subTest(old=old), self.assertRaises(ValueError):
+                    check_replies.check(changed)
 
 
 class Send55Tests(Send55Fixture):
@@ -244,39 +311,7 @@ class Send55Tests(Send55Fixture):
     def test_rendered_replay_uses_only_the_surviving_journal(self):
         # Execute the selectors and guards from the installation, supplying
         # the live helper result and the result of the private grant check.
-        tracker = Trackers(self.source)
-        begin = tracker.tokens.index("routeSend55", tracker.tokens.index("contract"))
-        end = tracker.tokens.index("contract", begin)
-
-        def locate(*tokens):
-            tracker.pos, = (i for i in range(begin, end) if tracker.tokens[i:i + len(tokens)] == list(tokens))
-
-        def first_arm(*tokens):
-            locate(*tokens)
-            tracker.take("match")
-            tracker.until(("{",))
-            tracker.take("{")
-            return tracker.expression("=>")
-
-        outer = first_arm("match", "view", "{")
-        locate("match", "[", "job", ",")
-        select = tracker.action("evidence")
-        locate("match", "[", "phase", ",")
-        check = tracker.action("checked")
-        pattern = first_arm("match", "[", "check", ",")
-        tracker.take("=>")
-        tracker.take("{")
-        tracker.take("if")
-        guard = tracker.expression("{")
-        locate("routeStart55", "!", "(")
-        tracker.pos += 3
-        arguments = []
-        for _ in range(6):
-            arguments.append(tracker.expression(","))
-            tracker.take(",")
-        self.assertEqual(tracker.until((")",)), "*replay")
-        locate("match", "result", "{")
-        branch = tracker.action()
+        tracker, outer, select, check, pattern, guard, arguments, branch = self.delivery_terms(55)
 
         def snapshot(state):
             facts, store, job, decisions, index, _, marker, journal, *_ = state
@@ -466,30 +501,7 @@ class Send55Tests(Send55Fixture):
                         self.walk(state, edit=edit)
 
     def test_guard_the_peek_private_replay_and_all_five_trails(self):
-        check_replies.check(self.source.replace('reply!({"run":', 'reply!({"height": height, "run":'))
-        for anchor, edits in (
-            ('["RouteSend55"]]', (('actor == "runner"', 'actor == "helper"'), ("@journal <<-", "@journal <-"),
-                                  ("@index <<-", "@index <-"), ("height, *result", "0, *result"))),
-            ("contract routeSend55(", (
-                ("index.nth(0) == 25", "index.nth(0) > 1"), ("routeHelper!(", "routeAnswer!("),
-                ("ref == queued", "true"), ("winner == sender", "true"), ("writer == owner", "true"),
-                ("at > height", "false"), ("at < sent", "false"), ("at > limit", "false"),
-                ("count == index.nth(0)", "true"), ("debit == index.nth(3)", "true"),
-                ("index.nth(1) == debit.nth(3)", "true"), ("routeStart55!(", "routeStart53!("),
-                ("position, previous, index", "count, previous, index"),
-                ('set("Send", slot.nth(1).nth(2))', 'set("Send", [])'),
-                ("slot.nth(1).nth(2)), debit", "slot.nth(1).nth(2)), []"),
-                ("grant == saved", "true"), ("attempt == [[priority", "attempt != [[priority"),
-                ("position, position", "position, count"), ("result.slice(0, 13)", "result"),
-                *((f'{name}.nth(0), ["Unknown"]', f"{name}.nth(0), []") for name in ("local", "rest", "past", "prior")),
-                ('["Unknown"], queued', "trail, queued"), ("saved, view.nth(1)", "saved, result.nth(13)"))),
-        ):
-            offset = self.source.index(anchor)
-            for old, new in edits:
-                changed = self.source[:offset] + self.source[offset:].replace(old, new, 1)
-                self.assertNotEqual(changed, self.source)
-                with self.subTest(old=old), self.assertRaises(ValueError):
-                    check_replies.check(changed)
+        self.check_delivery_guards(55, 25, 13, ("local", "rest", "past", "prior"))
 
     def test_buffer57_erases_resume55_but_preserves_its_own_writer(self):
         # Two reachable histories have identical bytes and different Resume

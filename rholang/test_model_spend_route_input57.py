@@ -103,7 +103,7 @@ class Input57Fixture(Pause56Fixture):
         helper = self.helper55(previous, B)[0]
         return [self.finish55(done)[1] for done in self.delivery55(helper)[2:]]
 
-    def compare_projections(self, previous, client, scenarios, key):
+    def compare_projections(self, previous, client, scenarios, key, *, histories=None):
         # Interning hides payload differences once the exact byte comparisons
         # have passed. Run every recovery, but send each distinct fact vector
         # to MORK once. Equal vectors must predict the same complete verdict.
@@ -111,7 +111,9 @@ class Input57Fixture(Pause56Fixture):
         pending, counts = [], Counter()
         mork = os.getenv("MORK_BIN")
         withheld = 0
-        for history in self.histories51():
+        if histories is None:
+            histories = self.histories51()
+        for history in histories:
             for pause, args, logs in self.histories55(previous, history):
                 for rows, verdict in scenarios(pause, args, logs, client, history[-1], seen):
                     if verdict:

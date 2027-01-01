@@ -31,12 +31,17 @@ class Reads(Original):
     model = result.MODEL
 
 
-def evidence(commands, buffered, ref, handlers, answer, label, view, proof, logs, arrival):
+def evidence(commands, buffered, ref, handlers, answer, label, view, proof, logs, arrival, *,
+             atom=None, displaced=False):
     """Compare the observed outcome with the actual submissions and independent logs."""
-    atom = atoms()
+    atom = atom or atoms()
     prior = view[:-4]
-    rows, verdict = pause_evidence(commands, buffered, "local56", 21470, prior, proof, logs, atom=atom)
-    writer, _ = input_rows(rows, atom, buffered, view[-1], ref, [])
+    rows, verdict = pause_evidence(commands, buffered, "local56", 21470, prior, proof, logs,
+                                   atom=atom, displaced=displaced)
+    if displaced:
+        writer = "Unknown"
+    else:
+        writer, _ = input_rows(rows, atom, buffered, view[-1], ref, [])
     previous, old = commands[2], prior[0][1][3]
     rows.append(("Key55", atom([previous.step, previous.grant[0]]), atom([old[3], old[0]]),
                  atom(proof["outcome55"]["key"])))

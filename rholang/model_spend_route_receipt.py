@@ -7,27 +7,28 @@ from .probe import require
 from .protocol import run_id
 
 
-def receipt_layer(*, transit=False, archive=False, pause52=False, pause54=False):
+def receipt_layer(*, transit=False, archive=False, number=None):
     """Check the same live delivery at each depth of the private replay."""
     grant = 'grant, ["Unreported", _, _, _, _, attempt], trail'
-    if pause54:
-        reader, replay = "routeSend55", "routeStart55"
-        pattern = ("[seal, repeated, local, _, older, first, rest, _, early, middle, past, _, "
-                   f"[initial, oldest, prior, _], [{grant}]]")
-        intact = "result.slice(0, 13) ++ [saved, view.nth(1), [trail, [], proof.nth(2)]]"
-        displaced = ('[seal, repeated, [local.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"], '
-                     'older, first, [rest.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"], '
-                     'early, middle, [past.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"], '
-                     '[initial, oldest, [prior.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"]], '
-                     'saved, view.nth(1), [["Unknown"], queued, proof.nth(2)]]')
-    elif pause52:
-        reader, replay = "routeSend53", "routeStart53"
-        pattern = ("[seal, repeated, local, _, older, first, rest, _, "
-                   f"[early, oldest, prior, _], [{grant}]]")
-        intact = "result.slice(0, 9) ++ [saved, view.nth(1), [trail, [], proof.nth(2)]]"
-        displaced = ('[seal, repeated, [local.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"], '
-                     'older, first, [rest.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"], '
-                     '[early, oldest, [prior.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"]], '
+    bound = "> 1"
+    if number is not None:
+        # Each intervening Rest contributes two seals, its journal and
+        # the preceding input. The oldest pair remains one nested field.
+        groups = (("seal, repeated", "local"), ("older, first", "rest"),
+                  ("early, middle", "past"), ("initial, previous50", "journal50"))
+        depth, head, oldest = {53: (2, 24, "early"), 55: (3, 25, "initial"), 57: (4, 26, "earliest")}[number]
+        turns = groups[:depth]
+        pair = (f"{oldest}, oldest", "prior")
+        reader, replay, bound = f"routeSend{number}", f"routeStart{number}", f"== {head}"
+        prefix = "".join(f"{seals}, {journal}, _, " for seals, journal in turns)
+        pattern = f"[{prefix}[{pair[0]}, {pair[1]}, _], [{grant}]]"
+        intact = f"result.slice(0, {4 * depth + 1}) ++ [saved, view.nth(1), [trail, [], proof.nth(2)]]"
+
+        def unknown(seals, journal):
+            return f'{seals}, [{journal}.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"]'
+
+        earlier = ", ".join(unknown(*turn) for turn in turns)
+        displaced = (f'[{earlier}, [{unknown(*pair)}], '
                      'saved, view.nth(1), [["Unknown"], queued, proof.nth(2)]]')
     elif archive:
         reader, replay = "routeSend", "routeReservation"
@@ -47,13 +48,29 @@ def receipt_layer(*, transit=False, archive=False, pause52=False, pause54=False)
         pattern = f"[{grant}, seal]"
         intact = "view ++ [[trail, [], proof.nth(2)]]"
         displaced = 'view ++ [[["Unknown"], queued, proof.nth(2)]]'
-    bound = "== 25" if pause54 else "== 24" if pause52 else "> 1"
     layer = Path(__file__).with_suffix(".rho").read_text()
     for key, value in (("READER", reader), ("REPLAY", replay), ("PATTERN", pattern),
                        ("INTACT", intact), ("DISPLACED", displaced), ("BOUND", bound)):
         require(layer.count(key) == 1, "unexpected delivery template")
         layer = layer.replace(key, value)
     return layer
+
+
+def install_after_result(source, run, *, number):
+    """Install a runner-only delivery peek alongside the corresponding outcome."""
+    name, reader = f"RouteSend{number}", f"routeSend{number}"
+    route = last_batch.reader_route(
+        run, name, f'["{name}"]',
+        "@facts, @store, @job, @journal <<- cell & @index <<- archive",
+        f"{reader}!(facts, store, job, journal, index, height, *result)")
+    prior = f'            ["{run}", ["RouteResult{number}"]] =>'
+    layer = receipt_layer(number=number)
+    for old, new in ((f"routeResult{number},", f"routeResult{number}, {reader},"),
+                     ("  contract entry(", layer + "\n  contract entry("), (prior, route + prior)):
+        require(source.count(old) == 1, f"unexpected RouteResult{number} installation")
+        source = source.replace(old, new)
+    check_replies.check(source)
+    return source
 
 
 class RouteReceipt(result.RouteResult):
@@ -83,9 +100,9 @@ class RouteReceipt(result.RouteResult):
         return "RouteReceipt", state, ["Quiet"], [deploy, view]
 
     def route_receipt(self, state, run, height, deploy, preferred, *,
-                      winner=None, archive=False, pause52=False, pause54=False):
+                      winner=None, archive=False, pause52=False, pause54=False, pause56=False):
         head = state[4][0]
-        if head <= 1 or (pause52 and head != 24) or (pause54 and head != 25):
+        if head <= 1 or (pause52 and head != 24) or (pause54 and head != 25) or (pause56 and head != 26):
             return []
         view = self.route_helper(state, run, height, deploy, preferred)
         if not view:
@@ -119,7 +136,7 @@ class RouteReceipt(result.RouteResult):
             return [*view, [["Unknown"] if queued else replay[2], queued, events]]
         _, _, _, evidence, prior = replay
         journal = [["Unknown"] if queued else evidence, queued, events]
-        history = archive or pause52 or pause54
+        history = archive or pause52 or pause54 or pause56
         if queued:
             # The empty prefix was enough to check the bytes. It cannot
             # establish an Event at any input or an empty job at Rest.

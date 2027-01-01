@@ -8,6 +8,14 @@
             (Rest $v $at 48 $job $events $pause $step $confirmed))
          (, (Prior $v $at $key $cursor $trail $job $events $step $confirmed)))
 
+; The live job identifies Buffer 59. The five archived sources
+; survive in the requests even though the input journals are gone.
+(exec 10 (, (Buffer59 $v $source49 $source51 $source53 $source55 $source57 $pending)
+            (Receipt57 $v $offer $delivery $phase $pending $events))
+         (, (Displaced59 $v $source49 $source51 $source53 $source55 $source57 $pending)))
+(exec 11 (, (Displaced59 $v $source49 $source51 $source53 $source55 $source57 $pending))
+         (, (Displaced57 $v $source49 $source51 $source53 $source55 Unknown)))
+
 ; Buffer 57 displaces the input at 55 and every earlier trail.
 ; The four sources still have to match their own frozen requests.
 (exec 11 (, (Buffer57 $v $source49 $source51 $source53 $source55 $pending)
@@ -810,6 +818,8 @@
 (exec 106 (, (Displaced57 $v $source49 $source51 $source53 $source55 $pending)
              (BufferedAt57 $v $pending $job $events $writer $confirmed))
           (, (Expected56 $v Unknown $pending $job $events $writer $confirmed)))
+(exec 106 (, (Displaced59 $v $source49 $source51 $source53 $source55 $source57 $pending))
+          (, (Expected56 $v Unknown Unknown Unknown Unknown Unknown Unknown)))
 (exec 107 (, (Closed55 $v $at $third ($history $last $previous $latest $input)
                        $route $step $start $pause $pending $accepted)
              (Expected56 $v $input $pending $job $events $writer $confirmed)
@@ -840,6 +850,8 @@
 (exec 108 (, (Resume57 $v $job $source $resume $journal)
              (Resumed57 $v $resume $journal))
           (, (Expected57 $v $job $source $resume $journal Empty)))
+(exec 108 (, (Displaced59 $v $source49 $source51 $source53 $source55 $source57 $pending))
+          (, (Expected57 $v Unknown $source57 Unknown Unknown Empty)))
 (exec 109 (, (Paused56 $v $third $history $route $step $start $writer $accepted)
              (PeekAfter56 $v $at 56 $job $events)
              (Sealed55 $v $at 25 25 $accepted $phase $cursor $pause)
@@ -991,3 +1003,37 @@
                $route55 $step55 $start55 $current $next) $route $step $start))
           (, (Action $v $fourth $third $second $first $old $writer $local $who $prior $ask $author $input
                      $last $previous $latest $new $route55 $step55 $start55 $current $next Outcome $status $route $step $start)))
+
+; A live hold or confirmation requires the submitted helper Start
+; and owner decision, the receipt and the worker's surviving events.
+(exec 115 (, (Noted57 $v Helper $status $fourth $third $history $route $step $start $delivery $phase)
+             (HelperStart57 $v $offer $delivery $accepted)
+             (Decision57 $v $accepted $status $phase $pending $events)
+             (Receipt57 $v $offer $delivery $phase $pending $events)
+             (Recovered57 $v $phase $pending $events))
+          (, (Send57 $v $status $fourth $third $history $route $step $start $accepted $pending)))
+(exec 116 (, (Send57 $v $status $fourth $third $history $route $step $start $accepted Empty))
+          (, (CheckedSend57 $v $status $fourth $third $history $route $step $start $accepted)))
+(exec 116 (, (Send57 $v $status $fourth $third
+              ((($second $first Unknown Unknown Unknown Unknown $prior $ask Unknown Unknown)
+                $last $previous Unknown Unknown) $route55 $step55 $start55 Unknown Unknown)
+              $route $step $start $accepted $pending)
+             (Displaced59 $v $source49 $source51 $source53 $source55 $source57 $pending))
+          (, (CheckedSend57 $v $status $fourth $third
+              ((($second $first Unknown Unknown Unknown Unknown $prior $ask Unknown Unknown)
+                $last $previous Unknown Unknown) $route55 $step55 $start55 Unknown Unknown)
+              $route $step $start $accepted)))
+
+; The fifth destination is independent of both the owner and
+; the four earlier logs, even when a new input is pending.
+(exec 117 (, (CheckedSend57 $v $status $fourth $third $history $route $step $start $accepted)
+             (DestinationSend57 $v $accepted Empty))
+          (, (Delivery57 $v NoArrival $status $fourth $third $history $route $step $start)))
+(exec 117 (, (CheckedSend57 $v $status $fourth $third $history $route $step $start $accepted)
+             (DestinationSend57 $v $accepted $accepted))
+          (, (Delivery57 $v Delivered $status $fourth $third $history $route $step $start)))
+(exec 118 (, (Delivery57 $v $fifth $status $fourth $third
+              ((($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+               $route55 $step55 $start55 $current $next) $route $step $start))
+          (, (Action $v $fifth $fourth $third $second $first $status $old $writer $local $who $prior $ask $author $input
+                     $last $previous $latest $new $route55 $step55 $start55 $current $next $route $step $start)))

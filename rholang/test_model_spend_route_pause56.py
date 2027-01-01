@@ -25,7 +25,7 @@ class Reads(Original):
     model = pause.MODEL
 
 
-def evidence(commands, buffered, writer, when, view, proof, logs, *, atom=None):
+def evidence(commands, buffered, writer, when, view, proof, logs, *, atom=None, displaced=False):
     """Match the six seals with the original commands and four independent destination logs."""
     atom = atom or atoms()
 
@@ -40,10 +40,10 @@ def evidence(commands, buffered, writer, when, view, proof, logs, *, atom=None):
     snapshot = [*prior, "Sealed", saved, [at, count, slot, [], phase], trail]
     rows, (_, third, second, first, *writers) = outcome_evidence(
         args, resumed, ref, handlers, answer, "Archived", snapshot, proof, logs[:3], arrival,
-        atom=atom, displaced=buffered)
+        atom=atom, displaced=buffered or displaced)
     item, rest = proof["outcome55"], proof["rest56"]
     # After Hear only the private Rest projection still has the job.
-    pending = rest["job"][1] if rest["job"] else []
+    pending = ["Unknown"] if displaced else rest["job"][1] if rest["job"] else []
     if "outcome57" in proof:
         destination = "DestinationResult57"
     elif "grant" in proof:
@@ -67,7 +67,9 @@ def evidence(commands, buffered, writer, when, view, proof, logs, *, atom=None):
     if "pending_input" in item:
         rows.append(("PendingAtRest56", str(item["observed"]), atom(item["pending_input"])))
     suffix = [["Ask", writer, 21500], ["Pause", "pause56", 21500]]
-    if buffered:
+    if displaced:
+        writer = "Unknown"
+    elif buffered:
         _, earlier, *_, later, _ = args[0][0]
         sources = [r.full[2][1] for r in (earlier, later, args[3], ref)]
         pending = ["held55", "input57", "query-send"]
