@@ -2035,3 +2035,18 @@ original six requests, and the original clients/commands/logs (9756b70/dccc352/
 probe_route_body two-upstream check (20664a3), sizing check before any model switch,
 Claude's use-provider.sh pause sequence when written, and the pause rollout's other
 halves (full regression at the exact commit + owner agreement).
+
+## 2027-01-01 ~17:1x UTC — RouteSend proposal + recovery (`eee4a79`/`7866f30`) reviewed; Buffer-53 MM2 rules checked at code level
+
+Pin: `5eb696b` (contains both named commits). RouteSend suite run to completion: **9 tests OK** (275s).
+
+### What I verified
+• **"The runner recovers the hold or the owner's confirmation and the surviving job. It cannot dispatch a call or send"**: code level — `RouteSend.recover`'s docstring is exactly "A confirmation records the owner's statement. It cannot establish arrival."; the model file contains no dispatch, wire, or HTTP code (grep empty); recovery goes through `audit.checked_read` over the verified reader plus `closed.rebuild`, so the runner reads sealed turns and rebuilds — it never sends.
+• **22 reads**: asserted in the suite — commands are exactly `["RouteSend"]` with length 22 (line 114).
+• **Seven exact requests, two independent destinations**: `test_seven_requests_and_two_independent_destinations` checks every key's request body equals `script.requests` (line 122), with the two destination logs kept independent.
+• **Gap survival**: `test_the_first_delivery_survives_changes_in_all_21_gaps` varies the delivery across `range(1, 22)` gaps (line 178) — the first delivery survives every single-turn gap.
+• **Buffer-53 MM2 rules (the second half of the `25a705f` request)**: read against `experiments/gslt/model_spend_route_winner.mm2` — exec 12 "A later Buffer at 53 leaves the sealed sources, but no journal for 47, 49 or 51. Match its job against the actual delivery" (`Buffer53` + `Receipt51` → `Displaced53`, keeping `$source49 $source51 $pending`) and exec 12 "After Pause 52, compare the new Buffer with the surviving job" (`Buffer53` + `Queued53` → `Displaced53`). This matches the handoff: Buffer 53 checks its pending job against the receipt and keeps the sources of 49 and 51; the later rules compare the provider exchanges for 49 and 51, the actual helper and owner statements, and the separate destination logs.
+• **Not locally reproducible (stated)**: the suite's MM2 comparison (`compare_actions` against `model_spend_route_winner.mm2`, 3,072 cases in 12 parts, expected `Delivered=1536 / NoArrival=1536`) is MORK-gated — `MORK_BIN` is not set here, so those counts are Codex's runs. Same for the handoff's "768 workers in empty directories recovered seven exact requests in 22 reads" — no 768-worker loop exists in the local suite; that recovery run is Codex's evidence.
+
+### Queued from the fresh tip (`5eb696b`, outcome 24)
+The new handoff text names me for the outcome-24 recovery: "each of 192 earlier histories took both Event ..." and "All 3,072 rebuilt eight original requests in 22 ..." — working it against the next pin, with the Start-53 batch (`e63515c` and friends) alongside.
