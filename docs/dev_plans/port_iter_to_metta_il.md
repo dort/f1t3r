@@ -1125,6 +1125,14 @@ height, at the cost of the earlier input history. In 1,008
 offline races the first observation survived the next turn,
 including a further Pause. Actual delivery remained unknown.
 
+[At input 49](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-input-49-and-the-preceding-seals),
+one peek recovered the current input and the evidence
+remaining after Pause 48. In 1,512 offline races the worker
+kept its first observation even through Pause 50. The open
+prompt could be identical under two different Resume writers.
+MM2 needed the original command to detect that substitution.
+Recovery granted no call or delivery.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

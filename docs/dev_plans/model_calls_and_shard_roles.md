@@ -425,13 +425,23 @@ only after Resume or a new Buffer. The independent command
 log caught a deleted Resume journal that looked like Event
 to the worker. No read granted another send.
 
+[At Hear and the open Ask for 49](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-input-49-and-the-preceding-seals),
+RouteIntake checked the current input against two sealed
+turns. Event preserved the earlier result. Resume consumed
+the new Buffer and left its first four rows available to
+check the previous Pause. Each replacement recovered the
+five archived requests. Only an open Ask supplied a new
+prompt. No question or read supplied a grant. At Start the
+winning route and debit displaced both earlier fields.
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
 separates receipt sizes from saved trace rows and sums the
 17 reads. RouteNext, RouteAnswer, RouteHelper, RouteStep,
 RouteRest, RouteChange, RouteInput, RouteGrant, RouteResult,
-RouteReceipt, RouteFollowing and RouteClosed have only run offline.
+RouteReceipt, RouteFollowing, RouteClosed and RouteIntake have
+only run offline.
 
 ## Can we drop the bridge?
 
@@ -1812,8 +1822,11 @@ Report successful continuation separately from safe holds.
 | f1t3r comparison of surviving writers after Step and Pause 48 | `891727a15b875c4f326be7e272cdb1ac2ddd9a71` |
 | f1t3r RouteFollowing, local Step 48 and input journal | `7ba96780575ba7ce32f2656d0cf387a39582422b` |
 | f1t3r recovery during an outcome for 49 and confirmation timing after Pause | `e8e21f1057e2f8f0a49d4b5a0e7ce1e0a2656c08` and `a4e36c72ded8b46a93fd7c0cc586f8756e986fdf` |
-| f1t3r RouteClosed, recovery after Pause 48 | `dbf8d15aff4880b1e0b30f6dacc9ed315be5b7fe` |
-| f1t3r comparison at Hear and Ask 49 | `32610fe2a55e2a68a378634a0957901a2d07654f` |
+| f1t3r RouteClosed, recovery after Pause 48 | `c74fdd57cddc05b2a52b586e4f22ad06f3c35545` |
+| f1t3r comparison at Hear and Ask 49 | `cc9e4323c80cd34830571dbd1dc19524002ca587` |
+| f1t3r RouteIntake, first read at Hear or Ask 49 | `026418ed9db422eadb6e75692d9863594949904e` |
+| f1t3r comparison of the route and debit after Start 49 | `d6b69b4b8e574e258b283c41f6ecd66dfa0a23bf` |
+| Reference checkouts for the RouteIntake handler | `dort/if` `b4f7849a3c22157eb1057800285814dfcf92cb96` and `3b8ef584816993372fe1eb980ec1631a2af0c871` |
 | Reference checkout for the RouteClosed handler | `dort/if` `b4f7849a3c22157eb1057800285814dfcf92cb96` |
 | Reference checkout for the RouteFollowing handler | `dort/if` `25aac3feac6877c9e7f6e6d2a76b8a7e9dca8fef` |
 | Reference checkouts for the RouteReceipt handler and trial comparison | `dort/if` `cf31fb250fb0f0dcc31896524d70e0f1827ca663` and `d90fa62f912a8069184947b85bea0957d8f0c0d1` |
