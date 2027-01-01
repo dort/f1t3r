@@ -571,6 +571,50 @@ ROUTE_REST_GUARDS = (
 )
 
 
+ROUTE_CHANGE_GUARDS = (
+    live_route_entry("RouteChange", "routeChange"),
+    ("routeChange", "routeRest", """
+    new selected, found in {
+      match [facts.nth(1), job] {
+        [_, ["Reported" ...tail]] => {
+          selected!("Held") |
+          routeNext!(facts, store, job, journal, index, height, *found)
+        }
+        [_, ["Offered", _]] => {
+          selected!("Offered") |
+          routeAnswer!(facts, store, job, journal, index, height, *found)
+        }
+        [["NoTurn"], _] => {
+          selected!("Step") |
+          routeStep!(facts, store, job, journal, index, height, *found)
+        }
+        [["Turn", ["Rest"]], _] => {
+          selected!("Rest") |
+          routeRest!(facts, store, job, journal, index, height, *found)
+        }
+        _ => {
+          selected!("Helper") |
+          routeHelper!(facts, store, job, journal, index, height, *found)
+        }
+      } |
+      for (@phase <- selected; @view <- found) {
+        match [phase, view] {
+          [_, []] => out!([])
+          ["Rest", [[[_, rows], [_, count, _, _, _]], _]] => {
+            new prior in {
+              routeSealed!(rows, journal.nth(0), index, count - 1, height, *prior) |
+              for (@previous <- prior) {
+                if (previous != []) { out!([phase, view, previous]) } else { out!([]) }
+              }
+            }
+          }
+          _ => out!([phase, view])
+        }
+      }
+    }"""),
+)
+
+
 ROUTE_NEXT_GUARDS = (
     live_route_entry("RouteNext", "routeNext"),
     ("routeNext", "readOutcome", """
@@ -1847,7 +1891,9 @@ class Processes:
         sealed = "routeSealed" in bodies
         following = "routeNext" in bodies
         local_step = "routeStep" in bodies
+        change = "routeChange" in bodies
         rest = "routeRest" in bodies
+        require(not change or rest, "change needs the Rest reader")
         require(not rest or local_step, "Rest needs the sealed history and Step reader")
         helper = "routeHelper" in bodies
         require(not local_step or helper, "local Step needs the confirmed delivery replay")
@@ -2005,36 +2051,41 @@ class Processes:
                             "unexpected reader after helper Start or release")
                     guards += ROUTE_AFTER_GUARDS
                 if sealed:
-                    require(self.tokens.count("routeSealed") == 3 + following + answered + rest and
+                    require(self.tokens.count("routeSealed") == 3 + following + answered + rest + change and
                             self.signatures["routeSealed"] ==
                             ["@past", "@decisions", "@index", "@position", "@height", "out"],
                             "unexpected sealed route reader")
                     guards += ROUTE_SEALED_GUARDS
                 if following:
-                    require(self.tokens.count("routeNext") == 3 and
+                    require(self.tokens.count("routeNext") == 3 + change and
                             self.signatures["routeNext"] == self.signatures["spendPast"],
                             "unexpected reader for the next grant")
                     guards += ROUTE_NEXT_GUARDS
                 if answered:
-                    require(self.tokens.count("routeAnswer") == 3 + helper and
+                    require(self.tokens.count("routeAnswer") == 3 + helper + change and
                             self.signatures["routeAnswer"] == self.signatures["spendPast"],
                             "unexpected reader for the offered answer")
                     guards += route_answer_guards()
                 if helper:
-                    require(self.tokens.count("routeHelper") == 3 + local_step and
+                    require(self.tokens.count("routeHelper") == 3 + local_step + change and
                             self.signatures["routeHelper"] == self.signatures["spendPast"],
                             "unexpected helper reader")
                     guards += ROUTE_HELPER_GUARDS
                 if local_step:
-                    require(self.tokens.count("routeStep") == 3 and
+                    require(self.tokens.count("routeStep") == 3 + change and
                             self.signatures["routeStep"] == self.signatures["spendPast"],
                             "unexpected reader after the local Step")
                     guards += ROUTE_STEP_GUARDS
                 if rest:
-                    require(self.tokens.count("routeRest") == 3 and
+                    require(self.tokens.count("routeRest") == 3 + change and
                             self.signatures["routeRest"] == self.signatures["spendPast"],
                             "unexpected reader at Rest")
                     guards += ROUTE_REST_GUARDS
+                if change:
+                    require(self.tokens.count("routeChange") == 3 and
+                            self.signatures["routeChange"] == self.signatures["spendPast"],
+                            "unexpected reader for a later outcome")
+                    guards += ROUTE_CHANGE_GUARDS
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],

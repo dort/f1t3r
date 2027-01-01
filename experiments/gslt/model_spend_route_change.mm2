@@ -1,0 +1,18 @@
+; The archive moved before Before could return the path to 17.
+; The earlier seal in the new snapshot must still be identical.
+(exec 11 (, (First $v 20 20 $grant $slot $page $ask $start $job)
+            (Pause46 $v $page $job $event)
+            (Repeated $v $at 20 21 $grant $slot $page)
+            (Original $v $ask $start $page $job Unknown))
+         (, (Pinned $v $at $ask $start $page $event)))
+; Check the later Pause, grant, response and optional current
+; Buffer journal against independent commands before continuing.
+(exec 12 (, (Pinned $v $at $ask $start $page $event)
+            (Rest $v $at 21 21 $next $event $ask $start $body $later $page $journal)
+            (ModelStarted $v 47 $next $event)
+            (AnswerModel $v 47 $body)
+            (Pause48 $v $later $journal))
+         (, (Both $v $ask $start $event)))
+(exec 13 (, (Both $v $ask $start $event)
+            (Continue $v 21 20 $ask $start Via 17))
+         (, (Action $v Linked $ask $start $event)))

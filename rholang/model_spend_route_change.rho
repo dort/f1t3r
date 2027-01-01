@@ -1,0 +1,42 @@
+  // Select one later outcome in a single snapshot. After a second
+  // Pause its page contains the exact checkpoint to replay at count - 1.
+  contract routeChange(@facts, @store, @job, @journal, @index, @height, out) = {
+    new selected, found in {
+      match [facts.nth(1), job] {
+        [_, ["Reported" ...tail]] => {
+          selected!("Held") |
+          routeNext!(facts, store, job, journal, index, height, *found)
+        }
+        [_, ["Offered", _]] => {
+          selected!("Offered") |
+          routeAnswer!(facts, store, job, journal, index, height, *found)
+        }
+        [["NoTurn"], _] => {
+          selected!("Step") |
+          routeStep!(facts, store, job, journal, index, height, *found)
+        }
+        [["Turn", ["Rest"]], _] => {
+          selected!("Rest") |
+          routeRest!(facts, store, job, journal, index, height, *found)
+        }
+        _ => {
+          selected!("Helper") |
+          routeHelper!(facts, store, job, journal, index, height, *found)
+        }
+      } |
+      for (@phase <- selected; @view <- found) {
+        match [phase, view] {
+          [_, []] => out!([])
+          ["Rest", [[[_, rows], [_, count, _, _, _]], _]] => {
+            new prior in {
+              routeSealed!(rows, journal.nth(0), index, count - 1, height, *prior) |
+              for (@previous <- prior) {
+                if (previous != []) { out!([phase, view, previous]) } else { out!([]) }
+              }
+            }
+          }
+          _ => out!([phase, view])
+        }
+      }
+    }
+  } |

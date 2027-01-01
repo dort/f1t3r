@@ -180,6 +180,12 @@ def check_outcome(run, reader, at, name, reservation, outcome, prior, writers, o
         require(later["report"][1] <= bound, "report after empty Before")
         when = later["report"][1]
         following.check_predecessor(prior, later, frozen[1], frozen[2][2])
+    check_successor(later, writers, when, earliest_ask=earliest_ask, earliest_outcome=earliest_outcome,
+                    buffered=buffered)
+    writers.extend(later["key"])
+
+
+def check_successor(later, writers, when, *, earliest_ask, earliest_outcome, buffered):
     require(earliest_outcome is None or earliest_outcome <= when, "outcome predates last observation of 20")
     require(earliest_ask is None or earliest_ask <= later["through"] - model_clients.WINDOW,
             "later Ask predates first observation")
@@ -189,7 +195,6 @@ def check_outcome(run, reader, at, name, reservation, outcome, prior, writers, o
         # Resume uses the Buffer deploy as the event. It is one writer
         # witnessed twice, and no other input can overtake that slot.
         require(later["event"] == buffered, "later question skipped the buffered input")
-    writers.extend(later["key"])
 
 
 def recover(run, batch, heights, *, capacity):

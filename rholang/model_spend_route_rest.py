@@ -79,7 +79,7 @@ MODEL = RouteRest(step.MODEL.client, step.MODEL.cutoff)
 def check_rest(item, journal, writers):
     """Register only the two additional writers. Confirmation and Pause are already on the page."""
     require(isinstance(journal, list) and len(journal) == 3, "missing Rest journal")
-    check_receipt(dict(number=journal[0]), dict(number=["Number", 46]))
+    check_receipt(dict(number=journal[0]), dict(number=["Number", item["number"] + 1]))
     match journal:
         case [_, [], []]:
             return None
@@ -104,7 +104,17 @@ def recover_seal(run, batch, heights, *, capacity):
     return reconstruct(run, batch, heights, capacity, rest=False)
 
 
-def reconstruct(run, batch, heights, capacity, *, rest):
+def check_change(run, read, heights, item, view, writers, bound, **limits):
+    """The RouteStep and RouteRest installations can check live outcomes through Step 48."""
+    ref, name, changed, offer_bound = answer.later_outcome(run, read, heights, "RouteStep", writers)
+    writers.append(ref)
+    when = heights[-1][2]
+    grant, outcome, repeated = changed
+    check_receipt(dict(seal=repeated), dict(seal=[view[0], [when, 20, 21, *view[1][3:]]]))
+    answer.check_outcome(run, ref, when, name, grant, outcome, item, writers, offer_bound, bound, **limits)
+
+
+def reconstruct(run, batch, heights, capacity, *, rest, change=check_change):
     run_id(run)
     require(type(capacity) is int and capacity > 0, "invalid byte capacity")
     read = model_past.verified_reader(batch, heights)
@@ -144,13 +154,8 @@ def reconstruct(run, batch, heights, capacity, *, rest):
         lower = at if item["head"] == 20 else None
         if current["head"] == 20:
             lower = observed
-        ref, name, changed, offer_bound = answer.later_outcome(run, read, heights, "RouteStep", writers)
-        writers.append(ref)
-        when = heights[-1][2]
-        grant, outcome, repeated = changed
-        check_receipt(dict(seal=repeated), dict(seal=[view[0], [when, 20, 21, *view[1][3:]]]))
-        answer.check_outcome(run, ref, when, name, grant, outcome, item, writers, offer_bound, bound,
-                             earliest_ask=at if rest else None, earliest_outcome=lower, buffered=buffered)
+        change(run, read, heights, item, view, writers, bound,
+               earliest_ask=at if rest else None, earliest_outcome=lower, buffered=buffered)
         ref, path = audit.checked_read(run, read, ["ReleaseHistory", "Continue", 21, pin])
         writers.append(ref)
         head = 21
