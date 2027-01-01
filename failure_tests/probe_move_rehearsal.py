@@ -1,4 +1,4 @@
-"""Exercise the restored bridge's complete scan in dort/if f5c8a84.
+"""Exercise the restored bridge's complete scan in dort/if 197e953.
 
 All records, deployments and effects are synthetic. Success reproduces
 specific gaps in stage A. No node, signing or HTTP client is used.
@@ -112,6 +112,28 @@ def compare(checkout, root):
     assert replay("unknown", before, first, unknown, fresh)[0] == ["03"]
     assert replay("held", before, first, unknown, fresh, held=True)[0] == []
     assert replay("released", before, first, unknown, owner, fresh, held=True)[0] == ["03"]
+    # Rehearsal table at 197e953. Keep 01 visible and insert 02
+    # after any response or supersede, before the fresh attempt 03.
+    for index, (snapshot, seen, following, held, expected) in enumerate((
+        (before, (), (), False, ["01"]),
+        ("sent", (), (), False, []),
+        ("answered", (), (), False, []),
+        (before, (answered,), (), False, ["02"]),
+        (before, (owner,), (), False, ["02"]),
+        (before, (unknown,), (fresh,), False, ["02", "03"]),
+        (before, (unknown,), (fresh,), True, []),
+    )):
+        calls, restored = replay(f"alias-{index}", snapshot,
+                                 first, *seen, alias, *following, held=held)
+        assert calls == expected
+        if snapshot in ("sent", "answered"):
+            reply = json.loads((restored.state / "replies/01").read_bytes())
+            second = restored.state / "replies/02"
+            if snapshot == "sent":
+                assert reply["outcome"] == "unknown" and "02" in restored.held and not second.exists()
+            else:
+                assert json.loads(second.read_bytes()) == dict(reply, request="02")
+
     for held in (False, True):
         calls, restored = replay(f"refused-{held}", before, first, unknown, proposal, refusal, fresh, held=held)
         decision = restored.allowance["decisions"]["07"]
@@ -128,3 +150,4 @@ if __name__ == "__main__":
     print("Pre-claim copy repeated 01. Sent and answered copies made no new call.")
     print("Final response closed 01 but a second ID for that attempt repeated it without the claim.")
     print("Stale copy lost the hold and changed a settled refusal to honoured/not-held.")
+    print("Second ID after an owner closure reached the provider. The retained hold blocked both later IDs.")
