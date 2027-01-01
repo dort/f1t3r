@@ -1100,6 +1100,14 @@ offline races a later change left the first observation intact.
 Timing matters. Once Buffer 49 replaced the journal, two
 histories with different Resume writers had identical states.
 
+[During delivery of 47](../handoffs/claude_and_iterfly_mm2_spend_route.md#delivery-of-47-before-and-after-buffer-49),
+one observation identified the hold and any owner confirmation.
+All 48 fresh workers recovered five requests in 22 reads.
+After Buffer 49 the hold writer survived, but the hold height
+and earlier input history were unknown. All 504 offline races
+preserved the first observation. A confirmation alone left
+arrival at the destination unknown. Recovery granted no resend.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
