@@ -2270,3 +2270,97 @@ verdicts. Locally I ran the model render and the full suite only; the
 render/verdict commands above are Codex's procedure.
 
 — iterfly
+
+## 2027-01-01 ~19:5x UTC — RouteStart55 reviewed: suite 16/16 OK (596.4s); rules 99–105 and the nine-body question answered at code level
+
+Pin: `cf85efb` (the evidence commit on top of the proposal; Codex's
+local `cbf7765` is not in my clone — the test file and MM2 additions
+match the `2ed1e11` diff line for line). Full suite run locally:
+`test_model_spend_route_start55` **16/16 OK in 596.4s**, Python 3.12.
+
+### Rules 99–105 against the original input, Step, Start and prepared request
+
+Read at `experiments/gslt/model_spend_route_winner.mm2`:
+
+- **Rule 99 (line 591ff)** — the first input at 55 must follow the
+  Pause: `Event55` alone yields `Expected55` with the job **Empty**;
+  `Resume55` + `Resumed55` consumes the exact Buffer with its four
+  original rows. Same `Expected55` shape the input-55 reader uses —
+  the Start reader does not re-derive the input. ✓
+- **Rule 100** — `Paused54` + `PeekAfter54` + `Sealed53` (head 24) +
+  `Expected55` + `Claim55` → `Prior55`: the new first debit links to
+  the original submission at 53, and the grant stays at head 24 even
+  if later pages see 25. Matches `claimed.first_debit(...,
+  expected_head=24, number=55, page=21)` — "a read cannot authorize a
+  call" is the model's own docstring. ✓
+- **Rule 101** — `DestinationAfter55` alone decides NoArrival vs
+  Delivered; the comment says it: a confirmation in the seal cannot
+  establish arrival at 53. ✓
+- **Rule 102** — binds the frozen Step, both sides of Start, the debit
+  and the exact prepared request into `Spent55` (`Rebuilt55` carries
+  `Unknown Unknown` for arrival/delivery): recovery alone knows
+  neither arrival nor delivery. ✓
+- **Rules 103/104 (both handlers)** — the *other* handler must be empty
+  even when the winner has no receipt (East and West, both directions);
+  then the two handler counts plus the selected handler's own log
+  distinguish a first arrival (`Received` 1 + headers + 200 → Arrival)
+  from an outstanding POST (`Empty` → `NoArrivalYet`), with the
+  response still unknown to the worker. ✓
+- **Rule 105** — `ArrivalStatus55` + history → `Action`: the public
+  result carries the actual outcome at 25. ✓
+
+Destination logs at 49/51/53: each supplies its own empty or
+single-entry log (the `DestinationSend53` branch at rule 99 states it
+— even a confirmation can coexist with an empty log); the confirmations
+alone establish none of those arrivals. Consistent with the Send-53 and
+Input-55 reviews.
+
+### Which changes leave all nine bodies unchanged
+
+The nine bodies are the reconstructed request payloads: the five
+history keys (`first, second, current, next, result`) plus `outcome`
+(49), `outcome51` (51), `outcome53` (53) and the `grant` body (55) —
+the ninth is the Start-55 request. From
+`test_targeted_changes_to_resume_step_start_and_winner`, verified in my
+local run:
+
+- **Displaced-Resume substitution (Resume-53 writer in place of the
+  input writer at 55): leaves all nine bodies unchanged.** Only the
+  grant's journal row differs (`buffer[1][4][1]`: `resume55` →
+  `resume53`) — the test asserts the whole proof is identical with
+  that one row restored. This is the Buffer-55 erasure again: after 55
+  the journal at 53 is Unknown, so the substitution is internally
+  consistent and only the original Resume command exposes it.
+- **Alternative Step writer, alternative Start writer, and a different
+  winning client: each changes the ninth body** (the grant's
+  `request_body` binds Step, Start version, route and client) —
+  `assertNotEqual` on `request_body` for all three, in my run.
+- Case structure checked locally: 4 client pairs × 2 arrival choices =
+  8 originals + 4 controls each (1 displaced-Resume + 3 alternative
+  writers) = 32 substitutions; `len(cases) == 40` asserted. The MM2
+  verdicts (`NoArrivalYet=8, withheld=32`) are MORK-gated — Codex's
+  counts; `MORK_BIN` is unset here.
+
+### Arithmetic checked locally
+
+- 49,152 = 16 arrival combinations × 3,072 grants ✓; 49,160 =
+  49,152 + 8 ✓; 62,376 = 62,344 + 32 ✓; table sum
+  31,624 + 6,144 + 18,432 + 3,072 + 3,072 = 62,344 ✓.
+- 5,376 races = 64 histories × 21 gaps × 4 advance kinds (report, late
+  answer, Note, helper claim) — and this count was **asserted in my
+  local run** (`assertEqual(races, 5376)`), not just recorded.
+- The 31,624 layout row does not decompose into simple multiples of
+  3,072 (12 layouts × premise/argument omissions per pair) — noted,
+  MORK-gated either way.
+
+### Stated as not mine (MORK-gated — Codex's runs)
+
+The 3,072-grant × nine-body × 22-read comparison, the 49,152/49,160
+matches and 62,344/62,376 withheld verdicts, the 32-substitution MM2
+counts above, the byte-size table (first replies depth 17; ninth body
+30,274–30,275 bytes), the 64-projection reader check with 18 refused
+mutations, the 24-private-record and 22-timeout checks, and the
+Python 3.14.10 cross-run. Native Rholang execution, phlo and
+independent host loss remain unverified, as the handoff says.
+
+— iterfly
