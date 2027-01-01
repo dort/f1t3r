@@ -72,6 +72,10 @@ def checked_change(run, read, heights, item, view, writers, bound, **limits):
     match changed:
         case ["Rest", [latest, journal], repeated]:
             later, _, _, added = sealed.checked_seal(run, reader, at, latest, position=21, max_head=21)
+            if limits.get("pinned_grant") is not None:
+                # The first observation already registered the Start.
+                # check_successor compares both writers with that observation.
+                added.remove(later["key"][1])
             writers.extend(added)
             rest.check_rest(later, journal, writers)
             following.check_predecessor(item, later, later["base"], later["context"])

@@ -571,6 +571,51 @@ ROUTE_REST_GUARDS = (
 )
 
 
+ROUTE_GRANT_GUARDS = (
+    live_route_entry("RouteGrant", "routeGrant"),
+    ("routeGrant", "readClaim", """match [job, facts.nth(4), journal.nth(2), index.nth(2).get("Route")] {
+      [["ModelJob", ["Question", input, step], "clientA", through, [client, start, at], recipe],
+       ["Model", number], [], [_, _, _, _, [_, _, route], _, _]] => {
+        if (((client == "clientA" and route == "East1") or
+             (client == "clientB" and route == "West1" and at > through)) and
+            not (through < 4) and not (at < (through - 4)) and not (at > height) and
+            index.nth(2).get("Route") == [start, number, input, step, [store.nth(1), recipe, route], client, at] and
+            index.nth(3) == [input, 1, 2, [step, start], []]) {
+          new live, prior in {
+            readClaim!(facts, store, job, journal.nth(0), index, step, height, *live) |
+            lookupNote!(index, [], *prior) |
+            for (@claim <- live; @slot <- prior) {
+              match [claim, slot] {
+                [["Unreported", _, _, _, _, [_, base, wait]], [_, [_, _, _, [_, spent]]]] => {
+                  new replay in {
+                    routeInput!(facts, store, ["ModelJob", job.nth(1), "clientA", through, [], recipe],
+                                [journal.nth(0), journal.nth(1),
+                                 ["ModelAsk", step, (through - 4), ["Request", input], store.nth(1),
+                                  ["At", number]]],
+                                [index.nth(0), index.nth(1), index.nth(2), spent], height, *replay) |
+                    for (@view <- replay) {
+                      match view {
+                        [_, _, trail, [fields, origin, question], seal] => {
+                          if (fields == ["clientA", through, [], recipe] and origin == base and question == wait) {
+                            out!([index.nth(2).get("Route"), claim, trail, seal])
+                          } else { out!([]) }
+                        }
+                        _ => out!([])
+                      }
+                    }
+                  }
+                }
+                _ => out!([])
+              }
+            }
+          }
+        } else { out!([]) }
+      }
+      _ => out!([])
+    }"""),
+)
+
+
 ROUTE_INPUT_GUARDS = (
     live_route_entry("RouteInput", "routeInput"),
     ("routeInput", "beforeAsk", """
@@ -1916,6 +1961,7 @@ class Processes:
                             '[index.nth(0)-1,[old,first],index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("resolveStep", "readDebit"): "[index.nth(0)-1,previous,index.nth(2),debit]",
                         ("routeStarted", "routeAsked"): "[index.nth(0),index.nth(1),index.nth(2),spent]",
+                        ("routeGrant", "routeInput"): "[index.nth(0),index.nth(1),index.nth(2),spent]",
                     }.get((self.name, channel), "index")
                     require(value == expected, f"unexpected Note index for {channel}")
                 elif param == "@rows":
@@ -2000,6 +2046,8 @@ class Processes:
         following = "routeNext" in bodies
         local_step = "routeStep" in bodies
         route_input = "routeInput" in bodies
+        grant = "routeGrant" in bodies
+        require(not grant or route_input, "grant needs the input projection")
         change = "routeChange" in bodies
         require(not route_input or (change and asked), "input needs the change reader and Ask projection")
         rest = "routeRest" in bodies
@@ -2197,10 +2245,15 @@ class Processes:
                             "unexpected reader for a later outcome")
                     guards += ROUTE_CHANGE_GUARDS
                 if route_input:
-                    require(self.tokens.count("routeInput") == 3 and
+                    require(self.tokens.count("routeInput") == 3 + grant and
                             self.signatures["routeInput"] == self.signatures["spendPast"],
                             "unexpected input reader")
                     guards += ROUTE_INPUT_GUARDS
+                if grant:
+                    require(self.tokens.count("routeGrant") == 3 and
+                            self.signatures["routeGrant"] == self.signatures["spendPast"],
+                            "unexpected grant reader")
+                    guards += ROUTE_GRANT_GUARDS
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],

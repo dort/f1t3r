@@ -87,7 +87,7 @@ def evidence(prior, response, page, command, writer, journal, state, reference, 
     return expected + observed, action
 
 
-class InputTests(StepFixture):
+class InputFixture(StepFixture):
     model = intake.MODEL
     pages = Reads
 
@@ -105,6 +105,31 @@ class InputTests(StepFixture):
         self.assertEqual(paused[4], asked[4])
         return (paused, heard, asked), (old, won, page, command, writer, events)
 
+    def later(self, asked, *, client=A, started=21188, winner="s47", outcome_at=None):
+        when = started + 1 if outcome_at is None else outcome_at
+        won = self.apply(asked, client, tagged(start(asked), routed.ROUTES[client]), winner, started, "ModelStarted")
+        report = ["ReportModel", *start(asked)[1:], winner, ["NoReply"]]
+        held = self.apply(won, client, report, "reported47", when, "ModelReported")
+        command = ["AnswerModel", *start(asked)[1:], winner, ["Wants", "open_tasks"], model_body.reports(winner)[1]]
+        offered = self.apply(won, client, command, "note47", when, "Note")
+        send = model_flat.pack(offered[2][1])
+        claimed = self.apply(offered, "helper", ["Start", send], "send47", when + 1, "Started")
+        return won, held, offered, claimed
+
+    def finish47(self, claimed, *, buffer):
+        send = model_flat.pack(claimed[2][1])
+        pending = self.apply(claimed, "owner", ["Unknown", send, "send47"], "held47", 21213, "Held")
+        if buffer:
+            pending = self.apply(pending, "agent", ["Buffer", "held47", "query-send"], "input49", 21214, "Buffered")
+        confirm = ["Confirm", "held47", [["Accepted", RUN, send, "send47"]]]
+        done = self.apply(pending, "owner", confirm, "owner47", 21215, "Recorded")
+        local = self.apply(done, "agent", ["Step"], "local48", 21216, "Ask")
+        pause = ["Answer", ["Number", 48], ["Rests"]]
+        after = self.apply(local, "helper", pause, "pause48", 21217, "Pause")
+        return local, after
+
+
+class InputTests(InputFixture):
     def walk(self, state, *, at=21187, later=None, gap=1, edit=None, capacity=CAPACITY):
         reads = Reads(state, at, edit, later=later, gap=gap)
         return reads, intake.recover(RUN, reads, [], capacity=capacity)
@@ -176,31 +201,13 @@ class InputTests(StepFixture):
             counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_spend_route_input.mm2", cases + controls)
             self.assertEqual(counts, dict(Hear=12, Ask=12, withheld=len(controls)))
 
-    def later(self, asked, *, client=A, started=21188):
-        won = self.apply(asked, client, tagged(start(asked), routed.ROUTES[client]), "s47", started, "ModelStarted")
-        report = ["ReportModel", *start(asked)[1:], "s47", ["NoReply"]]
-        held = self.apply(won, client, report, "reported47", started + 1, "ModelReported")
-        command = ["AnswerModel", *start(asked)[1:], "s47", ["Wants", "open_tasks"], model_body.reports("s47")[1]]
-        offered = self.apply(won, client, command, "note47", started + 1, "Note")
-        send = model_flat.pack(offered[2][1])
-        claimed = self.apply(offered, "helper", ["Start", send], "send47", started + 2, "Started")
-        return won, held, offered, claimed
-
     def test_first_phase_survives_an_append_in_every_gap(self):
         for queued in (False, True):
             (_, heard, asked), _ = self.turns(queued)
             # The final gap starts no later than 21207. Even the last
             # successful Before can therefore precede this new debit.
             won, held, offered, claimed = self.later(asked, started=21210)
-            send = model_flat.pack(claimed[2][1])
-            pending = self.apply(claimed, "owner", ["Unknown", send, "send47"], "held47", 21213, "Held")
-            if not queued:
-                pending = self.apply(pending, "agent", ["Buffer", "held47", "query-send"], "input49", 21214, "Buffered")
-            confirm = ["Confirm", "held47", [["Accepted", RUN, send, "send47"]]]
-            done = self.apply(pending, "owner", confirm, "owner47", 21215, "Recorded")
-            local = self.apply(done, "agent", ["Step"], "local48", 21216, "Ask")
-            pause = ["Answer", ["Number", 48], ["Rests"]]
-            after = self.apply(local, "helper", pause, "pause48", 21217, "Pause")
+            local, after = self.finish47(claimed, buffer=not queued)
             for state, at in ((heard, 21186), (asked, 21187)):
                 _, baseline = self.walk(state, at=at)
                 for later, phase in ((won, None), (held, "Held"), (offered, "Offered"),

@@ -164,7 +164,7 @@ def check_displacement(run, read, heights, item, grant, slot, writers, *, kind, 
 
 
 def check_outcome(run, reader, at, name, reservation, outcome, prior, writers, offer_bound, bound, *,
-                  earliest_ask=None, earliest_outcome=None, pinned_event=None, opening=None):
+                  earliest_ask=None, earliest_outcome=None, pinned_event=None, opening=None, pinned_grant=None):
     """Check the change at 21 against the last known head of 20 and the first evidence of 21."""
     if name != "RouteNext":
         later, _, _ = checked_answer(run, reader, at, reservation, outcome, prior, 21,
@@ -181,11 +181,13 @@ def check_outcome(run, reader, at, name, reservation, outcome, prior, writers, o
         when = later["report"][1]
         following.check_predecessor(prior, later, frozen[1], frozen[2][2])
     check_successor(later, writers, when, earliest_ask=earliest_ask, earliest_outcome=earliest_outcome,
-                    pinned_event=pinned_event, opening=opening)
-    writers.append(later["key"][1])
+                    pinned_event=pinned_event, opening=opening, pinned_grant=pinned_grant)
+    if pinned_grant is None:
+        writers.append(later["key"][1])
 
 
-def check_successor(later, writers, when, *, earliest_ask, earliest_outcome, pinned_event, opening=None):
+def check_successor(later, writers, when, *, earliest_ask, earliest_outcome, pinned_event, opening=None,
+                    pinned_grant=None):
     require(earliest_outcome is None or earliest_outcome <= when, "outcome predates last observation of 20")
     require(earliest_ask is None or earliest_ask <= later["through"] - model_clients.WINDOW,
             "later Ask predates first observation")
@@ -195,7 +197,11 @@ def check_successor(later, writers, when, *, earliest_ask, earliest_outcome, pin
         writers.append(later["event"])
     else:
         require(later["event"] == pinned_event, "later question skipped the buffered input or observed Event")
-    if opening is None:
+    if pinned_grant is not None:
+        # A live debit fixes the winner even if no outcome was visible yet.
+        keys = ("key", "through", "recipe", "client", "started", "model_route")
+        check_receipt({k: later[k] for k in keys}, {k: pinned_grant[k] for k in keys})
+    elif opening is None:
         writers.append(later["key"][0])
     else:
         require(opening["observed"] <= later["started"], "Start predates the open Ask observation")
