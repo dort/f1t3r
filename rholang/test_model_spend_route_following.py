@@ -217,6 +217,55 @@ class FollowingTests(ReceiptFixture):
                             for key in ("first", "second", "current", "next"):
                                 self.assertEqual(proof[key]["request_body"], expected[key]["request_body"])
 
+    def outcomes49(self, local):
+        _, _, asked, won = self.after_pause(local)
+        claim = [*start(asked)[1:], "s49"]
+        report = ["ReportModel", *claim, ["NoReply"]]
+        answer = ["AnswerModel", *claim, ["Wants", "open_tasks"], model_body.reports("s49")[0]]
+        return (self.apply(won, A, report, "report49", 21220, "ModelReported"),
+                self.apply(won, A, answer, "note49", 21220, "Note"))
+
+    def test_outcome_49_can_advance_the_head_in_every_gap(self):
+        # The first peek must remain at 21. Only the later counts can grow.
+        for resumed, client in product((False, True), (A, B)):
+            _, _, _, direct, queued = self.stages(resumed, client)
+            for local in (direct, queued):
+                reads, expected = self.walk(local)
+                for later in self.outcomes49(local):
+                    self.assertEqual(later[4][0], 22)
+                    for gap in range(1, 22):
+                        with self.subTest(resumed=resumed, queued=bool(local[2]), client=client,
+                                          job=later[2][0], gap=gap):
+                            moved, proof = self.walk(local, later=later, gap=gap)
+                            commands = deepcopy(reads.commands)
+                            if gap < 3:
+                                commands[3][2] = 22   # RouteHistory already observed 22.
+                            self.assertEqual(moved.commands, commands)
+                            self.assertEqual(moved.views[0], reads.views[0])
+                            self.assertEqual(proof["result"], expected["result"])
+                            self.assertEqual(proof["local"], expected["local"])
+                            for key in ("first", "second", "current", "next"):
+                                self.assertEqual(proof[key]["request_body"], expected[key]["request_body"])
+
+    def test_counts_cannot_regress_or_disagree_within_one_read(self):
+        _, _, _, direct, _ = self.stages()
+        _, later = self.outcomes49(direct)
+        for command, path, value in (
+            ("RouteFollowing", (2, 1, 2), 22),
+            ("RouteHistory", (2,), 20), ("RouteHistory", (2,), 23),
+            ("ReleaseHistory", (2, 2), 21), ("ReleaseHistory", (2, 2), 23),
+            ("ReleaseHistory", (1, 0, 0, 1), "ask49"),
+            ("RoutePair", (1, 2), 21), ("RoutePair", (1, 2), 23),
+            ("RoutePair", (2, 0, 2), 21), ("RoutePair", (2, 1, 2), 21),
+            ("SpendPrior", (0, 2), 21), ("SpendPrior", (0, 2), 23), ("SpendPrior", (1, 2), 21),
+        ):
+            def edit(signal, reply):
+                if signal[0] == command:
+                    replace(reply["details"][1], path, value)
+
+            with self.subTest(command=command, path=path, value=value), self.assertRaises(ValueError):
+                self.walk(direct, later=later, edit=edit)
+
     def test_step_must_reproduce_both_the_facts_and_the_journal(self):
         tracker = Trackers(self.source)
         arms = self.source.split("match [actor, facts, signal] {")[1].split("_ =>")[0].strip().splitlines()

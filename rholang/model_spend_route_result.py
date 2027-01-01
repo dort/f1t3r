@@ -108,7 +108,7 @@ def recover(run, batch, heights, *, capacity):
     return rebuild(run, batch, heights, capacity, reader, view)
 
 
-def rebuild(run, batch, heights, capacity, reader, view, *, delivery=None):
+def rebuild(run, batch, heights, capacity, reader, view, *, delivery=None, max_head=21):
     """Follow the first outcome through the immutable history, keeping its input evidence."""
     at = heights[-1][2]
     match view:
@@ -139,7 +139,7 @@ def rebuild(run, batch, heights, capacity, reader, view, *, delivery=None):
         writers.append(item["event"])
     else:
         intake.check_trail(trail, item["event"], previous, opening, writers)
-    proof = rest.follow(run, batch, heights, capacity, previous, fields, seal, writers, change=None)
+    proof = rest.follow(run, batch, heights, capacity, previous, fields, seal, writers, change=None, max_head=max_head)
     full = [*context[:3], [context[3][0], *chunk, *proof["next"]["context"][3][1:]]]
     proof["result"] = past.expanded_note(run, dict(item, buffer=trail), assignment, item["recipe"], full, capacity)
     return proof

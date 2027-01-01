@@ -1,7 +1,8 @@
 """Rebuild two sealed turns without a saved observation of the local Step."""
 from pathlib import Path
 
-from . import (check_replies, gslt, last_batch, model_clients, model_past, model_spend_audit as audit,
+from . import (check_replies, gslt, last_batch, model_clients, model_fresh_release_worker,
+               model_past, model_spend_audit as audit,
                model_spend_route_answer as answer, model_spend_route_next as following,
                model_spend_route_sealed as sealed, model_spend_route_step as step)
 from .probe import require
@@ -133,7 +134,7 @@ def reconstruct(run, batch, heights, capacity, *, rest, change=check_change):
     return proof
 
 
-def follow(run, batch, heights, capacity, item, fields, view, writers, change, **limits):
+def follow(run, batch, heights, capacity, item, fields, view, writers, change, *, max_head=21, **limits):
     """Rebuild from seal 20 under the constraints established by the first observation."""
     read = model_past.verified_reader(batch, heights)
     at = item["observed"]
@@ -146,7 +147,8 @@ def follow(run, batch, heights, capacity, item, fields, view, writers, change, *
     page, rows = audit.last_pause(run, read, cursor)
     ref, history = audit.checked_read(run, read, ["RouteHistory", 19])
     observed = heights[-1][2]
-    current, assignment, chunk, earlier = sealed.checked_seal(run, ref, observed, [[cursor, rows], history], max_head=21)
+    current, assignment, chunk, earlier = sealed.checked_seal(run, ref, observed, [[cursor, rows], history],
+                                                              max_head=max_head)
     require(item["head"] <= current["head"], "regressed sealed history")
     following.check_predecessor(current, item, item["base"], item["context"])
     check_receipt(dict(value=item["value"], prediction=item["prediction"]),
@@ -156,7 +158,8 @@ def follow(run, batch, heights, capacity, item, fields, view, writers, change, *
     pin = [20, *item["key"]]
     path = []
     if current["head"] == 20:
-        ref, path = audit.checked_read(run, read, ["ReleaseHistory", "Before", pin], allow_empty=True)
+        command = ["ReleaseHistory", "Before", pin]
+        ref, path = audit.checked_read(run, read, command, allow_empty=True)
         writers.append(ref)
     if path == []:
         # Head 20 alone bounds the next outcome. The first reader
@@ -167,14 +170,17 @@ def follow(run, batch, heights, capacity, item, fields, view, writers, change, *
             lower = observed
         if change is not None:
             change(run, read, heights, item, view, writers, bound, earliest_outcome=lower, **limits)
-        ref, path = audit.checked_read(run, read, ["ReleaseHistory", "Continue", 21, pin])
+        # Continue names the same immutable slot at 20. Its minimum
+        # follows the last observed count even if another Note arrived.
+        command = ["ReleaseHistory", "Continue", max(21, current["head"]), pin]
+        ref, path = audit.checked_read(run, read, command)
         writers.append(ref)
-        head = 21
-    else:
-        head = 20
     prior = following.checked_via(path, current, history[4])
+    require(isinstance(prior, list) and len(prior) == 8, "missing release before the sealed Note")
+    head = model_fresh_release_worker.page_count(command, prior[2])
+    require(head <= max_head, "unexpected release head")
     proof = sealed.rebuild(run, batch, heights, capacity, current, assignment, writers, ref, prior,
-                           head=head, max_head=21)
+                           head=head, max_head=max_head)
     return following.expand_next(run, proof, item, fields, item["recipe"], item["context"], chunk, capacity)
 
 

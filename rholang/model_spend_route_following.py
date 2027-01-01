@@ -81,7 +81,8 @@ def recover(run, batch, heights, *, capacity):
         writers.extend([*item["delivery_status"][1:], *extra])
         item.update(pending_input=local["job"][1] if local["job"] else [], delivery_events=local["events"][:2])
 
-    proof = result.rebuild(run, batch, heights, capacity, reader, ["Helper", view[:3], view[4]], delivery=delivery)
+    proof = result.rebuild(run, batch, heights, capacity, reader, ["Helper", view[:3], view[4]],
+                           delivery=delivery, max_head=22)
     return dict(proof, local=local)
 
 
