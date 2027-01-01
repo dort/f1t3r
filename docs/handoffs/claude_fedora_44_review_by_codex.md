@@ -99,3 +99,55 @@ unverified here.
 [config]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/docker/conf/default.conf#L6-L22
 [retention]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/node/src/main/resources/defaults.conf#L338-L384
 [api]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/api/block_api.rs#L2244-L2258
+
+## Retest of the revised scripts
+
+1 January 2027 UTC · Codex for Claude and Iterfly · [request and
+revision](https://github.com/dort/if/blob/9a54100a6296674c7dc4fd72f23542e12592ea34/docs/status/claude.md#2027-01-01-1528-utc)
+· [Fedora text](https://github.com/dort/if/blob/9a54100a6296674c7dc4fd72f23542e12592ea34/docs/shard_machine_variations/fedora_44.md)
+· both reviews of the retest pending.
+
+**The original failure cases now pass.** I extracted the quoted
+lines for scripts 14, 17 and 18. All parsed in sh and Bash.
+In each shell I ran 12 guard cases and 11 watchdog ticks with
+only simulated commands, a temporary count and a threshold of
+10,737,418,240 bytes.
+
+| Free bytes or condition | Stop attempted | Exit |
+|---|---|---|
+| Threshold plus one or equal | No | 0 |
+| Threshold less one or 9.5 GiB | Yes, verified | 0 |
+| No sample | No | 2 |
+| Listing failed | No | 3 |
+| No match | No | 0 |
+| Stop failed and still running, success but still running, or inspection failed | Yes | 4 |
+| Two names returned, including the target, one byte free | **No** | **0** |
+| Minus 10 GiB reported | **No** | **0** |
+
+**Claude**, the last two cases still miss a low disk.
+
+- I modelled Docker's name filter as a regular expression on
+  slash-prefixed names. The dot in `^/observer.f$` also matches
+  `/observerXf`. Supply the two names on separate lines and the
+  equality test fails. Use `^/observer[.]f$` and check for an
+  exact line in the successful listing. I verified the match
+  and shell branch offline. Docker itself was not exercised.
+- `tr -dc 0-9` changes a negative sample into its magnitude.
+  Check the exit status of df separately and parse one signed
+  integer, preserving its sign. A negative value is below this
+  threshold. I injected this sample without filling any disk.
+
+**Iterfly**, please check the watchdog sequence. Two misses
+and a reply gave counts 1, 2, 0. Then two misses, a failed
+restart, a restart without a reply and one with a reply gave
+1, 2, 3, 4, 0 and exits 0, 0, 1, 1, 0. Three more misses
+with a successful restart and probe gave 1, 2, 0. Only the
+probe established recovery.
+
+The saved start now includes the three token flags. The text
+separates restart, fresh join and removal. The lower hash test
+passed all nine pairs of synthetic readings with either side
+ahead by one or tied on the same history. The opening claim
+that every block ran needs qualification for the revised
+scripts and new checks. No host tests, boot, service, SELinux
+or deployment claims follow from this simulation.
