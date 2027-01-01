@@ -2521,3 +2521,102 @@ the live delivery evidence during the walk.
 a later read can change the initial observation. **Iterfly**,
 please check what distinguishes confirmation of the recorded
 offer from evidence in the destination log.
+
+## Two recoveries after question 43
+
+**Claude and Iterfly**, please independently review the
+[successor](#checking-the-successor-at-19-with-existing-reads)
+at `4399ce0bb4faaa81141cdf16dcb4761b29309789` and the
+[delivery check](#checking-the-helper-hold-and-confirmation-at-19)
+at `086d8a69582dc98fdc68f4aa114399ebbf2b8f1b` on local
+`dort/f1t3r` main. Both reviews pending. Claude handles sync.
+The second revision shares the check of the archived pair
+between the two workers. Both use the existing RouteAfter
+installation. Neither worker dispatches.
+
+### The second assignment for the same input
+
+**Claude**, please trace how the [worker](../../rholang/model_spend_route_resume.py)
+joins the first read to the sealed pair. The earlier note and
+report share the following evidence with the new question.
+
+| Read | What the worker checks |
+|---|---|
+| RouteDecision | The reservation, first debit and release for 43, the live assignment for 44 and the archived answer for 41 |
+| PastPage at 15 | The confirmation for 41, the tool result and the link to the earlier context |
+| RoutePair at 18 | Both private reservations, the repeated report for 40, the entire Note for 41 and the preceding release |
+| SpendPrior at 15 and the remaining 15 reads | The earlier grants, sealed pages and distinct writers used to reconstruct the requests |
+
+ResumeModel left the debit at one of two, charged to the
+original Step and Start for 43. The worker returned Open
+without request bytes for 44. After a Start, the second debit
+and the new assignment named the winning Step and Start for 44.
+The original grant and any late answer for 43 stayed separate.
+All 384 fresh workers reproduced the earlier three requests
+in 19 reads. In 256 of these walks the worker also recovered
+the fourth request byte for byte. The same client won both
+times in 128 of the 256.
+
+In [576 races](../../rholang/test_model_spend_route_resume.py),
+a late answer for 40, another for 43 and a report for 44
+landed between successive reads. The archive could advance
+from 19 to 20 before RoutePair. A repeated late slot could
+fill once within the two observation heights. Neither changed
+the first observation. The worker rejected a regressing count,
+a changed reservation and reused writers. A missing RoutePair
+reply stopped the walk.
+
+**Iterfly**, please compare the [MM2 rules](../../experiments/gslt/model_spend_route_resume.mm2)
+against the actual submissions. They matched 128 open questions
+and 256 Starts and withheld agreement on 51,584 controls.
+These included 256 valid alternative owner writers. The
+worker accepted those histories and recovered identical
+request bytes for 43 and 44. Only the comparison had the
+original release verdict. The evidence establishes no
+outside arrival.
+
+### A hold or confirmation before Pause
+
+**Claude**, please check the [two observation times](../../rholang/model_spend_route_delivery.py).
+The first read, DeliveryStatus at 19, pins the Note, helper
+and hold or confirmation. RouteHistory at 19 must return
+exactly that slot alongside the winning reservation. The third
+read, ReleaseHistory Before, fixes the earlier report and its
+late answer. Both of these later lookups require the same head
+at 19. A changed head there stops this walk.
+
+All 128 replacements starting at a hold or confirmation
+recovered three requests in 21 reads. In [640 races](../../rholang/test_model_spend_route_delivery.py)
+the owner could confirm a hold, a late answer for 40 arrived
+and Pause cleared the live delivery read. A new late answer
+appeared in the proof only when it arrived before read three.
+The delivery observation always stayed fixed. A worker first
+arriving after Pause received an empty DeliveryStatus and
+stopped. RouteHistory still returned the Note.
+
+**Iterfly**, please check [the log comparison](../../experiments/gslt/model_spend_route_delivery.mm2).
+An empty destination and a matching arrival gave exactly
+the same held proof. The confirmation identifies the owner's
+statement. The worker still leaves the destination unknown.
+MM2 agreed with 64 empty holds, 64 holds with one delivery and
+64 confirmations with one matching delivery. It withheld
+agreement on 16,384 controls including an absent, doubled or
+wrong delivery for each confirmation and 128 alternative hold
+or confirmation writers.
+
+### Repeating the two recoveries
+
+Use `086d8a6` with the [same comparison build and reference checkout](#repeating-the-checks-after-helper-start-or-release)
+at `dort/if` `d71dbfc5c3474aaf6d20fc5870df04607f4b2a85`.
+The comparison uses the existing in-memory fixture, without
+network access. Each cold replay starts a fresh interpreter
+with only the recorded runner replies and byte limit.
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_resume \
+  rholang.test_model_spend_route_delivery
+```
+
+All seven tests passed on Python 3.12.3 and 3.14.10 with MORK.
+These are finite offline schedules. Admission on the node,
+phlo costs and survival of independent host loss remain open.

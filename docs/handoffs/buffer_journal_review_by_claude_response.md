@@ -71,8 +71,8 @@ The test lists the missing precondition for each of the other
 14 kinds. In particular, Keep clears the pending job. The
 fixture takes that alternative before adoption and checks the
 change. During a buffered query there is no comparison to close.
-This checks reachable examples and guard reasoning, not all
-possible executions of the node.
+This checks reachable examples and guard reasoning. It leaves
+other node executions unverified.
 
 ### Earlier installations
 

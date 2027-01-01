@@ -296,6 +296,14 @@ the independent destination log to distinguish a helper
 claim with zero deliveries from one with a single matching
 delivery. A late model answer stayed with the release.
 
+[After ResumeModel](../handoffs/claude_and_iterfly_mm2_spend_route.md#the-second-assignment-for-the-same-input),
+the worker recovered the release for 43 and the assignment
+for 44. Only a winning Start supplied the second debit and
+the fourth request. On [the delivery path](../handoffs/claude_and_iterfly_mm2_spend_route.md#a-hold-or-confirmation-before-pause),
+the hold or confirmation survived a Pause during recovery.
+The destination stayed unknown until a separate comparison
+checked the log. These reads authorize no dispatch.
+
 ## Can we drop the bridge?
 
 **Yes as a separate process.** A model client can read a settled
@@ -1649,7 +1657,10 @@ Report successful continuation separately from safe holds.
 | f1t3r RouteOutcome at 19 and MM2 comparison of the offer, hold and late answer for 43 | `f4805bac47056c89dd2e613cff1bcea57f0e57c6` |
 | Reference checkout for the RouteOutcome comparison | `dort/if` `486254c0de79ad99e7f6caf7c4eecd7eb70a0d8b` |
 | f1t3r RouteAfter and MM2 comparison after helper Start or release for 43 | `473667c63669f07ce0dc6aff913084c480b11cf9` |
-| Reference checkout for the RouteAfter comparison | `dort/if` `d71dbfc5c3474aaf6d20fc5870df04607f4b2a85` |
+| f1t3r rendered Buffer comparison and unsigned RouteAsked script | `d0d0bdab368dedc2c6f980a8d9b93f3d8b963ac1` |
+| f1t3r recovery and MM2 comparison of the assignment for 44 | `4399ce0bb4faaa81141cdf16dcb4761b29309789` |
+| f1t3r recovery and MM2 comparison of the hold and confirmation for 43 | `086d8a69582dc98fdc68f4aa114399ebbf2b8f1b` |
+| Reference checkout for RouteAfter, the unsigned script and both recoveries | `dort/if` `d71dbfc5c3474aaf6d20fc5870df04607f4b2a85` |
 | Reference bridge, caller and in-memory handler for the route comparison | `dort/if` `942f90b07e7a571eb21e4e7c6aececd4a9926510` |
 | f1t3r Ask 40 assignment and repair base across Inspect, QueryAttempt and Decision | `0c2c5b8dc1bc3e212a8f13e3920dd3ef23932889` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |
