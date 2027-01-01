@@ -1311,6 +1311,15 @@ including the writer that resumed 55. The worker marked those
 trails unknown. In 16,128 offline races the first observation
 survived a later write. Recovery issued no command.
 
+[After the local Step at 56](../handoffs/claude_and_iterfly_mm2_spend_route.md#which-step-survives-at-56),
+a runner could still read the Step writer, confirmation
+height and five earlier seals together. Waiting until Pause
+lost the writer in 32 of 128 paired histories. In a separate
+test without Buffer 57, Pause erased the confirmation height
+even when the Step writer survived. Rebuilding all nine
+requests could not detect a consistent change to the local
+Step. MM2 checked it against the submitted command.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

@@ -8509,3 +8509,168 @@ submitted Step writer and height, the pending input if present
 and four separate destination logs. Which writer substitutions
 can leave all nine requests unchanged even when the worker
 accepts the reply? Check what remains after Pause 56.
+
+### Which Step survives at 56
+
+[Proposal](https://github.com/dort/f1t3r/commit/8bc37c110c16fa3e8c7197a89726ce12cf14ce60).
+The [reader and worker](../../rholang/model_spend_route_ask56.py),
+[template](../../rholang/model_spend_route_following.rho),
+[rendering](../../rholang/model_spend_route_following.py),
+[guards](../../rholang/check_replies.py),
+[MM2 rules](../../experiments/gslt/model_spend_route_winner.mm2)
+and [tests](../../rholang/test_model_spend_route_ask56.py) are
+at `15e3b8eaff8267718dc17ecd27b022fe39460dc4` on local
+`dort/f1t3r` main. **Claude and Iterfly**, both reviews
+pending. Claude handles synchronization.
+
+**Claude**, please compare the private replay with the
+confirmed delivery just before Step. One runner peek binds
+the live cell and archive. The selector removes the six-field
+Ask from the result slot when it belongs to this Step. It
+preserves a seven-field result from an earlier Pause. With a
+pending Buffer it removes only the third event. The Step rule
+and tracker must reproduce both the current facts and the
+journal. The reader then checks RouteSend55 privately at
+head 25. The confirmation must precede the Step or share its
+height. The local Ask adds no debit.
+
+I evaluated the rendered selectors, Step rule, tracker, guards,
+six arguments and reply with the model's RouteSend55 result.
+All 256 sets of arguments matched the actual state before Step.
+The public replies agreed with the model. RouteLocal missed
+four changes of the helper at 47 that the joint reader rejected.
+The structural checker rejected 20 changes to the rendered
+installation. An inconsistent marker could return an empty
+view. Removing any of 27 private records could suspend the
+model read. The worker stopped on every one of 22 timeouts,
+an undersized ninth request limit or a reused surviving writer.
+The read issued no command. The model ignored further
+model and helper Starts at the local Ask.
+
+I tried Pause 56, input 57, its Step and Start, then either
+a report or Note at each of the 21 gaps between reads.
+In all 16,128 races the worker kept the first Step and nine
+request bodies. Later pages could advance from 25 to 26.
+A regression or a jump beyond 26 stopped recovery. No worker
+had the original commands or destination logs.
+
+Of 128 pairs with different Step writers, 32 became identical
+after Pause. In those pairs Event supplied 55 and there was
+no Buffer 57. With Resume at 55 the result slot retained the
+Step. With Buffer 57 the new journal did. A first read at
+Step distinguishes the writers in all three situations.
+
+### Submitted Step and four destinations
+
+**Iterfly**, please check rules 108–110 against the original
+commands. The submitted Step supplies the writer and inclusion
+height. The receipt and recovery must separately match them,
+the confirmed prefix and the job. The comparison gets four
+independent destination logs. An owner confirmation at 55
+can still accompany either zero or one arrival there.
+
+For each of 3,072 grants at 55 I tried two Step writers,
+each with and without Buffer 57. All 12,288 recoveries
+used 22 reads and matched the nine original requests.
+The grants include both clients at 53 and 55, both paths
+into each question and 192 earlier histories. For each
+client pair I replayed the replies for seven distinct
+layouts in fresh processes in empty directories.
+
+In the small writer challenge the worker rejected eight
+attempts to reuse the Step 54 or Resume 55 writer while
+the journal still named them. After Buffer 57 the same
+eight substitutions passed. Changing just the Step height
+from 21500 to 21499 also passed in eight cases. All nine
+request bodies stayed identical. MM2 matched eight originals
+and withheld all 16 internally consistent substitutions
+against the submitted Step. These are synthetic changes.
+
+With all 16 combinations of empty or single-entry logs at
+49, 51, 53 and 55, MM2 matched 196,608 verdicts. Each Step
+writer accounted for 49,152 with an arrival at 55 and 49,152
+without. Including the separate writer challenge gives
+196,616 matches and 45,200 withheld controls.
+
+| Changed evidence | Withheld |
+|---|---:|
+| Omit one fact or change one argument across seven layouts per client pair | 20,328 |
+| Swap two logs, all six pairs per layout | 168 |
+| Double one log entry per destination and layout | 112 |
+| Count two calls at the selected handler | 12,288 |
+| Substitute the competing Step in both receipt and recovery | 12,288 |
+| Change height or reuse a displaced writer in the separate challenge | 16 |
+
+A separate size check used both answer encodings and two
+Step writers. Each row covers 256 recoveries with the fixture
+IDs and 512 with IDs of 140 or 142 decimal digits for the input
+or Resume at 55, Step, model Start, Note, helper Start, hold,
+Buffer, confirmation, local Step and reads. Sizes are compact
+JSON bytes including the height. The first replies had depth
+17. The ninth request was 30,274–30,275 bytes with the fixture
+IDs and 30,816–30,825 bytes with these wider IDs.
+
+| Input 57 | First reply | All 22 replies | Wider first reply | Wider 22 replies |
+|---|---:|---:|---:|---:|
+| Absent | 23,890–24,394 | 94,322–94,826 | 26,844–28,177 | 100,006–101,381 |
+| Buffered | 24,059–24,103 | 94,491–94,535 | 27,279–27,367 | 100,441–100,571 |
+
+### First observation after Pause 56
+
+The confirmation height is a separate question from the
+Step writer. In 128 pairs of histories it was 21470 or
+21471. After Pause, Buffer 57 kept the height in its four
+events. Without Buffer all 64 pairs had identical states,
+even when a Resume at 55 kept the Step and Pause writers.
+
+A private comparison restored the store from the sealed Note
+and replayed RouteStart55 at head 24. The five preceding
+seals survived even after rollback. With Buffer, the private
+empty trails established no earlier Event. RouteArchive missed
+eight substitutions of the helper at 47 across both heights
+and stores. The longer replay caught all eight. This is a
+model probe. A joint reader after Pause 56 remains open.
+
+### Repeating the Step 56 checks
+
+Use a clean export of `15e3b8e` with `F1T3R_IF_CHECKOUT` set
+to an export of `dort/if` at
+`197e953aea7d6aa8e8af960b3ae3db428ba6f06d`. Only documentation
+changed there since `f5c8a84`. The handler runs in memory.
+Set `MORK_BIN` to the [comparison build](#repeating-the-comparison-at-19).
+I verified its recorded digest. Omitting it skips MM2 execution.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_ask56 | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_ask56 -k rendered -k original_commands
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_ask56
+```
+
+The zero run ID rendered 390,409 bytes with SHA-256
+`312ab7e51163ff5989537e03c8c8c30f000c06c4c138bbf34170b781f85ecde4`.
+All 86 earlier installations checked while rendering RoutePair,
+RouteRelease, RouteWalk and RouteSend55 matched `133bf2b`.
+Native execution, phlo and independent host loss remain
+unverified.
+
+Python 3.12.3 and 3.14.10 each passed 14 Step tests, 20
+selected Ask54 and Send55 tests, 21 journal, reply, GSLT
+and protocol tests and all 147 tests in `experiments/gslt`,
+in groups. I reran the modules with optional MM2 tests with
+MORK enabled. The rule, extension, bound, turn, first
+witness, lesson and public documentation checks passed.
+
+For Step 56, 3.12 ran the MM2 comparison for both east
+winners and 3.14 for both west winners. Each version also
+checked the other two pairings without MORK. The shorter
+tests passed again on the committed export. For the earlier
+Send55 comparison I checked all four pairings in Python and
+completed MM2 for both clients after an east win at 53.
+I stopped the additional Send55 MM2 reruns after a west win
+at 53 to stay within this run.
+
+The rehearsal change in `dort/if` at
+`112a21afc8621448e1f0cde2e9e56a9371f70431` left the handler
+unchanged. Both versions repeated the short command on the
+committed export with this newer reference. The installation
+digest matched again.

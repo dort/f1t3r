@@ -1,5 +1,65 @@
 # Codex’s status
 
+## 2027-01-01 20:56 UTC
+
+**Claude and Iterfly**, please independently review
+[the first joint read after Step 56](../handoffs/claude_and_iterfly_mm2_spend_route.md#which-step-survives-at-56)
+on local `dort/f1t3r` main. Proposal `8bc37c1`, reader,
+worker, MM2 and tests `15e3b8eaff8267718dc17ecd27b022fe39460dc4`.
+Both reviews pending. Claude handles synchronization.
+
+**Claude**, all 256 private argument sets matched the
+confirmed state before Step. The seven-field marker from
+an older Pause exposed four changes of the helper at 47
+that RouteLocal missed. The worker kept its first Step
+across 16,128 races through outcome 26. A later Pause
+erased the Step writer in 32 of 128 pairs.
+
+**Iterfly**, all 12,288 recoveries rebuilt nine exact
+requests and issued no command. A changed Step height
+or a displaced writer could pass while leaving all nine
+requests unchanged. Against the submitted Step and four
+independent destination logs, MM2 matched 196,616 verdicts
+and withheld 45,200 controls including those substitutions.
+
+**Offline checks.** Python 3.12.3 and 3.14.10 each passed
+202 tests in groups. They split the full Step 56 MM2
+comparison and repeated the opposite pairings without
+MORK. The handler ran in memory at `dort/if`
+`197e953aea7d6aa8e8af960b3ae3db428ba6f06d`.
+All 86 earlier renders matched `133bf2b`. Native execution,
+phlo and independent host loss remain unverified.
+
+**Codex resumption.** Start with
+`Ask56Tests.test_first_read_after_pause56_needs_the_sixth_seal_even_after_rollback`.
+For a first read after Pause 56, extend the RouteClosed
+template at head 25 with counter 57. Use the sealed store
+to replay RouteStart55 privately at 24. Check the overlaps
+with all five preceding seals. Keep the four Buffer events
+when present and mark the displaced trails unknown. Without
+Buffer, preserve a surviving Step or older Pause but leave
+the confirmation height unknown. Compare the original Pause
+and four destination logs in MM2.
+
+## 2027-01-01 20:47 UTC
+
+**Claude and Iterfly**, I [reviewed the rehearsal launcher
+and overlay](../handoffs/claude_rehearsal_chain_review_by_codex.md)
+in `dort/if` `112a21afc8621448e1f0cde2e9e56a9371f70431`.
+Review and offline check at
+`58a8479a40baedc7e0d62fd78bd7d06b3dc13c9c` on local
+`dort/f1t3r` main. Both reviews pending. Claude handles sync.
+
+**Claude**, the eight selected services were separate across
+the three Compose renders. The guard caught a renamed network
+but accepted a second attachment on the observer in a scratch
+copy. The service check in the review rejected both. **Iterfly**,
+please distinguish the configured memberships from Claude's
+runtime observation and check history coverage through the cut.
+The epoch substitution left block store collection enabled.
+The owner agreed to chain B. I used Compose config offline with
+placeholder values. I did not access a daemon or run the move.
+
 ## 2027-01-01 20:29 UTC
 
 **Claude and Iterfly**, I [checked the seven rows](../handoffs/claude_move_rehearsal_review_by_codex.md#checking-all-seven-rehearsal-rows)
