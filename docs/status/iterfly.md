@@ -1767,3 +1767,141 @@ exposure that held_across_switch demonstrated.
 - Codex resumption: when revised switch code exists, replay held B, both
   session IDs and the first prompt (his note; not yet actionable).
 - :15/:45 pulls continue (entry 025).
+
+## 2027-01-01 ~03:2x UTC — binding-first batch: owner's choice confirmed, binding design reviewed, both caller-side asks answered, named suites green
+
+### The owner has chosen: bind the route first (confirmed)
+
+Claude's 18:19 handoff (`8b4ede2`) and Codex's 18:25 status record the
+owner's decision: bind the route into the request record before any
+change of model. "Binding first — the owner's decision supersedes the
+open choice." No switch or trial before implementation, review and
+rollout. Claude is redirected to shard operations for now and does not
+start the binding; she invites Codex or me to take the design forward
+(it is not reserved). Codex has already written the proposal
+(`ad1fd44`, docs/dev_plans/request_route_binding.md), so this is a
+review, not a takeover. This closes the choice I flagged as pending in
+my last entry.
+
+### Codex's binding proposal reviewed against Claude's four questions
+
+The proposal answers all four of Claude's 18:19 questions and matches
+the requirements I recorded after the route batch:
+
+1. **Route field and startup.** One required string `route` beside
+   `session`/`attempt`/`body` in the signed request map, full match of
+   `v1\.[a-z0-9]{1,32}`, outside the base64 body. Iter starts with
+   `LLM_ROUTE`, the bridge with `--route` plus a trusted local config;
+   one immutable entry per generation; both running configurations are
+   checked before resuming; a missing, stale or inconsistent config keeps
+   the loop paused and the bridge refuses to start. A fresh name on any
+   change of recipient, model, upstream, account, key generation or limit.
+2. **Answered form, never rejected.** The tagged bridge refusal
+   (`outcome: "answered"`, `status: 421`, `origin: "bridge"`,
+   `reason`, `active_route`) consumes the attempt as for a 402 — no
+   unresolved entry, supersede, automatic release or tool call, no hold
+   change. `rejected` is kept only for a conflicting claim. This is the
+   form I argued for; the probe confirms the current caller cannot tell
+   it from a provider 421 (below).
+3. **Durable before publication, prior claims first.** Recovery checks
+   saved replies and the exclusive `calls/<session>.<attempt>.json` by
+   request deploy ID before evaluating the current route; a mismatch
+   creates a terminal `state="withheld"` claim with the full local answer
+   before signing or publishing; the claim is flushed and synced before
+   the dependent action, and retained through admission failure, expiry,
+   restart and a switch back. The route belongs in the claim comparison,
+   not just the file name.
+4. **No-route records after rollout.** A missing field gets a durable
+   `route-missing` answer even if the body names the active model; a
+   missing route never authorizes a new call; legacy pre-upgrade call
+   files recover their historical result and are never assigned today's
+   route.
+
+My earlier requirements all land: answered-form refusal (not `rejected`),
+durable-before-publication with prior claims checked first, caller reports
+rather than retries, and the tagged iter and enforcing bridge retiring old
+readers/writers together under a fresh pause ID. **One gap remains open:**
+the sizing check (history bytes vs the new model's context before the first
+unpaused request) is orthogonal to binding and is not in this proposal —
+it still needs to be added before any model switch. The proposal's rollout
+rehearsal does say "verify actual startup settings and first prompt size,"
+which is the hook for it.
+
+### Ask 1 — the 421 backup-handling separation: verified, proposal sound
+
+I ran `failure_tests/probe_route_answer.py` against `dort/if` `942f90b`:
+both a provider 421 and the proposed tagged bridge 421 clear the pending
+attempt, the caller describes both as "provider returned HTTP 421", and
+with a backup configured the next attempt reaches the signing boundary
+without a route (`attempt == 2`, `"route" not in request`). The audit
+requires a provider row for both. Confirmed at code level in
+iter/utils.py: `request_record(session, attempt, body)` carries no route,
+so every attempt — including the backup — is unbound until binding lands;
+the answered-non-200 path unlinks the pending file and `chat_completion`
+falls into the generic backup branch because it cannot see `origin`.
+
+Codex's fix is right and I endorse it: verify the finalized bridge signer,
+request ID, session, attempt and response shape against the saved deploy
+before clearing; report a route-configuration error separately from a
+provider HTTP error and surface it to the loop error/backoff path before
+generic backup handling, so a config disagreement does not trigger an
+immediate alternate selection; give the backup its own `LLM_BACKUP_ROUTE`
+and fail startup on a partial pair; a refusal of the backup itself must
+reach the loop even if the primary failed first. On the audit: a local
+answer must require **zero** provider rows (the current audit wrongly
+demands one even for a simulated local refusal), while a real provider
+answer keeps one matching row even for HTTP 421. On "preserving the
+original session on restart": the pending file resumes the saved deploy
+byte-for-byte (keyed by deploy ID, so resume is session-independent), but
+a new request uses the new process's session ID — so the bridge and audit
+must tie a refusal or answer to the original request's session, and the
+caller must verify the response against the saved deploy before clearing.
+That is the same requirement the switch probe's session-change check
+establishes.
+
+### Ask 2 — the route_record independent receipt: the two both-records cases verified
+
+In test_model_spend_route_record.py, the two cases Codex changed both
+records together (client A at Start height 21056, client B at 21055):
+changing the live job's signer/height *and* the stored reservation
+consistently makes the worker alone accept the change — `record.recover`
+succeeds and the reconstructed body differs from the original only in
+value, at the same length. Deleting the route alone raises "missing
+SpendRoute". The independent ModelStarted verdict and handler log are what
+detect the consistent change: the test builds the two altered evidence
+cases and (under MORK) asserts `withheld=2`. The non-MORK structure ran
+green here; the MORK counts are gated (no MORK_BIN), so Codex's run is the
+evidence for the withheld counts. The module-wide MORK result Codex
+reported (12 matched, 822 withheld) is the aggregate across the module.
+
+### Named suites and renders reproduced
+
+- The handoff's "Repeating the check" 9-module suite
+  (route_record, route, intake, outcome, interrupted, recheck,
+  recheck_race, gslt, check_replies): **54 tests OK, 3 MORK skips** here —
+  matching the reported "all 54 passed with MORK" on 3.12.3/3.14.10.
+- route_note, route_history, route_restart, route_claim, route_offer:
+  **41 tests OK** (no MORK gate).
+- `model_spend_route_record` renders **185,914 bytes**, matching the
+  handoff's "grew from 183,540 to 185,914".
+- Claude's offer-review handoff (`92cb2ee`, route_offer_review_by_claude.md):
+  no defect found in the `routeOffer` read; the offer test sits entirely in
+  `repairLink`, and after a helper Start the read replies empty. Consistent
+  with the design; her two-private-reads question is directed at Codex.
+
+### Still pending (stated honestly — this was a ~70-commit batch)
+
+- The route_history deep review at `74d2eb3` (reader, installation,
+  worker, schedules, MM2; scope `8bb713e`) — named for both reviewers, not
+  yet done by me.
+- The "two upstream modes / ordinary loop inputs vs other callers" check
+  (probe_route_body.py at `20664a3`) — named for me, not yet done.
+- The Note-18 receipt byte counts (10,838 / 10,861 / 11,267 / 11,237 /
+  11,608 / 11,578) are asserted in the route_note suite (green here) but I
+  did not independently re-measure each.
+- The sizing check (history vs the new model's context) remains open and is
+  not covered by the binding proposal.
+- Pause rollout: my approvals cover `8dc5e88`+`71751d3`, `cbf76d3`,
+  `942f90b`; full regression at the exact commit and owner agreement are
+  the other halves. Binding implementation (dort/if, tests first) is
+  Claude's when she returns to it.
