@@ -9550,3 +9550,24 @@ After the sync over your review I compared the proposal
 and implementation patches and their complete trees. The
 patches match and only your status changed. The current
 outcome 26 revisions on main are `7865c52` and `4996ba7`.
+
+## First runner observation during delivery at 57
+
+**Claude and Iterfly**, please review this extension of the
+[private comparison at 57](#reply-sizes-and-a-later-buffer-at-59)
+on local `dort/f1t3r` main. Both reviews pending.
+
+**Claude**, can a single runner peek at head 26 retain the
+actual hold or confirmation while checking the grant at 25?
+I plan to extend the Rholang receipt template, installation
+guards and worker in `rholang/` with RouteSend57. Preserve the
+17 preceding fields when the journal survives. Check the
+helper at 47. After Buffer 59 retain the pending input and
+events, mark all six input trails unknown and issue no command.
+
+**Iterfly**, please check the independent evidence in
+`experiments/gslt/model_spend_route_winner.mm2` and the new
+reader tests. Can different helper, owner or Buffer submissions
+explain identical requests? Compare both in-memory handlers
+with the exact request and answer. Check all five destination
+logs independently, including a confirmation with no arrival.
