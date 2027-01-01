@@ -27,7 +27,7 @@ class Reads(Original):
     model = pause.MODEL
 
 
-def evidence(args, queued, writer, when, view, proof, log49, log51, log53, *, atom=None):
+def evidence(args, queued, writer, when, view, proof, log49, log51, log53, *, atom=None, displaced=False):
     """The submitted commands and three arrival logs stay outside recovery."""
     atom = atom or atoms()
 
@@ -42,12 +42,12 @@ def evidence(args, queued, writer, when, view, proof, log49, log51, log53, *, at
     snapshot = [*prior, "Sealed", saved, [at, count, slot, [], phase], trail]
     rows, (_, second, first, *writers) = outcome_evidence(
         prefix, resumed, exchange51, ref, handlers, answer, "Archived", snapshot, proof,
-        log49, log51, arrival, atom=atom, displaced=queued)
+        log49, log51, arrival, atom=atom, displaced=queued or displaced)
     item, rest = proof["outcome53"], proof["rest54"]
     if "heard" in proof or "grant" in proof or "outcome55" in proof:
         # The new input consumed any pending job. Only the private
         # projection of Rest can identify that job now.
-        pending = rest["job"][1] if rest["job"] else []
+        pending = ["Unknown"] if displaced else rest["job"][1] if rest["job"] else []
         destination = "DestinationAfter55"
     else:
         pending = item["pending_input"]
@@ -67,7 +67,9 @@ def evidence(args, queued, writer, when, view, proof, log49, log51, log53, *, at
         (destination, atom([target]), atom(log53)),
     ])
     suffix = [["Ask", writer, 21400], ["Pause", "pause54", 21400]]
-    if queued:
+    if displaced:
+        writer = "Unknown"
+    elif queued:
         _, first_ref, *_, second_ref, _ = prefix[0]
         pending = ["held53", "input55", "query-send"]
         expected = [["Buffered", "input55", 21370], ["Recorded", "owner53", when], *suffix]

@@ -8,6 +8,14 @@
             (Rest $v $at 48 $job $events $pause $step $confirmed))
          (, (Prior $v $at $key $cursor $trail $job $events $step $confirmed)))
 
+; Buffer 57 displaces the input at 55 and every earlier trail.
+; The four sources still have to match their own frozen requests.
+(exec 11 (, (Buffer57 $v $source49 $source51 $source53 $source55 $pending)
+            (Receipt55 $v $offer $delivery $phase $pending $events))
+         (, (Displaced57 $v $source49 $source51 $source53 $source55 $pending)))
+(exec 12 (, (Displaced57 $v $source49 $source51 $source53 $source55 $pending))
+         (, (Displaced55 $v $source49 $source51 $source53 Unknown)))
+
 ; A later Buffer at 53 leaves the sealed sources, but no journal
 ; for 47, 49 or 51. Match its job against the actual delivery.
 (exec 12 (, (Buffer53 $v $source49 $source51 $pending)
@@ -568,6 +576,8 @@
 (exec 97 (, (Displaced55 $v $source49 $source51 $source53 $pending)
             (BufferedAt55 $v $pending $job $events $latest $confirmed))
          (, (Expected54 $v Unknown $pending $job $events $latest $confirmed)))
+(exec 97 (, (Displaced57 $v $source49 $source51 $source53 $source55 $pending))
+         (, (Expected54 $v Unknown Unknown Unknown Unknown Unknown Unknown)))
 (exec 98 (, (Closed53 $v $at ($second $first $old $writer $local $who $prior $ask $author $input)
                      $route $step $pause $pending $accepted)
             (Expected54 $v $input $pending $job $events $latest $confirmed)
@@ -593,6 +603,8 @@
 (exec 99 (, (Resume55 $v $job $source $resume $journal)
             (Resumed55 $v $resume $journal))
          (, (Expected55 $v $job $source $resume $journal Empty)))
+(exec 99 (, (Displaced57 $v $source49 $source51 $source53 $source55 $pending))
+         (, (Expected55 $v Unknown $source55 Unknown Unknown Empty)))
 (exec 100 (, (Paused54 $v $history $route $step $latest $accepted)
              (PeekAfter54 $v $at 54 $job $events)
              (Sealed53 $v $at 24 24 $accepted $phase $cursor $pause)
@@ -720,4 +732,36 @@
               (($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
               $route $step $start))
           (, (Action $v $status $third $second $first $old $writer $local $who $prior $ask $author $input
+                     $last $previous $latest $new $route $step $start)))
+
+; Check the helper Start, owner statement and surviving delivery
+; events independently of the four destination logs. A pending
+; input must agree with Buffer 57 and displace all five trails.
+(exec 106 (, (Noted55 $v Helper $status $third $history $route $step $start $delivery $phase)
+             (HelperStart55 $v $offer $delivery $accepted)
+             (Decision55 $v $accepted $status $phase $pending $events)
+             (Receipt55 $v $offer $delivery $phase $pending $events)
+             (Recovered55 $v $phase $pending $events))
+          (, (Send55 $v $status $third $history $route $step $start $accepted $pending)))
+(exec 107 (, (Send55 $v $status $third $history $route $step $start $accepted Empty))
+          (, (CheckedSend55 $v $status $third $history $route $step $start $accepted)))
+(exec 107 (, (Send55 $v $status $third
+              (($second $first Unknown Unknown Unknown Unknown $prior $ask Unknown Unknown) $last $previous Unknown Unknown)
+              $route $step $start $accepted $pending)
+             (Displaced57 $v $source49 $source51 $source53 $source55 $pending))
+          (, (CheckedSend55 $v $status $third
+              (($second $first Unknown Unknown Unknown Unknown $prior $ask Unknown Unknown) $last $previous Unknown Unknown)
+              $route $step $start $accepted)))
+
+; A hold and a confirmation both admit zero or one arrival.
+(exec 108 (, (CheckedSend55 $v $status $third $history $route $step $start $accepted)
+             (DestinationSend55 $v $accepted Empty))
+          (, (Delivery55 $v NoArrival $status $third $history $route $step $start)))
+(exec 108 (, (CheckedSend55 $v $status $third $history $route $step $start $accepted)
+             (DestinationSend55 $v $accepted $accepted))
+          (, (Delivery55 $v Delivered $status $third $history $route $step $start)))
+(exec 109 (, (Delivery55 $v $fourth $status $third
+              (($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+              $route $step $start))
+          (, (Action $v $fourth $third $second $first $status $old $writer $local $who $prior $ask $author $input
                      $last $previous $latest $new $route $step $start)))

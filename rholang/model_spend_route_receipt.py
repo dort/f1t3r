@@ -7,10 +7,20 @@ from .probe import require
 from .protocol import run_id
 
 
-def receipt_layer(*, transit=False, archive=False, pause52=False):
+def receipt_layer(*, transit=False, archive=False, pause52=False, pause54=False):
     """Check the same live delivery at each depth of the private replay."""
     grant = 'grant, ["Unreported", _, _, _, _, attempt], trail'
-    if pause52:
+    if pause54:
+        reader, replay = "routeSend55", "routeStart55"
+        pattern = ("[seal, repeated, local, _, older, first, rest, _, early, middle, past, _, "
+                   f"[initial, oldest, prior, _], [{grant}]]")
+        intact = "result.slice(0, 13) ++ [saved, view.nth(1), [trail, [], proof.nth(2)]]"
+        displaced = ('[seal, repeated, [local.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"], '
+                     'older, first, [rest.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"], '
+                     'early, middle, [past.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"], '
+                     '[initial, oldest, [prior.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"]], '
+                     'saved, view.nth(1), [["Unknown"], queued, proof.nth(2)]]')
+    elif pause52:
         reader, replay = "routeSend53", "routeStart53"
         pattern = ("[seal, repeated, local, _, older, first, rest, _, "
                    f"[early, oldest, prior, _], [{grant}]]")
@@ -37,9 +47,10 @@ def receipt_layer(*, transit=False, archive=False, pause52=False):
         pattern = f"[{grant}, seal]"
         intact = "view ++ [[trail, [], proof.nth(2)]]"
         displaced = 'view ++ [[["Unknown"], queued, proof.nth(2)]]'
+    bound = "== 25" if pause54 else "== 24" if pause52 else "> 1"
     layer = Path(__file__).with_suffix(".rho").read_text()
     for key, value in (("READER", reader), ("REPLAY", replay), ("PATTERN", pattern),
-                       ("INTACT", intact), ("DISPLACED", displaced), ("BOUND", "== 24" if pause52 else "> 1")):
+                       ("INTACT", intact), ("DISPLACED", displaced), ("BOUND", bound)):
         require(layer.count(key) == 1, "unexpected delivery template")
         layer = layer.replace(key, value)
     return layer
@@ -72,8 +83,9 @@ class RouteReceipt(result.RouteResult):
         return "RouteReceipt", state, ["Quiet"], [deploy, view]
 
     def route_receipt(self, state, run, height, deploy, preferred, *,
-                      winner=None, archive=False, pause52=False):
-        if state[4][0] <= 1 or (pause52 and state[4][0] != 24):
+                      winner=None, archive=False, pause52=False, pause54=False):
+        head = state[4][0]
+        if head <= 1 or (pause52 and head != 24) or (pause54 and head != 25):
             return []
         view = self.route_helper(state, run, height, deploy, preferred)
         if not view:
@@ -107,11 +119,12 @@ class RouteReceipt(result.RouteResult):
             return [*view, [["Unknown"] if queued else replay[2], queued, events]]
         _, _, _, evidence, prior = replay
         journal = [["Unknown"] if queued else evidence, queued, events]
+        history = archive or pause52 or pause54
         if queued:
             # The empty prefix was enough to check the bytes. It cannot
             # establish an Event at any input or an empty job at Rest.
-            prior = displaced_history(prior) if archive or pause52 else displaced_turn(prior)
-        return [*prior, saved, view[1], journal] if archive or pause52 else [saved, view[1], journal, prior]
+            prior = displaced_history(prior) if history else displaced_turn(prior)
+        return [*prior, saved, view[1], journal] if history else [saved, view[1], journal, prior]
 
 
 MODEL = RouteReceipt(result.MODEL.client, result.MODEL.cutoff)

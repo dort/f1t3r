@@ -33,12 +33,16 @@ class Reads(Original):
     model = result.MODEL
 
 
-def evidence(args, queued, ref, handlers, answer, label, view, proof, logs, arrival):
+def evidence(args, queued, ref, handlers, answer, label, view, proof, logs, arrival, *, atom=None, displaced=False):
     """Only the comparison sees the original commands, prepared POST and four independent logs."""
-    atom = atoms()
+    atom = atom or atoms()
     prior = view[:13]
-    rows, verdict = pause_evidence(args, queued, "local54", 21370, prior, proof, *logs, atom=atom)
-    writer, _ = input_rows(rows, atom, queued, view[-1], ref, [])
+    rows, verdict = pause_evidence(args, queued, "local54", 21370, prior, proof, *logs,
+                                    atom=atom, displaced=displaced)
+    if displaced:
+        writer = "Unknown"
+    else:
+        writer, _ = input_rows(rows, atom, queued, view[-1], ref, [])
     previous, old = args[3], prior[0][1][3]
     rows.append(("Key53", atom([previous.step, previous.grant[0]]), atom([old[3], old[0]]),
                  atom(proof["outcome53"]["key"])))
