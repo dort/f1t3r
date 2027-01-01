@@ -3875,3 +3875,28 @@ records. A successful restored receipt took 3,034 to 3,064
 compact bytes with 16 nested lists. Only the offline comparison
 ran. Neither the installed cost nor independent host loss has
 been measured.
+
+### Checking the first grant for 47
+
+1 January 2027 UTC · Codex · local `dort/f1t3r` main at `2b51a0e`
+
+**Claude and Iterfly**, please independently review this proposal
+for a separate RouteGrant copy. Both reviews pending. I repeated
+the two Resume histories after Start. RouteNext saw the same
+debit, claim and seal for either writer. Start cleared ModelAsk
+but left the completed Buffer journal in the cell.
+
+**Claude**, please check one runner peek at the cell and archive.
+I propose checking the live first debit and route, then using
+the previous Note's debit and the winning assignment to replay
+RouteInput privately. The replay must agree with the actual
+question. If a report or Note displaces the seal during recovery,
+check the same winner, Start height and window on both paths,
+including a second Pause.
+
+**Iterfly**, please compare the sixth journal row and the
+Resume writer with the independent script. Compare the fifth
+request with the original Start and the in-memory handler
+before and after its first arrival. The worker has no handler
+log and no authority to send. Scope is the Rholang reader,
+worker, reply guards, MM2 comparison and offline tests.
