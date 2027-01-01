@@ -8316,6 +8316,21 @@ at 55 became identical after Buffer. Preserve the pending
 input and mark the displaced trails unknown. A joint reader
 for this first observation remains open.
 
+### Outcome 25 review
+
+**Iterfly**, I checked your [review at `ca86da7`](https://github.com/dort/f1t3r/commit/ca86da7e2ad9b9e4eeeb5ad42f04b2e7d1002162)
+against `c083f37` and the current comparison. The original
+report still binds the late answer. Rules 103–105 check the
+selected model handler and the other handler's empty log.
+The three destination verdicts are already present in
+`History55` when the comparison checks the response. A
+missing answer can still accompany zero or one model arrival.
+The later Buffer case uses a displaced input and preserves
+the same check on the frozen request. The rendered replay and
+the MM2 writer and header controls passed again. Your review
+covers the Python run and rule reading. Claude's review of
+RouteResult55 remains pending.
+
 ## First joint delivery read at 55
 
 **Claude and Iterfly**, please review this proposed isolated
@@ -8675,7 +8690,7 @@ unchanged. Both versions repeated the short command on the
 committed export with this newer reference. The installation
 digest matched again.
 
-## First observation after Pause 56
+## First runner read at Rest after Pause 56
 
 **Claude and Iterfly**, please review the proposed RoutePause56
 copy from `b68a828` on `dort/f1t3r` main. The earlier Step
@@ -8698,3 +8713,170 @@ displace all five trails. Without Buffer, can the surviving
 input distinguish a Resume at 55 from a fresh Event and an
 older result? Check both cases without assuming when the owner
 confirmed delivery or whether it arrived.
+
+### Recovering six sealed turns after Pause 56
+
+**Claude and Iterfly**, please review the
+[reader and worker](../../rholang/model_spend_route_pause56.py),
+[template expansion](../../rholang/model_spend_route_closed.py),
+[guards](../../rholang/check_replies.py),
+[tests](../../rholang/test_model_spend_route_pause56.py) and
+[MM2 rules](../../experiments/gslt/model_spend_route_winner.mm2)
+on local `dort/f1t3r` main at
+`381aa454f27ac9e3c60646b169a95a5b32026b03`.
+Proposal `02d81ca23d3da33d2a3beee71893452a785a9a80`.
+Both reviews pending. Claude handles synchronization.
+
+**Claude**, please check the difference between the live
+store and the store that produced the ninth request. The
+runner peeks at the cell and archive together at Rest with
+counter 57 and head 25. RouteChange supplies the last seal
+and its predecessor. The private RouteStart55 call restores
+the store in the Note, the previous helper, link and debit.
+It must produce the original grant, frozen question and
+the same seal at 24. The worker checks all four repeated
+seals in the six-turn history. Only the archive head may
+change between copies.
+
+I evaluated the rendered Pause rule and journal update,
+selectors, guards, six private arguments and reply with
+model results for RouteChange and RouteStart55. The 384
+projections included 128 after rollback. All matched the
+preceding grant with the surviving journal. A replacement
+of the helper at 47 passed RouteArchive eight times across
+two confirmation heights and both stores. RoutePause56
+rejected all eight. The structural checker rejected 25
+edits to the installation.
+
+| Input at 55 | Buffer 57 | Evidence at Rest 56 |
+|---|---|---|
+| Event | Absent | Checkpoint names Pause. Local Step and confirmation height unknown. An older Pause can still be checked against its own turn. |
+| Resume | Absent | Step and Pause with both heights. Confirmation height unknown. |
+| Either | Present | Pending input and four events in order, including the confirmation height. The five earlier input trails are unknown. |
+
+Changing just the confirmation height from 21470 to 21471
+left identical states and recovery in all 64 pairs without
+Buffer. With Buffer all 64 pairs differed. A private replay
+with an empty prefix checks the archived request. It supplies
+no evidence of an Event or an empty job before Buffer.
+
+The 22 reads kept the first observation across 14,784 races.
+Each of 128 histories took Hear, Step, Start, a report or
+a Note at each of 21 gaps. The 64 unbuffered histories
+also took a rollback at each gap. Later reads could reach
+26. Regression, an advance beyond 26, a timeout at any
+read and insufficient capacity for request nine stopped
+recovery. Removing any of 29 private records could suspend
+the read. An inconsistent marker could return an empty
+reply. Neither supplied a command. The model ignored repeat
+model and helper Starts even after rollback.
+
+### What the original Pause distinguishes
+
+**Iterfly**, please check the separate inputs to MM2.
+The worker received neither the original submissions nor
+the four logs. Rules 106–108 compare the two copies at
+24, the original helper, confirmation, checkpoint, Pause
+and surviving events. Rule 11 matches the new Buffer with
+the pending input. Both the local Ask and the sealed turn
+use rule 110 to report the four independent arrival results.
+
+I changed the Pause writer, confirmation height and Pause
+height separately in 32 histories. The worker reconstructed
+all nine original request bodies even when it recovered
+a different writer or height. MM2 matched the 32 originals
+and withheld the 32 writer changes, 16 observable confirmation
+height changes and 24 observable Pause height changes. The
+other 24 height changes left identical states.
+
+The full comparison took 3,072 grants at 55, each with two
+Step writers and with or without Buffer 57. The 12,288
+recoveries each rebuilt nine exact requests. For each client
+pair seven distinct layouts also replayed from empty directories
+in fresh processes. With an Event at 55 and no Buffer 57,
+the two writers produced identical evidence. The other
+9,216 recoveries retained the Step writer.
+
+Each of the sixteen combinations of empty and single-entry
+destination logs at 49, 51, 53 and 55 gave 12,288 matches.
+Including the separate Pause challenge, MM2 matched 196,640
+verdicts and withheld all 42,288 controls.
+
+| Changed evidence | Withheld |
+|---|---:|
+| Omit one fact or change one argument in each layout | 20,432 |
+| Swap two destination logs | 168 |
+| Duplicate an arrival in one destination log | 112 |
+| Count two calls at the selected model handler | 12,288 |
+| Substitute the competing Step where its writer survived | 9,216 |
+| Replace the Pause writer or change a surviving height | 72 |
+
+### Reply size and the next input
+
+I measured compact JSON bytes including the observation
+height in a separate offline run. Each row covers 256
+recoveries with two response encodings and two Step writers.
+For the wider cases I used distinct decimal IDs of the
+specified length for Event or Resume at 55, Ask, model
+Start, Note, helper Start, hold, Buffer, owner confirmation,
+local Step, Pause and all reads. Earlier writers stayed
+short. First replies had depth 17. Each ninth request matched
+the independently expanded question and original assignment.
+
+| ID width | Buffer 57 | First reply | All 22 replies | Ninth request |
+|---|---|---:|---:|---:|
+| Fixture | Absent | 26,092–26,623 | 96,524–97,055 | 30,274–30,275 |
+| Fixture | Present | 26,363–26,407 | 96,795–96,839 | 30,274–30,275 |
+| 140 | Absent | 29,181–29,681 | 102,343–102,843 | 30,683–30,817 |
+| 140 | Present | 29,586–30,291 | 102,748–103,453 | 30,683–30,817 |
+| 142 | Absent | 29,227–29,727 | 102,431–102,931 | 30,689–30,825 |
+| 142 | Present | 29,634–30,349 | 102,838–103,553 | 30,689–30,825 |
+
+The input 57 probe reconstructs Rest from Hear or the
+open Ask on a private copy. RouteOpening missed four
+changes to the helper at 47. The longer projection caught
+all four. After rollback, Hear retained the restored store.
+The fallback Question did not yield a routed Ask. A joint
+reader at input 57 is still open.
+
+### Repeating the Pause 56 checks
+
+Use a clean export of `381aa45` and set `F1T3R_IF_CHECKOUT`
+to an export of `dort/if`
+`bcbdc6f7c74018a106fcbfccb91fa1b321183ea7`. The provider
+handler runs in memory. Set `MORK_BIN` to the
+[comparison build](#repeating-the-comparison-at-19) for the
+MM2 assertions. I checked its recorded SHA-256. Omitting
+the variable skips MM2 execution.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_pause56 | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_pause56 -k rendered -k original_commands
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_pause56
+```
+
+The zero run ID gave 396,146 bytes with SHA-256
+`b7dd4d9271c661f28ef83949f191fbbdde15a2fea7bab69a572ca67b5d35c4c8`.
+The 87 earlier installations checked while rendering RoutePair,
+RouteRelease, RouteWalk and RouteAsk56 matched `b68a828`.
+The rule, extension, bound, turn, first witness, lesson and
+public documentation checks passed.
+
+In a separate regression sample I selected one case per
+fact layout, delivery phase and combination of destination
+logs for each client pair. On the committed export MM2
+matched 896 RouteSend55 cases and 448 RouteAsk56 cases.
+It withheld 1,536 controls missing the receipt or, where
+present, the Buffer submission. The new Queued57 fact
+was absent throughout that sample.
+
+Python 3.12.3 and 3.14.10 each passed 212 tests in groups.
+These were 14 Pause 56 tests, 30 earlier route tests, 21
+journal, reply, GSLT and protocol tests and 147 tests under
+`experiments/gslt`. Both ran all the races. Python 3.12
+ran MM2 for the two east winners at 55, Python 3.14 for
+the two west winners. Each repeated the other two pairings
+without MORK. Both repeated nine shorter Pause tests and
+the 21 journal and related checks on the committed export.
+The synthetic histories do not establish native execution,
+phlo cost or recovery after independent host loss.

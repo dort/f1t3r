@@ -630,6 +630,14 @@ outcome, a worker could recover the nine requests. The Step
 consumed no model allowance. A separate comparison needed
 the original Step to check its writer and inclusion height.
 
+[RoutePause56](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-six-sealed-turns-after-pause-56)
+checked six seals in one runner peek at head 25. The store
+in the sealed Note let the reader check the grant at 24
+after a rollback. When Buffer 57 replaced the old journals,
+the reader preserved the pending job and four events. Only
+that path retained the confirmation height. The destination
+log still determined whether the send arrived.
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
@@ -642,7 +650,7 @@ RouteArchive, RouteOpening, RouteReservation, RouteObservation,
 RouteSend, RouteAsk52, RoutePause52, RouteInput53,
 RouteStart53, RouteResult53, RouteSend53, RouteAsk54,
 RoutePause54, RouteInput55, RouteStart55, RouteResult55,
-RouteSend55 and RouteAsk56 have only run offline.
+RouteSend55, RouteAsk56 and RoutePause56 have only run offline.
 
 ## Can we drop the bridge?
 
@@ -2066,6 +2074,8 @@ Report successful continuation separately from safe holds.
 | Reference checkout for the RouteSend55 handler | `dort/if` `f5c8a841d49c91ae4ea26019cf9105296ba40694` |
 | f1t3r RouteAsk56, MM2 and the private comparison at Pause 56 | `15e3b8eaff8267718dc17ecd27b022fe39460dc4` |
 | Reference checkout for the RouteAsk56 handler | `dort/if` `197e953aea7d6aa8e8af960b3ae3db428ba6f06d` |
+| f1t3r RoutePause56, MM2 and the private comparison at input 57 | `381aa454f27ac9e3c60646b169a95a5b32026b03` |
+| Reference checkout for the RoutePause56 handler | `dort/if` `bcbdc6f7c74018a106fcbfccb91fa1b321183ea7` |
 | Reference checkout for the RouteReservation handler | `dort/if` `9faff051e9f8f2b563cfda6094d4713ff431171e` |
 | Reference checkout for the RouteLocal handler | `dort/if` `25b5c7e49bf6dd29674e47d09a7f9b6f08f2d4bd` |
 | Reference checkout for the RouteTransit handler | `dort/if` `e9db305de59f73f36514a418d325f954b13703bf` |

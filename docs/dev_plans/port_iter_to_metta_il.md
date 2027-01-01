@@ -1320,6 +1320,15 @@ even when the Step writer survived. Rebuilding all nine
 requests could not detect a consistent change to the local
 Step. MM2 checked it against the submitted command.
 
+[After Pause 56](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-six-sealed-turns-after-pause-56),
+the worker recovered the same nine requests even after the
+live tool rolled back. Buffer 57 kept all four events and
+displaced five earlier input trails. Without Buffer the worker
+left the confirmation height unknown. Resume at 55 still
+identified the local Step. With Event, an older Pause could
+survive in its place. The first observation held through
+14,784 offline races. Recovery authorized no new effect.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
