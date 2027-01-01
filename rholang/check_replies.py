@@ -188,7 +188,7 @@ def check_path(path, contract):
             require((contract, operation) in (("saveConfirmation", "!"), ("readRecorded", "<<-"),
                                               ("repairPage", "<<-"), ("spendPast", "<<-"),
                                               ("spendConfirmation", "<<-"), ("routePaused", "<<-"),
-                                              ("routeSealed", "<<-"))
+                                              ("routeSealed", "<<-"), ("routeHelper", "<<-"))
                     and count == 1, "unexpected confirmation operation")
             continue
         if channel == NOTE:
@@ -398,6 +398,62 @@ def route_answer_guards():
               }
             }""" % (spaced, compact)),
     )
+
+
+ROUTE_HELPER_GUARDS = (
+    live_route_entry("RouteHelper", "routeHelper"),
+    ("routeHelper", "readDelivery", """
+    new found in {
+      readDelivery!(facts, store, job, index, [], height, *found) |
+      for (@view <- found) {
+        match view {
+          [_, [], count, previous, [step, ["ModelNote", _, _, _,
+            [_, _, _, _, _, _, note, _], _, noted], ["helper", winner, sent], _], phase] => {
+            if (not (sent < noted) and not (sent > height)) {
+              new prior in {
+                match [phase, job, facts] {
+                  [["Started", _], ["Started", _, _], _] => prior!(facts)
+                  [["Held", _, _], ["Held", _, _, _], _] => prior!(facts)
+                  [["Held", _, _], ["Buffered", _, _], _] => prior!(facts)
+                  [["OwnerConfirmed", _, hold, _], _,
+                   ["State", turn, counter, ["Past", [row ...tail]], mode]] => {
+                    for (@saved <<- @[*confirmations, note, winner]) {
+                      match [row == saved, job] {
+                        [true, []] => prior!(["State", turn, counter, ["Past", tail], mode])
+                        [true, ["Buffered", [ref, _, "query-send"], []]] => {
+                          if (ref == hold) { prior!(["State", turn, counter, ["Past", tail], mode]) }
+                          else { prior!([]) }
+                        }
+                        _ => prior!([])
+                      }
+                    }
+                  }
+                  _ => prior!([])
+                } |
+                for (@before <- prior) {
+                  if (before == []) { out!([]) }
+                  else {
+                    new checked in {
+                      routeAnswer!(before, store, ["Offered", view.nth(4).nth(1).nth(4)], journal,
+                        [count, index.nth(1), index.nth(2).set("Send", []), index.nth(3)], height, *checked) |
+                      for (@reply <- checked) {
+                        match reply {
+                          [grant, [at, position, _, adopted, _], sealed] =>
+                            out!([grant, [at, position, [previous, view.nth(4)], adopted, phase], sealed])
+                          _ => out!([])
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            } else { out!([]) }
+          }
+          _ => out!([])
+        }
+      }
+    }"""),
+)
 
 
 ROUTE_NEXT_GUARDS = (
@@ -1586,6 +1642,8 @@ class Processes:
                     # Restore it only for replay on the shorter prefix.
                     expected = {
                         # Undo only the observed helper claim for the private offer check.
+                        ("routeHelper", "routeAnswer"):
+                            '[count,index.nth(1),index.nth(2).set("Send",[]),index.nth(3)]',
                         ("routeAfter", "routeOutcome"): '[count,[step,start],records.set("Send",[]),debit]',
                         ("outcomePrefix", "routeStarted"):
                             '[index.nth(0)-1,[old,first],index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
@@ -1673,7 +1731,9 @@ class Processes:
         after = "routeAfter" in bodies
         sealed = "routeSealed" in bodies
         following = "routeNext" in bodies
+        helper = "routeHelper" in bodies
         answered = "routeAnswer" in bodies
+        require(not helper or (answered and "readDelivery" in bodies), "helper needs the answer and delivery readers")
         require(not answered or (following and offered), "answer needs the live offer and sealed prefix")
         require(not following or (sealed and restart), "next grant needs the sealed turn and reservation check")
         require(not sealed or (paused and historical), "sealed read needs the tool replay and historical route")
@@ -1837,10 +1897,15 @@ class Processes:
                             "unexpected reader for the next grant")
                     guards += ROUTE_NEXT_GUARDS
                 if answered:
-                    require(self.tokens.count("routeAnswer") == 3 and
+                    require(self.tokens.count("routeAnswer") == 3 + helper and
                             self.signatures["routeAnswer"] == self.signatures["spendPast"],
                             "unexpected reader for the offered answer")
                     guards += route_answer_guards()
+                if helper:
+                    require(self.tokens.count("routeHelper") == 3 and
+                            self.signatures["routeHelper"] == self.signatures["spendPast"],
+                            "unexpected helper reader")
+                    guards += ROUTE_HELPER_GUARDS
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],
@@ -1933,7 +1998,7 @@ class Processes:
                     and self.signatures.get("readRecorded") == ["@index", "@target", "@height", "out"]
                     and self.tokens.count("saveConfirmation") == 3
                     and self.tokens.count("readRecorded") == 3 + len({"pastPair", "repairLink"} & bodies.keys())
-                    and self.tokens.count(CONFIRMATION) == 2 + sealed + len(
+                    and self.tokens.count(CONFIRMATION) == 2 + sealed + helper + len(
                         {"repairPage", "spendPast", "spendConfirmation", "routePaused"} & bodies.keys()),
                     "unexpected confirmation channels")
             start = bodies["saveConfirmation"]

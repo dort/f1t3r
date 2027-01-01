@@ -1,0 +1,54 @@
+  // Read the real delivery first. Undo only this helper's claim, and
+  // possibly its recorded confirmation, for a private replay of the offer.
+  contract routeHelper(@facts, @store, @job, @journal, @index, @height, out) = {
+    new found in {
+      readDelivery!(facts, store, job, index, [], height, *found) |
+      for (@view <- found) {
+        match view {
+          [_, [], count, previous, [step, ["ModelNote", _, _, _,
+            [_, _, _, _, _, _, note, _], _, noted], ["helper", winner, sent], _], phase] => {
+            if (not (sent < noted) and not (sent > height)) {
+              new prior in {
+                match [phase, job, facts] {
+                  [["Started", _], ["Started", _, _], _] => prior!(facts)
+                  [["Held", _, _], ["Held", _, _, _], _] => prior!(facts)
+                  [["Held", _, _], ["Buffered", _, _], _] => prior!(facts)
+                  [["OwnerConfirmed", _, hold, _], _,
+                   ["State", turn, counter, ["Past", [row ...tail]], mode]] => {
+                    for (@saved <<- @[*confirmations, note, winner]) {
+                      match [row == saved, job] {
+                        [true, []] => prior!(["State", turn, counter, ["Past", tail], mode])
+                        [true, ["Buffered", [ref, _, "query-send"], []]] => {
+                          if (ref == hold) { prior!(["State", turn, counter, ["Past", tail], mode]) }
+                          else { prior!([]) }
+                        }
+                        _ => prior!([])
+                      }
+                    }
+                  }
+                  _ => prior!([])
+                } |
+                for (@before <- prior) {
+                  if (before == []) { out!([]) }
+                  else {
+                    new checked in {
+                      routeAnswer!(before, store, ["Offered", view.nth(4).nth(1).nth(4)], journal,
+                        [count, index.nth(1), index.nth(2).set("Send", []), index.nth(3)], height, *checked) |
+                      for (@reply <- checked) {
+                        match reply {
+                          [grant, [at, position, _, adopted, _], sealed] =>
+                            out!([grant, [at, position, [previous, view.nth(4)], adopted, phase], sealed])
+                          _ => out!([])
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            } else { out!([]) }
+          }
+          _ => out!([])
+        }
+      }
+    }
+  } |

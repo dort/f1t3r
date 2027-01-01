@@ -112,7 +112,7 @@ def evidence(win, page, ref, writes, reads, proof, handlers, arrival, *, later=N
     return facts, ("Offered", route, ref.step, writer, "note45")
 
 
-class AnswerTests(NextFixture):
+class AnswerFixture(NextFixture):
     model = answer.MODEL
     pages = Reads
 
@@ -123,6 +123,36 @@ class AnswerTests(NextFixture):
         self.check_rules(SimpleNamespace(source=self.source, state=won), won, command, state)
         return state, model_flat.pack([state[2], won[3][won[1][2][0]], details])
 
+    def advance47(self, offered, at, *, late=None, delay=0):
+        send = model_flat.pack(offered[2][1])
+        claimed = self.apply(offered, "helper", ["Start", send], "send45", at, "Started")
+        held = self.apply(claimed, "owner", ["Unknown", send, "send45"], "held45", at + 1, "Held")
+        confirm = ["Confirm", "held45", [["Accepted", RUN, send, "send45"]]]
+        done = self.apply(held, "owner", confirm, "owner45", at + 2, "Recorded")
+        return self.follow46(done, at, late=late, delay=delay)
+
+    def follow46(self, done, at, *, late=None, delay=0):
+        if late:
+            done = self.apply(done, B, late, "late40", at + 3, "LateAnswer")
+        local = self.apply(done, "agent", ["Step"], "local46", at + 4, "Ask")
+        rest = ["Answer", ["Number", 46], ["Rests"]]
+        kind, paused, effect, details = issue(self.model, local, "helper", rest, "pause46", at + 5)
+        self.assertEqual((kind, effect), ("Pause", ["Quiet"]))
+        self.pause46 = model_flat.pack(details)
+        event = ["Event", ["Number", 47], paused[1][1], "query-send"]
+        heard = self.apply(paused, "agent", event, "event47", at + 7, "Hear")
+        asked = self.apply(heard, "agent", ["Step"], "ask47", at + 8, "Ask")
+        won = self.apply(asked, A, tagged(start(asked), routed.ROUTES[A]), "s47", at + 12, "ModelStarted")
+        report = ["ReportModel", *start(asked)[1:], "s47", ["NoReply"]]
+        return paused, won, self.apply(won, A, report, "reported47", at + 13 + delay, "ModelReported")
+
+    def answer47(self, started, at, encoding):
+        command = ["AnswerModel", *start(started)[1:], "s47", ["Wants", "open_tasks"], model_body.reports("s47")[encoding]]
+        answered = self.apply(started, A, command, "note47", at, "Note")
+        return answered, (model_flat.pack(answered[2]), command[-1])
+
+
+class AnswerTests(AnswerFixture):
     def peek_answer(self, state, at=21174, role="runner"):
         return issue(self.model, state, role, ["RouteAnswer"], "reader", at)
 
@@ -221,31 +251,6 @@ class AnswerTests(NextFixture):
             self.assertEqual(self.peek_answer(claimed, 21176)[3], ["reader", []])
             with self.assertRaisesRegex(ValueError, "missing RouteAnswer evidence"):
                 answer.recover(RUN, Reads(claimed, 21176), [], capacity=CAPACITY)
-
-    def advance47(self, offered, at, *, late=None, delay=0):
-        send = model_flat.pack(offered[2][1])
-        claimed = self.apply(offered, "helper", ["Start", send], "send45", at, "Started")
-        held = self.apply(claimed, "owner", ["Unknown", send, "send45"], "held45", at + 1, "Held")
-        confirm = ["Confirm", "held45", [["Accepted", RUN, send, "send45"]]]
-        done = self.apply(held, "owner", confirm, "owner45", at + 2, "Recorded")
-        if late:
-            done = self.apply(done, B, late, "late40", at + 3, "LateAnswer")
-        local = self.apply(done, "agent", ["Step"], "local46", at + 4, "Ask")
-        rest = ["Answer", ["Number", 46], ["Rests"]]
-        kind, paused, effect, details = issue(self.model, local, "helper", rest, "pause46", at + 5)
-        self.assertEqual((kind, effect), ("Pause", ["Quiet"]))
-        self.pause46 = model_flat.pack(details)
-        event = ["Event", ["Number", 47], paused[1][1], "query-send"]
-        heard = self.apply(paused, "agent", event, "event47", at + 7, "Hear")
-        asked = self.apply(heard, "agent", ["Step"], "ask47", at + 8, "Ask")
-        won = self.apply(asked, A, tagged(start(asked), routed.ROUTES[A]), "s47", at + 12, "ModelStarted")
-        report = ["ReportModel", *start(asked)[1:], "s47", ["NoReply"]]
-        return paused, won, self.apply(won, A, report, "reported47", at + 13 + delay, "ModelReported")
-
-    def answer47(self, started, at, encoding):
-        command = ["AnswerModel", *start(started)[1:], "s47", ["Wants", "open_tasks"], model_body.reports("s47")[encoding]]
-        answered = self.apply(started, A, command, "note47", at, "Note")
-        return answered, (model_flat.pack(answered[2]), command[-1])
 
     def interrupted(self, offered, after, gap=1, edit=None):
         reads = Reads(offered, 21174, edit)

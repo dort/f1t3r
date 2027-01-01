@@ -67,13 +67,16 @@ class RouteAnswer(following.RouteNext):
 MODEL = RouteAnswer(following.MODEL.client, following.MODEL.cutoff)
 
 
-def checked_offer(run, reader, at, grant, head, current, position):
-    """Check the same live job either at the original peek or as evidence of displacement."""
+def checked_answer(run, reader, at, grant, head, current, position, *, helper=False):
+    """Check the first debit against either the live offer or its observed helper."""
     match head:
-        case [_, _, slot, adopted, ["Offered", _] as job]:
+        case [_, _, slot, adopted, ["Offered", _] as job] if not helper:
             pass
+        case [_, _, slot, adopted, (["Started", str()] | ["Held", str(), str()] |
+                                    ["OwnerConfirmed", str(), str(), str()]) as phase] if helper:
+            job = None
         case _:
-            raise ValueError("missing offered answer")
+            raise ValueError("missing helper phase" if helper else "missing offered answer")
     item, fields, recipe = past.checked_slot(run, reader, at, position, [], slot, clients=model_clients.CLIENTS, job=job)
     step, start = item["key"]
     route = routed.ROUTES[item["client"]]
@@ -84,7 +87,10 @@ def checked_offer(run, reader, at, grant, head, current, position):
         grant=[start, ["Number", item["number"]], event, step, [store[1], recipe, route], item["client"], item["started"]],
         adoption=repair.decision(store, current["base"]), value=current["value"], prediction=current["prediction"]))
     following.check_predecessor(current, item, item["base"], item["context"])
-    item.update(status="Offered", observed=at, head=position, model_route=route, recipe=recipe, destination="Unknown")
+    item.update(observed=at, status="Offered", head=position, model_route=route, recipe=recipe, destination="Unknown")
+    if helper:
+        require(item["delivery"][1] == phase[1], "wrong helper writer")
+        item.update(status=phase[0], delivery_status=phase)
     return item, fields, recipe
 
 
@@ -103,7 +109,10 @@ def check_displacement(run, read, heights, item, grant, slot, writers):
             pass
         case _:
             raise ValueError("missing sealed delivery for 45")
-    require(type(sent) is int and item["observed"] <= sent <= bound, "delivery outside displacement interval")
+    if item["delivery"]:
+        check_receipt(dict(delivery=delivery), dict(delivery=item["delivery"]))
+    else:
+        require(type(sent) is int and item["observed"] <= sent <= bound, "delivery outside displacement interval")
     previous, (step, record, _, body) = slot
     check_receipt(dict(history=history), dict(history=[
         at, 20, 21, grant, [previous, [step, record, delivery, body]]]))
@@ -111,23 +120,35 @@ def check_displacement(run, read, heights, item, grant, slot, writers):
     check_receipt(dict(tail=tail), dict(tail=item["context"][3][-1]))
     prior = dict(item, delivery=delivery, checkpoint=cursor)
     repair.check_delivery(run, chunk, record[4], prior, writers)
+    if item["delivery"]:
+        # The later page must extend the first phase. Register its writers
+        # once, even if the original read already named both owner commands.
+        phase = item["delivery_status"]
+        confirmed = [sender, *chunk[1][2][2:]]
+        check_receipt(dict(writers=confirmed[:len(phase) - 1]), dict(writers=phase[1:]))
     if answered:
-        later, _, _ = checked_offer(run, reader, at, reservation, outcome, prior, 21)
+        later, _, _ = checked_answer(run, reader, at, reservation, outcome, prior, 21)
         require(later["at"] <= bound, "Note after empty Before")
         writers.append(later["note"])
     else:
         later, frozen = following.checked_hold(run, reader, at, reservation, outcome, writers, position=21)
         require(later["report"][1] <= bound, "report after empty Before")
         following.check_predecessor(prior, later, frozen[1], frozen[2][2])
+    require(item["observed"] <= later["through"] - model_clients.WINDOW, "later Ask predates first observation")
     writers.extend([sender, later["event"], *later["key"]])
 
 
 def recover(run, batch, heights, *, capacity):
     """Observe the offer once. Follow the immutable history even if a helper wins later."""
+    return recover_at(run, batch, heights, capacity, "RouteAnswer")
+
+
+def recover_at(run, batch, heights, capacity, kind):
+    require(kind in ("RouteAnswer", "RouteHelper"), "unexpected answer reader")
     run_id(run)
     require(type(capacity) is int and capacity > 0, "invalid byte capacity")
     read = model_past.verified_reader(batch, heights)
-    reader, view = audit.checked_read(run, read, ["RouteAnswer"])
+    reader, view = audit.checked_read(run, read, [kind])
     at = heights[-1][2]
     match view:
         case [grant, head, previous]:
@@ -135,7 +156,7 @@ def recover(run, batch, heights, *, capacity):
             require(current["head"] == 20, "wrong offer head")
         case _:
             raise ValueError("missing offered answer")
-    item, fields, recipe = checked_offer(run, reader, at, grant, head, current, 20)
+    item, fields, recipe = checked_answer(run, reader, at, grant, head, current, 20, helper=kind == "RouteHelper")
     slot = head[2]
     event, (step, start) = item["event"], item["key"]
     pin = [20, step, start]
@@ -147,6 +168,8 @@ def recover(run, batch, heights, *, capacity):
         count = 21
         ref, path = audit.checked_read(run, read, ["ReleaseHistory", "Continue", count, pin])
         writers.append(ref)
+    elif item["delivery"]:
+        writers.extend(item["delivery_status"][1:])
     prior = following.checked_via(path, current, previous[1][4])
     proof = sealed.rebuild(run, batch, heights, capacity, current, assignment, writers, ref, prior,
                            head=count, max_head=21)
