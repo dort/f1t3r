@@ -7,6 +7,7 @@ This assumes well-formed data, terminating recursion and the kernel's bindings.
 It is neither a Rholang compiler nor a proof of progress.
 """
 from graphlib import TopologicalSorter
+import json
 import re
 
 from .probe import require
@@ -356,6 +357,47 @@ def live_route_entry(kind, reader, target=None):
         "effect": ["Quiet"], "details": [*actual.toString(), record]}) } } } } else {
         reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []}) } } }"""
             % (kind, reader, f'"{target}", ' if target else "", kind))
+
+
+def route_answer_guards():
+    # Use the two complete reports accepted at AnswerModel, including
+    # the winning Start in the middle of each byte sequence.
+    from .model_body import reports
+    spaced, compact = (json.dumps(row).replace('"START_ID"', "start") for row in reports("START_ID"))
+    return (
+        live_route_entry("RouteAnswer", "routeAnswer"),
+        ("routeAnswer", "routeOffer", """
+            new found in {
+              routeOffer!(facts, store, job, journal, index, height, *found) |
+              for (@view <- found) {
+                match view {
+                  [[start, ["Number", n], input, _, _, _, _],
+                   [_, count, [link, [_, ["ModelNote", [_, through, _, _], base,
+                     ["Context", _, _, [_, cursor]], _, _, _], [], [body, _]]], _, _]] => {
+                    if (body == %s or body == %s) {
+                      new checked, prior in {
+                        replayPaused!(journal.nth(0), view.nth(1).nth(2).nth(1).nth(1), *checked) |
+                        routeSealed!(facts.nth(3).nth(1), journal.nth(0), index, count - 1, height, *prior) |
+                        for (@valid <- checked; @sealed <- prior) {
+                          match sealed {
+                            [[checkpoint, _], [_, _, _, [first, ["Number", old], source, ask, _, _, _],
+                             [_, [_, ["ModelNote", _, original, ["Context", previous, _, _], _, _, _],
+                               ["helper", _, sent], _]]]] => {
+                              if (valid and cursor == checkpoint and link == [ask, first] and source != input and
+                                  n == (old + 2) and base == original and store == previous and
+                                  not (sent > (through - 4))) { out!(view ++ [sealed]) } else { out!([]) }
+                            }
+                            _ => out!([])
+                          }
+                        }
+                      }
+                    } else { out!([]) }
+                  }
+                  _ => out!([])
+                }
+              }
+            }""" % (spaced, compact)),
+    )
 
 
 ROUTE_NEXT_GUARDS = (
@@ -1631,6 +1673,8 @@ class Processes:
         after = "routeAfter" in bodies
         sealed = "routeSealed" in bodies
         following = "routeNext" in bodies
+        answered = "routeAnswer" in bodies
+        require(not answered or (following and offered), "answer needs the live offer and sealed prefix")
         require(not following or (sealed and restart), "next grant needs the sealed turn and reservation check")
         require(not sealed or (paused and historical), "sealed read needs the tool replay and historical route")
         require(not after or (routed_outcome and decision), "missing outcome or release check after the first debit")
@@ -1713,7 +1757,7 @@ class Processes:
                             "unexpected route claim reader")
                     guards += ROUTE_CLAIM_GUARDS
                 if offered:
-                    require(self.tokens.count("routeOffer") == 3 + routed_outcome and
+                    require(self.tokens.count("routeOffer") == 3 + routed_outcome + answered and
                             self.signatures["routeOffer"] == self.signatures["spendPast"],
                             "unexpected route offer reader")
                     guards += ROUTE_OFFER_GUARDS
@@ -1745,7 +1789,7 @@ class Processes:
                 if paused:
                     require(self.tokens.count("routePaused") == 3 + heard and
                             self.signatures["routePaused"] == self.signatures["spendPast"] and
-                            self.tokens.count("replayPaused") == 3 + routed_outcome + sealed
+                            self.tokens.count("replayPaused") == 3 + routed_outcome + sealed + answered
                             and self.signatures["replayPaused"] ==
                             ["@decisions", "@record", "out"],
                             "unexpected paused route reader")
@@ -1782,7 +1826,8 @@ class Processes:
                             "unexpected reader after helper Start or release")
                     guards += ROUTE_AFTER_GUARDS
                 if sealed:
-                    require(self.tokens.count("routeSealed") == 3 + following and self.signatures["routeSealed"] ==
+                    require(self.tokens.count("routeSealed") == 3 + following + answered and
+                            self.signatures["routeSealed"] ==
                             ["@past", "@decisions", "@index", "@position", "@height", "out"],
                             "unexpected sealed route reader")
                     guards += ROUTE_SEALED_GUARDS
@@ -1791,6 +1836,11 @@ class Processes:
                             self.signatures["routeNext"] == self.signatures["spendPast"],
                             "unexpected reader for the next grant")
                     guards += ROUTE_NEXT_GUARDS
+                if answered:
+                    require(self.tokens.count("routeAnswer") == 3 and
+                            self.signatures["routeAnswer"] == self.signatures["spendPast"],
+                            "unexpected reader for the offered answer")
+                    guards += route_answer_guards()
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],

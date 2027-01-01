@@ -95,7 +95,7 @@ def evidence(win, page, ref, report, reads, proof, handlers, arrival):
     return facts, ("Arrival" if arrival else "NoArrivalYet", view[0], route, ref.step)
 
 
-class NextTests(SealedFixture):
+class NextFixture(SealedFixture):
     model = following.MODEL
     pages = Reads
 
@@ -111,6 +111,17 @@ class NextTests(SealedFixture):
         ref.request = model_encoding_worker.reconstruct(RUN, linked([*wait[:2], ref.full]), fields[:3], fields[3])
         return ref
 
+    def example(self, client=B):
+        _, win, *outcomes = self.fixture43()
+        state, _ = self.finish(win, *outcomes)
+        return self.advance45(state, client)
+
+    def late(self, asked, reported, client, at):
+        command = ["AnswerModel", *start(asked)[1:], "s45", ["Wants", "open_tasks"], model_body.reports("s45")[0]]
+        return self.apply(reported, client, command, "late45", at, "LateAnswer")
+
+
+class NextTests(NextFixture):
     def test_four_requests_with_and_without_a_report_or_an_arrival(self):
         cases, controls = [], []
         for (_, client, style), path in self.paths.items():
@@ -181,15 +192,6 @@ class NextTests(SealedFixture):
         if os.getenv("MORK_BIN"):
             counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_spend_route_next.mm2", cases + controls)
             self.assertEqual(counts, dict(NoArrivalYet=128, Arrival=128, withheld=len(controls)))
-
-    def example(self, client=B):
-        _, win, *outcomes = self.fixture43()
-        state, _ = self.finish(win, *outcomes)
-        return self.advance45(state, client)
-
-    def late(self, asked, reported, client, at):
-        command = ["AnswerModel", *start(asked)[1:], "s45", ["Wants", "open_tasks"], model_body.reports("s45")[0]]
-        return self.apply(reported, client, command, "late45", at, "LateAnswer")
 
     def walk(self, source, height, *, gap=None, after=None, edit=None):
         reads = Reads(source, height, edit)

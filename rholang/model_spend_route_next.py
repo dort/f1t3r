@@ -101,7 +101,7 @@ def via_note(run, read, heights, writers, item, current, slot):
     ref, view = audit.checked_read(run, read, ["ReleaseHistory", "Held", [20, *item["key"]]])
     writers.append(ref)
     match view:
-        case ["Held", _, _, late, ["Via", [row], prior]]:
+        case ["Held", _, _, late, path]:
             check_receipt(dict(report=view[1:3]), dict(report=item["report"][:2]))
         case _:
             raise ValueError("missing single Note on the path to 17")
@@ -109,13 +109,30 @@ def via_note(run, read, heights, writers, item, current, slot):
         require(not item["late"] and late, "changed late answer for 45")
         sender, _ = released.late_copy(late, item["key"][1], item["observed"], heights[-1][2])
         writers.append(sender)
+    return ref, checked_via(path, current, slot)
+
+
+def checked_via(path, current, slot):
+    """Both Before and Held must reach 17 through exactly the Note checked at 19."""
+    match path:
+        case ["Via", [row], prior]:
+            pass
+        case _:
+            raise ValueError("missing single Note on the path to 17")
     previous, (_, (_, fields, base, context, offer, prediction, noted), delivery, result) = slot
     # The checkpoint is a reference to all previous rows, not itself a user row.
     _, total, _ = model_past.cursor_fields(context[3][-1])
     expected = [[19, *current["key"]], previous, fields, base, context[1], current["event"], total + 1,
                 offer, prediction, noted, delivery, result, current["delivery_status"]]
     check_receipt(dict(note=row), dict(note=expected))
-    return ref, prior
+    return prior
+
+
+def check_predecessor(current, item, base, context):
+    require(current["delivery"][2] <= item["through"] - model_clients.WINDOW, "Ask predates helper Start")
+    check_receipt(dict(link=item["previous"], base=base, context=context), dict(
+        link=current["key"], base=current["base"], context=["Context", current["context"][1],
+        ["Question", item["event"], item["key"][0]], [["User", "query-send"], current["checkpoint"]]]))
 
 
 def recover(run, batch, heights, *, capacity):
@@ -137,10 +154,7 @@ def recover(run, batch, heights, *, capacity):
         item, frozen = checked_hold(run, reader, at, grant, observed, writers)
     writers.extend([item["event"], *item["key"]])
     fields, base, (_, _, context) = frozen
-    require(current["delivery"][2] <= item["through"] - model_clients.WINDOW, "Ask predates helper Start")
-    check_receipt(dict(link=item["previous"], base=base, context=context), dict(
-        link=current["key"], base=current["base"], context=["Context", current["context"][1],
-        ["Question", item["event"], item["key"][0]], [["User", "query-send"], current["checkpoint"]]]))
+    check_predecessor(current, item, base, context)
 
     if head == 19:
         ref, prior = audit.checked_read(run, read, ["ReleaseHistory", "Before", [19, *current["key"]]],
@@ -168,10 +182,14 @@ def recover(run, batch, heights, *, capacity):
     if head == 20:
         ref, prior = via_note(run, read, heights, writers, held, current, previous[1][4])
     proof = sealed.rebuild(run, batch, heights, capacity, current, assignment, writers, ref, prior, head=head)
+    return expand_next(run, proof, item, fields[:3], fields[3], context, chunk, capacity)
+
+
+def expand_next(run, proof, item, assignment, recipe, context, chunk, capacity):
     # The expanded context of 43 already starts with its own User row.
     # Replace it with the four rows committed by Pause, then prepend the new input.
     full = [*context[:3], [context[3][0], *chunk, *proof["current"]["context"][3][1:]]]
-    proof["next"] = past.expanded_note(run, item, fields[:3], fields[3], full, capacity)
+    proof["next"] = past.expanded_note(run, item, assignment, recipe, full, capacity)
     return proof
 
 

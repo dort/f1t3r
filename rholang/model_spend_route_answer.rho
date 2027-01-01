@@ -1,0 +1,36 @@
+  // RouteOffer validates the live facts, debit, job and adoption at the
+  // head. Only then replay the tool and check the preceding sealed turn.
+  contract routeAnswer(@facts, @store, @job, @journal, @index, @height, out) = {
+    new found in {
+      routeOffer!(facts, store, job, journal, index, height, *found) |
+      for (@view <- found) {
+        match view {
+          [[start, ["Number", n], input, _, _, _, _],
+           [_, count, [link, [_, ["ModelNote", [_, through, _, _], base,
+             ["Context", _, _, [_, cursor]], _, _, _], [], [body, _]]], _, _]] => {
+            if (body == SPACED or body == COMPACT) {
+              new checked, prior in {
+                replayPaused!(journal.nth(0), view.nth(1).nth(2).nth(1).nth(1), *checked) |
+                routeSealed!(facts.nth(3).nth(1), journal.nth(0), index, count - 1, height, *prior) |
+                for (@valid <- checked; @sealed <- prior) {
+                  match sealed {
+                    [[checkpoint, _], [_, _, _, [first, ["Number", old], source, ask, _, _, _],
+                     [_, [_, ["ModelNote", _, original, ["Context", previous, _, _], _, _, _],
+                       ["helper", _, sent], _]]]] => {
+                      if (valid and cursor == checkpoint and link == [ask, first] and source != input and
+                          n == (old + 2) and base == original and store == previous and
+                          not (sent > (through - WINDOW))) {
+                        out!(view ++ [sealed])
+                      } else { out!([]) }
+                    }
+                    _ => out!([])
+                  }
+                }
+              }
+            } else { out!([]) }
+          }
+          _ => out!([])
+        }
+      }
+    }
+  } |
