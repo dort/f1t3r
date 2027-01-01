@@ -374,3 +374,35 @@ class FollowingTests(ReceiptFixture):
                 self.assertNotEqual(changed, self.source)
                 with self.subTest(old=old), self.assertRaises(ValueError):
                     check_replies.check(changed)
+
+    def test_which_confirmation_times_survive_the_seal(self):
+        # No worker has access to the private state comparison here.
+        # An unchanged state after Pause rules out recovering a lost height.
+        for resumed, client in product((False, True), (A, B)):
+            _, accepted, earlier, direct, queued = self.stages(resumed, client)
+            held, _, buffered, _ = earlier[-4:]
+            for pending, local in ((held, direct), (buffered, queued)):
+                confirm = ["Confirm", "held47", [accepted]]
+                done = self.apply(pending, "owner", confirm, "owner47", 21196, "Recorded")
+                early = self.apply(done, "agent", ["Step"], "local48", 21198, "Ask")
+                views = []
+                seals = []
+                states = []
+                for state in (early, local):
+                    view = self.view(state, ["RouteFollowing"], 21220)
+                    pause = ["Answer", ["Number", 48], ["Rests"]]
+                    after = self.apply(state, "helper", pause, "pause48", 21219, "Pause")
+                    phase, (latest, rest), previous = self.view(after, ["RouteChange"], 21220)
+                    self.assertEqual((phase, previous), ("Rest", view[2]))
+                    self.assertEqual(latest[1][3:], [view[0], view[1][2]])
+                    self.assertEqual(rest[2], [*view[3][2], ["Pause", "pause48", 21219]] if local[2] else [])
+                    self.assertEqual(after[6], [])
+                    if resumed and not local[2]:
+                        self.assertEqual(after[7][2], ["Ask", *view[1][-1][1:], "local48", 21198,
+                                                        ["Pause", "pause48", 21219]])
+                    views.append(view)
+                    seals.append(latest)
+                    states.append(after)
+                self.assertEqual([v[3][2][1] for v in views], [["Recorded", "owner47", h] for h in (21196, 21197)])
+                self.assertEqual(seals[0], seals[1])
+                self.assertEqual(states[0] == states[1], not local[2])
