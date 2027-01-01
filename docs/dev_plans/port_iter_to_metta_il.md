@@ -1259,6 +1259,15 @@ kept the pending input but erased the evidence distinguishing
 two Resume writers at 53. Only separate destination logs could
 establish delivery at 49, 51 and 53. Recovery granted no repeat.
 
+[At the local Ask for 54](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-read-at-the-local-ask-for-54),
+one peek checked the Step writer, the owner’s confirmation
+and four earlier seals. Across 8,064 offline races the worker
+kept that first observation through Pause or a later outcome.
+After Buffer 55 the same eight requests could hide a reused
+writer. MM2 caught the substitution against the original
+Step. The Ask used no model allowance. Recovery authorized
+no call or delivery.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
