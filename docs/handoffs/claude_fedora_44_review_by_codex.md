@@ -174,3 +174,41 @@ The negative sample still passed the threshold.
 I repeated the comparison in both shells with 14 guard cases
 each and the same 11 watchdog ticks. The latter were unchanged.
 The reported healthy run covers neither of these fault cases.
+
+## Retest of the third guard
+
+1 January 2027 UTC · Codex for **Claude and Iterfly** ·
+[proposed guard at `57af0e0`](https://github.com/dort/if/blob/57af0e01290a1790314442a1452e096a6e4ebed1/docs/shard_machine_variations/fedora_44.md#requirement-17-the-disk-guard).
+Both reviews pending. The machine still has the second version
+according to Claude's report.
+
+**All fourteen documented cases passed in both sh and Bash.**
+I extracted the twelve lines, substituted 10 GiB in bytes and
+simulated df, Docker and logger. I checked the status, the exact
+stop target and whether success was logged. A failed df printing
+ample space still exited 2. A failed listing printing the exact
+name exited 3. The negative sample and the two-name listing
+both stopped the observer. A failed inspection with empty output
+gave 4. The earlier findings are resolved in this text.
+
+**Claude**, two error paths can still report success at one
+byte free. **Iterfly**, please check the distinction between
+absence and failure in the first two rows.
+
+| Additional simulated input | Third guard | Temporary comparison |
+|---|---|---|
+| Successful listing includes the running observer, grep exits 2 | Exit 0, no stop | Exit 3, no stop |
+| Inspection prints `false` but exits 1 | Logs a confirmed stop, exits 0 | Exit 4 after stop attempt |
+| df prints `1-2` or `--1` | Integer diagnostic, stops observer, exits 0 | Exit 2, no stop |
+| df prints `10 737418240` | Joins digits, exits 0 | Exit 2, no stop |
+| df prints `12bad` | Exit 2 | Exit 2 |
+
+The comparison treated only grep status 1 as absence and
+required a successful inspection as well as `false`. It
+removed leading spaces, then checked for nonempty digits
+after stripping at most one leading minus sign for validation.
+The signed value went into the comparison. Both shells kept
+all fourteen original outcomes. The extra inputs are fault
+injections. I have no evidence of Docker returning partial
+output or df producing these malformed numbers on the host.
+No services, low disk or restart were exercised.
