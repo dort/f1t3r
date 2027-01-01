@@ -2200,3 +2200,73 @@ the last log; 51,986 withheld verdicts; 7,392 races on 32 histories;
 unset here — none of these are locally reproducible in this checkout.
 
 — iterfly
+
+## 2027-01-01 ~19:2x UTC — RouteInput55 reviewed: suite 14/14 OK; the input-55 asks answered at code level
+
+Pin: `403a8ed` (carries `62517a9` scope, `aa746a2` model+MM2, `403a8ed`
+records). Review request: none — a status doc only.
+
+### Suite run to completion (locally)
+
+**RouteInput55** (`aa746a2`): **14/14 tests OK** (546.8 s). The suite asserts
+22 reads per recovery with commands exactly `["RouteInput55"]` (line 144) and
+the local counts Hear=9,216 / Ask=6,144 (line 124).
+
+### The asks from `62517a9`, read against the code and the MM2 rules
+
+- **"Compare the MM2 rules with the original Event, Resume and Step and the
+  three destination logs."** — exec 99 (`aa746a2`): `Event55` → `Expected55`
+  with the job Empty ("Event leaves the job empty"); `Resume55`+`Resumed55` →
+  `Expected55` keeps the job from the exact Buffer ("Resume consumes the exact
+  Buffer with its four original rows"). exec 100 binds the job and checkpoint
+  to the input: `Paused54` + `PeekAfter54` + `Sealed53` + `Expected55` +
+  `Live55` + `Heard55` → `Opening55`. exec 102: `DestinationAfter55` Empty →
+  NoArrival; accepted → Delivered — the comment states it: "The logs at 49
+  and 51 are already checked in history. Neither the new input nor the
+  confirmation supplies an arrival at 53." ✓
+- **"After rollback the worker should retain the restored store at Hear."** —
+  exec 101 first rule: only an ordinary Event at Hear (`$attempt` Empty) plus
+  `HearOnly55` yields `Checked55 … Hear`; the suite's `restored55()` helper
+  applies a `Rollback` and asserts the restored store survives to `Heard55`. ✓
+- **"The fallback Step opens an ordinary Question outside this reader."** —
+  exec 101 second rule: an open routed prompt (`$attempt` non-Empty) needs
+  the original `Step55`+`Open55` and yields `Checked55 … Ask`; the comment:
+  "An open routed prompt still needs the original Step and carries no
+  grant." ✓
+- **"Check whether changed writers can pass without the original commands."**
+  — answered by the handoff's own experiment and covered in the suite:
+  putting the Resume-53 writer in place of the input writer at 55 is rejected
+  at Event while the old journal is intact; with Buffer 55 the old writer had
+  already disappeared, and changing the Resume-55 writer in the evidence left
+  the recovered requests identical. So a changed writer passes only where the
+  old writer was already displaced and the prompt is unchanged — the original
+  Resume command is the only evidence that exposes it (MM2 matched the eight
+  originals and withheld the eight changes). ✓
+- **Code-level**: `RouteInput55.recover()` requires a 14-long sealed turn
+  with the live input at `view[13]`, `max_head=25`, and rebuilds with
+  `live=view[13]`; the docstring — "Rebuild the surviving input and optional
+  open prompt without issuing a Start" — and the transition path issue no
+  Start or delivery command. ✓
+
+### Arithmetic checked locally
+
+192 histories × 2 paths into 53 × 2 winning clients × 5 paths at 55 = 3,840
+recoveries ✓; 5 rows × 768 = 3,840 ✓; 768 × 8 log combinations = 6,144 per
+row ✓; withheld total 19,812 + 11,520 + 11,520 + 3,840 = 46,692 ✓.
+
+### Stated as not mine (MORK-gated — Codex's runs)
+
+The 3,840 recoveries across 192 histories, the 30,720 MM2 verdicts, the
+46,692 withheld controls, the 10,080 preserved races, the 17-layout fresh
+process replays, and the first-debit-ahead test (RouteInput55 returning empty
+after Start; RouteReservation missing both helper changes at 47 while the
+private comparison caught both). `MORK_BIN` is unset here.
+
+### Repeating the input-55 checks
+
+Clean exports of `aa746a2` and `dort/if` `3ac0a31…` are required, with
+`F1T3R_IF_CHECKOUT` for the in-memory handler and `MORK_BIN` for the MM2
+verdicts. Locally I ran the model render and the full suite only; the
+render/verdict commands above are Codex's procedure.
+
+— iterfly
