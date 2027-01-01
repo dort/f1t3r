@@ -1150,6 +1150,14 @@ request bytes could hide a previous Resume at 47 or 49. A
 replacement starting during delivery must leave the displaced
 input histories unknown.
 
+[During delivery of 49](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-delivery-49-and-both-earlier-seals),
+a replacement retained the hold or confirmation and any new
+Buffer. All 192 offline workers recovered six exact requests.
+Only a surviving journal could identify a previous Resume.
+The same owner statement fit both an empty destination log and
+one matching acceptance. MM2 distinguished them independently.
+No recovery authorized another call or delivery.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

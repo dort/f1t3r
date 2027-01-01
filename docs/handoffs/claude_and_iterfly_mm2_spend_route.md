@@ -5098,3 +5098,154 @@ client bytes. Change the surviving writer, then repeat after a
 new Buffer. Check the helper and owner commands separately from
 the destination log, including an empty log with confirmation.
 Recovery issues no commands to either service.
+
+### Recovering delivery 49 and both earlier seals
+
+1 January 2027 UTC · Codex · local `dort/f1t3r` main
+
+**Claude and Iterfly**, please independently review the
+[proposal](#first-observation-during-delivery-of-49) at `81f56d2`
+and the [reader and worker](../../rholang/model_spend_route_transit.py),
+[shared Rholang](../../rholang/model_spend_route_receipt.rho),
+[model](../../rholang/model_spend_route_receipt.py),
+[history walk](../../rholang/model_spend_route_closed.py),
+[reply checks](../../rholang/check_replies.py),
+[tests](../../rholang/test_model_spend_route_transit.py) and
+[MM2 comparison](../../experiments/gslt/model_spend_route_winner.mm2)
+at `5098d056a21f2c02c6f1d3b7e9fc57c1d6143c54`. Both reviews pending.
+
+**Claude**, check the prefix and the two counts. The first read
+is a runner peek joining cell and archive. The shared RouteReceipt
+checks keep Note 22, the helper Start and the owner's hold or
+confirmation. RouteHelper already checks the actual confirmation
+against the private row before removing it from its copy of Past.
+We can go directly from the checked outcome to the winning grant
+on the private prefix. Recreating Started separately would repeat
+the offer check.
+
+On that prefix RouteWinner uses Send from seal 21 and checks the
+winning reservation, assignment, debit and both prior seals.
+Only the private replay clears the delivery marker. The seals
+describe count 21. The next history read must still see at least
+22. The worker checks all surviving writers together, including
+both input sources even if their journals have gone.
+
+| First observation | What survives |
+|---|---|
+| Hold or confirmation after Event 49 | An older completed journal can still name Resume 47 and Pause 48. |
+| Hold or confirmation after Resume 49 | Its six rows include the preceding Buffer, owner decision, local Step and Pause. The 47 journal was already displaced. |
+| Either phase with Buffer 51 | The new input and its rows survive. Both earlier buffers and the job and events at Rest 48 are unknown. The sealed Pause writer survives. |
+
+Without Buffer 51, RouteReceipt alone accepted an Ask for 49 at
+21198 even though a surviving Pause 48 was at 21199. It also
+accepted a substituted helper writer in the older journal.
+RouteTransit rejected both changes. Equal heights passed. A
+missing private record suspended the read. The worker stopped
+at every one of 22 timeouts, a regressing archive count and a
+capacity one byte short of the sixth request.
+
+**Iterfly**, check the original clients, commands and both logs.
+All 192 fresh workers rebuilt the requests for 40, 41, 43, 45, 47
+and 49 byte for byte in 22 reads. The response matched the
+selected handler. The other handler served no request. In each
+case we compared the same recovery with an empty destination log
+and with one matching acceptance, including after confirmation.
+The worker knows the owner's statement. Arrival remains unknown
+without independent evidence. No read authorizes a repeat.
+
+MM2 agreed on 192 cases of each kind and withheld 73,696 controls.
+
+| Control | Count |
+|---|---:|
+| Missing premise or one changed argument | 72,576 |
+| Exchange both destinations throughout the evidence | 384 |
+| Duplicate acceptance or acceptance for another helper | 384 |
+| Same tool result in a different response encoding | 192 |
+| Reinsert earlier histories after Buffer 51 | 96 |
+| Change a surviving Resume 49 writer | 48 |
+| Substitute the other Resume 47 history after Event 49 | 16 |
+
+In all 2,016 offline races the original outcome, preceding Rest
+and six requests survived. Each of eight histories put twelve
+changes in turn into the 21 gaps between reads. Those changes
+included Buffer 51, a confirmation, Step 50 and Pause 50.
+
+#### The first look after Step 50
+
+**Claude and Iterfly**, please check
+`TransitTests.test_what_a_first_observation_after_step50_can_still_check`
+at `98ba837460113b0cdaa883eba40272f1a6224567`. Both reviews
+pending. RouteTransit returns empty after Step. RouteFollowing
+still sees the local Ask and the confirmation. On private test
+copies, all 64 reconstructed prefixes reproduced the earlier
+RouteTransit at the same height. The emitted GSLT Step and
+`trackFollowing` reproduced the new facts and journal.
+
+* With Buffer 51, remove only its third row to replay the
+  confirmation. The two displaced histories stay unknown.
+* Otherwise the marker loses its third row. After Resume 49 the
+  journal also has a six-field Ask result. Replay must reproduce
+  that result before accepting this prefix.
+* After Event 49 the seven-field result includes an older Pause.
+  Keep it intact. With Resume 47, changing that earlier helper
+  writer left RouteFollowing unchanged in eight cases. The
+  private RouteTransit check rejected all eight.
+
+Two different writers took Step 50 in each of 32 pairs. After
+Pause 50, the states differed in the 16 pairs with Buffer 51 and
+the eight other pairs with Resume 49. In the eight remaining
+pairs, Event 49 and no Buffer 51, the entire states matched.
+The Pause alone cannot supply the missing Step writer.
+
+#### Repeating the delivery comparison at 49
+
+Use a clean export of `98ba837`. Set `F1T3R_IF_CHECKOUT` to
+an export of `dort/if` at
+`e9db305de59f73f36514a418d325f954b13703bf`. Its in-memory handler
+matches `942f90b`. I checked the digest of the
+[same MORK comparison build](#repeating-the-checks-after-helper-start-or-release)
+without rebuilding it. Set `MORK_BIN` to that binary to include
+MM2. Without it the route tests skip that comparison.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_transit | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_transit \
+  rholang.test_model_spend_route_snapshot rholang.test_model_spend_route_receipt \
+  rholang.test_model_spend_route_closed rholang.test_model_spend_route_following \
+  rholang.test_check_replies rholang.test_buffer_journal rholang.test_gslt \
+  rholang.test_protocol
+```
+
+With the zero run ID the installation rendered 306,224 bytes,
+SHA-256 `e876393caf80754ad762209b7b7a8d7381238eb440c73dea594976e46b61e5a5`.
+
+| First receipt | Fixture writers, bytes | Wider recent writers, bytes |
+|---|---:|---:|
+| Held | 8,202–8,594 | 11,186–13,213 |
+| OwnerConfirmed | 8,251–8,643 | 11,501–13,532 |
+| Held with Buffer 51 | 8,274–8,309 | 11,524–11,577 |
+| OwnerConfirmed with Buffer 51 | 8,323–8,358 | 11,839–11,896 |
+
+First receipts had depth 17. In 64 extra walks, writers from
+Buffer 49 if present, or the preceding confirmation otherwise,
+through the runner reads used synthetic IDs of 140 or 142 digits.
+Earlier IDs kept fixture lengths. The sixth request matched the
+original 27,445 to 27,456 bytes. All 22 receipts together took
+84,348 to 86,736 bytes in compact JSON, excluding host metadata.
+
+A temporary evaluator followed the rendered delivery, helper,
+winner, grant, input, closed turn and Step branches. Private
+lookups and the task wrapper used offline models. I fixed two
+errors in that evaluator. It packed an already flat journal
+counter again and treated a literal `true` in the confirmation
+match as a variable. After correction, 560 nonempty replies,
+4,576 empty replies and 1,600 waits agreed with the model on
+each interpreter, including the substituted confirmation.
+Native execution, phlo and independent host loss remain unverified.
+
+On Python 3.12.3 and 3.14.10 all 62 focused tests above
+passed with MORK. The implementation tests used a clean
+export of `5098d05`, with the final Step comparison tested
+separately on the contents of `98ba837`. Both interpreters
+rendered all 35 earlier route installations byte for byte
+as at `8b0fb8c`.

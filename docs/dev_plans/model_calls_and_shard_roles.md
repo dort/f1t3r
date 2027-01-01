@@ -453,6 +453,16 @@ unchanged. The handler log distinguished the two cases. A first
 read during delivery needs separate treatment because
 [Buffer 51 can erase both earlier input histories](../handoffs/claude_and_iterfly_mm2_spend_route.md#what-buffer-51-erases).
 
+[During delivery of 49](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-delivery-49-and-both-earlier-seals),
+RouteTransit retained the actual delivery phase and both earlier
+seals. After Event 49 it checked the earlier Resume writer where
+the journal survived. After Buffer 51 it preserved the new input
+and marked both earlier histories unknown. The worker recovered
+six exact requests in 22 offline reads. An owner confirmation
+alone could not establish arrival. In the [Step 50 comparison](../handoffs/claude_and_iterfly_mm2_spend_route.md#the-first-look-after-step-50),
+two different Step writers could leave identical states after
+Pause when Event 49 had won and there was no new Buffer.
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
@@ -460,7 +470,7 @@ separates receipt sizes from saved trace rows and sums the
 17 reads. RouteNext, RouteAnswer, RouteHelper, RouteStep,
 RouteRest, RouteChange, RouteInput, RouteGrant, RouteResult,
 RouteReceipt, RouteFollowing, RouteClosed, RouteIntake,
-RouteWinner and RouteSnapshot have only run offline.
+RouteWinner, RouteSnapshot and RouteTransit have only run offline.
 
 ## Can we drop the bridge?
 
@@ -1849,6 +1859,9 @@ Report successful continuation separately from safe holds.
 | f1t3r corrected arrival fixture and private comparison at outcome 22 | `4fe20f02b16accb2440037a18a135cac37145a25` |
 | f1t3r RouteSnapshot, MM2 at outcome 22 and private comparison after Buffer 51 | `a43a583f641a3dc2fccbd3e48c4df02cf72ddc14` |
 | f1t3r comparison of Resume writers hidden at delivery and erased by Buffer 51 | `d6d09b84e2ae989a73074440605076436711d3f3` |
+| f1t3r RouteTransit, MM2 during delivery 49 and two displaced histories | `5098d056a21f2c02c6f1d3b7e9fc57c1d6143c54` |
+| f1t3r Step 50 and Pause writer comparison | `98ba837460113b0cdaa883eba40272f1a6224567` |
+| Reference checkout for the RouteTransit handler | `dort/if` `e9db305de59f73f36514a418d325f954b13703bf` |
 | Reference checkout for the RouteWinner and RouteSnapshot handler | `dort/if` `173af12034f0735060559e0b16bb1a235ba03513` |
 | Reference checkouts for the RouteIntake handler | `dort/if` `b4f7849a3c22157eb1057800285814dfcf92cb96` and `3b8ef584816993372fe1eb980ec1631a2af0c871` |
 | Reference checkout for the RouteClosed handler | `dort/if` `b4f7849a3c22157eb1057800285814dfcf92cb96` |
