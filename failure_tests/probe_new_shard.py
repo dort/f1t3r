@@ -53,28 +53,31 @@ def replay(records, bridge, root):
     original = root / "original"
     (original / "calls").mkdir(parents=True)
     before = copytree(original, root / "before")
-    posts = []
     request = records.request_record("fixture", 2, b"{}")
 
-    def accept(path, digest, writer, session, attempt, body):
-        posts.append((session, attempt, body))
-        saved = dict(json.loads(path.read_text()), state="answered", status=200, response="e30=")
-        path.write_text(json.dumps(saved))
-        return saved
-
     def recover(directory):
+        posts = []
+
+        def accept(path, digest, writer, session, attempt, body):
+            posts.append((writer, session, attempt, body))
+            saved = dict(json.loads(path.read_text()), state="answered", status=200, response="e30=")
+            path.write_text(json.dumps(saved))
+            return saved
+
         worker = bridge.Bridge.__new__(bridge.Bridge)
         worker.state, worker.call_provider = directory, accept
         worker.allowance_file = directory / "allowance.json"
         worker.allowance = (json.loads(worker.allowance_file.read_text()) if worker.allowance_file.exists()
                             else {"sequence": 1})
-        assert worker.response_for("02", request)[0]["outcome"] == "answered"
-        return len(posts)
+        reply, _ = worker.response_for("02", request)
+        assert reply == records.response_record("02", "fixture", 2, "answered", 200, b"{}")
+        return posts
 
-    assert recover(original) == 1
+    expected = [("02", "fixture", 2, b"{}")]
+    assert recover(original) == expected
     after = copytree(original, root / "after")
-    assert recover(after) == 1
-    assert recover(before) == 2 and posts[0] == posts[1]
+    assert recover(after) == []
+    assert recover(before) == expected
 
 
 def attempt_identity(records, bridge, root):
@@ -87,7 +90,7 @@ def attempt_identity(records, bridge, root):
     accepted = []
 
     def accept(path, digest, writer, session, attempt, body):
-        accepted.append((session, attempt, digest))
+        accepted.append((writer, session, attempt, body, digest))
         answer = base64.b64encode(json.dumps(len(accepted)).encode()).decode()
         saved = dict(json.loads(path.read_text()), state="answered", status=200, response=answer)
         path.write_text(json.dumps(saved))
@@ -101,13 +104,15 @@ def attempt_identity(records, bridge, root):
         assert response["request"] == writer and response["attempt"] == attempt
         if response["outcome"] == "answered":
             assert json.loads(base64.b64decode(response["body"])) == sequence
-        return response["outcome"], sequence, len(accepted)
+        return response["outcome"], sequence, [row[:4] for row in accepted]
 
-    assert observe("01", 1, b"{}") == ("answered", 1, 1)
-    assert observe("02", 1, b"{}") == ("answered", 1, 1)
-    assert observe("03", 2, b"{}") == ("answered", 2, 2)
-    assert observe("04", 2, b"{ }") == ("rejected", 2, 2)
-    assert accepted[0][:2] != accepted[1][:2] and accepted[0][2] == accepted[1][2]
+    first = [("01", "fixture", 1, b"{}")]
+    both = [*first, ("03", "fixture", 2, b"{}")]
+    assert observe("01", 1, b"{}") == ("answered", 1, first)
+    assert observe("02", 1, b"{}") == ("answered", 1, first)
+    assert observe("03", 2, b"{}") == ("answered", 2, both)
+    assert observe("04", 2, b"{ }") == ("rejected", 2, both)
+    assert accepted[0][-1] == accepted[1][-1]
 
 
 def transcript(checkout, records):

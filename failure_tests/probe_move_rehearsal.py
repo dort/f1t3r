@@ -82,6 +82,7 @@ def compare(checkout, root):
         else:
             raise AssertionError("missing interruption")
     assert posts == [("01", "fixture", 1, b"{}")]
+    attempts = {"01": 1, "02": 1, "03": 2}
 
     def replay(name, snapshot, *rows, held=False):
         directory = copytree(root / snapshot, root / name)
@@ -93,14 +94,16 @@ def compare(checkout, root):
             restored.chain = complete_scan(*rows)
             offset = len(posts)
             restored.serve_new_records()
-            return [row[0] for row in posts[offset:]], restored
+            calls = [row[0] for row in posts[offset:]]
+            assert posts[offset:] == [(writer, "fixture", attempts[writer], b"{}") for writer in calls]
+            return calls, restored
 
     assert replay("stale", before, first)[0] == ["01"]
     assert posts[0] == posts[1]
     for snapshot, outcome in (("sent", "unknown"), ("answered", "answered")):
         calls, restored = replay("recover-" + snapshot, snapshot, first)
         reply = json.loads((restored.state / "replies/01").read_bytes())
-        assert calls == [] and reply["outcome"] == outcome
+        assert calls == [] and reply == (answered[2] if outcome == "answered" else unknown[2])
         assert restored.unresolved == ({"01"} if snapshot == "sent" else set())
 
     assert replay("same-id", before, first, answered)[0] == []
@@ -130,9 +133,9 @@ def compare(checkout, root):
             reply = json.loads((restored.state / "replies/01").read_bytes())
             second = restored.state / "replies/02"
             if snapshot == "sent":
-                assert reply["outcome"] == "unknown" and "02" in restored.held and not second.exists()
+                assert reply == unknown[2] and "02" in restored.held and not second.exists()
             else:
-                assert json.loads(second.read_bytes()) == dict(reply, request="02")
+                assert reply == answered[2] and json.loads(second.read_bytes()) == dict(answered[2], request="02")
 
     for held in (False, True):
         calls, restored = replay(f"refused-{held}", before, first, unknown, proposal, refusal, fresh, held=held)
