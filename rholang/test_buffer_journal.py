@@ -75,6 +75,10 @@ def read(node, env):
             return read(obj, env)[read(start, env):read(end, env)]
         case ast.Call(func=ast.Attribute(value=obj, attr="set"), args=[key, value], keywords=[]):
             return {**read(obj, env), read(key, env): read(value, env)}
+        case ast.Call(func=ast.Attribute(value=obj, attr="contains"), args=[key], keywords=[]):
+            return read(key, env) in read(obj, env)
+        case ast.UnaryOp(op=ast.Not(), operand=value):
+            return not read(value, env)
         case ast.BinOp(left=a, op=ast.Add(), right=b):
             return read(a, env) + read(b, env)
         case ast.BinOp(left=a, op=ast.Sub(), right=b):
@@ -118,10 +122,10 @@ class Trackers(check_replies.Processes):
         text = text.replace("= =", "==").replace("+ +", "+").replace(". . .", ", *")
         return ast.parse(text, mode="eval").body
 
-    def action(self):
+    def action(self, output="out"):
         token = self.take()
         if token == "{":
-            body = self.action()
+            body = self.action(output)
             self.take("}")
             return body
         if token == "match":
@@ -131,15 +135,15 @@ class Trackers(check_replies.Processes):
             while self.tokens[self.pos] != "}":
                 pattern = self.expression("=>")
                 self.take("=>")
-                arms.append((pattern, self.action()))
+                arms.append((pattern, self.action(output)))
             self.take("}")
             return token, term, arms
         if token == "if":
             guard = self.expression("{")
-            yes = self.action()
+            yes = self.action(output)
             self.take("else")
-            return token, guard, (yes, self.action())
-        require(token in ("out", "trackBuffer"), "unexpected tracker send")
+            return token, guard, (yes, self.action(output))
+        require(token in (output, "trackBuffer"), "unexpected tracker send")
         self.take("!")
         self.take("(")
         args = [self.expression(",", ")")]
@@ -151,8 +155,8 @@ class Trackers(check_replies.Processes):
                 self.take(")")
                 return token, args, None
             args.append(self.expression(",", ")"))
-        require(token == "out" and len(args) == 1, "unexpected tracker reply")
-        return token, args[0], None
+        require(token == output and len(args) == 1, "unexpected tracker reply")
+        return "out", args[0], None
 
     def run(self, name, *args):
         params, action = self.contracts[name]

@@ -10,14 +10,17 @@ from .probe import require
 from .protocol import run_id
 
 
-def result_layer(*, snapshot=False, archive=False, pause52=False):
+def result_layer(*, snapshot=False, archive=False, pause52=False, pause54=False):
     """Check the live outcome against the grant at the requested depth."""
     layer = Path(__file__).with_suffix(".rho").read_text()
     grant = 'grant, ["Unreported", _, _, _, _, attempt], trail'
-    if pause52:
-        reader, replay = "routeResult53", "routeStart53"
-        pattern = f"[seal, _, _, _, _, _, _, _, _, [{grant}]]"
-        receipt = "result.slice(0, 9) ++ [view.nth(0), saved, view.nth(1).nth(1), trail]"
+    bound = "> 1"
+    if pause52 or pause54:
+        # Each additional Rest contributes four fields before the grant.
+        number, width, bound = (55, 13, "== 25") if pause54 else (53, 9, "== 24")
+        reader, replay = f"routeResult{number}", f"routeStart{number}"
+        pattern = "[seal, " + "_, " * (width - 1) + f"[{grant}]]"
+        receipt = f"result.slice(0, {width}) ++ [view.nth(0), saved, view.nth(1).nth(1), trail]"
     elif archive:
         reader, replay = "routeObservation", "routeReservation"
         pattern = f"[seal, _, _, _, _, [{grant}]]"
@@ -32,12 +35,30 @@ def result_layer(*, snapshot=False, archive=False, pause52=False):
         reader, replay, receipt = "routeResult", "routeGrant", "view ++ [trail]"
         pattern = f"[{grant}, seal]"
     for key, value in (("READER", reader), ("REPLAY", replay), ("PATTERN", pattern), ("RECEIPT", receipt),
-                       ("BOUND", "== 24" if pause52 else "> 1")):
+                       ("BOUND", bound)):
         require(layer.count(key) == 1, "unexpected outcome template")
         layer = layer.replace(key, value)
     for name, form in zip(("SPACED", "COMPACT"), model_body.reports("START_ID"), strict=True):
         layer = layer.replace(name, json.dumps(form).replace('"START_ID"', "start"))
     return layer
+
+
+def install_after_start(source, run, *, pause54=False):
+    """Add the outcome peek beside the corresponding private Start reader."""
+    number = 55 if pause54 else 53
+    name, reader = f"RouteResult{number}", f"routeResult{number}"
+    route = last_batch.reader_route(
+        run, name, f'["{name}"]',
+        "@facts, @store, @job, @journal <<- cell & @index <<- archive",
+        f"{reader}!(facts, store, job, journal, index, height, *result)")
+    prior = f'            ["{run}", ["RouteStart{number}"]] =>'
+    layer = result_layer(pause52=not pause54, pause54=pause54)
+    for old, new in ((f"routeStart{number},", f"routeStart{number}, {reader},"),
+                     ("  contract entry(", layer + "\n  contract entry("), (prior, route + prior)):
+        require(source.count(old) == 1, f"unexpected RouteStart{number} installation")
+        source = source.replace(old, new)
+    check_replies.check(source)
+    return source
 
 
 class RouteResult(grant.RouteGrant):

@@ -1,5 +1,5 @@
 """Recover outcome 24 with the input at 53 and all four preceding seals."""
-from . import (check_replies, last_batch, model_clients, model_past, model_spend_audit as audit,
+from . import (model_clients, model_past, model_spend_audit as audit,
                model_spend_route_closed as closed, model_spend_route_result as result,
                model_spend_route_start53 as started)
 from .probe import require
@@ -9,18 +9,7 @@ from .protocol import run_id
 class RouteResult53(started.RouteStart53):
     def install(self, run, keys, *, preferred):
         source = super().install(run, keys, preferred=preferred)
-        route = last_batch.reader_route(
-            run, "RouteResult53", '["RouteResult53"]',
-            "@facts, @store, @job, @journal <<- cell & @index <<- archive",
-            "routeResult53!(facts, store, job, journal, index, height, *result)")
-        prior = f'            ["{run}", ["RouteStart53"]] =>'
-        layer = result.result_layer(pause52=True)
-        for old, new in (("routeStart53,", "routeStart53, routeResult53,"),
-                         ("  contract entry(", layer + "\n  contract entry("), (prior, route + prior)):
-            require(source.count(old) == 1, "unexpected RouteStart53 installation")
-            source = source.replace(old, new)
-        check_replies.check(source)
-        return source
+        return result.install_after_start(source, run)
 
     def transition(self, state, actor, signal, deploy, *, run, height, preferred):
         if signal != ["RouteResult53"]:

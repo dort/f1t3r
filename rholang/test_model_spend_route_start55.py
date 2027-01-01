@@ -85,6 +85,14 @@ class Start55Fixture(Input55Fixture):
         helper = self.apply(noted, "helper", ["Start", model_flat.pack(noted[2][1])], "send55", 21448, "Started")
         return won, ref, (held, late, noted, helper)
 
+    def histories55(self, previous, history):
+        for resumed, before, prefix, logs49, exchange51, logs51 in self.histories53(*history):
+            helper, ref, answer, target = self.helper53(before, previous, 1 - history[-1])
+            handlers, row, *logs53 = self.logs49(routed.ROUTES[previous], ref, answer, target)
+            args = prefix, resumed, exchange51, ref, handlers, answer, row, target
+            for done in self.delivery53(helper)[2:]:
+                yield self.finish53(done)[1], args, (logs49, logs51, logs53)
+
 
 class Start55Tests(Start55Fixture):
     def test_first_grant_survives_every_gap_through_outcome_25(self):
@@ -124,14 +132,6 @@ class Start55Tests(Start55Fixture):
 
     def test_west_after_west(self):
         self.compare_histories(B, B)
-
-    def histories55(self, previous, history):
-        for resumed, before, prefix, logs49, exchange51, logs51 in self.histories53(*history):
-            helper, ref, answer, target = self.helper53(before, previous, 1 - history[-1])
-            handlers, row, *logs53 = self.logs49(routed.ROUTES[previous], ref, answer, target)
-            args = prefix, resumed, exchange51, ref, handlers, answer, row, target
-            for done in self.delivery53(helper)[2:]:
-                yield self.finish53(done)[1], args, (logs49, logs51, logs53)
 
     def compare_histories(self, previous, client):
         cases, controls, seen = [], [], set()

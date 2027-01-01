@@ -36,7 +36,7 @@ def evidence(prefix, queued, exchange51, ref, handlers, answer, label, view, pro
              atom=None, displaced=False):
     """Only this comparison sees the submitted commands, original bytes and independent logs."""
     atom = atom or atoms()
-    *prior, phase, saved, head, journal = view
+    prior, journal = view[:-4], view[-1]
     rows, verdict = pause_evidence(*prefix, queued, "local52", 21280, prior, proof, log49, *exchange51,
                                    log51, atom=atom, displaced=displaced)
     if displaced:
@@ -46,20 +46,31 @@ def evidence(prefix, queued, exchange51, ref, handlers, answer, label, view, pro
     *_, previous, _ = prefix[0]
     old = prior[0][1][3]
     item = proof["outcome53"]
+    rows.append(("Key51", atom([previous.step, previous.grant[0]]), atom([old[3], old[0]]),
+                 atom(proof["outcome51"]["key"])))
+    route = outcome_rows(rows, atom, ref, handlers, answer, label, view, item, arrival,
+                         number=53, reported_at=21346, answered_at=21347, started_at=21348)
+    return rows, (label, *verdict, who, route, ref.step)
+
+
+def outcome_rows(rows, atom, ref, handlers, answer, label, view, item, arrival, *,
+                 number, reported_at, answered_at, started_at):
+    """Compare the first outcome with its own commands and handler exchange at either depth."""
+    phase, saved, head, journal = view[-4:]
     response = atom(model_body.response_bytes(answer).hex())
     if phase == "Held":
         _, author, lost, (_, at, count, link, (_, (_, frozen, report, when), _, ((reason,), debit))), late = head
-        expected = ["late53", 21347, answer] if label == "Late" else []
+        expected = [f"late{number}", answered_at, answer] if label == "Late" else []
         rows.extend([
-            ("ReportModel53", ref.client, ref.step, ref.grant[0], atom(["report53", 21346]), "NoReply"),
-            ("ModelReport53", atom([author, lost]), atom([report, when]), reason, atom(late)),
-            ("Reported53", atom(item["report"][:2]), item["report"][2][0], atom(item["late"])),
-            ("ExpectedLate53", atom(expected)),
+            (f"ReportModel{number}", ref.client, ref.step, ref.grant[0], atom([f"report{number}", reported_at]), "NoReply"),
+            (f"ModelReport{number}", atom([author, lost]), atom([report, when]), reason, atom(late)),
+            (f"Reported{number}", atom(item["report"][:2]), item["report"][2][0], atom(item["late"])),
+            (f"ExpectedLate{number}", atom(expected)),
         ])
         if expected:
-            rows.append(("LateAnswer53", ref.client, ref.step, ref.grant[0], atom(expected), response))
+            rows.append((f"LateAnswer{number}", ref.client, ref.step, ref.grant[0], atom(expected), response))
         elif arrival:
-            rows.append(("Unrecorded53", response))
+            rows.append((f"Unrecorded{number}", response))
     else:
         at, count, (link, (_, record, claim, (raw, debit))), _, job = head
         _, fields, base, context, offer, prediction, noted = record
@@ -68,34 +79,34 @@ def evidence(prefix, queued, exchange51, ref, handlers, answer, label, view, pro
         # A missing job would otherwise also intern as Empty.
         observed = [] if job == ["Offered", offer] else job or ["Missing"]
         rows.extend([
-            ("AnswerModel53", ref.client, ref.step, ref.grant[0], atom(["note53", 21347]),
+            (f"AnswerModel{number}", ref.client, ref.step, ref.grant[0], atom([f"note{number}", answered_at]),
              atom([["Ids", ["A", "C", "D"]], []]), response),
-            ("ModelNote53", atom([offer[6], noted]), atom([offer[7], prediction]),
+            (f"ModelNote{number}", atom([offer[6], noted]), atom([offer[7], prediction]),
              atom(model_body.response_bytes(raw).hex()), atom(claim), atom(observed)),
-            ("Answer53", atom([item["note"], item["at"]]), atom([item["value"], item["prediction"]]),
+            (f"Answer{number}", atom([item["note"], item["at"]]), atom([item["value"], item["prediction"]]),
              atom(item["client_response"]["body"]), atom(item["delivery"]), atom(item.get("delivery_status", []))),
         ])
         if label == "Started":
-            rows.append(("Started53", atom(["helper", "send53", 21348]), atom(["Started", "send53"])))
-    rows.extend([
-        ("Key51", atom([previous.step, previous.grant[0]]), atom([old[3], old[0]]), atom(proof["outcome51"]["key"])),
-        ("Head53", str(at), str(count), atom(link), atom(journal), phase, str(item["position"]), str(item["head"])),
-    ])
-    rows.extend((name + "53", *values) for name, *values in grant_rows(ref, atom, saved, debit, frozen, item))
+            sender = f"send{number}"
+            rows.append((f"Started{number}", atom(["helper", sender, started_at]), atom(["Started", sender])))
+    rows.append((f"Head{number}", str(at), str(count), atom(link), atom(journal), phase,
+                 str(item["position"]), str(item["head"])))
+    rows.extend((name + str(number), *values) for name, *values in grant_rows(ref, atom, saved, debit, frozen, item))
     route = ref.command[4][2]
     for target, handler in handlers.items():
-        rows.append(("Handler53", target, str(handler.served), "Received" if arrival and target == route else "Empty"))
+        status = "Received" if arrival and target == route else "Empty"
+        rows.append((f"Handler{number}", target, str(handler.served), status))
     if arrival:
         request = ref.request
         headers = [arrival[k] for k in ("session", "attempt", "path", "has_authorization")]
         rows.extend([
-            ("Headers53", route, request["request_id"],
+            (f"Headers{number}", route, request["request_id"],
              atom([request["run"], str(request["attempt"]), "/chat/completions", False])),
-            ("Exchange53", route, arrival["request_deploy_id"], atom(headers),
+            (f"Exchange{number}", route, arrival["request_deploy_id"], atom(headers),
              atom(base64.b64decode(arrival["body"]).hex()), str(arrival["status"]),
              atom(base64.b64decode(arrival["response_body"]).hex())),
         ])
-    return rows, (label, *verdict, who, route, ref.step)
+    return route
 
 
 class Result53Fixture(Start53Fixture):
