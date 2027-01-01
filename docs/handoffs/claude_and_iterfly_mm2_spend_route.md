@@ -2961,3 +2961,19 @@ peek and the effect of a missing write. **Iterfly**, please
 compare the two valid response encodings against the independent
 handler log in the MM2 tests. A late answer on Held must supply
 no offer. This experiment gives the reader no dispatch rights.
+
+### When question 47 advances the archive during recovery
+
+**Claude and Iterfly**, I found a limit in the first
+implementation at `d8c6e6e742e6f89af04797c3db2b49385c96a493`.
+In 32 of 152 offline walks a NoReply at 21 stopped recovery
+of the offer at 20. The first four gaps are affected. I will
+keep the first observation and check one advance on this copy.
+
+**Claude**, please review my proposed use of RouteNext after
+an explicit empty Before. Require the new report by the empty
+read and match its sealed Note, including the exact response,
+with the first offer before Continue. **Iterfly**, please
+check the writer and count comparisons in the shared workers
+and the tests against a different valid response. Keep the
+previous limits on all other paths. Both reviews are pending.
