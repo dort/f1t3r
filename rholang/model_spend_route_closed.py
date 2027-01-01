@@ -1,0 +1,139 @@
+"""Recover the surviving input and local Ask from a first observation after Pause 48."""
+from pathlib import Path
+
+from . import (check_replies, last_batch, model_clients, model_past, model_past_worker as past,
+               model_spend_audit as audit, model_spend_route_following as following,
+               model_spend_route_input as intake, model_spend_route_next as successor,
+               model_spend_route_rest as rest, model_spend_route_sealed as sealed)
+from .probe import require
+from .protocol import check_receipt, run_id
+
+
+class RouteClosed(following.RouteFollowing):
+    def install(self, run, keys, *, preferred):
+        source = super().install(run, keys, preferred=preferred)
+        route = last_batch.reader_route(
+            run, "RouteClosed", '["RouteClosed"]',
+            "@facts, @store, @job, @journal <<- cell & @index <<- archive",
+            "routeClosed!(facts, store, job, journal, index, height, *result)")
+        prior = f'            ["{run}", ["RouteFollowing"]] =>'
+        layer = Path(__file__).with_suffix(".rho").read_text()
+        for old, new in (("routeReceipt, routeFollowing,", "routeReceipt, routeFollowing, routeClosed,"),
+                         ("  contract entry(", layer + "\n  contract entry("), (prior, route + prior)):
+            require(source.count(old) == 1, "unexpected RouteFollowing installation")
+            source = source.replace(old, new)
+        check_replies.check(source)
+        return source
+
+    def transition(self, state, actor, signal, deploy, *, run, height, preferred):
+        if signal != ["RouteClosed"]:
+            return super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
+        if actor != "runner":
+            return "Ignored", state, ["Quiet"], []
+        view = self.route_closed(state, run, height, deploy, preferred)
+        if view is None:
+            return None
+        return "RouteClosed", state, ["Quiet"], [deploy, view]
+
+    def route_closed(self, state, run, height, deploy, preferred):
+        if state[0][1] != ["Turn", ["Rest"]] or state[4][0] <= 1:
+            return []
+        view = self.route_change(state, run, height, deploy, preferred)
+        if not view:
+            return view
+        match view:
+            case ["Rest", [latest, [number, job, events]], prior]:
+                pass
+            case _:
+                return []
+        (cursor, page), (_, _, _, saved, (link, (_, note, (_, sender, sent), (_, debit)))) = latest
+        _, fields, base, context, offer, _, _ = note
+        _, _, hold, owner = page[2][1][2]
+        match job, state[7]:
+            case [], []:
+                prefix = []
+            case [], [[_, source, "query-send"] as ref, path,
+                      ["Ask", send, held, decision, step, at, ["Pause", writer, when] as pause]]:
+                if source == saved[2]:
+                    if ([send, held, decision, writer] != [sender, hold, owner, cursor[3]]
+                            or not sent <= at <= when <= height):
+                        return []
+                    prefix = [ref, path, []]
+                    events = [["Ask", step, at], pause]
+                else:
+                    if send == sender or held == hold or decision == owner or writer == cursor[3] or when > sent:
+                        return []
+                    prefix = state[7]
+            case ["Buffered", [_, event, _], []], _ if event not in (hold, saved[2]):
+                # RouteRest already matched all four rows against this seal.
+                prefix = []
+            case _:
+                return []
+        # A later rollback may have changed the live store. The sealed
+        # Note supplies the store that actually produced this request.
+        copy = [state[0], context[1], *state[2:7], prefix, *state[8:]]
+        frozen = [fields, base, ["AwaitAnswer", offer[4], context]]
+        replay = self.replay_grant(copy, run, height, deploy, preferred, ["Rest", [saved, latest, prior]],
+                                   link, debit, frozen)
+        if not replay:
+            return replay
+        return [latest, prior, [number, job, events], ["Unknown"] if job else replay[2]]
+
+
+MODEL = RouteClosed(following.MODEL.client, following.MODEL.cutoff)
+
+
+def checked_journal(item, journal, trail, writers):
+    """Only the new Buffer retains the confirmation height. Event retains neither local height."""
+    require(isinstance(journal, list) and len(journal) == 3, "missing sealed journal")
+    check_receipt(dict(number=journal[0]), dict(number=["Number", 48]))
+    match journal:
+        case [_, ["Buffered", pending, []], _] if trail == ["Unknown"]:
+            rest.check_rest(item, journal, writers)
+            return pending
+        case [_, [], []] if trail == []:
+            return []
+        case [_, [], [["Ask", step, at], ["Pause", pause, when]]] if trail and trail != ["Unknown"]:
+            require(type(at) is int and type(when) is int and item["delivery"][2] <= at <= when <= item["observed"],
+                    "invalid local Step or Pause height")
+            require(pause == item["checkpoint"][3], "different Pause writer")
+            writers.append(step)
+            return []
+    raise ValueError("inconsistent sealed journal")
+
+
+def recover(run, batch, heights, *, capacity):
+    """Check both seals from the same peek before following the older pages."""
+    run_id(run)
+    require(type(capacity) is int and capacity > 0, "invalid byte capacity")
+    reader, view = audit.checked_read(run, model_past.verified_reader(batch, heights), ["RouteClosed"])
+    require(isinstance(view, list) and len(view) == 4, "missing closed turn")
+    latest, prior, journal, trail = view
+    at = heights[-1][2]
+    previous, fields, chunk, writers = sealed.checked_seal(run, reader, at, prior, position=20, max_head=21)
+    item, assignment, _, added = sealed.checked_seal(run, reader, at, latest, position=21, max_head=21)
+    require(previous["head"] == 21, "preceding seal from another observation")
+    successor.check_predecessor(previous, item, item["base"], item["context"])
+    check_receipt(dict(value=item["value"], prediction=item["prediction"]),
+                  dict(value=previous["value"], prediction=previous["prediction"]))
+    added.remove(reader)  # Both seals have one reader.
+    writers.extend([*added, previous["event"], previous["key"][0], item["key"][0]])
+    pending = checked_journal(item, journal, trail, writers)
+    if pending:
+        writers.append(item["event"])
+    else:
+        opening = dict(asked=item["through"] - model_clients.WINDOW, step=item["key"][0])
+        intake.check_trail(trail, item["event"], previous, opening, writers)
+    proof = rest.follow(run, batch, heights, capacity, previous, fields, prior, writers, change=None, max_head=22)
+    context = item["context"]
+    full = [*context[:3], [context[3][0], *chunk, *proof["next"]["context"][3][1:]]]
+    item.update(buffer=trail, pending_input=pending)
+    proof["result"] = past.expanded_note(run, item, assignment, item["recipe"], full, capacity)
+    events = journal[2]
+    proof["rest"] = dict(observed=at, number=48, job=journal[1], events=events, pause=item["checkpoint"][3],
+                         step=events[-2][1] if events else None, confirmed=events[1][2] if pending else None)
+    return proof
+
+
+if __name__ == "__main__":
+    print(MODEL.install("0" * 32, model_clients.KEYS, preferred="clientA"), end="")

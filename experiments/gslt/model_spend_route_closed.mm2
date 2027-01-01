@@ -1,0 +1,37 @@
+; Recover only the writers that survive Pause. The command transcript
+; and both external logs are independent of the two sealed pages.
+(exec 11 (, (Prepared $v clientA East1 $ask $request) (Count $v West1 0))
+         (, (Client $v clientA East1 $ask $request)))
+(exec 12 (, (Prepared $v clientB West1 $ask $request) (Count $v East1 0))
+         (, (Client $v clientB West1 $ask $request)))
+(exec 13 (, (Client $v $client $route $ask $request)
+            (Count $v $route 1) (Arrival $v $route $ask $request 200 $response)
+            (Prior $v $previous $page $old) (Archived $v $at 45 $previous $old)
+            (Seal $v $at 20 21 $previous $page)
+            (Started $v $grant $event $ask $start $client $route $context)
+            (Head $v $at 21 21 $previous $grant $event $ask $start $response $cursor $accepted)
+            (Recovered $v $at 47 $event $ask $start $client $route $context $request 200 $response
+                       1 2 Unknown Unknown $cursor $phase $trail $pending)
+            (Confirm $v $phase $accepted $cursor $pause))
+         (, (Closed $v $at $event $trail $pending $pause $accepted $route)))
+
+; Without a new Buffer only Resume leaves evidence of the local Ask.
+; Neither branch retains the height of the owner confirmation.
+(exec 14 (, (Event $v $event query-send) (Journal $v Empty Empty))
+         (, (Input $v $event Event $event Empty Empty Empty Empty Unknown Unknown)))
+(exec 15 (, (Resume $v $event $writer $trail) (Hear $v $event $writer $trail)
+            (Journal $v $trail Empty) (Step $v $step $suffix))
+         (, (Input $v $event Resume $writer $trail Empty Empty $suffix $step Unknown)))
+(exec 16 (, (Buffer $v $event $pending $job $events $step $confirmed)
+            (Journal $v Unknown $pending))
+         (, (Input $v $event Replaced Unknown Unknown $pending $job $events $step $confirmed)))
+
+(exec 17 (, (Closed $v $at $event $trail $pending $pause $accepted $route)
+            (Input $v $event $mode $writer $trail $pending $job $events $step $confirmed)
+            (Peek $v $at 48 $job $events $pause)
+            (Rest $v $at 48 $job $events $pause $step $confirmed))
+         (, (Checked $v $mode $writer $step $route $accepted)))
+(exec 18 (, (Checked $v $mode $writer $step $route $accepted) (Destination $v $accepted Empty))
+         (, (Action $v NoArrival $mode $writer $step $route)))
+(exec 19 (, (Checked $v $mode $writer $step $route $accepted) (Destination $v $accepted $accepted))
+         (, (Action $v Delivered $mode $writer $step $route)))
