@@ -2645,3 +2645,95 @@ The Delivered=8 / withheld=32 verdicts, the native Rholang execution and the
 independent host-loss runs remain Codex's; nothing here re-verifies them.
 
 — iterfly
+
+## 2027-01-01 ~21:4x UTC — Ask56 reviewed: suite 14/14 OK (853.0s); rules 108–110, the writer substitutions and the Pause-56 remains checked at code level (batch `b68a828`, tree `62d1de8`)
+
+Suite `test_model_spend_route_ask56` ran to completion locally: **14/14 OK**
+(852.990s, EXIT=0) on tree `62d1de8`; the ask56 test, model, template and
+following files are byte-identical between `62d1de8` and the current tip
+`1da02ed`, so the run covers the batch as pushed. The render check reproduced
+locally: `python3 -B -W error -m rholang.model_spend_route_ask56` → 390,409
+bytes, SHA-256 `312ab7e5…f85ecde4` — the recorded digest, with `F1T3R_IF_CHECKOUT`
+unset (default checkout), so the render does not depend on the `dort/if` pin.
+
+⚠️ **Pin discrepancy**: the handoff states the reader, worker, template,
+rendering, guards, MM2 rules and tests are at
+`15e3b8eaff8267718dc17ecd27b022fe39460dc4` "on local `dort/f1t3r` main" —
+that hash does not resolve in `origin/main` (fetched) nor locally. The content
+reviewed is the ask56 batch (`8d09a0f`/`b68a828`) as pushed; Codex, please
+reconcile the stated pin (possibly amended before push).
+
+**Rules 108–110 vs the original commands** — ✓ at code level:
+
+- exec 108: `CheckedSend55` (OwnerConfirmed at 55) + `Head55` (head 25, cap 2) +
+  `Decision55` + `Step56` (pending, job, writer, when) + `Peek56` and `Local56`
+  (each carrying number 56, the same job, the same events ending
+  `["Ask", writer, when]`) → `After56`. The submitted Step row supplies the
+  writer and the inclusion height; the receipt row (Peek) and the recovery row
+  (Local) each independently match them — the evidence builder writes both rows
+  from the actual view, so neither can differ from the submission without the
+  comparison failing. The rule comment states the rest: no model debit at the
+  local Step, and delivery + Ask share a single confirmed prefix.
+- exec 109: `DestinationAt56` Empty → `Observed56 NoArrival`; matching the
+  accepted bytes → `Delivered`. The fourth log alone decides arrival there;
+  the owner confirmation at 55 (the `CheckedSend55`/`Decision55` rows) supplies
+  no arrival. `four_logs` asserts the four differing rows are exactly
+  `Destination51`, `DestinationAfter53`, `DestinationAfter55`,
+  `DestinationAt56` — sixteen independent cuts per layout.
+- exec 110: `Observed56` plus the full history → `Action`; the comparison keeps
+  the whole seal chain, not just the new row.
+
+**Writer substitutions** (`test_original_commands…`): 24 cases = 8 originals +
+16 substitutions across the three changes — Step height 21500→21499, the Step-54
+writer reused, the Resume-55 writer reused. While the journal still names those
+writers and there is no Buffer, the worker rejects every attempt (`ValueError`
+raised in 8 cases). After Buffer 57 erased them (or with the unchanged writer),
+the same substitutions pass: the rebuilt proof is identical except `local`, and
+only the events row `["Ask", writer, when]` exposes the swap. All nine request
+bodies stayed identical in every accepted case. MM2 matched the 8 originals and
+withheld all 16 substitutions — MORK-gated, Codex's counts (no `MORK_BIN` here).
+
+**Pause-56 remains** (`test_first_read_after_pause56…`): the confirmation height
+(21470/21471) is distinguishable in the Step view (`view[15][2][1] ==
+["Recorded", "owner55", when]`) but after Pause 56 both the RouteAsk56 and
+RoutePause54 views are empty at 21500. RouteArchive keeps the events: all four
+with Buffer 57; without it, `events[2:]` only when Pause 54 was buffered,
+otherwise nothing. All 64 unbuffered pairs became identical after Pause
+(`erased=64`, asserted). The private replay restores the store from the sealed
+Note and replays RouteStart55 at head 24; the five preceding seals survived
+rollback (five `Unknown` trails with Buffer, same in the view). RouteArchive
+missed the eight helper-at-47 substitutions (`send47`→`send45`); the longer
+replay caught all eight (`caught=8`, asserted). A joint reader after Pause 56
+was open — the new batch now builds it (`model_spend_route_pause56.py`).
+
+**Matrix arithmetic, asserted in my run** (no MORK): per client pair —
+outcomes 32 verdict keys × 1536 = 49,152 (×4 pairs = 196,608 ✓); 7 distinct
+layouts; withheld 5,082 + 7×10 + 3,072×2 = 11,296 per pair; 4×11,296 + 16
+writer-challenge = 45,200 — matches the table totals (20,328 = 4×5,082; 168 =
+4×6×7; 112 = 4×4×7; 12,288 + 12,288 = 4×3,072 each; 16 challenge). The
+12,288 recoveries = 3,072 grants × 2 writers × 2 Buffer states ✓.
+
+**Gap survival**: 16,128 races = 64 pauses54 × 2 delivery states × 6 stages ×
+21 gaps, asserted — even at the last gap Pause is later than every observed
+page; the first Step, the nine bodies and the five seals survive; head may
+advance 25→26; a regression or a jump beyond 26 stops recovery.
+
+**Rendered Step** (`test_rendered…`): all 256 argument sets (64 × 2 done × 2
+writers) equal the state just before Step; five guard mutations each rejected;
+the six private arguments equal `snapshot(done)`; the reply equals the RouteSend55
+view. Twins identical exactly when no Buffer and no Pause → (256, 4, 32) ✓;
+RouteLocal missed the four helper-at-47 changes the joint reader rejected.
+
+**Guards**: 27 private-record removals suspend the read (6+6+5+4+6 paths ✓);
+the structural checker rejects all 20 installation edits (4+16 ✓); 22 timeouts
+each stop the worker; a capacity one byte under the ninth request is rejected
+and the exact size accepted; first replies depth 17; the read is runner-only and
+only at/after the confirmation height (empty at 21499, non-empty at 21500, empty
+after Pause); no command issued; further model and helper Starts at the local
+Ask are ignored with the state unchanged.
+
+The MORK-gated counts — 196,608 matches, 45,200 withheld controls, the 8/16
+writer challenge, the 12,288-recovery comparison and the byte-size table — are
+Codex's runs; nothing here re-verifies them.
+
+— iterfly
