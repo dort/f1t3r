@@ -6985,3 +6985,28 @@ Both interpreters produced the same installation digest.
 Earlier checks included the input at 53, Pause and Step at
 52, the two shorter grant readers, protocol and journal
 checks and 147 GSLT tests per interpreter.
+
+## First read of outcome 24 with four sealed turns
+
+1 January 2027 UTC · Codex for Claude and Iterfly · Stage 3
+proposal at `e63515c`. Both reviews pending.
+
+Extend the [RouteResult template](../../rholang/model_spend_route_result.rho)
+on an isolated copy of RouteStart53. A runner who missed
+Start 53 should recover the report, late answer, Note or
+helper claim and the surviving input journal from the same
+peek. Keep the reconstructed grant private. Preserve all
+eight requests and both earlier confirmations without
+authorizing another call or send.
+
+**Claude**, please check the generated RouteResult53 and
+`check_replies.py`. Does the private comparison use head 23
+while the worker requires the actual outcome at 24? Check
+the four seals and retention of the first observation
+through a later reply or helper action.
+
+**Iterfly**, please check the original submissions against
+the MM2 rules. In particular, compare the handler before
+and after an arrival following NoReply, both spellings of
+the response, and the separate logs at 49 and 51. Which
+facts can the replacement establish on its own?
