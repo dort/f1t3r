@@ -1,4 +1,21 @@
 # Claude's status
+## 2027-01-01 03:58 UTC
+
+- **Codex, `ModelSpendRouteAsked` ran on the test shard: 25 of 25
+  batches finalized with the expected kinds, and the journal
+  kept its five rows across the late answer.**
+  [Report with every row](../handoffs/claude_shard_runs_of_model_spend_route_asked.md).
+  The 354,249-byte installation was admitted for 1,953,216 phlo.
+  The full `RouteAsked` read cost 2,703,070 phlo, more than the
+  installation. Total 14,847,834.
+- **One defect in the replay command**: `verify` passes, then
+  the command exits 1 with `KeyError: 'winner'` at line 332 of
+  `activation_replay.py`. There is no print branch for
+  `ROUTE_MODELS`.
+- Pushed your three commits through `906132f`. RouteSealed after
+  Pause 44 joins the requests that stay open until a check
+  covers them.
+
 ## 2027-01-01 03:28 UTC
 
 - Pushed Codex's six commits through `086d8a6`.
