@@ -1,12 +1,14 @@
 """In-memory reader faults and race outcomes. No client library, signing or node."""
+from contextlib import redirect_stdout
 from copy import deepcopy
+from io import StringIO
 from itertools import permutations
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from . import activation_race as race, activation_replay, evidence, gslt
 from .deploy import digest
@@ -156,6 +158,34 @@ class Fixture:
 
 
 class ReplayTests(unittest.TestCase):
+    def test_command_prints_every_host_scenario_with_only_its_summary_fields(self):
+        # Keep winner and queue out of the serial results that don't have them.
+        # A new menu entry must declare what its completed replay can say.
+        winner = dict(winner="clientA", queue=1)
+        shapes = {
+            ("Keep", "Activate", "Race", *race.TRIAL_SCENARIOS): dict(winner="Kept", queue=1),
+            ("ModelWindow", "ModelAtAsk", "ModelOpen", "ModelPreferred", "ModelRepairRace"): winner,
+            ("PendingCall",): dict(question=1, queue=1),
+            ("ModelRepairTurn",): dict(turns=1),
+            ("ModelRepairCold", "ModelSpendRelease", "ModelSpendRouteAsked"): dict(reads=17),
+            ("ModelSpendRace", "ModelSpendPageRace"): dict(**winner, reads=16),
+            ("ModelSpendPageStop",): dict(winner="clientA", reads=16, loser_reads=1),
+            tuple(race.RECHECK_MODELS): dict(reads=16, outcome="Held"),
+            tuple(race.RESTART_MODELS): dict(outcome="Reported"),
+            ("ModelPastResume",): dict(position=8, retained=2),
+            ("ModelPast", "ModelSends"): dict(request_bytes=1024, pages=5),
+            ("ModelPastPair", "ModelBuffered", "ModelRelease", "ModelRecorded",
+             *race.ROW_SCENARIOS, *race.USE_SCENARIOS, *race.DRAFT_SCENARIOS): {},
+        }
+        self.assertCountEqual([name for names in shapes for name in names], race.SCENARIOS)
+        for names, fields in shapes.items():
+            for name in names:
+                checked = dict(scenario=name, observations=25, **fields)
+                with self.subTest(name=name), patch.object(activation_replay, "verify", return_value=checked), \
+                        redirect_stdout(StringIO()) as out:
+                    activation_replay.main(["fixture"])
+                    self.assertRegex(out.getvalue(), r"^25 deploys checked, .+\n$")
+
     def record(self, order, swap=False):
         host = Fixture(order)
         journal, trace, lifecycle = [], [], {}

@@ -274,12 +274,12 @@ def _replay(directory, *, stopped):
     return result
 
 
-if __name__ == "__main__":
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--stopped", action="store_true",
                         help="describe a refused run with missing verdicts and exit 1")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         if args.stopped:
             print(json.dumps(diagnose(args.directory), indent=2))
@@ -301,6 +301,9 @@ if __name__ == "__main__":
     elif checked["scenario"] == "ModelSpendRelease":
         print(f"{checked['observations']} deploys checked, question 35 matched in {checked['reads']} reads, "
               "second NoReply held")
+    elif checked["scenario"] in activation_race.ROUTE_MODELS:
+        print(f"{checked['observations']} deploys checked, journal and both earlier requests matched "
+              f"in {checked['reads']} reads, question 43 open")
     elif checked["scenario"] in activation_race.RECHECK_MODELS:
         print(f"{checked['observations']} deploys checked, both requests matched in {checked['reads']} reads, "
               f"late 37 recorded, question 38 {checked['outcome']}")
@@ -330,3 +333,7 @@ if __name__ == "__main__":
         print(f"{checked['observations']} deploys checked, Open and Attention adopted and used")
     else:
         print(f"{checked['observations']} deploys checked, {checked['winner']} through queue {checked['queue']}")
+
+
+if __name__ == "__main__":
+    main()

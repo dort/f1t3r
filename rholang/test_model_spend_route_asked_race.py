@@ -1,5 +1,7 @@
 """Unsigned RouteAsked host transcripts, independently checked against GSLT and MM2."""
+from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
+from io import StringIO
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -12,6 +14,7 @@ from . import model_spend_route_asked_race as script, model_window
 from .model_repair_race import CAPACITY
 from .test_activation_race import RUN
 from .test_gslt import emitted
+from .test_model_release_race import compact_size, levels
 from .test_model_repair_race import CheckpointTests
 from .test_model_return import broken_relay_evidence
 from .test_model_spend_page_race import PageHost
@@ -34,6 +37,50 @@ class AskedRaceTests(CheckpointTests):
         cls.seed = cls.host.state
         cls().assert_checkpoint(cls.host)
         cls.result = cls.host.run(NAME)
+
+    def test_reported_rows_and_replay_command(self):
+        report = Path(__file__).resolve().parents[1] / "docs/handoffs/claude_shard_runs_of_model_spend_route_asked.md"
+        rows = []
+        for line in report.read_text().splitlines():
+            fields = [s.strip() for s in line.strip("|").split("|")]
+            if len(fields) == 7 and fields[0].isdigit():
+                b, role, kind, *values = fields
+                rows.append((int(b), role, kind, *(int(s.replace(",", "")) for s in values)))
+        self.assertEqual([r[0] for r in rows], list(range(1, 26)))
+        costs = [r[4] for r in rows]
+        self.assertEqual((sum(costs), sum(costs[8:]), max(costs)), (14847834, 9970569, costs[8]))
+
+        class Reported(Host):
+            def deploy_id(self, number):
+                # One synthetic fit to the published whole rows. No native IDs.
+                wide = {1, 3, 4, 6, 7, 9, 11, 12, 15, 17, 18, 20, 21, 22, 24}
+                return str(number).zfill(142 if number in wide else 140)
+
+        host = Reported(NAME, heights={(r[0], 1): r[3] for r in rows})
+        result = host.run(NAME)
+        self.assertEqual(len(host.source.encode()), 354249)
+        for (b, role, kind, at, _, size, depth), item in zip(rows, host.trace, strict=True):
+            reply = receipt(host.trace, b)
+            self.assertEqual((item["batch"], item["queue"], item["role"], reply["kind"]), (b, 1, role, kind))
+            self.assertEqual((compact_size(item), levels(item)), (size, depth), b)
+            if b > 1:
+                self.assertEqual(reply["height"], at)
+        journal = receipt(host.trace, 9)["details"][1][1][2][1]
+        added = [[rows[i - 1][2], row(host.trace, i)["deploy"], rows[i - 1][3]] for i in (2, 5, 6)]
+        self.assertEqual(journal, self.seed[7][1] + added)
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            host.save(path, host.trace, scenario=NAME, result=result)
+            with redirect_stdout(StringIO()) as out:
+                activation_replay.main([tmp])
+            self.assertEqual(out.getvalue(), "25 deploys checked, journal and both earlier requests matched "
+                             "in 17 reads, question 43 open\n")
+            host.save(path, host.trace, scenario=NAME, result=dict(result, reads=16))
+            with redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()) as err, \
+                    self.assertRaises(SystemExit) as error:
+                activation_replay.main([tmp])
+            self.assertEqual((error.exception.code, out.getvalue()), (2, ""))
+            self.assertIn("replayed result differs from host summary", err.getvalue())
 
     def test_only_slot_for_each_writer_and_no_dispatch(self):
         host = self.host
@@ -141,3 +188,7 @@ class AskedRaceTests(CheckpointTests):
             host.save(path, host.trace, scenario=NAME, refused=str(error.exception))
             report = activation_replay.diagnose(path)
             self.assertEqual((report["status"], report["last_complete_batch"]), ("incomplete", 8))
+            with redirect_stdout(StringIO()) as out, self.assertRaises(SystemExit) as error:
+                activation_replay.main(["--stopped", tmp])
+            self.assertEqual(error.exception.code, 1)
+            self.assertIn('"status": "incomplete"', out.getvalue())
