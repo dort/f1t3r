@@ -90,21 +90,23 @@ def check_new_head(run, read, heights, current, cursor, writers):
     return dict(observed=at, pin=pin, report=[author, lost, ["NoReply"]])
 
 
-def checked_seal(run, reader, at, view):
-    """Check the page and Note at their common observation height before following any links."""
+def checked_seal(run, reader, at, view, *, position=19, max_head=20):
+    """Check one of the two single-debit turns following the release at 17."""
+    require(position in (19, 20), "unexpected sealed position")
+    number = 43 + 2 * (position - 19)
     match view:
-        case [[cursor, rows], [_, _, head, saved, slot] as history_view] if type(head) is int and head in (19, 20):
-            check_receipt(dict(header=history_view[:2]), dict(header=[at, 19]))
+        case [[cursor, rows], [_, _, head, saved, slot] as history_view] if type(head) is int and position <= head <= max_head:
+            check_receipt(dict(header=history_view[:2]), dict(header=[at, position]))
         case _:
-            raise ValueError("missing sealed Note at 19")
-    current, assignment, recipe = past.checked_slot(run, reader, at, 19, [], slot, clients=model_clients.CLIENTS)
+            raise ValueError(f"missing sealed Note at {position}")
+    current, assignment, recipe = past.checked_slot(run, reader, at, position, [], slot, clients=model_clients.CLIENTS)
     step, start = current["key"]
     route = routed.ROUTES[current["client"]]
     writers = [start, current["note"], current["delivery"][1]]
     chunk, tail = repair.checked_page(cursor, rows, 4, reader, writers)
     check_receipt(dict(number=current["number"], past=current["context"][3], saved=saved), dict(
-        number=43, past=[["User", "query-send"], tail],
-        saved=[start, ["Number", 43], current["event"], step, [current["repair"], recipe, route],
+        number=number, past=[["User", "query-send"], tail],
+        saved=[start, ["Number", number], current["event"], step, [current["repair"], recipe, route],
                current["client"], current["started"]]))
     repair.check_delivery(run, chunk, slot[1][1][4], current, writers)
     phase = ["OwnerConfirmed", current["delivery"][1], *chunk[1][2][2:]]

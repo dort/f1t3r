@@ -504,6 +504,73 @@ ROUTE_STEP_GUARDS = (
 )
 
 
+ROUTE_REST_GUARDS = (
+    live_route_entry("RouteRest", "routeRest"),
+    ("routeRest", "routeSealed", """
+    match [facts, journal.nth(2), index] {
+      [["State", ["Turn", ["Rest"]], ["At", ["Number", n]],
+        ["Past", [["Checkpoint", _, _, pause]]], ["Ready"]], [], [count, key, _, debit]] => {
+        new found in {
+          routeSealed!(facts.nth(3).nth(1), journal.nth(0), index, count, height, *found) |
+          for (@view <- found) {
+            match view {
+              [[_, [["Rested"] ...rows]], [_, _, _, [start, ["Number", answered], _, ask, _, _, _],
+               [_, [_, _, ["helper", _, sent], [_, spent]]]]] => {
+                if (n == (answered + 2) and key == [ask, start] and debit == spent) {
+                  new selected, local in {
+                    local!(["Number", (answered + 1)]) |
+                    match [job, journal.nth(1), rows.nth(0).nth(2)] {
+                      [[], [], _] => selected!([[]])
+                      [[], [[old, _, _], [_, _, _, ["Pause", prior, _], _, ["Ask", _, _]], _],
+                       ["OwnerConfirmed", _, hold, _]] => {
+                        if (old != hold and prior != pause) { selected!([[]]) } else { selected!([]) }
+                      }
+                      [["Buffered", saved, []], [[ref, input, "query-send"], [["Buffered", writer, a],
+                       ["Recorded", decision, b], ["Ask", _, c], ["Pause", sealed, d]], []],
+                       ["OwnerConfirmed", _, hold, owner]] => {
+                        if (saved == [ref, input, "query-send"] and ref == hold and input == writer and
+                            owner == decision and sealed == pause and not (a < sent) and not (b < a) and
+                            not (c < b) and not (d < c) and not (d > height)) {
+                          selected!([journal.nth(1).nth(1)])
+                        } else { selected!([]) }
+                      }
+                      _ => selected!([])
+                    } |
+                    for (@trail <- selected; @number <- local) {
+                      new first, second in {
+                        rewrite!("agent", ["State", ["Turn", ["Think"]], ["At", number], ["Past", rows], ["Ready"]],
+                                 ["Step"], *first) |
+                        for (@result <- first) {
+                          rewrite!("helper", result.nth(1), ["Answer", number, ["Rests"]], *second) |
+                          for (@rested <- second) {
+                            match trail {
+                              [events] => {
+                                if (result == ["Ask", ["State", ["NoTurn"], facts.nth(2), ["Past", rows],
+                                               ["Model", number]], ["AskModel", number, rows], []] and
+                                    rested == ["Pause", ["State", ["Turn", ["Rest"]], facts.nth(2),
+                                               ["Past", view.nth(0).nth(1)], ["Ready"]], ["Quiet"], []]) {
+                                  out!([view, [number, job, events]])
+                                } else { out!([]) }
+                              }
+                              _ => out!([])
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                } else { out!([]) }
+              }
+              _ => out!([])
+            }
+          }
+        }
+      }
+      _ => out!([])
+    }"""),
+)
+
+
 ROUTE_NEXT_GUARDS = (
     live_route_entry("RouteNext", "routeNext"),
     ("routeNext", "readOutcome", """
@@ -1780,6 +1847,8 @@ class Processes:
         sealed = "routeSealed" in bodies
         following = "routeNext" in bodies
         local_step = "routeStep" in bodies
+        rest = "routeRest" in bodies
+        require(not rest or local_step, "Rest needs the sealed history and Step reader")
         helper = "routeHelper" in bodies
         require(not local_step or helper, "local Step needs the confirmed delivery replay")
         answered = "routeAnswer" in bodies
@@ -1936,7 +2005,7 @@ class Processes:
                             "unexpected reader after helper Start or release")
                     guards += ROUTE_AFTER_GUARDS
                 if sealed:
-                    require(self.tokens.count("routeSealed") == 3 + following + answered and
+                    require(self.tokens.count("routeSealed") == 3 + following + answered + rest and
                             self.signatures["routeSealed"] ==
                             ["@past", "@decisions", "@index", "@position", "@height", "out"],
                             "unexpected sealed route reader")
@@ -1961,6 +2030,11 @@ class Processes:
                             self.signatures["routeStep"] == self.signatures["spendPast"],
                             "unexpected reader after the local Step")
                     guards += ROUTE_STEP_GUARDS
+                if rest:
+                    require(self.tokens.count("routeRest") == 3 and
+                            self.signatures["routeRest"] == self.signatures["spendPast"],
+                            "unexpected reader at Rest")
+                    guards += ROUTE_REST_GUARDS
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],

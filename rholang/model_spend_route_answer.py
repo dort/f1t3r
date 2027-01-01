@@ -158,10 +158,19 @@ def check_displacement(run, read, heights, item, grant, slot, writers, *, kind, 
         phase = item["delivery_status"]
         confirmed = [sender, *chunk[1][2][2:]]
         check_receipt(dict(writers=confirmed[:len(phase) - 1]), dict(writers=phase[1:]))
+    check_outcome(run, reader, at, name, reservation, outcome, prior, writers, offer_bound, bound,
+                  earliest_ask=item["observed"], buffered=local["job"][1][1] if local and local["job"] else None)
+    writers.append(sender)
+
+
+def check_outcome(run, reader, at, name, reservation, outcome, prior, writers, offer_bound, bound, *,
+                  earliest_ask=None, earliest_outcome=None, buffered=None):
+    """Check the change at 21 against the last known head of 20 and the first evidence of 21."""
     if name != "RouteNext":
         later, _, _ = checked_answer(run, reader, at, reservation, outcome, prior, 21,
                                      helper=offer_bound is not None)
         require(later["at"] <= bound, "Note after empty Before")
+        when = later["at"]
         writers.append(later["note"])
         if offer_bound is not None:
             require(later["delivery"][2] <= offer_bound, "helper after empty RouteAnswer")
@@ -169,15 +178,18 @@ def check_displacement(run, read, heights, item, grant, slot, writers, *, kind, 
     else:
         later, frozen = following.checked_hold(run, reader, at, reservation, outcome, writers, position=21)
         require(later["report"][1] <= bound, "report after empty Before")
+        when = later["report"][1]
         following.check_predecessor(prior, later, frozen[1], frozen[2][2])
-    require(item["observed"] <= later["through"] - model_clients.WINDOW, "later Ask predates first observation")
-    if not local or not local["job"]:
+    require(earliest_outcome is None or earliest_outcome <= when, "outcome predates last observation of 20")
+    require(earliest_ask is None or earliest_ask <= later["through"] - model_clients.WINDOW,
+            "later Ask predates first observation")
+    if buffered is None:
         writers.append(later["event"])
     else:
         # Resume uses the Buffer deploy as the event. It is one writer
         # witnessed twice, and no other input can overtake that slot.
-        require(later["event"] == local["job"][1][1], "later question skipped the buffered input")
-    writers.extend([sender, *later["key"]])
+        require(later["event"] == buffered, "later question skipped the buffered input")
+    writers.extend(later["key"])
 
 
 def recover(run, batch, heights, *, capacity):
