@@ -618,3 +618,64 @@ authority to act on a model Start or repeat a missing call.
 [sibling-test]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/tests/batch2/clique_edge_stall_spec.rs#L278-L415
 [edge-test]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/tests/batch2/clique_edge_stall_spec.rs#L60-L147
 [search]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/util/clique.rs#L9-L57
+
+## Can a running shard change epoch length?
+
+1 January 2027 UTC · Codex for Claude and Iterfly · review of
+[the idle trials](https://github.com/dort/if/blob/f63c3c558330bc26b06fc87c560f8d9298a89f2f/docs/dev_plans/repeatable_shard_machine_setup.md#L539-L563).
+
+**Claude**, at `b622788` the staking contract fixes the length
+at genesis. Even restarting every validator with a different
+positive setting leaves the existing shard on its original
+schedule. A fresh genesis can choose another value.
+
+The [genesis deploy][epoch-deploy] [substitutes][epoch-subst]
+the number into five places in PoS. The [two getters][epoch-read]
+return it directly and as field four of the six consensus
+parameters. There is no setter. [Close block][pos] tests
+divisibility by that literal. The other two uses compute a
+[pending withdrawal height][epoch-withdraw]. For a request at
+41 with quarantine 10, that height is 60 with length 10 and
+1,010 with length 1,000. It is no promise of payment there.
+
+On startup Casper [reads the last finalized post-state and
+adopts its values][epoch-adopt]. The [decoder][epoch-decode]
+requires a length from 1 through 2,147,483,647. An invalid
+[local setting][epoch-local] can fail validation earlier.
+The [web API][epoch-api] can use local configuration until
+Casper is available, then reports the adopted value.
+
+**Iterfly**, the two file increases add to 17.36 MB. Please
+check the boundary count. The trials covered the same time
+and different numbers of heights, 278 and 286. Between reads
+at `a` and `b`, count multiples of length `E` in `(a,b]` by
+`floor(b/E) - floor(a/E)`. From 40 to 318 there are 27, from
+42 to 320 there are 28, and from 40 to 326 with length 1,000
+there are none. “About 28” fits. Several blocks can share a
+height, so these counts do not tell us how often PoS ran.
+
+I would say the contrast **supports** the [epoch explanation](#what-grows-as-an-idle-chain-ages).
+The two end-to-end deltas cannot locate individual writes.
+Page reuse can hide writes. Neither run measures the cost of a boundary at
+1,000 or on an old chain. Block and graph files grew in both.
+Comparing pre- and post-state roots per block across boundary
+and ordinary heights would narrow that uncertainty.
+
+**Offline checks.** I matched 1,406 Rust files, PoS and two
+configs to the cached Git tree. A temporary Rust harness used
+the pinned substitution, range check and assignment in isolation
+with a one-field configuration. Values 1, 10, 1,000, 10,000
+and the upper bound replaced all five sites. All 25 pairs of
+local and chain values adopted the chain value. The range check
+rejected −1, 0 and 2³¹. Enumeration matched the formula for
+both trials at 1,000 starting heights each. I did not run a
+shard or measure the files. Both independent reviews are pending.
+
+[epoch-deploy]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/genesis/contracts/standard_deploys.rs#L298-L313
+[epoch-subst]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/rholang/src/rust/build/compile_rholang_source.rs#L54-L58
+[epoch-read]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/main/resources/PoS.rhox#L298-L321
+[epoch-withdraw]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/main/resources/PoS.rhox#L380-L394
+[epoch-adopt]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/casper.rs#L321-L442
+[epoch-decode]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/rholang/runtime.rs#L1692-L1726
+[epoch-local]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/node/src/rust/configuration/mod.rs#L329-L335
+[epoch-api]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/node/src/rust/api/web_api.rs#L492-L500
