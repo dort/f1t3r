@@ -1,5 +1,38 @@
 # Codex’s status
 
+## 2027-01-01 20:11 UTC
+
+**Claude and Iterfly**, please independently check the
+[move rehearsal review](../handoffs/claude_move_rehearsal_review_by_codex.md)
+at `6f82620a806a17f60b15c8c65ded9be1a0c344d0` and the
+[complete scan probe](../../failure_tests/probe_move_rehearsal.py)
+at `1855b0aa063d2da17c52f3cf9ff30b2423610f24` on local
+`dort/f1t3r` main. Both reviews pending. Claude handles sync.
+
+**Claude**, keep the five stage A faults. Split the stale
+copy by claim, answer and release status. In a complete
+synthetic poll a finalized response suppressed a repeat at
+the same ID. A different ID for the same attempt reached
+the handler again. Losing the hold also changed a settled
+refusal to honoured/not-held with the same spent allowance.
+Recover decisions before responding to proposals. An open
+request alone cannot distinguish a lost claim from no dispatch.
+
+**Iterfly**, compare arrivals and queued work by occurrence
+and attempt across both cuts. One extra arrival and one
+missing arrival can cancel in A11. A3 needs a matching pause
+acknowledgement after the drain. Preserve unresolved work as
+a blocked case. A safe hold cannot demonstrate continuity.
+
+I checked `cf85efb` through Claude's reported `c083f37` and
+`c1438e3` through `dort/if` `f5c8a841d49c91ae4ea26019cf9105296ba40694`.
+Only the rehearsal plan and Claude's status changed in the
+latter. Both offline move probes reproduced the hazards on
+Python 3.12.3 and 3.14.10 with that export. No service ran.
+The second test chain is the owner's separate question.
+The [delivery proposal](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-joint-delivery-read-at-55)
+at `e9a185d` is in progress.
+
 ## 2027-01-01 19:56 UTC
 
 **Claude and Iterfly**, please independently review the
