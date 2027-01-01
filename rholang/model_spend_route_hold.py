@@ -95,7 +95,7 @@ def recover(run, batch, heights, *, capacity):
 
 def routed_report(run, reader, observed, previous, entry, saved, *, position=17):
     """The first debit and its reservation are immutable across a release."""
-    expected = {17: 40, 19: 43}[position]
+    expected = {17: 40, 19: 43, 20: 45}[position]
     _, step, start = spend.first_report(run, reader, observed, position, previous, entry)
     frozen = entry[1][1]
     fields, _, (_, number, (_, store, (_, event, _), _)) = frozen

@@ -77,7 +77,7 @@ def evidence(path, other, decision, turn, win, page, report, reads, proof, log, 
     return facts, ("Delivered" if log else "NoArrival", phase, atom(page[0]))
 
 
-class SealedTests(DeliveryFixture):
+class SealedFixture(DeliveryFixture):
     model = sealed.MODEL
     pages = Reads
 
@@ -100,6 +100,8 @@ class SealedTests(DeliveryFixture):
         reported = self.apply(won, client, report, "report45", at + 10, "ModelReported")
         return received, asked, won, reported
 
+
+class SealedTests(SealedFixture):
     def recover(self, state, edit=None, *, height=21174, gap=None, later=None):
         reads = Reads(state, height, edit)
 

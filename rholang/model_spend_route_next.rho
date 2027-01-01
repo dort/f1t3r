@@ -1,0 +1,62 @@
+  // The live reservation identifies the new Step. Its predecessor is
+  // still the head before a report, one position behind it afterwards.
+  contract routeNext(@facts, @store, @job, @journal, @index, @height, out) = {
+    match [index.nth(2).get("Route"), facts.nth(4), facts.nth(3)] {
+      [[start, number, input, step, [version, recipe, route], client, called],
+       ["Model", n], ["Past", [["User", "query-send"], cursor]]] => {
+        if (number == n and version == store.nth(1) and not (called > height) and
+            ((client == "clientA" and route == "East1") or (client == "clientB" and route == "West1")) and
+            index.nth(3) == [input, 1, 2, [step, start], []]) {
+          new found in {
+            readOutcome!(facts, store, job, journal.nth(0), index, step, height, *found) |
+            for (@view <- found) {
+              new selected in {
+                match view {
+                  ["Unreported", _, count, previous, _, frozen] =>
+                    selected!([count, previous, frozen, index.nth(2).get("Route")])
+                  ["Held", _, lost, ["Recorded", _, count, previous,
+                    [_, ["ModelReport", frozen, _, _], _, _]], _] => {
+                    if (count > 1 and not (called > lost) and not (lost > height)) {
+                      new reserved in {
+                        reportRoute!([count], number, input, step, version, frozen.nth(0), *reserved) |
+                        for (@saved <- reserved) { selected!([count - 1, previous, frozen, saved]) }
+                      }
+                    } else { selected!([]) }
+                  }
+                  _ => selected!([])
+                } |
+                for (@choice <- selected) {
+                  match choice {
+                    [position, link, [["clientA", through, claim, encoding], base, wait], grant] => {
+                      if (grant == index.nth(2).get("Route") and claim == [client, start, called] and
+                          not (WINDOW > through) and not ((through - WINDOW) > called) and
+                          (client == "clientA" or called > through) and
+                          encoding == recipe and wait == ["AwaitAnswer", number,
+                            ["Context", store, ["Question", input, step], facts.nth(3).nth(1)]]) {
+                        new prior in {
+                          routeSealed!(facts.nth(3).nth(1), journal.nth(0), index, position, height, *prior) |
+                          for (@sealed <- prior) {
+                            match sealed {
+                              [[checkpoint, _], [_, _, _, [first, _, source, ask, _, _, _],
+                               [_, [_, ["ModelNote", _, original, _, _, _, _], _, _]]]] => {
+                                if (cursor == checkpoint and link == [ask, first] and source != input and base == original) {
+                                  out!([grant, view, sealed])
+                                } else { out!([]) }
+                              }
+                              _ => out!([])
+                            }
+                          }
+                        }
+                      } else { out!([]) }
+                    }
+                    _ => out!([])
+                  }
+                }
+              }
+            }
+          }
+        } else { out!([]) }
+      }
+      _ => out!([])
+    }
+  } |

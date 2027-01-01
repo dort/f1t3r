@@ -90,13 +90,8 @@ def check_new_head(run, read, heights, current, cursor, writers):
     return dict(observed=at, pin=pin, report=[author, lost, ["NoReply"]])
 
 
-def recover(run, batch, heights, *, capacity):
-    """Rebuild 40, 41 and 43. Observe displacement only when needed to continue from 19."""
-    run_id(run)
-    require(type(capacity) is int and capacity > 0, "invalid byte capacity")
-    read = model_past.verified_reader(batch, heights)
-    reader, view = audit.checked_read(run, read, ["RouteSealed", 19])
-    at = heights[-1][2]
+def checked_seal(run, reader, at, view):
+    """Check the page and Note at their common observation height before following any links."""
     match view:
         case [[cursor, rows], [_, _, head, saved, slot] as history_view] if type(head) is int and head in (19, 20):
             check_receipt(dict(header=history_view[:2]), dict(header=[at, 19]))
@@ -116,7 +111,19 @@ def recover(run, batch, heights, *, capacity):
     current.update(status="Archived", observed=at, head=head, checkpoint=cursor, delivery_status=phase,
                    model_route=route, recipe=recipe, destination="Unknown")
 
-    pin = [19, step, start]
+    return current, assignment, chunk, writers
+
+
+def recover(run, batch, heights, *, capacity):
+    """Rebuild 40, 41 and 43. Observe displacement only when needed to continue from 19."""
+    run_id(run)
+    require(type(capacity) is int and capacity > 0, "invalid byte capacity")
+    read = model_past.verified_reader(batch, heights)
+    reader, view = audit.checked_read(run, read, ["RouteSealed", 19])
+    at = heights[-1][2]
+    current, assignment, _, writers = checked_seal(run, reader, at, view)
+    head, cursor = current["head"], current["checkpoint"]
+    pin = [19, *current["key"]]
     # If the first peek already saw 20, Before can only answer empty.
     # Otherwise only its explicit empty verdict permits a continuation.
     displaced, prior = None, []
@@ -127,14 +134,21 @@ def recover(run, batch, heights, *, capacity):
         displaced = check_new_head(run, read, heights, current, cursor, writers)
         ref, prior = audit.checked_read(run, read, ["ReleaseHistory", "Continue", 20, pin])
         writers.append(ref)
+    proof = rebuild(run, batch, heights, capacity, current, assignment, writers, ref, prior, head=20 if displaced else 19)
+    return dict(proof, displaced=displaced)
+
+
+def rebuild(run, batch, heights, capacity, current, assignment, writers, ref, prior, *, head):
+    """Use the verified release at 17 to expand the archived Note at 19."""
+    recipe = current["recipe"]
     frozen = [[*assignment, recipe], current["base"], ["AwaitAnswer", ["Number", 43], current["context"]]]
     proof, full = resume.expand_history(run, batch, heights, capacity, ref, heights[-1][2], prior,
-                                        frozen, current["previous"], writers, head=20 if displaced else 19)
+                                        frozen, current["previous"], writers, head=head)
     second = proof["second"]
     check_receipt(dict(result=current["value"], prediction=current["prediction"]),
                   dict(result=second["value"], prediction=second["prediction"]))
     proof["current"] = past.expanded_note(run, current, assignment, recipe, full, capacity)
-    return dict(proof, displaced=displaced)
+    return proof
 
 
 if __name__ == "__main__":

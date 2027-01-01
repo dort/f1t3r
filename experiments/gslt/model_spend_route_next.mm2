@@ -1,0 +1,45 @@
+; The actual grant at 19 and Pause 44 identify the predecessor. The
+; reader learns its position from the index, without a caller's key.
+(exec 11 (, (Won43 $v $old $grant $body)
+            (Pause44 $v $page $cursor)
+            (Sealed $v $at 19 $count $old $grant $page)
+            (Archived $v $at 43 $old $body $cursor))
+         (, (Prior $v $at $count $old $cursor)))
+
+; Compare the observed path with the command and receipts outside it.
+(exec 12 (, (Prior $v $at 19 $old $cursor)
+            (Before $v 19 $old 17 19)
+            (Unreported $v $at 19 $old $key))
+         (, (Observed $v $at Unreported $old $cursor $key)))
+(exec 13 (, (Prior $v $at 20 $old $cursor)
+            (Via $v 19 $old $row 17 20)
+            (ExpectedRow $v $row)
+            (ModelReported $v $key $writer $lost NoReply)
+            (Held $v $at 20 $old $key $writer $lost NoReply)
+            (HeldPath $v 20 $key $writer $lost)
+            (Report $v $key $writer $lost NoReply))
+         (, (Observed $v $at Held $old $cursor $key)))
+
+; The assignment and debit belong to the new User row. The prompt
+; and payload are reconstructed independently from the original writes.
+(exec 14 (, (Observed $v $at $phase $old $cursor $key)
+            (Ask $v 45 $event $step $cursor $repair $recipe $through $context)
+            (StartModel $v 45 $event $step $repair $recipe $route $who)
+            (ModelStarted $v 45 $event $step $start $who $route $when $key)
+            (Reserved $v 45 $event $step $start $who $route $when $key)
+            (Frozen $v 45 $event $step $cursor $repair $recipe $through $who $start $when)
+            (Debit $v $event 1 2 $key)
+            (Prepared $v $route $step $body)
+            (Rebuilt $v $at $phase 45 $event $old $key $who $route $context $body 1 2 Unknown))
+         (, (Spent $v $phase $who $route $step $body)))
+
+; Compare the two independent destinations only after the grant matches.
+(exec 15 (, (Spent $v $phase clientA East1 $step $body) (Handler $v West1 0 Empty))
+         (, (Check $v $phase East1 $step $body)))
+(exec 16 (, (Spent $v $phase clientB West1 $step $body) (Handler $v East1 0 Empty))
+         (, (Check $v $phase West1 $step $body)))
+(exec 17 (, (Check $v $phase $route $step $body) (Handler $v $route 0 Empty))
+         (, (Action $v NoArrivalYet $phase $route $step)))
+(exec 18 (, (Check $v $phase $route $step $body) (Handler $v $route 1 Received)
+            (Arrival $v $route $step $body 200))
+         (, (Action $v Arrival $phase $route $step)))

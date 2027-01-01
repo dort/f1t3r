@@ -358,6 +358,70 @@ def live_route_entry(kind, reader, target=None):
             % (kind, reader, f'"{target}", ' if target else "", kind))
 
 
+ROUTE_NEXT_GUARDS = (
+    live_route_entry("RouteNext", "routeNext"),
+    ("routeNext", "readOutcome", """
+        match [index.nth(2).get("Route"), facts.nth(4), facts.nth(3)] {
+          [[start, number, input, step, [version, recipe, route], client, called],
+           ["Model", n], ["Past", [["User", "query-send"], cursor]]] => {
+            if (number == n and version == store.nth(1) and not (called > height) and
+                ((client == "clientA" and route == "East1") or (client == "clientB" and route == "West1")) and
+                index.nth(3) == [input, 1, 2, [step, start], []]) {
+              new found in {
+                readOutcome!(facts, store, job, journal.nth(0), index, step, height, *found) |
+                for (@view <- found) {
+                  new selected in {
+                    match view {
+                      ["Unreported", _, count, previous, _, frozen] =>
+                        selected!([count, previous, frozen, index.nth(2).get("Route")])
+                      ["Held", _, lost, ["Recorded", _, count, previous,
+                        [_, ["ModelReport", frozen, _, _], _, _]], _] => {
+                        if (count > 1 and not (called > lost) and not (lost > height)) {
+                          new reserved in {
+                            reportRoute!([count], number, input, step, version, frozen.nth(0), *reserved) |
+                            for (@saved <- reserved) { selected!([count - 1, previous, frozen, saved]) }
+                          }
+                        } else { selected!([]) }
+                      }
+                      _ => selected!([])
+                    } |
+                    for (@choice <- selected) {
+                      match choice {
+                        [position, link, [["clientA", through, claim, encoding], base, wait], grant] => {
+                          if (grant == index.nth(2).get("Route") and claim == [client, start, called] and
+                              not (4 > through) and not ((through - 4) > called) and
+                              (client == "clientA" or called > through) and
+                              encoding == recipe and wait == ["AwaitAnswer", number,
+                                ["Context", store, ["Question", input, step], facts.nth(3).nth(1)]]) {
+                            new prior in {
+                              routeSealed!(facts.nth(3).nth(1), journal.nth(0), index, position, height, *prior) |
+                              for (@sealed <- prior) {
+                                match sealed {
+                                  [[checkpoint, _], [_, _, _, [first, _, source, ask, _, _, _],
+                                   [_, [_, ["ModelNote", _, original, _, _, _, _], _, _]]]] => {
+                                    if (cursor == checkpoint and link == [ask, first] and source != input and base == original) {
+                                      out!([grant, view, sealed])
+                                    } else { out!([]) }
+                                  }
+                                  _ => out!([])
+                                }
+                              }
+                            }
+                          } else { out!([]) }
+                        }
+                        _ => out!([])
+                      }
+                    }
+                  }
+                }
+              }
+            } else { out!([]) }
+          }
+          _ => out!([])
+        }"""),
+)
+
+
 ROUTE_SEALED_GUARDS = (
     ("entry", '"RouteSealed"', """["RUN_ID", ["RouteSealed", position]] => {
         for (@actor <- role) { if (actor == "runner") {
@@ -1566,6 +1630,8 @@ class Processes:
         routed_outcome = "routeOutcome" in bodies
         after = "routeAfter" in bodies
         sealed = "routeSealed" in bodies
+        following = "routeNext" in bodies
+        require(not following or (sealed and restart), "next grant needs the sealed turn and reservation check")
         require(not sealed or (paused and historical), "sealed read needs the tool replay and historical route")
         require(not after or (routed_outcome and decision), "missing outcome or release check after the first debit")
         require(routed_outcome == ("outcomePrefix" in bodies) and (not routed_outcome or (started and held)),
@@ -1667,7 +1733,7 @@ class Processes:
                 if restart:
                     require(self.tokens.count("routeRestart") == 4 and
                             self.signatures["routeRestart"] == self.signatures["spendPrior"] and
-                            self.tokens.count("reportRoute") == 4 and self.signatures["reportRoute"] ==
+                            self.tokens.count("reportRoute") == 4 + following and self.signatures["reportRoute"] ==
                             ["@pair", "@number", "@input", "@step", "@repair", "@fields", "out"],
                             "unexpected routed restart")
                     guards += ROUTE_RESTART_GUARDS
@@ -1716,10 +1782,15 @@ class Processes:
                             "unexpected reader after helper Start or release")
                     guards += ROUTE_AFTER_GUARDS
                 if sealed:
-                    require(self.tokens.count("routeSealed") == 3 and self.signatures["routeSealed"] ==
+                    require(self.tokens.count("routeSealed") == 3 + following and self.signatures["routeSealed"] ==
                             ["@past", "@decisions", "@index", "@position", "@height", "out"],
                             "unexpected sealed route reader")
                     guards += ROUTE_SEALED_GUARDS
+                if following:
+                    require(self.tokens.count("routeNext") == 3 and
+                            self.signatures["routeNext"] == self.signatures["spendPast"],
+                            "unexpected reader for the next grant")
+                    guards += ROUTE_NEXT_GUARDS
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],
@@ -1787,6 +1858,13 @@ class Processes:
                     and self.tokens.count(PAGE) == 2, "unexpected Past page channels")
             for name, token, pattern in (
                 ("entry", "sealPast", 'if (kind == "Pause") { sealPast!(after, *actual.toString(), *sealed) }'),
+                ("pastInfo", '"Checkpoint"', """match past.nth(past.length() - 1) {
+                    ["Checkpoint", position, total, _] => out!([position, total + (past.length() - 1)])
+                    _ => out!([0, past.length()]) }"""),
+                ("priorDelivery", "pastInfo", """pastInfo!(past, *measured) |
+                    for (@info <- measured) {
+                        append!([target, [old, first], [priority, through, [client, grant, called], recipe],
+                               base, original, input, info.nth(1), offer, prediction, noted,"""),
                 ("sealPast", PAGE, '''next!(info.nth(0) + 1, ["Checkpoint", info.nth(0) + 1, info.nth(1), writer])
                     } | for (@position, @cursor <- next) {
                     @[*pages, position]!([cursor, after.nth(3).nth(1)])'''),

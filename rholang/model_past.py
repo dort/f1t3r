@@ -82,12 +82,18 @@ class Past(model_recorded.Recorded):
             details = [cursor, facts[3][1]]
             pages = {**pages, position + 1: details}
             after = [[*facts[:3], ["Past", ["Add", cursor, ["Nil"]]], facts[4]], *rest]
-        elif kind == "ReleaseHistory" and details[1][:1] in (["Via"], ["TooFar"]):
+        elif kind == "ReleaseHistory":
+            # heldBefore wraps the same priorDelivery path. Its Note rows
+            # also carry the logical Past length computed by pastInfo.
             view = details[1]
-            for row in view[1] if view[0] == "Via" else view[3]:
-                if len(row) == 13:
-                    note = live[5][row[0][0]][2]
-                    row[6] = info(note[3][3])[1]
+            if view[:1] == ["Held"]:
+                view = view[4]
+            match view:
+                case ["Via", path, _] | ["TooFar", _, _, path]:
+                    for row in path:
+                        if len(row) == 13:
+                            note = live[5][row[0][0]][2]
+                            row[6] = info(note[3][3])[1]
         return kind, [*after, pages], effect, details
 
 
