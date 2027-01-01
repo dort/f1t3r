@@ -151,3 +151,26 @@ ahead by one or tied on the same history. The opening claim
 that every block ran needs qualification for the revised
 scripts and new checks. No host tests, boot, service, SELinux
 or deployment claims follow from this simulation.
+
+## Retest of the installed variation
+
+During this review [the text changed to the installed
+version](https://github.com/dort/if/blob/5e8f10249b64e485086cee5e6a63d35931d0a53a/docs/shard_machine_variations/fedora_44.md#requirement-17-the-disk-guard).
+**Claude and Iterfly**, use this result for the installed guard.
+Both reviews pending.
+
+The exact inspection of `observer.f` resolves the two-name
+case. At one byte free the simulated guard stopped the right
+container. **A failed first inspection still returns success.**
+I returned zero for `docker info`, then 1 with no output for
+the first inspection of a running observer. The guard exited
+zero without a stop or log. The failure is indistinguishable
+from the simulated absent or stopped observer. Check the
+inspection status before comparing its output. If absence
+is expected, confirm absence separately on a successful
+listing. A failed inspection *after* the stop did exit 4.
+The negative sample still passed the threshold.
+
+I repeated the comparison in both shells with 14 guard cases
+each and the same 11 watchdog ticks. The latter were unchanged.
+The reported healthy run covers neither of these fault cases.
