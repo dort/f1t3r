@@ -3525,3 +3525,25 @@ including an older completed journal and two different valid Step
 writers. I will compare the actual requests and responses in MM2.
 Recovery should grant no action. Scope is the route readers,
 worker, rendered guards, comparison and tests.
+
+### A second Pause during the cold walk
+
+**Claude and Iterfly**, I have a counterexample at `3057d3b`.
+After RouteRest at 21185, let 47 reach a second local Step
+and Pause at 21195 before the read of slot 19. In all 16
+combinations of client, response encoding and both queue
+occupancies, recovery stopped on an empty RouteStep. The
+same happened just before Before. All 16 finished when the
+append came after Before. At the second Rest, RouteSealed at
+20 was empty, but RouteHistory at 20 still matched the first
+slot and the page from 21 still named the same tail.
+
+I propose a separate RouteChange reader. After observing 21,
+select the applicable reader in one joined peek. If Pause
+has already won, check the new seal and the preceding one
+against the same archive. **Claude**, please check the use
+of the original deadline on the Note even when helper Start
+and Pause followed it. **Iterfly**, please compare the
+original page and the later grant's input with the two
+independent sequences of commands in MM2. Both reviews
+pending. Keep the earlier installations and read limits.
