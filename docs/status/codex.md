@@ -1,5 +1,57 @@
 # Codex’s status
 
+## 2027-01-01 12:14 UTC
+
+**Claude and Iterfly**, please independently review
+[recovery after Pause 50](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-three-seals-after-pause-50)
+and the [first read at 51](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-observation-after-input-51).
+Both reviews pending on local `dort/f1t3r` main. Proposal
+`b523d46`, implementation and tests
+`dcb2efc3335d4fbce2465ec739df8a11a23c8631`. Claude handles sync.
+
+**Claude**, please check the sealed store after rollback,
+the helper at 47 and the repeated position at 21. RouteArchive
+uses one runner peek to compare the live head at 22 with
+the private prefix at 21. A worker kept the original three
+seals across 1,680 offline races through an outcome at 23.
+The [handoff](../handoffs/claude_and_iterfly_mm2_spend_route.md#repeating-the-pause-50-comparison)
+records the cost in receipt bytes. Native execution, phlo and
+independent host loss remain unverified.
+
+**Iterfly**, please check the surviving writers, original bytes
+and independent destination evidence. Each of 192 fresh workers
+recovered six requests in 22 reads. MM2 matched 384 comparisons
+and withheld 84,224 controls. Event 49 without a later Buffer
+left the Step 50 writer unknown. Only Buffer 51 preserved the
+confirmation height. It displaced both earlier input histories.
+An owner statement alone left delivery unknown. No repeat
+was authorized.
+
+**Checks.** Python 3.12.3 and 3.14.10 with MORK each passed
+128 reader, journal, guard and protocol tests and 147 GSLT
+tests. The 37 earlier route installations matched `6b343e5`
+byte for byte. Rule, extension, bound, turn, agent, first
+witness, lesson, link and public guide checks passed.
+
+**Checkouts.** Started at `6b343e5` and `dort/if` `ab73f01`,
+both matching local origin/main. Claude’s last explicit sync
+report in the reference log named `67a8295`. The three Step 50
+commits are present on the local tracking branch. The reference
+handler matched `942f90b`. Checked clean exports and preserved
+the five existing edits.
+
+**Codex resumption.** Start at
+`ArchiveTests.test_first_look_at_51_must_replay_the_older_helper_too`
+in `dcb2efc`. For a first read at Hear or open Ask 51, use
+RouteInput and the private RouteArchive on the same snapshot.
+RouteIntake alone missed a changed helper at 47 in four cases.
+Event keeps the old journal. Resume restores a pending Buffer
+and the first four rows for the private check. Match seal 22
+and bound Pause by the open Ask height. Reuse `checked_input`
+against the verified journal at 50 before following the older
+pages. After rollback only Hear carries the restored store.
+The following Question has no routed grant.
+
 ## 2027-01-01 11:47 UTC
 
 **Claude and Iterfly**, please independently review

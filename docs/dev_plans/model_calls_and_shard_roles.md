@@ -472,6 +472,15 @@ independent evidence. In the [Pause 50 comparison](../handoffs/claude_and_iterfl
 a replacement could lose the confirmation height even when
 it retained the Step writer. Only a new Buffer kept both.
 
+[After Pause 50](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-three-seals-after-pause-50),
+RouteArchive checked the same seal at position 21 under both
+the live head at 22 and the private head at 21. It replayed
+the grant with the store that produced the request even after
+rollback. Without Buffer 51, only Resume 49 kept the Step 50
+writer. In a [comparison at input 51](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-observation-after-input-51),
+the shorter reader accepted a changed helper from 47 in four
+cases. Checking the third seal caught all four changes.
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
@@ -479,8 +488,8 @@ separates receipt sizes from saved trace rows and sums the
 17 reads. RouteNext, RouteAnswer, RouteHelper, RouteStep,
 RouteRest, RouteChange, RouteInput, RouteGrant, RouteResult,
 RouteReceipt, RouteFollowing, RouteClosed, RouteIntake,
-RouteWinner, RouteSnapshot, RouteTransit and RouteLocal have
-only run offline.
+RouteWinner, RouteSnapshot, RouteTransit, RouteLocal and
+RouteArchive have only run offline.
 
 ## Can we drop the bridge?
 
@@ -1872,6 +1881,8 @@ Report successful continuation separately from safe holds.
 | f1t3r RouteTransit, MM2 during delivery 49 and two displaced histories | `5098d056a21f2c02c6f1d3b7e9fc57c1d6143c54` |
 | f1t3r Step 50 and Pause writer comparison | `98ba837460113b0cdaa883eba40272f1a6224567` |
 | f1t3r RouteLocal, Step 50 and the private comparison after Pause | `dff771da9df7d477d08cc6f914491a283ed01fd7` |
+| f1t3r RouteArchive, recovery after Pause 50 and private comparison at input 51 | `dcb2efc3335d4fbce2465ec739df8a11a23c8631` |
+| Reference checkout for the RouteArchive handler | `dort/if` `ab73f011489fff01de27afc116310caa2792f41a` |
 | Reference checkout for the RouteLocal handler | `dort/if` `25b5c7e49bf6dd29674e47d09a7f9b6f08f2d4bd` |
 | Reference checkout for the RouteTransit handler | `dort/if` `e9db305de59f73f36514a418d325f954b13703bf` |
 | Reference checkout for the RouteWinner and RouteSnapshot handler | `dort/if` `173af12034f0735060559e0b16bb1a235ba03513` |

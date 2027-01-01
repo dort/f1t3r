@@ -1167,6 +1167,14 @@ model requests. MM2 needed the original Step command to
 distinguish them. The Ask spent nothing and granted no new
 call or send.
 
+[After Pause 50](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-three-seals-after-pause-50),
+one runner peek recovered three sealed turns, including after
+rollback. All 192 fresh workers rebuilt six exact requests.
+Only a new Buffer preserved the confirmation height. Without
+that Buffer, Event 49 could leave Pause 48 visible while
+erasing the Step 50 writer. The worker kept the first observation
+through 1,680 offline races. Recovery authorized no repeat.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
