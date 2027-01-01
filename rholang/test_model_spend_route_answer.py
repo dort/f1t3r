@@ -45,7 +45,8 @@ def evidence(win, page, ref, writes, reads, proof, handlers, arrival, *, later=N
     expected = [[19, old[3], old[0]], previous, fields, base, context[1], old[2], len(win.ref.full[3]),
                 send, forecast, noted, helper, result, current["delivery_status"]]
     _, before, target = reads.commands[1]
-    via, (row,), prior = reads.views[3 if later else 1]
+    index = reads.commands.index(["ReleaseHistory", "Continue", 21, target]) if later else 1
+    via, (row,), prior = reads.views[index]
     height, position, (link, (_, record, delivery, (body, debit))), adopted, job = head
     _, (priority, through, claim, recipe), _, context45, offer, prediction, when = record
     _, store, (_, event, step), (_, cursor) = context45
@@ -81,11 +82,9 @@ def evidence(win, page, ref, writes, reads, proof, handlers, arrival, *, later=N
          atom(item["delivery"]) if item["delivery"] else "Empty", item["destination"]),
     ]
     if later:
-        pause, report = later
-        _, command, minimum, pin = reads.commands[3]
-        reservation, held, (loaded, (_, pos, count, saved, archived)) = reads.views[2]
-        start_id, _, _, ask, _, who, _ = reservation
-        _, author, lost, (_, _, position, previous, (_, _, _, (outcome, _))), _ = held
+        pause, written = later
+        _, command, minimum, pin = reads.commands[index]
+        grant47, state, (loaded, (_, pos, count, saved, archived)) = reads.views[index - 1]
         link, (question, note, _, result) = archived
         facts.extend([
             ("EmptyBefore" if reads.views[1] == [] else "Unexpected",),
@@ -93,9 +92,22 @@ def evidence(win, page, ref, writes, reads, proof, handlers, arrival, *, later=N
             ("AtOffer", *item["key"], atom(grant), atom(head[2])),
             ("Pause46", atom(pause)),
             ("Sealed45", str(pos), str(count), atom(saved), atom([link, [question, note, [], result]]), atom(loaded)),
-            ("ModelReported", report[0], str(report[1]), *report[2:5], *report[5]),
-            ("Held47", str(position), *previous, author, str(lost), who, start_id, ask, *outcome),
         ])
+        if reads.views[2] == []:
+            live47, response = written
+            _, position, (previous, (_, record, _, (packed, _))), _, job = state
+            facts.extend([
+                ("EmptyNext",),
+                ("Answer47", ref.step, ref.grant[0], "note47", "21188", atom(live47), atom(response)),
+                ("Offered47", str(position), *previous, record[4][6], str(record[6]), atom(job), atom(packed)),
+            ])
+        else:
+            start_id, _, _, ask, _, who, _ = grant47
+            _, author, lost, (_, _, position, previous, (_, _, _, (outcome, _))), _ = state
+            facts.extend([
+                ("ModelReported", written[0], str(written[1]), *written[2:5], *written[5]),
+                ("Held47", str(position), *previous, author, str(lost), who, start_id, ask, *outcome),
+            ])
     facts.extend(("Handler", name, str(handler.served)) for name, handler in handlers.items())
     return facts, ("Offered", route, ref.step, writer, "note45")
 
@@ -154,11 +166,16 @@ class AnswerTests(NextFixture):
                         self.assertTrue({"command", "relay", "offer"}.isdisjoint(proof[name]))
                     cases.append(evidence(win, page, ref, writes, reads, proof, handlers, arrival))
                     alternatives.append((writes, reads, proof, handlers, arrival))
-                    _, _, reported = self.advance47(noted, 21175)
+                    _, started, reported = self.advance47(noted, 21175)
                     moved, later = self.interrupted(noted, reported)
                     self.assertEqual(later["next"], item)
                     cases.append(evidence(win, page, ref, writes, moved, later, handlers, arrival,
                                           later=(self.pause46, self.reports["47"])))
+                    answered, written47 = self.answer47(started, 21188, encoding)
+                    moved, later = self.interrupted(noted, answered)
+                    self.assertEqual(later["next"], item)
+                    cases.append(evidence(win, page, ref, writes, moved, later, handlers, arrival,
+                                          later=(self.pause46, written47)))
                 # Both encodings produce exactly the same tool result and live job.
                 # The comparison must catch a valid answer from the other exchange.
                 self.assertEqual(alternatives[0][0], alternatives[1][0])
@@ -171,10 +188,10 @@ class AnswerTests(NextFixture):
         for facts, _ in cases:
             controls.extend(broken_relay_evidence(facts))
             controls.append(([tuple(swap.get(x, x) for x in fact) for fact in facts], None))
-        self.assertEqual((len(cases), len(controls)), (256, 41088))
+        self.assertEqual((len(cases), len(controls)), (384, 63744))
         if os.getenv("MORK_BIN"):
             counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_spend_route_answer.mm2", cases + controls)
-            self.assertEqual(counts, dict(Offered=256, withheld=len(controls)))
+            self.assertEqual(counts, dict(Offered=384, withheld=len(controls)))
 
     def test_helper_wins_in_every_gap_without_replacing_the_first_observation(self):
         for who, encoding in product((A, B), (0, 1)):
@@ -225,6 +242,11 @@ class AnswerTests(NextFixture):
         report = ["ReportModel", *start(asked)[1:], "s47", ["NoReply"]]
         return paused, won, self.apply(won, A, report, "reported47", at + 13 + delay, "ModelReported")
 
+    def answer47(self, started, at, encoding):
+        command = ["AnswerModel", *start(started)[1:], "s47", ["Wants", "open_tasks"], model_body.reports("s47")[encoding]]
+        answered = self.apply(started, A, command, "note47", at, "Note")
+        return answered, (model_flat.pack(answered[2]), command[-1])
+
     def interrupted(self, offered, after, gap=1, edit=None):
         reads = Reads(offered, 21174, edit)
 
@@ -235,7 +257,7 @@ class AnswerTests(NextFixture):
 
         return reads, answer.recover(RUN, batch, [], capacity=CAPACITY)
 
-    def test_offer_survives_pause_and_one_later_report_in_every_gap(self):
+    def test_offer_survives_pause_and_one_later_outcome_in_every_gap(self):
         for who, encoding in product((A, B), (0, 1)):
             _, asked, won, _ = self.example(who)
             offered, _ = self.note45(asked, won, who, encoding)
@@ -243,7 +265,9 @@ class AnswerTests(NextFixture):
             for gap, late in product(range(1, 20), (None, self.paths["Buffer", B, 1].answer)):
                 at = 21174 + gap
                 paused, started, reported = self.advance47(offered, at, late=late)
-                for stage, state in (("Pause", paused), ("ModelStarted", started), ("ModelReported", reported)):
+                answered, _ = self.answer47(started, at + 13, encoding)
+                for stage, state in (("Pause", paused), ("ModelStarted", started),
+                                     ("ModelReported", reported), ("Note", answered)):
                     with self.subTest(who=who, encoding=encoding, gap=gap, late=bool(late), stage=stage):
                         reads, proof = self.interrupted(offered, state, gap)
                         self.assertEqual(proof["next"], original["next"])
@@ -254,7 +278,12 @@ class AnswerTests(NextFixture):
                         # After displacement that observation comes from Continue.
                         expected = ["late40", at + 3, late[-1]] if gap == 1 and late else []
                         self.assertEqual(proof["first"]["late"], expected)
-                        if gap == 1 and stage == "ModelReported":
+                        if gap == 1 and stage == "Note":
+                            self.assertEqual(reads.views[1:3], [[], []])
+                            self.assertEqual(reads.commands[2:5], [
+                                ["RouteNext"], ["RouteAnswer"], ["ReleaseHistory", "Continue", 21, [20, "ask45", "s45"]]])
+                            self.assertEqual(len(reads.commands), 23)
+                        elif gap == 1 and stage == "ModelReported":
                             self.assertEqual(reads.views[1], [])
                             self.assertEqual(reads.commands[2:4], [
                                 ["RouteNext"], ["ReleaseHistory", "Continue", 21, [20, "ask45", "s45"]]])
@@ -262,7 +291,7 @@ class AnswerTests(NextFixture):
                         else:
                             self.assertEqual(len(reads.commands), 20)
 
-    def test_displacement_requires_the_same_answer_and_a_timely_report(self):
+    def test_displacement_requires_the_same_answer_and_a_timely_outcome(self):
         _, asked, won, _ = self.example()
         offered, writes = self.note45(asked, won, B)
         alternate, other = self.note45(asked, won, B, 1)
@@ -281,10 +310,21 @@ class AnswerTests(NextFixture):
         for state in (paused, started):
             with self.assertRaises(ValueError):
                 self.interrupted(offered, state, edit=empty_before)
-        first = ["AnswerModel", *start(started)[1:], "s47", ["Wants", "open_tasks"], model_body.reports("s47")[0]]
-        answered = self.apply(started, A, first, "note47", 21188, "Note")
-        with self.assertRaisesRegex(ValueError, "missing RouteNext evidence"):
-            self.interrupted(offered, answered)
+        delayed, _ = self.answer47(started, 21190, 0)
+        with self.assertRaisesRegex(ValueError, "Note after empty Before"):
+            self.interrupted(offered, delayed)
+        changed, _ = self.answer47(self.advance47(alternate, 21175)[1], 21188, 0)
+        with self.assertRaises(ValueError):
+            self.interrupted(offered, changed)
+        answered, _ = self.answer47(started, 21188, 0)
+        for keys, wrong in (((0, 4, 2), "West1"), ((1, 1), 20), ((1, 2, 0, 1), "s43"),
+                            ((1, 4, 1, 6), "note45"), ((2, 1, 2), 20)):
+            def change_later(command, reply):
+                if command == ["RouteAnswer"] and reply["details"][1][1][1] == 21:
+                    replace(reply["details"][1], keys, wrong)
+
+            with self.subTest(keys=keys), self.assertRaises(ValueError):
+                self.interrupted(offered, answered, edit=change_later)
         for prefix in (["RouteNext"], ["ReleaseHistory", "Continue"]):
             def timeout(command, reply):
                 if command[:len(prefix)] == prefix:
@@ -292,6 +332,8 @@ class AnswerTests(NextFixture):
 
             with self.assertRaises(TimeoutError):
                 self.interrupted(offered, reported, edit=timeout)
+            with self.assertRaises(TimeoutError):
+                self.interrupted(offered, answered, edit=timeout)
         for kind, changes in (
             ("RouteNext", (
                 ((0, 4, 2), "West1"), ((1, 1), "held45"), ((1, 3, 2), 20), ((1, 3, 3, 1), "s43"),

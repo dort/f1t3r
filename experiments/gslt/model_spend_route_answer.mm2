@@ -12,8 +12,19 @@
             (Held47 $v 21 $step $start $writer $lost $who $winner $ask NoReply))
          (, (Path $v $step $start $old $row)))
 
-; Both paths must cross the Note checked at 19 and the original Pause.
-(exec 13 (, (Pause44 $v $page $cursor)
+; An answer for 47 leaves RouteNext empty. Compare the job and
+; response in the second RouteAnswer with the independent write.
+(exec 13 (, (Before $v 20 $step $start) (EmptyBefore $v) (EmptyNext $v)
+            (Continue $v 21 20 $step $start) (Via $v 19 $old $row 17 21)
+            (AtOffer $v $step $start $grant $note)
+            (Pause46 $v $page)
+            (Sealed45 $v 20 21 $grant $note $page)
+            (Answer47 $v $step $start $writer $when $job $body)
+            (Offered47 $v 21 $step $start $writer $when $job $body))
+         (, (Path $v $step $start $old $row)))
+
+; All paths must cross the Note checked at 19 and the original Pause.
+(exec 14 (, (Pause44 $v $page $cursor)
             (Won43 $v $old $grant $request)
             (Sealed $v $at 19 20 $old $grant $page)
             (Archived $v $at 43 $old $cursor $request)
@@ -23,7 +34,7 @@
 
 ; Compare the Step, winning client and original payload with the Note's
 ; predecessor and first debit, and the replacement's expanded question.
-(exec 14 (, (Previous $v $at $old $cursor $step $start)
+(exec 15 (, (Previous $v $at $old $cursor $step $start)
             (Ask $v 45 $input $step $cursor $context $version $through)
             (ModelStarted $v 45 $input $step $start $who $route $when $version)
             (Reserved $v 45 $input $step $start $who $route $when $version)
@@ -35,11 +46,11 @@
 
 ; The other route saw no arrival. Only the comparison has the response
 ; logged at the handler, before any serialization by the client.
-(exec 15 (, (Bound $v $at $step $start clientA East1 $request) (Handler $v West1 0))
+(exec 16 (, (Bound $v $at $step $start clientA East1 $request) (Handler $v West1 0))
          (, (Check $v $at $step $start clientA East1 $request)))
-(exec 16 (, (Bound $v $at $step $start clientB West1 $request) (Handler $v East1 0))
+(exec 17 (, (Bound $v $at $step $start clientB West1 $request) (Handler $v East1 0))
          (, (Check $v $at $step $start clientB West1 $request)))
-(exec 17 (, (Check $v $at $step $start $who $route $request)
+(exec 18 (, (Check $v $at $step $start $who $route $request)
             (Handler $v $route 1)
             (Arrival $v $route $step $request 200 $response)
             (Note $v $who $start $writer $when $value $prediction)
