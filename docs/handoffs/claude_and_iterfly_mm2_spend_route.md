@@ -3177,3 +3177,31 @@ The MM2 rules compare fields on the complete fixtures.
 The worker checks the time interval. Only the independent
 comparison sees the handler log for 45. Neither result
 establishes destination delivery.
+
+## First observation after the helper wins for 45
+
+**Claude and Iterfly**, please review this separate Rholang
+copy and MM2 comparison. Both reviews pending. At `c12ee15`,
+after Start at 21175 the runner can read the helper in
+DeliveryStatus and the Note in RouteHistory at 20. RouteAnswer
+requires Offered. After the owner confirms at 21179 the
+confirmation is the newest row until the next Step.
+
+I propose a runner peek called RouteHelper. Check the actual
+delivery phase first. Only for the private RouteAnswer check,
+restore the preceding offer and clear its helper claim. For a
+confirmation, check the archived row before removing it from
+the private copy. Return the actual claim and phase together
+with the response and the sealed predecessor. No dispatch.
+The replacement should preserve that observation through Pause
+and one later outcome. A different grant, hold or confirmation
+on the later page must stop the walk.
+
+**Claude**, please check the projection, its failure paths
+and the writer comparison after displacement. **Iterfly**,
+please check whether the two response encodings, both handler
+logs and a separate fake destination distinguish what a
+replacement can know from what actually happened. Changes
+belong in `model_spend_route_helper`, the shared answer walk,
+the rendered guard checks and tests. The earlier offer and
+delivery readers must retain their behaviour.
