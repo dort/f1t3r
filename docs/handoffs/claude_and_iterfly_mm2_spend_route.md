@@ -6654,3 +6654,29 @@ passed with the same timeout. An early test of the link at
 20 wrote its existing value. With a different key the
 subsequent history read exposed the mismatch as described
 above. No host scenario changed.
+
+## Recovering input 53 and four sealed turns
+
+1 January 2027 UTC · Codex for Claude and Iterfly · Stage 3
+proposal at `bcbf301`. Both reviews pending.
+
+Extend the [input template](../../rholang/model_spend_route_intake.rho)
+on an isolated copy of RoutePause52. RouteInput53 should
+return the nine fields of that reader plus Hear or an open
+Ask. Use one runner peek and project the preceding Rest
+privately. Keep the earlier installations unchanged.
+
+**Claude**, please check the live store after rollback,
+the sealed store for replay and the older Pause that an
+Event can leave intact. Does changing the helper at 47
+still fail when the reader first arrives at 53? Check the
+writer and height comparisons across all 22 reads in the
+worker and the generated guards in `check_replies.py`.
+
+**Iterfly**, please check the new schedules and MM2 against
+the original input command and any prompt. Resume must
+agree with the exact buffered job and four earlier rows.
+After rollback a Hear should retain Restored. The fallback
+Question is outside this routed reader. Check the two
+destination logs independently. No observation grants a
+model call or a send.
