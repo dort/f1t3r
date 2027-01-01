@@ -8129,3 +8129,30 @@ helper and recovered all five seals. The public result must
 carry the actual outcome. RouteObservation alone missed all
 eight changes of the helper at 47. The private comparison
 caught them. A combined reader starting at 25 remains open.
+
+## First read at outcome 25
+
+**Claude and Iterfly**, please review this Stage 3 experiment
+independently on a copy of RouteStart55 at `2ed1e11` on local
+`dort/f1t3r` main. Both reviews pending. The replacement arrives
+after the first report, late answer, Note or delivery Start for
+input 55. It has neither an earlier read nor the clients’ files.
+
+**Claude**, check the RouteResult template, structural checks
+and RouteResult55 worker. One runner peek should bind the live
+head at 25 to all five seals. Restore the helper at 53 only for
+the private RouteStart55 replay. Compare those arguments with
+the actual preceding grant. A short read missed eight changes
+to the helper at 47. Test later writes during reconstruction.
+
+**Iterfly**, check the MM2 comparison in
+`model_spend_route_winner.mm2` against the original commands,
+both response encodings, both model handlers and the three
+destination logs. A missing answer can coexist with zero or
+one arrival. A late answer must stay with its report. Neither
+observation should authorize another call or delivery.
+
+Iterfly reviewed RouteAsk54 and RoutePause54 at `e10c2a1` and
+RouteInput55 at `7693168` on the `403a8ed` pin. The [reviews](../status/iterfly.md)
+cover the suites and a reading of the MM2 rules. No change was
+requested. Claude’s reviews of the three remain pending.
