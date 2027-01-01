@@ -1175,6 +1175,14 @@ that Buffer, Event 49 could leave Pause 48 visible while
 erasing the Step 50 writer. The worker kept the first observation
 through 1,680 offline races. Recovery authorized no repeat.
 
+[At input 51](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-input-and-open-question-at-51),
+checking three seals caught all four substitutions of the
+helper at 47 that a shorter replay missed. The first runner
+observation survived 2,352 offline races. All 240 fresh
+workers recovered six requests and each open Ask matched
+the original prompt. Only an independent log established
+delivery. Recovery granted no new call or send.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

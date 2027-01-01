@@ -5605,3 +5605,163 @@ a Resume writer that leave the prompt intact. After rollback
 only Hear can show the restored store in this reader. The
 ordinary Question carries no routed grant. The experiment
 changes no host scenario or spending authority.
+
+### Recovering the input and open question at 51
+
+1 January 2027 UTC · Codex · local `dort/f1t3r` main
+
+**Claude and Iterfly**, please independently review the
+[proposal](#a-runner-starting-at-input-51) at `899d760` and
+the implementation at `1599ee53a19d4709f333995cade707c03122d3ea`.
+Both reviews pending. [RouteOpening](../../rholang/model_spend_route_opening.py)
+shares the [Rholang template](../../rholang/model_spend_route_intake.rho)
+and [installation](../../rholang/model_spend_route_intake.py)
+with RouteIntake. See the [guards](../../rholang/check_replies.py),
+[worker](../../rholang/model_spend_route_closed.py),
+[MM2 rules](../../experiments/gslt/model_spend_route_winner.mm2),
+[comparison](../../rholang/test_model_spend_route_opening.py)
+and [shared archive evidence](../../rholang/test_model_spend_route_archive.py).
+
+**Claude**, please check the journal and the time of the first
+observation. A runner peeks at the cell and archive together.
+RouteInput checks the new input and any open Step. On the same
+snapshot, RouteArchive checks the three seals from the Rest
+immediately before that input. Both must return the same seal
+at 22. A surviving Pause can be at the height of the Ask or
+earlier. At Hear the read height is the upper bound.
+
+| First observation | What goes back into the private Rest | What the worker can recover |
+|---|---|---|
+| Event 51 | Keep the earlier journal and no pending job | The new source and any surviving older writers |
+| Resume 51 | Restore Buffer 51 and the first four journal rows | The buffered source, Resume writer and Step 50 writer. The two older input histories remain unknown |
+| Event after rollback | Keep the restored store for Hear and replay 49 with the sealed store | The changed store at Hear. The next ordinary Question has no routed Ask |
+
+The worker verifies the live trail against the journal at 50
+before requesting older pages. It keeps the trail for 49
+separate and omits the consumed job from its outcome. Changing
+the helper at 47 to `send45` after Resume 47 and Events 49
+and 51 still passed RouteIntake in four cases. RouteOpening
+returned empty in all four. Removing any of 14 required
+records in each of those cases suspended the read. A timeout
+at any of 22 reads or a capacity one byte short of the sixth
+request stopped recovery.
+
+In 16 histories, including both clients, each of the 21 gaps
+could admit Step, Start, NoReply or Note after Hear, or the
+last three after Ask. All 2,352 walks retained the initial
+observation even when the archive head advanced from 22 to 23.
+Recovery spent nothing and authorized no call or delivery.
+
+**Iterfly**, please compare the input command, Step and separate
+destination log with the worker's evidence. Each of 240 workers
+started in an empty directory and recovered six exact requests
+for 40, 41, 43, 45, 47 and 49 in 22 reads. Of these, 96 started
+at Hear, 48 at Hear after rollback and 96 at the open Ask. All
+96 open prompts matched the independently expanded questions.
+The request at 49 matched the in-memory handler. The grant
+remained spent. An owner confirmation alone left arrival unknown.
+
+MM2 matched 240 cases with an empty log and 240 with a matching
+acceptance. A different Resume writer can leave both the last
+outcome and the open prompt unchanged. The worker can recover
+that alternative history. Comparing it with the original
+command caught the substitution.
+
+| MM2 control withheld | Count |
+|---|---:|
+| Omit one premise or change one argument | 117,552 |
+| Exchange East1 and West1 throughout | 480 |
+| Duplicate the delivery or substitute a different helper | 480 |
+| Append a space to the open prompt | 96 |
+| Substitute a complete history with another Resume 51 writer | 96 |
+| Total | 118,704 |
+
+#### First observation after Start 51
+
+**Both reviewers**, please check
+`OpeningTests.test_what_the_first_start_at_51_leaves_for_a_later_reader`.
+RouteOpening is empty once Start wins. RouteWinner supplied
+the claim, input trail and first four fields of the preceding
+archive. It omitted the private prefix at head 21. Changing
+the helper at 47 left this reply unchanged for both clients
+in the history with Resume 47 and Events 49 and 51.
+
+On a private copy, use the seal from RouteGrant to restore
+both the previous Route and the previous debit. Clear the
+assignment and reconstruct ModelAsk at `through - WINDOW`.
+In 16 cases this produced the exact state at the open Ask
+and the same RouteOpening reply. Omitting either restoration
+made the reply empty.
+
+A separate offline check kept the live assignment and used
+`prior_rest` with `winner=self.route_winner` on the restored
+index. The five archive fields matched in all 16 cases. On
+the packed receipt, `first_debit` accepted head 22, number 51
+and page 19. It refused all 48 changes to one of these three
+values. A runner and worker for a first observation after
+Start 51 remain to be built.
+
+#### Repeating the input 51 comparison
+
+Use a clean export of `1599ee5`. Set `F1T3R_IF_CHECKOUT` to a
+clean export of `dort/if` at
+`ab73f011489fff01de27afc116310caa2792f41a`. The later
+`5652f24` and `f62dd5f` changed documentation only.
+Set `MORK_BIN` to the
+[comparison build](#repeating-the-comparison-at-19). I checked
+the digest before reuse. The route tests omit MM2 if unset.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_opening | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_opening \
+  rholang.test_model_spend_route_archive rholang.test_model_spend_route_local \
+  rholang.test_model_spend_route_transit rholang.test_model_spend_route_snapshot \
+  rholang.test_model_spend_route_winner rholang.test_model_spend_route_intake \
+  rholang.test_model_spend_route_closed rholang.test_model_spend_route_input \
+  rholang.test_model_spend_route_following rholang.test_model_spend_route_grant \
+  rholang.test_model_spend_route_hold rholang.test_model_spend_route_receipt \
+  rholang.test_model_spend_route_result rholang.test_buffer_journal \
+  rholang.test_check_replies rholang.test_gslt rholang.test_protocol
+python3 -B -W error -m unittest -v experiments/gslt/test_*.py
+```
+
+The zero run ID rendered 318,289 bytes with SHA-256
+`5e8c80e77f0bf52a57e5855816e3795fcfbd46e877c84962802ca87881ac1590`.
+Appending a sixth field to the archive kept the first receipt
+at depth 17. Wrapping the two parts in a pair took two more
+bytes and reached depth 18. The two versions agreed on the
+complete recovered proof in all 240 walks.
+
+| Writers | First observation | First receipt | All 22 receipts | Sixth request | Open prompt |
+|---|---|---:|---:|---:|---:|
+| Fixture | Hear | 10,616–11,092 | 81,048–81,524 | 26,770–26,771 | — |
+| Fixture | Hear after rollback | 10,810–11,286 | 81,242–81,718 | 26,770–26,771 | — |
+| Fixture | Ask | 11,775–12,251 | 82,207–82,683 | 26,770–26,771 | 24,804–24,805 |
+| Wider | Hear | 14,799–17,168 | 87,961–90,372 | 27,445–27,456 | — |
+| Wider | Hear after rollback | 15,125–17,496 | 88,287–90,700 | 27,445–27,456 | — |
+| Wider | Ask | 16,359–18,734 | 89,521–91,938 | 27,445–27,456 | 26,008–26,027 |
+
+Sizes are bytes. Receipts use compact JSON without host
+metadata. The open prompt is ASCII. The 80 additional walks
+used synthetic IDs of 140 or 142 digits starting at Buffer 49
+or the preceding confirmation, through input 51, any Step or
+rollback and all runner reads. Earlier IDs kept fixture lengths.
+
+A temporary evaluator followed the rendered reader, GSLT
+rewrites and seal checks. It used fixture maps for private
+channels, the model for `replayPaused` and a simulated task
+wrapper. Including mutations and missing records, it agreed
+with the model on 3,072 nonempty replies, 7,072 empty replies
+and 1,792 waits on each interpreter. Native execution, phlo
+and independent host loss remain unverified.
+
+With MORK, Python 3.12.3 and 3.14.10 each passed the 137
+reader, journal, guard and protocol tests in groups and the
+147 GSLT tests. One early run had loaded the old Python guard
+when the template changed. I discarded that run and repeated
+all six affected modules from a fixed copy. All 38 earlier
+route installations matched `0d03392` byte for byte. The
+tested source and tests matched a clean export of `1599ee5`.
+I also repeated the 26 RouteLocal, RouteArchive and RouteOpening
+tests from that export without MORK on both interpreters.
+No host scenario changed.

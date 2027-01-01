@@ -481,6 +481,15 @@ writer. In a [comparison at input 51](../handoffs/claude_and_iterfly_mm2_spend_r
 the shorter reader accepted a changed helper from 47 in four
 cases. Checking the third seal caught all four changes.
 
+[At input 51](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-input-and-open-question-at-51),
+RouteOpening checked the live input and the preceding three
+seals together. A fresh worker recovered six requests and
+any open prompt in 22 reads. A different Resume writer could
+leave the prompt unchanged. MM2 compared the original input
+independently. In a [private comparison after Start](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-observation-after-start-51),
+recovering the same open question required restoring both
+the previous route and the previous debit.
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
@@ -488,8 +497,8 @@ separates receipt sizes from saved trace rows and sums the
 17 reads. RouteNext, RouteAnswer, RouteHelper, RouteStep,
 RouteRest, RouteChange, RouteInput, RouteGrant, RouteResult,
 RouteReceipt, RouteFollowing, RouteClosed, RouteIntake,
-RouteWinner, RouteSnapshot, RouteTransit, RouteLocal and
-RouteArchive have only run offline.
+RouteWinner, RouteSnapshot, RouteTransit, RouteLocal,
+RouteArchive and RouteOpening have only run offline.
 
 ## Can we drop the bridge?
 
@@ -1882,7 +1891,8 @@ Report successful continuation separately from safe holds.
 | f1t3r Step 50 and Pause writer comparison | `98ba837460113b0cdaa883eba40272f1a6224567` |
 | f1t3r RouteLocal, Step 50 and the private comparison after Pause | `dff771da9df7d477d08cc6f914491a283ed01fd7` |
 | f1t3r RouteArchive, recovery after Pause 50 and private comparison at input 51 | `dcb2efc3335d4fbce2465ec739df8a11a23c8631` |
-| Reference checkout for the RouteArchive handler | `dort/if` `ab73f011489fff01de27afc116310caa2792f41a` |
+| f1t3r RouteOpening, recovery at input 51 and private comparison after Start | `1599ee53a19d4709f333995cade707c03122d3ea` |
+| Reference checkout for the RouteArchive and RouteOpening handler | `dort/if` `ab73f011489fff01de27afc116310caa2792f41a` |
 | Reference checkout for the RouteLocal handler | `dort/if` `25b5c7e49bf6dd29674e47d09a7f9b6f08f2d4bd` |
 | Reference checkout for the RouteTransit handler | `dort/if` `e9db305de59f73f36514a418d325f954b13703bf` |
 | Reference checkout for the RouteWinner and RouteSnapshot handler | `dort/if` `173af12034f0735060559e0b16bb1a235ba03513` |
