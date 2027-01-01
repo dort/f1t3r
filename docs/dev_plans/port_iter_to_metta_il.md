@@ -1010,6 +1010,14 @@ The [Buffer journal comparison](../handoffs/buffer_journal_review_by_claude_resp
 covers all 22 command results and identifies 29 earlier
 copies where a delayed answer could erase the journal.
 
+[Starting after Pause 44](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-confirmed-turn-after-pause-44),
+the replacement checked the sealed confirmation against
+the historical grant and replayed the adopted tool. It
+recovered all three requests even when a new report displaced
+the Note during recovery. In 304 offline races the first
+observation stayed fixed. The same confirmation was compatible
+with zero or one delivery in the independent destination log.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

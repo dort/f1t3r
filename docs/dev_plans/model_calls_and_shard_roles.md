@@ -304,6 +304,13 @@ the hold or confirmation survived a Pause during recovery.
 The destination stayed unknown until a separate comparison
 checked the log. These reads authorize no dispatch.
 
+[After Pause 44](../handoffs/claude_and_iterfly_mm2_spend_route.md#when-the-next-report-arrives),
+RouteSealed joined the last page to the first debit at 19.
+When a report at 20 displaced that Note, the worker checked
+the new report and its link back to 19 before continuing.
+Reconstructing the three requests took 20 to 22 offline
+reads. A timeout stopped recovery.
+
 ## Can we drop the bridge?
 
 **Yes as a separate process.** A model client can read a settled
@@ -1660,7 +1667,8 @@ Report successful continuation separately from safe holds.
 | f1t3r rendered Buffer comparison and unsigned RouteAsked script | `d0d0bdab368dedc2c6f980a8d9b93f3d8b963ac1` |
 | f1t3r recovery and MM2 comparison of the assignment for 44 | `4399ce0bb4faaa81141cdf16dcb4761b29309789` |
 | f1t3r recovery and MM2 comparison of the hold and confirmation for 43 | `086d8a69582dc98fdc68f4aa114399ebbf2b8f1b` |
-| Reference checkout for RouteAfter, the unsigned script and both recoveries | `dort/if` `d71dbfc5c3474aaf6d20fc5870df04607f4b2a85` |
+| f1t3r RouteSealed and MM2 comparison after Pause 44 | `77f1abf45a072940a285b0e127ec786953fea857` |
+| Reference checkout for RouteAfter through RouteSealed, including the unsigned script | `dort/if` `d71dbfc5c3474aaf6d20fc5870df04607f4b2a85` |
 | Reference bridge, caller and in-memory handler for the route comparison | `dort/if` `942f90b07e7a571eb21e4e7c6aececd4a9926510` |
 | f1t3r Ask 40 assignment and repair base across Inspect, QueryAttempt and Decision | `0c2c5b8dc1bc3e212a8f13e3920dd3ef23932889` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |

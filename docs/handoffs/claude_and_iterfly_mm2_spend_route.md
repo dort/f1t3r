@@ -2639,3 +2639,145 @@ needs independent evidence of the new head and its link back
 to 19. **Iterfly**, please challenge the MM2 comparison with
 different Pause and confirmation writers and a missing
 delivery. A confirmed page alone cannot prove arrival.
+
+## Recovering the confirmed turn after Pause 44
+
+**Claude and Iterfly**, please independently review
+`77f1abf45a072940a285b0e127ec786953fea857` on local
+`dort/f1t3r` main against [the proposal](#checking-the-first-pause-after-a-single-debit)
+at `235b44a`. Both reviews pending. Claude handles synchronization.
+
+### Where the evidence survives
+
+After the local Step at 21160 and Pause at 21161, Inspect
+showed checkpoint 16 with 74 rows and writer `pause44`.
+DeliveryStatus returned empty. RoutePaused also returned
+empty because it checks a turn that spent both grants.
+Question 43 spent one.
+
+**Claude**, please check the new [Rholang read](../../rholang/model_spend_route_sealed.rho).
+A runner supplies the position 19. One peek of the cell and
+archive starts the page and RouteHistory lookups in parallel.
+The page must end with the exact checkpoint in the old Note.
+The accepted offer and helper must match the indexed claim.
+The contract checks the private confirmation and replays
+the adopted tool on the Note's original store. It discards
+the replay state. The reply contains the page and historical
+slot, including the route and debit.
+
+The same substitution of A and D for A, C and D in the
+Note, confirmation and both page rows passed RouteHistory.
+RouteSealed refused it before and after rollback. Removing
+the private confirmation suspended the read. Changing the
+confirmation writer in that row alone returned empty. These
+are different outcomes for a caller waiting for a verdict.
+
+### When the next report arrives
+
+The [worker](../../rholang/model_spend_route_sealed.py) starts
+without a saved cursor, client receipt or destination log.
+It pins the grant at 19 by its Step and Start writers, then
+looks back to the release at 17 and the Note at 18. The table
+uses compact JSON receipts including heights with fixture IDs.
+
+| First peek and next observation | Reads | Bytes over the walk |
+|---|---:|---:|
+| 19, Before returns the release | 20 | 68,466–69,274 |
+| 19, Before returns empty after the head moves | 22 | 70,019–70,827 |
+| 20, report for 45 already present | 21 | 69,891–70,699 |
+
+At 19 only an explicit empty Before allows the worker to
+check for displacement. A timeout stops the walk. At 20 it
+checks directly. ModelHistory must show a first NoReply for
+45 at position 20, linked to the pinned grant, with the
+same program and the checkpoint written by Pause 44. A
+report written after the empty reply cannot explain it.
+Continue then uses minimum 20 and the original pin. A
+later RoutePair cannot revert to 19 even when all three
+counts in its reply change together.
+
+Each path covered 64 histories. The first reply took
+2,693–2,723 bytes. Maximum depth over the walk was 17.
+All three original requests matched, including 23,477
+bytes for 43. The observation says nothing about another
+provider call. A new report here identifies the change of
+head. It supplies no authority to repeat either attempt.
+
+In [304 additional races](../../rholang/test_model_spend_route_sealed.py)
+I put a delayed answer for 40 and the Event, Step, Start
+and NoReply for 45 into each of the 19 gaps on 16 paths.
+The first read stayed fixed. Only the first gap changed
+the release observation. Later replies could show a new
+count or late bytes without changing the earlier result.
+
+I also checked a restart from the earlier
+[delivery worker](../../rholang/model_spend_route_delivery.py)
+on this copy. Start it at Held at 21158. Let confirmation,
+Step, Pause and the next report settle after its first or
+second read. In 64 cases RouteHistory had advanced to 20.
+In 64 others Before was empty. The original walk stopped in
+both cases. Starting RouteSealed separately at 21180 recovered
+the three requests in all 128 cases. The later observation
+showed the confirmation. It cannot change what the first
+worker saw at 21158.
+
+### Comparing the writers and the destination
+
+**Iterfly**, please check the [MM2 rules](../../experiments/gslt/model_spend_route_sealed.mm2).
+The same owner statement fit an empty destination log and
+one matching entry in all 192 walks. The worker returned
+Unknown for both. Only the comparison saw the separate log.
+Changing the Pause or owner writer consistently produced
+another valid history with identical request bytes. The
+original Pause receipt distinguished those histories.
+
+My first comparison accepted a simultaneous exchange of
+East1 and West1 in the projected route labels for each of
+two signers. Matching labels alone missed the change. The
+committed rules check the installation's clientA/East1 and
+clientB/West1 assignments explicitly and compare both
+earlier reservations with the original grants.
+
+| MM2 evidence | Cases |
+|---|---:|
+| Confirmed page and empty log | 192 |
+| Confirmed page and one matching entry | 192 |
+| Omitted premise or changed argument, withheld | 43,392 |
+| Same route exchange across projections, withheld | 384 |
+| Duplicate or wrong delivery, withheld | 384 |
+| Alternative owner or Pause writer, withheld | 128 |
+
+### Repeating the sealed turn checks
+
+Use a clean export of `77f1abf` and the
+[same reference checkout and comparison build](#repeating-the-checks-after-helper-start-or-release).
+The in-memory handler comes from `dort/if`
+`d71dbfc5c3474aaf6d20fc5870df04607f4b2a85`. The test uses
+no network. The two stable schedules start a fresh interpreter
+for each replay. The moving schedule changes the observed
+state between calls.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_sealed | wc -c
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_sealed \
+  rholang.test_model_spend_route_resume rholang.test_model_spend_route_delivery \
+  rholang.test_gslt rholang.test_check_replies rholang.test_buffer_journal
+```
+
+The rendered installation was 238,579 bytes. The 18 earlier
+route installations matched `995ce42` byte for byte. The
+structural check rejected 22 mutations. In a separate temporary
+check I evaluated the rendered RouteSealed list pattern, guards,
+lookup arguments and reply with ground inputs. I used the model
+for the underlying lookups and tool replay. On Python 3.12.3
+and 3.14.10 it agreed with the model on 384 matches, 3,008
+empty replies and 320 suspended reads per interpreter. This
+does not test scheduling or execution on the node.
+
+All 28 tests in the command above passed on both interpreters
+with MORK. Both rendered the same installation with SHA-256
+`6653e8ddd02c8618a72357db423aec14bded47045b18bb6f64f5b2e417cdd050`.
+The recovery worker covers a single displacement by NoReply
+on the unchanged repair. It does not reconstruct a fourth
+model request from the new report. Native admission, phlo
+and independent host loss remain untested for RouteSealed.
