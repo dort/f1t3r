@@ -9,7 +9,8 @@ from types import SimpleNamespace
 
 from experiments.gslt.check_row_evidence import compare_actions
 from experiments.gslt.task_changes import encode
-from . import (check_replies, helpers, model_body, model_encoding_worker, model_flat, model_past,
+from . import (check_replies, helpers, model_allowance, model_body, model_encoding_worker, model_flat,
+               model_fresh_outcome, model_past, model_release_refusal,
                model_spend_route_restart as restart, query_start_worker)
 from .model_repair_race import CAPACITY
 from .test_activation_race import RUN
@@ -245,6 +246,26 @@ class RestartTests(RestartFixture):
             replace(changed, indices, wrong)
             with self.subTest(indices=indices):
                 self.assertEqual(self.peek(changed)[3], ["peek", []])
+
+    def test_a_routed_report_requires_an_explicit_empty_send_at_the_head(self):
+        released, _ = self.release40(self.paths["Event", A, 0], A, None)
+        held = self.report41(*self.win41(self.resume(released), B), 21121)
+        index, slots = held[4:6]
+        step = index[1][0]
+        self.assertEqual(index[2]["Send"], [])
+        self.assertTrue(model_release_refusal.read_release(held[:8], RUN, "NoReply", 21123))
+        # Simulate a damaged index. The preceding slot must still use its
+        # sealed Send, and no Step entry can stand in for the missing field.
+        damaged = deepcopy(held)
+        index = damaged[4]
+        del index[2]["Send"]
+        index[2][step] = []
+        self.assertIsNone(model_allowance.lookup(index, slots, [])[1][2])
+        self.assertFalse(model_fresh_outcome.matches_hold(damaged, step))
+        self.assertEqual(model_release_refusal.read_release(damaged[:8], RUN, "NoReply", 21123), [])
+        self.assertEqual(self.peek(damaged)[3], ["peek", []])
+        del damaged[5]["sends"][17]
+        self.assertIsNone(self.peek(damaged))
 
     def test_suspension_on_a_missing_record_is_not_an_empty_reply(self):
         released, _ = self.release40(self.paths["Event", A, 0], A, None)

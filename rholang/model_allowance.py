@@ -11,9 +11,15 @@ def initial():
     return [*model_clients.initial(), [0, [], {}, []], {}]
 
 
+def uses_sends(deliveries):
+    # Route exists only on descendants of ModelSends. Neither reserved
+    # name is a hex deploy ID. A missing Send there is not an empty grant.
+    return "Send" in deliveries or "Route" in deliveries
+
+
 def live_delivery(deliveries, step):
     """ModelSends keeps one live Send. Earlier installations key helper claims by Step."""
-    return deliveries.get("Send", deliveries.get(step, []))
+    return deliveries.get("Send") if uses_sends(deliveries) else deliveries.get(step, [])
 
 
 def lookup(index, slots, target):
@@ -30,11 +36,11 @@ def lookup(index, slots, target):
     actual, previous, record, body = slots[position]
     if actual != key:
         return []
-    if "Send" in deliveries:
+    if uses_sends(deliveries):
         # ModelSends seals every displaced head, including a report
         # without a send. Select the layout from the live index, never
         # from the availability of the private slots. Deploy IDs are hex.
-        saved = [head, deliveries["Send"]] if position == count else slots["sends"][position]
+        saved = [head, deliveries.get("Send")] if position == count else slots["sends"][position]
         if not isinstance(saved, list) or len(saved) != 2 or saved[0] != key:
             return []
         claim = saved[1]
