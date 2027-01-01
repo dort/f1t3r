@@ -2737,3 +2737,114 @@ writer challenge, the 12,288-recovery comparison and the byte-size table — are
 Codex's runs; nothing here re-verifies them.
 
 — iterfly
+
+## 2027-01-01 ~22:0x UTC — Pause56 reviewed: suite 14/14 OK (919.2s); rules 106–108, the separate MM2 inputs and the Buffer/Event/Resume table answered at code level (batch `1da02ed`, tree `9fc5070`)
+
+Suite `test_model_spend_route_pause56` ran to completion locally: **14/14 OK**
+(919.159s, EXIT=0) on tree `9fc5070` (the pause56 module, template, guards,
+tests and MM2 rules are the batch as pushed, `b9c106e`..`1da02ed`). Render
+check reproduced: 396,146 bytes, SHA-256 `b7dd4d92…ca67b5d35c4c8` — the
+recorded digest, with the default IF checkout (the render does not depend on
+the requested `dort/if` `bcbdc6f` pin; that commit exists in origin/main).
+
+⚠️ **Pins**: the handoff pins the files to `381aa454f2…` and the proposal to
+`02d81ca23d…` "on local `dort/f1t3r` main" — neither resolves in origin/main.
+Same pattern as the ask56 `15e3b8e` pin; Codex, please reconcile.
+
+**Rules 106–108 vs the submitted Pause and four logs** — ✓ at code level:
+
+- exec 106 (first clause): `Noted55` + `Head55` (25, cap 2) + `Copies56` — the
+  same seal at 24 under heads 25 and 24 — + `Confirmed55` (delivery, accepted,
+  phase, cursor, pause) + `Sealed55` + `Read55` → `Closed55`. The two copies at
+  24, the original helper, the confirmation, the checkpoint and the Pause are
+  compared against the live seal and recovery; only the archive head may differ
+  between copies (`after_pause56` asserts head 26 only at stages 3/4).
+- exec 106 (Event/Resume/Buffer): `Event55` + Empty → `Expected56` with every
+  field Empty/Unknown — Event leaves no local Step evidence. `ResumedAt55` →
+  `Expected56` keeps the two events and the writer, confirmation still Unknown.
+  `Displaced57` + `BufferedAt57` → `Expected56` with the pending input, the job,
+  all four events in order and the confirmation height. So **without Buffer a
+  surviving Resume is distinguishable from a fresh Event** (events + writer
+  survive; Event leaves nothing), while the confirmation height and arrival stay
+  unassumed — the older Pause marker is checked against its own turn, never
+  against the delivery timing.
+- exec 11 (new clause): `Buffer57` + `Queued57` (pending input) → `Displaced57`
+  — the new Buffer matches the pending input ✓.
+- exec 107: `Closed55` + `Expected56` + `PeekAfter56` + `Rest56` → `Paused56` —
+  the local Ask and the sealed turn are compared together.
+- exec 108: `Paused56` + `DestinationAfter56` → `Observed56 NoArrival` (Empty)
+  or `Delivered` (matching) — the fifth log alone decides arrival; the sealed
+  owner confirmation says nothing about it. (The handoff text says "rule 110"
+  for the arrival results; in the file the NoArrival/Delivered reporting is
+  exec 108, and exec 110 — from the ask56 batch — carries `Observed56` plus the
+  history into `Action`. Flagging the numbering in case it was meant to read
+  108–110.)
+
+**The worker received neither the original submissions nor the four logs** — ✓
+at code level: the evidence builder (`evidence()` in the test) reconstructs
+every row from the runner's own view and the four independently-cut log rows;
+`DestinationAfter56` is cut from `logs[3]` alone; the originals enter only
+through the compared rows, never through the read.
+
+**Separate MM2 inputs / substitutions** (`test_original_commands…`): 104 cases
+= 32 originals + 72 withheld — 32 writer changes (`otherPause`), 16 observable
+confirmation-height changes (21471, buffered only) and 24 observable Pause
+height changes (21501, buffered or pause54-buffered); the other 24 height
+changes (16 + 8) left identical states and are not cases. While the journal
+names the Pause writer, the worker rejects the change; after Buffer 57 all nine
+request bodies stay identical and only `rest56` differs. MM2 32/72 is
+MORK-gated — Codex's counts.
+
+**Matrix** (asserted in my run, no MORK): per pair — outcomes 16 arrival
+combinations × writers {local56: 1152, alternate56: 1152, Unknown: 768} =
+49,152; ×4 pairs = 196,608 (+32 originals = the 196,640 matched verdicts); 7
+layouts; withheld 5,108 + 7×10 + 3,072 + 2,304 = 10,554 per pair; ×4 + 72 =
+42,288 — matching the table (20,432 + 168 + 112 + 12,288 + 9,216 + 72 ✓). The
+Unknown writer is the Event/no-Buffer case: 768×16 = 12,288 identical-evidence
+recoveries, and 12,288 − 3,072 = 9,216 retain the Step writer ✓. The 12,288
+recoveries = 3,072 grants × 2 Step writers × 2 Buffer states ✓.
+
+**Rendered Pause projections** (`test_rendered_pause…`): (checked, erased,
+missed) = (384, 64, 8) — 384 = 64 pairs × 2 holds × 2 heights × (1 or 2 states
+with rollback; 128 after rollback ✓); the two confirmation heights leave
+identical state and recovery in all 64 unbuffered pairs (erased=64 ✓) and all
+64 buffered pairs differ; the helper-at-47 replacement passes RouteArchive
+eight times while RoutePause56 rejects all eight (missed=8 ✓). The guards
+checked per projection: bound read, head-24 rejection, seal bind, selector
+choice, head guard (position 25 and head 24 rejected), the six private
+arguments against the replay snapshot, the reply evaluation and three
+wrong-result paths returning empty.
+
+**Gaps, timeouts, capacity**: 14,784 races = 64 pairs × (5 buffered + 6
+unbuffered stages incl. rollback) × 21 gaps, asserted — the first observation
+and all ten proof keys survive every gap; 22 timeouts each stop the worker;
+capacity one byte under the ninth request rejected, exact size accepted; depth
+17; the first read at input 57 still needs the six seals — RouteOpening missed
+four helper-47 changes, the longer projection caught all four (caught=4 ✓);
+after rollback Hear retains the restored store and the fallback Question is not
+a routed Ask.
+
+**Guards**: 29 private-record removals suspend the read (6+6+5+6+6 ✓); every
+listed inconsistent-marker edit returns an empty view; the worker rejects the
+mixed-seal, invented-trail and reused-writer edits (the reused-writer list
+covers 20 writers incl. `resume55`, `pause54`, `local54`, `send45`, both
+peek markers and the empty string); RouteHistory 24/27, ReleaseHistory 25/27,
+RoutePair and SpendPrior edits rejected; the structural checker rejects 25
+installation edits (4+21 ✓); runner-only at Rest, all other actors Ignored,
+buffered rollback Ignored, repeated model/helper Starts ignored even after
+rollback.
+
+**Buffer-57 displacement** (`compare_pauses`): with Buffer the five earlier
+buffers are `["Unknown"]` and the four earlier jobs/events are
+`["Unknown"], ["Unknown"]` — all four events kept in order (Buffered,
+Recorded, Ask, Pause) and the five preceding trails displaced ✓; without Buffer
+the events list keeps only what survives (Ask/Pause when buffered-or-pause54,
+else empty) and `confirmed` stays None unless buffered — both delivery-timing
+cases checked, neither the confirmation nor a log assumed. Cold recovery per
+new layout (`fresh_recovery`) reproduced the same view and proof.
+
+The MORK-gated counts — 196,640 matched, 42,288 withheld, the 32/72 Pause
+challenge, the 12,288-recovery comparison and the reply-size table — are
+Codex's runs; nothing here re-verifies them.
+
+— iterfly
