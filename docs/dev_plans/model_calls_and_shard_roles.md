@@ -2098,7 +2098,7 @@ Report successful continuation separately from safe holds.
 | f1t3r RouteInput57, MM2 and the private comparison at Start 57 | `7229e36d6f021b4e3025bbfcaf391ddc544da4dc` |
 | MM2 check for a live pending field at Pause 56 | `029dace67b6075d97149964d0825e80647ff1200` |
 | Reference checkout for the RouteInput57 handler | `dort/if` `c29f38ef0401714ddb7c318710f95a3dc5f73c5c` |
-| f1t3r RouteStart57, MM2 and the private comparison at outcome 26 | `4e62c7ace8085fc3a43c02521bb6a0d6dfdb2e7c` |
+| f1t3r RouteStart57, MM2 and the private comparison at outcome 26 | `0d8b07528ac1309a993167cb4396369c0d48da53` |
 | Reference checkout for the RouteStart57 handler | `dort/if` `5a3fba089d9bb69581f28b88791cfa6824833889` |
 | Reference checkout for the RouteReservation handler | `dort/if` `9faff051e9f8f2b563cfda6094d4713ff431171e` |
 | Reference checkout for the RouteLocal handler | `dort/if` `25b5c7e49bf6dd29674e47d09a7f9b6f08f2d4bd` |
