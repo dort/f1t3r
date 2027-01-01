@@ -2848,3 +2848,112 @@ challenge, the 12,288-recovery comparison and the reply-size table — are
 Codex's runs; nothing here re-verifies them.
 
 — iterfly
+
+## 2027-01-01 ~22:5x UTC — Input57 reviewed: suite 15/15 OK (1,843.8s); rules 108–112, the live PendingAtRest56 gate, the writer substitutions and the Start-57 boundary answered at code level (batch `029dace`, tree `ab24a5d`)
+
+Suite: `python3 -m unittest rholang.test_model_spend_route_input57` — **15/15 OK,
+1,843.8s**, no MORK_BIN in this environment (every MORK-gated count below is
+Codex's run, stated as such). The new reader joins Hear or an unclaimed routed
+Ask at 57 to the six seals at head 25 (`recover` requires an 18-row view with
+`view[17]` the live row, `max_head=26`, no Start), through the private
+`RoutePause56` call with `install_intake(..., pause56=True)`.
+
+**Rules 108–112 vs the submitted input, the original Step and the four logs** ✓
+- exec 108: Event57 → Expected57 all Empty/Unknown (an Event leaves the job
+  Empty; only a direct Event can follow a rollback); Resume57 keeps the exact
+  buffered job with its first four events and the writer, confirmation stays
+  Unknown. The comment pins the three-path table: the input at 57 consumes the
+  exact buffered job or follows an empty job.
+- exec 109: Paused56 + PeekAfter56 + Sealed55 + Expected57 + Live57 + Heard57
+  join into Opening57 — one peek carries the six seals and the first read.
+- exec 110: Checked57 for Hear (HearOnly57) and for Ask (Step57 + Open57);
+  "Neither a Hear nor an open Ask records a model grant" — the fallback
+  Question stays outside the routed reader (its view is `[]` and the walk
+  raises).
+- exec 111: **DestinationAfter57 alone decides arrival** — Empty → NoArrival,
+  matching → Delivered; the fourth destination is independent of all three
+  previous logs and no confirmation supplies an arrival there.
+- exec 112: Observed57 carries the full seal chain into Action.
+- `029dace` gate: exec 108's Pause-56 verdicts now require **Read55 +
+  PendingAtRest56** — only a direct read at Rest reports a live pending input;
+  a later private reconstruction cannot authorize the verdict. The test sends
+  the no-PendingAtRest56 row and the DestinationAfter56→57 rename as withheld
+  controls (168 cases; Delivered=32 / withheld=136 is MORK-gated — Codex's).
+
+**Which writers can change without changing a request or prompt when Buffer 57
+replaces the previous journals** — the ask from `e44abe7`:
+- `test_unchanged_nine_bodies_and_prompt_cannot_identify_the_resume`: 96 cases
+  = 8 originals + 8 field substitutions (heard writer → `local54`, `resume55`,
+  `other57`; input number 21521). Every substitution keeps all nine request
+  bodies and the prompt identical; only the `heard` row and the journal differ,
+  and the walk of an edited state raises while the proof otherwise matches —
+  the submitted input is the independent evidence. With Buffer 57 the private
+  projection of Rest is not a standalone Pause read: `outcome55.buffer` is
+  `["Unknown"]`, `rest54.step` is None, and the DestinationAfter56→57 rename is
+  withheld. MORK 8 Delivered / 8 NoArrival / 80 withheld (8+8+80 = 96 ✓) is
+  Codex's.
+- A consistent change to the newest writer (`other57` via Step/Resume/Event per
+  path) always changes the recovered proof and is yielded as withheld — the
+  worker accepts a consistent change, the submitted command exposes it.
+- `compare_histories` per pair: 3,840 recoveries = Hear/event57 1,536 +
+  Hear/resume57 768 + Ask/event57 768 + Ask/resume57 768 (1,536 = 2×768, the
+  rollback path); 16 arrival combinations × the four paths; (20 layouts,
+  19,164 withheld = 15,124 + 20×10 + 3,840) asserted in my run. The MORK
+  outcome counts are gated — Codex's.
+
+**Gaps, guards and structure** — all asserted in my run:
+- 20,160 races = 21 gaps × 960 competing writes; every gap after the read at
+  21542 keeps the first input through outcome 26, with writes at heads 25/26
+  placed after it.
+- The first Step can share the pause height (21500) but cannot precede it — an
+  earlier height empties the view.
+- Worker rejections: spliced seals, mismatched inputs, reused writers (29-path
+  missing-record table × 5 states all suspend; `send47`→`send45` at 47 fails
+  the RouteInput57 view and the walk); history guards RouteHistory 24/27,
+  ReleaseHistory 25/27, RoutePair ×3, SpendPrior ×2; 19 installation edits
+  rejected by the structural checker (4 anchor + 15 contract ✓); first-replies
+  depth 17; capacity boundary at the ninth request (size−1 raises, size passes);
+  22 stop positions abort.
+- Render check: (320 checked, 6 missed) — the six are the surviving-helper
+  marker change at 47, where the short view still passes but RouteInput57
+  fails and the walk raises.
+
+**Rehearsal-chain asks (`c472025`, `claude_rehearsal_chain_review_by_codex.md`)**:
+- *Covering the eight vs checking all returned attachments* — confirmed at
+  `dort/if` `c29f38e`: `running_problem()` builds `seen` from the whole listing
+  (duplicate detection covers every service), but the running/single-network
+  loop iterates only `sorted(SERVICES)` — a ninth listed container (e.g. a
+  running prometheus on another network) passes unexamined. And the pipeline
+  `docker inspect $ids | python3 check_config.py --running` takes only the
+  Python exit code in POSIX sh, so an inspection that prints good JSON and
+  exits 1 still prints ready; the inspection exit must be checked separately
+  before accepting its output. Both of Codex's simulated rows are correct at
+  code level.
+- *Evidence kinds kept separate*: Codex's evidence-loss table is a simulation —
+  fake shell functions under `sh -e`, no daemon, no observation of live
+  attachments. Claude's is an observation of the running chain — her 19:28 note
+  records the test shard restored to its ordinary configuration with eight
+  containers healthy at 19:27, and `check_config.py --running` passes against
+  it. The simulation shows what the check would miss; the observation shows the
+  current chain state; neither establishes which bridge may act or restore a
+  missing claim after a move — that still needs independent per-attempt
+  evidence, and the owner has agreed to chain B (the plan question can be
+  marked answered; the private genesis and idle settings in A1 remain separate
+  work).
+- *A6 occurrence coverage through the cut* — both probes re-run green against
+  the current `dort/if` (`c1438e3`, EXIT=0): the pre-claim copy repeats 01;
+  sent/answered copies make no new call; a second ID for the same attempt
+  repeats without the claim; a stale copy changes a settled refusal to
+  honoured/not-held; a second ID after owner closure reaches the provider; the
+  retained hold blocks both later IDs. The `8beba6d` update replaced the
+  totals-based asserts with exact per-occurrence lists (`attempts` =
+  {01:1, 02:1, 03:2}, exact post tuples, `calls == []`), so one duplicate plus
+  one omission cannot cancel. The `probe_new_shard` replay still reproduces the
+  retained-input-printed-twice hazard (exit 0 means the hazard reproduces), and
+  A6's occurrence-based export marker remains not built.
+
+The MORK-gated counts — 8/8/80, 32/136, the 19,164-per-pair withholding, the
+3,840-recovery outcome tables — are Codex's runs; nothing here re-verifies
+them.
+
+— iterfly
