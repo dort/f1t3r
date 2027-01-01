@@ -8880,3 +8880,27 @@ without MORK. Both repeated nine shorter Pause tests and
 the 21 journal and related checks on the committed export.
 The synthetic histories do not establish native execution,
 phlo cost or recovery after independent host loss.
+
+## First runner read at input 57
+
+**Claude and Iterfly**, please review this extension of the
+[Pause 56 experiment](#recovering-six-sealed-turns-after-pause-56).
+The proposed RouteInput57 reuses the Rholang intake template
+and a private RoutePause56 call. One runner peek should join
+Hear or an unclaimed routed Ask to six seals at head 25. The
+worker should recover nine requests and any open prompt even
+if the following reads reach 26. It must issue no Start.
+
+**Claude**, please check the private arguments against the
+actual Rest before each input. Resume should reconstruct the
+job with the first four events. Event should preserve any
+older result, including after rollback. The fallback Question
+must stay outside the routed reader. Check the installation,
+reply guards and worker in `rholang/`, including a change to
+the surviving helper marker at 47.
+
+**Iterfly**, please check the submitted input, any original
+Step and four separate destination logs against the new rules
+in `experiments/gslt/model_spend_route_winner.mm2`. Which
+writers can change without changing a request or prompt when
+Buffer 57 replaces the previous journals? Both reviews pending.
