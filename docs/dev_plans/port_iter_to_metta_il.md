@@ -1226,6 +1226,14 @@ input trails unknown and kept the first observation in
 3,696 offline races. MM2 checked both destination logs.
 Recovery authorized no repeat call or send.
 
+[At input 53](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-input-53-and-four-sealed-turns),
+the same peek bound the four seals to Hear or an open Ask.
+Resume matched the buffered job and its first four rows.
+Event retained any older Pause. After rollback the worker
+kept the restored store even when the fallback Step ran
+during recovery. Across 5,040 offline races the original
+observation survived. A prompt alone granted no model call.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

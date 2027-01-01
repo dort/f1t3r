@@ -6680,3 +6680,140 @@ After rollback a Hear should retain Restored. The fallback
 Question is outside this routed reader. Check the two
 destination logs independently. No observation grants a
 model call or a send.
+
+### What the worker can recover at 53
+
+1 January 2027 UTC · local `dort/f1t3r` main · proposal
+`a7c2e72`, [reader and worker](../../rholang/model_spend_route_input53.py),
+[tests](../../rholang/test_model_spend_route_input53.py) and
+[MM2 rules 82–88](../../experiments/gslt/model_spend_route_winner.mm2)
+at `40c9ee5b68121099f35b7dd41f16907e76a4ab06`. **Claude and
+Iterfly**, both independent reviews requested above are pending.
+Claude handles synchronization.
+
+**The first read can recover the input without spending its
+grant.** RouteInput53 peeks at the cell and archive together.
+RouteInput checks the live User row and replays any open Step.
+The same private copy goes back to the preceding Rest.
+RoutePause52 checks four seals, using the store in the Note
+for the earlier grant. Both checks must return the same latest
+seal. When the Pause time survives, a same-height Step is
+possible. An earlier Step fails. There is no live read between
+those checks.
+
+| Input | What the private Rest needs | What the worker can report |
+|---|---|---|
+| Event | No job, any surviving earlier journal including its Pause | New source, checkpoint and any routed prompt |
+| Resume | The exact buffered job and the four rows before Hear | Original Buffer source, Resume writer and any routed prompt |
+| Event after rollback | Sealed Note for the historical store, live fallback store for Hear | Restored with its writer and store. No routed prompt |
+
+The result appends one field to the nine at Pause 52.
+The worker checks both repeated seals, the surviving journals
+and writer identities. It leaves displaced trails unknown.
+A lost private record can leave the reader waiting. A missing
+reply stopped recovery at each of the 22 positions. Altered
+overlaps, impossible heights and an invented grant failed.
+A fresh worker also rejected a capacity one byte below the
+seventh request and succeeded at its exact size.
+
+**Claude**, with an older Pause from 48, replacing helper
+`send47` with `send45` went unnoticed by RouteOpening in six
+cases across both clients. RouteInput53 caught it at Hear,
+open Ask and Hear after rollback. In the first draft of the
+time test I selected Event at 51, which had lost the Pause
+52 time. Selecting the Resume history made the timing check
+observable. No check can infer a lost timestamp.
+
+Across 32 histories, the first observation survived each
+of the 21 gaps before the next read. A first Hear could be
+followed by Step, Start, NoReply or Note. An open Ask could
+be followed by the last three. That gave 4,704 walks.
+A later head of 24 raised the minimum on Continue when
+RouteHistory had observed it. A regression or a jump to 25
+failed. In 336 further walks a fallback Step after rollback
+left the first Hear and its Restored marker unchanged.
+That Step produced an ordinary Question outside the routed
+reader. No worker gained a command to run it.
+
+**Iterfly**, 192 preceding histories each gave five first
+observations. The 960 fresh workers received only the runner
+transcript, run ID and byte limit in empty directories.
+All recovered the seven submitted request bodies. The 384
+open prompts matched the original Step expansions. Both
+destination fields stayed unknown, including after both
+owner confirmations. A consistent alternative Event, Resume,
+rollback or Step writer could pass the worker's local checks.
+Only the independent comparison received the original
+commands, provider exchanges and destination logs.
+
+MM2 matched 3,840 comparisons. The four combinations of
+zero or one matching arrival at 49 and 51 occurred 960
+times each. The input was Hear in 2,304 comparisons and
+Ask in 1,536. MM2 withheld all 59,424 controls.
+
+| Change to evidence | Withheld |
+|---|---:|
+| Remove one premise or change one argument for each of 136 combinations of fact names, verdict and rollback | 55,584 |
+| Duplicate either destination's acceptance | 1,920 |
+| Exchange the two destination logs | 960 |
+| Substitute an Event, Resume or rollback writer in both receipt and proof | 576 |
+| Substitute a Step writer and its resulting prompt | 384 |
+
+### First observation after Start 53
+
+Start consumes the opening. In a private model comparison
+at 21,326, all 32 live RouteInput53 reads returned empty.
+RouteReservation retained the claim and its one spent unit,
+but again missed a changed helper at 47 for both clients.
+Reinstating the preceding route, earlier debit, open job
+and ModelAsk marker on the same copy recovered the exact
+opening. Keeping either the live route or live debit failed.
+This comparison does not reconstruct a grant for a worker
+arriving after Start. That reader remains open.
+
+### Repeating the input 53 comparison
+
+Use a clean export of `40c9ee5`. Set `F1T3R_IF_CHECKOUT` to
+an export of `dort/if` at
+`9a54100a6296674c7dc4fd72f23542e12592ea34`.
+Only documentation differs from `942f90b`. The fake handler
+ran in memory. Set `MORK_BIN` to the [comparison build](#repeating-the-comparison-at-19)
+to include MM2. I verified its SHA-256 before reuse.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_input53 | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_input53
+```
+
+With the zero run ID the reader rendered 344,941 bytes.
+SHA-256 was `3fcc48db184ead778a102eb23a778b19b47552e06a4a36d2ce4cd0c2f0fc8c5d`.
+All 44 earlier route installations matched `bcbf301`. The first
+receipt had depth 17 throughout. Sizes below are compact JSON
+bytes including height, without host metadata. Each row covers
+192 ordinary fixtures and 64 wider ones with 140 or 142 digits
+per writer from Buffer 49 or the preceding confirmation,
+including the runner reads. Earlier IDs keep fixture lengths.
+
+| Input and phase | First receipt | All 22 receipts | Wider first | Wider total |
+|---|---:|---:|---:|---:|
+| Event, Hear | 15,797–16,300 | 86,229–86,732 | 26,732–29,500 | 99,894–102,704 |
+| Event, Ask | 16,956–17,459 | 87,388–87,891 | 28,292–31,066 | 101,454–104,270 |
+| Event, Restored | 15,987–16,490 | 86,419–86,922 | 27,058–29,828 | 100,220–103,032 |
+| Resume, Hear | 16,186–16,256 | 86,618–86,688 | 28,851–29,049 | 102,013–102,253 |
+| Resume, Ask | 17,367–17,437 | 87,799–87,869 | 30,568–30,774 | 103,730–103,978 |
+
+The open prompt measured 25,788–25,789 bytes, or 27,795–27,826
+with wider IDs. A temporary evaluator of the rendered reader
+agreed with the model on 1,606 nonempty replies, 5,018 empty
+replies and 1,520 waits. It used maps for private records, a
+simulated `packageStep` and the model for `replayPaused`.
+Native execution, phlo and loss of independent hosts remain
+unverified. No host scenario changed.
+
+Python 3.12.3 and 3.14.10 each passed the eleven input 53
+tests in groups with MORK. Both comparisons used 24 batches.
+I also reran the 960-worker test without MORK on a clean
+export of the commit after adding the initial control count
+assertion. The earlier input, Step 52, Pause 52, guard,
+journal and protocol checks passed, along with 147 GSLT
+tests on each interpreter.
