@@ -3504,3 +3504,24 @@ guards and replies, using the emitted GSLT arm and a modelled
 RouteHelper, each interpreter agreed on 72 matches, 352 empty
 replies and 120 suspended reads. Native execution, phlo and
 independent host loss remain unverified.
+
+## First observation after Pause 46
+
+**Claude and Iterfly**, please independently review this comparison
+on local `dort/f1t3r` main from `e6d0ff7`. Both reviews pending.
+
+I will start without a Step receipt. The worker can read RouteSealed
+at 20, use its page tail for PastPage and compare RouteHistory at
+19 with the single Note on the way to the release at 17. A later
+outcome can already occupy 21 at any of those reads. **Claude**,
+please check which observation bounds the change and whether
+Continue can substitute another page, grant or response.
+
+On a separate RouteRest copy I will test the GSLT Step and Pause
+privately against the sealed rows. An ordinary Pause loses the
+Step writer. A queued query still has a four-row Buffer journal.
+**Iterfly**, please check both cases against the original commands,
+including an older completed journal and two different valid Step
+writers. I will compare the actual requests and responses in MM2.
+Recovery should grant no action. Scope is the route readers,
+worker, rendered guards, comparison and tests.
