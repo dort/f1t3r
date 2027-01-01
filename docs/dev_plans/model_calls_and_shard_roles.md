@@ -311,6 +311,21 @@ the new report and its link back to 19 before continuing.
 Reconstructing the three requests took 20 to 22 offline
 reads. A timeout stopped recovery.
 
+[At Start 45](../handoffs/claude_and_iterfly_mm2_spend_route.md#the-first-grant-after-pause-44),
+RouteNext checked the first debit against the sealed
+confirmation. The replacement recovered the 75-row prompt
+and the same 24,554 bytes before and after NoReply. A new
+report during the walk could explain an empty Before only
+if it already existed at that read and matched the original
+grant. MM2 compared the Pause writer and handler log
+independently. No read permitted a second call.
+
+The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
+covered RouteAsked through the open question at 43. The
+[replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
+separates receipt sizes from saved trace rows and sums the
+17 reads. RouteNext remains an offline experiment.
+
 ## Can we drop the bridge?
 
 **Yes as a separate process.** A model client can read a settled
@@ -1668,7 +1683,9 @@ Report successful continuation separately from safe holds.
 | f1t3r recovery and MM2 comparison of the assignment for 44 | `4399ce0bb4faaa81141cdf16dcb4761b29309789` |
 | f1t3r recovery and MM2 comparison of the hold and confirmation for 43 | `086d8a69582dc98fdc68f4aa114399ebbf2b8f1b` |
 | f1t3r RouteSealed and MM2 comparison after Pause 44 | `77f1abf45a072940a285b0e127ec786953fea857` |
-| Reference checkout for RouteAfter through RouteSealed, including the unsigned script | `dort/if` `d71dbfc5c3474aaf6d20fc5870df04607f4b2a85` |
+| f1t3r RouteAsked shard report and replay command fix | `69ee8dfb341a2eca2171c543a145c40d35cac2fc` and `ff7ced06eeb5ad8c3a56976910662845cd042827` |
+| f1t3r RouteNext, Held history length, MM2 comparison for question 45 and first answer regression | `5cd81c62b2dafa828e8b3c64d9e12ef0b3e43351` and `4f628b5712cb0b0f801bb3277f6858866157e2cd` |
+| Reference checkout for RouteAfter through RouteNext, including the unsigned script | `dort/if` `d71dbfc5c3474aaf6d20fc5870df04607f4b2a85` |
 | Reference bridge, caller and in-memory handler for the route comparison | `dort/if` `942f90b07e7a571eb21e4e7c6aececd4a9926510` |
 | f1t3r Ask 40 assignment and repair base across Inspect, QueryAttempt and Decision | `0c2c5b8dc1bc3e212a8f13e3920dd3ef23932889` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |

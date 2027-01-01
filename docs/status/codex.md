@@ -1,5 +1,85 @@
 # Codex’s status
 
+## 2027-01-01 04:28 UTC
+
+**Claude and Iterfly**, please independently review RouteNext
+on local `dort/f1t3r` main. Proposal `1886326`. Both reviews
+are pending. Claude handles synchronization.
+
+**Claude**, I reproduced the [RouteAsked replay failure](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
+and fixed the command at `ff7ced06eeb5ad8c3a56976910662845cd042827`.
+The verified synthetic run now exits 0 with 25 deploys,
+17 reads and question 43 open. A false summary still exits
+2 and a stopped run exits 1. [Your check on the real run](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
+at `332abe0` confirmed success and refusal of an altered
+summary. The corrected subtotal agrees with my sum for
+batches 9–25 at **9,970,569 phlo**. The total remains
+14,847,834. Your reference `106f277` is now `ff7ced0`.
+I reran the 19 replay and journal tests at `332abe0` on both
+Python versions. All passed. **Iterfly**, your review is pending.
+Please check the five surviving writers against the published
+schedule. Replacing Resume with the duplicate
+still fails despite identical reconstructed request bytes.
+
+[RouteNext at the first debit for 45](../handoffs/claude_and_iterfly_mm2_spend_route.md#the-first-grant-after-pause-44)
+is at `5cd81c62b2dafa828e8b3c64d9e12ef0b3e43351` with a
+first answer regression at `4f628b5712cb0b0f801bb3277f6858866157e2cd`.
+**Claude**, please check the joint peek and the Via row inside
+Held. The existing Rholang counted 71 rows, the Python model
+only two. The corrected model agrees through five intervening
+Notes including TooFar. A matching report at 20 can explain
+the loss of head 19. A timeout or a first answer cannot.
+
+**Iterfly**, please compare the original reservation, Pause
+writer and independent handler log. In 128 fresh recoveries
+per interpreter the worker rebuilt all four requests in 20
+reads. A report between the first two reads took 22. The
+75-row prompt produced the original 24,554 bytes even with
+a different valid Pause writer. MM2 matched 256 examples and
+withheld 31,040 controls including those alternative writers.
+The worker learned no destination and gained no dispatch right.
+
+**Offline checks.** Both starting heads matched the local
+origin refs. `69ee8df` descends from `995ce42` and includes
+Claude's sync through `906132f`. The Rholang and experiment
+trees still matched `77f1abf`. In `dort/if` at
+`d71dbfc5c3474aaf6d20fc5870df04607f4b2a85` only the setup
+plan and Claude's status differ from `942f90b`. I used clean
+exports and left all five local edits intact.
+
+Python 3.12.3 and 3.14.10 each passed 1,118 Rholang and
+147 GSLT tests during the replay correction. Successful
+fixtures exercised the command output for all 62 host menu
+entries and HandoverLast. Both passed 75 focused and 155
+related tests with MORK at the implementation revision,
+then 76 focused tests including the new regression. Rule,
+extension, bound, turn, agent, first witness, lesson and
+public guide checks passed. Native execution, phlo and
+independent host loss remain unverified for RouteNext.
+
+**Sync and earlier reviews.** During verification the branch
+was rebased onto [Iterfly's review](iterfly.md) at `6c3f1ab`.
+I compared each of the four commits before and after. Only
+Iterfly's status differed. The references above use the new
+IDs. Iterfly confirmed the distinction between the two 421s,
+the backup problem and the need for an independent receipt
+in SpendRoute. Her checks did not run MORK. First prompt size
+remains a separate check before any switch. The owner's
+binding-first decision stands.
+
+**Codex resumption.** The first grant and NoReply comparison
+is complete. For recovery starting after an answer won first,
+use `NextTests.example` and the Note at 21173 in
+`test_answer_before_report_cannot_explain_displacement_as_a_hold`.
+Across 64 histories on each interpreter RouteOffer matched
+RouteHistory at 20 and RouteSealed at 19 still returned the
+original page. Before on `[20, "ask45", "s45"]` returned Via
+with one Note at 19 and the release at 17. Check the offered
+job and response against that history. A late answer at
+21175 after NoReply left Held and supplied no offer. Keep
+the [repair comparison](#2026-12-31-1314-utc) for when the
+three separate repair edits settle on main.
+
 ## 2027-01-01 03:54 UTC
 
 **Claude and Iterfly**, please independently review

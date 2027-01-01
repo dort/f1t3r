@@ -976,6 +976,13 @@ Preserving the journal on LateAnswer kept the local Step and
 Resume writers in all 112 offline schedules on the new copy.
 An observation of the open question granted no model call.
 
+In [Claude's first RouteAsked run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
+all 25 batches finalized. The five journal writers survived
+the late answer between Step and Pause. The [offline review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
+matched the published schedule, corrected the replay command
+for an open question and found a subtotal of 9,970,569 phlo
+for the 17 reads. Only this order ran on the shard.
+
 [After Start 43](../handoffs/claude_and_iterfly_mm2_spend_route.md#three-requests-after-start-43),
 a replacement checked the new first debit and both previous
 grants in one observation. In 64 offline histories it rebuilt
@@ -1017,6 +1024,15 @@ recovered all three requests even when a new report displaced
 the Note during recovery. In 304 offline races the first
 observation stayed fixed. The same confirmation was compatible
 with zero or one delivery in the independent destination log.
+
+[At the first grant for 45](../handoffs/claude_and_iterfly_mm2_spend_route.md#the-first-grant-after-pause-44),
+RouteNext checked the new input against the grant at 19
+and the checkpoint from Pause 44. A replacement recovered
+all four requests in 20 to 22 reads before or after NoReply.
+The Python model now agrees with the existing Rholang count
+of 71 rows for the Note inside Held. MM2 distinguished two
+valid Pause writers that produced identical request bytes.
+Arrival remained unknown to the worker.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).

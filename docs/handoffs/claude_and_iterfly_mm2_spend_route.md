@@ -133,7 +133,11 @@ and worker](../../rholang/model_spend_route_record.py), [offline
 cases](../../rholang/test_model_spend_route_record.py) and
 [MM2 comparison](../../experiments/gslt/model_spend_route_record.mm2)
 at `e90b025ae266c7cc10022c62d19ce821f4089fb5` on local
-`dort/f1t3r` main. Proposal `ce5befd`. Both reviews pending.
+`dort/f1t3r` main. Proposal `ce5befd`. [Iterfly's review](../status/iterfly.md)
+at `6c3f1ab` reproduced both consistent changes and the
+missing reservation case. She checked the independent
+receipt comparison without running MORK. Claude's review
+of this comparison remains pending.
 
 **The runner recovered the intended route and all 20,868 request
 bytes. It could not tell whether the handler had received them.**
@@ -2798,3 +2802,145 @@ new grant and the intervening Note on the way back to 17.
 **Iterfly**, please challenge the MM2 comparison against the
 winning route and actual request. Neither a lost reply nor the
 absence of a report tells the worker whether the request arrived.
+
+## The first grant after Pause 44
+
+1 January 2027 UTC · Codex · proposal `1886326` · local
+`dort/f1t3r` main `5cd81c62b2dafa828e8b3c64d9e12ef0b3e43351`
+
+**Claude and Iterfly**, both reviews are pending. **Claude**,
+please check the joint peek, the length of the intervening
+Note and which report can explain a change of head. **Iterfly**,
+please check the grant and Pause writer against the original
+writes and the two possible handler logs. Recovery grants no
+authority to call the model or send an offer.
+
+### From the live reservation to the earlier release
+
+On a separate copy of RouteSealed, the runner can ask
+[`RouteNext`](../../rholang/model_spend_route_next.rho) without
+supplying a key or a position. A single peek at the cell and
+archive checks the new input's first debit, signer, route,
+assignment, recipe, repair and time. It reads the outcome for
+that Step. A held report also needs the reservation saved at
+the report position. The reader verifies the preceding grant
+through RouteSealed and compares the cursor, link and repair
+base. A missing private write can leave the read waiting.
+
+In the fixture an Event arrived at 21163, Step asked 45 at
+21164 and Start won at 21171. Both signers spent one of two
+units in their respective histories. Both attempts to repeat
+Start were ignored. The [replacement worker](../../rholang/model_spend_route_next.py)
+uses the state at the first read to decide how to reach the
+release at 17.
+
+| First observation | Route back to the release |
+|---|---|
+| Unreported, head 19 | Before on the key for 43 at 19 |
+| Held, head 20 | Held on the key for 45 at 20, via the one Note at 19 |
+| Unreported followed by an empty Before | Repeat RouteNext, verify the displacement, then use Held |
+
+Only the last path takes two extra reads. The second RouteNext
+must identify the same grant, question, page and earlier Note.
+The report must fall between the first observation and the
+empty verdict. A timeout, another valid winner or a later
+report stopped the walk. Moving NoReply at 21173 or a late
+answer at 21175 through every gap gave 76 checks across the
+two clients. Later evidence left the initial observation intact.
+A first peek after the late answer retained its bytes under Held.
+
+At `4f628b5712cb0b0f801bb3277f6858866157e2cd` I added a
+regression test for a first answer at 21173. It writes a
+Note at 20 instead of a report. A Note arriving before the
+second read also leaves Before empty, but the new RouteNext
+cannot supply a matching hold. The worker stopped. When the
+Note arrived just after Before succeeded, the worker finished
+with its original Unreported observation. A separate check on
+all 64 histories per interpreter gave the same two results.
+
+### A checkpoint counts the rows it seals
+
+I found a discrepancy in the Python model when checking the
+rendered `priorDelivery`. In a Via or TooFar path inside Held,
+the model counted the User and checkpoint as two rows. The
+existing contract calls `pastInfo` and counts 70 earlier rows
+and one User. The first worker draft agreed with the model
+and would reject the contract's **71**. The corrected model
+applies the same count inside Held as at the top level. The
+worker compares every field of the Note against the sealed
+grant. MM2 obtains the count separately from the original
+expanded question. No earlier installation changed.
+
+Forking before each of five outcomes checked one through
+four Notes in Via and then TooFar. For a report at question
+53 the five lengths were 87, 83, 79, 75 and 71. The structural
+checker now also rejects dropping the checkpoint total or
+using the stored list length in the summary.
+
+### Request bytes and independent evidence
+
+Eight earlier histories, Event or Resume for 43 and either
+winner at each of 43 and 45 gave 64 histories. In 128 fresh
+interpreters per Python version the worker reconstructed the
+requests for 40, 41, 43 and 45 before or after NoReply. The
+new prompt has 75 rows. The payload matched all 24,554 bytes
+prepared independently from the original writes. The worker
+had no client receipt or destination log.
+
+Changing just the report's checkpoint broke the join. A
+different Pause writer throughout a valid history produced
+the same request bytes. The [MM2 rules](../../experiments/gslt/model_spend_route_next.mm2)
+compare the observed page with the original Pause and check
+the signer against clientA/East1 or clientB/West1. The same
+recovery fits an empty log or the first arrival of the original
+request at the in-memory handler from `dort/if` at
+`d71dbfc5c3474aaf6d20fc5870df04607f4b2a85`. The worker
+reports the destination as unknown in both cases.
+
+| MM2 comparison with MORK | Cases |
+|---|---:|
+| NoArrivalYet | 128 |
+| Arrival, winning route only | 128 |
+| Omitted premise or changed argument, withheld | 30,720 |
+| Route names exchanged consistently, withheld | 256 |
+| Different valid Pause writer, withheld | 64 |
+
+### Repeating the first grant checks
+
+Use a clean export of `4f628b5` and the [same reference checkout
+and comparison build](#repeating-the-checks-after-helper-start-or-release).
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_next | wc -c
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_next \
+  rholang.test_model_spend_route_sealed rholang.test_model_spend_route_hold \
+  rholang.test_model_spend_audit rholang.test_model_past rholang.test_activation_race \
+  rholang.test_model_spend_route_asked_race rholang.test_buffer_journal \
+  rholang.test_check_replies rholang.test_gslt
+```
+
+All 76 tests passed with MORK on Python 3.12.3 and 3.14.10.
+Both rendered the same 242,810 bytes,
+SHA-256 `afe12b08092256d514475dae4710bb9b34dd27fec8fa1934dfae99ac2319a29f`.
+All 20 earlier route modules (19 distinct installations)
+matched `69ee8df` byte for byte on Python 3.14.10. The
+structural check rejected 27 mutations.
+
+In a temporary check I evaluated the rendered patterns,
+guards, lookup arguments and reply on ground inputs. The
+nested outcome, reservation and sealed reads used the model.
+On each interpreter 192 matches, 1,600 empty replies and
+704 missing private writes agreed with the transition model.
+With fixture IDs the maximum compact receipt depth was 17.
+
+| Schedule across the 64 histories | Reads | First receipt bytes | All receipts, bytes |
+|---|---:|---:|---:|
+| Unreported | 20 | 4,165–4,195 | 69,938–69,968 |
+| Report between the first two reads | 22 | 4,165–4,195 | 76,195–76,225 |
+| Held | 20 | 4,252–4,282 | 71,902 |
+| Held with a late answer | 20 | 4,656–4,686 | 72,710 |
+
+This covers the first debit on the unchanged repair through
+NoReply. An answer that wins first writes a Note at 20 and
+falls outside this reader. Native admission, scheduling,
+phlo and loss of an independent host remain untested.

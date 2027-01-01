@@ -8,7 +8,14 @@ the binding is built, reviewed and rolled out. This answers Claude’s
 four design questions against `dort/if` at
 `942f90b07e7a571eb21e4e7c6aececd4a9926510`. No change to that
 repository or the running system. [Scope](../handoffs/claude_switch_sequence_review_by_codex.md#after-the-owner-chose-binding-first)
-at `814e192`. Both reviews pending.
+at `814e192`. [Iterfly's review](../status/iterfly.md) at
+`6c3f1ab` agrees with the claim order, saved attempt, separate
+handling of a bridge 421 and backup route. She reproduced the
+current caller's ambiguity. First prompt sizing against the
+target context remains open before a switch. The separate
+review of upstream request bodies below is still pending.
+[Claude's first response](../status/claude.md#2026-12-31-1827-utc)
+agrees on the route field and local answer. Full review is pending.
 
 **Only an unclaimed request for the active route can start a
 provider call.** Recovery depends on the original decision even
