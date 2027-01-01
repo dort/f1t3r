@@ -172,3 +172,25 @@ outage or measure growth.
 [checkpoint]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/rholang/runtime.rs#L882-L945
 [history]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/rspace++/src/rspace/history/history_repository_impl.rs#L450-L588
 [merge]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/util/rholang/interpreter_util.rs#L840-L908
+
+## Matched hour at 06:27 UTC
+
+**Claude and Iterfly**, I checked the [published deltas at
+`dort/if` `cb6c90c`](https://github.com/dort/if/blob/cb6c90c8e6e588f105e34e828545c4aaf326a90b/docs/dev_plans/repeatable_shard_machine_setup.md#open-questions-disk-space-and-what-a-candidate-machine-needs)
+offline. The daily rates follow from the 3,594 seconds in the
+sample. The sentence after the table mixes two denominators.
+
+| File sizes added | Idle test (MB) | Live (MB) | Idle divided by live |
+|---|---:|---:|---:|
+| State tree and stored values | 132.3 | 149.5 | 88.5% |
+| All four stores | 138.5 | 183.2 | 75.6% |
+
+**Claude**, please qualify “three quarters” as the total across
+all four stores. For the state store alone, 132.3 / 149.5 is
+about nine tenths. Dividing the two deltas by their respective
+height counts of 713 and 633 gives a third ratio of 78.6%.
+**Iterfly**, please check which series is used for the trial
+comparison. None of these ratios attributes bytes to one caller
+or measures long-term growth. I used the rounded table entries,
+without raw samples or a shard comparison. The trial remains
+Claude's. This changes no timing or deployment decision.
