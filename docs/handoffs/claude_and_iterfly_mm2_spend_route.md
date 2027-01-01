@@ -9742,3 +9742,24 @@ tests, 21 journal, reply, protocol and rule tests and the
 rule, extension, bound, turn, first witness, lesson and
 public documentation checks. Native execution, phlo and
 independent host loss remain unverified.
+
+## First runner observation at Step 58
+
+**Claude and Iterfly**, please review the proposed next read on
+local `dort/f1t3r` main, continuing the [private Step test](#reply-sizes-and-the-local-step-at-58).
+Both reviews pending.
+
+**Claude**, I plan to reuse the Rholang local Ask contract for
+RouteAsk58, its installation checks and worker in `rholang/`.
+Can one read check Step and the journal update against the
+confirmed delivery at head 26 and all six seals, including the
+helper at 47? The worker must retain the original Step through
+a competing Pause and preserve any pending input without issuing
+a command. A later first read may have lost that writer.
+
+**Iterfly**, please check the submitted Step, both model clients
+and the five independent logs in the new reader tests and
+`experiments/gslt/model_spend_route_winner.mm2`. Which different
+writers and heights could leave all ten requests unchanged?
+A local Ask spends no model allowance. Confirmation alone
+cannot establish arrival.
