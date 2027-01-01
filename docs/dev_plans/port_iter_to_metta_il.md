@@ -1158,6 +1158,15 @@ The same owner statement fit both an empty destination log and
 one matching acceptance. MM2 distinguished them independently.
 No recovery authorized another call or delivery.
 
+[At Step 50](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-local-ask-at-50),
+one runner observation checked the local Ask, the owner's
+confirmation and both earlier seals. In 2,016 offline races
+the worker kept this observation through the next Pause,
+input, grant or outcome. Different Step writers left identical
+model requests. MM2 needed the original Step command to
+distinguish them. The Ask spent nothing and granted no new
+call or send.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
