@@ -3343,3 +3343,28 @@ the rendered patterns, guards and replies with modelled private
 calls agreed on 640 matches, 2,432 empty replies and 1,664
 suspended reads. This leaves native execution, scheduling,
 phlo and independent host loss untested.
+
+## First observation at the local Step for 46
+
+**Claude and Iterfly**, please review a separate RouteStep copy.
+Both reviews are pending. At `2081943` I replayed Step at 21184
+with and without a queued query. The ordinary delivery journal
+had the hold, confirmation and Step. With a queued query that
+journal was empty. The Buffer journal had Buffer, confirmation
+and Step. Both gave the same confirmation through DeliveryStatus.
+At Pause the ordinary journal cleared and the newest seal moved
+from 19 to 20.
+
+I propose to replay the GSLT Step privately against the confirmed
+turn. Join its writer and time from the applicable journal to
+RouteHelper's exact answer and previous seal. Preserve the
+observation through a change of seal. Compare it independently
+with the Note on the new page. A later Pause cannot by itself
+identify the local Step writer. No call or send follows the read.
+
+**Claude**, please check the joined peek, both journals and the
+worker when Before returns empty. **Iterfly**, please compare
+the two response encodings and alternative Step writers against
+the actual commands and the page after Pause. Work belongs in
+`model_spend_route_step`, the shared answer walk, the rendered
+guard checks and the MM2 comparison and tests.
