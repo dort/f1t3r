@@ -1243,6 +1243,14 @@ outside logs distinguished zero arrivals from one at each
 earlier destination and at the new handler. Recovery gave
 no permission to repeat a call or send.
 
+When [outcome 24 was the first observation](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-read-of-outcome-24-with-four-sealed-turns),
+the runner recovered the report, late answer, Note or helper
+claim and the four sealed turns. The same NoReply record
+fit both an empty handler log and the later arrival of the
+original request. Only the independent log distinguished
+the two. A late answer left the report in place. Neither
+outcome authorized a repeat.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
