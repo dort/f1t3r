@@ -321,6 +321,20 @@ class NextTests(SealedFixture):
             with self.assertRaises(ValueError):
                 self.walk(won, 21172, gap=1, after=change)
 
+    def test_answer_before_report_cannot_explain_displacement_as_a_hold(self):
+        for winner in (A, B):
+            _, asked, won, _ = self.example(winner)
+            answer = ["AnswerModel", *start(asked)[1:], "s45", ["Wants", "open_tasks"], model_body.reports("s45")[0]]
+            noted = self.apply(won, winner, answer, "note45", 21173, "Note")
+            # The same grant can produce a Note at 20. Before is empty in
+            # both cases, but a first answer cannot supply the missing report.
+            with self.assertRaisesRegex(ValueError, "missing RouteNext evidence"):
+                self.walk(won, 21172, gap=1, after=noted)
+            # Once Before has answered, the earlier proof remains valid.
+            reads, proof = self.walk(won, 21172, gap=2, after=noted)
+            self.assertEqual((len(reads.commands), proof["next"]["status"]), (20, "Unreported"))
+            self.assertEqual(proof["next"], self.walk(won, 21172)[1]["next"])
+
     def test_logical_length_in_both_kinds_of_held_path(self):
         # Fork before each outcome. The Held branch must count exactly
         # the rows seen by every earlier question, even on a full page.
