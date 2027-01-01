@@ -765,3 +765,25 @@
               $route $step $start))
           (, (Action $v $fourth $third $second $first $status $old $writer $local $who $prior $ask $author $input
                      $last $previous $latest $new $route $step $start)))
+
+; The local Step at 56 has no model debit. Match its submitted
+; writer and height against both the peek and the recovered job.
+; The delivery and the Ask must share a single confirmed prefix.
+(exec 108 (, (CheckedSend55 $v OwnerConfirmed $third $history $route $step $start $accepted)
+             (Head55 $v $at 25 $key $journal Helper 25 25)
+             (Decision55 $v $accepted OwnerConfirmed $phase $pending $events)
+             (Step56 $v $pending $job $writer $when)
+             (Peek56 $v $at 56 $job $events Ask $writer $when)
+             (Local56 $v $at 56 $job $events Ask $writer $when))
+          (, (After56 $v $third $history $route $step $start $accepted $writer)))
+(exec 109 (, (After56 $v $third $history $route $step $start $accepted $writer)
+             (DestinationAt56 $v $accepted Empty))
+          (, (Observed56 $v NoArrival $third $history $route $step $start $writer)))
+(exec 109 (, (After56 $v $third $history $route $step $start $accepted $writer)
+             (DestinationAt56 $v $accepted $accepted))
+          (, (Observed56 $v Delivered $third $history $route $step $start $writer)))
+(exec 110 (, (Observed56 $v $fourth $third
+              (($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+              $route $step $start $current))
+          (, (Action $v $fourth $third $second $first $old $writer $local $who $prior $ask $author $input
+                     $last $previous $latest $new $route $step $start $current)))

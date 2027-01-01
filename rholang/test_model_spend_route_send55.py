@@ -26,9 +26,10 @@ class Reads(Original):
     model = send.MODEL
 
 
-def evidence(args, resumed, ref, handlers, answer, arrival, target, confirmed, buffered, view, proof, logs):
+def evidence(args, resumed, ref, handlers, answer, arrival, target, confirmed, buffered, view, proof, logs,
+             *, atom=None, at_step=False):
     """The original commands and four destination logs are available only for comparison."""
-    atom = atoms()
+    atom = atom or atoms()
     *prior, saved, head, (trail, pending, events) = view
     status = "OwnerConfirmed" if confirmed else "Held"
     snapshot = [*prior, "Helper", saved, head, trail]
@@ -51,7 +52,7 @@ def evidence(args, resumed, ref, handlers, answer, arrival, target, confirmed, b
         ("Decision55", atom([target]), status, atom(phase), atom(job), atom(expected)),
         ("Receipt55", atom(note[4]), atom(delivery), atom(head[4]), atom(pending), atom(events)),
         ("Recovered55", atom(item["delivery_status"]), atom(item["pending_input"]), atom(item["delivery_events"])),
-        ("DestinationSend55", atom([target]), atom(logs[3])),
+        ("DestinationAt56" if at_step else "DestinationSend55", atom([target]), atom(logs[3])),
     ])
     return rows, ("Delivered" if logs[3] else "NoArrival", third, second, first, status, *writers)
 
@@ -82,6 +83,56 @@ class Send55Fixture(Result55Fixture):
         pause = ["Answer", ["Number", 56], ["Rests"]]
         return local, self.apply(local, "helper", pause, "pause56", 21500, "Pause")
 
+    def four_logs(self, make, complete, full, empty, *, destination, challenge):
+        """Compare independent cuts of four logs and damage each new layout."""
+        rows, verdict = complete
+        # Intern both states of each real log once. Only the four
+        # destination facts vary across the sixteen independent cuts.
+        blank, _ = make(empty)
+        indices = [i for i, (a, b) in enumerate(zip(rows, blank, strict=True)) if a != b]
+        self.assertEqual([rows[i][0] for i in indices],
+                         ["Destination51", "DestinationAfter53", "DestinationAfter55", destination])
+        for arrivals in product((False, True), repeat=4):
+            facts = rows.copy()
+            for i, arrived in zip(indices, arrivals):
+                if not arrived:
+                    facts[i] = blank[i]
+            yield facts, (*("Delivered" if x else "NoArrival" for x in reversed(arrivals)), *verdict[4:])
+
+        if challenge:
+            yield from broken_relay_evidence(rows)
+            for i, j in combinations(range(4), 2):
+                swap = list(full)
+                swap[i], swap[j] = swap[j], swap[i]
+                yield make(swap)[0], None
+            for i in range(4):
+                twice = list(full)
+                twice[i] = full[i] * 2
+                yield make(twice)[0], None
+
+    def compare_matrix(self, previous, client, scenarios, key):
+        counts, outcomes, seen = Counter(), Counter(), set()
+        mork = os.getenv("MORK_BIN")
+        pending = []
+        withheld = 0
+        for history in self.histories51():
+            for pause, args, logs in self.histories55(previous, history):
+                for rows, verdict in scenarios(pause, args, logs, client, history[-1], seen):
+                    if verdict:
+                        outcomes[key(verdict)] += 1
+                    else:
+                        withheld += 1
+                    if mork:
+                        pending.append((rows, verdict))
+                        if len(pending) == 1024:
+                            counts.update(compare_actions(Path(mork), "model_spend_route_winner.mm2", pending))
+                            pending.clear()
+        if mork:
+            if pending:
+                counts.update(compare_actions(Path(mork), "model_spend_route_winner.mm2", pending))
+            self.assertEqual(counts, dict(Delivered=24576, NoArrival=24576, withheld=withheld))
+        return outcomes, len(seen), withheld
+
 
 class Send55Tests(Send55Fixture):
     def test_east_after_east(self):
@@ -97,32 +148,14 @@ class Send55Tests(Send55Fixture):
         self.compare_histories(B, B)
 
     def compare_histories(self, previous, client):
-        counts, outcomes, seen = Counter(), Counter(), set()
-        mork = os.getenv("MORK_BIN")
-        pending = []
-        withheld = 0
-        for history in self.histories51():
-            for pause, args, logs in self.histories55(previous, history):
-                for rows, verdict in self.compare_delivery(pause, args, logs, client, history[-1], seen):
-                    if verdict:
-                        outcomes[verdict[:5]] += 1
-                    else:
-                        withheld += 1
-                    if mork:
-                        pending.append((rows, verdict))
-                        if len(pending) == 1024:
-                            counts.update(compare_actions(Path(mork), "model_spend_route_winner.mm2", pending))
-                            pending.clear()
+        outcomes, layouts, withheld = self.compare_matrix(previous, client, self.compare_delivery,
+                                                           lambda verdict: verdict[:5])
         choices = product(*[("Delivered", "NoArrival")] * 4, ("Held", "OwnerConfirmed"))
         self.assertEqual(outcomes, dict.fromkeys(choices, 1536))
         # Per layout swap every pair of logs and duplicate each log.
         # Per recovery double the selected count. For each Buffer
         # also splice in the discarded histories.
-        self.assertEqual((len(seen), withheld), (14, 9870 + 14 * 10 + 3072 + 1536))
-        if mork:
-            if pending:
-                counts.update(compare_actions(Path(mork), "model_spend_route_winner.mm2", pending))
-            self.assertEqual(counts, dict(Delivered=24576, NoArrival=24576, withheld=withheld))
+        self.assertEqual((layouts, withheld), (14, 9870 + 14 * 10 + 3072 + 1536))
 
     def compare_delivery(self, pause, args, logs, client, encoding, seen):
         script, first, *_, second, _ = args[0][0]
@@ -166,35 +199,18 @@ class Send55Tests(Send55Fixture):
 
             reference = args, bool(pause[2]), ref, handlers, answer, row, target, confirmed, buffered, view, proof
             full = tuple(pair[1] for pair in logs) + (delivered,)
-            rows, verdict = evidence(*reference, full)
-            # Intern both states of each real log once. Only the four
-            # destination facts vary across the sixteen independent cuts.
-            blank, _ = evidence(*reference, tuple(pair[0] for pair in logs) + (empty,))
-            indices = [i for i, (a, b) in enumerate(zip(rows, blank, strict=True)) if a != b]
-            self.assertEqual([rows[i][0] for i in indices],
-                             ["Destination51", "DestinationAfter53", "DestinationAfter55", "DestinationSend55"])
-            for arrivals in product((False, True), repeat=4):
-                facts = rows.copy()
-                for i, arrived in zip(indices, arrivals):
-                    if not arrived:
-                        facts[i] = blank[i]
-                yield facts, (*("Delivered" if x else "NoArrival" for x in reversed(arrivals)), *verdict[4:])
-
+            complete = evidence(*reference, full)
+            rows = complete[0]
             layout = tuple(r[0] for r in rows), confirmed
-            if layout not in seen:
+            first_layout = layout not in seen
+            if first_layout:
                 seen.add(layout)
                 cold, rebuilt = fresh_recovery(state, dict(capacity=CAPACITY), pages=Reads,
                                                recover=send.recover, height=21470)
                 self.assertEqual((cold.views[0], rebuilt), (view, proof))
-                yield from broken_relay_evidence(rows)
-                for i, j in combinations(range(4), 2):
-                    swap = list(full)
-                    swap[i], swap[j] = swap[j], swap[i]
-                    yield evidence(*reference, swap)[0], None
-                for i in range(4):
-                    twice = list(full)
-                    twice[i] = full[i] * 2
-                    yield evidence(*reference, twice)[0], None
+            yield from self.four_logs(lambda cuts: evidence(*reference, cuts), complete, full,
+                                      tuple(pair[0] for pair in logs) + (empty,),
+                                      destination="DestinationSend55", challenge=first_layout)
             yield [(*r[:2], "2", r[3]) if r[:2] == ("Handler55", route) else r for r in rows], None
             if buffered:
                 mixed = [*original[:13], saved, head, [original[16], *journal[1:]]]
