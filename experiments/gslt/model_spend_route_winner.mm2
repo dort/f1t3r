@@ -621,3 +621,54 @@
                        $route $step $latest $accepted $new)
              (DestinationAfter55 $v $accepted $accepted))
           (, (Action $v $kind Delivered $second $first $old $writer $local $who $prior $ask $author $input $route $step $latest $new)))
+
+; The new first debit links to the original submission at 53.
+; Use the same Event or Resume evidence as the open input.
+(exec 100 (, (Paused54 $v $history $route $step $latest $accepted)
+             (PeekAfter54 $v $at 54 $job $events)
+             (Sealed53 $v $at 24 24 $accepted $phase $cursor $pause)
+             (Expected55 $v $job $event $input $journal Empty)
+             (Key53 $v $key $key $key)
+             (Claim55 $v Unreported $at 24 $key $journal 24))
+          (, (Prior55 $v $at $key $cursor $event $journal ($history $route $step $latest $input) $accepted)))
+
+; A confirmation in the seal cannot establish arrival at 53.
+(exec 101 (, (Prior55 $v $at $key $cursor $event $journal $history $accepted)
+             (DestinationAfter55 $v $accepted Empty))
+          (, (History55 $v $at $key $cursor $event $journal NoArrival $history)))
+(exec 101 (, (Prior55 $v $at $key $cursor $event $journal $history $accepted)
+             (DestinationAfter55 $v $accepted $accepted))
+          (, (History55 $v $at $key $cursor $event $journal Delivered $history)))
+
+; Bind the frozen Step, both sides of Start, the debit and the exact
+; prepared request. Recovery alone knows neither arrival nor delivery.
+(exec 102 (, (History55 $v $at $key $cursor $event $journal $third $history)
+             (Ask55 $v 55 $event $step $cursor $through $context)
+             (StartModel55 $v 55 $event $step $version $route $client)
+             (ModelStarted55 $v 55 $event $step $start $version $route $client $when)
+             (Reserved55 $v 55 $event $step $start $version $route $client $when)
+             (Debit55 $v $event 1 2 $step $start Empty)
+             (Frozen55 $v 55 $event $step $cursor $through $client $start $when $attempt)
+             (Prepared55 $v $route $step $attempt $body)
+             (Rebuilt55 $v $at Unreported 55 $key $event $journal $step $start $client $when
+                        $through $version $route $context $body 1 2 Unknown Unknown))
+          (, (Spent55 $v $third $history $client $route $step $start $body)))
+
+; The other handler must be empty even when the winner has no receipt.
+(exec 103 (, (Spent55 $v $third $history clientA East1 $step $start $body) (Handler55 $v West1 0 Empty))
+          (, (Selected55 $v $third $history East1 $step $start $body)))
+(exec 103 (, (Spent55 $v $third $history clientB West1 $step $start $body) (Handler55 $v East1 0 Empty))
+          (, (Selected55 $v $third $history West1 $step $start $body)))
+(exec 104 (, (Selected55 $v $third $history $route $step $start $body)
+             (Handler55 $v $route 0 Empty))
+          (, (ArrivalStatus55 $v NoArrivalYet $third $history $route $step $start)))
+(exec 104 (, (Selected55 $v $third $history $route $step $start $body)
+             (Handler55 $v $route 1 Received)
+             (Headers55 $v $route $step $headers)
+             (Arrival55 $v $route $step $headers $body 200))
+          (, (ArrivalStatus55 $v Arrival $third $history $route $step $start)))
+(exec 105 (, (ArrivalStatus55 $v $status $third
+              (($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+              $route $step $start))
+          (, (Action $v $status $third $second $first $old $writer $local $who $prior $ask $author $input
+                     $last $previous $latest $new $route $step $start)))

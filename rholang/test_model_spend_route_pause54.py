@@ -44,7 +44,7 @@ def evidence(args, queued, writer, when, view, proof, log49, log51, log53, *, at
         prefix, resumed, exchange51, ref, handlers, answer, "Archived", snapshot, proof,
         log49, log51, arrival, atom=atom, displaced=queued)
     item, rest = proof["outcome53"], proof["rest54"]
-    if "heard" in proof:
+    if "heard" in proof or "grant" in proof:
         # The new input consumed any pending job. Only the private
         # projection of Rest can identify that job now.
         pending = rest["job"][1] if rest["job"] else []

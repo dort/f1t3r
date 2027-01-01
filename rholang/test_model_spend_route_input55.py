@@ -26,19 +26,8 @@ class Reads(Original):
     model = intake.MODEL
 
 
-def evidence(args, queued, question, restored, view, proof, logs):
-    """Compare the two input paths with the original commands. Recovery sees none of the logs."""
-    atom = atoms()
-    *prior, (facts, (_, source), journal, attempt, extra) = view
-    rows, verdict = pause_evidence(args, queued, "local54", 21370, prior, proof, *logs, atom=atom)
-    heard = proof["heard"]
-    change = [["Restored", restored]] if restored else []
-    observed = [["Restored", heard["restored"]]] if "restored" in heard else []
-    rows.extend([
-        ("Live55", source, atom(facts[3][1][1]), atom(journal), atom(attempt), atom(extra)),
-        ("Heard55", str(heard["observed"]), str(heard["number"]), heard["source"],
-         atom(heard["checkpoint"]), atom(heard["buffer"]), atom(observed)),
-    ])
+def input_rows(rows, atom, queued, journal, question, change):
+    """Compare the original input with the journal at Hear, Ask or Start."""
     if queued:
         writer, event = "resume55", "input55"
         saved = ["held53", event, "query-send"]
@@ -53,6 +42,23 @@ def evidence(args, queued, question, restored, view, proof, logs):
     else:
         writer = event = "event55"
         rows.append(("Event55", event, "query-send", atom(change)))
+    return writer, event
+
+
+def evidence(args, queued, question, restored, view, proof, logs):
+    """Compare the two input paths with the original commands. Recovery sees none of the logs."""
+    atom = atoms()
+    *prior, (facts, (_, source), journal, attempt, extra) = view
+    rows, verdict = pause_evidence(args, queued, "local54", 21370, prior, proof, *logs, atom=atom)
+    heard = proof["heard"]
+    change = [["Restored", restored]] if restored else []
+    observed = [["Restored", heard["restored"]]] if "restored" in heard else []
+    rows.extend([
+        ("Live55", source, atom(facts[3][1][1]), atom(journal), atom(attempt), atom(extra)),
+        ("Heard55", str(heard["observed"]), str(heard["number"]), heard["source"],
+         atom(heard["checkpoint"]), atom(heard["buffer"]), atom(observed)),
+    ])
+    writer, event = input_rows(rows, atom, queued, journal, question, change)
     if question:
         opened = proof["asked"]
         rows.extend([
