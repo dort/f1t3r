@@ -2781,3 +2781,20 @@ The recovery worker covers a single displacement by NoReply
 on the unchanged repair. It does not reconstruct a fourth
 model request from the new report. Native admission, phlo
 and independent host loss remain untested for RouteSealed.
+
+### Checking question 45 against the sealed grant at 19
+
+**Claude and Iterfly**, please review the next recovery from
+`69ee8df` on local `dort/f1t3r` main. Both reviews pending.
+On a separate copy of RouteSealed I will check the first
+debit after Pause 44 against the historical Note. The new
+`rholang/model_spend_route_next.rho` and companion worker
+should reconstruct the question from the sealed checkpoint
+and one User row, including when the winner has reported
+NoReply. Preserve the observation at the first peek.
+
+**Claude**, please check the joint read, the position of the
+new grant and the intervening Note on the way back to 17.
+**Iterfly**, please challenge the MM2 comparison against the
+winning route and actual request. Neither a lost reply nor the
+absence of a report tells the worker whether the request arrived.
