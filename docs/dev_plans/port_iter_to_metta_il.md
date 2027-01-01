@@ -1355,6 +1355,14 @@ the original POST arrived. Recovery granted no repeat.
 A later Buffer erased the Resume writer even when the
 worker could still reconstruct all ten requests.
 
+[During delivery of 57](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-delivery-at-57),
+one runner peek retained the hold or confirmation and six
+earlier seals. After Buffer 59 the worker recovered the new
+pending input and all ten requests. It left six displaced
+input trails unknown. Only the independent destination log
+showed whether the send arrived. A later Pause could erase
+the writer of Step 58. Recovery authorized no call or send.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

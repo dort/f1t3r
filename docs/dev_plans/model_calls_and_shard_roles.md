@@ -664,6 +664,15 @@ claim came from a different writer. MM2 compared each writer
 with the original submission. Both response encodings gave
 the same tool result. The handler's exact bytes still matter.
 
+[RouteSend57](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-delivery-at-57)
+checked the hold or confirmation at 26 against the earlier
+grant and six seals in one peek. A new Buffer preserved its
+pending input and events but displaced six input trails.
+Changing the helper, owner or Buffer writer could leave all
+ten requests identical. MM2 used the original submissions to
+distinguish them. The fifth destination log established arrival
+independently of all four earlier logs and the confirmation.
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
@@ -676,8 +685,8 @@ RouteArchive, RouteOpening, RouteReservation, RouteObservation,
 RouteSend, RouteAsk52, RoutePause52, RouteInput53,
 RouteStart53, RouteResult53, RouteSend53, RouteAsk54,
 RoutePause54, RouteInput55, RouteStart55, RouteResult55,
-RouteSend55, RouteAsk56, RoutePause56, RouteInput57, RouteStart57
-and RouteResult57 have only run offline.
+RouteSend55, RouteAsk56, RoutePause56, RouteInput57, RouteStart57,
+RouteResult57 and RouteSend57 have only run offline.
 
 ## Can we drop the bridge?
 
@@ -2110,6 +2119,8 @@ Report successful continuation separately from safe holds.
 | Reference checkout for the RouteStart57 handler | `dort/if` `5a3fba089d9bb69581f28b88791cfa6824833889` |
 | f1t3r RouteResult57, MM2 and the private comparison during delivery at 57 | `4996ba7704a65e69b98cc8005eb47c7381f457f2` |
 | Reference checkout for the RouteResult57 handler | `dort/if` `5a3fba089d9bb69581f28b88791cfa6824833889` |
+| f1t3r RouteSend57, MM2 and the private comparison at Step 58 | `400f79397b0c7c4a197090085f6e1e95820bb06f` |
+| Reference checkout for the RouteSend57 handler | `dort/if` `67d2d877c29ae2d8f56d41be46838692421bbae5` |
 | Reference checkout for the RouteReservation handler | `dort/if` `9faff051e9f8f2b563cfda6094d4713ff431171e` |
 | Reference checkout for the RouteLocal handler | `dort/if` `25b5c7e49bf6dd29674e47d09a7f9b6f08f2d4bd` |
 | Reference checkout for the RouteTransit handler | `dort/if` `e9db305de59f73f36514a418d325f954b13703bf` |

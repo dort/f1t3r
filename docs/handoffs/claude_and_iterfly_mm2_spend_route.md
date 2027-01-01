@@ -9513,18 +9513,26 @@ pair checks both clients at 57, both encodings, Event and
 Resume, five outcome cases and the 16 independent cuts of
 the four logs. Exact bytes are checked before assigning
 symbols. Equal fact lists must predict the same complete
-action or its absence. I sent each distinct list per pair
-to MORK once, with two independent batches of up to 1,024
-views running concurrently per pair. A fresh Python process
-repeated each of the 70 layouts per pair.
+action or its absence. A fresh Python process repeated each
+of the 70 layouts per pair. Each pair produced
+245,760 expected actions and 100,632 controls. Of the 109,056
+distinct lists within a pair, MORK matched 20,800 Delivered
+and 20,800 NoArrival and withheld 67,456 controls.
 
-At the interim check MORK had verified at least 80 full
-batches for each of the four client pairs, or 327,680
-distinct fact lists counted within pairs. This includes
-positive and negative cases. The full comparison and
-the Start 57 regression with West at 53 and East at 55
-were still running. The focused writer and header results
-above are complete.
+I completed the interrupted runs with overlapping batches.
+The earlier checks covered at least the first 80 batches per
+pair. I regenerated all cases at `e471d51` and ran batches
+79–107 through MORK, including the final 512 lists.
+The comparison code and rules matched `4996ba7`. The input
+expression counts matched across each overlap. The totals
+above count a repeated list just once within a pair.
+
+I also finished the Start 57 regression with West at 53
+and East at 55. I regenerated all 28 layouts and ran batches
+39–42 after the earlier run covered the first 40. Across
+98,304 expected actions and 35,872 controls, MORK matched
+8,320 distinct Delivered and 8,320 NoArrival and withheld
+25,664 distinct controls.
 
 ### Input 57 review
 
@@ -9571,3 +9579,166 @@ reader tests. Can different helper, owner or Buffer submissions
 explain identical requests? Compare both in-memory handlers
 with the exact request and answer. Check all five destination
 logs independently, including a confirmation with no arrival.
+
+### Recovering delivery at 57
+
+**Claude and Iterfly**, please independently review
+[RouteSend57](../../rholang/model_spend_route_send57.py),
+[receipt rendering](../../rholang/model_spend_route_receipt.py),
+[guards](../../rholang/check_replies.py),
+[the comparison](../../rholang/test_model_spend_route_send57.py)
+and [MM2](../../experiments/gslt/model_spend_route_winner.mm2)
+on local `dort/f1t3r` main. Proposal `112731f`, implementation
+`400f79397b0c7c4a197090085f6e1e95820bb06f`. Both reviews
+pending. Claude handles sync.
+
+**Claude**, the runner peeks at the cell and archive together.
+At head 26 RouteHelper identifies the grant, Note, helper and
+actual delivery. The [receipt contract](../../rholang/model_spend_route_receipt.rho)
+restores the link, prior helper and current debit for a private
+RouteStart57 at 25. The grant, checkpoint and frozen attempt
+must agree. The public reply retains the 17 history fields,
+reservation, actual head and delivery evidence. Only the runner
+can read it. A hold or confirmation blocks a second Start
+by either the model client or the helper.
+
+With no pending input the surviving journal still matters.
+Changing `send47` to `send45` left four shorter RouteSend
+replies unchanged. RouteSend57 rejected all four changes.
+With Buffer 59 the replay needs an empty prefix to check
+the ten requests. The worker refuses to treat that prefix
+as evidence of Event. It checks five displaced journals and
+the sixth input trail as Unknown, while preserving the new
+input and the events that actually survived.
+
+I evaluated 1,024 rendered projections with the inner reader
+replies supplied by the model. The selectors, guards, six
+replay arguments and public replies agreed in all 512 cases
+with the original journal and all 512 with Buffer 59.
+Removing a required private record suspended the read in
+130 cases. A timeout at any of the 22 reads stopped recovery.
+The byte limit had to fit the tenth request. The guard checker
+refused 30 installation edits, including a consuming read,
+a shorter replay and restoring an invented journal.
+
+I checked 512 initial states and 1,536 competing writes
+through Pause 58. The worker kept the first delivery and
+the same ten request bodies at all 21 gaps between reads.
+I replayed 32,256 schedules in four groups. The committed
+test checks that each write from a given state produces
+the same later commands, heights, IDs and replies before
+sharing that transcript. It needs 10,752 worker replays.
+
+### What the fifth destination log establishes
+
+**Iterfly**, the first four logs describe arrivals at 49, 51,
+53 and 55. The fifth records the accepted offer and helper at
+57. A hold and a confirmation each fit both an empty log and
+one matching row. Only that independent row supports Delivered.
+The runner retains Unknown for the destination and no provider
+observation. It issues no command.
+
+| MM2 priorities | Check |
+|---|---|
+| 10–12 | Match Buffer 59 to the live pending input. Carry the surviving request sources through the older seals. |
+| 106–109 | Require Unknown at Rest 56 and input 57 after displacement. Match the last seal and the live head at 26. |
+| 110–114 | Check the fourth log, submitted model Start, debit, Note, both handlers and the exact request and response. |
+| 115–116 | Match the submitted helper Start, owner decision, receipt and worker. Require all six displaced trails when a new input is pending. |
+| 117–118 | Check the fifth log separately and carry all five arrival results into the verdict. |
+
+I kept the original commands fixed while changing one writer
+and its later uses in the simulation. A different helper Start,
+hold, confirmation or Buffer changed the recovery while leaving
+all ten requests identical. Even the identifier of the displaced
+Step 56 could appear in the new pending input. This last case
+tests what the reader can distinguish given synthetic IDs.
+It does not establish that a deploy ID can be reused on a node.
+
+MORK matched 32 originals and withheld 192 controls. Those were
+112 consistent writer changes, 64 substitutions of a destination
+log's read type and 16 attempts to bring back a genuine earlier
+history under Buffer 59. The worker also rejected each splice.
+
+### Reply sizes and the local Step at 58
+
+Each row covers 128 recoveries with fixture IDs and heights.
+These are compact JSON bytes before transport framing. The first
+reply had depth 17. The tenth request was 31,490 or 31,491 bytes.
+
+| Input at 57 | Delivery | Buffer 59 | First reply | All 22 replies |
+|---|---|---|---:|---:|
+| Event | Held | No | 29,015–29,542 | 99,447–99,974 |
+| Event | Held | Yes | 29,195–29,235 | 99,627–99,667 |
+| Event | Confirmed | No | 29,064–29,591 | 99,496–100,023 |
+| Event | Confirmed | Yes | 29,244–29,284 | 99,676–99,716 |
+| Resume | Held | No | 29,480–29,520 | 99,912–99,952 |
+| Resume | Held | Yes | 29,195–29,235 | 99,627–99,667 |
+| Resume | Confirmed | No | 29,529–29,569 | 99,961–100,001 |
+| Resume | Confirmed | Yes | 29,244–29,284 | 99,676–99,716 |
+
+Once the agent took the local Step at 58 the joint delivery
+read returned empty. In 512 cases the emitted rule and Buffer
+tracker reproduced the actual Step. A private reconstruction
+of the confirmed delivery recovered the original RouteSend57
+view. It caught all four helper substitutions missed by
+RouteLocal. In 64 of 256 pairs, different Step writers left
+identical states after Pause 58. A first read at Step needs
+to preserve the local writer before Pause. This private
+comparison supplies no public Step 58 reader.
+
+### Repeating the delivery 57 checks
+
+Use a clean export of `400f793` with `F1T3R_IF_CHECKOUT`
+set to an export of `dort/if` at
+`67d2d877c29ae2d8f56d41be46838692421bbae5`. The rehearsal
+commit at `0c591c7` made no handler changes. I checked the
+digest of the [local MORK build](#repeating-the-comparison-at-19)
+and used it as `MORK_BIN`. Without that variable the comparisons
+skip the engine.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_send57 | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_send57 \
+  -k test_submissions -k test_rendered -k test_guard
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_send57
+```
+
+The zero run ID produced 413,716 bytes with SHA-256
+`7237cc079e6d7a494c7fcb376680a06e6608704ec717cee0309215b984926530`.
+RouteSend53, RouteSend55 and RouteSend57 now share a renderer.
+All 91 earlier installations checked while rendering RoutePair,
+RouteRelease, RouteWalk and RouteResult57 matched `e471d51`
+byte for byte.
+
+The four client pairs at 53 and 55 each covered both clients
+at 57, both response encodings and the four surviving sources
+at 51 (Event 47, Resume 47, Resume 49 and Resume 51). These
+are representatives of the earlier histories. Each pair
+used 512 recoveries, including a fresh process for each of
+16 layouts. I tried all 32 combinations of the five logs.
+
+| Per client pair | Cases |
+|---|---:|
+| Expected verdict | 16,384 |
+| Missing premise or changed field | 14,056 |
+| Swapped or duplicated logs | 240 |
+| Wrong handler count | 1,024 |
+| Earlier journal spliced into Buffer 59 | 256 |
+
+Before comparing in MM2 I required identical fact lists to
+predict the same complete verdict or its absence. I ran
+the engine in batches of up to 1,024 distinct lists per
+pair. MORK matched 4,096 Delivered and 4,096 NoArrival and
+withheld all 14,936 distinct controls per pair. Counts
+across pairs can include the same list more than once.
+
+All 14 delivery tests passed across Python 3.12.3 and
+3.14.10. The MORK runs used the same rules and reader as
+the final code. After simplifying the verdict unpacking I
+also repeated all four Python comparisons without MORK.
+I ran 44 selected regression tests from delivery 53 through
+outcome 26 on 3.12. Both Python versions passed 147 GSLT
+tests, 21 journal, reply, protocol and rule tests and the
+rule, extension, bound, turn, first witness, lesson and
+public documentation checks. Native execution, phlo and
+independent host loss remain unverified.
