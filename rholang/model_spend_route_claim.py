@@ -73,10 +73,24 @@ def recover(run, batch, heights, *, capacity):
     ref, view = audit.checked_read(run, read, ["RouteClaim"])
     observed = heights[-1][2]
     match view:
-        case [saved, ["Unreported", at, head, previous, debit,
+        case [saved, claim, latest, prior]:
+            proof, frozen = first_debit(run, ref, observed, saved, claim, expected_head=16, number=40, page=14)
+        case _:
+            raise ValueError("missing unreported first debit")
+    fields, _, (_, _, (_, _, _, (_, cursor))) = frozen
+    reader, page = audit.checked_read(run, read, ["PastPage", cursor])
+    full = fresh.expand(run, batch, heights, capacity, frozen, latest, prior, page, reader, [ref, proof["key"][1]],
+                        head=proof["head"], latest_at=observed, prior_at=observed, grant=proof["previous"])
+    return past.expanded_note(run, proof, fields[:3], proof["recipe"], full, capacity)
+
+
+def first_debit(run, ref, observed, saved, claim, *, expected_head, number, page):
+    """Verify the same live first debit before loading either generation of sealed pages."""
+    match claim:
+        case ["Unreported", at, head, previous, debit,
               [fields, base, ["AwaitAnswer", ["Number", n], ["Context", store, ["Question", event, step],
-               [["User", "query-send"], cursor]]]] as frozen], latest, prior]:
-            check_receipt(dict(header=[at, head, n]), dict(header=[observed, 16, 40]))
+               [["User", "query-send"], cursor]]]] as frozen]:
+            check_receipt(dict(header=[at, head, n]), dict(header=[observed, expected_head, number]))
         case _:
             raise ValueError("missing unreported first debit")
     assignment, recipe = model_encoding_worker.assignment(fields)
@@ -84,7 +98,7 @@ def recover(run, batch, heights, *, capacity):
     require(start and assignment[0] == past.A, "missing model grant")
     client, _, started = assignment[2]
     files = pending_query_worker.manifest(base, store, event, step, run, ref, start)
-    require(store[0] == 4 and model_past.cursor_fields(cursor)[0] == 14, "wrong repair or Pause")
+    require(store[0] == 4 and model_past.cursor_fields(cursor)[0] == page, "wrong repair or Pause")
     key = [step, start]
     _, spent, cap, _, _ = model_debits_worker.check_debit(
         debit, ref, store[1], limit=2, position=head + 1, key=key, source=event, previous=previous,
@@ -93,13 +107,10 @@ def recover(run, batch, heights, *, capacity):
     route = routed.ROUTES[client]
     check_receipt(dict(saved=saved), dict(saved=[start, ["Number", n], event, step,
                                                 [store[1], recipe, route], client, started]))
-    reader, page = audit.checked_read(run, read, ["PastPage", cursor])
-    full = fresh.expand(run, batch, heights, capacity, frozen, latest, prior, page, reader, [ref, start],
-                        head=head, latest_at=observed, prior_at=observed, grant=previous)
     proof = dict(status="Unreported", observed=observed, head=head, number=n, event=event, key=key,
                  previous=previous, client=client, started=started, through=assignment[1], recipe=recipe, repair=store[1],
                  spent=spent, cap=cap, model_route=route, provider=None, destination="Unknown", **files)
-    return past.expanded_note(run, proof, assignment, recipe, full, capacity)
+    return proof, frozen
 
 
 if __name__ == "__main__":

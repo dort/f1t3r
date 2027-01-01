@@ -91,6 +91,11 @@ def recover(run, batch, heights, *, capacity):
     run_id(run)
     require(type(capacity) is int and capacity > 0, "invalid byte capacity")
     reader, view = audit.checked_read(run, model_past.verified_reader(batch, heights), ["RouteAsked"])
+    return recover_prompt(run, batch, heights, reader, view, capacity=capacity)
+
+
+def recover_prompt(run, batch, heights, reader, view, *, capacity, winner=None):
+    """Bind the frozen prompt to an open job or a separately checked winning Start."""
     observed = heights[-1][2]
     match view:
         case [[fields, _, ["AwaitAnswer", ["Number", 43], ["Context", store,
@@ -101,14 +106,15 @@ def recover(run, batch, heights, *, capacity):
         case _:
             raise ValueError("missing open Ask after Hear")
     assignment, recipe = model_encoding_worker.assignment(fields)
-    require(assignment[0] == past.A and not model_clients_worker.check_assignment(*assignment, observed),
-            "expected unclaimed question")
+    start = model_clients_worker.check_assignment(*assignment, observed)
+    require(assignment[0] == past.A and start == ([] if winner is None else winner), "wrong question claim")
     asked = assignment[1] - model_clients.WINDOW
     expected = ["Context", original, question, [["User", "query-send"], cursor]]
     check_receipt(dict(attempt=view[0], request=request), dict(
         attempt=[fields, origin, ["AwaitAnswer", ["Number", 43], expected]],
         request=["Request", source]))
-    proof = heard.recover_input(run, batch, heights, reader, view[1:], capacity=capacity, extra_writers=[step])
+    writers = [step, start] if start else [step]
+    proof = heard.recover_input(run, batch, heights, reader, view[1:], capacity=capacity, extra_writers=writers)
     second = proof["second"]
     require(second["delivery"][2] <= asked and (not trail or trail[1][-1][2] <= asked),
             "Ask predates the helper or Resume")

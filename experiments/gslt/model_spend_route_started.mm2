@@ -1,0 +1,41 @@
+; The old reservations, the prior input's owner decision and the
+; original Pause must agree with the pair read beside the new claim.
+(exec 11 (, (Won $v 40 $first $one)
+            (Won $v 41 $second $two)
+            (Owner $v 40 $decision)
+            (Rebuilt $v $at 40 Released $first $one 1 2)
+            (Rebuilt $v $at 41 Archived $second $two 2 2)
+            (Keyed $v $at 18 $pair)
+            (Joined $v $at 18 $pair $first $second $decision $page)
+            (Pause $v $page))
+         (, (History $v $at $second $page)))
+
+; Step comes from the original command and winning submission. The
+; runner can infer a window but no longer has a saved ModelAsk.
+(exec 12 (, (History $v $at $second $page)
+            (Step $v 43 $input $step $through $repair $recipe $page $journal)
+            (Heard $v $at $input $page $journal)
+            (Frozen $v 43 $input $step $through $repair $recipe $who $start $when)
+            (Unreported $v $at 18 $second $input 1 2 $step $start)
+            (StartModel $v 43 $input $step $repair $recipe $route $who)
+            (ModelStarted $v $start 43 $input $step $repair $recipe $route $who $when)
+            (Reserved $v $start 43 $input $step $repair $recipe $route $who $when))
+         (, (Grant $v $at $input $step $start $who $route $when $through $second)))
+
+(exec 13 (, (Grant $v $at $input $step $start $who $route $when $through $second)
+            (Current $v $at Unreported 43 $input $step $start $who $route $when $through $second 1 2 Unknown $body)
+            (Unpaged $v $input $step $context $prompt)
+            (Expanded $v $input $step $context $prompt)
+            (Prepared $v $route $step $body))
+         (, (Spent $v $who $route $step $start $body)))
+
+; Only the comparison has the handler logs. A zero can change later.
+(exec 14 (, (Spent $v clientA East1 $step $start $body) (Handler $v West1 0 Empty))
+         (, (Check $v East1 $step $start $body)))
+(exec 15 (, (Spent $v clientB West1 $step $start $body) (Handler $v East1 0 Empty))
+         (, (Check $v West1 $step $start $body)))
+(exec 16 (, (Check $v $route $step $start $body) (Handler $v $route 0 Empty))
+         (, (Action $v NoArrivalYet $route $step $start)))
+(exec 17 (, (Check $v $route $step $start $body) (Handler $v $route 1 Received)
+            (Arrival $v $route $step $body 200))
+         (, (Action $v Arrival $route $step $start)))

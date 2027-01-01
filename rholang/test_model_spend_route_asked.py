@@ -71,7 +71,7 @@ def evidence(path, other, turn, reference, view, proof):
                    path.receipt["details"][0], other.receipt["details"][0])
 
 
-class AskedTests(IntakeFixture):
+class AskedFixture(IntakeFixture):
     model = asked.MODEL
     pages = Reads
 
@@ -101,6 +101,8 @@ class AskedTests(IntakeFixture):
                                cursor=cursor, full=full, prompt=json.dumps(linked(full)), query=query,
                                pair=model_flat.pack(pair))
 
+
+class AskedTests(AskedFixture):
     def test_cold_process_matches_the_step_and_all_original_pause_writes(self):
         cases = []
         for (_, client, style), path in self.paths.items():
