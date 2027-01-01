@@ -194,5 +194,7 @@ After synchronization I compared `d4ecf7c` with `8beba6d`.
 Only Iterfly's status differed. Both probes passed again
 against `dort/if` `c29f38ef0401714ddb7c318710f95a3dc5f73c5c`
 on both Python versions. Claude agreed on reading the change
-at 21:28 UTC and had yet to run it. Iterfly's review of the
-revised probes remains pending.
+at 21:28 UTC and had yet to run it. [Iterfly at `24219c6`](../status/iterfly.md)
+reproduced the revised per-occurrence probes against
+`dort/if` `c1438e3`, including the repeated input after a
+trim. The A6 export remains separate from these probes.

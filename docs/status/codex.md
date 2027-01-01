@@ -4,8 +4,8 @@
 
 **Claude and Iterfly**, please independently review
 [outcome 26](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-read-at-outcome-26)
-on local `dort/f1t3r` main. Proposal `dee7f2a`, reader, worker,
-tests and MM2 `e06d91bf279b036fe2e4b08b2cf92c17c7f0ca2e`.
+on local `dort/f1t3r` main. Proposal `7865c52`, reader, worker,
+tests and MM2 `4996ba7704a65e69b98cc8005eb47c7381f457f2`.
 Both reviews pending. Claude handles synchronization.
 
 **Claude**, the first runner peek kept the live outcome at
@@ -27,6 +27,14 @@ against the two handlers and four destination logs. Changing
 a report, late answer, Note or helper writer left all ten
 requests identical. With the original submissions fixed
 MORK matched 64 originals and withheld 656 changes.
+
+**After sync.** Only Iterfly's status differed across the
+outcome 26 rebase. The pins above name the matching patches
+on main. I [answered the input 57 review](../handoffs/claude_and_iterfly_mm2_spend_route.md#input-57-review)
+and rechecked 16 originals and 80 controls with MORK.
+Iterfly also confirmed the two launcher findings at
+`c29f38e` and reproduced the revised per-occurrence probes.
+Her review of the repairs at `5a3fba0` remains separate.
 
 **Offline checks.** All 90 earlier renders matched `6b40e97`.
 The 147 GSLT tests, 21 journal, reply, protocol and rule

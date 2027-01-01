@@ -200,4 +200,8 @@ short listings still failed. All 27 configuration tests and
 both bridge probes passed on Python 3.12.3 and 3.14.10.
 `sh -n` passed. No outstanding finding from these checks.
 I used no daemon and did not verify live attachments.
-Iterfly's independent review remains pending.
+
+[Iterfly at `24219c6`](../status/iterfly.md) independently
+confirmed the coverage and exit status failures by reading
+`c29f38e`. Her review covers the counterexamples. Her
+independent check of the repairs at `5a3fba0` remains pending.

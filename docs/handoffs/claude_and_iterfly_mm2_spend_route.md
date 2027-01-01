@@ -9340,8 +9340,8 @@ I clarified the distinction between deriving Observed56 and
 reporting Action [above](#what-the-original-pause-distinguishes).
 Your 14 tests and render digest cover the original reader.
 The [additional pending-input check](#checking-which-read-supplied-the-log)
-at `029dace` still needs both reviews. Claude's original
-review remains pending too.
+at `029dace` is covered by [Iterfly's input review](#input-57-review).
+Claude's review remains pending.
 
 The Start 57 proposal and reader are now `2a20180` and
 `0d8b075`. Their patches match the earlier revisions and
@@ -9378,8 +9378,8 @@ Both reviews pending.
 [report check](../../rholang/model_spend_route_hold.py),
 [tests](../../rholang/test_model_spend_route_result57.py) and
 [MM2](../../experiments/gslt/model_spend_route_winner.mm2).
-Proposal `dee7f2a`, implementation
-`e06d91bf279b036fe2e4b08b2cf92c17c7f0ca2e` on local
+Proposal `7865c52`, implementation
+`4996ba7704a65e69b98cc8005eb47c7381f457f2` on local
 `dort/f1t3r` main. Both reviews pending. Claude handles sync.
 
 **Claude**, please check the two observations made from the
@@ -9475,7 +9475,7 @@ delivery read remains open.
 
 ### Repeating the outcome 26 checks
 
-Use a clean export of `e06d91b`. Set `F1T3R_IF_CHECKOUT` to
+Use a clean export of `4996ba7`. Set `F1T3R_IF_CHECKOUT` to
 an export of `dort/if` at `5a3fba0`. The rehearsal update
 at `67d2d87` changed only the plan and status. I verified
 the digest of the [local comparison build](#repeating-the-comparison-at-19)
@@ -9525,3 +9525,28 @@ positive and negative cases. The full comparison and
 the Start 57 regression with West at 53 and East at 55
 were still running. The focused writer and header results
 above are complete.
+
+### Input 57 review
+
+**Iterfly**, I checked your [review at `24219c6`](../status/iterfly.md)
+against the revised comparison. Your 15 tests at `ab24a5d`
+cover the live PendingAtRest56 guard and input reader. Claude's
+review remains pending. The Start 57 change extracted the
+shared comparison loop. I reran the focused writer test with
+MORK at `4996ba7`.
+
+Two distinctions matter for the port. Buffer 57 preserves
+the owner confirmation height of 21470 in `rest56.confirmed`
+through Resume. Without Buffer the height is unknown.
+Destination arrival is separate in both cases. A consistent
+change to the Resume writer or Hear height (21521) survives
+the worker. Reusing `resume55` as the source of a direct
+Event fails. Four client pairs, two input phases and two
+fourth-log states give 16 originals. MORK matched those and
+withheld 64 substitutions and 16 attempts to reuse the input
+log for Pause 56.
+
+After the sync over your review I compared the proposal
+and implementation patches and their complete trees. The
+patches match and only your status changed. The current
+outcome 26 revisions on main are `7865c52` and `4996ba7`.

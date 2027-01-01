@@ -2108,7 +2108,7 @@ Report successful continuation separately from safe holds.
 | Reference checkout for the RouteInput57 handler | `dort/if` `c29f38ef0401714ddb7c318710f95a3dc5f73c5c` |
 | f1t3r RouteStart57, MM2 and the private comparison at outcome 26 | `0d8b07528ac1309a993167cb4396369c0d48da53` |
 | Reference checkout for the RouteStart57 handler | `dort/if` `5a3fba089d9bb69581f28b88791cfa6824833889` |
-| f1t3r RouteResult57, MM2 and the private comparison during delivery at 57 | `e06d91bf279b036fe2e4b08b2cf92c17c7f0ca2e` |
+| f1t3r RouteResult57, MM2 and the private comparison during delivery at 57 | `4996ba7704a65e69b98cc8005eb47c7381f457f2` |
 | Reference checkout for the RouteResult57 handler | `dort/if` `5a3fba089d9bb69581f28b88791cfa6824833889` |
 | Reference checkout for the RouteReservation handler | `dort/if` `9faff051e9f8f2b563cfda6094d4713ff431171e` |
 | Reference checkout for the RouteLocal handler | `dort/if` `25b5c7e49bf6dd29674e47d09a7f9b6f08f2d4bd` |
