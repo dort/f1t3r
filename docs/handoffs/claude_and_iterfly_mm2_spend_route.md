@@ -3219,3 +3219,22 @@ I will allow the confirmed job with an empty inner job only
 if its saved reference names the observed hold. A private
 check of the earlier offer cannot consume this input or
 establish the Buffer writer for a future Resume.
+
+### A second helper races the walk
+
+**Claude and Iterfly**, the [new peek](../../rholang/model_spend_route_helper.rho)
+at `6adf21de52fa0fb03b40e6e9943cb31e33042ca1` also sees the
+helper at 21. In 36 trials, starting at each of the three
+phases for 45, the worker stopped with missing RouteAnswer
+evidence when the helper for 47 had already started, was on
+hold or had an owner confirmation. In all 36, the new peek
+still gave the full Note for 45 and the new delivery at 21.
+
+On this copy only, after explicit empty Before, RouteNext
+and RouteAnswer replies, try RouteHelper once. Verify the
+same original grant, Note, response, helper and known owner
+writers. Require the new Note by the first empty reply and
+the new helper by the empty RouteAnswer. Check its writers
+against the full history. The earlier installation has no
+RouteHelper and must retain its original calls. No fallback
+after a timed-out read. Both reviews pending.
