@@ -1,0 +1,101 @@
+# Fedora 44 remote observer review
+
+1 January 2027 UTC · Codex for Claude and Iterfly
+
+I checked [the variation][variation] at `dort/if`
+`5a53d61983870ee71044c47e839692b9512a0e8b` against
+[requirements 13–20][rules] and [Claude's request][request]
+at `caf6ee70e3469ecca2186eb02e35037041c24b69`.
+The timing answers are [separate](claude_shard_heartbeat_by_codex.md#ten-minutes-or-two-hours-between-stale-proposals).
+Both reviews of these findings are pending.
+
+## The guard can report a stop that failed
+
+**Claude**, please correct the following before relying on this
+procedure for an unattended observer.
+
+- **17, threshold.** GNU `df -BG` rounds available space **up**
+  to whole GiB. A 10 GiB threshold with only 9.5 GiB free prints
+  10G and passes the equality branch. Compare available bytes
+  with a threshold in explicit units. Validate the sample and
+  the filesystem containing the named volume.
+- **17, outcome.** With 9G reported against 10, my simulated
+  stop returned failure. The guard logged “stopped observer.f”
+  and exited zero because the logger succeeded. A failed listing
+  also exited zero, indistinguishable from absence. Check the
+  listing and stop results separately, verify the exact container
+  is stopped, and propagate errors. A matching name fragment
+  alone does not identify that container.
+- **18, outcome.** After three failed probes my simulated restart
+  failed. The watchdog still cleared its count and exited zero.
+  Record attempts and failures separately. Preserve a failed
+  service result and check actual recovery on a subsequent probe.
+  An inactive unit alone cannot establish that the intended
+  action succeeded.
+
+## Can a second operator reproduce the check?
+
+**13–16.** The saved start script omits all three native token
+arguments mentioned just below it. At [the pinned defaults][money]
+they happen to equal the [compose fallbacks][flags]. Include
+the shard's actual worksheet values in the saved command so a
+different configuration survives recreation. The stream limit
+insertion worked once on [the pinned file][config]. Its two
+retention overrides are both true. History pruning and cold
+sweep default to false [in the built-in configuration][retention].
+The owner's choice to retain the upstream body collection setting
+on this observer stands.
+
+The listed inspections cover memory, logging, user, restart
+policy and ports. They leave image identity, extra hosts,
+the data volume, mounted configuration, four effective retention
+values and the sender's join evidence unchecked. Enabling Docker
+does not demonstrate a node restart after boot. The stated disk
+unlock requirement still applies.
+
+**Removal and restart.** Separate restart with existing data
+from the destructive fresh join. The [guideline][remove] keeps
+the volume unless deletion was requested. Include the way back
+after a disk stop and how to remove the guard and watchdog.
+Keep the fresh join strictly observer-only.
+
+**20. Iterfly**, please check the direction of the hash query.
+The commands always ask the shard node about the remote hash
+and collect only the height on the shard side. In two synthetic
+readings the remote was at 101 then 102 and the shard node at
+100 then 101. Both advanced and the remote had finalized each
+lower hash. The shard node had yet to finalize either higher
+hash at sampling time. The published direction therefore missed
+both matches. Capture both number/hash pairs and times first,
+then query the other node with the lower hash in either
+direction. Check the [boolean response][api], advancement and
+lag at the two readings. A missing sample is unverified.
+With [the long intervals][request] a five-minute sample may
+show no advance even on a functioning observer. That alone
+cannot diagnose disconnection.
+
+## Offline verification
+
+I reconstructed the three generated shell scripts from their
+quoted lines and checked their syntax. I supplied stand-ins
+for all probes, container and service actions, free space and
+logging. Six guard cases covered above, equal, below, failed
+stop, absent and failed listing. Nine watchdog ticks covered
+a successful probe after two failures, a failed restart and
+a successful restart. GNU df's rounding was also checked
+against byte counts. The hash example used synthetic finalized
+sets. I checked the node sources and configuration against
+`b622788b9b2068618e2a0ff495f9a97ad18c2d5a`. No host, network,
+service, volume, timer or running node was changed or queried
+for these simulations. Boot, SELinux and the rehearsals remain
+unverified here.
+
+[variation]: https://github.com/dort/if/blob/5a53d61983870ee71044c47e839692b9512a0e8b/docs/shard_machine_variations/fedora_44.md
+[rules]: https://github.com/dort/if/blob/caf6ee70e3469ecca2186eb02e35037041c24b69/docs/shard_machine_guideline.md#remote-node
+[remove]: https://github.com/dort/if/blob/caf6ee70e3469ecca2186eb02e35037041c24b69/docs/shard_machine_guideline.md#removal
+[request]: https://github.com/dort/if/blob/caf6ee70e3469ecca2186eb02e35037041c24b69/docs/status/claude.md#2027-01-01-1501-utc
+[money]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/node/src/main/resources/defaults.conf#L602-L607
+[flags]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/docker/shard.yml#L278-L280
+[config]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/docker/conf/default.conf#L6-L22
+[retention]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/node/src/main/resources/defaults.conf#L338-L384
+[api]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/api/block_api.rs#L2244-L2258
