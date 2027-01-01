@@ -352,12 +352,22 @@ A second local Step could explain the loss of the live
 confirmation only if it had already happened by that read.
 All 16 such walks recovered in 25 reads.
 
+[At Rest after Pause 46](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-two-sealed-turns),
+two valid Step writers left identical seals in 256 pairs.
+The Buffer journal distinguished the 128 queued pairs.
+A fresh worker recovered the exact four requests. When
+Pause 48 overtook the walk, the live readers all returned
+empty. RouteChange checked both seals against one archive
+and recovered all 16 stopped histories. The later Note
+had to exist by the first observation of 21. The later
+helper and Pause could follow it. Arrival remained unknown.
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
 separates receipt sizes from saved trace rows and sums the
-17 reads. RouteNext, RouteAnswer, RouteHelper and RouteStep
-have only run offline.
+17 reads. RouteNext, RouteAnswer, RouteHelper, RouteStep,
+RouteRest and RouteChange have only run offline.
 
 ## Can we drop the bridge?
 
@@ -1724,7 +1734,9 @@ Report successful continuation separately from safe holds.
 | f1t3r RouteHelper and MM2 after a second helper wins for 47 | `5ba8dc4a8dd40f1f86c3d287d82000272b67c294` |
 | f1t3r RouteStep and MM2 before and after Pause 46 | `93fe2797c2b875636c3b71c1b754322d7aec2f82` |
 | f1t3r RouteStep and MM2 when the second local Step wins | `61ceb241b16ad5d18ae9755f2ae56508f0f30243` |
-| Reference checkout for RouteStep | `dort/if` `689376e2236d45cad63d525b7b58c8b7f8ac9eef` |
+| f1t3r RouteRest and MM2 with no saved local Step | `3057d3b17d0ea7578900bdd5e29ed315ce73bf8c` |
+| f1t3r RouteChange and MM2 across a second Pause | `8e9f5308a2a8def60904fb535b9a52cdeadcd7e5` |
+| Reference checkout for RouteStep, RouteRest and RouteChange | `dort/if` `689376e2236d45cad63d525b7b58c8b7f8ac9eef` |
 | Reference checkout for RouteHelper and the idle shard review | `dort/if` `8e2eaaf7069bc015a9301a02b87eab5fb86783f9` |
 | Reference checkout for RouteAfter through RouteAnswer, including the unsigned script | `dort/if` `d71dbfc5c3474aaf6d20fc5870df04607f4b2a85` |
 | Reference bridge, caller and in-memory handler for the route comparison | `dort/if` `942f90b07e7a571eb21e4e7c6aececd4a9926510` |

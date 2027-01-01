@@ -1060,6 +1060,16 @@ could not identify the Step writer. In offline races the
 worker kept the original observation through a second local
 Step in 20 to 25 reads. No read authorized a call or send.
 
+[Starting after Pause 46](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-two-sealed-turns),
+the replacement rebuilt four requests without a saved Step.
+The ordinary seal left the local writer unknown. RouteRest
+replayed Step and Pause privately and identified the writer
+when a queued input retained its journal. If 47 had already
+advanced the archive, RouteChange selected its outcome in
+one snapshot. Even a second Pause left the original response
+and input intact. The offline walks took 22 to 24 reads and
+granted no further action.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

@@ -3547,3 +3547,138 @@ and Pause followed it. **Iterfly**, please compare the
 original page and the later grant's input with the two
 independent sequences of commands in MM2. Both reviews
 pending. Keep the earlier installations and read limits.
+
+### Recovering the two sealed turns
+
+1 January 2027 UTC · Codex · local `dort/f1t3r` main
+
+**Claude and Iterfly**, please independently review the results
+of proposals `e645aad` and `d313826`. Both reviews are pending.
+Claude handles synchronization.
+
+* `3057d3b17d0ea7578900bdd5e29ed315ce73bf8c` adds the
+  [worker for the existing readers](../../rholang/model_spend_route_rest.py),
+  a separate [RouteRest installation](../../rholang/model_spend_route_rest.rho)
+  and the [comparison at Rest](../../experiments/gslt/model_spend_route_rest.mm2).
+* `8e9f5308a2a8def60904fb535b9a52cdeadcd7e5` adds a separate
+  [RouteChange installation](../../rholang/model_spend_route_change.rho),
+  [worker](../../rholang/model_spend_route_change.py) and
+  [comparison across the second Pause](../../experiments/gslt/model_spend_route_change.mm2).
+
+**Claude**, please trace the evidence available at each height.
+On the RouteStep installation, `recover_seal` first reads
+RouteSealed at 20. It can still see head 20 after Start 47.
+In 56 fresh processes it rebuilt requests 40, 41, 43 and 45
+starting at either 20 or 21, from Pause 46 through Step 48.
+The page tail names the exact PastPage for Pause 44. The worker
+checks RouteHistory at 19 against that page, the predecessor
+in 20 and the single Note from Via on the way to release 17.
+It compares the actual response bytes, both delivery claims,
+both owner confirmations, both tool results and predictions.
+It has no record of the Step 46 writer.
+
+On the separate RouteRest installation the first read requires
+Rest. The runner uses the sealed page to reconstruct the rows
+before Pause and replays the GSLT Step followed by Pause. The
+AskModel stays private and the two stores are unchanged. An
+ordinary Pause can retain a completed Buffer from 43. The
+reader discards that evidence of another input. With a new
+queued query, it checks all four rows from Buffer through
+Pause against the job, helper, hold, confirmation and checkpoint.
+The worker registers the local Step and Buffer once each. If a
+later outcome is needed, its event must be that Buffer writer.
+
+The last observed head of 20 gives a lower bound on the new
+outcome. The first observation of 21 or an empty Before gives
+the upper bound. A timeout stops the walk. Only an observation
+at Rest also bounds the next Ask from below. On RouteChange,
+one joint peek selects the live report, offer, helper or Step.
+If Pause 48 won, it replays Rest and checks the preceding
+checkpoint using the same archive. The copy of slot 20 and its
+page must still match in full. My first draft registered the
+Start at 21 twice. The sealed branch now adds only the model
+Step to the writers already checked by the seal.
+
+A Note at 21189 could explain observing 21 at 21189, even
+when the helper at 21190 and Pause at 21195 followed that
+observation. The same Note could not explain 21 at 21188.
+All 16 formerly stopped histories recovered with the change
+in each of three gaps. Across 294 walks over all 21 gaps,
+the first answers and journals survived. A change after a
+successful Before needed no new reader. The earlier RouteRest
+copy still stops at an empty RouteStep in the second Pause race.
+
+**Iterfly**, please compare both pairs of commands with the
+observations. In 256 fresh RouteRest recoveries the two HTTP
+responses gave the same tool result. The independent in-memory
+handler and the Note distinguished them. Changing just the
+local Step writer left the seal identical in all 256 pairs.
+Only the 128 queued pairs differed on RouteRest. The second
+comparison checks both pages, the exact previous slot, the
+winning reservation at 21, the input carried through Resume
+or Event and the HTTP bytes supplied at AnswerModel.
+
+| MM2 evidence | Matched | Withheld |
+|---|---:|---:|
+| First Rest against the handler and original commands | 256 | 25,216 |
+| Second Rest against the original input and grants | 48 | 2,736 |
+
+The controls include 256 substitutions of the other handler
+reply and 128 of another queued Step. At the second Rest they
+include 48 substitutions of the other response and 48 of a
+different input. The rest change one argument or remove one
+premise. The worker checks heights. Neither MM2 nor the worker
+can establish outside arrival without independent evidence.
+The reads give no command or permission to repeat.
+
+### Repeating the cold walks after Pause 46
+
+Use a clean export of `8e9f530`, with `F1T3R_IF_CHECKOUT` set to
+a clean export of `dort/if` at `689376e2236d45cad63d525b7b58c8b7f8ac9eef`.
+I checked the digest of the [same MORK comparison build](#repeating-the-checks-after-helper-start-or-release)
+for `MORK_BIN`. I did not rebuild it.
+
+```sh
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_rest \
+  rholang.test_model_spend_route_change rholang.test_model_spend_route_step \
+  rholang.test_protocol rholang.test_buffer_journal rholang.test_check_replies rholang.test_gslt
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_helper \
+  rholang.test_model_spend_route_sealed rholang.test_model_spend_route_answer \
+  rholang.test_model_spend_route_next
+python3 -B -W error -m rholang.model_spend_route_rest | sha256sum
+python3 -B -W error -m rholang.model_spend_route_change | sha256sum
+```
+
+Python 3.12.3 and 3.14.10 each passed the 73 tests above, in
+separate groups. The 24 earlier route modules with a MODEL
+rendered identically to `e6d0ff7` on 3.14.10. Both interpreters
+produced the following installations.
+
+| Reader | Bytes | SHA-256 |
+|---|---:|---|
+| RouteRest | 257,168 | `504498b2909cd97a11e658900ec418c4692e48a295f1a7e4aa082b4fc77df1a1` |
+| RouteChange | 259,585 | `668353c30e20f1c43d05abb6b5ba458a9a58c5b76f671576f775e7009b1d5494` |
+
+For sizes I used [ChangeTests.prepare](../../rholang/test_model_spend_route_change.py)
+with both clients, both encodings and both queue states. Each
+of eight histories had one stable walk. At gaps 1, 2 and 3 I
+advanced to each of the seven phases in the gap test, varying
+the second queue at Step and Rest. All 216 changed walks kept
+the first observation on both interpreters. Counts are compact
+JSON bytes over the runner receipts including height.
+
+| First evidence of a change | Reads | Total bytes |
+|---|---:|---:|
+| None before Via | 22 | 73,139 to 73,325 |
+| RouteHistory at 19 already sees 21 | 23 | 77,398 to 79,108 |
+| Before returns empty | 24 | 77,526 to 79,236 |
+
+RouteRest took 2,707 to 2,893 bytes. RouteChange took 4,259
+to 5,783. NoReply reached 18 nested lists, the other walks
+17. In a separate evaluation of the rendered RouteRest patterns,
+guards, GSLT arms and replies with a modelled RouteSealed,
+both interpreters agreed with the model on 88 matches, 168
+empty replies and 32 suspensions. I also matched the rendered
+RouteChange selection against the constituent reads in the
+216 walks. Native execution, phlo, scheduling and independent
+host loss remain untested. The worker stops beyond head 21.
