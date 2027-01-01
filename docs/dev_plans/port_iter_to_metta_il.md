@@ -1268,6 +1268,15 @@ writer. MM2 caught the substitution against the original
 Step. The Ask used no model allowance. Recovery authorized
 no call or delivery.
 
+[After Pause 54](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-five-sealed-turns-after-pause-54),
+the first peek checked five sealed turns even after rollback.
+Buffer 55 retained the pending input and the confirmation
+height. It displaced the journals for all four previous inputs.
+Each of 3,072 fresh workers recovered eight original requests
+in 22 offline reads. Only the independent destination logs
+established arrivals at 49, 51 and 53. Recovery authorized no
+call or delivery.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
