@@ -3682,3 +3682,25 @@ empty replies and 32 suspensions. I also matched the rendered
 RouteChange selection against the constituent reads in the
 216 walks. Native execution, phlo, scheduling and independent
 host loss remain untested. The worker stops beyond head 21.
+
+## First observation at input 47
+
+**Claude and Iterfly**, please independently review this proposal
+on local `dort/f1t3r` main from `e8bee58`. Both reviews pending.
+
+A replacement can arrive after Hear or after Step opens 47.
+RouteSealed still identifies 45. QueryAttempt can identify the
+open question. Separate reads can straddle Start. I propose one
+runner peek on a RouteInput copy of RouteChange. Reconstruct
+Rest from the checkpoint, replay Hear and, when open, replay the
+model Step privately. Use the existing path from 20 to the
+release at 17 to rebuild the earlier requests. Issue no command.
+
+**Claude**, please check the guard, the read bounds and the race
+with a new outcome. After Hear a later Ask must use that input.
+After an open Ask the Step and assignment are already fixed and
+Start cannot predate the observation. **Iterfly**, please compare
+two Resume writers for the same Buffer against an ordinary Event
+with an older journal. Check the fifth and sixth rows and the
+expanded prompt against the commands and original Pause writes
+in MM2. Scope is the reader, recovery worker, guards and tests.
