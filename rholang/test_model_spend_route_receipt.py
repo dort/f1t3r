@@ -13,6 +13,8 @@ from . import check_replies, helpers, model_body, model_flat, model_spend_route 
 from . import model_spend_route_receipt as receipt
 from .model_repair_race import CAPACITY
 from .test_activation_race import RUN
+from .test_buffer_journal import Trackers
+from .test_gslt import emitted
 from .test_model_past_repair import issue
 from .test_model_release_spend import A, B, start
 from .test_model_return import broken_relay_evidence
@@ -375,3 +377,77 @@ class ReceiptTests(ResultFixture):
                 self.assertEqual(item["delivery_status"][2], "held47")
                 self.assertEqual(item["delivery_events"][0], ["Buffered", "input49", 21196])
                 self.assertEqual(item["buffer"], ["Unknown"])
+
+    def test_which_writers_survive_the_next_step_and_pause(self):
+        # Only the comparison can see private slots. Step and Rest can
+        # return identical views for different surviving Resume writers.
+        tracker = Trackers(self.source)
+        arms = self.source.split("match [actor, facts, signal] {")[1].split("_ =>")[0].strip().splitlines()
+
+        def rewrite(actor, facts, command):
+            rule, = (v for arm in arms if (v := emitted(arm.strip(), actor, model_flat.pack(facts), command)))
+            return rule
+
+        for client, encoding in product((A, B), (0, 1)):
+            twins = {}
+            for writer in ("event47", "resume47", "alternate47"):
+                resumed = writer != "event47"
+                (_, _, asked), _ = self.turns(resumed, who=client, encoding=encoding, writer=writer)
+                _, _, (_, _, _, claimed) = self.outcomes47(asked, client, encoding)
+                _, (_, done, _, recorded) = self.deliveries(claimed)
+                for queued, pending in ((False, done), (True, recorded)):
+                    original = self.view(pending, ["RouteReceipt"], 21199)
+                    pauses = []
+                    for step in ("local48", "alternate48"):
+                        local = self.apply(pending, "agent", ["Step"], step, 21198, "Ask")
+                        pause = ["Answer", ["Number", 48], ["Rests"]]
+                        after = self.apply(local, "helper", pause, "pause48", 21199, "Pause")
+                        pauses.append(after)
+                        for state in (local, after):
+                            self.assertEqual(self.view(state, ["RouteReceipt"], 21199), [])
+                        opened = self.view(local, ["RouteStep"], 21199)
+                        rested = self.view(after, ["RouteRest"], 21199)
+                        self.assertEqual(opened[:3], original[:3])
+                        number, job, events = opened[3]
+                        self.assertEqual(events, [*original[3][2], ["Ask", step, 21198]])
+                        self.assertEqual(rested[1][2], [*events, ["Pause", "pause48", 21199]] if queued else [])
+                        self.assertEqual(bool(self.view(local, ["BufferedTurn", []], 21199)), queued)
+                        self.assertEqual(self.view(after, ["BufferedTurn", []], 21199), [])
+
+                        # Replay the emitted Step on the private prefix.
+                        # Its Ask is also attached to a completed Resume
+                        # journal in trackFollowing, until the next Buffer.
+                        facts = local[0]
+                        before = ["State", ["Turn", ["Think"]], ["At", facts[4][1]], facts[3], ["Ready"]]
+                        rule = rewrite("agent", before, ["Step"])
+                        self.assertEqual(rule, ["Ask", model_flat.pack(facts),
+                                                ["AskModel", number, model_flat.pack(facts[3][1])], []])
+                        ask = tracker.run("trackFollowing", model_flat.pack(pending[7]), "Ask", step, 21198, [], rule[1])
+                        self.assertEqual(ask, model_flat.pack(local[7]))
+                        # The tracker sees the new Past before sealPast
+                        # replaces those rows with a page cursor.
+                        pause_rule = rewrite("helper", facts, pause)
+                        self.assertEqual(pause_rule[1][3], ["Past", rested[0][0][1]])
+                        closed = tracker.run("trackFollowing", ask, "Pause", "pause48", 21199, [], pause_rule[1])
+                        self.assertEqual(closed, model_flat.pack(after[7]))
+                        copy = [before, *local[1:]]
+                        if queued:
+                            copy[7] = [job[1], events[:2], []]
+                        else:
+                            copy[6] = local[6][:2]
+                            if resumed:
+                                self.assertEqual(self.view(copy, ["RouteReceipt"], 21199), [])
+                                following = ["Ask", *opened[1][-1][1:], step, 21198]
+                                self.assertEqual(local[7][2], following)
+                                self.assertEqual(after[7][2], [*following, ["Pause", "pause48", 21199]])
+                                copy[7] = [*local[7][:2], []]
+                        self.assertEqual(copy, pending)
+                        self.assertEqual(self.view(copy, ["RouteReceipt"], 21199), original)
+
+                        if writer == "resume47":
+                            twins[queued, step] = local, after, opened, rested
+                        elif writer == "alternate47":
+                            old, sealed, first, last = twins[queued, step]
+                            self.assertEqual((opened, rested), (first, last))
+                            self.assertEqual((old == local, sealed == after), (queued, queued))
+                    self.assertEqual(pauses[0] == pauses[1], not (resumed or queued))
