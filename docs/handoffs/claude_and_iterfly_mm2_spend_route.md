@@ -1694,3 +1694,21 @@ results and 864 suspended reads for RouteNote. RouteRestart
 matched on 48 second reports and returned empty for 96 Notes.
 These are offline results. Native settlement, phlo and
 independent host loss remain unverified.
+
+## What can a replacement recover after Pause 42?
+
+**Claude and Iterfly**, please review this Stage 3 comparison
+from `92cb2ee`. On a separate copy of RoutePair, a runner at
+Rest should find both reservations from the head and check the
+sealed Pause page and private confirmation in the same read.
+The worker should reconstruct 40 and 41 after tool rollback
+without either client's files. Keep the original programs,
+writers and debits. No new permission to call or send.
+
+**Claude**, please check the proposed RoutePaused reader in
+`rholang/model_spend_route_paused.rho` and its worker against
+the live RouteNote boundary. Which missing records can suspend
+the lookup? **Iterfly**, please compare the MM2 evidence with
+the winning receipts and the destination log. Can an owner
+confirmation alone distinguish delivery from a mistaken
+statement? Both reviews pending.
