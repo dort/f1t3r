@@ -79,18 +79,28 @@ class WinnerFixture(IntakeFixture):
     def reference49(self, opened, client):
         return self.reference_grant(opened, client, 21205, number=49, height=21200)
 
+    def outcome_phases(self, opened, client):
+        won, held, noted, sealed = self.outcomes49(opened, client, 21205, 21225)
+        answer = ["AnswerModel", *start(opened)[1:], "s49", ["Wants", "open_tasks"],
+                  model_body.reports("s49")[0]]
+        late = self.apply(held, client, answer, "late49", 21225, "LateAnswer")
+        helper = self.apply(noted, "helper", ["Start", model_flat.pack(noted[2][1])],
+                            "send49", 21225, "Started")
+        return won, (held, late, noted, helper), sealed
+
 
 class WinnerTests(WinnerFixture):
     def test_six_original_requests_before_and_after_the_first_arrival(self):
         cases, controls = [], []
         prefix = self.first_three()
         for peer, encoding in product((A, B), (0, 1)):
+            response = model_body.response_bytes(model_body.reports("s49")[encoding])
             twins = {}
             for writer in ("event47", "resume47", "alternate47"):
                 for _, paused, script in self.sealed_inputs(prefix, peer, encoding, writer):
                     _, opened, *_ = self.later_states(paused, intake_at=21200)
                     for client in (A, B):
-                        self.compare_winner(paused, opened, script, client, twins, cases, controls)
+                        self.compare_winner(paused, opened, script, client, response, twins, cases, controls)
         self.assertEqual((len(cases), len(controls)), (96, 200))
         swap = {"East1": "West1", "West1": "East1"}
         for rows, _ in cases:
@@ -101,7 +111,7 @@ class WinnerTests(WinnerFixture):
             counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_spend_route_winner.mm2", cases + controls)
             self.assertEqual(counts, dict(NoArrivalYet=48, Arrival=48, withheld=len(controls)))
 
-    def compare_winner(self, paused, opened, script, client, twins, cases, controls):
+    def compare_winner(self, paused, opened, script, client, body, twins, cases, controls):
         queued = bool(script.job)
         prior, live = self.view(opened, ["RouteIntake"], 21205)
         won, ref = self.reference49(opened, client)
@@ -141,7 +151,6 @@ class WinnerTests(WinnerFixture):
                 self.apply(won, role, tagged(start(opened), routed.ROUTES[role]), "again", 21206, "Ignored")
 
             log = Path(root) / route
-            body = model_body.response_bytes(model_body.reports("s49")[encoding])
             self.assertEqual(helpers.finish_exchange(handlers[route], log, wire, body), (200, body))
             row, = helpers.read(log)
             self.assertEqual(base64.b64decode(row["body"]), ref.request["payload"])
@@ -176,14 +185,9 @@ class WinnerTests(WinnerFixture):
                 _, opened, *_ = self.later_states(paused, intake_at=21200)
                 for client in (A, B):
                     # The last possible read before the change is at 21225.
-                    won, held, noted, sealed = self.outcomes49(opened, client, 21205, 21225)
-                    answer = ["AnswerModel", *start(opened)[1:], "s49", ["Wants", "open_tasks"],
-                              model_body.reports("s49")[0]]
-                    late = self.apply(held, client, answer, "late49", 21225, "LateAnswer")
-                    helper = self.apply(noted, "helper", ["Start", model_flat.pack(noted[2][1])],
-                                        "send49", 21225, "Started")
+                    won, phases, sealed = self.outcome_phases(opened, client)
                     reads, expected = self.walk(won)
-                    for i, later in enumerate((held, late, noted, helper, sealed)):
+                    for i, later in enumerate((*phases, sealed)):
                         self.assertEqual(self.view(later, ["RouteWinner"], 21225), [])
                         for gap in range(1, 22):
                             with self.subTest(resumed=resumed, peer=peer, queued=bool(paused[2]),
@@ -334,3 +338,48 @@ class WinnerTests(WinnerFixture):
                 self.assertNotEqual(changed, self.source)
                 with self.subTest(old=old), self.assertRaises(ValueError):
                     check_replies.check(changed)
+
+    def test_what_the_first_outcome_for_49_retains_after_losing_the_winner_receipt(self):
+        # Only this comparison has the private cell and archive. RouteResult
+        # can identify the outcome without exposing the earlier Resume.
+        for queued, peer, client in product((False, True), (A, B), (A, B)):
+            twins = {}
+            for writer in ("event47", "resume47", "alternate47"):
+                (_, _, asked), _ = self.turns(writer != "event47", writer=writer)
+                _, _, outcomes = self.outcomes47(asked, peer)
+                _, (_, done, _, recorded) = self.deliveries(outcomes[-1])
+                _, paused, _ = self.close_turn(recorded if queued else done)
+                _, opened, *_ = self.later_states(paused, intake_at=21200)
+                won, phases, _ = self.outcome_phases(opened, client)
+                expected = self.view(won, ["RouteWinner"], 21225)
+                for i, state in enumerate(phases):
+                    self.assertEqual(self.view(state, ["RouteWinner"], 21225), [])
+                    _, result = issue(self.model, state, "runner", ["RouteResult"], "result", 21225)[3]
+                    phase, (saved, outcome, seal), trail = result
+                    self.assertEqual(phase, ("Held", "Held", "Offered", "Helper")[i])
+                    self.assertEqual(model_flat.pack([saved, trail]), [expected[0], expected[2]])
+                    if writer == "resume47":
+                        twins[i] = result, expected
+                    elif writer == "alternate47":
+                        other, before = twins[i]
+                        self.assertEqual(result, other)
+                        self.assertEqual(expected == before, queued)
+
+                    # Reconstruct the grant from this outcome, with the helper
+                    # now sealed at 21. Keep the actual route, debit and journal.
+                    if phase == "Held":
+                        frozen = outcome[3][4][1][1]
+                    else:
+                        _, assignment, base, context, offer, _, _ = outcome[2][1][1]
+                        frozen = [assignment, base, ["AwaitAnswer", offer[4], context]]
+                    fields, _, (_, number, (_, _, question, rows)) = frozen
+                    facts = ["State", ["NoTurn"], ["At", ["Next", number]], ["Past", rows], ["Model", number]]
+                    job = ["ModelJob", question, *fields]
+                    _, (_, pos, count, old, (_, (_, _, sent, _))) = seal
+                    self.assertEqual((pos, count), (21, 22))
+                    index = state[4]
+                    previous = [pos, [old[3], old[0]], dict(index[2], Send=sent), index[3]]
+                    copy = [facts, state[1], job, state[3], previous, *state[5:]]
+                    self.assertEqual(self.view(copy, ["RouteWinner"], 21225), expected)
+                    previous[2] = index[2]
+                    self.assertEqual(self.view(copy, ["RouteWinner"], 21225), [])
