@@ -1,17 +1,29 @@
-; Keep the Page from the original Pause, the replacement's Via row and
-; the offer at the first peek together. The release is two Notes back.
-(exec 11 (, (Pause44 $v $page $cursor)
+; Before returns the path directly unless a later outcome displaces 20.
+(exec 11 (, (Before $v 20 $step $start) (Via $v 19 $old $row 17 20))
+         (, (Path $v $step $start $old $row)))
+; After an explicit empty verdict check the original Note with only
+; its delivery field removed. Compare both the Pause and report writers.
+(exec 12 (, (Before $v 20 $step $start) (EmptyBefore $v)
+            (Continue $v 21 20 $step $start) (Via $v 19 $old $row 17 21)
+            (AtOffer $v $step $start $grant $note)
+            (Pause46 $v $page)
+            (Sealed45 $v 20 21 $grant $note $page)
+            (ModelReported $v $writer $lost $who $winner $ask NoReply)
+            (Held47 $v 21 $step $start $writer $lost $who $winner $ask NoReply))
+         (, (Path $v $step $start $old $row)))
+
+; Both paths must cross the Note checked at 19 and the original Pause.
+(exec 13 (, (Pause44 $v $page $cursor)
             (Won43 $v $old $grant $request)
             (Sealed $v $at 19 20 $old $grant $page)
             (Archived $v $at 43 $old $cursor $request)
-            (Before $v 20 $step $start)
-            (Via $v 19 $old $row 17 20)
+            (Path $v $step $start $old $row)
             (ExpectedRow $v $row))
          (, (Previous $v $at $old $cursor $step $start)))
 
 ; Compare the Step, winning client and original payload with the Note's
 ; predecessor and first debit, and the replacement's expanded question.
-(exec 12 (, (Previous $v $at $old $cursor $step $start)
+(exec 14 (, (Previous $v $at $old $cursor $step $start)
             (Ask $v 45 $input $step $cursor $context $version $through)
             (ModelStarted $v 45 $input $step $start $who $route $when $version)
             (Reserved $v 45 $input $step $start $who $route $when $version)
@@ -23,11 +35,11 @@
 
 ; The other route saw no arrival. Only the comparison has the response
 ; logged at the handler, before any serialization by the client.
-(exec 13 (, (Bound $v $at $step $start clientA East1 $request) (Handler $v West1 0))
+(exec 15 (, (Bound $v $at $step $start clientA East1 $request) (Handler $v West1 0))
          (, (Check $v $at $step $start clientA East1 $request)))
-(exec 14 (, (Bound $v $at $step $start clientB West1 $request) (Handler $v East1 0))
+(exec 16 (, (Bound $v $at $step $start clientB West1 $request) (Handler $v East1 0))
          (, (Check $v $at $step $start clientB West1 $request)))
-(exec 15 (, (Check $v $at $step $start $who $route $request)
+(exec 17 (, (Check $v $at $step $start $who $route $request)
             (Handler $v $route 1)
             (Arrival $v $route $step $request 200 $response)
             (Note $v $who $start $writer $when $value $prediction)

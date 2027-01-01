@@ -67,6 +67,30 @@ class RouteAnswer(following.RouteNext):
 MODEL = RouteAnswer(following.MODEL.client, following.MODEL.cutoff)
 
 
+def check_displacement(run, read, heights, item, grant, slot, writers):
+    """After an empty Before require both the sealed offer and the report that displaced it."""
+    bound = heights[-1][2]
+    reader, view = audit.checked_read(run, read, ["RouteNext"])
+    at = heights[-1][2]
+    match view:
+        case [reservation, report, [[cursor, rows],
+              [_, _, _, _, [_, [_, _, ["helper", sender, sent] as delivery, _]]] as history]]:
+            pass
+        case _:
+            raise ValueError("missing sealed delivery for 45")
+    held, frozen = following.checked_hold(run, reader, at, reservation, report, writers, position=21)
+    require(type(sent) is int and item["observed"] <= sent <= held["report"][1] <= bound,
+            "delivery or report outside displacement interval")
+    previous, (step, record, _, body) = slot
+    check_receipt(dict(history=history), dict(history=[
+        at, 20, 21, grant, [previous, [step, record, delivery, body]]]))
+    chunk, tail = repair.checked_page(cursor, rows, 4, reader, writers)
+    check_receipt(dict(tail=tail), dict(tail=item["context"][3][-1]))
+    repair.check_delivery(run, chunk, record[4], dict(delivery=delivery, value=item["value"]), writers)
+    following.check_predecessor(dict(item, delivery=delivery, checkpoint=cursor), held, frozen[1], frozen[2][2])
+    writers.extend([sender, held["event"], *held["key"]])
+
+
 def recover(run, batch, heights, *, capacity):
     """Observe the offer once. Follow the immutable history even if a helper wins later."""
     run_id(run)
@@ -90,10 +114,18 @@ def recover(run, batch, heights, *, capacity):
         adoption=repair.decision(store, current["base"]), value=current["value"], prediction=current["prediction"]))
     following.check_predecessor(current, item, item["base"], item["context"])
     item.update(status="Offered", observed=at, head=20, model_route=route, recipe=recipe, destination="Unknown")
-    ref, path = audit.checked_read(run, read, ["ReleaseHistory", "Before", [20, step, start]])
+    pin = [20, step, start]
+    ref, path = audit.checked_read(run, read, ["ReleaseHistory", "Before", pin], allow_empty=True)
     writers.extend([event, step, start, item["note"], ref])
+    count = 20
+    if path == []:
+        check_displacement(run, read, heights, item, grant, slot, writers)
+        count = 21
+        ref, path = audit.checked_read(run, read, ["ReleaseHistory", "Continue", count, pin])
+        writers.append(ref)
     prior = following.checked_via(path, current, previous[1][4])
-    proof = sealed.rebuild(run, batch, heights, capacity, current, assignment, writers, ref, prior, head=20)
+    proof = sealed.rebuild(run, batch, heights, capacity, current, assignment, writers, ref, prior,
+                           head=count, max_head=21)
     return following.expand_next(run, proof, item, fields, recipe, item["context"], chunk, capacity)
 
 

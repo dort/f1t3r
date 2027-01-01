@@ -84,16 +84,16 @@ class RouteNext(sealed.Sealed):
 MODEL = RouteNext(sealed.MODEL.client, sealed.MODEL.cutoff)
 
 
-def checked_hold(run, reader, at, grant, view, writers):
+def checked_hold(run, reader, at, grant, view, writers, *, position=20):
     match view:
         case ["Held", author, lost, ["Recorded", _, _, previous, entry] as record, late]:
-            check_receipt(dict(header=record[1:3]), dict(header=[at, 20]))
+            check_receipt(dict(header=record[1:3]), dict(header=[at, position]))
         case _:
-            raise ValueError("missing first report at 20")
-    item, frozen = hold.routed_report(run, reader, at, previous, entry, grant, position=20)
+            raise ValueError(f"missing first report at {position}")
+    item, frozen = hold.routed_report(run, reader, at, previous, entry, grant, position=position)
     check_receipt(dict(report=view[1:3]), dict(report=entry[1][2:]))
     repair.no_reply(item, writers, at, author, lost, late)
-    return dict(item, status="Held", head=20), frozen
+    return dict(item, status="Held", head=position), frozen
 
 
 def via_note(run, read, heights, writers, item, current, slot):

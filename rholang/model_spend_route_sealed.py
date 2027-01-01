@@ -138,12 +138,12 @@ def recover(run, batch, heights, *, capacity):
     return dict(proof, displaced=displaced)
 
 
-def rebuild(run, batch, heights, capacity, current, assignment, writers, ref, prior, *, head):
+def rebuild(run, batch, heights, capacity, current, assignment, writers, ref, prior, *, head, max_head=20):
     """Use the verified release at 17 to expand the archived Note at 19."""
     recipe = current["recipe"]
     frozen = [[*assignment, recipe], current["base"], ["AwaitAnswer", ["Number", 43], current["context"]]]
     proof, full = resume.expand_history(run, batch, heights, capacity, ref, heights[-1][2], prior,
-                                        frozen, current["previous"], writers, head=head)
+                                        frozen, current["previous"], writers, head=head, max_head=max_head)
     second = proof["second"]
     check_receipt(dict(result=current["value"], prediction=current["prediction"]),
                   dict(result=second["value"], prediction=second["prediction"]))

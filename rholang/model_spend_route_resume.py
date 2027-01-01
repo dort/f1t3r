@@ -36,7 +36,7 @@ def recover(run, batch, heights, *, capacity):
     return dict(proof, successor=following)
 
 
-def expand_history(run, batch, heights, capacity, reader, at, prior, frozen, previous, writers, *, head=19):
+def expand_history(run, batch, heights, capacity, reader, at, prior, frozen, previous, writers, *, head=19, max_head=20):
     """Join archived 41 to its Pause and both private reservations before rebuilding 43."""
     read = model_past.verified_reader(batch, heights)
     answer, confirmation = audit.prior_pair(run, reader, at, head, 19, prior)
@@ -47,18 +47,18 @@ def expand_history(run, batch, heights, capacity, reader, at, prior, frozen, pre
     writers.append(ref)
     observed = heights[-1][2]
     first, second, original, earlier, count = sealed_pair(
-        run, reader, at, prior, answer, observed, pair, writers)
+        run, reader, at, prior, answer, observed, pair, writers, max_head=max_head)
     proof = restart.expand_requests(run, batch, heights, capacity, first, second, original, answer[1],
-                                    earlier, writers, initial=count, min_head=count, max_head=20)
+                                    earlier, writers, initial=count, min_head=count, max_head=max_head)
     full = [*frozen[2][2][:3], [["User", "query-send"], *chunk, *proof["second"]["context"][3][1:]]]
     return proof, full
 
 
-def sealed_pair(run, reader, at, prior, answer, observed, pair, writers):
+def sealed_pair(run, reader, at, prior, answer, observed, pair, writers, *, max_head=20):
     """Join by the full report and Note. Only the old late slot may fill between reads."""
     match pair:
         case [saved, [_, _, count, reservation, slot], [[_, _, _, _, _, _, late, _] as repeated, earlier]]:
-            require(type(count) is int and prior[2] <= count <= 20, "wrong pair head")
+            require(type(count) is int and prior[2] <= count <= max_head, "wrong pair head")
         case _:
             raise ValueError("missing sealed reservations")
     first, original = hold.routed_report(run, reader, at, prior[3], prior[4], saved)
