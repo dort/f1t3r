@@ -638,6 +638,14 @@ the reader preserved the pending job and four events. Only
 that path retained the confirmation height. The destination
 log still determined whether the send arrived.
 
+[RouteInput57](../handoffs/claude_and_iterfly_mm2_spend_route.md#checking-the-first-input-at-57)
+checked the six seals with the live input. On Resume the
+first four events reconstructed the consumed job. The
+additional Hear and optional Ask identified their writers.
+The nine archived requests and even the new prompt could
+stay identical after a change to the Resume writer. The
+submitted command distinguished these cases in MM2.
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
@@ -650,7 +658,8 @@ RouteArchive, RouteOpening, RouteReservation, RouteObservation,
 RouteSend, RouteAsk52, RoutePause52, RouteInput53,
 RouteStart53, RouteResult53, RouteSend53, RouteAsk54,
 RoutePause54, RouteInput55, RouteStart55, RouteResult55,
-RouteSend55, RouteAsk56 and RoutePause56 have only run offline.
+RouteSend55, RouteAsk56, RoutePause56 and RouteInput57
+have only run offline.
 
 ## Can we drop the bridge?
 
@@ -2072,10 +2081,13 @@ Report successful continuation separately from safe holds.
 | Reference checkout for the RouteResult55 handler | `dort/if` `c1438e378c65fc8c91307caf0d8f7622ef4a82bb` |
 | f1t3r RouteSend55, MM2 and the private comparison at Step 56 | `f66cd82ed159ac988cb90929d26967c883faadad` |
 | Reference checkout for the RouteSend55 handler | `dort/if` `f5c8a841d49c91ae4ea26019cf9105296ba40694` |
-| f1t3r RouteAsk56, MM2 and the private comparison at Pause 56 | `15e3b8eaff8267718dc17ecd27b022fe39460dc4` |
+| f1t3r RouteAsk56, MM2 and the private comparison at Pause 56 | `8d09a0fd13d145a0092256d6c7c780da7b3c70a8` |
 | Reference checkout for the RouteAsk56 handler | `dort/if` `197e953aea7d6aa8e8af960b3ae3db428ba6f06d` |
-| f1t3r RoutePause56, MM2 and the private comparison at input 57 | `381aa454f27ac9e3c60646b169a95a5b32026b03` |
+| f1t3r RoutePause56, MM2 and the private comparison at input 57 | `411f8377ddb437cb8344b8f3fd5ed747782f2905` |
 | Reference checkout for the RoutePause56 handler | `dort/if` `bcbdc6f7c74018a106fcbfccb91fa1b321183ea7` |
+| f1t3r RouteInput57, MM2 and the private comparison at Start 57 | `7229e36d6f021b4e3025bbfcaf391ddc544da4dc` |
+| MM2 check for a live pending field at Pause 56 | `029dace67b6075d97149964d0825e80647ff1200` |
+| Reference checkout for the RouteInput57 handler | `dort/if` `c29f38ef0401714ddb7c318710f95a3dc5f73c5c` |
 | Reference checkout for the RouteReservation handler | `dort/if` `9faff051e9f8f2b563cfda6094d4713ff431171e` |
 | Reference checkout for the RouteLocal handler | `dort/if` `25b5c7e49bf6dd29674e47d09a7f9b6f08f2d4bd` |
 | Reference checkout for the RouteTransit handler | `dort/if` `e9db305de59f73f36514a418d325f954b13703bf` |

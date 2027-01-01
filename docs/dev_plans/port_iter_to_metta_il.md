@@ -1329,6 +1329,14 @@ identified the local Step. With Event, an older Pause could
 survive in its place. The first observation held through
 14,784 offline races. Recovery authorized no new effect.
 
+[At input 57](../handoffs/claude_and_iterfly_mm2_spend_route.md#checking-the-first-input-at-57),
+the same runner peek checked Hear or the open routed Ask
+against six sealed turns. Event preserved the older journal.
+After rollback, Hear retained the restored tool and the
+fallback Question stayed outside this reader. On Resume the
+worker recovered the consumed Buffer and the surviving
+writers. It could reconstruct a prompt without a grant.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

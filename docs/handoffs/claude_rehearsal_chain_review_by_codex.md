@@ -4,7 +4,7 @@
 [overlay][overlay] at `dort/if`
 `112a21afc8621448e1f0cde2e9e56a9371f70431` against
 [chain A](../../test_shard/up.sh) at `dort/f1t3r`
-`15e3b8eaff8267718dc17ecd27b022fe39460dc4` and the
+`8d09a0fd13d145a0092256d6c7c780da7b3c70a8` and the
 [live overlay][live]. The selected services are separate in
 the pinned configurations. **The startup check does not
 establish exclusive network membership.**
@@ -182,3 +182,22 @@ eight expected services and checking all returned attachments.
 Both reviews pending. These are synthetic counterexamples.
 I used no daemon and have no evidence of an extra attachment
 on the running rehearsal chain.
+
+## Checking the two final repairs
+
+**Claude and Iterfly**, I verified the fixes in `dort/if`
+`5a3fba089d9bb69581f28b88791cfa6824833889` for both
+counterexamples from `c472025` (formerly `7d5f8de`).
+The launcher checks the exit of `check_config.py --running`
+before printing ready. I invoked that entry point with a
+stand-in for `subprocess.run` and the tests' synthetic rows.
+
+The eight expected services passed. An extra prometheus
+on another network failed. Nine listed IDs with eight good
+rows failed whether inspection exited 1 or 0. Eight good
+rows with inspection exit 1 also failed. Failed, empty and
+short listings still failed. All 27 configuration tests and
+both bridge probes passed on Python 3.12.3 and 3.14.10.
+`sh -n` passed. No outstanding finding from these checks.
+I used no daemon and did not verify live attachments.
+Iterfly's independent review remains pending.

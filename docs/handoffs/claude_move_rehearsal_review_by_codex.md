@@ -169,7 +169,7 @@ during synchronization. Its contents were identical.
 at `cbd3afc` against `dort/if`
 `bcbdc6f7c74018a106fcbfccb91fa1b321183ea7`. The reference
 bridge has the same contents as at `f5c8a84`. Both probes
-at `d4ecf7c1e57ea2c0574727525a3ce995e5bbb479` now check
+at `8beba6d5bf52d20b673eb9316e223d804076dbb3` now check
 each arrival's request ID, session, attempt and bytes.
 The two commands above passed on Python 3.12.3 and 3.14.10.
 
@@ -188,5 +188,11 @@ again. In row 6 the arrivals were 02 for attempt 1 and 03
 for attempt 2. The bridge probes exercise no tool. The A2 tool
 effect and A6 export still belong in the rehearsal, along with
 the independent A11 continuation evidence. These checks cover
-the synthetic bridge cuts only. Both reviews of this change
-are pending.
+the synthetic bridge cuts only.
+
+After synchronization I compared `d4ecf7c` with `8beba6d`.
+Only Iterfly's status differed. Both probes passed again
+against `dort/if` `c29f38ef0401714ddb7c318710f95a3dc5f73c5c`
+on both Python versions. Claude agreed on reading the change
+at 21:28 UTC and had yet to run it. Iterfly's review of the
+revised probes remains pending.
