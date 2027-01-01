@@ -82,7 +82,7 @@ def evidence(script, ref, body, accepted, buffered, writer, cursor, view, proof,
         queued = ["held49", "input51", "query-send"]
         expected = [["Buffered", "input51", 21209], ["Recorded", "owner49", 21210], *suffix]
         rows.extend([
-            ("Buffer51", ref.full[2][1], atom(queued)), ("Queued", atom(job[1])),
+            ("Buffer51", ref.full[2][1], atom(queued)), ("Queued", atom(job[1] if job else [])),
             ("BufferedAt51", atom(queued), atom(["Buffered", queued, []]), atom(expected), writer, atom(21210)),
         ])
     elif script.job:

@@ -98,7 +98,7 @@ class ReservationTests(ReservationFixture):
                         for who in (A, B):
                             self.compare_grant(script, prior, body, accepted, logs, rested, asked, who, cases, controls)
 
-        self.assertEqual((len(cases), len(controls)), (768, 864))
+        self.assertEqual((len(cases), len(controls)), (768, 1040))
         # Exercise every omission and single-field change once per fact
         # layout and verdict, including the displaced-journal layouts.
         seen = set()
@@ -114,7 +114,7 @@ class ReservationTests(ReservationFixture):
             if verdict[0] == "Arrival":
                 controls.append(([(*row[:2], "2", row[3]) if row[:2] == ("Handler51", verdict[-2]) else row
                                   for row in rows], None))
-        self.assertEqual((len(seen), len(controls)), (40, 14_660))
+        self.assertEqual((len(seen), len(controls)), (40, 14_836))
         if os.getenv("MORK_BIN"):
             counts = Counter()
             for part in range(4):
@@ -163,6 +163,25 @@ class ReservationTests(ReservationFixture):
                 self.assertEqual(rebuilt["grant"]["request_body"], item["request_body"])
                 self.assertNotEqual(rebuilt["grant"]["buffer"], item["buffer"])
                 controls.append((evidence(*args, other.views[0], rebuilt, delivered, current)[0], None))
+
+            # Erase the entire surviving journal on a synthetic copy.
+            # Its absence can resemble an unbuffered Event. Only the
+            # original command distinguishes the two histories.
+            missing = deepcopy(won)
+            missing[7] = []
+            other, rebuilt = self.walk(missing)
+            for key in (*KEYS, "outcome", "grant"):
+                self.assertEqual(rebuilt[key]["request_body"], proof[key]["request_body"])
+            if rested[2] or script.job or script.trail:
+                target = "grant" if rested[2] else "outcome" if script.job else "result"
+                self.assertTrue(proof[target]["buffer"])
+                self.assertEqual(rebuilt[target]["buffer"], [])
+                controls.append((evidence(*args, other.views[0], rebuilt, delivered, current)[0], None))
+            else:
+                # Three Events leave an older input at 43 outside the
+                # three seals. This reader never attested its journal.
+                self.assertEqual(won[7][0][1], "input43")
+                self.assertEqual((other.views[0], rebuilt), (view, proof))
 
             path = Path(root) / route
             response = model_body.response_bytes(model_body.reports("s51")[0])
