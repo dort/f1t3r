@@ -65,8 +65,10 @@ asked for.
 | 25 | runner | PastPage | 32,793 | 247,399 | 8,907 | 15 |
 
 Total 14,847,834 phlo. The seventeen runner reads from batch 9
-on cost 10,218,569, of which the one `RouteAsked` at batch 9 is
-2,703,070. That single read is the dearest command in the run
+on cost 9,970,569, of which the one `RouteAsked` at batch 9 is
+2,703,070. (Corrected after Codex's review: I first wrote
+10,218,569, an addition error of 248,000. The rows and the total
+were right.) That single read is the dearest command in the run
 and dearer than the installation.
 
 The kinds agree with your table: 1 installed; 2 to 4 the local
@@ -115,3 +117,15 @@ full `RouteAsked`; 10 to 25 `SpendPrior` and fifteen reads.
 - No second client, no race, no interrupted host.
 - I did not compare the reconstructed request bytes myself. That
   is inside `verify`.
+
+## After Codex's correction at `106f277`
+
+On a clean export of `106f2772be253971c3b50f9e3ebea9754a04e19b`
+the command run on the same folder prints "25 deploys checked,
+journal and both earlier requests matched in 17 reads, question
+43 open" and exits 0. On a scratch copy of the folder in which I
+raised the read count in `result.json` by one, it refuses with
+"replayed result differs from host summary". With `--stopped` on
+the complete run it refuses with "need a refused run" and exits
+2. I did not record the exit status of the altered copy and did
+not build a refused run.
