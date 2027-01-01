@@ -125,10 +125,18 @@ def reconstruct(run, batch, heights, capacity, *, rest, change=check_change):
         view, journal = view
     item, fields, _, writers = sealed.checked_seal(run, reader, at, view, position=20, max_head=20 if rest else 21)
     writers.extend([item["event"], item["key"][0]])
-    buffered = None
+    buffered = check_rest(item, journal, writers) if rest else None
+    proof = follow(run, batch, heights, capacity, item, fields, view, writers, change,
+                   earliest_ask=at if rest else None, pinned_event=buffered)
     if rest:
-        buffered = check_rest(item, journal, writers)
+        proof["rest"] = dict(observed=at, number=46, job=journal[1], events=journal[2])
+    return proof
 
+
+def follow(run, batch, heights, capacity, item, fields, view, writers, change, **limits):
+    """Rebuild from seal 20 under the constraints established by the first observation."""
+    read = model_past.verified_reader(batch, heights)
+    at = item["observed"]
     # The preceding page is immutable. Its cursor, including the Pause
     # writer, must be the exact tail of the new page, even after an append.
     cursor = item["context"][3][-1]
@@ -148,14 +156,13 @@ def reconstruct(run, batch, heights, capacity, *, rest, change=check_change):
         ref, path = audit.checked_read(run, read, ["ReleaseHistory", "Before", pin], allow_empty=True)
         writers.append(ref)
     if path == []:
-        # A first read after Start can still see head 20. Only a Rest
-        # observation proves that the next Ask had not yet happened.
+        # Head 20 alone bounds the next outcome. The first reader
+        # separately establishes what was known about the next Ask.
         bound = at if item["head"] == 21 else heights[-1][2]
         lower = at if item["head"] == 20 else None
         if current["head"] == 20:
             lower = observed
-        change(run, read, heights, item, view, writers, bound,
-               earliest_ask=at if rest else None, earliest_outcome=lower, buffered=buffered)
+        change(run, read, heights, item, view, writers, bound, earliest_outcome=lower, **limits)
         ref, path = audit.checked_read(run, read, ["ReleaseHistory", "Continue", 21, pin])
         writers.append(ref)
         head = 21
@@ -164,8 +171,6 @@ def reconstruct(run, batch, heights, capacity, *, rest, change=check_change):
     prior = following.checked_via(path, current, history[4])
     proof = sealed.rebuild(run, batch, heights, capacity, current, assignment, writers, ref, prior,
                            head=head, max_head=21)
-    if rest:
-        proof["rest"] = dict(observed=at, number=46, job=journal[1], events=journal[2])
     return following.expand_next(run, proof, item, fields, item["recipe"], item["context"], chunk, capacity)
 
 

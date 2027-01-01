@@ -159,12 +159,12 @@ def check_displacement(run, read, heights, item, grant, slot, writers, *, kind, 
         confirmed = [sender, *chunk[1][2][2:]]
         check_receipt(dict(writers=confirmed[:len(phase) - 1]), dict(writers=phase[1:]))
     check_outcome(run, reader, at, name, reservation, outcome, prior, writers, offer_bound, bound,
-                  earliest_ask=item["observed"], buffered=local["job"][1][1] if local and local["job"] else None)
+                  earliest_ask=item["observed"], pinned_event=local["job"][1][1] if local and local["job"] else None)
     writers.append(sender)
 
 
 def check_outcome(run, reader, at, name, reservation, outcome, prior, writers, offer_bound, bound, *,
-                  earliest_ask=None, earliest_outcome=None, buffered=None):
+                  earliest_ask=None, earliest_outcome=None, pinned_event=None, opening=None):
     """Check the change at 21 against the last known head of 20 and the first evidence of 21."""
     if name != "RouteNext":
         later, _, _ = checked_answer(run, reader, at, reservation, outcome, prior, 21,
@@ -181,20 +181,26 @@ def check_outcome(run, reader, at, name, reservation, outcome, prior, writers, o
         when = later["report"][1]
         following.check_predecessor(prior, later, frozen[1], frozen[2][2])
     check_successor(later, writers, when, earliest_ask=earliest_ask, earliest_outcome=earliest_outcome,
-                    buffered=buffered)
-    writers.extend(later["key"])
+                    pinned_event=pinned_event, opening=opening)
+    writers.append(later["key"][1])
 
 
-def check_successor(later, writers, when, *, earliest_ask, earliest_outcome, buffered):
+def check_successor(later, writers, when, *, earliest_ask, earliest_outcome, pinned_event, opening=None):
     require(earliest_outcome is None or earliest_outcome <= when, "outcome predates last observation of 20")
     require(earliest_ask is None or earliest_ask <= later["through"] - model_clients.WINDOW,
             "later Ask predates first observation")
-    if buffered is None:
+    # Register each writer once, even when the earlier peek already
+    # witnessed the event (Buffer or Event) or the open Step itself.
+    if pinned_event is None:
         writers.append(later["event"])
     else:
-        # Resume uses the Buffer deploy as the event. It is one writer
-        # witnessed twice, and no other input can overtake that slot.
-        require(later["event"] == buffered, "later question skipped the buffered input")
+        require(later["event"] == pinned_event, "later question skipped the buffered input or observed Event")
+    if opening is None:
+        writers.append(later["key"][0])
+    else:
+        require(opening["observed"] <= later["started"], "Start predates the open Ask observation")
+        check_receipt(dict(step=later["key"][0], through=later["through"], recipe=later["recipe"]),
+                      dict(step=opening["step"], through=opening["assignment"][1], recipe=opening["recipe"]))
 
 
 def recover(run, batch, heights, *, capacity):

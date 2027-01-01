@@ -1,0 +1,163 @@
+"""Recover the input and any open question after a sealed single-debit turn."""
+from pathlib import Path
+
+from . import (check_replies, gslt, last_batch, model_clients, model_clients_worker, model_encoding_worker,
+               model_past, model_past_worker as past, model_spend_audit as audit, model_spend_route_asked as asked,
+               model_spend_route_change as change, model_spend_route_rest as rest,
+               model_spend_route_sealed as sealed, pending_query)
+from .probe import require
+from .protocol import check_receipt, run_id
+
+
+class RouteInput(change.RouteChange):
+    def install(self, run, keys, *, preferred):
+        source = super().install(run, keys, preferred=preferred)
+        route = last_batch.reader_route(
+            run, "RouteInput", '["RouteInput"]',
+            "@facts, @store, @job, @journal <<- cell & @index <<- archive",
+            "routeInput!(facts, store, job, journal, index, height, *result)")
+        prior = f'            ["{run}", ["RouteChange"]] =>'
+        layer = Path(__file__).with_suffix(".rho").read_text()
+        for old, new in (("routeRest, routeChange,", "routeRest, routeChange, routeInput,"),
+                         ("  contract entry(", layer + "\n  contract entry("), (prior, route + prior)):
+            require(source.count(old) == 1, "unexpected RouteChange installation")
+            source = source.replace(old, new)
+        check_replies.check(source)
+        return source
+
+    def transition(self, state, actor, signal, deploy, *, run, height, preferred):
+        if signal != ["RouteInput"]:
+            return super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
+        if actor != "runner":
+            return "Ignored", state, ["Quiet"], []
+        view = self.route_input(state, run, height, deploy, preferred)
+        if view is None:
+            return None
+        return "RouteInput", state, ["Quiet"], [deploy, view]
+
+    def route_input(self, state, run, height, deploy, preferred):
+        facts, store, job, decisions, _, _, steps, journal = state[:8]
+        match facts, job, steps:
+            case _, ["Request", source], []:
+                heard, trail, attempt, limit = facts, journal, [], height
+            case (["State", ["NoTurn"], _, rows, ["Model", number]],
+                  ["ModelJob", ["Question", source, step] as question, "clientA", _, [], _],
+                  ["ModelAsk", writer, at, ["Request", event], repair, counter]) \
+                    if (writer == step and source == event and source != step and repair == store[1]
+                        and counter == ["At", number] and 0 <= at <= height):
+                trail = asked.before_ask(journal, source, step, at)
+                current = pending_query.read([facts, store, question, decisions])
+                if trail is None or len(current) != 2:
+                    return []
+                heard = ["State", ["Turn", ["Think"]], counter, rows, ["Ready"]]
+                copy = [heard, store, ["Request", source], *state[3:6], [], trail, *state[8:]]
+                kind, after, effect, details = super().transition(
+                    copy, "agent", ["Step"], step, run=run, height=at, preferred=preferred)
+                if (kind, after[:3], effect, details) != ("Ask", state[:3], ["Quiet"], []):
+                    return []
+                attempt, limit = [job[2:], *current], at
+            case _:
+                return []
+        match heard:
+            case ["State", ["Turn", ["Think"]], counter,
+                  ["Past", ["Add", ["User", "query-send"], ["Add", _, ["Nil"]] as tail]], ["Ready"]]:
+                before = ["State", ["Turn", ["Rest"]], counter, ["Past", tail], ["Ready"]]
+            case _:
+                return []
+        match trail:
+            case []:
+                pending, prior, evidence = [], [], []
+            case [[_, old, _], [_, _, _, _, _, ["Ask", _, _]], _] if old != source:
+                pending, prior, evidence = [], trail, []
+            case [[_, event, "query-send"] as saved, [_, _, _, ["Pause", _, when], ["Hear", _, resumed]], []] \
+                    if event == source and when <= resumed <= limit:
+                pending, prior, evidence = ["Buffered", saved, []], [saved, trail[1][:4], []], journal
+            case _:
+                return []
+        copy = [before, store, pending, *state[3:6], [], prior, *state[8:]]
+        view = self.route_rest(copy, run, height, deploy, preferred)
+        if not view:
+            return view
+        seal, _ = view
+        _, (_, _, _, (_, _, previous, *_), (_, (_, note, (_, _, sent), _))) = seal
+        if (gslt.reduce("agent", before, ["Event", "query-send"]) == ["Hear", heard, ["Quiet"], []]
+                and source != previous and store == note[3][1] and sent <= limit
+                and (not attempt or attempt[1] == note[2])):
+            return [facts, ["Request", source], evidence, attempt, seal]
+        return []
+
+
+MODEL = RouteInput(change.MODEL.client, change.MODEL.cutoff)
+
+
+def check_opening(at, attempt, source, item, writers):
+    """An unclaimed Step freezes a prompt but grants no call."""
+    match attempt:
+        case [fields, _, ["AwaitAnswer", _, ["Context", _, ["Question", _, str(step)], _]]]:
+            pass
+        case _:
+            raise ValueError("missing open question")
+    assignment, recipe = model_encoding_worker.assignment(fields)
+    start = model_clients_worker.check_assignment(*assignment, at)
+    require(assignment[0] == past.A and start == [], "expected an open Ask")
+    when = assignment[1] - model_clients.WINDOW
+    require(item["delivery"][2] <= when, "Ask predates helper Start")
+    context = ["Context", item["context"][1], ["Question", source, step],
+               [["User", "query-send"], item["checkpoint"]]]
+    check_receipt(dict(attempt=attempt), dict(attempt=[fields, item["base"], ["AwaitAnswer", ["Number", 47], context]]))
+    writers.append(step)
+    return dict(observed=at, number=47, source=source, step=step, asked=when, assignment=assignment, recipe=recipe)
+
+
+def check_trail(trail, source, item, opening, writers):
+    if trail == []:
+        writers.append(source)
+        return
+    match trail:
+        case [[_, _, "query-send"] as saved, [a, b, c, ["Pause", _, pause] as d, ["Hear", resumed, when], *end], []]:
+            pass
+        case _:
+            raise ValueError("invalid input journal")
+    journal = [["Number", 46], ["Buffered", saved, []], [a, b, c, d]]
+    require(rest.check_rest(item, journal, writers) == source, "input differs from Buffer")
+    limit = opening["asked"] if opening else item["observed"]
+    require(type(when) is int and pause <= when <= limit, "invalid Resume height")
+    check_receipt(dict(end=end), dict(end=[["Ask", opening["step"], limit]] if opening else []))
+    writers.append(resumed)
+
+
+def recover(run, batch, heights, *, capacity):
+    """Retain the first input through later outcomes without promoting it to a grant."""
+    run_id(run)
+    require(type(capacity) is int and capacity > 0, "invalid byte capacity")
+    reader, view = audit.checked_read(run, model_past.verified_reader(batch, heights), ["RouteInput"])
+    at = heights[-1][2]
+    match view:
+        case [facts, ["Request", str(source)], trail, attempt, seal]:
+            pass
+        case _:
+            raise ValueError("missing input after Pause 46")
+    item, fields, chunk, writers = sealed.checked_seal(run, reader, at, seal, position=20, max_head=20)
+    writers.extend([item["event"], item["key"][0]])
+    rows = [["User", "query-send"], item["checkpoint"]]
+    if attempt == []:
+        opening = None
+        expected = ["State", ["Turn", ["Think"]], ["At", ["Number", 47]], ["Past", rows], ["Ready"]]
+    else:
+        opening = check_opening(at, attempt, source, item, writers)
+        expected = ["State", ["NoTurn"], ["At", ["Number", 48]], ["Past", rows], ["Model", ["Number", 47]]]
+    check_receipt(dict(facts=facts), dict(facts=expected))
+    check_trail(trail, source, item, opening, writers)
+    proof = rest.follow(run, batch, heights, capacity, item, fields, seal, writers, change.checked_change,
+                        earliest_ask=None if opening else at, pinned_event=source, opening=opening)
+    proof["heard"] = dict(observed=at, number=47, source=source, checkpoint=item["checkpoint"], buffer=trail)
+    if opening:
+        # The sealed page already contains the User row that began 45.
+        full = [*attempt[2][2][:3], [rows[0], *chunk, *proof["next"]["context"][3][1:]]]
+        prompt = past.wire(full, (", ", ": "), capacity).decode("ascii")
+        proof["asked"] = dict(opening, context=full, prompt=prompt)
+    return proof
+
+
+if __name__ == "__main__":
+    print(MODEL.install("0" * 32, model_clients.KEYS, preferred="clientA"), end="")

@@ -1,0 +1,95 @@
+  // Project an open Ask to the Hear that produced it. The attempt,
+  // journal and seal all come from the same joint peek.
+  contract routeInput(@facts, @store, @job, @journal, @index, @height, out) = {
+    new selected in {
+      match [facts, job, journal.nth(2)] {
+        [_, ["Request", source], []] => selected!([facts, source, journal.nth(1), [], height])
+        [["State", ["NoTurn"], _, past, ["Model", number]],
+         ["ModelJob", ["Question", source, step], "clientA", _, [], _],
+         ["ModelAsk", writer, at, ["Request", event], repair, counter]] => {
+          if (writer == step and source == event and source != step and repair == store.nth(1) and
+              counter == ["At", number] and not (at < 0) and not (at > height)) {
+            new copy, prior, current in {
+              copy!(["State", ["Turn", ["Think"]], counter, past, ["Ready"]]) |
+              beforeAsk!(journal.nth(1), source, step, at, *prior) |
+              queryAttempt!(facts, store, job, journal.nth(0), *current) |
+              for (@before <- copy) {
+                new replay in {
+                  modelStep!("agent", ["Step"], step, before, store, ["Request", source], at, *replay) |
+                  for (@previous <- prior; @attempt <- current;
+                       @kind, @after, @chosen, @waiting, @effect, @details <- replay) {
+                    match [previous, attempt] {
+                      [[trail], [_, _, _]] => {
+                        if (kind == "Ask" and after == facts and chosen == store and waiting == job and
+                            effect == ["Quiet"] and details == []) {
+                          selected!([before, source, trail, attempt, at])
+                        } else { selected!([]) }
+                      }
+                      _ => selected!([])
+                    }
+                  }
+                }
+              }
+            }
+          } else { selected!([]) }
+        }
+        _ => selected!([])
+      } |
+      for (@choice <- selected) {
+        match choice {
+          [["State", ["Turn", ["Think"]], counter, ["Past", [["User", "query-send"], cursor]], ["Ready"]],
+           source, trail, attempt, limit] => {
+            new copy, projected in {
+              copy!(["State", ["Turn", ["Rest"]], counter, ["Past", [cursor]], ["Ready"]]) |
+              match trail {
+                [] => projected!([[], [], []])
+                [[_, old, _], [_, _, _, _, _, ["Ask", _, _]], _] => {
+                  if (old != source) { projected!([[], trail, []]) } else { projected!([]) }
+                }
+                [[hold, input, "query-send"], [a, b, c, ["Pause", pause, when], ["Hear", _, resumed]], []] => {
+                  if (input == source and not (resumed < when) and not (resumed > limit)) {
+                    projected!([["Buffered", trail.nth(0), []], [trail.nth(0), [a, b, c, trail.nth(1).nth(3)], []],
+                                journal.nth(1)])
+                  } else { projected!([]) }
+                }
+                _ => projected!([])
+              } |
+              for (@before <- copy; @prefix <- projected) {
+                match prefix {
+                  [pending, prior, evidence] => {
+                    new checked, found in {
+                      rewrite!("agent", before, ["Event", "query-send"], *checked) |
+                      routeRest!(before, store, pending, [journal.nth(0), prior, []], index, height, *found) |
+                      for (@result <- checked; @view <- found) {
+                        match view {
+                          [[_, [_, _, _, [_, _, previous, _, _, _, _],
+                           [_, [_, ["ModelNote", _, base, ["Context", original, _, _], _, _, _],
+                            ["helper", _, sent], _]]]], _] => {
+                            if (result == ["Hear", choice.nth(0), ["Quiet"], []] and source != previous and
+                                store == original and not (sent > limit)) {
+                              match attempt {
+                                [] => out!([facts, ["Request", source], evidence, [], view.nth(0)])
+                                [_, origin, _] => {
+                                  if (origin == base) {
+                                    out!([facts, ["Request", source], evidence, attempt, view.nth(0)])
+                                  } else { out!([]) }
+                                }
+                                _ => out!([])
+                              }
+                            } else { out!([]) }
+                          }
+                          _ => out!([])
+                        }
+                      }
+                    }
+                  }
+                  _ => out!([])
+                }
+              }
+            }
+          }
+          _ => out!([])
+        }
+      }
+    }
+  } |

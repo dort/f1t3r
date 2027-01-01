@@ -73,7 +73,6 @@ def checked_change(run, read, heights, item, view, writers, bound, **limits):
         case ["Rest", [latest, journal], repeated]:
             later, _, _, added = sealed.checked_seal(run, reader, at, latest, position=21, max_head=21)
             writers.extend(added)
-            writers.append(later["key"][0])  # checked_seal already registered the Start.
             rest.check_rest(later, journal, writers)
             following.check_predecessor(item, later, later["base"], later["context"])
             check_receipt(dict(value=later["value"], prediction=later["prediction"]),
