@@ -98,13 +98,9 @@ def evidence(script, report, ref, expected, body, view, proof, handlers, arrival
     return facts, (expected, command[0], writer, route, ref.step)
 
 
-class ResultTests(GrantFixture):
+class ResultFixture(GrantFixture):
     model = result.MODEL
     pages = Reads
-
-    def walk(self, state, *, at=21194, later=None, gap=1, edit=None, capacity=CAPACITY):
-        reads = Reads(state, at, edit, later=later, gap=gap)
-        return reads, result.recover(RUN, reads, [], capacity=capacity)
 
     def outcomes47(self, asked, client=A, encoding=1):
         won, ref = self.reference47(asked, client, 21192)
@@ -116,6 +112,12 @@ class ResultTests(GrantFixture):
         send = model_flat.pack(offered[2][1])
         claimed = self.apply(offered, "helper", ["Start", send], "send47", 21194, "Started")
         return won, ref, (held, late, offered, claimed)
+
+
+class ResultTests(ResultFixture):
+    def walk(self, state, *, at=21194, later=None, gap=1, edit=None, capacity=CAPACITY):
+        reads = Reads(state, at, edit, later=later, gap=gap)
+        return reads, result.recover(RUN, reads, [], capacity=capacity)
 
     def test_rebuild_from_each_outcome_against_the_original_script_and_handler(self):
         cases, controls = [], []

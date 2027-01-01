@@ -39,7 +39,7 @@ class RouteResult(grant.RouteGrant):
         return "RouteResult", state, ["Quiet"], [deploy, view]
 
     def route_result(self, state, run, height, deploy, preferred):
-        facts, store, job, decisions, index, _, marker = state[:7]
+        _, _, job, _, index, _, marker = state[:7]
         if index[0] <= 1 or marker != []:
             return []
         match job, index[2].get("Send"):
@@ -52,7 +52,7 @@ class RouteResult(grant.RouteGrant):
             return view
         match view:
             case ["Held", [saved, ["Held", _, lost, ["Recorded", _, _, previous,
-                  [_, ["ModelReport", frozen, _, _], [], [_, debit]]], late], seal]]:
+                  [_, ["ModelReport", frozen, _, _], [], [_, debit]]], late], _]]:
                 match late:
                     case []:
                         pass
@@ -60,11 +60,17 @@ class RouteResult(grant.RouteGrant):
                         pass
                     case _:
                         return []
-            case [phase, [saved, [_, _, [previous, [_, ["ModelNote", fields, base, context, offer, _, _],
-                  _, [_, debit]]], _, [kind, _]], seal]] if (phase, kind) in (("Offered", "Offered"), ("Helper", "Started")):
+            case [phase, [_, [_, _, [previous, [_, ["ModelNote", fields, base, context, offer, _, _],
+                  _, [_, debit]]], _, [kind, _]], _]] if (phase, kind) in (("Offered", "Offered"), ("Helper", "Started")):
                 frozen = [fields, base, ["AwaitAnswer", offer[4], context]]
             case _:
                 return []
+        return self.replay_grant(state, run, height, deploy, preferred, view, previous, debit, frozen)
+
+    def replay_grant(self, state, run, height, deploy, preferred, view, previous, debit, frozen):
+        """Check the first debit against the original outcome and the preceding seal."""
+        facts, store, _, decisions, index = state[:5]
+        _, (saved, _, seal) = view
         match frozen:
             case [[_, _, _, _] as fields, _, ["AwaitAnswer", number, ["Context", _, question, rows]]]:
                 pass
@@ -99,6 +105,11 @@ def recover(run, batch, heights, *, capacity):
     run_id(run)
     require(type(capacity) is int and capacity > 0, "invalid byte capacity")
     reader, view = audit.checked_read(run, model_past.verified_reader(batch, heights), ["RouteResult"])
+    return rebuild(run, batch, heights, capacity, reader, view)
+
+
+def rebuild(run, batch, heights, capacity, reader, view, *, delivery=None):
+    """Follow the first outcome through the immutable history, keeping its input evidence."""
     at = heights[-1][2]
     match view:
         case [("Held" | "Offered" | "Helper") as phase, [saved, outcome, seal], trail]:
@@ -116,12 +127,18 @@ def recover(run, batch, heights, *, capacity):
             run, reader, at, saved, outcome, previous, 21, helper=phase == "Helper")
         context = item["context"]
         writers.append(item["note"])
-        if phase == "Helper":
+        if delivery is not None:
+            delivery(item, writers)
+        elif phase == "Helper":
             require(item["status"] == "Started", "expected first helper claim")
             writers.append(item["delivery"][1])
     writers.extend([previous["event"], previous["key"][0], *item["key"]])
     opening = dict(asked=item["through"] - model_clients.WINDOW, step=item["key"][0])
-    intake.check_trail(trail, item["event"], previous, opening, writers)
+    if item.get("pending_input"):
+        require(trail == ["Unknown"], "Buffer replaced the previous input journal")
+        writers.append(item["event"])
+    else:
+        intake.check_trail(trail, item["event"], previous, opening, writers)
     proof = rest.follow(run, batch, heights, capacity, previous, fields, seal, writers, change=None)
     full = [*context[:3], [context[3][0], *chunk, *proof["next"]["context"][3][1:]]]
     proof["result"] = past.expanded_note(run, dict(item, buffer=trail), assignment, item["recipe"], full, capacity)

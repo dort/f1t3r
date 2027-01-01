@@ -571,6 +571,87 @@ ROUTE_REST_GUARDS = (
 )
 
 
+ROUTE_RECEIPT_GUARDS = (
+    live_route_entry("RouteReceipt", "routeReceipt"),
+    ("routeReceipt", "routeHelper", """if (index.nth(0) > 1) {
+      new live in {
+        routeHelper!(facts, store, job, journal, index, height, *live) |
+        for (@view <- live) {
+          match view {
+            [saved, [_, count, [previous, [_, ["ModelNote", [priority, through, claim, recipe], base,
+             ["Context", original, question, rows], offer, _, _], ["helper", sender, sent], [_, debit]]], _, phase],
+             [page, [_, position, head, old, slot]]] => {
+              new evidence in {
+                match [job, journal.nth(2), journal.nth(1)] {
+                  [["Held", _, _, _], [[hold, a]], trail] =>
+                    evidence!([trail, [], [["Held", hold, a]]])
+                  [[], [[hold, a], [owner, b]], trail] =>
+                    evidence!([trail, [], [["Held", hold, a], ["Recorded", owner, b]]])
+                  [["Buffered", queued, _], [], [ref, events, []]] => {
+                    if (ref == queued) { evidence!([[], queued, events]) } else { evidence!([]) }
+                  }
+                  _ => evidence!([])
+                } |
+                for (@proof <- evidence) {
+                  new checked in {
+                    match [phase, proof] {
+                      [["Held", winner, hold], [_, queued, [first]]] => {
+                        if (winner == sender) { checked!([hold, queued, first, height]) } else { checked!([]) }
+                      }
+                      [["OwnerConfirmed", winner, hold, owner], [_, queued, [first, ["Recorded", writer, at]]]] => {
+                        if (winner == sender and writer == owner and not (at > height)) {
+                          checked!([hold, queued, first, at])
+                        } else { checked!([]) }
+                      }
+                      _ => checked!([])
+                    } |
+                    for (@check <- checked) {
+                      match [check, offer.nth(4)] {
+                        [[hold, queued, [kind, writer, at], limit], ["Number", n]] => {
+                          if (((kind == "Held" and queued == [] and writer == hold) or
+                               (kind == "Buffered" and queued == [hold, writer, "query-send"] and
+                                writer != hold and writer != saved.nth(2))) and
+                              not (at < sent) and not (at > limit) and count == index.nth(0) and
+                              head == count and position == (count - 1) and debit == index.nth(3) and
+                              index.nth(1) == debit.nth(3) and not (index.nth(2).contains(saved.nth(0)))) {
+                            new replay in {
+                              routeGrant!(["State", ["NoTurn"], ["At", ["Number", (n + 1)]], ["Past", rows],
+                                           ["Model", ["Number", n]]], store,
+                                          ["ModelJob", question, priority, through, claim, recipe],
+                                          [journal.nth(0), proof.nth(0), []],
+                                          [position, previous, index.nth(2).set("Send", slot.nth(1).nth(2)), debit],
+                                          height, *replay) |
+                              for (@result <- replay) {
+                                match result {
+                                  [grant, ["Unreported", _, _, _, _, attempt], trail, seal] => {
+                                    if (grant == saved and seal == [page, [height, position, position, old, slot]] and
+                                        attempt == [[priority, through, claim, recipe], base,
+                                          ["AwaitAnswer", offer.nth(4), ["Context", original, question, rows]]]) {
+                                      if (queued == []) { out!(view ++ [[trail, [], proof.nth(2)]]) }
+                                      else { out!(view ++ [[["Unknown"], queued, proof.nth(2)]]) }
+                                    } else { out!([]) }
+                                  }
+                                  _ => out!([])
+                                }
+                              }
+                            }
+                          } else { out!([]) }
+                        }
+                        _ => out!([])
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            _ => out!([])
+          }
+        }
+      }
+    } else { out!([]) }"""),
+)
+
+
 def route_result_guards():
     from .model_body import reports
     spaced, compact = (json.dumps(row).replace('"START_ID"', "start") for row in reports("START_ID"))
@@ -2036,6 +2117,8 @@ class Processes:
                             '[index.nth(0)-1,[old,first],index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("resolveStep", "readDebit"): "[index.nth(0)-1,previous,index.nth(2),debit]",
                         ("routeStarted", "routeAsked"): "[index.nth(0),index.nth(1),index.nth(2),spent]",
+                        ("routeReceipt", "routeGrant"):
+                            '[position,previous,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routeResult", "routeGrant"):
                             '[position,previous,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routeGrant", "routeInput"): "[index.nth(0),index.nth(1),index.nth(2),spent]",
@@ -2123,7 +2206,9 @@ class Processes:
         following = "routeNext" in bodies
         local_step = "routeStep" in bodies
         route_input = "routeInput" in bodies
+        receipt = "routeReceipt" in bodies
         result = "routeResult" in bodies
+        require(not receipt or result, "delivery needs the outcome and grant readers")
         grant = "routeGrant" in bodies
         require(not result or grant, "result needs the private grant replay")
         require(not grant or route_input, "grant needs the input projection")
@@ -2304,7 +2389,7 @@ class Processes:
                             "unexpected reader for the offered answer")
                     guards += route_answer_guards()
                 if helper:
-                    require(self.tokens.count("routeHelper") == 3 + local_step + change and
+                    require(self.tokens.count("routeHelper") == 3 + local_step + change + receipt and
                             self.signatures["routeHelper"] == self.signatures["spendPast"],
                             "unexpected helper reader")
                     guards += ROUTE_HELPER_GUARDS
@@ -2329,7 +2414,7 @@ class Processes:
                             "unexpected input reader")
                     guards += ROUTE_INPUT_GUARDS
                 if grant:
-                    require(self.tokens.count("routeGrant") == 3 + result and
+                    require(self.tokens.count("routeGrant") == 3 + result + receipt and
                             self.signatures["routeGrant"] == self.signatures["spendPast"],
                             "unexpected grant reader")
                     guards += ROUTE_GRANT_GUARDS
@@ -2338,6 +2423,11 @@ class Processes:
                             self.signatures["routeResult"] == self.signatures["spendPast"],
                             "unexpected outcome and journal reader")
                     guards += route_result_guards()
+                if receipt:
+                    require(self.tokens.count("routeReceipt") == 3 and
+                            self.signatures["routeReceipt"] == self.signatures["spendPast"],
+                            "unexpected delivery and journal reader")
+                    guards += ROUTE_RECEIPT_GUARDS
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],

@@ -1,0 +1,80 @@
+  // Read the live helper before projecting back to the first debit.
+  // A new Buffer records its own writer and loses the earlier journal.
+  contract routeReceipt(@facts, @store, @job, @journal, @index, @height, out) = {
+    if (index.nth(0) > 1) {
+      new live in {
+        routeHelper!(facts, store, job, journal, index, height, *live) |
+        for (@view <- live) {
+          match view {
+            [saved, [_, count, [previous, [_, ["ModelNote", [priority, through, claim, recipe], base,
+             ["Context", original, question, rows], offer, _, _], ["helper", sender, sent], [_, debit]]], _, phase],
+             [page, [_, position, head, old, slot]]] => {
+              new evidence in {
+                match [job, journal.nth(2), journal.nth(1)] {
+                  [["Held", _, _, _], [[hold, a]], trail] =>
+                    evidence!([trail, [], [["Held", hold, a]]])
+                  [[], [[hold, a], [owner, b]], trail] =>
+                    evidence!([trail, [], [["Held", hold, a], ["Recorded", owner, b]]])
+                  [["Buffered", queued, _], [], [ref, events, []]] => {
+                    if (ref == queued) { evidence!([[], queued, events]) } else { evidence!([]) }
+                  }
+                  _ => evidence!([])
+                } |
+                for (@proof <- evidence) {
+                  new checked in {
+                    match [phase, proof] {
+                      [["Held", winner, hold], [_, queued, [first]]] => {
+                        if (winner == sender) { checked!([hold, queued, first, height]) } else { checked!([]) }
+                      }
+                      [["OwnerConfirmed", winner, hold, owner], [_, queued, [first, ["Recorded", writer, at]]]] => {
+                        if (winner == sender and writer == owner and not (at > height)) {
+                          checked!([hold, queued, first, at])
+                        } else { checked!([]) }
+                      }
+                      _ => checked!([])
+                    } |
+                    for (@check <- checked) {
+                      match [check, offer.nth(4)] {
+                        [[hold, queued, [kind, writer, at], limit], ["Number", n]] => {
+                          if (((kind == "Held" and queued == [] and writer == hold) or
+                               (kind == "Buffered" and queued == [hold, writer, "query-send"] and
+                                writer != hold and writer != saved.nth(2))) and
+                              not (at < sent) and not (at > limit) and count == index.nth(0) and
+                              head == count and position == (count - 1) and debit == index.nth(3) and
+                              index.nth(1) == debit.nth(3) and not (index.nth(2).contains(saved.nth(0)))) {
+                            new replay in {
+                              routeGrant!(["State", ["NoTurn"], ["At", ["Number", (n + 1)]], ["Past", rows],
+                                           ["Model", ["Number", n]]], store,
+                                          ["ModelJob", question, priority, through, claim, recipe],
+                                          [journal.nth(0), proof.nth(0), []],
+                                          [position, previous, index.nth(2).set("Send", slot.nth(1).nth(2)), debit],
+                                          height, *replay) |
+                              for (@result <- replay) {
+                                match result {
+                                  [grant, ["Unreported", _, _, _, _, attempt], trail, seal] => {
+                                    if (grant == saved and seal == [page, [height, position, position, old, slot]] and
+                                        attempt == [[priority, through, claim, recipe], base,
+                                          ["AwaitAnswer", offer.nth(4), ["Context", original, question, rows]]]) {
+                                      if (queued == []) { out!(view ++ [[trail, [], proof.nth(2)]]) }
+                                      else { out!(view ++ [[["Unknown"], queued, proof.nth(2)]]) }
+                                    } else { out!([]) }
+                                  }
+                                  _ => out!([])
+                                }
+                              }
+                            }
+                          } else { out!([]) }
+                        }
+                        _ => out!([])
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            _ => out!([])
+          }
+        }
+      }
+    } else { out!([]) }
+  } |

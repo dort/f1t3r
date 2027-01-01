@@ -1,0 +1,113 @@
+"""Recover delivery 47 before Step, even if a new Buffer replaced its input journal."""
+from pathlib import Path
+
+from . import (check_replies, last_batch, model_clients, model_past, model_spend_audit as audit,
+               model_spend_route_result as result)
+from .probe import require
+from .protocol import run_id
+
+
+class RouteReceipt(result.RouteResult):
+    def install(self, run, keys, *, preferred):
+        source = super().install(run, keys, preferred=preferred)
+        route = last_batch.reader_route(
+            run, "RouteReceipt", '["RouteReceipt"]',
+            "@facts, @store, @job, @journal <<- cell & @index <<- archive",
+            "routeReceipt!(facts, store, job, journal, index, height, *result)")
+        prior = f'            ["{run}", ["RouteResult"]] =>'
+        layer = Path(__file__).with_suffix(".rho").read_text()
+        for old, new in (("routeGrant, routeResult,", "routeGrant, routeResult, routeReceipt,"),
+                         ("  contract entry(", layer + "\n  contract entry("), (prior, route + prior)):
+            require(source.count(old) == 1, "unexpected RouteResult installation")
+            source = source.replace(old, new)
+        check_replies.check(source)
+        return source
+
+    def transition(self, state, actor, signal, deploy, *, run, height, preferred):
+        if signal != ["RouteReceipt"]:
+            return super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
+        if actor != "runner":
+            return "Ignored", state, ["Quiet"], []
+        view = self.route_receipt(state, run, height, deploy, preferred)
+        if view is None:
+            return None
+        return "RouteReceipt", state, ["Quiet"], [deploy, view]
+
+    def route_receipt(self, state, run, height, deploy, preferred):
+        if state[4][0] <= 1:
+            return []
+        view = self.route_helper(state, run, height, deploy, preferred)
+        if not view:
+            return view
+        match view:
+            case [saved, [_, count, [previous, [_, ["ModelNote", fields, base, context, offer, _, _],
+                  ["helper", sender, sent], [_, debit]]], _, phase], [_, [_, _, head, _, _]]] if count == head:
+                pass
+            case _:
+                return []
+        match state[2], state[6], state[7]:
+            case ["Held", _, _, _], [[hold, a]], trail:
+                queued, events = [], [["Held", hold, a]]
+            case [], [[hold, a], [owner, b]], trail:
+                queued, events = [], [["Held", hold, a], ["Recorded", owner, b]]
+            case ["Buffered", queued, _], [], [ref, events, []] if queued == ref:
+                trail = []
+            case _:
+                return []
+        if not valid_delivery(phase, sender, sent, height, saved[2], queued, events):
+            return []
+        # Only the old journal can be replayed. An empty prefix after
+        # Buffer checks the request but proves nothing about Resume.
+        copy = [*state[:6], [], trail, *state[8:]]
+        frozen = [fields, base, ["AwaitAnswer", offer[4], context]]
+        replay = self.replay_grant(copy, run, height, deploy, preferred, ["Helper", view], previous, debit, frozen)
+        if not replay:
+            return replay
+        return [*view, [["Unknown"] if queued else replay[2], queued, events]]
+
+
+MODEL = RouteReceipt(result.MODEL.client, result.MODEL.cutoff)
+
+
+def valid_delivery(phase, sender, sent, height, source, queued, events):
+    match phase, events:
+        case ["Held", winner, hold], [first]:
+            limit = height
+        case ["OwnerConfirmed", winner, hold, owner], [first, ["Recorded", writer, at]] \
+                if writer == owner and type(at) is int and at <= height:
+            limit = at
+        case _:
+            return False
+    match first:
+        case [kind, str(writer), at] if type(at) is int and sent <= at <= limit and winner == sender:
+            return ((kind == "Held" and queued == [] and writer == hold)
+                    or (kind == "Buffered" and queued == [hold, writer, "query-send"] and writer not in (hold, source)))
+    return False
+
+
+def recover(run, batch, heights, *, capacity):
+    """Pin the helper phase and the surviving writers before any later reads."""
+    run_id(run)
+    require(type(capacity) is int and capacity > 0, "invalid byte capacity")
+    reader, view = audit.checked_read(run, model_past.verified_reader(batch, heights), ["RouteReceipt"])
+    match view:
+        case [_, _, _, [trail, queued, events]]:
+            pass
+        case _:
+            raise ValueError("missing delivery for question 47")
+
+    def check_delivery(item, writers):
+        phase = item["delivery_status"]
+        _, sender, sent = item["delivery"]
+        require(valid_delivery(phase, sender, sent, item["observed"], item["event"], queued, events),
+                "invalid delivery evidence")
+        writers.extend(phase[1:])
+        if queued:
+            writers.append(queued[1])
+        item.update(pending_input=queued, delivery_events=events)
+
+    return result.rebuild(run, batch, heights, capacity, reader, ["Helper", view[:3], trail], delivery=check_delivery)
+
+
+if __name__ == "__main__":
+    print(MODEL.install("0" * 32, model_clients.KEYS, preferred="clientA"), end="")

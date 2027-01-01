@@ -1,0 +1,52 @@
+; Compare the command log and the recovered bytes independently of
+; the recorded claim. The other client must have served no request.
+(exec 11 (, (Prior $v $key $grant $page $request)
+            (Seal $v $at 20 21 $key $grant $page)
+            (Archived $v $at 45 $key $request))
+         (, (Previous $v $at $key)))
+(exec 12 (, (Prepared $v clientA East1 $ask $request) (Handler $v West1 0))
+         (, (Client $v clientA East1 $ask $request)))
+(exec 13 (, (Prepared $v clientB West1 $ask $request) (Handler $v East1 0))
+         (, (Client $v clientB West1 $ask $request)))
+(exec 14 (, (Previous $v $at $key)
+            (Client $v $who $route $ask $request)
+            (Started $v $grant $event $ask $start $who $route $context $attempt)
+            (Reserved $v $grant $event $ask $start $who $route)
+            (Handler $v $route 1) (Arrival $v $route $ask $request 200 $response)
+            (Recovered $v $at 21 47 $key $event $ask $start $who $route $context $request
+                       200 $response 1 2 Unknown Unknown))
+         (, (Answer $v $at $key $event $ask $start $who $route $attempt $response)))
+
+; The live helper, Note and first debit must explain that same answer.
+(exec 15 (, (Answer $v $at $key $event $ask $start $who $route $attempt $response)
+            (Note $v $who $start $writer $result $offer)
+            (Head $v $at 21 $key $event 1 2 $ask $start $attempt $writer $result $offer $response $delivery $phase)
+            (Helper $v $offer $sender $delivery $accepted)
+            (HeldBy $v $sender $hold)
+            (Read $v $writer $result $delivery $phase $status $trail $queued $events))
+         (, (Delivery $v $event $route $sender $hold $accepted $phase $status $trail $queued $events)))
+
+; After the replacement the old writer cannot be derived. In particular
+; an empty Event journal and an unknown history never match one another.
+(exec 16 (, (Event $v $event query-send) (Journal $v Empty Empty $events))
+         (, (Input $v $event Event $event Empty Empty $events)))
+(exec 17 (, (Resume $v $event $writer $trail) (Journal $v $trail Empty $events)
+            (Hear $v $event $writer $trail))
+         (, (Input $v $event Resume $writer $trail Empty $events)))
+(exec 18 (, (Replaced $v $event $hold $next query-send)
+            (Queued $v $hold $next $queued) (Journal $v Unknown $queued $events))
+         (, (Input $v $event Replaced Unknown Unknown $queued $events)))
+(exec 19 (, (Delivery $v $event $route $sender $hold $accepted $phase Held $trail $queued $events)
+            (Input $v $event $mode $writer $trail $queued $events)
+            (Hold $v $sender $hold $phase $queued $events))
+         (, (Observed $v Held $mode $writer $route $accepted)))
+(exec 20 (, (Delivery $v $event $route $sender $hold $accepted $phase OwnerConfirmed $trail $queued $events)
+            (Input $v $event $mode $writer $trail $queued $events)
+            (Confirm $v $sender $hold $accepted $phase $queued $events))
+         (, (Observed $v OwnerConfirmed $mode $writer $route $accepted)))
+
+; The external destination can be empty under either phase.
+(exec 21 (, (Observed $v $phase $mode $writer $route $accepted) (Destination $v $accepted Empty))
+         (, (Action $v NoArrival $phase $mode $writer $route)))
+(exec 22 (, (Observed $v $phase $mode $writer $route $accepted) (Destination $v $accepted $accepted))
+         (, (Action $v Delivered $phase $mode $writer $route)))
