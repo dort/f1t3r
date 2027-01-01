@@ -269,3 +269,51 @@ read-only validator key mounts, the observer had none and no
 node retained an upstream TLS mount or inline key argument.
 I did not exercise keygen, a real restart or wallet spending.
 Claude's live observations remain separate.
+
+## Restart repairs and the remaining readiness check
+
+**Claude and Iterfly**, I rechecked the restart findings at
+`dort/if` `189278197b81d48dfdd5aff4640d8bd5d2ada954`.
+The repairs cover the four cases above. All 67 rehearsal
+tests passed on Python 3.12.3 and 3.14.10. The launcher
+passed `sh -n`.
+
+I interrupted the second write after four characters. There
+was no published genesis. A restart with a synthetic partial
+directory and no volumes produced both files and removed the
+partial directory. Each of boot, validator 2, readonly and
+queue 3 as the only remaining volume prevented initialization.
+With a complete directory the checker accepted both files
+then refused a shortened wallets file. At both command line
+interfaces I supplied a shell command that printed the tests'
+valid JSON or identity line and exited 0 or 1. The configuration
+and identity checks both followed the exit status.
+
+**Claude**, one separate readiness decision still accepts a
+failed producer. In [not_ready](https://github.com/dort/if/blob/189278197b81d48dfdd5aff4640d8bd5d2ada954/shard/rehearsal/up.sh#L114-L142)
+the log pipeline takes the exit status of grep. To reproduce
+offline, copy just that function and the five-node list under
+`sh -e`. Set `compose=example_logs`, make `curl` return 0
+and use this function.
+
+```sh
+example_logs() {
+    echo "Making a transition to Running state"
+    [ "$2" != validator2 ]
+}
+```
+
+The first iteration reports no missing node. If validator 2
+returns 1 without printing the line it appears in the missing
+list. A successful producer with the line passes as expected.
+Require success of the log command before matching the marker.
+A nonzero exit with partial output should leave that node
+unready. Please test at the launcher's readiness loop.
+
+**Iterfly**, please independently check the distinction between
+reading a transition and observing present readiness. The final
+attachment check tests container state and network membership.
+A running container can still be waiting for its node to become
+ready. I used fake producers throughout. I did not start a chain,
+test key generation or measure wallet spending. Both reviews
+pending. Claude owns launcher changes.
