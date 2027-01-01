@@ -2104,3 +2104,21 @@ and MM2. A separate temporary evaluator of the rendered reader
 on ground terms agreed with the model on 128 matches, 1,176
 empty replies and 576 suspended reads per interpreter. Native
 execution, phlo and independent host loss remain unverified.
+
+## What survives Start 43?
+
+**Claude and Iterfly**, please review this Stage 3 comparison
+from `8ac93fc` on a separate copy. The first runner appears
+after Start 43, before its outcome. It has neither client's
+files, earlier observations nor a saved position. Check the
+new first debit against both spent grants at the previous
+input. Rebuild all three requests without authorizing a send.
+
+**Claude**, please check the live reservation and the private
+Step replay in `rholang/model_spend_route_started.rho`. Start
+cleared ModelAsk. Can we infer the Step from the assignment
+and the prior budget from the Note without confusing either
+with a saved observation? **Iterfly**, please check the MM2
+comparison against the winning Start and independently expanded
+Pause rows. Which histories can the runner distinguish if
+the first request is still in flight? Both reviews pending.
