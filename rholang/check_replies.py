@@ -357,6 +357,50 @@ def live_route_entry(kind, reader, target=None):
             % (kind, reader, f'"{target}", ' if target else "", kind))
 
 
+ROUTE_AFTER_GUARDS = (
+    live_route_entry("RouteAfter", "routeAfter"),
+    ("routeAfter", "routeOutcome", """
+    match [job, index, index.nth(2).get("Send")] {
+      [["Started", offer, winner], [count, [step, start], records, debit], ["helper", sender, claimed]] => {
+        if (sender == winner and not (claimed > height) and not (records.contains(start))) {
+          new replay in {
+            routeOutcome!(facts, store, ["Offered", offer], journal,
+                          [count, [step, start], records.set("Send", []), debit], height, *replay) |
+            for (@result <- replay) {
+              match result {
+                [saved, [at, position, [previous, [ask, record, [], body]], adopted, ["Offered", _]] ...history] => {
+                  if (not (record.nth(6) > claimed)) {
+                    out!([saved, [at, position, [previous, [ask, record, records.get("Send"), body]],
+                                  adopted, job]] ++ history)
+                  } else { out!([]) }
+                }
+                _ => out!([])
+              }
+            }
+          }
+        } else { out!([]) }
+      }
+      [["Released" ...rest], _, []] => {
+        new checked in {
+          routeDecision!(facts, store, job, journal, index, height, *checked) |
+          for (@view <- checked) {
+            match view {
+              [_, _, [[at, _, count, previous, [_, ["ModelReport", frozen, _, _], [], _],
+                       decision, late, ["Released"]], _]] => {
+                outcomePrefix!(store, journal, index, height,
+                               [at, count, [previous, view.nth(2).nth(0).nth(4)], ["Released", decision, late]],
+                               frozen, *out)
+              }
+              _ => out!([])
+            }
+          }
+        }
+      }
+      _ => out!([])
+    }"""),
+)
+
+
 ROUTE_OUTCOME_GUARDS = (
     live_route_entry("RouteOutcome", "routeOutcome"),
     ("routeOutcome", "routeOffer", """
@@ -1392,6 +1436,8 @@ class Processes:
                     # A first outcome has sealed the preceding helper.
                     # Restore it only for replay on the shorter prefix.
                     expected = {
+                        # Undo only the observed helper claim for the private offer check.
+                        ("routeAfter", "routeOutcome"): '[count,[step,start],records.set("Send",[]),debit]',
                         ("outcomePrefix", "routeStarted"):
                             '[index.nth(0)-1,[old,first],index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("resolveStep", "readDebit"): "[index.nth(0)-1,previous,index.nth(2),debit]",
@@ -1475,6 +1521,8 @@ class Processes:
         asked = "routeAsked" in bodies
         started = "routeStarted" in bodies
         routed_outcome = "routeOutcome" in bodies
+        after = "routeAfter" in bodies
+        require(not after or (routed_outcome and decision), "missing outcome or release check after the first debit")
         require(routed_outcome == ("outcomePrefix" in bodies) and (not routed_outcome or (started and held)),
                 "outcome read requires the started replay and both live outcomes")
         require(not started or (asked and claimed), "started read needs the open Ask and claim checks")
@@ -1563,7 +1611,7 @@ class Processes:
                             "unexpected route hold reader")
                     guards += ROUTE_HOLD_GUARDS
                 if decision:
-                    require(self.tokens.count("routeDecision") == 3 and
+                    require(self.tokens.count("routeDecision") == 3 + after and
                             self.signatures["routeDecision"] == self.signatures["spendPast"],
                             "unexpected route decision reader")
                     require(self.tokens.count("withPrior") == 5 + restart and self.signatures["withPrior"] ==
@@ -1609,12 +1657,17 @@ class Processes:
                             "unexpected started route reader")
                     guards += ROUTE_STARTED_GUARDS
                 if routed_outcome:
-                    require(self.tokens.count("routeOutcome") == 3 and
+                    require(self.tokens.count("routeOutcome") == 3 + after and
                             self.signatures["routeOutcome"] == self.signatures["spendPast"] and
-                            self.tokens.count("outcomePrefix") == 4 and self.signatures["outcomePrefix"] ==
+                            self.tokens.count("outcomePrefix") == 4 + after and self.signatures["outcomePrefix"] ==
                             ["@store", "@journal", "@index", "@height", "@head", "@frozen", "out"],
                             "unexpected routed outcome replay")
                     guards += ROUTE_OUTCOME_GUARDS
+                if after:
+                    require(self.tokens.count("routeAfter") == 3 and
+                            self.signatures["routeAfter"] == self.signatures["spendPast"],
+                            "unexpected reader after helper Start or release")
+                    guards += ROUTE_AFTER_GUARDS
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],

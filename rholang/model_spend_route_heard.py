@@ -80,7 +80,7 @@ def recover(run, batch, heights, *, capacity):
     return recover_input(run, batch, heights, reader, view, capacity=capacity)
 
 
-def recover_input(run, batch, heights, reader, view, *, capacity, extra_writers=(), min_head=18):
+def recover_input(run, batch, heights, reader, view, *, capacity, extra_writers=(), min_head=18, max_head=19):
     """Check the Hear prefix, including any later writers from the same observation."""
     at = heights[-1][2]
     match view:
@@ -100,7 +100,7 @@ def recover_input(run, batch, heights, reader, view, *, capacity, extra_writers=
     # A Note or report for 43 can append slot 19 before SpendPrior.
     # A replay from the outcome already saw 19 and cannot accept a regression.
     proof = paused.recover_pair(run, batch, heights, reader, view[1:], capacity=capacity,
-                                extra_writers=writers, min_head=min_head, max_head=19)
+                                extra_writers=writers, min_head=min_head, max_head=max_head)
     if trail != []:
         second = proof["second"]
         sent = second["delivery"][2]

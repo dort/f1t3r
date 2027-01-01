@@ -85,11 +85,11 @@ def recover(run, batch, heights, *, capacity):
     return rebuild(run, batch, heights, reader, current, frozen, history, capacity=capacity)
 
 
-def rebuild(run, batch, heights, reader, current, frozen, history, *, capacity, outcome_writers=()):
+def rebuild(run, batch, heights, reader, current, frozen, history, *, capacity, outcome_writers=(), max_head=19):
     """The private prefix ends at 18, even when the initial peek already saw outcome 19."""
     proof = asked.recover_prompt(run, batch, heights, reader, [frozen, *history], capacity=capacity,
                                  winner=current["key"][1], extra_writers=outcome_writers,
-                                 min_head=current["head"])
+                                 min_head=current["head"], max_head=max_head)
     check_receipt(dict(previous=current["previous"]), dict(previous=proof["second"]["key"]))
     prompt = proof.pop("asked")
     body = past.request(run, current["number"], prompt["step"], prompt["prompt"],

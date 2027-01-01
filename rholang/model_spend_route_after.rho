@@ -1,0 +1,44 @@
+  // Start changes the job and Send together. Replay the unclaimed
+  // offer privately, then put the actual grant back in the reply.
+  contract routeAfter(@facts, @store, @job, @journal, @index, @height, out) = {
+    match [job, index, index.nth(2).get("Send")] {
+      [["Started", offer, winner], [count, [step, start], records, debit], ["helper", sender, claimed]] => {
+        if (sender == winner and not (claimed > height) and not (records.contains(start))) {
+          new replay in {
+            routeOutcome!(facts, store, ["Offered", offer], journal,
+                          [count, [step, start], records.set("Send", []), debit], height, *replay) |
+            for (@result <- replay) {
+              match result {
+                [saved, [at, position, [previous, [ask, record, [], body]], adopted, ["Offered", _]] ...history] => {
+                  if (not (record.nth(6) > claimed)) {
+                    out!([saved, [at, position, [previous, [ask, record, records.get("Send"), body]],
+                                  adopted, job]] ++ history)
+                  } else { out!([]) }
+                }
+                _ => out!([])
+              }
+            }
+          }
+        } else { out!([]) }
+      }
+      // A release already has its own live check. Use the report it
+      // selected, including the decision and late bytes at this peek.
+      [["Released" ...rest], _, []] => {
+        new checked in {
+          routeDecision!(facts, store, job, journal, index, height, *checked) |
+          for (@view <- checked) {
+            match view {
+              [_, _, [[at, _, count, previous, [_, ["ModelReport", frozen, _, _], [], _],
+                       decision, late, ["Released"]], _]] => {
+                outcomePrefix!(store, journal, index, height,
+                               [at, count, [previous, view.nth(2).nth(0).nth(4)], ["Released", decision, late]],
+                               frozen, *out)
+              }
+              _ => out!([])
+            }
+          }
+        }
+      }
+      _ => out!([])
+    }
+  } |

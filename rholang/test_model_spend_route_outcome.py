@@ -27,7 +27,7 @@ class Reads(Original):
     model = outcome.MODEL
 
 
-def evidence(path, other, decision, turn, win, view, proof, handlers, row, *, late=False):
+def common_evidence(path, other, decision, turn, win, view, proof, handlers, row):
     """Only this comparison knows the winning submissions, original writes and handler logs."""
     symbols = {}
 
@@ -42,7 +42,7 @@ def evidence(path, other, decision, turn, win, view, proof, handlers, row, *, la
         return atom(item) if item else "Empty"
 
     saved, head, _, page, first, prior, pair = view
-    at, count, (previous, (_, record, delivery, (body, debit))), *phase = head
+    at, count, (previous, (_, _, delivery, (_, debit))), *_ = head
     event, used, cap, key, _ = debit
     item, heard = proof["current"], proof["heard"]
     facts = [
@@ -71,6 +71,13 @@ def evidence(path, other, decision, turn, win, view, proof, handlers, row, *, la
     if row:
         facts.append(("Arrival", win.route, row["request_deploy_id"], atom(base64.b64decode(row["body"]).hex()),
                       str(row["status"]), atom(base64.b64decode(row["response_body"]).hex())))
+    return facts, atom, copy
+
+
+def evidence(path, other, decision, turn, win, view, proof, handlers, row, *, late=False):
+    facts, atom, copy = common_evidence(path, other, decision, turn, win, view, proof, handlers, row)
+    _, _, (_, (_, record, _, (body, _))), *phase = view[1]
+    item = proof["current"]
     route, step, start = win.route, win.ref.step, win.grant[0]
     if record[0] == "ModelNote":
         _, _, _, _, offer, prediction, when = record
@@ -100,7 +107,7 @@ def evidence(path, other, decision, turn, win, view, proof, handlers, row, *, la
     return facts, ("HeldBeforeArrival", route, step, start)
 
 
-class OutcomeTests(StartedFixture):
+class OutcomeFixture(StartedFixture):
     model = outcome.MODEL
     pages = Reads
 
@@ -124,6 +131,13 @@ class OutcomeTests(StartedFixture):
     def read_outcome(self, state, at=21154, role="runner"):
         return self.peek(state, role, at, "RouteOutcome")
 
+    def fixture43(self):
+        *_, sent = self.note41(self.paths["Buffer", B, 1], B, A, 0)
+        opened = self.opened43(self.intake(sent, "Resume"))
+        return self.outcomes(opened, B, 1)
+
+
+class OutcomeTests(OutcomeFixture):
     def verify_walk(self, state, path, other, win, won):
         reads, proof = fresh_recovery(state, dict(capacity=CAPACITY), pages=Reads,
                                       recover=outcome.recover, height=21154)
@@ -243,11 +257,6 @@ class OutcomeTests(StartedFixture):
 
                         with self.subTest(mode=mode, client=client, gap=gap, status=expected["current"]["status"]):
                             self.assertEqual(outcome.recover(RUN, advance, [], capacity=CAPACITY), expected)
-
-    def fixture43(self):
-        *_, sent = self.note41(self.paths["Buffer", B, 1], B, A, 0)
-        opened = self.opened43(self.intake(sent, "Resume"))
-        return self.outcomes(opened, B, 1)
 
     def test_live_job_reservation_and_sealed_grant(self):
         won, win, offer, hold, late = self.fixture43()

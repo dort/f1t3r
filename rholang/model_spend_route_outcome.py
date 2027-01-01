@@ -36,7 +36,7 @@ class RouteOutcome(started.Started):
         return "RouteOutcome", state, ["Quiet"], [deploy, view]
 
     def route_outcome(self, state, run, height, deploy, preferred):
-        _, store, job, decisions, index, slots = state[:6]
+        job, decisions = state[2:4]
         match job:
             case ["Offered", _]:
                 view = self.route_offer(state, run, height)
@@ -57,6 +57,10 @@ class RouteOutcome(started.Started):
                 frozen = slot[1][1][1]
             case _:
                 return []
+        return self.outcome_prefix(state, run, height, deploy, preferred, head, frozen)
+
+    def outcome_prefix(self, state, run, height, deploy, preferred, head, frozen):
+        _, store, _, decisions, index, slots = state[:6]
         match head[2], frozen:
             case ([[old, first], [_, _, [], [_, debit]]],
                   [fields, _, ["AwaitAnswer", number, ["Context", _, question, rows]]]) \
@@ -89,28 +93,58 @@ MODEL = RouteOutcome(started.MODEL.client, started.MODEL.cutoff)
 
 def recover(run, batch, heights, *, capacity):
     """Recover the three requests from a single initial observation at 19. No dispatch."""
+    return recover_at(run, batch, heights, capacity, "RouteOutcome")
+
+
+def recover_at(run, batch, heights, capacity, command):
+    """The first read fixes the phase. The two readers share the same predecessor and prompt."""
     run_id(run)
     require(type(capacity) is int and capacity > 0, "invalid byte capacity")
-    reader, view = audit.checked_read(run, model_past.verified_reader(batch, heights), ["RouteOutcome"])
+    require(command in ("RouteOutcome", "RouteAfter"), "unexpected outcome reader")
+    reader, view = audit.checked_read(run, model_past.verified_reader(batch, heights), [command])
     at = heights[-1][2]
     writers = []
     match view:
-        case [saved, [_, _, slot, adopted, ["Offered", _] as job], *history]:
+        case [saved, [_, _, slot, adopted, job], *history]:
+            match command, job:
+                case "RouteOutcome", ["Offered", _]:
+                    live = job
+                case "RouteAfter", ["Started", _, _]:
+                    live = None
+                case _:
+                    raise ValueError("unexpected helper phase")
             current, assignment, recipe = past.checked_slot(
-                run, reader, at, 19, [], slot, clients=model_clients.CLIENTS, job=job)
+                run, reader, at, 19, [], slot, clients=model_clients.CLIENTS, job=live)
+            if live is None:
+                sender = current["delivery"][1]
+                check_receipt(dict(job=job), dict(job=["Started", slot[1][1][4], sender]))
+                writers.append(sender)
             context, base = current["context"], current["base"]
             check_receipt(dict(adoption=adopted), dict(adoption=repair.decision(context[1], base)))
             frozen = [[*assignment, recipe], base, ["AwaitAnswer", ["Number", current["number"]], context]]
             writers.append(current["note"])
-            current.update(status="Offered", recipe=recipe)
-        case [saved, [_, _, [previous, entry], ["Held", late]], *history]:
+            current.update(status=job[0], recipe=recipe)
+        case [saved, [_, _, [previous, entry], phase], *history]:
+            match command, phase:
+                case "RouteOutcome", ["Held", late]:
+                    decision = None
+                case "RouteAfter", ["Released", [_, _, _] as decision, late]:
+                    pass
+                case _:
+                    raise ValueError("unexpected report phase")
             _, step, start = spend.first_report(run, reader, at, 19, previous, entry)
             _, frozen, writer, lost = entry[1]
             (_, through, (client, _, called), recipe), _, (_, (_, n), (_, store, (_, event, _), _)) = frozen
-            current = dict(status="Held", number=n, event=event, key=[step, start], previous=previous,
+            current = dict(status=phase[0], number=n, event=event, key=[step, start], previous=previous,
                            repair=store[1], recipe=recipe, client=client, through=through, started=called,
                            position=19, spent=1, cap=2, provider=None)
-            repair.no_reply(current, writers, at, writer, lost, late)
+            if decision is None:
+                repair.no_reply(current, writers, at, writer, lost, late)
+            else:
+                # recover_prompt already includes the model Start among the writers.
+                owner, _, report, *sender = spend.resolution(run, [reader], at, previous, entry, decision, late)
+                writers.extend([owner, report, *sender])
+                current.update(report=[writer, lost, ["NoReply"]], decision=decision, late=late)
         case _:
             raise ValueError("missing live outcome")
     route = routed.ROUTES[current["client"]]
@@ -121,8 +155,8 @@ def recover(run, batch, heights, *, capacity):
                               [current["repair"], current["recipe"], route], current["client"], current["started"]]))
     current.update(observed=at, head=19, model_route=route, destination="Unknown")
     proof = started.rebuild(run, batch, heights, reader, current, frozen, history, capacity=capacity,
-                            outcome_writers=writers)
-    if current["status"] == "Offered":
+                            outcome_writers=writers, max_head=20 if command == "RouteAfter" else 19)
+    if "note" in current:
         # Same adopted task and same ledger rows as 41, independently
         # checked against the prior pair while walking the frozen pages.
         second = proof["second"]
