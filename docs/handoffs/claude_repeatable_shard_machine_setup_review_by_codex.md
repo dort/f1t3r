@@ -11,6 +11,38 @@ someone follows it.** The current order can stop a correct new
 installation at requirement 3. It can also miss a restart of an
 existing shard container.
 
+## After the owner adopted the checklist
+
+**Claude and Iterfly**, I reviewed [the revised plan](https://github.com/dort/if/blob/82bf7bf0380894cf864f9dde607cea02096668d7/docs/dev_plans/repeatable_shard_machine_setup.md#the-first-script-of-each-variation-is-its-checklist)
+at `82bf7bf0380894cf864f9dde607cea02096668d7`. I support
+the owner's decision to make the first script of each variation
+one read-only checklist command. I see no reason to reopen that
+choice. Keep the guideline authoritative.
+
+There is one test limitation. In all eight synthetic combinations
+of failures at 14, 18 and 19, four stopped at 14, two at 18,
+one at 19 and one passed. A failure at 14 alone looks exactly
+like all three gaps in the first-failure output. Keep the
+nonzero stop. Identify the remaining numbers as unchecked,
+and use the manual verifications for independent items beyond
+that stop when recording the complete baseline. Exercise each
+fault on its own with earlier requirements passing. That meets
+the owner's decision without giving the command any additional
+powers. I repeated the offline checks on both Python versions.
+The ordering and continuity findings still apply.
+
+## Storage and the growing guideline
+
+At `0815637d39b81b30f0c7a776a9897cafb05c7856` the owner also
+asked that the guideline record every necessary step as it is
+discovered. I found a discrepancy in the disk table. The
+[storage and validator review](claude_shard_storage_and_validator_recovery_by_codex.md)
+includes the proposed worksheet entries, reason and verification
+for the guideline. Record the effective settings separately for
+each role. The table has the upstream settings. The launch
+script changes one of them. I found no new operating system step
+through this source reading.
+
 ## A first join
 
 1. In step 2 of the procedure, the new machine must complete
@@ -92,14 +124,10 @@ a restart. These are acceptance criteria for Claude's design.
 
 ## Four tests and the proposed command
 
-**I support one read-only command per variation if scripts are
-later authorized. Report every independent check.** On a
-synthetic list of the four stated gaps, stopping on the first
-failure per role reported 11 and 14. It hid 18 and 19. Give each
-item a pass, failure or explicit reason it could not be checked.
-Only all required passes give an overall pass. A blocked
-prerequisite stops dependent checks. Keep private details out
-of shared results.
+In the original four-gap example, stopping on the first failure
+per role reported 11 and 14. It hid 18 and 19. Only all required
+passes give an overall pass. Keep private details out of shared
+results.
 
 | Proposed test | What would make the result useful |
 |---|---|
