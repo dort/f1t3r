@@ -1,6 +1,6 @@
   // Read the two sealed turns together. A lost confirmation height cannot
   // be supplied to RouteFollowing. Check the surviving result slot instead.
-  contract routeClosed(@facts, @store, @job, @journal, @index, @height, out) = {
+  contract READER(@facts, @store, @job, @journal, @index, @height, out) = {
     if (facts.nth(1) == ["Turn", ["Rest"]] and index.nth(0) > 1) {
       new changed in {
         routeChange!(facts, store, job, journal, index, height, *changed) |
@@ -38,19 +38,19 @@
                         [prefix, kept] => {
                           if (head == count and position == (count - 1) and not (index.nth(2).contains(saved.nth(0)))) {
                             new replay in {
-                              routeGrant!(["State", ["NoTurn"], ["At", number], ["Past", rows], ["Model", offer.nth(4)]],
+                              REPLAY!(["State", ["NoTurn"], ["At", number], ["Past", rows], ["Model", offer.nth(4)]],
                                           original, ["ModelJob", question, priority, through, claim, recipe],
                                           [journal.nth(0), prefix, []],
                                           [position, link, index.nth(2).set("Send", slot.nth(1).nth(2)), debit],
                                           height, *replay) |
                               for (@result <- replay) {
                                 match result {
-                                  [grant, ["Unreported", _, _, _, _, attempt], trail, seal] => {
+                                  [grant, ["Unreported", _, _, _, _, attempt], trail, HISTORY] => {
                                     if (grant == saved and seal == [page, [height, position, position, old, slot]] and
                                         attempt == [[priority, through, claim, recipe], base,
                                           ["AwaitAnswer", offer.nth(4), ["Context", original, question, rows]]]) {
-                                      if (job == []) { out!([latest, prior, [number, [], kept], trail]) }
-                                      else { out!([latest, prior, [number, job, kept], ["Unknown"]]) }
+                                      if (job == []) { out!(INTACT) }
+                                      else { out!(DISPLACED) }
                                     } else { out!([]) }
                                   }
                                   _ => out!([])

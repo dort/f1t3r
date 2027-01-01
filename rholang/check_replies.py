@@ -662,8 +662,7 @@ ROUTE_INTAKE_GUARDS = (
 )
 
 
-ROUTE_CLOSED_GUARDS = (
-    live_route_entry("RouteClosed", "routeClosed"),
+ROUTE_TRACK_PAUSE_GUARD = (
     ("trackFollowing", '"Pause"', """["Pause", [[_, _, "query-send"], _, ["Ask", send, held, owner, _, _]]] => {
         match after {
           ["State", ["Turn", ["Rest"]], ["At", ["Number", nextNumber]],
@@ -677,7 +676,22 @@ ROUTE_CLOSED_GUARDS = (
           _ => out!(prior)
         }
       }"""),
-    ("routeClosed", "routeChange", """if (facts.nth(1) == ["Turn", ["Rest"]] and index.nth(0) > 1) {
+)
+
+
+def route_closed_guards(*, archive=False):
+    if archive:
+        name, contract, replay = "RouteArchive", "routeArchive", "routeWinner"
+        history = "[seal, older, rest, _]"
+        intact = "[latest, prior, [number, [], kept], trail, result.nth(3)]"
+        displaced = ('[latest, prior, [number, job, kept], ["Unknown"], '
+                     '[seal, older, [rest.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"]]]')
+    else:
+        name, contract, replay = "RouteClosed", "routeClosed", "routeGrant"
+        history = "seal"
+        intact = "[latest, prior, [number, [], kept], trail]"
+        displaced = '[latest, prior, [number, job, kept], ["Unknown"]]'
+    pattern = """if (facts.nth(1) == ["Turn", ["Rest"]] and index.nth(0) > 1) {
       new changed in {
         routeChange!(facts, store, job, journal, index, height, *changed) |
         for (@view <- changed) {
@@ -713,19 +727,19 @@ ROUTE_CLOSED_GUARDS = (
                         [prefix, kept] => {
                           if (head == count and position == (count - 1) and not (index.nth(2).contains(saved.nth(0)))) {
                             new replay in {
-                              routeGrant!(["State", ["NoTurn"], ["At", number], ["Past", rows], ["Model", offer.nth(4)]],
+                              REPLAY!(["State", ["NoTurn"], ["At", number], ["Past", rows], ["Model", offer.nth(4)]],
                                           original, ["ModelJob", question, priority, through, claim, recipe],
                                           [journal.nth(0), prefix, []],
                                           [position, link, index.nth(2).set("Send", slot.nth(1).nth(2)), debit],
                                           height, *replay) |
                               for (@result <- replay) {
                                 match result {
-                                  [grant, ["Unreported", _, _, _, _, attempt], trail, seal] => {
+                                  [grant, ["Unreported", _, _, _, _, attempt], trail, HISTORY] => {
                                     if (grant == saved and seal == [page, [height, position, position, old, slot]] and
                                         attempt == [[priority, through, claim, recipe], base,
                                           ["AwaitAnswer", offer.nth(4), ["Context", original, question, rows]]]) {
-                                      if (job == []) { out!([latest, prior, [number, [], kept], trail]) }
-                                      else { out!([latest, prior, [number, job, kept], ["Unknown"]]) }
+                                      if (job == []) { out!(INTACT) }
+                                      else { out!(DISPLACED) }
                                     } else { out!([]) }
                                   }
                                   _ => out!([])
@@ -746,8 +760,10 @@ ROUTE_CLOSED_GUARDS = (
           }
         }
       }
-    } else { out!([]) }"""),
-)
+    } else { out!([]) }"""
+    return (live_route_entry(name, contract),
+            (contract, "routeChange", pattern.replace("REPLAY", replay).replace("HISTORY", history)
+             .replace("INTACT", intact).replace("DISPLACED", displaced)))
 
 
 ROUTE_TRACK_FOLLOWING_GUARD = (
@@ -2373,9 +2389,9 @@ class Processes:
         elif channel in self.signatures:
             for param, value in zip(self.signatures[channel], args):
                 if param == "@store":
-                    # Only this historical projection replays a grant under
-                    # the sealed Note's store after a possible rollback.
-                    expected = "original" if (self.name, channel) == ("routeClosed", "routeGrant") else "store"
+                    # Both sealed projections replay the grant with its pre-rollback store.
+                    sealed = (self.name, channel) in (("routeClosed", "routeGrant"), ("routeArchive", "routeWinner"))
+                    expected = "original" if sealed else "store"
                     require(value == expected or (self.name == "taskStep" and (channel, value) in STORE_WRITES),
                             f"unexpected store for {channel}")
                 elif param == "@index" and "reserveModel" in self.signatures:
@@ -2396,6 +2412,8 @@ class Processes:
                         ("routeStarted", "routeAsked"): "[index.nth(0),index.nth(1),index.nth(2),spent]",
                         ("routeWinner", "routeClosed"):
                             '[index.nth(0),index.nth(1),index.nth(2).set("Route",old),spent]',
+                        ("routeArchive", "routeWinner"):
+                            '[position,link,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routeClosed", "routeGrant"):
                             '[position,link,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routeTransit", "routeWinner"):
@@ -2493,7 +2511,9 @@ class Processes:
         route_input = "routeInput" in bodies
         receipt = "routeReceipt" in bodies
         local_ask = "routeFollowing" in bodies
+        archive = "routeArchive" in bodies
         local = "routeLocal" in bodies
+        require(not archive or local, "archive needs the local Ask and earlier seals")
         transit = "routeTransit" in bodies
         require(not local or transit, "local Ask at 50 needs the confirmed delivery and both seals")
         snapshot = "routeSnapshot" in bodies
@@ -2703,7 +2723,7 @@ class Processes:
                             "unexpected reader at Rest")
                     guards += ROUTE_REST_GUARDS
                 if change:
-                    require(self.tokens.count("routeChange") == 3 + 3 * (result + snapshot) + closed and
+                    require(self.tokens.count("routeChange") == 3 + 3 * (result + snapshot) + closed + archive and
                             self.signatures["routeChange"] == self.signatures["spendPast"],
                             "unexpected reader for a later outcome")
                     guards += ROUTE_CHANGE_GUARDS
@@ -2736,14 +2756,14 @@ class Processes:
                     require(self.tokens.count("routeClosed") == 3 + intake + winner and
                             self.signatures["routeClosed"] == self.signatures["spendPast"],
                             "unexpected reader after Pause")
-                    guards += ROUTE_CLOSED_GUARDS
+                    guards += ROUTE_TRACK_PAUSE_GUARD + route_closed_guards()
                 if intake:
                     require(self.tokens.count("routeIntake") == 3 and
                             self.signatures["routeIntake"] == self.signatures["spendPast"],
                             "unexpected input and closed turn reader")
                     guards += ROUTE_INTAKE_GUARDS
                 if winner:
-                    require(self.tokens.count("routeWinner") == 3 + snapshot + transit and
+                    require(self.tokens.count("routeWinner") == 3 + snapshot + transit + archive and
                             self.signatures["routeWinner"] == self.signatures["spendPast"],
                             "unexpected winner and sealed turn reader")
                     guards += ROUTE_WINNER_GUARDS
@@ -2762,6 +2782,11 @@ class Processes:
                             self.signatures["routeLocal"] == self.signatures["spendPast"],
                             "unexpected local Ask and sealed turn reader")
                     guards += route_following_guards(local=True)
+                if archive:
+                    require(self.tokens.count("routeArchive") == 3 and
+                            self.signatures["routeArchive"] == self.signatures["spendPast"],
+                            "unexpected three-seal reader")
+                    guards += route_closed_guards(archive=True)
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],

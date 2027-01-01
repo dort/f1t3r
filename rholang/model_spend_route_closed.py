@@ -10,6 +10,25 @@ from .probe import require
 from .protocol import check_receipt, run_id
 
 
+def closed_layer(*, archive=False):
+    """Both readers check the sealed Step and Pause. Only the depth of the private replay changes."""
+    if archive:
+        reader, replay, history = "routeArchive", "routeWinner", "[seal, older, rest, _]"
+        intact = "[latest, prior, [number, [], kept], trail, result.nth(3)]"
+        displaced = ('[latest, prior, [number, job, kept], ["Unknown"], '
+                     '[seal, older, [rest.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"]]]')
+    else:
+        reader, replay, history = "routeClosed", "routeGrant", "seal"
+        intact = "[latest, prior, [number, [], kept], trail]"
+        displaced = '[latest, prior, [number, job, kept], ["Unknown"]]'
+    layer = Path(__file__).with_suffix(".rho").read_text()
+    for key, value in (("READER", reader), ("REPLAY", replay), ("HISTORY", history),
+                       ("INTACT", intact), ("DISPLACED", displaced)):
+        require(layer.count(key) == 1, "unexpected closed turn template")
+        layer = layer.replace(key, value)
+    return layer
+
+
 class RouteClosed(following.RouteFollowing):
     def install(self, run, keys, *, preferred):
         source = super().install(run, keys, preferred=preferred)
@@ -18,7 +37,7 @@ class RouteClosed(following.RouteFollowing):
             "@facts, @store, @job, @journal <<- cell & @index <<- archive",
             "routeClosed!(facts, store, job, journal, index, height, *result)")
         prior = f'            ["{run}", ["RouteFollowing"]] =>'
-        layer = Path(__file__).with_suffix(".rho").read_text()
+        layer = closed_layer()
         for old, new in (("routeReceipt, routeFollowing,", "routeReceipt, routeFollowing, routeClosed,"),
                          ("  contract entry(", layer + "\n  contract entry("), (prior, route + prior)):
             require(source.count(old) == 1, "unexpected RouteFollowing installation")
@@ -36,7 +55,7 @@ class RouteClosed(following.RouteFollowing):
             return None
         return "RouteClosed", state, ["Quiet"], [deploy, view]
 
-    def route_closed(self, state, run, height, deploy, preferred):
+    def route_closed(self, state, run, height, deploy, preferred, *, winner=None):
         if state[0][1] != ["Turn", ["Rest"]] or state[4][0] <= 1:
             return []
         view = self.route_change(state, run, height, deploy, preferred)
@@ -75,10 +94,19 @@ class RouteClosed(following.RouteFollowing):
         copy = [state[0], context[1], *state[2:7], prefix, *state[8:]]
         frozen = [fields, base, ["AwaitAnswer", offer[4], context]]
         replay = self.replay_grant(copy, run, height, deploy, preferred, ["Rest", [saved, latest, prior]],
-                                   link, debit, frozen)
+                                   link, debit, frozen, winner=winner)
         if not replay:
             return replay
-        return [latest, prior, [number, job, events], ["Unknown"] if job else replay[2]]
+        if winner is None:
+            return [latest, prior, [number, job, events], ["Unknown"] if job else replay[2]]
+        _, _, _, trail, earlier = replay
+        if job:
+            # Buffer displaced both journals. The synthetic empty prefix
+            # verifies the immutable records but cannot establish Event.
+            seal, older, rest, _ = earlier
+            earlier = [seal, older, [rest[0], ["Unknown"], ["Unknown"]], ["Unknown"]]
+            trail = ["Unknown"]
+        return [latest, prior, [number, job, events], trail, earlier]
 
 
 MODEL = RouteClosed(following.MODEL.client, following.MODEL.cutoff)
@@ -87,7 +115,7 @@ MODEL = RouteClosed(following.MODEL.client, following.MODEL.cutoff)
 def checked_journal(item, journal, trail, writers):
     """Only the new Buffer retains the confirmation height. Event retains neither local height."""
     require(isinstance(journal, list) and len(journal) == 3, "missing sealed journal")
-    check_receipt(dict(number=journal[0]), dict(number=["Number", 48]))
+    check_receipt(dict(number=journal[0]), dict(number=["Number", item["number"] + 1]))
     match journal:
         case [_, ["Buffered", pending, []], _] if trail == ["Unknown"]:
             rest.check_rest(item, journal, writers)
@@ -111,25 +139,44 @@ def recover(run, batch, heights, *, capacity):
     return rebuild(run, batch, heights, capacity, reader, view)
 
 
-def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=None, outcome=None,
+def rest_phase(item, journal):
+    (_, number), job, events = journal
+    known = events and events != ["Unknown"]
+    return dict(observed=item["observed"], number=number, job=job, events=events, pause=item["checkpoint"][3],
+                step=events[-2][1] if known else None, confirmed=events[1][2] if known and job else None)
+
+
+def checked_successor(run, reader, at, view, position, previous, writers):
+    item, assignment, chunk, added = sealed.checked_seal(run, reader, at, view, position=position, max_head=position)
+    successor.check_predecessor(previous, item, item["base"], item["context"])
+    check_receipt(dict(value=item["value"], prediction=item["prediction"]),
+                  dict(value=previous["value"], prediction=previous["prediction"]))
+    added.remove(reader)  # The same runner read supplies every seal.
+    writers.extend([*added, item["key"][0]])
+    return item, assignment, chunk
+
+
+def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=None, outcome=None, archive=None,
             delivery=None, max_head=22):
     """A later input may project this Rest privately. Check it before reading further."""
-    require(sum(x is not None for x in (live, winner, outcome)) <= 1, "conflicting input phases")
+    require(sum(x is not None for x in (live, winner, outcome, archive)) <= 1, "conflicting input phases")
     require(delivery is None or outcome is not None, "delivery requires an outcome")
     require(isinstance(view, list) and len(view) == 4, "missing closed turn")
     latest, prior, journal, trail = view
     at = heights[-1][2]
     previous, fields, chunk, writers = sealed.checked_seal(run, reader, at, prior, position=20, max_head=21)
-    item, assignment, latest_chunk, added = sealed.checked_seal(run, reader, at, latest, position=21, max_head=21)
     require(previous["head"] == 21, "preceding seal from another observation")
-    successor.check_predecessor(previous, item, item["base"], item["context"])
-    check_receipt(dict(value=item["value"], prediction=item["prediction"]),
-                  dict(value=previous["value"], prediction=previous["prediction"]))
-    added.remove(reader)  # Both seals have one reader.
-    writers.extend([*added, previous["event"], previous["key"][0], item["key"][0]])
-    # Both delivery and the following local Step can expose a new Buffer.
-    # Its writer is checked with the live delivery, alongside the seal writers.
+    writers.extend([previous["event"], previous["key"][0]])
+    item, assignment, latest_chunk = checked_successor(run, reader, at, latest, 21, previous, writers)
     queued, check = delivery if delivery is not None else ([], None)
+    if archive is not None:
+        # Position 21 is visible twice. Only the private prefix has head 21.
+        newest, repeated, local, evidence = archive
+        check_receipt(dict(seal=repeated), dict(seal=[latest[0], [at, 21, 22, *latest[1][3:]]]))
+        grant, granted, _ = checked_successor(run, reader, at, newest, 22, item, writers)
+        queued = checked_journal(grant, local, evidence, writers)
+        grant["pending_input"] = queued
+        current = grant["context"]
     displaced = bool(queued)
     if displaced:
         # Buffer 51 overwrites the only journal for both preceding inputs.
@@ -144,7 +191,8 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
     else:
         opening = dict(asked=item["through"] - model_clients.WINDOW, step=item["key"][0])
         intake.check_trail(trail, item["event"], previous, opening, writers)
-    has_debit = winner is not None or outcome is not None
+    has_outcome = outcome is not None or archive is not None
+    has_debit = winner is not None or has_outcome
     at_rest = live is None and not has_debit
     if has_debit:
         if outcome is not None:
@@ -153,11 +201,12 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
                 require(status == "Helper", "missing delivery phase")
             grant, granted, current = result.checked_outcome(
                 run, reader, at, status, saved, head, item, writers, position=22, delivery=check)
-        else:
+        elif winner is not None:
             grant, (fields49, base, (_, _, current)), evidence = winner
             successor.check_predecessor(item, grant, base, current)
             granted = fields49[:3]
-        writers.extend(grant["key"])
+        if archive is None:
+            writers.extend(grant["key"])
         opening = dict(asked=grant["through"] - model_clients.WINDOW, step=grant["key"][0])
         if displaced:
             require(evidence == ["Unknown"], "Buffer replaced the current input journal")
@@ -172,20 +221,19 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
             case _:
                 raise ValueError("missing current input")
     proof = rest.follow(run, batch, heights, capacity, previous, fields, prior, writers, change=None,
-                        min_head=22 if outcome is not None else 21, max_head=max_head)
+                        min_head=22 if has_outcome else 21, max_head=max_head)
     context = item["context"]
     full = [*context[:3], [context[3][0], *chunk, *proof["next"]["context"][3][1:]]]
     item["buffer"] = trail
     if at_rest:
         item["pending_input"] = pending
     proof["result"] = past.expanded_note(run, item, assignment, item["recipe"], full, capacity)
-    events = journal[2]
-    phase = dict(observed=at, number=48, job=journal[1], events=events, pause=item["checkpoint"][3],
-                 step=events[-2][1] if events and not displaced else None, confirmed=events[1][2] if pending else None)
-    proof["rest" if at_rest else "prior_rest"] = phase
+    proof["rest" if at_rest else "prior_rest"] = rest_phase(item, journal)
+    if archive is not None:
+        proof["rest"] = rest_phase(grant, local)
     if has_debit:
         expanded = [*current[:3], [current[3][0], *latest_chunk, *full[3][1:]]]
-        key = "outcome" if outcome is not None else "grant"
+        key = "outcome" if has_outcome else "grant"
         proof[key] = past.expanded_note(run, dict(grant, buffer=evidence), granted, grant["recipe"], expanded, capacity)
     elif live is not None:
         intake.expand_opening(proof, heard, opening, attempt, latest_chunk, proof["result"], capacity)

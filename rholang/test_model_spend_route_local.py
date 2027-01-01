@@ -67,6 +67,9 @@ class LocalFixture(TransitFixture):
         # The last read before the last gap is at 21252.
         pause = ["Answer", ["Number", 50], ["Rests"]]
         rested = self.apply(state, "helper", pause, "pause50", 21252, "Pause")
+        return rested, *self.after_pause50(rested, client)
+
+    def after_pause50(self, rested, client):
         if rested[2]:
             command, writer = ["Resume", rested[2][1]], "resume51"
         else:
@@ -83,7 +86,7 @@ class LocalFixture(TransitFixture):
         answer = ["AnswerModel", *claim, ["Wants", "open_tasks"], model_body.reports("s51")[0]]
         held = self.apply(won, client, report, "report51", 21258, "ModelReported")
         noted = self.apply(won, client, answer, "note51", 21258, "Note")
-        return rested, heard, asked, won, held, noted
+        return heard, asked, won, held, noted
 
 
 class LocalTests(LocalFixture):
