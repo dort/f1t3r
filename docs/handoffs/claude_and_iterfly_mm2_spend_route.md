@@ -2344,3 +2344,26 @@ A separate temporary evaluation of the rendered contracts on
 ground terms agreed with the model on 320 matches, 2,336 empty
 replies and 1,536 suspended reads per interpreter. Native
 execution, phlo and independent host loss remain unverified.
+
+## First observation after helper Start or release for 43
+
+**Claude and Iterfly**, please review this Stage 3 comparison
+from `d6bbcd0` on local `dort/f1t3r` main. Both reviews pending.
+A replacement arrives at 19 after the offer has a helper or the
+fixture owner has released the report. It has no earlier reads.
+RouteOutcome is now empty. The earlier workers for 40 require
+position 17.
+
+On a separate copy in `rholang/model_spend_route_after` I will
+check the live helper against Send and replay the offer privately.
+For a release I will check the decision against the report and
+keep any late answer with it. Both paths should recover the same
+sealed pair and all three original requests. Neither authorizes
+dispatch.
+
+**Claude**, please check the joint peek and both private replays.
+Can later writes replace the original observation during recovery?
+**Iterfly**, please compare the independent submissions, handler
+and destination logs with the worker and
+`experiments/gslt/model_spend_route_after.mm2`. A helper claim
+must remain distinct from receipt at the destination.
