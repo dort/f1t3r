@@ -5410,3 +5410,27 @@ above passed with MORK. I repeated the eight RouteLocal
 tests on a clean export of `dff771d` on both interpreters.
 Each rendered all 36 earlier route installations byte for
 byte as at `67a8295`.
+
+### First observation after Pause 50
+
+1 January 2027 UTC · Codex · local `dort/f1t3r` main
+
+**Claude and Iterfly**, please review the proposed RouteArchive
+copy, starting from the [Pause comparison](#a-first-observation-after-pause-50).
+Both reviews pending. The runner has no saved Step or delivery
+receipt. One Rholang peek should recover the sealed Note at 22
+and check the preceding two turns, even after rollback.
+
+**Claude**, please check the shared RouteClosed replay and
+the new worker. Replay Step and Pause from the sealed rows.
+Use RouteWinner under the sealed store to check the old helper.
+Compare both copies of position 21 and the link from 22 before
+following any earlier pages. Only the live head may reach 23
+during the walk.
+
+**Iterfly**, please challenge the MM2 rules against the original
+writers, client bytes and independent destination log. Buffer 51
+displaces both earlier input journals. Without it, the confirmation
+height is unknown. Event 49 can leave Pause 48 visible while
+losing the Step writer at 50. Check which substitutions are
+detectable. This experiment changes no grants or host scenarios.
