@@ -7,16 +7,19 @@ from .probe import require
 from .protocol import run_id
 
 
-def install_intake(source, run, *, archive=False):
-    """Use the same projection at both depths, with a different private Rest reader."""
-    if archive:
+def install_intake(source, run, *, archive=False, pause52=False):
+    """Use the same projection with the private Rest reader for each depth."""
+    if pause52:
+        name, reader, parent, replay = "RouteInput53", "routeInput53", "RoutePause52", "routePause52"
+        depth, history = "four", "[seal, _, [_, _, events], _, _, _, _, _, _]"
+    elif archive:
         name, reader, parent, replay = "RouteOpening", "routeOpening", "RouteArchive", "routeArchive"
         depth, history = "three", "[seal, _, [_, _, events], _, _]"
     else:
         name, reader, parent, replay = "RouteIntake", "routeIntake", "RouteClosed", "routeClosed"
         depth, history = "two", "[seal, _, [_, _, events], _]"
-    # Append one field at the third seal to keep the same depth as RouteArchive.
-    result = ("prior ++ [[facts, request, evidence, attempt, extra]]" if archive else
+    # Append one field for the longer histories to avoid another level of nesting.
+    result = ("prior ++ [[facts, request, evidence, attempt, extra]]" if archive or pause52 else
               "[prior, [facts, request, evidence, attempt, extra]]")
     layer = Path(__file__).with_suffix(".rho").read_text()
     require(layer.count("RESULT") == 2, "expected replies with and without a recorded Pause")
@@ -51,7 +54,7 @@ class RouteIntake(closed.RouteClosed):
             return None
         return "RouteIntake", state, ["Quiet"], [deploy, view]
 
-    def route_intake(self, state, run, height, deploy, preferred, *, winner=None):
+    def route_intake(self, state, run, height, deploy, preferred, *, winner=None, pause52=False):
         live = self.route_input(state, run, height, deploy, preferred)
         if not live:
             return live
@@ -59,13 +62,15 @@ class RouteIntake(closed.RouteClosed):
         # RouteInput verified the User row, the Step (if present) and
         # the active journal. Event leaves an older result in the cell.
         counter, limit = (state[6][5], state[6][2]) if attempt else (facts[2], height)
-        prior = self.prior_rest(state, run, height, deploy, preferred, counter, limit, evidence, seal, winner=winner)
+        prior = self.prior_rest(state, run, height, deploy, preferred, counter, limit, evidence, seal,
+                                winner=winner, pause52=pause52)
         if not prior:
             return prior
         current = [facts, request, evidence, attempt, extra]
         return [*prior, current] if winner is not None else [prior, current]
 
-    def prior_rest(self, state, run, height, deploy, preferred, counter, limit, evidence, seal, *, winner=None):
+    def prior_rest(self, state, run, height, deploy, preferred, counter, limit, evidence, seal, *,
+                   winner=None, pause52=False):
         """Check the Rest immediately before this input, including any surviving Pause height."""
         facts = state[0]
         before = ["State", ["Turn", ["Rest"]], counter, ["Past", facts[3][1][2]], ["Ready"]]
@@ -74,7 +79,7 @@ class RouteIntake(closed.RouteClosed):
         else:
             pending, trail = [], state[7]
         copy = [before, state[1], pending, *state[3:6], [], trail, *state[8:]]
-        prior = self.route_closed(copy, run, height, deploy, preferred, winner=winner)
+        prior = self.route_closed(copy, run, height, deploy, preferred, winner=winner, pause52=pause52)
         if not prior:
             return prior
         events = prior[2][2]

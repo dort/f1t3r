@@ -92,6 +92,17 @@ class OpeningFixture(ArchiveFixture):
                            "event51", 21253, "Hear")
         return heard, model_flat.pack(restored[1])
 
+    def before_start(self, won, *, at=21258):
+        facts, store, job, decisions, index, slots, marker = won[:7]
+        saved, claim, _, seal = issue(self.model, won, "runner", ["RouteGrant"], "read", at)[3][1]
+        self.assertEqual((saved, claim[0], marker), (index[2]["Route"], "Unreported", []))
+        _, (_, event, step), _, through, _, recipe = job
+        _, (_, _, _, old, (_, (_, _, _, (_, debit)))) = seal
+        prior = [*index[:2], dict(index[2], Route=old), debit]
+        witness = ["ModelAsk", step, through - model_clients.WINDOW, ["Request", event],
+                   store[1], ["At", facts[4][1]]]
+        return [facts, store, [*job[:4], [], recipe], decisions, prior, slots, witness, *won[7:]]
+
 
 class OpeningTests(OpeningFixture):
     def test_original_inputs_six_requests_and_any_open_prompt(self):
@@ -370,14 +381,3 @@ class OpeningTests(OpeningFixture):
                     incomplete = deepcopy(projected)
                     incomplete[4][field] = won[4][field]
                     self.assertEqual(self.view(incomplete, ["RouteOpening"], 21258), [])
-
-    def before_start(self, won):
-        facts, store, job, decisions, index, slots, marker = won[:7]
-        saved, claim, _, seal = issue(self.model, won, "runner", ["RouteGrant"], "read", 21258)[3][1]
-        self.assertEqual((saved, claim[0], marker), (index[2]["Route"], "Unreported", []))
-        _, (_, event, step), _, through, _, recipe = job
-        _, (_, _, _, old, (_, (_, _, _, (_, debit)))) = seal
-        prior = [*index[:2], dict(index[2], Route=old), debit]
-        witness = ["ModelAsk", step, through - model_clients.WINDOW, ["Request", event],
-                   store[1], ["At", facts[4][1]]]
-        return [facts, store, [*job[:4], [], recipe], decisions, prior, slots, witness, *won[7:]]

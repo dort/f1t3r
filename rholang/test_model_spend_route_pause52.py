@@ -27,9 +27,9 @@ class Reads(Original):
     model = pause.MODEL
 
 
-def evidence(args, target, cursor, queued, writer, when, view, proof, log49, current, received, log51):
+def evidence(args, target, cursor, queued, writer, when, view, proof, log49, current, received, log51, *, atom=None):
     """Only the comparison has the original commands, provider exchanges and destination logs."""
-    atom = atoms()
+    atom = atom or atoms()
 
     def copy(seal):
         page, (at, pos, count, saved, slot) = seal
@@ -40,6 +40,14 @@ def evidence(args, target, cursor, queued, writer, when, view, proof, log49, cur
     rows, (_, first, *writers) = outcome_evidence(
         *args, "Archived", snapshot, proof, log49, current, received, atom=atom, displaced=queued)
     item, rest = proof["outcome51"], proof["rest52"]
+    if "heard" in proof:
+        # The input has consumed the job. Only the private Rest can
+        # tell us what was pending before this observation.
+        pending = rest["job"][1] if rest["job"] else []
+        destination = "DestinationAfter53"
+    else:
+        pending = item["pending_input"]
+        destination = "DestinationAfter52"
     _, accepted, hold, owner = page[1][1][2]
     phase = ["OwnerConfirmed", accepted[3], hold, owner]
     rows.extend([
@@ -48,11 +56,11 @@ def evidence(args, target, cursor, queued, writer, when, view, proof, log49, cur
          atom(["OwnerConfirmed", "send51", "held51", "owner51"]), atom(cursor), "pause52"),
         ("Sealed51", str(at), str(pos), str(count), atom([accepted]), atom(phase), atom(page[0]), page[0][3]),
         ("Read51", str(item["observed"]), str(item["position"]), str(item["head"]),
-         atom(item["delivery_status"]), atom(item["checkpoint"]), atom(item["pending_input"])),
+         atom(item["delivery_status"]), atom(item["checkpoint"]), atom(pending)),
         ("PeekAfter52", str(at), str(number), atom(job), atom(events)),
         ("Rest52", str(rest["observed"]), str(rest["number"]), atom(rest["job"]), atom(rest["events"]),
          rest["pause"], rest["step"] or "Unknown", atom(rest["confirmed"])),
-        ("DestinationAfter52", atom([target]), atom(log51)),
+        (destination, atom([target]), atom(log51)),
     ])
     suffix = [["Ask", writer, 21300], ["Pause", "pause52", 21300]]
     _, prior, _, _, resumed, _, _, _, ref, _ = args

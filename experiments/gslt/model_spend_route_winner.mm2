@@ -362,3 +362,37 @@
 (exec 81 (, (PriorArrival52 $v $first $old $writer $local $who $route $step $author $accepted)
             (DestinationAfter52 $v $accepted $accepted))
          (, (Action $v Delivered $first $old $writer $local $who $route $step $author)))
+
+; At 53 the job at the private Rest must match the input command.
+; A Resume consumes the whole job and retains the four preceding rows.
+; An Event can carry a restored store but cannot consume a Buffer.
+(exec 82 (, (Event53 $v $source query-send $extra))
+         (, (Expected53 $v Empty $source $source Empty $extra)))
+(exec 83 (, (Resume53 $v $job $source $resume $journal)
+            (Resumed53 $v $resume $journal))
+         (, (Expected53 $v $job $source $resume $journal Empty)))
+(exec 84 (, (PriorArrival52 $v $first $old $writer $local $who $route $step $author $accepted)
+            (PeekAfter52 $v $at 52 $job $events)
+            (Sealed51 $v $at 23 23 $accepted $phase $cursor $pause)
+            (Expected53 $v $job $source $input $journal $extra)
+            (Live53 $v $source $cursor $journal $attempt $extra)
+            (Heard53 $v $at 53 $source $cursor $journal $extra))
+         (, (Opening53 $v $at $first $old $writer $local $who $route $step $author $accepted $source $input $attempt $extra)))
+
+; Match any routed question against the original Step and prompt.
+; A restored fallback Question cannot satisfy this rule.
+(exec 85 (, (Opening53 $v $at $first $old $writer $local $who $route $step $author $accepted $source $input Empty $extra)
+            (HearOnly53 $v $at $source $extra))
+         (, (Checked53 $v Hear $first $old $writer $local $who $route $step $author $accepted $input)))
+(exec 86 (, (Opening53 $v $at $first $old $writer $local $who $route $step $author $accepted $source $input $attempt Empty)
+            (Step53 $v $source $ask $height $attempt $fields $context $prompt)
+            (Open53 $v $at 53 $source $ask $height $fields $context $prompt))
+         (, (Checked53 $v Ask $first $old $writer $local $who $route $step $author $accepted $input)))
+
+; The second destination is independent of both the first destination and the input.
+(exec 87 (, (Checked53 $v $kind $first $old $writer $local $who $route $step $author $accepted $input)
+            (DestinationAfter53 $v $accepted Empty))
+         (, (Action $v $kind NoArrival $first $old $writer $local $who $route $step $author $input)))
+(exec 88 (, (Checked53 $v $kind $first $old $writer $local $who $route $step $author $accepted $input)
+            (DestinationAfter53 $v $accepted $accepted))
+         (, (Action $v $kind Delivered $first $old $writer $local $who $route $step $author $input)))
