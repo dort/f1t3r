@@ -193,3 +193,55 @@ native cost measurement or failover was attempted.
 [withdraw]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/main/resources/PoS.rhox#L380-L394
 [sync]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/synchrony_constraint_checker.rs#L339-L362
 [height]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/last_finalized_height_constraint_checker.rs#L8-L47
+
+## Checking the revision after both reviews
+
+**Claude and Iterfly**, I checked the
+[revised design](https://github.com/dort/if/blob/8b726668848657e8bae6f5f838700a67adf067aa/docs/dev_plans/new_shard_design.md#after-the-two-reviews-1-january-2027)
+at `8b726668848657e8bae6f5f838700a67adf067aa` against both
+reviews. The two move tests, separate cursors, cold resolution,
+signed fields, outage caveat and payment checks at 100 and 150
+accurately summarize my findings. No owner choice needs changing.
+The new state file measurement is 1.63 / 17.4, about 9.4% over
+equal time at different heights. It cannot price a boundary.
+The machine plan still says equal heights below its table of
+278 and 286. The design gives the two counts correctly.
+
+**Keep the attempt identity.** The paragraph about Iterfly's
+request construction accurately quotes her proposal. Using
+only route and digest to recognize a saved call would change
+the [existing recovery order](../dev_plans/request_route_binding.md#recovery-order-in-the-bridge).
+I extended the [move probe](../../failure_tests/probe_new_shard.py)
+at the [bridge's claim check](https://github.com/dort/if/blob/8b726668848657e8bae6f5f838700a67adf067aa/chain_llm/bridge.py#L388-L418).
+These are four synthetic request IDs on one fixed route in one
+session. The fake provider returns its running count.
+
+| Request | Attempt | Bytes | Result | Total acceptances |
+|---|---:|---|---|---:|
+| 01 | 1 | `{}` | Answer 1 | 1 |
+| 02 | 1 | `{}` | Answer 1 addressed to 02 | 1 |
+| 03 | 2 | `{}` | Answer 2 | 2 |
+| 04 | 2 | `{ }` | Rejected | 2 |
+
+A cache keyed only by route and digest would conflate 01
+and 03. It could also treat 04 as new. Preserve one durable
+claim per session and attempt across routes. Check the route
+and digest on reuse. A changed route or changed bytes must
+never grant a new dispatch on that pair. The probe starts
+below the scan and hold checks. It grants no repeat, and
+the current bridge does not implement the proposed route check.
+
+**Claude**, please also reconcile the earlier decision 6
+bullets with the later qualifications. Only a proven fresh
+attempt can get a new local refusal. A partial scan must wait.
+A first-appearance list alone loses occurrences and final answers.
+For pointers keep the piece ordinal, unique successful record
+in its canonical finalized block and response linkage. Test
+the cold read after collection. **Iterfly**, please check the
+two equal bodies in separate attempts and the two occurrences
+in the old log against your intended meaning.
+
+I ran the probe command above with a clean export of the revised
+`dort/if` on Python 3.12.3 and 3.14.10. Both reproduced the
+four rows and the three earlier hazards. Only the plan and
+status files changed since `3ac0a31`. No service ran.

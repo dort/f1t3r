@@ -1,9 +1,10 @@
-"""Reproduce three move hazards against dort/if 3ac0a31 with synthetic records.
+"""Check move hazards and attempt identity against dort/if 8b72666 with synthetic records.
 
 Use only local doubles for the observer, signing and the provider. Passing
 reproduces the old behaviour, including the loss under a copied cursor.
 """
 import argparse
+import base64
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import json
@@ -76,6 +77,39 @@ def replay(records, bridge, root):
     assert recover(before) == 2 and posts[0] == posts[1]
 
 
+def attempt_identity(records, bridge, root):
+    """Compare one fixed route with the bridge's durable claim, below the scan and hold gates."""
+    worker = bridge.Bridge.__new__(bridge.Bridge)
+    worker.state = root / "identity"
+    (worker.state / "calls").mkdir(parents=True)
+    worker.allowance_file = worker.state / "allowance.json"
+    worker.allowance = {"sequence": 0}
+    accepted = []
+
+    def accept(path, digest, writer, session, attempt, body):
+        accepted.append((session, attempt, digest))
+        answer = base64.b64encode(json.dumps(len(accepted)).encode()).decode()
+        saved = dict(json.loads(path.read_text()), state="answered", status=200, response=answer)
+        path.write_text(json.dumps(saved))
+        return saved
+
+    worker.call_provider = accept
+
+    def observe(writer, attempt, body):
+        request = records.request_record("fixture", attempt, body)
+        response, sequence = worker.response_for(writer, request)
+        assert response["request"] == writer and response["attempt"] == attempt
+        if response["outcome"] == "answered":
+            assert json.loads(base64.b64decode(response["body"])) == sequence
+        return response["outcome"], sequence, len(accepted)
+
+    assert observe("01", 1, b"{}") == ("answered", 1, 1)
+    assert observe("02", 1, b"{}") == ("answered", 1, 1)
+    assert observe("03", 2, b"{}") == ("answered", 2, 2)
+    assert observe("04", 2, b"{ }") == ("rejected", 2, 2)
+    assert accepted[0][:2] != accepted[1][:2] and accepted[0][2] == accepted[1][2]
+
+
 def transcript(checkout, records):
     printer = load("transcript", checkout / "chain_llm/transcript.py")
     attempts = {}
@@ -104,5 +138,7 @@ if __name__ == "__main__":
                 print(f"copied cursor={cursor} highest={highest} observed at 61={early} through 100={later}")
         replay(records, bridge, root)
         print("one acceptance with saved answer, two after restoring the earlier copy")
+        attempt_identity(records, bridge, root)
+        print("one digest across two attempts, one acceptance each, changed bytes on reuse rejected")
     transcript(checkout, records)
     print("one retained input printed twice across a trim")
