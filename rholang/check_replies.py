@@ -357,6 +357,63 @@ def live_route_entry(kind, reader, target=None):
             % (kind, reader, f'"{target}", ' if target else "", kind))
 
 
+ROUTE_ASKED_GUARDS = (
+    live_route_entry("RouteAsked", "routeAsked"),
+    ("routeAsked", "modelStep", """
+        match [facts, job, journal.nth(2)] {
+          [["State", ["NoTurn"], _, past, ["Model", number]],
+           ["ModelJob", ["Question", source, step], "clientA", _, [], _],
+           ["ModelAsk", writer, at, ["Request", event], repair, counter]] => {
+            if (writer == step and source == event and source != step and repair == store.nth(1) and
+                counter == ["At", number] and not (at < 0) and not (at > height)) {
+              new copy, prior in {
+                copy!(["State", ["Turn", ["Think"]], counter, past, ["Ready"]]) |
+                beforeAsk!(journal.nth(1), source, step, at, *prior) |
+                for (@before <- copy; @previous <- prior) { match previous {
+                  [trail] => { new current, replay, loaded in {
+                    queryAttempt!(facts, store, job, journal.nth(0), *current) |
+                    modelStep!("agent", ["Step"], step, before, store, ["Request", source], at, *replay) |
+                    routeHeard!(before, store, ["Request", source], [journal.nth(0), trail, []],
+                                index, height, *loaded) |
+                    for (@attempt <- current; @kind, @after, @chosen, @waiting, @effect, @details <- replay;
+                         @history <- loaded) {
+                      match [attempt, history] {
+                        [[_, base, _], [_, _, _, [_, _, _, _, [_, [_, ["ModelNote", _, origin,
+                          ["Context", original, _, _], _, _, _], ["helper", _, sent], _]]], _]] => {
+                          if (kind == "Ask" and after == facts and chosen == store and waiting == job and
+                              effect == ["Quiet"] and details == [] and base == origin and
+                              store == original and not (sent > at)) {
+                            out!([attempt] ++ history)
+                          } else { out!([]) }
+                        }
+                        _ => out!([])
+                      }
+                    }
+                  } }
+                  _ => out!([])
+                } }
+              }
+            } else { out!([]) }
+          }
+          _ => out!([])
+        }"""),
+    ("beforeAsk", "input", """
+        match trail {
+          [] => out!([[]])
+          [[hold, input, "query-send"], [a, b, c, d, ["Hear", resumed, heard], ["Ask", writer, when]], result] => {
+            if (input == source) {
+              if (writer == step and when == at and not (heard > at) and result == []) {
+                out!([[trail.nth(0), [a, b, c, d, ["Hear", resumed, heard]], []]])
+              } else { out!([]) }
+            } else {
+              if (writer != step) { out!([trail]) } else { out!([]) }
+            }
+          }
+          _ => out!([])
+        }"""),
+)
+
+
 ROUTE_HEARD_GUARDS = (
     live_route_entry("RouteHeard", "routeHeard"),
     ("routeHeard", "rewrite", """
@@ -1288,6 +1345,9 @@ class Processes:
         paired = "routePair" in bodies
         paused = "routePaused" in bodies
         heard = "routeHeard" in bodies
+        asked = "routeAsked" in bodies
+        require(asked == ("beforeAsk" in bodies) and (not asked or heard),
+                "asked read requires the heard replay and buffer projection")
         require(heard == ("heardBuffer" in bodies) and (not heard or paused),
                 "heard read requires the paused pair and buffer check")
         require(paused == ("replayPaused" in bodies) and (not paused or paired),
@@ -1398,12 +1458,19 @@ class Processes:
                             "unexpected paused route reader")
                     guards += ROUTE_PAUSED_GUARDS
                 if heard:
-                    require(self.tokens.count("routeHeard") == 3 and
+                    require(self.tokens.count("routeHeard") == 3 + asked and
                             self.signatures["routeHeard"] == self.signatures["spendPast"] and
                             self.tokens.count("heardBuffer") == 3 and self.signatures["heardBuffer"] ==
                             ["@trail", "@source", "@history", "@height", "out"],
                             "unexpected heard route reader")
                     guards += ROUTE_HEARD_GUARDS
+                if asked:
+                    require(self.tokens.count("routeAsked") == 3 and
+                            self.signatures["routeAsked"] == self.signatures["spendPast"] and
+                            self.tokens.count("beforeAsk") == 3 and self.signatures["beforeAsk"] ==
+                            ["@trail", "@source", "@step", "@at", "out"],
+                            "unexpected open Ask reader")
+                    guards += ROUTE_ASKED_GUARDS
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],

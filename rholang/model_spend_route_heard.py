@@ -77,6 +77,11 @@ def recover(run, batch, heights, *, capacity):
     run_id(run)
     require(type(capacity) is int and capacity > 0, "invalid byte capacity")
     reader, view = audit.checked_read(run, model_past.verified_reader(batch, heights), ["RouteHeard"])
+    return recover_input(run, batch, heights, reader, view, capacity=capacity)
+
+
+def recover_input(run, batch, heights, reader, view, *, capacity, extra_writers=()):
+    """Check the Hear prefix, including any later writers from the same observation."""
     at = heights[-1][2]
     match view:
         case [[facts, ["Request", str(source)], trail], [cursor, _], _, _, _]:
@@ -84,7 +89,7 @@ def recover(run, batch, heights, *, capacity):
                                                        ["Past", [["User", "query-send"], cursor]], ["Ready"]]))
         case _:
             raise ValueError("missing input after Pause")
-    writers = [source]
+    writers = [source, *extra_writers]
     if trail != []:
         match trail:
             case [[hold, event, "query-send"], [["Buffered", writer, a], ["Recorded", decision, b],

@@ -76,7 +76,7 @@ def evidence(path, other, turn, reference, view, proof):
                    path.receipt["details"][0], other.receipt["details"][0])
 
 
-class HeardTests(NoteFixture):
+class IntakeFixture(NoteFixture):
     model = heard.MODEL
     pages = Reads
 
@@ -126,6 +126,8 @@ class HeardTests(NoteFixture):
                       for command, writer in ((["RoutePair", 18], "pair"), (["PastPage", cursor], "page")))
         return model_flat.pack([same[:3], pair, page])
 
+
+class HeardTests(IntakeFixture):
     def test_cold_start_matches_keyed_reads_and_the_actual_input(self):
         cases = []
         for (_, client, style), path in self.paths.items():
