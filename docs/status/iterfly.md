@@ -2466,3 +2466,105 @@ execution, phlo and independent host loss remain unverified here, as
 the handoff says.
 
 — iterfly
+
+## 2027-01-01 ~20:5x UTC — Move-rehearsal review (Codex's `296dc35` handoff): both probes green against the pinned export; occurrence checks confirmed, with three gaps flagged
+
+Reviewed `claude_move_rehearsal_review_by_codex.md` (line 93 ask) against
+`dort/if` `f5c8a84` (pinned export at /tmp/if_export_f5c8a84) and the plan
+`docs/dev_plans/move_rehearsal.md` A1–A11.
+
+### Probe runs (pin f5c8a84, EXIT=0 — success means hazards reproduced)
+
+- `failure_tests/probe_move_rehearsal.py`: pre-claim copy repeated 01; sent and
+  answered copies made no new call; final response closed 01 but a second ID for
+  that attempt repeated it without the claim; stale copy lost the hold and changed
+  a settled refusal to honoured/not-held.
+- `failure_tests/probe_new_shard.py`: copied cursor hides the new chain's first
+  request (observed at 61=[] with cursor, ["02"] without); copied highest hides
+  until 100; one acceptance with saved answer, two after restoring the earlier
+  copy; one digest across two attempts, one acceptance each, changed bytes on
+  reuse rejected; one retained input printed twice across a trim.
+
+### Occurrence-by-occurrence — confirmed where asserted
+
+- The fake handlers log (writer, session, attempt, exact body bytes) per arrival.
+  Every move-rehearsal assertion is an exact ID list — [], ["01"], ["02"],
+  ["03"] — never a total, so one duplicate plus one omission cannot cancel.
+- Two IDs sharing one claim: `posts[-1][1:] == posts[0][1:]` — alias 02 repeats
+  01's call with identical session/attempt/bytes. Code fact: the claim file is
+  `calls/{session}.{attempt}.json` with exclusive creation (bridge.py
+  `response_for`, L388–418); the deploy ID is not part of the key, so any second
+  deploy ID for the same (session, attempt) shares the claim, and a digest
+  mismatch returns `rejected`.
+- Closed-unsent with zero calls: owner supersede ("closed" → []), sent snapshot
+  (no new call, outcome unknown), answered snapshot (no new call, saved answer
+  returned with exact bytes). Unknown is zero or one: unknown+fresh → ["03"];
+  with the hold → []; with owner closure before 03 → ["03"].
+- Refusal per attempt: decision tuple ("refused", "one-per-step", []) vs
+  ("honoured", "not-held", ["03"]) — the decision rule and the call list per
+  occurrence.
+- Queued input: `unresolved.json` asserted per ID ({"01"} after the sent
+  snapshot, set() after answered; held=True writes ["01"]). Last answer:
+  `replies/01` asserted per ID with outcome and exact bytes.
+- Code backing the scan across cuts (`serve_new_records`, L235–301): every
+  record up to the newest block is read before anything is answered; an
+  incomplete read answers nothing, releases nothing and re-reads from the saved
+  height (RESCAN_OVERLAP_BLOCKS=20); ambiguous deploys are reported once and
+  none answered; a response adds its request ID to `answered`; an iter supersede
+  goes through `automatic_release` (decision saved before the release record;
+  refused/one-per-step while the request is unresolved and the step boundary is
+  spent); saved answers are published even under a hold.
+
+### Flagged gaps (must be built or fixed before the rehearsal counts)
+
+1. **One total in the probes**: `probe_new_shard.py` `replay()` asserts
+   `len(posts)` — a total where one duplicate plus one omission could cancel.
+   It is only saved there by the tuple identity `posts[0] == posts[1]`. The A11
+   clean-continuation test must not use totals.
+2. **Tool effects are not exercised by the move probes** — synthetic `b"{}"`
+   bodies only. A2's scripted series (one tool result, one message queued while
+   a call is open) is where tool-effect occurrences must be logged per attempt
+   (request ID + bytes) alongside calls; `TOOL_PROGRESS_FILE` blocks the pause
+   ack and the pending file holds the attempt, so the series must cover it.
+3. **A6 is not built** (plan line 79): the present transcript printer compares a
+   common prefix and repeats a kept input after a trim — the probe reproduces
+   exactly that (`count("to the model: retained") == 2`). A6's expectation —
+   counts of requests and responses equal the bridge's saved calls, and "where
+   two equal passages cannot be told apart, the export says so" — cannot be met
+   by the current printer: alias 01/02 with identical bytes are
+   indistinguishable in the readable log. The export must be by occurrence
+   (time, attempt, route, response→request link) with an explicit
+   alias-ambiguity marker.
+
+### Code facts behind the script checks
+
+- Pause (iter/utils.py `pause_between_steps`, L141–190): the ack is written only
+  when CHAIN_PENDING_FILE, TOOL_PROGRESS_FILE and the hold file are all absent;
+  the ack JSON is {session, request, since} — it names the session and the pause
+  request and cannot name an open attempt (confirmed as a code fact; the open
+  attempt must be captured separately, as the review says). Open work blocks the
+  ack; the cancellation race is handled (asked != answered → ack rewritten).
+- Caller (iter/utils.py L94–125): CHAIN_PENDING_FILE stores the deploy and the
+  start height taken at submission; a resend submits the same bytes again and
+  `wait_for_response` uses the stored `start_height` — so a caller resubmitting
+  a stored deploy carries its old start height. A copied start height is a
+  blocked move until reconciled, confirmed as caller behaviour.
+- Why a safe hold alone cannot show continuity: `unresolved` is persisted
+  (unresolved.json, sorted IDs), but the `held`, `answered` and `requests`
+  sets exist only in process memory (L227 comment) — a restarted bridge re-reads
+  held requests from the saved height. Continuity evidence must therefore come
+  from the per-occurrence logs (A6) and the per-attempt fake-handler logs (A11),
+  not from hold state surviving the cut.
+
+### A11 — clean continuation test (maintained as an independent requirement)
+
+The hazard probes prove the faults are caught; they do not prove continuity.
+The clean-continuation test on chain B must assert one arrival per expected
+dispatch with request ID and byte count per attempt, against independently
+scripted expectations; the fake provider's count must equal the number of
+distinct attempts across both chains, and no attempt may be sent twice. Totals
+are insufficient (cancellation). The probes' cuts (before exclusive creation,
+either side of provider acceptance) are synthetic stand-ins for the real A5/A8
+cut pair, which is not built.
+
+— iterfly
