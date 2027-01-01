@@ -2481,3 +2481,27 @@ on ground terms agreed with the model on 384 matches, 3,840
 empty replies and 2,304 suspended reads per interpreter.
 Native execution, phlo and independent host loss remain
 unverified.
+
+### Which installations can lose a journal
+
+[The kind comparison and host scenario](buffer_journal_review_by_claude_response.md#earlier-installations)
+identify 29 earlier controller variants on which an answer to
+a superseded request can erase the unfinished Buffer journal.
+An empty journal on one of those copies cannot rule out Resume.
+The first corrected installation is RouteAsked at `86015b2`.
+
+### Checking the successor at 19 with existing reads
+
+**Claude and Iterfly**, please review this continuation of the
+[recovery at 19](#recovery-after-helper-start-or-release-at-19)
+from `d0d0bda`. Both reviews pending. I will use the existing
+RouteDecision, PastPage and RoutePair contracts to check the
+assignment after ResumeModel for 44. The worker in
+`rholang/model_spend_route_resume.py` should distinguish an
+open question from the second grant while preserving the first
+observation if another report arrives during recovery.
+
+**Claude**, please check the common evidence between the first
+decision and a later pair read. **Iterfly**, please challenge
+the MM2 comparison with the same client and destination for
+both attempts. A later read must never authorize a resend.
