@@ -1,0 +1,26 @@
+; Compare one Step observation with the actual writes and an independent
+; read after Pause. The replacement has no handler log or Pause receipt.
+(exec 11 (, (Won $v clientA East1 $grant $ask $start) (Handler $v West1 0))
+         (, (Client $v East1 $grant $ask $start)))
+(exec 12 (, (Won $v clientB West1 $grant $ask $start) (Handler $v East1 0))
+         (, (Client $v West1 $grant $ask $start)))
+(exec 13 (, (Client $v $route $grant $ask $start)
+            (Prepared $v $ask $request) (Handler $v $route 1)
+            (Arrival $v $route $ask $request 200 $response)
+            (Rebuilt $v $at 45 $ask $start $route $request 200 $response Unknown Unknown)
+            (Observed $v $at 20 $grant $slot $response $phase)
+            (Confirmed $v $phase))
+         (, (Exact $v $at $ask $start $grant $slot)))
+; Both copies of the slot include the HTTP bytes. Identical tool
+; results and identical pages need not imply identical responses.
+(exec 14 (, (Exact $v $at $ask $start $grant $slot)
+            (Previous $v $at 19 20 $old $page) (Pause44 $v $old $page)
+            (Sealed $v 20 20 $grant $slot $latest) (Pause46 $v $latest)
+            (Before $v 20 $ask $start Via))
+         (, (Linked $v $at $ask $start)))
+; Only a pre-Pause record can witness the local Step on both paths.
+(exec 15 (, (Linked $v $at $ask $start)
+            (Journal $v 46 $job $kind $first $record $step $when)
+            (Local $v $at 46 $job $kind $first $record $step $when)
+            (Writes $v $job $kind $first $record $step $when))
+         (, (Action $v $kind $ask $start $step)))

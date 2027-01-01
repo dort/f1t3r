@@ -78,7 +78,7 @@ def evidence(win, page, ref, writes, reads, proof, handlers, arrival, log):
     return facts, (label, phase[0], ref.step, writer, "send45")
 
 
-class HelperTests(AnswerFixture):
+class HelperFixture(AnswerFixture):
     model = helper.MODEL
     pages = Reads
 
@@ -93,6 +93,8 @@ class HelperTests(AnswerFixture):
         return [(started, 21176, ["Started", sender]), (held, 21178, ["Held", sender, hold]),
                 (done, 21180, ["OwnerConfirmed", sender, hold, owner])]
 
+
+class HelperTests(HelperFixture):
     def walk(self, initial, *, after=None, gap=1, edit=None):
         state, at, phase = initial
         reads = Reads(state, at, edit)

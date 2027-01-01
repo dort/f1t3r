@@ -1,0 +1,46 @@
+  // The local Ask after Confirm keeps the queued input outside Past.
+  // Replay the GSLT rule privately on the very rows used by routeHelper.
+  contract routeStep(@facts, @store, @job, @journal, @index, @height, out) = {
+    match facts {
+      ["State", ["NoTurn"], _, ["Past", rows], ["Model", number]] => {
+        new copy, trail in {
+          copy!(["State", ["Turn", ["Think"]], ["At", number], ["Past", rows], ["Ready"]]) |
+          match [job, journal.nth(2), journal.nth(1)] {
+            [[], [[hold, a], [owner, b], [step, c]], _] =>
+              trail!([["Held", hold, a], ["Recorded", owner, b], ["Ask", step, c]])
+            [["Buffered", saved, []], [], [ref, events, []]] => {
+              if (ref == saved) { trail!(events) } else { trail!([]) }
+            }
+            _ => trail!([])
+          } |
+          for (@before <- copy; @events <- trail) {
+            match events {
+              [[kind, writer, first], ["Recorded", decision, confirmed], ["Ask", _, asked]] => {
+                new replay, found in {
+                  rewrite!("agent", before, ["Step"], *replay) |
+                  routeHelper!(before, store, job, journal, index, height, *found) |
+                  for (@result <- replay; @view <- found) {
+                    match view {
+                      [_, [_, _, [_, [_, _, ["helper", _, sent], _]], _,
+                       ["OwnerConfirmed", _, hold, owner]], _] => {
+                        if (result == ["Ask", facts, ["AskModel", number, rows], []] and
+                            ((kind == "Held" and job == [] and writer == hold) or
+                             (kind == "Buffered" and job == ["Buffered", [hold, writer, "query-send"], []])) and
+                            decision == owner and not (first < sent) and not (confirmed < first) and
+                            not (asked < confirmed) and not (asked > height)) {
+                          out!(view ++ [[number, job, events]])
+                        } else { out!([]) }
+                      }
+                      _ => out!([])
+                    }
+                  }
+                }
+              }
+              _ => out!([])
+            }
+          }
+        }
+      }
+      _ => out!([])
+    }
+  } |

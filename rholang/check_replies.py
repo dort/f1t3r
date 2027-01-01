@@ -456,6 +456,54 @@ ROUTE_HELPER_GUARDS = (
 )
 
 
+ROUTE_STEP_GUARDS = (
+    live_route_entry("RouteStep", "routeStep"),
+    ("routeStep", "routeHelper", """
+    match facts {
+      ["State", ["NoTurn"], _, ["Past", rows], ["Model", number]] => {
+        new copy, trail in {
+          copy!(["State", ["Turn", ["Think"]], ["At", number], ["Past", rows], ["Ready"]]) |
+          match [job, journal.nth(2), journal.nth(1)] {
+            [[], [[hold, a], [owner, b], [step, c]], _] =>
+              trail!([["Held", hold, a], ["Recorded", owner, b], ["Ask", step, c]])
+            [["Buffered", saved, []], [], [ref, events, []]] => {
+              if (ref == saved) { trail!(events) } else { trail!([]) }
+            }
+            _ => trail!([])
+          } |
+          for (@before <- copy; @events <- trail) {
+            match events {
+              [[kind, writer, first], ["Recorded", decision, confirmed], ["Ask", _, asked]] => {
+                new replay, found in {
+                  rewrite!("agent", before, ["Step"], *replay) |
+                  routeHelper!(before, store, job, journal, index, height, *found) |
+                  for (@result <- replay; @view <- found) {
+                    match view {
+                      [_, [_, _, [_, [_, _, ["helper", _, sent], _]], _,
+                       ["OwnerConfirmed", _, hold, owner]], _] => {
+                        if (result == ["Ask", facts, ["AskModel", number, rows], []] and
+                            ((kind == "Held" and job == [] and writer == hold) or
+                             (kind == "Buffered" and job == ["Buffered", [hold, writer, "query-send"], []])) and
+                            decision == owner and not (first < sent) and not (confirmed < first) and
+                            not (asked < confirmed) and not (asked > height)) {
+                          out!(view ++ [[number, job, events]])
+                        } else { out!([]) }
+                      }
+                      _ => out!([])
+                    }
+                  }
+                }
+              }
+              _ => out!([])
+            }
+          }
+        }
+      }
+      _ => out!([])
+    }"""),
+)
+
+
 ROUTE_NEXT_GUARDS = (
     live_route_entry("RouteNext", "routeNext"),
     ("routeNext", "readOutcome", """
@@ -1731,7 +1779,9 @@ class Processes:
         after = "routeAfter" in bodies
         sealed = "routeSealed" in bodies
         following = "routeNext" in bodies
+        local_step = "routeStep" in bodies
         helper = "routeHelper" in bodies
+        require(not local_step or helper, "local Step needs the confirmed delivery replay")
         answered = "routeAnswer" in bodies
         require(not helper or (answered and "readDelivery" in bodies), "helper needs the answer and delivery readers")
         require(not answered or (following and offered), "answer needs the live offer and sealed prefix")
@@ -1902,10 +1952,15 @@ class Processes:
                             "unexpected reader for the offered answer")
                     guards += route_answer_guards()
                 if helper:
-                    require(self.tokens.count("routeHelper") == 3 and
+                    require(self.tokens.count("routeHelper") == 3 + local_step and
                             self.signatures["routeHelper"] == self.signatures["spendPast"],
                             "unexpected helper reader")
                     guards += ROUTE_HELPER_GUARDS
+                if local_step:
+                    require(self.tokens.count("routeStep") == 3 and
+                            self.signatures["routeStep"] == self.signatures["spendPast"],
+                            "unexpected reader after the local Step")
+                    guards += ROUTE_STEP_GUARDS
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],

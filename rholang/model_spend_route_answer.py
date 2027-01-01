@@ -94,7 +94,7 @@ def checked_answer(run, reader, at, grant, head, current, position, *, helper=Fa
     return item, fields, recipe
 
 
-def check_displacement(run, read, heights, item, grant, slot, writers):
+def check_displacement(run, read, heights, item, grant, slot, writers, *, queued=None):
     """An empty Before needs a sealed delivery and a timely outcome at 21."""
     bound = heights[-1][2]
     reader, view = audit.checked_read(run, read, ["RouteNext"], allow_empty=True)
@@ -146,7 +146,13 @@ def check_displacement(run, read, heights, item, grant, slot, writers):
         require(later["report"][1] <= bound, "report after empty Before")
         following.check_predecessor(prior, later, frozen[1], frozen[2][2])
     require(item["observed"] <= later["through"] - model_clients.WINDOW, "later Ask predates first observation")
-    writers.extend([sender, later["event"], *later["key"]])
+    if queued is None:
+        writers.append(later["event"])
+    else:
+        # Resume uses the Buffer deploy as the event. It is one writer
+        # witnessed twice, and no other input can overtake that slot.
+        require(later["event"] == queued, "later question skipped the buffered input")
+    writers.extend([sender, *later["key"]])
 
 
 def recover(run, batch, heights, *, capacity):
@@ -160,6 +166,12 @@ def recover_at(run, batch, heights, capacity, kind):
     require(type(capacity) is int and capacity > 0, "invalid byte capacity")
     read = model_past.verified_reader(batch, heights)
     reader, view = audit.checked_read(run, read, [kind])
+    return rebuild_answer(run, batch, heights, capacity, reader, view, helper=kind == "RouteHelper")
+
+
+def rebuild_answer(run, batch, heights, capacity, reader, view, *, helper, local_step=None, queued=None):
+    """Follow a verified first read, including any local writers seen only before Pause."""
+    read = model_past.verified_reader(batch, heights)
     at = heights[-1][2]
     match view:
         case [grant, head, previous]:
@@ -167,15 +179,19 @@ def recover_at(run, batch, heights, capacity, kind):
             require(current["head"] == 20, "wrong offer head")
         case _:
             raise ValueError("missing offered answer")
-    item, fields, recipe = checked_answer(run, reader, at, grant, head, current, 20, helper=kind == "RouteHelper")
+    item, fields, recipe = checked_answer(run, reader, at, grant, head, current, 20, helper=helper)
     slot = head[2]
     event, (step, start) = item["event"], item["key"]
     pin = [20, step, start]
     ref, path = audit.checked_read(run, read, ["ReleaseHistory", "Before", pin], allow_empty=True)
     writers.extend([event, step, start, item["note"], ref])
+    if local_step is not None:
+        writers.append(local_step)
+    if queued is not None:
+        writers.append(queued)
     count = 20
     if path == []:
-        check_displacement(run, read, heights, item, grant, slot, writers)
+        check_displacement(run, read, heights, item, grant, slot, writers, queued=queued)
         count = 21
         ref, path = audit.checked_read(run, read, ["ReleaseHistory", "Continue", count, pin])
         writers.append(ref)
