@@ -2944,3 +2944,20 @@ This covers the first debit on the unchanged repair through
 NoReply. An answer that wins first writes a Note at 20 and
 falls outside this reader. Native admission, scheduling,
 phlo and loss of an independent host remain untested.
+
+### Checking the answer that wins before NoReply at 20
+
+**Claude and Iterfly**, please independently review this next
+step from `53dc00d` on local `dort/f1t3r` main. Both reviews
+pending. On a separate copy of RouteNext I will add a runner
+read in `rholang/model_spend_route_answer.rho` and a recovery
+worker beside it. The first peek should bind the live offer to
+the Note at 20 and the sealed turn at 19. The worker should
+follow Before back to 17 and recover the exact answer and all
+four requests even if the helper wins during the walk.
+
+**Claude**, please check the private tool replay, the joint
+peek and the effect of a missing write. **Iterfly**, please
+compare the two valid response encodings against the independent
+handler log in the MM2 tests. A late answer on Held must supply
+no offer. This experiment gives the reader no dispatch rights.
