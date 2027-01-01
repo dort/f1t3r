@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from experiments.gslt.check_row_evidence import compare_actions
 from experiments.gslt.task_changes import encode
 from . import (check_replies, model_body, model_clients, model_flat, model_past_worker,
-               model_release_race, model_repair_race, model_serial, model_spend_route as routed,
+               model_release_race, model_serial, model_spend_route as routed, model_spend_route_asked_race,
                model_spend_route_history as history,
                model_spend_supersede_worker as worker)
 from .model_repair_race import CAPACITY
@@ -71,35 +71,10 @@ def evidence(grant, replacement, state, view, proof):
     yield [tuple(swap.get(field, field) for field in fact) for fact in facts], None
 
 
-class TaggedScript(model_repair_race.Script):
+class TaggedScript(model_spend_route_asked_race.Prefix):
     def __init__(self, source, controller):
         _, seed = model_serial.seeded_copy(source, RUN, model_release_race.MODEL)
-        super().__init__(RUN, [*seed, {}, {}], None, controller=controller)
-        self.verdicts, self.requests = [], []
-
-    def issue(self, actor, signal, expected):
-        if signal[0] != "StartModel":
-            return super().issue(actor, signal, expected)
-        command = tagged(signal, routed.ROUTES[actor])
-        reply, writer = super().issue(actor, command, expected)
-        self.verdicts.append(deepcopy(reply["details"]))
-        # Project the checked win for the earlier warm worker.
-        if reply["details"][4] != command[4]:
-            raise AssertionError("different reservation")
-        reply["details"][4] = signal[4]
-        return reply, writer
-
-    def grant(self):
-        live, refs, payload = super().grant()
-        self.requests.append(payload)
-        return live, refs, payload
-
-    def through_35(self):
-        self.turns(release=True)
-        self.lesson()
-        self.turn()
-        for _ in range(2):
-            self.turn(release=True)
+        super().__init__(RUN, [*seed, {}, {}], controller=controller)
 
 
 class HistoryFixture(RecordFixture):

@@ -24,7 +24,10 @@ CAPACITY = 131072
 
 
 def identities(keys, scenario):
-    slots = SLOTS[scenario]
+    return role_keys(keys, SLOTS[scenario])
+
+
+def role_keys(keys, slots):
     require(set(keys) == set(slots.values()), "wrong host slots")
     # A host signer never acquires a second role. Reserve distinct, unused
     # fixture literals for the arms the script will not exercise.
@@ -36,15 +39,19 @@ def fixture(run, keys, scenario):
     return seeded(run, keys, scenario, MODEL, releases=0 if scenario == "ModelRepairCold" else None)
 
 
-def seeded(run, keys, layout, controller, *, releases):
-    """Optionally cross the second lesson and finish zero or more released turns."""
-    source = controller.install(run, identities(keys, layout), preferred=A)
+def initial_copy(run, keys, slots, controller):
+    source = controller.install(run, role_keys(keys, slots), preferred=A)
     require(source.count('"uri": uri') == 1, "unexpected installation receipt")
     source = source.replace('"uri": uri', '"uri": uri' + model_window.slot_field(keys))
     # The branch checker requires the empty archive and genesis store.
     # Check the controller before substituting either synthetic prefix.
     source, seed = model_serial.seeded_copy(source, run, model_release_race.MODEL)
-    seed = [*seed, {}, {}]
+    return source, [*seed, {}, {}]
+
+
+def seeded(run, keys, layout, controller, *, releases):
+    """Optionally cross the second lesson and finish zero or more released turns."""
+    source, seed = initial_copy(run, keys, SLOTS[layout], controller)
     if releases is not None:
         prefix = Script(run, seed, None, controller=controller)
         prefix.turns(release=True)
@@ -59,10 +66,17 @@ def seeded(run, keys, layout, controller, *, releases):
 
 def checkpoint(source, state, releases=0):
     """Render the private cells exactly as Pause, writeNote and Confirm store them."""
-    facts, store, job, decisions, index, slots, steps, trail, confirmations, pages = state
+    facts, _, job, _, index, _, _, _, confirmations, pages = state
     require(index[0] == 10 + 2 * releases and len(pages) == 11 + releases
             and len(confirmations) == 9 + releases and not job
             and model_flat.pack(facts[2]) == ["At", ["Number", 31 + 3 * releases]], "wrong repair prefix")
+
+    return write_checkpoint(source, state)
+
+
+def write_checkpoint(source, state):
+    """Use immutable positions for Notes, sealed sends and any routed grants."""
+    facts, store, job, decisions, index, slots, steps, trail, confirmations, pages = state
 
     def literal(value):
         return json.dumps(model_flat.pack(value), separators=(",", ":"))
@@ -71,6 +85,8 @@ def checkpoint(source, state, releases=0):
     writes = ["  cell!(" + ", ".join(map(literal, fields)) + ") |", f"  archive!({literal(index)}) |"]
     for i in range(1, index[0] + 1):
         writes.append(f"  @[*notes, [{i}]]!({literal(slots[i])}) |")
+        if "routes" in slots:
+            writes.append(f'  @[*routes, [{i}]]!({literal(slots["routes"][i])}) |')
         if i < index[0]:
             writes.append(f'  @[*sends, {i}]!({literal(slots["sends"][i])}) |')
     for (note, winner), row in confirmations.items():

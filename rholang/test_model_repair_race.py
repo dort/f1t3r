@@ -52,6 +52,7 @@ class CheckpointTests(unittest.TestCase):
         entries = re.findall(r"^  @\[\*(\w+), (.*?)\]!\((.*)\) \|$", host.source, re.M)
         expected = [("notes", [[i]], slots[i]) for i in range(1, index[0] + 1)]
         expected.extend(("sends", [i], v) for i, v in slots["sends"].items())
+        expected.extend(("routes", [[i]], v) for i, v in slots.get("routes", {}).items())
         expected.extend(("confirmations", list(k), v) for k, v in confirmations.items())
         expected.extend(("pages", [i], v) for i, v in pages.items())
         self.assertCountEqual([(name, json.loads("[" + k + "]"), json.loads(v)) for name, k, v in entries],
