@@ -42,13 +42,9 @@ def evidence(commands, buffered, writer, when, view, proof, logs, *, atom=None):
         args, resumed, ref, handlers, answer, "Archived", snapshot, proof, logs[:3], arrival,
         atom=atom, displaced=buffered)
     item, rest = proof["outcome55"], proof["rest56"]
-    if "heard" in proof:
-        # Only the private Rest projection still has the consumed job.
-        pending = rest["job"][1] if rest["job"] else []
-        destination = "DestinationAfter57"
-    else:
-        pending = item["pending_input"]
-        destination = "DestinationAfter56"
+    # After Hear only the private Rest projection still has the job.
+    pending = rest["job"][1] if rest["job"] else []
+    destination = "DestinationAfter57" if "heard" in proof else "DestinationAfter56"
     _, position, size, _ = ref.cursor
     cursor = ["Checkpoint", position + 1, size + 4, "pause56"]
     rows.extend([
@@ -63,6 +59,8 @@ def evidence(commands, buffered, writer, when, view, proof, logs, *, atom=None):
          rest["pause"], rest["step"] or "Unknown", atom(rest["confirmed"])),
         (destination, atom([target]), atom(logs[3])),
     ])
+    if "pending_input" in item:
+        rows.append(("PendingAtRest56", str(item["observed"]), atom(item["pending_input"])))
     suffix = [["Ask", writer, 21500], ["Pause", "pause56", 21500]]
     if buffered:
         _, earlier, *_, later, _ = args[0][0]
@@ -175,7 +173,11 @@ class Pause56Tests(Pause56Fixture):
                     original = finish()
                     reads, proof = self.walk(original, at=21501)
                     expected = commands, buffered, "local56", 21470
-                    cases.append(evidence(*expected, reads.views[0], proof, full))
+                    facts, decision = evidence(*expected, reads.views[0], proof, full)
+                    cases.append((facts, decision))
+                    cases.append(([r for r in facts if r[0] != "PendingAtRest56"], None))
+                    cases.append(([("DestinationAfter57", *r[1:]) if r[0] == "DestinationAfter56" else r
+                                   for r in facts], None))
                     for other, retained in ((finish(writer="otherPause"), True), (finish(21471), buffered),
                                             (finish(at=21501), buffered or bool(rested[2]))):
                         self.assertEqual(other != original, retained)
@@ -185,10 +187,10 @@ class Pause56Tests(Pause56Fixture):
                             for key in (*KEYS, "outcome", "outcome51", "outcome53", "outcome55"):
                                 self.assertEqual(changed[key]["request_body"], proof[key]["request_body"])
                             cases.append((evidence(*expected, moved.views[0], changed, full)[0], None))
-        self.assertEqual(len(cases), 104)
+        self.assertEqual(len(cases), 168)
         if os.getenv("MORK_BIN"):
             counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_spend_route_winner.mm2", cases)
-            self.assertEqual(counts, dict(Delivered=32, withheld=72))
+            self.assertEqual(counts, dict(Delivered=32, withheld=136))
 
     def test_east_after_east(self):
         self.compare_histories(A, A)
@@ -210,7 +212,7 @@ class Pause56Tests(Pause56Fixture):
         self.assertEqual(outcomes, {(*logs, writer): n for logs in arrivals for writer, n in writers.items()})
         # One drop per fact and one edit per argument, ten log controls per layout,
         # a second model arrival per recovery, and every observable Step substitution.
-        self.assertEqual((layouts, withheld), (7, 5108 + 7 * 10 + 3072 + 2304))
+        self.assertEqual((layouts, withheld), (7, 5129 + 7 * 10 + 3072 + 2304))
 
     def compare_pauses(self, previous, args, logs, client, encoding, seen):
         script, first, *_, second, _ = args[0][0]

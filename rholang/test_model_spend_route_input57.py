@@ -543,10 +543,14 @@ class Input57Tests(Input57Fixture):
                     for index, (seen, recovered) in enumerate(trials):
                         facts, verdict = evidence(commands, True, step, [], seen.views[0], recovered, cuts)
                         cases.append((facts, None if index else verdict))
-        self.assertEqual(len(cases), 80)
+                        if not index:
+                            # The private projection of Rest is not a standalone Pause read.
+                            cases.append(([("DestinationAfter56", *r[1:]) if r[0] == "DestinationAfter57" else r
+                                           for r in facts], None))
+        self.assertEqual(len(cases), 96)
         if os.getenv("MORK_BIN"):
             counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_spend_route_winner.mm2", cases)
-            self.assertEqual(counts, dict(Delivered=8, NoArrival=8, withheld=64))
+            self.assertEqual(counts, dict(Delivered=8, NoArrival=8, withheld=80))
 
     def test_first_read_after_start57_needs_the_six_seals_and_preceding_debit(self):
         # Probe the next boundary. Restore Route and the old debit on a

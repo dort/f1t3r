@@ -819,10 +819,16 @@
                        $route $step $start $writer $accepted)))
 
 ; The sealed owner confirmation still says nothing about arrival.
+; Only a direct read at Rest reports a live pending input (possibly
+; empty). A later private reconstruction cannot authorize this verdict.
 (exec 108 (, (Paused56 $v $third $history $route $step $start $writer $accepted)
+             (Read55 $v $at 25 25 $phase $cursor $pending)
+             (PendingAtRest56 $v $at $pending)
              (DestinationAfter56 $v $accepted Empty))
           (, (Observed56 $v NoArrival $third $history $route $step $start $writer)))
 (exec 108 (, (Paused56 $v $third $history $route $step $start $writer $accepted)
+             (Read55 $v $at 25 25 $phase $cursor $pending)
+             (PendingAtRest56 $v $at $pending)
              (DestinationAfter56 $v $accepted $accepted))
           (, (Observed56 $v Delivered $third $history $route $step $start $writer)))
 
