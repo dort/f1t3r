@@ -39,6 +39,23 @@ def evidence(script, ref, body, accepted, buffered, cursor, question, restored, 
         ("Heard51", str(heard["observed"]), str(heard["number"]), heard["source"],
          atom(heard["checkpoint"]), atom(heard["buffer"]), atom(observed)),
     ])
+    who, event = input_rows(rows, atom, buffered, journal, question, change)
+    if question:
+        opened = proof["asked"]
+        rows.extend([
+            ("Step51", question.full[2][1], question.step, str(question.height), atom(question.query),
+             atom(question.fields), atom(question.full), atom(question.prompt)),
+            ("Open51", str(opened["observed"]), str(opened["number"]), opened["source"], opened["step"],
+             str(opened["asked"]), atom([*opened["assignment"], opened["recipe"]]),
+             atom(opened["context"]), atom(opened["prompt"])),
+        ])
+    else:
+        rows.append(("HearOnly51", "21253", event, atom(change)))
+    return rows, ("Ask" if question else "Hear", *previous, who)
+
+
+def input_rows(rows, atom, buffered, journal, question, change):
+    """Compare the original Event or Resume with the journal before or after Start."""
     if buffered:
         who, event = "resume51", "input51"
         saved = ["held49", event, "query-send"]
@@ -52,18 +69,7 @@ def evidence(script, ref, body, accepted, buffered, cursor, question, restored, 
     else:
         who = event = "event51"
         rows.append(("Event51", event, "query-send", atom(change)))
-    if question:
-        opened = proof["asked"]
-        rows.extend([
-            ("Step51", question.full[2][1], question.step, str(question.height), atom(question.query),
-             atom(question.fields), atom(question.full), atom(question.prompt)),
-            ("Open51", str(opened["observed"]), str(opened["number"]), opened["source"], opened["step"],
-             str(opened["asked"]), atom([*opened["assignment"], opened["recipe"]]),
-             atom(opened["context"]), atom(opened["prompt"])),
-        ])
-    else:
-        rows.append(("HearOnly51", "21253", event, atom(change)))
-    return rows, ("Ask" if question else "Hear", *previous, who)
+    return who, event
 
 
 class OpeningFixture(ArchiveFixture):

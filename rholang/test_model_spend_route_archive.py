@@ -57,7 +57,7 @@ def evidence(script, ref, body, accepted, buffered, writer, cursor, view, proof,
     rows, (_, old, heard, route, step) = outcome_evidence(
         script, ref, body, "Archived", snapshot, proof, handlers, arrival, atom=atom, displaced=buffered)
     item, rest = proof["outcome"], proof["rest"]
-    if "heard" in proof:
+    if "heard" in proof or "grant" in proof:
         # The new input has consumed this job. Only the private Rest
         # can attest what was pending at the preceding Pause.
         pending = rest["job"][1] if rest["job"] else []

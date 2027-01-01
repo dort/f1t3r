@@ -8,21 +8,38 @@ from .probe import require
 from .protocol import run_id
 
 
+def install_winner(source, run, *, archive=False):
+    """Keep the live grant check identical at both depths of the private Rest."""
+    if archive:
+        name, reader, parent, replay = "RouteReservation", "routeReservation", "RouteOpening", "routeArchive"
+        history = "[seal, _, [_, _, events], _, _]"
+        result = "prior ++ [[saved, view.nth(1), trail]]"
+    else:
+        name, reader, parent, replay = "RouteWinner", "routeWinner", "RouteIntake", "routeClosed"
+        history = "[seal, _, [_, _, events], _]"
+        result = "[saved, view.nth(1), trail, prior]"
+    route = last_batch.reader_route(
+        run, name, f'["{name}"]',
+        "@facts, @store, @job, @journal <<- cell & @index <<- archive",
+        f"{reader}!(facts, store, job, journal, index, height, *result)")
+    prior = f'            ["{run}", ["{parent}"]] =>'
+    layer = Path(__file__).with_suffix(".rho").read_text()
+    for key, value in (("READER", reader), ("REPLAY", replay), ("HISTORY", history),
+                       ("RESULT", result), ("WINDOW", str(model_clients.WINDOW))):
+        require(layer.count(key) == (2 if key == "RESULT" else 1), "unexpected winner template")
+        layer = layer.replace(key, value)
+    parent_reader = "r" + parent[1:]
+    for old, new in ((f"{parent_reader},", f"{parent_reader}, {reader},"),
+                     ("  contract entry(", layer + "\n  contract entry("), (prior, route + prior)):
+        require(source.count(old) == 1, f"unexpected {parent} installation")
+        source = source.replace(old, new)
+    check_replies.check(source)
+    return source
+
+
 class RouteWinner(intake.RouteIntake):
     def install(self, run, keys, *, preferred):
-        source = super().install(run, keys, preferred=preferred)
-        route = last_batch.reader_route(
-            run, "RouteWinner", '["RouteWinner"]',
-            "@facts, @store, @job, @journal <<- cell & @index <<- archive",
-            "routeWinner!(facts, store, job, journal, index, height, *result)")
-        prior = f'            ["{run}", ["RouteIntake"]] =>'
-        layer = Path(__file__).with_suffix(".rho").read_text().replace("WINDOW", str(model_clients.WINDOW))
-        for old, new in (("routeClosed, routeIntake,", "routeClosed, routeIntake, routeWinner,"),
-                         ("  contract entry(", layer + "\n  contract entry("), (prior, route + prior)):
-            require(source.count(old) == 1, "unexpected RouteIntake installation")
-            source = source.replace(old, new)
-        check_replies.check(source)
-        return source
+        return install_winner(super().install(run, keys, preferred=preferred), run)
 
     def transition(self, state, actor, signal, deploy, *, run, height, preferred):
         if signal != ["RouteWinner"]:
@@ -34,7 +51,7 @@ class RouteWinner(intake.RouteIntake):
             return None
         return "RouteWinner", state, ["Quiet"], [deploy, view]
 
-    def route_winner(self, state, run, height, deploy, preferred):
+    def route_winner(self, state, run, height, deploy, preferred, *, archive=False):
         live = self.route_grant(state, run, height, deploy, preferred)
         if not live:
             return live
@@ -47,10 +64,11 @@ class RouteWinner(intake.RouteIntake):
         prior_index = [*index[:2], dict(index[2], Route=old), spent]
         copy = [*state[:4], prior_index, *state[5:]]
         prior = self.prior_rest(copy, run, height, deploy, preferred, ["At", number],
-                                fields[1] - model_clients.WINDOW, trail, seal)
+                                fields[1] - model_clients.WINDOW, trail, seal,
+                                winner=self.route_winner if archive else None)
         if not prior:
             return prior
-        return [saved, claim, trail, prior]
+        return [*prior, [saved, claim, trail]] if archive else [saved, claim, trail, prior]
 
 
 MODEL = RouteWinner(intake.MODEL.client, intake.MODEL.cutoff)

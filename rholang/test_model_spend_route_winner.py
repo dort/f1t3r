@@ -45,6 +45,13 @@ def request_evidence(script, ref, proof, atom, saved, journal, closed, debit, fr
     """Compare the original writes and request with a grant or the later outcome."""
     rows, old, _, writer = prior_evidence(script, ref, closed, journal, proof, atom, displaced=displaced)
     previous = closed[0][1][3]
+    rows.append(("Link", atom(script.key), atom([previous[3], previous[0]]), atom(proof["result"]["key"])))
+    rows.extend(grant_rows(ref, atom, saved, debit, frozen, item))
+    return rows, old, writer, ref.command[4][2]
+
+
+def grant_rows(ref, atom, saved, debit, frozen, item):
+    """Use the same independent submission and receipt facts at both first debits."""
     (_, through, (who, win, when), _), _, (_, (_, n), (_, _, (_, event, step), (_, cursor))) = frozen
     command, (_, number), source, ask, (repair, recipe, route) = ref.command
 
@@ -52,8 +59,7 @@ def request_evidence(script, ref, proof, atom, saved, journal, closed, debit, fr
         start_id, (_, num), input_id, question, (version, encoding, target), client, height = details
         return kind, str(num), input_id, question, start_id, atom([version, encoding]), target, client, str(height)
 
-    rows.extend([
-        ("Link", atom(script.key), atom([previous[3], previous[0]]), atom(proof["result"]["key"])),
+    return [
         ("Ask", str(ref.number), ref.full[2][1], ref.step, atom(ref.cursor), str(ref.fields[1]), atom(ref.full)),
         (command, str(number), source, ask, atom([repair, recipe]), route, ref.client),
         reservation("ModelStarted", ref.grant), reservation("Reserved", saved),
@@ -64,8 +70,7 @@ def request_evidence(script, ref, proof, atom, saved, journal, closed, debit, fr
          item["event"], atom(item["buffer"]), *item["key"], item["client"], str(item["started"]),
          str(item["through"]), atom([item["repair"], item["recipe"]]), item["model_route"], atom(item["context"]),
          atom(item["request_body"]), str(item["spent"]), str(item["cap"]), atom(item["provider"]), item["destination"]),
-    ])
-    return rows, old, writer, route
+    ]
 
 
 class WinnerFixture(IntakeFixture):

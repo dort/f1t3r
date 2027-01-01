@@ -159,7 +159,7 @@ def checked_successor(run, reader, at, view, position, previous, writers):
 def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=None, outcome=None, archive=None,
             delivery=None, max_head=22):
     """A later input may project this Rest privately. Check it before reading further."""
-    require(sum(x is not None for x in (winner, outcome, archive)) <= 1, "conflicting input phases")
+    require(outcome is None or (winner is None and archive is None), "conflicting input phases")
     require(live is None or (winner is None and outcome is None), "input requires a sealed predecessor")
     require(delivery is None or outcome is not None, "delivery requires an outcome")
     require(isinstance(view, list) and len(view) == 4, "missing closed turn")
@@ -169,6 +169,7 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
     require(previous["head"] == 21, "preceding seal from another observation")
     writers.extend([previous["event"], previous["key"][0]])
     item, assignment, latest_chunk = checked_successor(run, reader, at, latest, 21, previous, writers)
+    has_input = live is not None or winner is not None
     queued, check = delivery if delivery is not None else ([], None)
     if archive is not None:
         # Position 21 is visible twice. Only the private prefix has head 21.
@@ -176,7 +177,7 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
         check_receipt(dict(seal=repeated), dict(seal=[latest[0], [at, 21, 22, *latest[1][3:]]]))
         grant, granted, newest_chunk = checked_successor(run, reader, at, newest, 22, item, writers)
         queued = checked_journal(grant, local, evidence, writers)
-        if live is None:
+        if not has_input:
             grant["pending_input"] = queued
         current = grant["context"]
     displaced = bool(queued)
@@ -194,20 +195,14 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
         opening = dict(asked=item["through"] - model_clients.WINDOW, step=item["key"][0])
         intake.check_trail(trail, item["event"], previous, opening, writers)
     has_outcome = outcome is not None or archive is not None
-    has_debit = winner is not None or has_outcome
-    at_rest = live is None and not has_debit
-    if has_debit:
+    at_rest = not has_input and not has_outcome
+    if has_outcome:
         if outcome is not None:
             status, saved, head, evidence = outcome
             if delivery is not None:
                 require(status == "Helper", "missing delivery phase")
             grant, granted, current = result.checked_outcome(
                 run, reader, at, status, saved, head, item, writers, position=22, delivery=check)
-        elif winner is not None:
-            grant, (fields49, base, (_, _, current)), evidence = winner
-            successor.check_predecessor(item, grant, base, current)
-            granted = fields49[:3]
-        if archive is None:
             writers.extend(grant["key"])
         opening = dict(asked=grant["through"] - model_clients.WINDOW, step=grant["key"][0])
         if displaced:
@@ -215,10 +210,17 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
             writers.append(grant["event"])
         else:
             intake.check_trail(evidence, grant["event"], item, opening, writers, prior=journal)
-    if live is not None:
-        # Resume has already consumed any pending job. Verify its first
-        # four rows against the private Rest before requesting more pages.
+    # Both an open input and a first debit consume the same pending
+    # job. Bind the surviving trail to the most recent sealed turn.
+    if has_input:
         predecessor, prior_journal = (grant, local) if archive is not None else (item, journal)
+    if winner is not None:
+        claim, (claim_fields, base, (_, _, question)), journal_at_start = winner
+        successor.check_predecessor(predecessor, claim, base, question)
+        writers.extend(claim["key"])
+        opened = dict(asked=claim["through"] - model_clients.WINDOW, step=claim["key"][0])
+        intake.check_trail(journal_at_start, claim["event"], predecessor, opened, writers, prior=prior_journal)
+    if live is not None:
         match live:
             case [facts, ["Request", str(source)], live_trail, attempt, list(extra)]:
                 heard, opening = intake.checked_input(at, facts, source, live_trail, attempt, extra, predecessor,
@@ -236,13 +238,18 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
     proof["rest" if at_rest else "prior_rest"] = rest_phase(item, journal)
     if archive is not None:
         proof["rest"] = rest_phase(grant, local)
-    if has_debit:
+    if has_outcome:
         expanded = [*current[:3], [current[3][0], *latest_chunk, *full[3][1:]]]
-        key = "outcome" if has_outcome else "grant"
-        proof[key] = past.expanded_note(run, dict(grant, buffer=evidence), granted, grant["recipe"], expanded, capacity)
-    if live is not None:
+        proof["outcome"] = past.expanded_note(run, dict(grant, buffer=evidence), granted, grant["recipe"],
+                                              expanded, capacity)
+    if has_input:
         rows, last = (newest_chunk, proof["outcome"]) if archive is not None else (latest_chunk, proof["result"])
-        intake.expand_opening(proof, heard, opening, attempt, rows, last, capacity)
+        if winner is not None:
+            expanded = [*question[:3], [question[3][0], *rows, *last["context"][3][1:]]]
+            proof["grant"] = past.expanded_note(run, dict(claim, buffer=journal_at_start), claim_fields[:3],
+                                                claim["recipe"], expanded, capacity)
+        else:
+            intake.expand_opening(proof, heard, opening, attempt, rows, last, capacity)
     return proof
 
 

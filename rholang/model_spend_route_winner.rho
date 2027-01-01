@@ -1,6 +1,6 @@
   // RouteGrant checks the live winner and replays ModelAsk and Step.
   // Restore the preceding route and debit only for the private Rest.
-  contract routeWinner(@facts, @store, @job, @journal, @index, @height, out) = {
+  contract READER(@facts, @store, @job, @journal, @index, @height, out) = {
     new live in {
       routeGrant!(facts, store, job, journal, index, height, *live) |
       for (@view <- live) {
@@ -16,18 +16,18 @@
                 } |
                 for (@before <- history) {
                   new found in {
-                    routeClosed!(["State", ["Turn", ["Rest"]], ["At", number], ["Past", [cursor]], ["Ready"]],
+                    REPLAY!(["State", ["Turn", ["Rest"]], ["At", number], ["Past", [cursor]], ["Ready"]],
                                  store, before.nth(0), [journal.nth(0), before.nth(1), []],
                                  [index.nth(0), index.nth(1), index.nth(2).set("Route", old), spent],
                                  height, *found) |
                     for (@prior <- found) {
                       match prior {
-                        [seal, _, [_, _, events], _] => {
+                        HISTORY => {
                           if (seal != view.nth(3)) { out!([]) } else {
-                            if (events == []) { out!([saved, view.nth(1), trail, prior]) }
+                            if (events == []) { out!(RESULT) }
                             else {
                               if (events.nth(events.length() - 1).nth(2) > (through - WINDOW)) { out!([]) }
-                              else { out!([saved, view.nth(1), trail, prior]) }
+                              else { out!(RESULT) }
                             }
                           }
                         }

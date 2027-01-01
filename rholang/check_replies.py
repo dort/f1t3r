@@ -571,9 +571,16 @@ ROUTE_REST_GUARDS = (
 )
 
 
-ROUTE_WINNER_GUARDS = (
-    live_route_entry("RouteWinner", "routeWinner"),
-    ("routeWinner", "routeGrant", """new live in {
+def route_winner_guards(*, archive=False):
+    if archive:
+        name, reader, replay = "RouteReservation", "routeReservation", "routeArchive"
+        history = "[seal, _, [_, _, events], _, _]"
+        result = "prior ++ [[saved, view.nth(1), trail]]"
+    else:
+        name, reader, replay = "RouteWinner", "routeWinner", "routeClosed"
+        history = "[seal, _, [_, _, events], _]"
+        result = "[saved, view.nth(1), trail, prior]"
+    pattern = """new live in {
       routeGrant!(facts, store, job, journal, index, height, *live) |
       for (@view <- live) {
         match view {
@@ -588,18 +595,18 @@ ROUTE_WINNER_GUARDS = (
                 } |
                 for (@before <- history) {
                   new found in {
-                    routeClosed!(["State", ["Turn", ["Rest"]], ["At", number], ["Past", [cursor]], ["Ready"]],
+                    REPLAY!(["State", ["Turn", ["Rest"]], ["At", number], ["Past", [cursor]], ["Ready"]],
                                  store, before.nth(0), [journal.nth(0), before.nth(1), []],
                                  [index.nth(0), index.nth(1), index.nth(2).set("Route", old), spent],
                                  height, *found) |
                     for (@prior <- found) {
                       match prior {
-                        [seal, _, [_, _, events], _] => {
+                        HISTORY => {
                           if (seal != view.nth(3)) { out!([]) } else {
-                            if (events == []) { out!([saved, view.nth(1), trail, prior]) }
+                            if (events == []) { out!(RESULT) }
                             else {
                               if (events.nth(events.length() - 1).nth(2) > (through - 4)) { out!([]) }
-                              else { out!([saved, view.nth(1), trail, prior]) }
+                              else { out!(RESULT) }
                             }
                           }
                         }
@@ -614,8 +621,9 @@ ROUTE_WINNER_GUARDS = (
           _ => out!([])
         }
       }
-    }"""),
-)
+    }"""
+    pattern = pattern.replace("REPLAY", replay).replace("HISTORY", history).replace("RESULT", result)
+    return (live_route_entry(name, reader), (reader, "routeGrant", pattern))
 
 
 def route_intake_guards(*, archive=False):
@@ -2418,6 +2426,8 @@ class Processes:
                             '[index.nth(0)-1,[old,first],index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("resolveStep", "readDebit"): "[index.nth(0)-1,previous,index.nth(2),debit]",
                         ("routeStarted", "routeAsked"): "[index.nth(0),index.nth(1),index.nth(2),spent]",
+                        ("routeReservation", "routeArchive"):
+                            '[index.nth(0),index.nth(1),index.nth(2).set("Route",old),spent]',
                         ("routeWinner", "routeClosed"):
                             '[index.nth(0),index.nth(1),index.nth(2).set("Route",old),spent]',
                         ("routeArchive", "routeWinner"):
@@ -2521,6 +2531,8 @@ class Processes:
         local_ask = "routeFollowing" in bodies
         archive = "routeArchive" in bodies
         opening = "routeOpening" in bodies
+        reservation = "routeReservation" in bodies
+        require(not reservation or opening, "reservation needs the opening and archive readers")
         require(not opening or archive, "opening needs all three sealed turns")
         local = "routeLocal" in bodies
         require(not archive or local, "archive needs the local Ask and earlier seals")
@@ -2743,7 +2755,7 @@ class Processes:
                             "unexpected input reader")
                     guards += ROUTE_INPUT_GUARDS
                 if grant:
-                    require(self.tokens.count("routeGrant") == 3 + result + receipt + closed + winner and
+                    require(self.tokens.count("routeGrant") == 3 + result + receipt + closed + winner + reservation and
                             self.signatures["routeGrant"] == self.signatures["spendPast"],
                             "unexpected grant reader")
                     guards += ROUTE_GRANT_GUARDS
@@ -2776,7 +2788,7 @@ class Processes:
                     require(self.tokens.count("routeWinner") == 3 + snapshot + transit + archive and
                             self.signatures["routeWinner"] == self.signatures["spendPast"],
                             "unexpected winner and sealed turn reader")
-                    guards += ROUTE_WINNER_GUARDS
+                    guards += route_winner_guards()
                 if snapshot:
                     require(self.tokens.count("routeSnapshot") == 3 and
                             self.signatures["routeSnapshot"] == self.signatures["spendPast"],
@@ -2793,7 +2805,7 @@ class Processes:
                             "unexpected local Ask and sealed turn reader")
                     guards += route_following_guards(local=True)
                 if archive:
-                    require(self.tokens.count("routeArchive") == 3 + opening and
+                    require(self.tokens.count("routeArchive") == 3 + opening + reservation and
                             self.signatures["routeArchive"] == self.signatures["spendPast"],
                             "unexpected three-seal reader")
                     guards += route_closed_guards(archive=True)
@@ -2802,6 +2814,11 @@ class Processes:
                             self.signatures["routeOpening"] == self.signatures["spendPast"],
                             "unexpected input and three-seal reader")
                     guards += route_intake_guards(archive=True)
+                if reservation:
+                    require(self.tokens.count("routeReservation") == 3 and
+                            self.signatures["routeReservation"] == self.signatures["spendPast"],
+                            "unexpected grant and three-seal reader")
+                    guards += route_winner_guards(archive=True)
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],
