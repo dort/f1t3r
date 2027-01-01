@@ -24,7 +24,7 @@ def command_term(run, uri, signal):
         require(len(signal) == 2, "expected a head or archive key")
         model_counted.command_term(run, uri, ["ModelHistory", signal[1]])
         return bound.invoke(uri, [run_id(run), signal])
-    if signal[:1] in (["RouteHistory"], ["RoutePair"], ["RouteRelease"]):
+    if signal[:1] in (["RouteHistory"], ["RoutePair"], ["RouteRelease"], ["RouteSealed"]):
         require(len(signal) == 2 and type(signal[1]) is int and 0 < signal[1] < 2**63,
                 "expected a positive route position")
         return bound.invoke(uri, [run_id(run), signal])

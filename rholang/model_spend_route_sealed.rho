@@ -1,0 +1,41 @@
+  // Only the latest checkpoint can witness this turn. The next input
+  // may already precede it in Past and have its own debit in the index.
+  contract routeSealed(@past, @decisions, @index, @position, @height, out) = {
+    match position {
+      Int => {
+        if (position > 0 and not (position > index.nth(0)) and past.length() > 0) {
+          new loaded, found in {
+            readPage!(past, past.nth(past.length() - 1), *loaded) |
+            routeHistory!(index, position, height, *found) |
+            for (@page <- loaded; @history <- found) {
+              match [page, history] {
+                [[["Checkpoint", current, total, _],
+                  [["Rested"], ["Did", "send.0", ["OwnerConfirmed", accepted, _, _]],
+                   ["Did", "open_tasks", result], ["User", "query-send"], ["Checkpoint", prior, size, _]]],
+                 [_, _, _, _, [_, [_, ["ModelNote", _, _, ["Context", _, _, rows],
+                   ["send.0", "fixture", _, _, _, _, note, value], _, noted],
+                   ["helper", winner, sent], [_, [_, 1, 2, _, []]]]]]] => {
+                  if (current == (prior + 1) and total == (size + 4) and result == value and
+                      rows == [["User", "query-send"], page.nth(1).nth(4)] and
+                      not (sent < noted) and not (sent > height) and
+                      accepted == ["Accepted", "RUN_ID", history.nth(4).nth(1).nth(1).nth(4), winner]) {
+                    new checked in {
+                      replayPaused!(decisions, history.nth(4).nth(1).nth(1), *checked) |
+                      for (@saved <<- @[*confirmations, note, winner]) {
+                        for (@valid <- checked) {
+                          if (valid and saved == page.nth(1).nth(1)) { out!([page, history]) }
+                          else { out!([]) }
+                        }
+                      }
+                    }
+                  } else { out!([]) }
+                }
+                _ => out!([])
+              }
+            }
+          }
+        } else { out!([]) }
+      }
+      _ => out!([])
+    }
+  } |

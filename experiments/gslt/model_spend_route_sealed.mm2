@@ -1,0 +1,50 @@
+; The earlier requests and decision have their own observation time.
+(exec 11 (, (Won $v 40 $g40 $first $one) (Won $v 41 $g41 $second $two)
+            (Rebuilt $v $at 40 Released $first $one)
+            (Rebuilt $v $at 41 Archived $second $two)
+            (Earlier $v $at 17 $count $decision $first $second)
+            (Pair $v 18 $g40 $g41 $first $second $decision)
+            (Written $v $decision $page $context) (Pause42 $v $page))
+         (, (Prior $v $count $second $context)))
+
+; Equal route labels in two projections are insufficient. The installation
+; assigns a fixed route to each signer.
+(exec 12 (, (ModelStarted $v $grant $step $start clientA East1 $bytes))
+         (, (Bound $v $grant $step $start clientA East1 $bytes)))
+(exec 13 (, (ModelStarted $v $grant $step $start clientB West1 $bytes))
+         (, (Bound $v $grant $step $start clientB West1 $bytes)))
+
+; Compare the private slot with the original grant, the Pause receipt
+; and the owner's statement. The log is deliberately absent here.
+(exec 14 (, (Prior $v $count $second $context)
+            (Bound $v $grant $step $start $client $route $bytes)
+            (Pause44 $v $page $cursor $send $accepted $hold $owner)
+            (Recorded $v $send $accepted $hold $owner)
+            (Sealed $v $page $at 19 $initial $grant $client $route $second $send)
+            (Archived $v $at $initial 43 $step $start $client $route $context $bytes
+                      $cursor OwnerConfirmed $send $hold $owner Unknown))
+         (, (Turn $v $initial $count $step $start $cursor $accepted)))
+
+; A changed head needs a separate link from report 45 to the old grant.
+(exec 15 (, (Head $v $at 20 $step $start $cursor $next $winner $who $writer $lost NoReply)
+            (ModelReported $v $writer $lost $who $winner $next NoReply)
+            (Displaced $v $at 20 $next $winner $writer $lost NoReply))
+         (, (Link $v $step $start $cursor)))
+(exec 16 (, (Turn $v 19 19 $step $start $cursor $accepted)
+            (Before $v 19 $step $start))
+         (, (Checked $v Stable $cursor $accepted)))
+(exec 17 (, (Turn $v 19 20 $step $start $cursor $accepted)
+            (EmptyBefore $v 19 $step $start)
+            (Continue $v 20 19 $step $start)
+            (Link $v $step $start $cursor))
+         (, (Checked $v Changed $cursor $accepted)))
+(exec 18 (, (Turn $v 20 20 $step $start $cursor $accepted)
+            (Continue $v 20 19 $step $start)
+            (Link $v $step $start $cursor))
+         (, (Checked $v Later $cursor $accepted)))
+
+; Both logs fit the very same owner's statement.
+(exec 19 (, (Checked $v $phase $cursor $accepted) (Log $v Empty))
+         (, (Action $v NoArrival $phase $cursor)))
+(exec 20 (, (Checked $v $phase $cursor $accepted) (Log $v $accepted))
+         (, (Action $v Delivered $phase $cursor)))

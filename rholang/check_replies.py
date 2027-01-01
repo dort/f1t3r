@@ -186,7 +186,8 @@ def check_path(path, contract):
         if channel == CONFIRMATION:
             require((contract, operation) in (("saveConfirmation", "!"), ("readRecorded", "<<-"),
                                               ("repairPage", "<<-"), ("spendPast", "<<-"),
-                                              ("spendConfirmation", "<<-"), ("routePaused", "<<-"))
+                                              ("spendConfirmation", "<<-"), ("routePaused", "<<-"),
+                                              ("routeSealed", "<<-"))
                     and count == 1, "unexpected confirmation operation")
             continue
         if channel == NOTE:
@@ -355,6 +356,48 @@ def live_route_entry(kind, reader, target=None):
         "effect": ["Quiet"], "details": [*actual.toString(), record]}) } } } } else {
         reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []}) } } }"""
             % (kind, reader, f'"{target}", ' if target else "", kind))
+
+
+ROUTE_SEALED_GUARDS = (
+    ("entry", '"RouteSealed"', """["RUN_ID", ["RouteSealed", position]] => {
+        for (@actor <- role) { if (actor == "runner") {
+        for (@facts, _, _, @journal <<- cell & @index <<- archive) {
+        new result in { routeSealed!(facts.nth(3).nth(1), journal.nth(0), index, position, height, *result) |
+        for (@record <- result) { reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "RouteSealed",
+        "effect": ["Quiet"], "details": [*actual.toString(), record]}) } } } } else {
+        reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []}) } } }"""),
+    ("routeSealed", CONFIRMATION, """
+        match position { Int => {
+        if (position > 0 and not (position > index.nth(0)) and past.length() > 0) {
+        new loaded, found in {
+        readPage!(past, past.nth(past.length() - 1), *loaded) |
+        routeHistory!(index, position, height, *found) |
+        for (@page <- loaded; @history <- found) {
+        match [page, history] {
+        [[["Checkpoint", current, total, _],
+        [["Rested"], ["Did", "send.0", ["OwnerConfirmed", accepted, _, _]],
+        ["Did", "open_tasks", result], ["User", "query-send"], ["Checkpoint", prior, size, _]]],
+        [_, _, _, _, [_, [_, ["ModelNote", _, _, ["Context", _, _, rows],
+        ["send.0", "fixture", _, _, _, _, note, value], _, noted],
+        ["helper", winner, sent], [_, [_, 1, 2, _, []]]]]]] => {
+        if (current == (prior + 1) and total == (size + 4) and result == value and
+        rows == [["User", "query-send"], page.nth(1).nth(4)] and
+        not (sent < noted) and not (sent > height) and
+        accepted == ["Accepted", "RUN_ID", history.nth(4).nth(1).nth(1).nth(4), winner]) {
+        new checked in {
+        replayPaused!(decisions, history.nth(4).nth(1).nth(1), *checked) |
+        for (@saved <<- @[*confirmations, note, winner]) {
+        for (@valid <- checked) {
+        if (valid and saved == page.nth(1).nth(1)) { out!([page, history]) }
+        else { out!([]) }
+        } }
+        } } else { out!([]) }
+        } _ => out!([])
+        } }
+        } } else { out!([]) }
+        } _ => out!([])
+        }"""),
+)
 
 
 ROUTE_AFTER_GUARDS = (
@@ -1522,6 +1565,8 @@ class Processes:
         started = "routeStarted" in bodies
         routed_outcome = "routeOutcome" in bodies
         after = "routeAfter" in bodies
+        sealed = "routeSealed" in bodies
+        require(not sealed or (paused and historical), "sealed read needs the tool replay and historical route")
         require(not after or (routed_outcome and decision), "missing outcome or release check after the first debit")
         require(routed_outcome == ("outcomePrefix" in bodies) and (not routed_outcome or (started and held)),
                 "outcome read requires the started replay and both live outcomes")
@@ -1545,7 +1590,8 @@ class Processes:
             require(not walk or released, "route walk needs release comparison")
             require(routed and historical and "routes" in self.tokens[:self.tokens.index("in")]
                     and SEND in self.tokens and self.tokens.count(ROUTE) == 2 + paired + released + held + decision + restart
-                    and self.tokens.count("routeHistory") == 3 + paired + offered and self.signatures["routeHistory"] ==
+                    and self.tokens.count("routeHistory") == 3 + paired + offered + sealed
+                    and self.signatures["routeHistory"] ==
                     ["@index", "@position", "@height", "out"], "unexpected route history")
         if (paged or interrupted or recheck or outcome or routed
                 or {"checkSpend", "spendPast", "spendConfirmation", "spendPrior"} & bodies.keys()):
@@ -1633,7 +1679,8 @@ class Processes:
                 if paused:
                     require(self.tokens.count("routePaused") == 3 + heard and
                             self.signatures["routePaused"] == self.signatures["spendPast"] and
-                            self.tokens.count("replayPaused") == 3 + routed_outcome and self.signatures["replayPaused"] ==
+                            self.tokens.count("replayPaused") == 3 + routed_outcome + sealed
+                            and self.signatures["replayPaused"] ==
                             ["@decisions", "@record", "out"],
                             "unexpected paused route reader")
                     guards += ROUTE_PAUSED_GUARDS
@@ -1668,6 +1715,11 @@ class Processes:
                             self.signatures["routeAfter"] == self.signatures["spendPast"],
                             "unexpected reader after helper Start or release")
                     guards += ROUTE_AFTER_GUARDS
+                if sealed:
+                    require(self.tokens.count("routeSealed") == 3 and self.signatures["routeSealed"] ==
+                            ["@past", "@decisions", "@index", "@position", "@height", "out"],
+                            "unexpected sealed route reader")
+                    guards += ROUTE_SEALED_GUARDS
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],
@@ -1730,7 +1782,7 @@ class Processes:
             require("pages" in self.tokens[:self.tokens.index("in")]
                     and {"pastInfo", "sealPast", "readPage"} <= bodies.keys()
                     and self.tokens.count("sealPast") == 3
-                    and self.tokens.count("readPage") == 3 + len(
+                    and self.tokens.count("readPage") == 3 + sealed + len(
                         {"repairPage", "spendPast", "spendPage", "routePaused"} & bodies.keys())
                     and self.tokens.count(PAGE) == 2, "unexpected Past page channels")
             for name, token, pattern in (
@@ -1753,7 +1805,7 @@ class Processes:
                     and self.signatures.get("readRecorded") == ["@index", "@target", "@height", "out"]
                     and self.tokens.count("saveConfirmation") == 3
                     and self.tokens.count("readRecorded") == 3 + len({"pastPair", "repairLink"} & bodies.keys())
-                    and self.tokens.count(CONFIRMATION) == 2 + len(
+                    and self.tokens.count(CONFIRMATION) == 2 + sealed + len(
                         {"repairPage", "spendPast", "spendConfirmation", "routePaused"} & bodies.keys()),
                     "unexpected confirmation channels")
             start = bodies["saveConfirmation"]

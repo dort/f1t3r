@@ -36,10 +36,10 @@ def recover(run, batch, heights, *, capacity):
     return dict(proof, successor=following)
 
 
-def expand_history(run, batch, heights, capacity, reader, at, prior, frozen, previous, writers):
+def expand_history(run, batch, heights, capacity, reader, at, prior, frozen, previous, writers, *, head=19):
     """Join archived 41 to its Pause and both private reservations before rebuilding 43."""
     read = model_past.verified_reader(batch, heights)
-    answer, confirmation = audit.prior_pair(run, reader, at, 19, 19, prior)
+    answer, confirmation = audit.prior_pair(run, reader, at, head, 19, prior)
     cursor = frozen[2][2][3][1]
     page, rows = audit.last_pause(run, read, cursor)
     chunk = spend.confirmed_page(run, frozen, prior, answer, confirmation, rows, page, writers, grant=previous)
@@ -58,7 +58,7 @@ def sealed_pair(run, reader, at, prior, answer, observed, pair, writers):
     """Join by the full report and Note. Only the old late slot may fill between reads."""
     match pair:
         case [saved, [_, _, count, reservation, slot], [[_, _, _, _, _, _, late, _] as repeated, earlier]]:
-            require(type(count) is int and count in (19, 20), "wrong pair head")
+            require(type(count) is int and prior[2] <= count <= 20, "wrong pair head")
         case _:
             raise ValueError("missing sealed reservations")
     first, original = hold.routed_report(run, reader, at, prior[3], prior[4], saved)

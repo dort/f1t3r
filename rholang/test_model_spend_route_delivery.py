@@ -61,7 +61,7 @@ def evidence(path, other, decision, turn, win, reads, proof, log, confirmed):
     return facts, ("HeldDelivered" if log else "HeldEmpty", step, start, "hold43")
 
 
-class DeliveryTests(AfterFixture):
+class DeliveryFixture(AfterFixture):
     def stop(self, claimed, win, at=21157, writer="hold43"):
         return self.apply(claimed, "owner", ["Unknown", win.job[1], win.sender], writer, at, "Held")
 
@@ -73,6 +73,8 @@ class DeliveryTests(AfterFixture):
         step = self.apply(confirmed, "agent", ["Step"], "local44", at, "Ask")
         return self.apply(step, "helper", ["Answer", ["Number", 44], ["Rests"]], "pause44", at + 1, "Pause")
 
+
+class DeliveryTests(DeliveryFixture):
     def walk(self, state, path, other, win, phase):
         reads, proof = fresh_recovery(state, dict(capacity=CAPACITY), pages=Reads,
                                       recover=delivery.recover, height=21160)
