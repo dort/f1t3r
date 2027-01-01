@@ -27,7 +27,8 @@ class Reads(Original):
     model = pause.MODEL
 
 
-def evidence(args, target, cursor, queued, writer, when, view, proof, log49, current, received, log51, *, atom=None):
+def evidence(args, target, cursor, queued, writer, when, view, proof, log49, current, received, log51, *,
+             atom=None, displaced=False):
     """Only the comparison has the original commands, provider exchanges and destination logs."""
     atom = atom or atoms()
 
@@ -38,12 +39,12 @@ def evidence(args, target, cursor, queued, writer, when, view, proof, log49, cur
     (page, (at, pos, count, saved, slot)), repeated, ((_, number), job, events), trail, *archive = view
     snapshot = [*archive, "Sealed", saved, [at, count, slot, [], []], trail]
     rows, (_, first, *writers) = outcome_evidence(
-        *args, "Archived", snapshot, proof, log49, current, received, atom=atom, displaced=queued)
+        *args, "Archived", snapshot, proof, log49, current, received, atom=atom, displaced=queued or displaced)
     item, rest = proof["outcome51"], proof["rest52"]
     if "heard" in proof or "grant" in proof or "outcome53" in proof:
         # The input has consumed the job. Only the private Rest can
         # tell us what was pending before this observation.
-        pending = rest["job"][1] if rest["job"] else []
+        pending = ["Unknown"] if displaced else rest["job"][1] if rest["job"] else []
         destination = "DestinationAfter53"
     else:
         pending = item["pending_input"]
@@ -64,7 +65,9 @@ def evidence(args, target, cursor, queued, writer, when, view, proof, log49, cur
     ])
     suffix = [["Ask", writer, 21300], ["Pause", "pause52", 21300]]
     _, prior, _, _, resumed, _, _, _, ref, _ = args
-    if queued:
+    if displaced:
+        writer = "Unknown"
+    elif queued:
         pending = ["held51", "input53", "query-send"]
         expected = [["Buffered", "input53", 21280], ["Recorded", "owner51", when], *suffix]
         rows.extend([

@@ -19,6 +19,14 @@
             (Queued53 $v $pending))
          (, (Displaced53 $v $source49 $source51 $pending)))
 
+; Buffer 55 must match the live job. Keep the sealed input sources
+; but leave the previous job and the writers of all four trails unknown.
+(exec 12 (, (Buffer55 $v $source49 $source51 $source53 $pending)
+            (Receipt53 $v $offer $delivery $phase $pending $events))
+         (, (Displaced55 $v $source49 $source51 $source53 $pending)))
+(exec 13 (, (Displaced55 $v $source49 $source51 $source53 $pending))
+         (, (Displaced53 $v $source49 $source51 Unknown)))
+
 ; A new Buffer replaces the previous Resume evidence. Event leaves it intact.
 (exec 12 (, (Prior $v $at $key $cursor Empty Empty Empty Unknown Unknown)
             (Event47 $v query-send) (Event49 $v $source query-send))
@@ -343,6 +351,8 @@
 (exec 76 (, (Displaced53 $v $previous $source $pending)
             (BufferedAt53 $v $pending $job $events $author $confirmed))
          (, (Expected52 $v Unknown $pending $job $events $author $confirmed)))
+(exec 76 (, (Displaced55 $v $source49 $source51 $source53 $pending))
+         (, (Expected52 $v Unknown Unknown Unknown Unknown Unknown Unknown)))
 (exec 77 (, (Closed51 $v $at $old $writer $local $who $prior $route $step $pause $pending $accepted)
             (Expected52 $v $who $pending $job $events $author $confirmed)
             (PeekAfter52 $v $at 52 $job $events)
@@ -371,6 +381,8 @@
 (exec 83 (, (Resume53 $v $job $source $resume $journal)
             (Resumed53 $v $resume $journal))
          (, (Expected53 $v $job $source $resume $journal Empty)))
+(exec 83 (, (Displaced55 $v $source49 $source51 $source53 $pending))
+         (, (Expected53 $v Unknown $source53 Unknown Unknown Empty)))
 (exec 84 (, (PriorArrival52 $v $first $old $writer $local $who $route $step $author $accepted)
             (PeekAfter52 $v $at 52 $job $events)
             (Sealed51 $v $at 23 23 $accepted $phase $cursor $pause)
@@ -488,3 +500,29 @@
          (, (ArrivalStatus53 $v Started $history $route $step)))
 (exec 98 (, (ArrivalStatus53 $v $status ($second $first $old $writer $local $who $prior $ask $author $input) $route $step))
          (, (Action $v $status $second $first $old $writer $local $who $prior $ask $author $input $route $step)))
+
+; A delivery decision at 53 must match the helper's original offer,
+; the owner's statement and the surviving journal in both observations.
+(exec 97 (, (Noted53 $v Helper $status $history $route $step $delivery $phase)
+            (HelperStart53 $v $offer $delivery $accepted)
+            (Decision53 $v $accepted $status $phase $pending $events)
+            (Receipt53 $v $offer $delivery $phase $pending $events)
+            (Recovered53 $v $phase $pending $events))
+         (, (Send53 $v $status $history $route $step $accepted $pending)))
+(exec 98 (, (Send53 $v $status $history $route $step $accepted Empty))
+         (, (CheckedSend53 $v $status $history $route $step $accepted)))
+(exec 98 (, (Send53 $v $status ($second $first Unknown Unknown Unknown Unknown $prior $ask Unknown Unknown)
+                     $route $step $accepted $pending)
+            (Displaced55 $v $source49 $source51 $source53 $pending))
+         (, (CheckedSend53 $v $status ($second $first Unknown Unknown Unknown Unknown $prior $ask Unknown Unknown)
+                          $route $step $accepted)))
+
+; Even a confirmation can coexist with an empty destination log.
+(exec 99 (, (CheckedSend53 $v $status ($second $first $old $writer $local $who $prior $ask $author $input)
+                          $route $step $accepted)
+            (DestinationSend53 $v $accepted Empty))
+         (, (Action $v NoArrival $second $first $status $old $writer $local $who $prior $ask $author $input $route $step)))
+(exec 99 (, (CheckedSend53 $v $status ($second $first $old $writer $local $who $prior $ask $author $input)
+                          $route $step $accepted)
+            (DestinationSend53 $v $accepted $accepted))
+         (, (Action $v Delivered $second $first $status $old $writer $local $who $prior $ask $author $input $route $step)))

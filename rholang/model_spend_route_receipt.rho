@@ -1,7 +1,7 @@
   // Read the live helper before projecting back to the first debit.
   // A new Buffer records its own writer and loses the earlier journal.
   contract READER(@facts, @store, @job, @journal, @index, @height, out) = {
-    if (index.nth(0) > 1) {
+    if (index.nth(0) BOUND) {
       new live in {
         routeHelper!(facts, store, job, journal, index, height, *live) |
         for (@view <- live) {

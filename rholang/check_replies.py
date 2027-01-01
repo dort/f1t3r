@@ -888,8 +888,17 @@ def route_following_guards(*, local=False, archive=False):
             (contract, replay, guarded.replace("PREFIX", prefix).replace("BOUND", bound)))
 
 
-def route_receipt_guards(*, transit=False, archive=False):
-    if archive:
+def route_receipt_guards(*, transit=False, archive=False, pause52=False):
+    if pause52:
+        name, contract, replay = "RouteSend53", "routeSend53", "routeStart53"
+        pattern = ('[seal, repeated, local, _, older, first, rest, _, [early, oldest, prior, _], '
+                   '[grant, ["Unreported", _, _, _, _, attempt], trail]]')
+        intact = "result.slice(0, 9) ++ [saved, view.nth(1), [trail, [], proof.nth(2)]]"
+        displaced = ('[seal, repeated, [local.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"], '
+                     'older, first, [rest.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"], '
+                     '[early, oldest, [prior.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"]], '
+                     'saved, view.nth(1), [["Unknown"], queued, proof.nth(2)]]')
+    elif archive:
         name, contract, replay = "RouteSend", "routeSend", "routeReservation"
         pattern = ('[seal, repeated, local, _, [older, first, rest, _], '
                    '[grant, ["Unreported", _, _, _, _, attempt], trail]]')
@@ -910,7 +919,7 @@ def route_receipt_guards(*, transit=False, archive=False):
         displaced = 'view ++ [[["Unknown"], queued, proof.nth(2)]]'
     return (
         live_route_entry(name, contract),
-        (contract, "routeHelper", """if (index.nth(0) > 1) {
+        (contract, "routeHelper", """if (index.nth(0) %s) {
       new live in {
         routeHelper!(facts, store, job, journal, index, height, *live) |
         for (@view <- live) {
@@ -985,7 +994,7 @@ def route_receipt_guards(*, transit=False, archive=False):
           }
         }
       }
-    } else { out!([]) }""" % (replay, pattern, intact, displaced)),
+    } else { out!([]) }""" % ("== 24" if pause52 else "> 1", replay, pattern, intact, displaced)),
     )
 
 
@@ -2486,6 +2495,8 @@ class Processes:
                             '[position,link,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routeClosed", "routeGrant"):
                             '[position,link,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
+                        ("routeSend53", "routeStart53"):
+                            '[position,previous,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routeSend", "routeReservation"):
                             '[position,previous,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routeTransit", "routeWinner"):
@@ -2597,6 +2608,8 @@ class Processes:
         input53 = "routeInput53" in bodies
         start53 = "routeStart53" in bodies
         result53 = "routeResult53" in bodies
+        send53 = "routeSend53" in bodies
+        require(not send53 or result53, "delivery at 53 needs the outcome and four seals")
         require(not result53 or start53, "outcome at 53 needs Start and four seals")
         require(not start53 or input53, "Start at 53 needs the input and four seals")
         require(not input53 or pause52, "input at 53 needs all four seals")
@@ -2802,7 +2815,8 @@ class Processes:
                             "unexpected reader for the offered answer")
                     guards += route_answer_guards()
                 if helper:
-                    require(self.tokens.count("routeHelper") == 3 + local_step + change + receipt + transit + send and
+                    helper_reads = local_step + change + receipt + transit + send + send53
+                    require(self.tokens.count("routeHelper") == 3 + helper_reads and
                             self.signatures["routeHelper"] == self.signatures["spendPast"],
                             "unexpected helper reader")
                     guards += ROUTE_HELPER_GUARDS
@@ -2919,7 +2933,7 @@ class Processes:
                             "unexpected input and four-seal reader")
                     guards += route_intake_guards(pause52=True)
                 if start53:
-                    require(self.tokens.count("routeStart53") == 3 + result53 and
+                    require(self.tokens.count("routeStart53") == 3 + result53 + send53 and
                             self.signatures["routeStart53"] == self.signatures["spendPast"],
                             "unexpected grant and four-seal reader")
                     guards += route_winner_guards(pause52=True)
@@ -2928,6 +2942,11 @@ class Processes:
                             self.signatures["routeResult53"] == self.signatures["spendPast"],
                             "unexpected outcome and four-seal reader")
                     guards += route_result_guards(pause52=True)
+                if send53:
+                    require(self.tokens.count("routeSend53") == 3 and
+                            self.signatures["routeSend53"] == self.signatures["spendPast"],
+                            "unexpected delivery and four-seal reader")
+                    guards += route_receipt_guards(pause52=True)
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],

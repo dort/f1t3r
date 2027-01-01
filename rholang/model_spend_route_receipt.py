@@ -7,10 +7,19 @@ from .probe import require
 from .protocol import run_id
 
 
-def receipt_layer(*, transit=False, archive=False):
+def receipt_layer(*, transit=False, archive=False, pause52=False):
     """Check the same live delivery at each depth of the private replay."""
     grant = 'grant, ["Unreported", _, _, _, _, attempt], trail'
-    if archive:
+    if pause52:
+        reader, replay = "routeSend53", "routeStart53"
+        pattern = ("[seal, repeated, local, _, older, first, rest, _, "
+                   f"[early, oldest, prior, _], [{grant}]]")
+        intact = "result.slice(0, 9) ++ [saved, view.nth(1), [trail, [], proof.nth(2)]]"
+        displaced = ('[seal, repeated, [local.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"], '
+                     'older, first, [rest.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"], '
+                     '[early, oldest, [prior.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"]], '
+                     'saved, view.nth(1), [["Unknown"], queued, proof.nth(2)]]')
+    elif archive:
         reader, replay = "routeSend", "routeReservation"
         pattern = f"[seal, repeated, local, _, [older, first, rest, _], [{grant}]]"
         intact = "result.slice(0, 5) ++ [saved, view.nth(1), [trail, [], proof.nth(2)]]"
@@ -30,7 +39,7 @@ def receipt_layer(*, transit=False, archive=False):
         displaced = 'view ++ [[["Unknown"], queued, proof.nth(2)]]'
     layer = Path(__file__).with_suffix(".rho").read_text()
     for key, value in (("READER", reader), ("REPLAY", replay), ("PATTERN", pattern),
-                       ("INTACT", intact), ("DISPLACED", displaced)):
+                       ("INTACT", intact), ("DISPLACED", displaced), ("BOUND", "== 24" if pause52 else "> 1")):
         require(layer.count(key) == 1, "unexpected delivery template")
         layer = layer.replace(key, value)
     return layer
@@ -62,8 +71,9 @@ class RouteReceipt(result.RouteResult):
             return None
         return "RouteReceipt", state, ["Quiet"], [deploy, view]
 
-    def route_receipt(self, state, run, height, deploy, preferred, *, winner=None, archive=False):
-        if state[4][0] <= 1:
+    def route_receipt(self, state, run, height, deploy, preferred, *,
+                      winner=None, archive=False, pause52=False):
+        if state[4][0] <= 1 or (pause52 and state[4][0] != 24):
             return []
         view = self.route_helper(state, run, height, deploy, preferred)
         if not view:
@@ -99,12 +109,14 @@ class RouteReceipt(result.RouteResult):
         journal = [["Unknown"] if queued else evidence, queued, events]
         if queued:
             # The empty prefix was enough to check the bytes. It cannot
-            # establish an Event at either input or an empty job at Rest.
-            if archive:
+            # establish an Event at any input or an empty job at Rest.
+            if pause52:
+                prior = [*displaced_turn(prior), *displaced_turn(prior[4:]), displaced_turn(prior[8])]
+            elif archive:
                 prior = [*displaced_turn(prior), displaced_turn(prior[4])]
             else:
                 prior = displaced_turn(prior)
-        return [*prior, saved, view[1], journal] if archive else [saved, view[1], journal, prior]
+        return [*prior, saved, view[1], journal] if archive or pause52 else [saved, view[1], journal, prior]
 
 
 MODEL = RouteReceipt(result.MODEL.client, result.MODEL.cutoff)

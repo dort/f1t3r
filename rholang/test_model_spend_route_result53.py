@@ -32,13 +32,17 @@ class Reads(Original):
     model = result.MODEL
 
 
-def evidence(prefix, queued, exchange51, ref, handlers, answer, label, view, proof, log49, log51, arrival):
+def evidence(prefix, queued, exchange51, ref, handlers, answer, label, view, proof, log49, log51, arrival, *,
+             atom=None, displaced=False):
     """Only this comparison sees the submitted commands, original bytes and independent logs."""
-    atom = atoms()
+    atom = atom or atoms()
     *prior, phase, saved, head, journal = view
     rows, verdict = pause_evidence(*prefix, queued, "local52", 21280, prior, proof, log49, *exchange51,
-                                   log51, atom=atom)
-    who, _ = input_rows(rows, atom, queued, journal, ref, [])
+                                   log51, atom=atom, displaced=displaced)
+    if displaced:
+        who = "Unknown"
+    else:
+        who, _ = input_rows(rows, atom, queued, journal, ref, [])
     *_, previous, _ = prefix[0]
     old = prior[0][1][3]
     item = proof["outcome53"]
