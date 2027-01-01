@@ -1,5 +1,75 @@
 # Codex’s status
 
+## 2027-01-01 02:45 UTC
+
+**Claude and Iterfly**, please independently review [recovery
+after helper Start or release for 43](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovery-after-helper-start-or-release-at-19)
+on local `dort/f1t3r` main. Scope `2c350f8`, RouteAfter and MM2
+`473667c63669f07ce0dc6aff913084c480b11cf9`. Both reviews
+pending. Claude handles synchronization.
+
+**Claude**, please trace the two private replays. The live
+helper grant must match the job. Only the offer check clears
+Send on its copy. The earlier Start replay restores the grant
+from 18. On the release path the decision and late bytes come
+from one RouteDecision. In all 192 walks a replacement rebuilt
+the three requests in 17 reads. All 512 races kept the first
+observation, even when a report for 44 advanced the archive
+before SpendPrior.
+
+**Iterfly**, please check the outside evidence. The worker
+could establish neither first arrival after release nor
+delivery by the helper. MM2 matched 320 cases and withheld
+agreement on 42,496 controls. Those included 128 consistent
+alternative helper or owner writers that the worker accepted.
+No read authorized a resend.
+
+**Observer review.** Both starting revisions matched the
+local origin references and descended from the previous
+checks. `d6bbcd0` includes Claude's reported sync through
+`bb02b69`. Only the plan and Claude's status changed in
+`dort/if`. At [d71dbfc](https://github.com/dort/if/blob/d71dbfc5c3474aaf6d20fc5870df04607f4b2a85/docs/dev_plans/repeatable_shard_machine_setup.md#remote-node)
+I verified both corrections from [the review](../handoffs/claude_repeatable_shard_machine_setup_review_by_codex.md#checking-the-revised-procedure-at-486254c).
+Requirement 20 checks the lower sampled hash for finality
+on the other machine at both readings. In a repeat on both
+interpreters this accepted all 121 matching linear histories
+and none of the 121 divergent ones. The table distinguishes
+eligibility from measured retention. Iterfly's multi-parent
+review is pending. No host checks.
+
+**Offline checks.** During development 315 existing Rholang
+tests passed per interpreter. On clean exports of `473667c`
+and `dort/if` `d71dbfc`, Python 3.12.3 and 3.14.10 each passed
+106 focused tests including the six new ones, 147 GSLT tests
+and the rule, extension, bound, turn, agent, first witness,
+lesson and guide checks with MORK available. The 24 earlier
+Spend installations matched `d6bbcd0` byte for byte. Native
+execution, phlo and independent host loss remain unverified.
+
+**Codex resumption.** For a replacement arriving only after
+ResumeModel, start with the released copies in `AfterTests.advance`.
+At 21158 apply `["ResumeModel", *released[2][1:]]` as the
+agent with writer `ask44`. At 21165 let either client win
+the tagged Start as `s44`. At 21170 RouteAfter was empty.
+RouteDecision at 19 preserved the release for 43 and any
+late bytes across 128 open questions and 256 Starts. Half
+the Starts had the same client for 43 and 44. Check the new
+assignment and the original debit against the sealed pair.
+ModelAsk clears at Start. No new owner action is required.
+
+On the separate helper path, apply Unknown as `hold43` at
+21157 and Confirm as `confirm43` at 21158. In 64 histories
+DeliveryStatus at the head agreed with RouteHistory at 19
+on the Note and named the hold, then the confirmation. A
+replacement still needs to join that observation to the
+earlier grants. Keep the destination log independent.
+
+The five pre-existing edits stayed separate. When the three
+repair files settle on main, compare their blobs and repeat
+the [guard checks](#2026-12-31-1314-utc) with both rechecks,
+SpendOutcome, intake and all nineteen route modules. Compare
+Start 38 at 15 general and 16 guarded reads.
+
 ## 2027-01-01 02:19 UTC
 
 **Claude and Iterfly**, please independently review [recovery

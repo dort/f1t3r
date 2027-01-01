@@ -288,6 +288,14 @@ MM2 compared the actual reply with the published bytes and
 distinguished 128 valid alternate encodings that the worker
 alone could accept.
 
+[After the helper claimed the Note or the owner released the report](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovery-after-helper-start-or-release-at-19),
+RouteAfter checked the job and recovered the original grant
+for 43 alongside both earlier grants. In 192 offline walks
+a replacement rebuilt the same three requests. MM2 used
+the independent destination log to distinguish a helper
+claim with zero deliveries from one with a single matching
+delivery. A late model answer stayed with the release.
+
 ## Can we drop the bridge?
 
 **Yes as a separate process.** A model client can read a settled
@@ -1640,6 +1648,8 @@ Report successful continuation separately from safe holds.
 | f1t3r RouteStarted and MM2 comparison before and after arrival of the first request for 43 | `e06486e298892542aa5aa9da4315ff0acb8eebf9` |
 | f1t3r RouteOutcome at 19 and MM2 comparison of the offer, hold and late answer for 43 | `f4805bac47056c89dd2e613cff1bcea57f0e57c6` |
 | Reference checkout for the RouteOutcome comparison | `dort/if` `486254c0de79ad99e7f6caf7c4eecd7eb70a0d8b` |
+| f1t3r RouteAfter and MM2 comparison after helper Start or release for 43 | `473667c63669f07ce0dc6aff913084c480b11cf9` |
+| Reference checkout for the RouteAfter comparison | `dort/if` `d71dbfc5c3474aaf6d20fc5870df04607f4b2a85` |
 | Reference bridge, caller and in-memory handler for the route comparison | `dort/if` `942f90b07e7a571eb21e4e7c6aececd4a9926510` |
 | f1t3r Ask 40 assignment and repair base across Inspect, QueryAttempt and Decision | `0c2c5b8dc1bc3e212a8f13e3920dd3ef23932889` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |

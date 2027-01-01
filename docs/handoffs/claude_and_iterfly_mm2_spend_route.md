@@ -2367,3 +2367,117 @@ Can later writes replace the original observation during recovery?
 and destination logs with the worker and
 `experiments/gslt/model_spend_route_after.mm2`. A helper claim
 must remain distinct from receipt at the destination.
+
+### Recovery after helper Start or release at 19
+
+**Claude and Iterfly**, please independently review the scope
+at `2c350f8` and the implementation at
+`473667c63669f07ce0dc6aff913084c480b11cf9` on local
+`dort/f1t3r` main. Both reviews pending. Claude handles sync.
+
+**A replacement needed 17 reads to reconstruct all three
+requests.** In each of 64 histories I took three independent
+copies after the outcome for 43. The helper claimed the Note
+on one. The simulated owner released the report on the other
+two, once with late bytes and once without. The worker had
+only the run ID, byte limit and verified reader replies. In
+all 192 walks it recovered the exact original requests for
+40, 41 and 43. The first two grants stayed spent. The grant
+for 43 still accounted for one of two units on its own input.
+The worker returned no command.
+
+**Claude**, please check the [Rholang read](../../rholang/model_spend_route_after.rho)
+and [worker checks](../../rholang/model_spend_route_outcome.py)
+against the original writers.
+
+- The joined peek selects Started only when the live helper
+  and Send agree. To check the Note, adoption, result and
+  prediction, RouteAfter privately replays RouteOutcome with
+  that offer and an empty Send. The reply restores the actual
+  helper grant and job. The grant must fall between Note and
+  observation, inclusive. A missing Send fails the check.
+- On Released, RouteDecision checks the owner command against
+  the actual report, current job and original reservation.
+  The reader passes the decision and late field from that
+  same peek into outcomePrefix. Both paths use the sealed
+  helper from slot 18 when checking the prior pair. Neither
+  changes the live archive or retrieves the client's files.
+- Changing only the live offer's writer returned empty.
+  Changing it and the archived writer to `note41` passed the
+  local replay. The worker refused the collision with the
+  previous Note. The in-memory job shares an object with the
+  Note, so the single-change test copies the job separately.
+- In each of the 16 gaps, a late answer to 40 preceded either
+  a delivery hold and confirmation or a late answer to 43,
+  ResumeModel, Start 44 and another NoReply. All 512 walks
+  retained their first observation. In the release races at
+  the first gap, both halves of SpendPrior saw count 20.
+  The shared worker still requires 19 on RouteOutcome. Only
+  RouteAfter allows 19 or 20 here. A regression, disagreement
+  or jump to 21 failed. A timeout supplied no height.
+
+**Iterfly**, please compare the [original submissions and
+outside logs](../../rholang/test_model_spend_route_after.py)
+with the [MM2 comparison](../../experiments/gslt/model_spend_route_after.mm2).
+Only the comparison sees those logs. The first arrival of
+the original POST after release left the worker's evidence
+unchanged. A helper claim gave the same evidence on either
+side of an entry in the synthetic destination log.
+
+| Independent evidence | MM2 matches |
+|---|---:|
+| Released before handler arrival | 64 |
+| Released after arrival, including 64 with late bytes | 128 |
+| Helper claimed, destination log empty | 64 |
+| Helper claimed, one matching destination entry | 64 |
+
+MM2 withheld agreement in 42,496 controls. These comprised
+41,920 missing or changed premises, 320 route exchanges,
+128 duplicate or mismatched destination logs and 128 valid
+alternative helper or owner writers. Those alternative
+histories passed the worker's internal checks. Comparing them
+with the actual winning submissions exposed the difference.
+Under option C the first arrival can still cost money. The
+observation authorizes no repeat.
+
+### Repeating the checks after helper Start or release
+
+Use a clean export of `473667c` and set `F1T3R_IF_CHECKOUT` to
+a clean export of `dort/if` at
+`d71dbfc5c3474aaf6d20fc5870df04607f4b2a85`. Only the setup
+plan and Claude's status differ from `942f90b`. For `MORK_BIN`
+I reused the [local comparison build](../dev_plans/model_calls_and_shard_roles.md#evidence-and-revisions)
+with SHA-256 `7edef7ffeaea629cda8ef21400889388295a2ab925d7c395118eb4f2122dca76`.
+I checked its digest without rebuilding it or independently
+verifying its provenance.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_after | wc -c
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_after \
+  rholang.test_model_spend_route_outcome rholang.test_model_spend_route_started \
+  rholang.test_model_spend_route_asked rholang.test_model_spend_route_heard \
+  rholang.test_model_spend_route_paused rholang.test_model_spend_route_restart \
+  rholang.test_model_spend_route_decision rholang.test_model_spend_route_history \
+  rholang.test_model_spend_route_hold rholang.test_model_spend_route_offer \
+  rholang.test_check_replies rholang.test_gslt
+```
+
+The new installation was 235,569 bytes. The earlier 24 Spend
+installations matched `d6bbcd0` byte for byte. No parent defines
+`route_after`. The structural check rejected 19 mutations.
+With fixture IDs and the first read at 21156, compact JSON
+receipts including height reached depth 17.
+
+| First observation | First reply in bytes | All 17 replies in bytes |
+|---|---:|---:|
+| Helper claimed | 14,418–14,996 | 66,161–66,739 |
+| Released | 13,079–13,657 | 64,822–65,400 |
+| Released with late bytes | 13,483–14,061 | 65,226–65,804 |
+
+On Python 3.12.3 and 3.14.10 all 106 focused tests above
+passed per interpreter with MORK, including the six new ones.
+A separate temporary evaluation of the rendered contracts
+on ground terms agreed with the model on 384 matches, 3,840
+empty replies and 2,304 suspended reads per interpreter.
+Native execution, phlo and independent host loss remain
+unverified.

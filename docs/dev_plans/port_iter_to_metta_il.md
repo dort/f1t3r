@@ -992,6 +992,14 @@ late answer on a held report supplied no offer. In 512 offline
 races a later helper claim or simulated release left the
 first observation intact. No read authorized a retry.
 
+[After helper Start or release for 43](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovery-after-helper-start-or-release-at-19),
+a fresh worker recovered all three requests in 17 reads. A
+helper claim alone left delivery unknown. The original POST
+could reach the handler for the first time after release
+without changing the observation. In 512 offline races,
+later writes including a report for 44 left the first
+observation intact. No read authorized a retry.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
