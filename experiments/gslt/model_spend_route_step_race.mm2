@@ -1,0 +1,17 @@
+; The two local journals are independent. A queued input at Step 46
+; becomes the event for 47, even if a different input waits at Step 48.
+(exec 11 (, (First $v $height 20 $grant $slot $ask $start $local $input)
+            (Recovered $v $height $ask $start $local)
+            (Before $v 20 $ask $start Empty)
+            (RouteNext $v Empty) (RouteAnswer $v Empty) (RouteHelper $v Empty)
+            (Sealed $v 20 21 $grant $slot $page) (Pause46 $v $page))
+         (, (Linked $v $ask $start $input)))
+(exec 12 (, (Linked $v $ask $start None) (Event $v $event))
+         (, (NextInput $v $ask $start $event)))
+(exec 13 (, (Linked $v $ask $start $event) (Resume $v $event))
+         (, (NextInput $v $ask $start $event)))
+(exec 14 (, (NextInput $v $ask $start $event)
+            (Won $v $event $later) (Step48 $v $journal $phase)
+            (RouteStep $v 21 $later $event $ask $start $journal $phase)
+            (Continue $v 21 20 $ask $start Via))
+         (, (Action $v Follow $ask $start $event)))

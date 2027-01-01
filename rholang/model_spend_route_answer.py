@@ -94,21 +94,46 @@ def checked_answer(run, reader, at, grant, head, current, position, *, helper=Fa
     return item, fields, recipe
 
 
-def check_displacement(run, read, heights, item, grant, slot, writers, *, queued=None):
+def checked_step(view, number, at, writers):
+    """Check the local Ask against the confirmed delivery in the same observation."""
+    match view:
+        case [_, [_, _, [_, [_, _, ["helper", _, sent], _]], _, ["OwnerConfirmed", _, hold, owner]], _,
+              [counter, job, [[kind, str(writer), a], ["Recorded", decision, b], ["Ask", str(step), c]] as events]]:
+            check_receipt(dict(counter=counter), dict(counter=["Number", number]))
+            require(all(type(h) is int for h in (sent, a, b, c)) and sent <= a <= b <= c <= at
+                    and owner == decision, "inconsistent local Step chronology")
+        case _:
+            raise ValueError("missing local Step after confirmation")
+    writers.append(step)
+    if kind == "Buffered" and job == ["Buffered", [hold, writer, "query-send"], []]:
+        writers.append(writer)
+    else:
+        require(kind == "Held" and job == [] and writer == hold, "inconsistent local Step input")
+    return dict(number=number, observed=at, job=job, events=events)
+
+
+def later_outcome(run, read, heights, kind, writers):
+    """Follow explicit empty verdicts only as far as the installed readers allow."""
+    offer_bound = None
+    for name in ("RouteNext", "RouteAnswer", "RouteHelper", "RouteStep"):
+        bound = heights[-1][2]
+        reader, view = audit.checked_read(run, read, [name], allow_empty=name != kind)
+        if view:
+            if name == "RouteStep":
+                local = checked_step(view, 48, heights[-1][2], writers)
+                require(local["events"][-1][2] <= bound, "Step after empty RouteHelper")
+                view = view[:3]
+            return reader, name, view, offer_bound
+        if name == "RouteAnswer":
+            offer_bound = heights[-1][2]
+        writers.append(reader)
+    raise ValueError("missing later outcome")
+
+
+def check_displacement(run, read, heights, item, grant, slot, writers, *, kind, local):
     """An empty Before needs a sealed delivery and a timely outcome at 21."""
     bound = heights[-1][2]
-    reader, view = audit.checked_read(run, read, ["RouteNext"], allow_empty=True)
-    answered = view == []
-    offer_bound = None
-    if answered:
-        writers.append(reader)
-        # Only a worker that already saw RouteHelper can rely on that
-        # reader being installed. A timeout is never an empty verdict.
-        reader, view = audit.checked_read(run, read, ["RouteAnswer"], allow_empty=bool(item["delivery"]))
-        if view == []:
-            writers.append(reader)
-            offer_bound = heights[-1][2]
-            reader, view = audit.checked_read(run, read, ["RouteHelper"])
+    reader, name, view, offer_bound = later_outcome(run, read, heights, kind, writers)
     at = heights[-1][2]
     match view:
         case [reservation, outcome, [[cursor, rows],
@@ -133,7 +158,7 @@ def check_displacement(run, read, heights, item, grant, slot, writers, *, queued
         phase = item["delivery_status"]
         confirmed = [sender, *chunk[1][2][2:]]
         check_receipt(dict(writers=confirmed[:len(phase) - 1]), dict(writers=phase[1:]))
-    if answered:
+    if name != "RouteNext":
         later, _, _ = checked_answer(run, reader, at, reservation, outcome, prior, 21,
                                      helper=offer_bound is not None)
         require(later["at"] <= bound, "Note after empty Before")
@@ -146,12 +171,12 @@ def check_displacement(run, read, heights, item, grant, slot, writers, *, queued
         require(later["report"][1] <= bound, "report after empty Before")
         following.check_predecessor(prior, later, frozen[1], frozen[2][2])
     require(item["observed"] <= later["through"] - model_clients.WINDOW, "later Ask predates first observation")
-    if queued is None:
+    if not local or not local["job"]:
         writers.append(later["event"])
     else:
         # Resume uses the Buffer deploy as the event. It is one writer
         # witnessed twice, and no other input can overtake that slot.
-        require(later["event"] == queued, "later question skipped the buffered input")
+        require(later["event"] == local["job"][1][1], "later question skipped the buffered input")
     writers.extend([sender, *later["key"]])
 
 
@@ -161,37 +186,32 @@ def recover(run, batch, heights, *, capacity):
 
 
 def recover_at(run, batch, heights, capacity, kind):
-    require(kind in ("RouteAnswer", "RouteHelper"), "unexpected answer reader")
+    require(kind in ("RouteAnswer", "RouteHelper", "RouteStep"), "unexpected answer reader")
     run_id(run)
     require(type(capacity) is int and capacity > 0, "invalid byte capacity")
     read = model_past.verified_reader(batch, heights)
     reader, view = audit.checked_read(run, read, [kind])
-    return rebuild_answer(run, batch, heights, capacity, reader, view, helper=kind == "RouteHelper")
-
-
-def rebuild_answer(run, batch, heights, capacity, reader, view, *, helper, local_step=None, queued=None):
-    """Follow a verified first read, including any local writers seen only before Pause."""
-    read = model_past.verified_reader(batch, heights)
     at = heights[-1][2]
+    extra = []
+    local = None
+    if kind == "RouteStep":
+        local = checked_step(view, 46, at, extra)
+        view = view[:3]
     match view:
         case [grant, head, previous]:
             current, assignment, chunk, writers = sealed.checked_seal(run, reader, at, previous)
             require(current["head"] == 20, "wrong offer head")
         case _:
             raise ValueError("missing offered answer")
-    item, fields, recipe = checked_answer(run, reader, at, grant, head, current, 20, helper=helper)
+    item, fields, recipe = checked_answer(run, reader, at, grant, head, current, 20, helper=kind != "RouteAnswer")
     slot = head[2]
     event, (step, start) = item["event"], item["key"]
     pin = [20, step, start]
     ref, path = audit.checked_read(run, read, ["ReleaseHistory", "Before", pin], allow_empty=True)
-    writers.extend([event, step, start, item["note"], ref])
-    if local_step is not None:
-        writers.append(local_step)
-    if queued is not None:
-        writers.append(queued)
+    writers.extend([event, step, start, item["note"], ref, *extra])
     count = 20
     if path == []:
-        check_displacement(run, read, heights, item, grant, slot, writers, queued=queued)
+        check_displacement(run, read, heights, item, grant, slot, writers, kind=kind, local=local)
         count = 21
         ref, path = audit.checked_read(run, read, ["ReleaseHistory", "Continue", count, pin])
         writers.append(ref)
@@ -200,6 +220,8 @@ def rebuild_answer(run, batch, heights, capacity, reader, view, *, helper, local
     prior = following.checked_via(path, current, previous[1][4])
     proof = sealed.rebuild(run, batch, heights, capacity, current, assignment, writers, ref, prior,
                            head=count, max_head=21)
+    if local:
+        proof["local"] = local
     return following.expand_next(run, proof, item, fields, recipe, item["context"], chunk, capacity)
 
 

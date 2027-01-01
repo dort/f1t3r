@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from experiments.gslt.check_row_evidence import compare_actions
 from experiments.gslt.task_changes import encode
 from . import check_replies, helpers, model_body, model_flat, model_spend_route as routed
-from . import model_spend_route_step as step
+from . import model_spend_route_helper as helper, model_spend_route_step as step
 from .model_repair_race import CAPACITY
 from .test_activation_race import RUN
 from .test_gslt import emitted
@@ -113,6 +113,18 @@ class StepFixture(HelperFixture):
         answer, written = self.answer47(won, at + 4, encoding)
         claimed = self.apply(answer, "helper", ["Start", written[0][1]], "send47", at + 5, "Started")
         return paused, won, lost, answer, claimed
+
+    def local48(self, claimed, queued, *, writer="local48", at=21194):
+        send = model_flat.pack(claimed[2][1])
+        held = self.apply(claimed, "owner", ["Unknown", send, "send47"], "held47", 21191, "Held")
+        if queued:
+            held = self.apply(held, "agent", ["Buffer", "held47", "query-send"], "input49", 21192, "Buffered")
+        confirm = ["Confirm", "held47", [["Accepted", RUN, send, "send47"]]]
+        done = self.apply(held, "owner", confirm, "owner47", 21193, "Recorded")
+        first = ["Buffered", "input49", 21192] if queued else ["Held", "held47", 21191]
+        job = ["Buffered", ["held47", "input49", "query-send"], []] if queued else []
+        events = [first, ["Recorded", "owner47", 21193], ["Ask", writer, at]]
+        return self.apply(done, "agent", ["Step"], writer, at, "Ask"), [["Number", 48], job, events]
 
     def view(self, state, command, at=21186):
         kind, same, effect, details = issue(self.model, state, "runner", command, "other", at)
@@ -319,3 +331,109 @@ class StepTests(StepFixture):
             with self.assertRaises(TimeoutError):
                 step.recover(RUN, interrupt, [], capacity=CAPACITY)
             self.assertEqual(len(reads.commands), stop)
+
+    def test_second_step_with_both_journals_and_independent_input_writers(self):
+        cases, controls = [], []
+        for who, encoding, queued in product((A, B), (0, 1), (False, True)):
+            _, asked, won, _ = self.example(who)
+            noted, _ = self.note45(asked, won, who, encoding)
+            _, local, _ = self.local46(noted, queued)
+            _, original = self.walk(local)
+            paused, won47, _, _, claimed = self.stages47(local, 21185, 1 - encoding)
+            page = self.pause(local)[1]
+            self.assertEqual(self.view(paused, ["RouteSealed", 20])[0], page)
+            grant = model_flat.pack(won47[4][2]["Route"])
+            for more in (False, True):
+                after, journal = self.local48(claimed, more)
+                reads, proof = self.walk(local, after=after)
+                for name in ("local", "current", "next"):
+                    self.assertEqual(proof[name], original[name])
+                self.assertEqual(len(reads.commands), 25)
+                self.assertEqual(reads.views[1:5], [[], [], [], []])
+                self.assertEqual(reads.commands[2:7], [["RouteNext"], ["RouteAnswer"], ["RouteHelper"],
+                    ["RouteStep"], ["ReleaseHistory", "Continue", 21, [20, "ask45", "s45"]]])
+                self.assertEqual(reads.views[5][3], journal)
+                cases.append(race_evidence(queued, grant, journal, page, reads, proof))
+        for facts, _ in cases:
+            controls.extend(broken_relay_evidence(facts))
+        self.assertEqual((len(cases), len(controls)), (16, 880))
+        if os.getenv("MORK_BIN"):
+            counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_spend_route_step_race.mm2", cases + controls)
+            self.assertEqual(counts, dict(Follow=16, withheld=len(controls)))
+
+    def test_later_step_must_explain_the_empty_helper_read(self):
+        _, asked, won, _ = self.example()
+        noted, _ = self.note45(asked, won, B)
+        done, local, _ = self.local46(noted, True)
+        claimed = self.stages47(local, 21185, 1)[-1]
+
+        def race(at, *, writer="local48", stop=None):
+            later, _ = self.local48(claimed, True, writer=writer, at=at)
+            reads = Reads(local, 21184)
+
+            def batch(commands):
+                i = len(reads.commands)
+                if i == stop:
+                    raise TimeoutError
+                if i == 1:
+                    reads.state, reads.height = claimed, 21190
+                if i == 4:
+                    # The empty RouteHelper was at 21194, the second RouteStep at 21195.
+                    reads.state = later
+                return reads(commands)
+
+            return step.recover(RUN, batch, [], capacity=CAPACITY)
+
+        self.assertEqual(race(21194)["local"]["events"][-1], ["Ask", "local46", 21184])
+        with self.assertRaisesRegex(ValueError, "Step after empty RouteHelper"):
+            race(21195)
+        for writer in ("local46", "buffer46", "input49", "send47", "owner47", "pause46", "peek-21194"):
+            with self.subTest(writer=writer), self.assertRaises(ValueError):
+                race(21194, writer=writer)
+        for stop in range(1, 7):
+            with self.assertRaises(TimeoutError):
+                race(21194, stop=stop)
+
+        # RouteHelper's installation has no RouteStep. Its last explicit
+        # empty must remain a failure without trying another command.
+        later, _ = self.local48(claimed, False)
+        old = Original(done, 21180)
+
+        def previous(commands):
+            if len(old.commands) == 1:
+                old.state, old.height = later, 21196
+            return old(commands)
+
+        with self.assertRaisesRegex(ValueError, "missing RouteHelper evidence"):
+            helper.recover(RUN, previous, [], capacity=CAPACITY)
+        self.assertEqual(old.commands[-1], ["RouteHelper"])
+        self.assertEqual(len(old.commands), 5)
+
+
+def race_evidence(queued, grant, journal, page, reads, proof):
+    symbols = {}
+
+    def atom(value):
+        return symbols.setdefault(encode(value), f"x{len(symbols)}")
+
+    saved, (at, pos, slot, _, _), _, local = reads.views[0]
+    item, recovered = proof["next"], proof["local"]
+    _, before, pin = reads.commands[1]
+    later, (_, position, (link, _), _, phase), (observed, (_, previous, count, old, archived)), now = reads.views[5]
+    _, follow, head, target = reads.commands[6]
+    source = "buffer46" if queued else "event47"
+    facts = [
+        ("First", str(at), str(pos), atom(saved), atom(slot), saved[3], saved[0], atom(local),
+         local[1][1][1] if local[1] else "None"),
+        ("Recovered", str(recovered["observed"]), *item["key"],
+         atom([["Number", recovered["number"]], recovered["job"], recovered["events"]])),
+        (before, *map(str, pin), "Empty" if reads.views[1] == [] else "Other"),
+        *((reads.commands[i][0], "Empty" if reads.views[i] == [] else "Other") for i in (2, 3, 4)),
+        ("Sealed", str(previous), str(count), atom(old), atom(archived), atom(observed)),
+        ("Pause46", atom(page)), ("Resume" if queued else "Event", source),
+        ("Won", grant[2], atom(grant)),
+        ("Step48", atom(journal), atom(["OwnerConfirmed", "send47", "held47", "owner47"])),
+        (reads.commands[5][0], str(position), atom(later), later[2], *link, atom(now), atom(phase)),
+        (follow, str(head), *map(str, target), reads.views[6][0]),
+    ]
+    return facts, ("Follow", "ask45", "s45", source)

@@ -1,10 +1,9 @@
 """Bind a local Step to the exact routed answer while the delivery is still in Past."""
 from pathlib import Path
 
-from . import (check_replies, gslt, last_batch, model_clients, model_past, model_spend_audit as audit,
+from . import (check_replies, gslt, last_batch, model_clients,
                model_spend_route_answer as answer, model_spend_route_helper as helper)
 from .probe import require
-from .protocol import run_id
 
 
 class RouteStep(helper.RouteHelper):
@@ -71,26 +70,7 @@ MODEL = RouteStep(helper.MODEL.client, helper.MODEL.cutoff)
 
 def recover(run, batch, heights, *, capacity):
     """Only the first observation can supply the local Ask writer, even if Pause wins next."""
-    run_id(run)
-    require(type(capacity) is int and capacity > 0, "invalid byte capacity")
-    read = model_past.verified_reader(batch, heights)
-    reader, view = audit.checked_read(run, read, ["RouteStep"])
-    at = heights[-1][2]
-    match view:
-        case [_, [_, _, [_, [_, _, ["helper", _, sent], _]], _, ["OwnerConfirmed", _, hold, owner]], _,
-              [["Number", 46], job, [[kind, str(writer), a], ["Recorded", decision, b], ["Ask", str(step), c]]]]:
-            require(all(type(h) is int for h in (sent, a, b, c)) and sent <= a <= b <= c <= at
-                    and owner == decision, "inconsistent local Step chronology")
-        case _:
-            raise ValueError("missing local Step after confirmation")
-    queued = None
-    if kind == "Buffered" and job == ["Buffered", [hold, writer, "query-send"], []]:
-        queued = writer
-    else:
-        require(kind == "Held" and job == [] and writer == hold, "inconsistent local Step input")
-    proof = answer.rebuild_answer(run, batch, heights, capacity, reader, view[:3], helper=True,
-                                  local_step=step, queued=queued)
-    return dict(proof, local=dict(number=46, observed=at, job=job, events=view[3][2]))
+    return answer.recover_at(run, batch, heights, capacity, "RouteStep")
 
 
 if __name__ == "__main__":
