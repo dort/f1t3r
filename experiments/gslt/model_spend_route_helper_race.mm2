@@ -1,0 +1,16 @@
+; After all three explicit empty replies, match the first observation
+; against the grant and whole Note sealed at the following Pause.
+(exec 11 (, (Observed $v $at 20 $old $slot $phase)
+            (Recovered $v $at $ask $start $phase)
+            (Before $v 20 $ask $start Empty) (RouteNext $v Empty) (RouteAnswer $v Empty)
+            (Sealed $v 20 21 $old $slot $page) (Pause46 $v $page))
+         (, (Pinned $v $ask $start $phase)))
+; The later helper must belong to the next Note, and Continue
+; still starts from the original pair of writers.
+(exec 12 (, (Pinned $v $ask $start $phase)
+            (ModelStarted $v $grant $next)
+            (Note47 $v $next $offer $response)
+            (Delivery47 $v $offer $claim $later)
+            (RouteHelper $v 21 $ask $start $grant $offer $response $claim $later)
+            (Continue $v 21 20 $ask $start Via))
+         (, (Action $v Follow $ask $start $phase $later)))

@@ -99,9 +99,16 @@ def check_displacement(run, read, heights, item, grant, slot, writers):
     bound = heights[-1][2]
     reader, view = audit.checked_read(run, read, ["RouteNext"], allow_empty=True)
     answered = view == []
+    offer_bound = None
     if answered:
         writers.append(reader)
-        reader, view = audit.checked_read(run, read, ["RouteAnswer"])
+        # Only a worker that already saw RouteHelper can rely on that
+        # reader being installed. A timeout is never an empty verdict.
+        reader, view = audit.checked_read(run, read, ["RouteAnswer"], allow_empty=bool(item["delivery"]))
+        if view == []:
+            writers.append(reader)
+            offer_bound = heights[-1][2]
+            reader, view = audit.checked_read(run, read, ["RouteHelper"])
     at = heights[-1][2]
     match view:
         case [reservation, outcome, [[cursor, rows],
@@ -127,9 +134,13 @@ def check_displacement(run, read, heights, item, grant, slot, writers):
         confirmed = [sender, *chunk[1][2][2:]]
         check_receipt(dict(writers=confirmed[:len(phase) - 1]), dict(writers=phase[1:]))
     if answered:
-        later, _, _ = checked_answer(run, reader, at, reservation, outcome, prior, 21)
+        later, _, _ = checked_answer(run, reader, at, reservation, outcome, prior, 21,
+                                     helper=offer_bound is not None)
         require(later["at"] <= bound, "Note after empty Before")
         writers.append(later["note"])
+        if offer_bound is not None:
+            require(later["delivery"][2] <= offer_bound, "helper after empty RouteAnswer")
+            writers.extend(later["delivery_status"][1:])
     else:
         later, frozen = following.checked_hold(run, reader, at, reservation, outcome, writers, position=21)
         require(later["report"][1] <= bound, "report after empty Before")

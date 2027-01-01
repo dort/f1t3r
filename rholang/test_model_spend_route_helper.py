@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from experiments.gslt.check_row_evidence import compare_actions
 from experiments.gslt.task_changes import encode
 from . import check_replies, helpers, model_body, model_flat, model_spend_route as routed
-from . import model_spend_route_helper as helper
+from . import model_spend_route_answer as answer, model_spend_route_helper as helper
 from .model_repair_race import CAPACITY
 from .test_activation_race import RUN
 from .test_model_past_repair import issue
@@ -359,3 +359,121 @@ class HelperTests(AnswerFixture):
                 self.assertNotEqual(changed, self.source)
                 with self.subTest(old=old), self.assertRaises(ValueError):
                     check_replies.check(changed)
+
+    def test_identify_the_helper_when_the_later_offer_is_already_gone(self):
+        cases, controls = [], []
+        for client, encoding in product((A, B), (0, 1)):
+            _, asked, won, _ = self.example(client)
+            offered, _ = self.note45(asked, won, client, encoding)
+            phases = self.phases(offered)
+            _, started, _ = self.follow46(phases[2][0], 21180)
+            grant = model_flat.pack(started[4][2]["Route"])
+            answered, written = self.answer47(started, 21193, 1 - encoding)
+            send = written[0][1]
+            live = self.apply(answered, "helper", ["Start", send], "send47", 21195, "Started")
+            held = self.apply(live, "owner", ["Unknown", send, "send47"], "held47", 21196, "Held")
+            confirm = ["Confirm", "held47", [["Accepted", RUN, send, "send47"]]]
+            done = self.apply(held, "owner", confirm, "owner47", 21197, "Recorded")
+            for initial in phases:
+                original = self.walk(initial)[1]
+                for state, later in ((live, ["Started", "send47"]), (held, ["Held", "send47", "held47"]),
+                                     (done, ["OwnerConfirmed", "send47", "held47", "owner47"])):
+                    reads, proof = self.walk(initial, after=state)
+                    self.assertEqual(len(reads.commands), 24)
+                    self.assertEqual(reads.views[1:4], [[], [], []])
+                    self.assertEqual(reads.commands[2:6], [
+                        ["RouteNext"], ["RouteAnswer"], ["RouteHelper"],
+                        ["ReleaseHistory", "Continue", 21, [20, "ask45", "s45"]]])
+                    for name in ("current", "next"):
+                        self.assertEqual(proof[name], original[name])
+                    cases.append(race_evidence(initial, self.pause46, grant, written, later, reads, proof))
+        for facts, _ in cases:
+            controls.extend(broken_relay_evidence(facts))
+        self.assertEqual((len(cases), len(controls)), (36, 1944))
+        if os.getenv("MORK_BIN"):
+            counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_spend_route_helper_race.mm2",
+                                     cases + controls)
+            self.assertEqual(counts, dict(Follow=36, withheld=len(controls)))
+
+    def test_two_distinct_deadlines_and_no_substitution_after_timeout(self):
+        _, asked, won, _ = self.example()
+        offered, _ = self.note45(asked, won, B)
+        done, at, phase = self.phases(offered)[2]
+        _, started, _ = self.follow46(done, 21180)
+
+        def race(noted, sent, *, writer="send47", stop=None):
+            answered, written = self.answer47(started, noted, 1)
+            live = self.apply(answered, "helper", ["Start", written[0][1]], writer, sent, "Started")
+            reads = Reads(done, at)
+
+            def batch(commands):
+                i = len(reads.commands)
+                if i == stop:
+                    raise TimeoutError
+                if i == 1:
+                    # Before observed the new Note at 21193. RouteAnswer
+                    # observed the loss of that offer at 21195.
+                    reads.state, reads.height = answered, 21192
+                if i == 3:
+                    reads.state = live
+                return reads(commands)
+
+            return helper.recover(RUN, batch, [], capacity=CAPACITY)
+
+        # The older copy has no RouteHelper entry. A cold offer there
+        # still stops after the explicit empty RouteAnswer at 21.
+        answered, written = self.answer47(started, 21193, 1)
+        claimed = self.apply(answered, "helper", ["Start", written[0][1]], "send47", 21195, "Started")
+        old = Original(offered, 21174)
+
+        def previous(commands):
+            if len(old.commands) == 1:
+                old.state, old.height = claimed, 21196
+            return old(commands)
+
+        with self.assertRaisesRegex(ValueError, "missing RouteAnswer evidence"):
+            answer.recover(RUN, previous, [], capacity=CAPACITY)
+        self.assertEqual([c[0] for c in old.commands], ["RouteAnswer", "ReleaseHistory", "RouteNext", "RouteAnswer"])
+        self.assertEqual(race(21193, 21195)["next"]["delivery_status"], phase)
+        # Each replacement is a well-formed later snapshot in isolation.
+        # An earlier empty read cannot be explained by a later writer.
+        with self.assertRaisesRegex(ValueError, "Note after empty Before"):
+            race(21194, 21195)
+        with self.assertRaisesRegex(ValueError, "helper after empty RouteAnswer"):
+            race(21193, 21196)
+        for writer in ("send45", "held45", "owner45", "note47", "peek-21195"):
+            with self.subTest(writer=writer), self.assertRaises(ValueError):
+                race(21193, 21195, writer=writer)
+        for stop in range(1, 6):
+            with self.assertRaises(TimeoutError):
+                race(21193, 21195, stop=stop)
+
+
+def race_evidence(initial, page, grant, written, later, reads, proof):
+    symbols = {}
+
+    def atom(value):
+        return symbols.setdefault(encode(value), f"x{len(symbols)}")
+
+    saved, (at, count, slot, _, phase), _ = reads.views[0]
+    item = proof["next"]
+    _, before, target = reads.commands[1]
+    found, (_, position, (previous, (_, record, claim, (response, _))), _, now), sealed = reads.views[4]
+    observed, (_, pos, head, old, archived) = sealed
+    _, follow, minimum, pin = reads.commands[5]
+    job, body = written
+    facts = [
+        ("Observed", str(at), str(count), atom(saved), atom(slot), atom(phase)),
+        ("Recovered", str(item["observed"]), *item["key"], atom(item["delivery_status"])),
+        (before, *map(str, target), "Empty" if reads.views[1] == [] else "Other"),
+        *((reads.commands[i][0], "Empty" if reads.views[i] == [] else "Other") for i in (2, 3)),
+        ("Sealed", str(pos), str(head), atom(old), atom(archived), atom(observed)),
+        ("Pause46", atom(page)),
+        ("ModelStarted", atom(grant), grant[0]),
+        ("Note47", body[3], atom(job[1]), atom(body)),
+        ("Delivery47", atom(job[1]), atom(["helper", "send47", 21195]), atom(later)),
+        (reads.commands[4][0], str(position), *previous, atom(found), atom(record[4]), atom(response),
+         atom(claim), atom(now)),
+        (follow, str(minimum), *map(str, pin), reads.views[5][0]),
+    ]
+    return facts, ("Follow", "ask45", "s45", atom(initial[2]), atom(later))
