@@ -28,9 +28,9 @@ class Reads(Original):
 
 
 def evidence(script, prior, body, accepted, buffered, cursor, handlers, arrival, ref, answer, target,
-             confirmed, queued, view, proof, log49, current, received, log51):
+             confirmed, queued, view, proof, log49, current, received, log51, *, atom=None, at_step=False):
     """Only the comparison sees the submitted commands, exchanges and destination logs."""
-    atom = atoms()
+    atom = atom or atoms()
     *archive, saved, head, (trail, pending, events) = view
     status = "OwnerConfirmed" if confirmed else "Held"
     snapshot = [*archive, "Helper", saved, head, trail]
@@ -51,7 +51,7 @@ def evidence(script, prior, body, accepted, buffered, cursor, handlers, arrival,
         ("Decision51", atom([target]), status, atom(phase), atom(job), atom(expected)),
         ("Receipt51", atom(note[4]), atom(delivery), atom(head[4]), atom(pending), atom(events)),
         ("Recovered51", atom(item["delivery_status"]), atom(item["pending_input"]), atom(item["delivery_events"])),
-        ("DestinationSend51", atom([target]), atom(log51)),
+        ("DestinationAt52" if at_step else "DestinationSend51", atom([target]), atom(log51)),
     ])
     delivery, *writers = previous
     return rows, ("Delivered" if log51 else "NoArrival", delivery, status, *writers)
@@ -70,6 +70,11 @@ class SendFixture(ObservationFixture):
             return reads(commands)
 
         return reads, send.recover(RUN, batch, [], capacity=capacity)
+
+    def finish51(self, state, writer="local52"):
+        local = self.apply(state, "agent", ["Step"], writer, 21300, "Ask")
+        pause = ["Answer", ["Number", 52], ["Rests"]]
+        return local, self.apply(local, "helper", pause, "pause52", 21300, "Pause")
 
 
 class SendTests(SendFixture):
@@ -154,11 +159,6 @@ class SendTests(SendFixture):
                 self.assertEqual(rebuilt["outcome51"]["request_body"], item["request_body"])
                 controls.append((evidence(*args, confirmed, queued, alt.views[0], rebuilt, delivered49, current,
                                           received, delivered51)[0], None))
-
-    def finish51(self, state, writer="local52"):
-        local = self.apply(state, "agent", ["Step"], writer, 21300, "Ask")
-        pause = ["Answer", ["Number", 52], ["Rests"]]
-        return local, self.apply(local, "helper", pause, "pause52", 21300, "Pause")
 
     def test_the_first_delivery_survives_changes_in_all_21_gaps(self):
         for resumed, queued, client in product((False, True), (False, True), (A, B)):

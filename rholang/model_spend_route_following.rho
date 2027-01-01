@@ -27,14 +27,14 @@
                       trackFollowing!(trail, "Ask", writer, when, [], facts, *progress) |
                       for (@result <- replay; @updated <- progress) {
                         if (result == ["Ask", facts, ["AskModel", number, rows], []] and
-                            updated == journal.nth(1) and not (when > height)) {
+                            updated == journal.nth(1) and BOUND) {
                           new checked in {
                             REPLAY!(before, store, job, [journal.nth(0), trail, marker], index, height, *checked) |
                             for (@view <- checked) {
                               match view {
-                                [grant, head, DELIVERY] => {
+                                [DELIVERY] => {
                                   if (not (when < confirmed)) {
-                                    out!([grant, head, seal, [number, job,
+                                    out!([PREFIX, [number, job,
                                           [first, ["Recorded", owner, confirmed], ["Ask", writer, when]]], input])
                                   } else { out!([]) }
                                 }

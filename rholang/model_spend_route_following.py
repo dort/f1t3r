@@ -1,20 +1,29 @@
 """Recover the input to 47 and the local Ask at 48 from one observation."""
 from pathlib import Path
 
-from . import (check_replies, last_batch, model_clients, model_past, model_spend_audit as audit,
+from . import (check_replies, last_batch, model_clients, model_flat, model_past, model_spend_audit as audit,
                model_spend_route_answer as answer, model_spend_route_receipt as receipt,
                model_spend_route_result as result)
 from .probe import require
 from .protocol import run_id
 
 
-def following_layer(*, local=False):
-    """Both local Asks replay the same Step. Only the preceding delivery proof changes."""
-    reader, replay = ("routeLocal", "routeTransit") if local else ("routeFollowing", "routeReceipt")
+def following_layer(*, local=False, archive=False):
+    """All local Asks replay the same Step. Only the preceding delivery proof changes."""
     journal = '[input, _, [first, ["Recorded", owner, confirmed]]]'
-    delivery = f"{journal}, seal" if local else f"seal, {journal}"
+    bound = "not (when > height)"
+    if archive:
+        bound += ' and number == ["Number", 52] and index.nth(0) == 23'
+        reader, replay = "routeAsk52", "routeSend"
+        prefix = "latest, repeated, local, evidence, prior, grant, head"
+        delivery = f"{prefix}, {journal}"
+    else:
+        reader, replay = ("routeLocal", "routeTransit") if local else ("routeFollowing", "routeReceipt")
+        prefix = "grant, head, seal"
+        delivery = f"grant, head, {journal}, seal" if local else f"{prefix}, {journal}"
     layer = Path(__file__).with_suffix(".rho").read_text()
-    for key, value in (("READER", reader), ("REPLAY", replay), ("DELIVERY", delivery)):
+    for key, value in (("READER", reader), ("REPLAY", replay), ("DELIVERY", delivery),
+                       ("PREFIX", prefix), ("BOUND", bound)):
         require(layer.count(key) == 1, "unexpected local Ask template")
         layer = layer.replace(key, value)
     return layer
@@ -46,7 +55,7 @@ class RouteFollowing(receipt.RouteReceipt):
             return None
         return "RouteFollowing", state, ["Quiet"], [deploy, view]
 
-    def route_following(self, state, run, height, deploy, preferred, *, winner=None):
+    def route_following(self, state, run, height, deploy, preferred, *, winner=None, archive=False):
         facts, store, job = state[:3]
         match facts:
             case ["State", ["NoTurn"], _, ["Past", rows], ["Model", number]]:
@@ -68,16 +77,18 @@ class RouteFollowing(receipt.RouteReceipt):
         replay = super().transition(copy, "agent", ["Step"], step, run=run, height=at, preferred=preferred)
         if at > height or replay != ("Ask", state, ["AskModel", number, ["Context", store, [], rows]], []):
             return []
-        view = self.route_receipt(copy, run, height, deploy, preferred, winner=winner)
+        if archive and (model_flat.pack(number) != ["Number", 52] or state[4][0] != 23):
+            return []
+        view = self.route_receipt(copy, run, height, deploy, preferred, winner=winner, archive=archive)
         if not view:
             return view
-        if winner is not None:
+        if winner is not None and not archive:
             # RouteTransit carries the journal before the pair of seals.
             grant, head, journal, prior = view
             view = [grant, head, prior, journal]
         match view:
-            case [grant, head, seal, [source, _, [first, ["Recorded", _, confirmed] as recorded]]] if confirmed <= at:
-                return [grant, head, seal, [number, job, [first, recorded, ["Ask", step, at]]], source]
+            case [*prefix, [source, _, [first, ["Recorded", _, confirmed] as recorded]]] if confirmed <= at:
+                return [*prefix, [number, job, [first, recorded, ["Ask", step, at]]], source]
         return []
 
 

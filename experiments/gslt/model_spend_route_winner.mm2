@@ -303,3 +303,20 @@
 (exec 69 (, (At49 $v $first $status $old $writer $local $who $route $step $accepted)
             (DestinationSend51 $v $accepted $accepted))
          (, (Action $v Delivered $first $status $old $writer $local $who $route $step)))
+
+; A first read at the local Ask for 52. Check the same confirmed
+; prefix, the actual Step command and its writer before looking up
+; the independent destination of 51. The Ask grants no model call.
+(exec 70 (, (At49 $v $first OwnerConfirmed $old $writer $local $who $route $step $accepted)
+            (Head51 $v $at 23 $key $journal Helper)
+            (Decision51 $v $accepted OwnerConfirmed $phase $pending $events)
+            (Step52 $v $pending $job $author $when)
+            (Peek52 $v $at 52 $job $events Ask $author $when)
+            (Local52 $v $at 52 $job $events Ask $author $when))
+         (, (After52 $v $first $old $writer $local $who $route $step $accepted $author)))
+(exec 71 (, (After52 $v $first $old $writer $local $who $route $step $accepted $author)
+            (DestinationAt52 $v $accepted Empty))
+         (, (Action $v NoArrival $first $old $writer $local $who $route $step $author)))
+(exec 72 (, (After52 $v $first $old $writer $local $who $route $step $accepted $author)
+            (DestinationAt52 $v $accepted $accepted))
+         (, (Action $v Delivered $first $old $writer $local $who $route $step $author)))
