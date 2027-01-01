@@ -395,3 +395,40 @@ class ClosedTests(ReceiptFixture):
                 self.assertNotEqual(changed, self.source)
                 with self.subTest(old=old), self.assertRaises(ValueError):
                     check_replies.check(changed)
+
+    def test_what_remains_after_hear_and_the_open_ask_for_49(self):
+        # Only this comparison can see the private journal. RouteInput
+        # returns the trail for 49 and can omit a surviving result for 48.
+        for client, queued in product((A, B), (False, True)):
+            twins = {}
+            for writer in ("event47", "resume47", "alternate47"):
+                (_, _, asked), _ = self.turns(writer != "event47", writer=writer)
+                _, _, outcomes = self.outcomes47(asked, client)
+                _, (_, done, _, recorded) = self.deliveries(outcomes[-1])
+                for step in ("local48", "alternate48"):
+                    _, prior, _ = self.close_turn(recorded if queued else done, step)
+                    expected = self.view(prior, ["RouteClosed"], 21220)
+                    for i, state in enumerate(self.later_states(prior)[:2]):
+                        self.assertEqual(self.view(state, ["RouteClosed"], 21220), [])
+                        opened = self.view(state, ["RouteInput"], 21220)
+                        self.assertEqual(opened[4], expected[0])
+                        self.assertEqual(bool(opened[3]), bool(i))
+                        facts, store, _, decisions, index, slots, _, trail = state[:8]
+                        if queued:
+                            self.assertEqual(opened[2], trail)
+                            self.assertEqual(len(trail[1]), 5 + i)
+                            pending, before = ["Buffered", trail[0], []], [trail[0], trail[1][:4], []]
+                        else:
+                            self.assertEqual(opened[2], [])
+                            pending, before = [], trail
+                        counter = ["At", facts[4][1]] if i else facts[2]
+                        previous = ["State", ["Turn", ["Rest"]], counter, ["Past", facts[3][1][2]], ["Ready"]]
+                        copy = [previous, store, pending, decisions, index, slots, [], before, *state[8:]]
+                        self.assertEqual(copy, prior)
+                        self.assertEqual(self.view(copy, ["RouteClosed"], 21220), expected)
+                        if writer == "resume47":
+                            twins[step, i] = opened, expected
+                        if writer == "alternate47":
+                            other, earlier = twins[step, i]
+                            self.assertEqual(opened, other)
+                            self.assertEqual(expected == earlier, queued)
