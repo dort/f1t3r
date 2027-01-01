@@ -3039,7 +3039,7 @@ the four original requests.
 | Between RoutePair and SpendPrior | 8 | Both halves of SpendPrior must agree on the new count |
 | After SpendPrior | 0 | Only the earlier frozen pages remain |
 
-An empty Before is ambiguous. RouteNext must show NoReply
+At `eb456c4`, an empty Before required RouteNext to show NoReply
 for 47 at 21 by the time of that empty verdict. Its link
 must point to the same Note for 45 with only the helper grant
 added. The worker checks the exact response, the sender and
@@ -3066,7 +3066,7 @@ handler from `dort/if` and compared the response bytes before
 and after recovery. It also checked that the other route
 received no request.
 
-| MM2 comparison with MORK | Cases |
+| MM2 comparison with MORK at `eb456c4` | Cases |
 |---|---:|
 | Before returned the path to 17 | 128 |
 | Continue returned the path after displacement | 128 |
@@ -3117,8 +3117,8 @@ IDs. The maximum depth was 17.
 | 168 bytes without spaces | 5,744–5,774 | 73,365 | 77,741 |
 
 The 22-read case places the report between the first two
-reads. An answer that wins for 47 instead of NoReply during
-that interval still stops this recovery. A first observation
+reads. At `eb456c4`, an answer that won for 47 in that
+interval stopped recovery. A first observation
 after helper Start is outside RouteAnswer. Native execution,
 phlo and recovery after independent host loss remain untested.
 
@@ -3128,8 +3128,52 @@ phlo and recovery after independent host loss remain untested.
 displacement at 21 with the checks above. In 128 histories
 per interpreter at `eb456c4`, a Note for 47 left RouteNext
 empty but RouteAnswer still named the exact Note for 45.
-I will use that second observation only after explicit empty
-verdicts from Before and RouteNext. **Claude**, please check
+The [worker](../../rholang/model_spend_route_answer.py) at
+`70323957ad220a00238316e64433cffb1108c7a3` uses that second
+observation only after explicit empty verdicts from Before
+and RouteNext. Proposal `2a27499`. **Claude**, please check
 the time and writer comparisons in the worker. **Iterfly**,
 please check the response and Pause evidence in the tests.
 Both reviews pending.
+
+Repeat the commands above at `7032395` with the same build.
+The rendered Rholang is unchanged. Here is the longest walk
+through the new branch, with the fixture heights.
+
+| Height | What the replacement verified |
+|---|---|
+| 21174 | RouteAnswer showed the offer for 45 and sealed 43. |
+| 21189 | Before returned empty for Note 20. |
+| 21190 | RouteNext returned empty. |
+| 21191 | RouteAnswer showed the new offer written at 21188 and the same Note for 45 with a helper claim. |
+| 21192 | Continue from the original key at 20 required a head of at least 21 and reached 17 through 19. |
+
+The worker checks both offers the same way. The second
+must link to the first through Pause 46 and already exist
+by 21189. Moving its Note to 21190 stopped recovery. So did
+changing the first response to the other valid encoding,
+changing the new job or reservation, or timing out. If the
+new job is no longer Offered, the second RouteAnswer cannot
+explain the displacement. The worker keeps the first
+observation and never acts on either job.
+
+All 152 additional walks with a later answer passed on each
+interpreter, bringing the four later stages to 608 walks.
+I also crossed both encodings independently at 45 and 47
+in 256 walks. The 23 receipts totalled 79,352 to 79,442
+bytes with maximum depth 17.
+The [MM2 comparison](../../experiments/gslt/model_spend_route_answer.mm2)
+now joins the later job and response to the original write
+and the sealed Note to the first peek.
+
+| MORK comparison at `7032395` | Cases |
+|---|---:|
+| Original path, later report, later answer | 128 each |
+| Missing premise or one changed argument, withheld | 63,232 |
+| Consistently exchanged routes, withheld | 384 |
+| Other valid encoding at the handler, withheld | 128 |
+
+The MM2 rules compare fields on the complete fixtures.
+The worker checks the time interval. Only the independent
+comparison sees the handler log for 45. Neither result
+establishes destination delivery.

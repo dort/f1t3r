@@ -1037,10 +1037,11 @@ Arrival remained unknown to the worker.
 [When the answer for 45 won first](../handoffs/claude_and_iterfly_mm2_spend_route.md#the-offer-and-exact-answer-for-question-45),
 the runner checked the offer and privately replayed the tool.
 Two HTTP responses with different spacing gave the same offer.
-MM2 distinguished them using the handler log. In 456 offline
+MM2 distinguished them using the handler log. In 608 offline
 walks the worker kept the first observation through Pause 46,
-Start 47 or NoReply at 21. Recovery took 20 to 22 reads and
-gave no authority to repeat a call or send a reply.
+Start 47, NoReply or [a second live offer](../handoffs/claude_and_iterfly_mm2_spend_route.md#when-another-answer-displaces-the-first).
+Recovery took 20 to 23 reads and gave no authority to repeat
+a call or send a reply.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).

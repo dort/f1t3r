@@ -327,6 +327,11 @@ recovery during the first four gaps. With the original
 answer pinned, the worker checked the new report against the
 sealed Note before continuing from a displaced head. All
 152 walks with that report recovered the four requests.
+In another 152 walks [an answer for 47 won first](../handoffs/claude_and_iterfly_mm2_spend_route.md#when-another-answer-displaces-the-first).
+If both Before and RouteNext returned empty, a second
+RouteAnswer could still show the new live job and the exact
+earlier response. This took 23 reads. A timeout stopped
+recovery.
 
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
@@ -1694,6 +1699,7 @@ Report successful continuation separately from safe holds.
 | f1t3r RouteAsked shard report and replay command fix | `69ee8dfb341a2eca2171c543a145c40d35cac2fc` and `ff7ced06eeb5ad8c3a56976910662845cd042827` |
 | f1t3r RouteNext, Held history length, MM2 comparison for question 45 and first answer regression | `5cd81c62b2dafa828e8b3c64d9e12ef0b3e43351` and `4f628b5712cb0b0f801bb3277f6858866157e2cd` |
 | f1t3r RouteAnswer, exact response comparison and recovery through NoReply at 21 | `d8c6e6e742e6f89af04797c3db2b49385c96a493` and `eb456c49c5d2db6ed84f1c6878111e63792af5ee` |
+| f1t3r RouteAnswer through a later live offer at 21 | `70323957ad220a00238316e64433cffb1108c7a3` |
 | Reference checkout for RouteAfter through RouteAnswer, including the unsigned script | `dort/if` `d71dbfc5c3474aaf6d20fc5870df04607f4b2a85` |
 | Reference bridge, caller and in-memory handler for the route comparison | `dort/if` `942f90b07e7a571eb21e4e7c6aececd4a9926510` |
 | f1t3r Ask 40 assignment and repair base across Inspect, QueryAttempt and Decision | `0c2c5b8dc1bc3e212a8f13e3920dd3ef23932889` |
