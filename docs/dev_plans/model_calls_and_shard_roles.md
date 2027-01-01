@@ -333,11 +333,22 @@ RouteAnswer could still show the new live job and the exact
 earlier response. This took 23 reads. A timeout stopped
 recovery.
 
+[After helper Start for 45](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-observation-after-the-helper-wins-for-45),
+RouteHelper joined the real delivery phase to the exact
+response and the predecessor. In 384 fresh recoveries the
+worker rebuilt all four requests. When the helper for 47
+also won, a second RouteHelper explained the three empty
+replies only if the Note and claim were already present at
+the respective reads. All 36 such walks recovered in 24
+reads. Only the independent comparison saw the destination
+log. Owner confirmation alone cannot prove arrival.
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
 separates receipt sizes from saved trace rows and sums the
-17 reads. RouteNext and RouteAnswer have only run offline.
+17 reads. RouteNext, RouteAnswer and RouteHelper have only
+run offline.
 
 ## Can we drop the bridge?
 
@@ -1700,6 +1711,9 @@ Report successful continuation separately from safe holds.
 | f1t3r RouteNext, Held history length, MM2 comparison for question 45 and first answer regression | `5cd81c62b2dafa828e8b3c64d9e12ef0b3e43351` and `4f628b5712cb0b0f801bb3277f6858866157e2cd` |
 | f1t3r RouteAnswer, exact response comparison and recovery through NoReply at 21 | `d8c6e6e742e6f89af04797c3db2b49385c96a493` and `eb456c49c5d2db6ed84f1c6878111e63792af5ee` |
 | f1t3r RouteAnswer through a later live offer at 21 | `70323957ad220a00238316e64433cffb1108c7a3` |
+| f1t3r RouteHelper and MM2 comparison of the first delivery observation for 45 | `6adf21de52fa0fb03b40e6e9943cb31e33042ca1` |
+| f1t3r RouteHelper and MM2 after a second helper wins for 47 | `5ba8dc4a8dd40f1f86c3d287d82000272b67c294` |
+| Reference checkout for RouteHelper and the idle shard review | `dort/if` `8e2eaaf7069bc015a9301a02b87eab5fb86783f9` |
 | Reference checkout for RouteAfter through RouteAnswer, including the unsigned script | `dort/if` `d71dbfc5c3474aaf6d20fc5870df04607f4b2a85` |
 | Reference bridge, caller and in-memory handler for the route comparison | `dort/if` `942f90b07e7a571eb21e4e7c6aececd4a9926510` |
 | f1t3r Ask 40 assignment and repair base across Inspect, QueryAttempt and Decision | `0c2c5b8dc1bc3e212a8f13e3920dd3ef23932889` |

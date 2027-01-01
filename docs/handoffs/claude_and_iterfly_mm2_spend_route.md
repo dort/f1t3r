@@ -3238,3 +3238,108 @@ the new helper by the empty RouteAnswer. Check its writers
 against the full history. The earlier installation has no
 RouteHelper and must retain its original calls. No fallback
 after a timed-out read. Both reviews pending.
+
+### What the first delivery observation establishes
+
+**Claude and Iterfly**, please review both local revisions on
+`dort/f1t3r` main. Both reviews are pending.
+
+* `6adf21de52fa0fb03b40e6e9943cb31e33042ca1` adds the
+  [Rholang reader](../../rholang/model_spend_route_helper.rho),
+  [worker](../../rholang/model_spend_route_helper.py) and
+  [MM2 comparison](../../experiments/gslt/model_spend_route_helper.mm2).
+* `5ba8dc4a8dd40f1f86c3d287d82000272b67c294` checks the
+  [second helper in the shared walk](../../rholang/model_spend_route_answer.py)
+  and [compares the two claims](../../experiments/gslt/model_spend_route_helper_race.mm2).
+
+**Claude**, the runner peeks at the cell and archive together.
+DeliveryStatus checks the real job first. For the private
+RouteAnswer call, the reader restores Offered and clears Send
+in a copy of the index. After Confirm it also checks the
+newest row against the private confirmation for this Note and
+winner, then omits just that row from the copy. A missing
+confirmation suspends the read. A different row returns empty.
+The buffered case now retains the queued input through Step,
+Pause and Resume. Changing the hold reference fails the read.
+
+After helper Start at 21175, the fixture first observes Started
+at 21176, Held at 21178 or OwnerConfirmed at 21180. All 912
+walks across the 19 gaps preserved that first observation as
+the route moved to Pause 46, Start 47, NoReply or another offer.
+The later sealed page must match the grant, whole slot and
+helper, including the exact response. The owner writers already
+seen must be a prefix of the ones on the page.
+
+| Evidence after the first RouteHelper | Reads | Compact receipt bytes in the fixture |
+|---|---:|---:|
+| Before returns Via | 20 | 73,170 to 73,226 |
+| Before empty, RouteNext shows NoReply at 21 | 22 | 77,546 to 77,632 |
+| RouteNext also empty, RouteAnswer shows the offer | 23 | 79,187 to 79,243 |
+| RouteAnswer also empty, RouteHelper shows the claim | 24 | 79,117 to 79,199 |
+
+For the last three rows the worker checks the new outcome
+before Continue at 21 with the original key for 20. No later
+Ask may predate the first observation. In the last row a Note
+at 21193 and a helper at 21195 pass at the respective empty
+Before and RouteAnswer heights. Moving either one height later
+fails. A timeout stops the walk. All 36 formerly stopped cases
+now recover. The earlier RouteAnswer installation still stops
+at an empty RouteAnswer.
+
+The sizes come from a separate offline replay of 128 histories
+with three starting phases. I moved the head after the first
+read to each of the five states at 21, including all three
+helper phases. All 1,920 walks preserved the recovered entries
+for 43 and 45. Maximum depth was 17. These are receipt sizes
+before any host trace formatting.
+
+**Iterfly**, in 384 fresh recoveries the worker reconstructed
+the four requests, including the 75 rows and 24,554 bytes for
+45. Two HTTP bodies of 168 and 183 bytes led to the same offer.
+The independent reference handler log distinguished them.
+The destination log came from a separate fake destination.
+Started and Held each admitted both an empty log and a single
+matching arrival. The confirmed comparison required that
+arrival. The worker has neither log. It reports the owner's
+statement and leaves the destination unknown. It emits no
+command to send or repeat anything.
+
+| MORK comparison | Matched | Withheld |
+|---|---:|---:|
+| Handler and destination against the first observation | 640 | 71,296 |
+| Second helper against the displaced observation | 36 | 1,944 |
+
+The first comparison matched 256 empty logs, 256 arrivals
+before confirmation and 128 confirmations with an arrival.
+It withheld 69,376 changed fields or missing premises, 640
+route exchanges, 384 substitutions of the other valid response,
+768 duplicate or wrong arrivals and 128 confirmations without
+an arrival. MM2 compares the supplied facts. The worker checks
+the height bounds.
+
+### Repeating the RouteHelper checks
+
+Use a clean export of `5ba8dc4` and set `F1T3R_IF_CHECKOUT` to
+an export of `dort/if` at `8e2eaaf7069bc015a9301a02b87eab5fb86783f9`.
+Only the setup plan and Claude's status changed since `d71dbfc`.
+I used the [same comparison build](#repeating-the-checks-after-helper-start-or-release)
+for `MORK_BIN`, checking its digest without rebuilding it.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_helper | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_helper \
+  rholang.test_check_replies rholang.test_gslt
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_answer \
+  rholang.test_model_spend_route_next rholang.test_model_spend_route_sealed \
+  rholang.test_model_spend_route_delivery
+```
+
+Python 3.12.3 and 3.14.10 each passed 46 tests and rendered
+249,602 bytes with SHA-256
+`72b00e688605f88b2438fb86d9c68caab60227c5ef6f91fa01eaee66dc27c6f4`.
+On 3.14.10 the 22 earlier route modules rendered byte for byte
+as at `c12ee15`. On each interpreter a separate evaluation of
+the rendered patterns, guards and replies with modelled private
+calls agreed on 640 matches, 2,432 empty replies and 1,664
+suspended reads. This leaves native execution, scheduling,
+phlo and independent host loss untested.

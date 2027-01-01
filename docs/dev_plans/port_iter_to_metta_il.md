@@ -1043,6 +1043,14 @@ Start 47, NoReply or [a second live offer](../handoffs/claude_and_iterfly_mm2_sp
 Recovery took 20 to 23 reads and gave no authority to repeat
 a call or send a reply.
 
+[After helper Start for 45](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-observation-after-the-helper-wins-for-45),
+RouteHelper checks the real delivery and privately replays
+the offer. It preserves a queued input during confirmation.
+The worker kept the first phase and exact answer even when
+another helper won for 47. Recovery took 20 to 24 reads.
+MM2 compared the handler and destination logs independently.
+The worker still cannot establish arrival.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
