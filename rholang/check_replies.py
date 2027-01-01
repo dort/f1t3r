@@ -989,10 +989,14 @@ def route_receipt_guards(*, transit=False, archive=False):
     )
 
 
-def route_result_guards(*, snapshot=False, archive=False):
+def route_result_guards(*, snapshot=False, archive=False, pause52=False):
     from .model_body import reports
     spaced, compact = (json.dumps(row).replace('"START_ID"', "start") for row in reports("START_ID"))
-    if archive:
+    if pause52:
+        name, contract, replay = "RouteResult53", "routeResult53", "routeStart53"
+        pattern = '[seal, _, _, _, _, _, _, _, _, [grant, ["Unreported", _, _, _, _, attempt], trail]]'
+        receipt = "result.slice(0, 9) ++ [view.nth(0), saved, view.nth(1).nth(1), trail]"
+    elif archive:
         name, contract, replay = "RouteObservation", "routeObservation", "routeReservation"
         pattern = '[seal, _, _, _, _, [grant, ["Unreported", _, _, _, _, attempt], trail]]'
         receipt = "result.slice(0, 5) ++ [view.nth(0), saved, view.nth(1).nth(1), trail]"
@@ -1006,7 +1010,7 @@ def route_result_guards(*, snapshot=False, archive=False):
         receipt = "view ++ [trail]"
     return (
         live_route_entry(name, contract),
-        (contract, "routeChange", """if (index.nth(0) > 1 and journal.nth(2) == []) {
+        (contract, "routeChange", """if (index.nth(0) %s and journal.nth(2) == []) {
       new live in {
         match [job, index.nth(2).get("Send")] {
           [["Reported" ...tail], []] => routeChange!(facts, store, job, journal, index, height, *live)
@@ -1072,7 +1076,7 @@ def route_result_guards(*, snapshot=False, archive=False):
           }
         }
       }
-    } else { out!([]) }""" % (spaced, compact, replay, pattern, receipt)),
+    } else { out!([]) }""" % ("== 24" if pause52 else "> 1", spaced, compact, replay, pattern, receipt)),
     )
 
 
@@ -2488,6 +2492,8 @@ class Processes:
                             '[position,previous,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routeReceipt", "routeGrant"):
                             '[position,previous,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
+                        ("routeResult53", "routeStart53"):
+                            '[position,previous,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routeObservation", "routeReservation"):
                             '[position,previous,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routeSnapshot", "routeWinner"):
@@ -2590,6 +2596,8 @@ class Processes:
         pause52 = "routePause52" in bodies
         input53 = "routeInput53" in bodies
         start53 = "routeStart53" in bodies
+        result53 = "routeResult53" in bodies
+        require(not result53 or start53, "outcome at 53 needs Start and four seals")
         require(not start53 or input53, "Start at 53 needs the input and four seals")
         require(not input53 or pause52, "input at 53 needs all four seals")
         require(not pause52 or ask52, "Pause 52 needs the local Ask and three seals")
@@ -2809,7 +2817,8 @@ class Processes:
                             "unexpected reader at Rest")
                     guards += ROUTE_REST_GUARDS
                 if change:
-                    require(self.tokens.count("routeChange") == 3 + 3 * (result + snapshot + observation) + closed + archive + pause52 and
+                    outcomes = result + snapshot + observation + result53
+                    require(self.tokens.count("routeChange") == 3 + 3 * outcomes + closed + archive + pause52 and
                             self.signatures["routeChange"] == self.signatures["spendPast"],
                             "unexpected reader for a later outcome")
                     guards += ROUTE_CHANGE_GUARDS
@@ -2910,10 +2919,15 @@ class Processes:
                             "unexpected input and four-seal reader")
                     guards += route_intake_guards(pause52=True)
                 if start53:
-                    require(self.tokens.count("routeStart53") == 3 and
+                    require(self.tokens.count("routeStart53") == 3 + result53 and
                             self.signatures["routeStart53"] == self.signatures["spendPast"],
                             "unexpected grant and four-seal reader")
                     guards += route_winner_guards(pause52=True)
+                if result53:
+                    require(self.tokens.count("routeResult53") == 3 and
+                            self.signatures["routeResult53"] == self.signatures["spendPast"],
+                            "unexpected outcome and four-seal reader")
+                    guards += route_result_guards(pause52=True)
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],
