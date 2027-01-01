@@ -137,6 +137,9 @@ def follow(run, batch, heights, capacity, item, fields, view, writers, change, *
     """Rebuild from seal 20 under the constraints established by the first observation."""
     read = model_past.verified_reader(batch, heights)
     at = item["observed"]
+    if change is None:
+        # RouteResult already checked the outcome in its first reply.
+        require(item["head"] == 21 and not limits, "missing first outcome at 21")
     # The preceding page is immutable. Its cursor, including the Pause
     # writer, must be the exact tail of the new page, even after an append.
     cursor = item["context"][3][-1]
@@ -162,7 +165,8 @@ def follow(run, batch, heights, capacity, item, fields, view, writers, change, *
         lower = at if item["head"] == 20 else None
         if current["head"] == 20:
             lower = observed
-        change(run, read, heights, item, view, writers, bound, earliest_outcome=lower, **limits)
+        if change is not None:
+            change(run, read, heights, item, view, writers, bound, earliest_outcome=lower, **limits)
         ref, path = audit.checked_read(run, read, ["ReleaseHistory", "Continue", 21, pin])
         writers.append(ref)
         head = 21

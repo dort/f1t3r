@@ -78,13 +78,9 @@ def evidence(prior, response, page, command, writer, journal, ref, view, proof, 
     return facts, ("Arrival" if arrival else "NoArrivalYet", command[0], writer, route, ref.step)
 
 
-class GrantTests(InputFixture):
+class GrantFixture(InputFixture):
     model = grant.MODEL
     pages = Reads
-
-    def walk(self, state, at=21188, *, later=None, gap=1, edit=None, capacity=CAPACITY):
-        reads = Reads(state, at, edit, later=later, gap=gap)
-        return reads, grant.recover(RUN, reads, [], capacity=capacity)
 
     def reference47(self, asked, client, at):
         ref = self.written(asked, step="ask47", height=21187, at=21187)
@@ -98,6 +94,12 @@ class GrantTests(InputFixture):
         self.assertEqual([fields[:2] + [[], fields[3]], base, wait], ref.query)
         ref.request = model_encoding_worker.reconstruct(RUN, linked([*wait[:2], ref.full]), fields[:3], fields[3])
         return won, ref
+
+
+class GrantTests(GrantFixture):
+    def walk(self, state, at=21188, *, later=None, gap=1, edit=None, capacity=CAPACITY):
+        reads = Reads(state, at, edit, later=later, gap=gap)
+        return reads, grant.recover(RUN, reads, [], capacity=capacity)
 
     def test_five_requests_against_the_input_script_and_delayed_first_arrival(self):
         cases, controls = [], []

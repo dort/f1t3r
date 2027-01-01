@@ -1,0 +1,62 @@
+; The earlier grant and page come from the script, the seal from the
+; first peek. Both have to agree with the worker's expanded request.
+(exec 11 (, (Prior $v $key $grant $page $request)
+            (Seal $v $at 20 21 $key $grant $page)
+            (Archived $v $at 45 $key $request))
+         (, (Previous $v $at $key)))
+(exec 12 (, (Event $v 47 $event query-send))
+         (, (Input $v Event $event $event Empty)))
+(exec 13 (, (Buffer $v $event $hold query-send)
+            (Resume $v $event $hold $writer $journal)
+            (Journal $v $event $writer $journal))
+         (, (Input $v Resume $event $writer $journal)))
+
+; Ask and Start predate the report or Note. Reconstruct the same
+; question and the same client request under the recorded first debit.
+(exec 14 (, (Previous $v $at $key)
+            (Input $v $mode $event $writer $journal)
+            (Ask $v 47 $event $step $context)
+            (ModelStarted $v 47 $event $step $start $version $route $who $when)
+            (Reserved $v 47 $event $step $start $version $route $who $when)
+            (Prepared $v $step $route $attempt $request)
+            (Head $v $at 21 $key $event 1 2 $step $start $attempt $journal)
+            (Recovered $v $at 21 47 $key $event $step $start $version $who $when $route
+                       $context $request $journal 1 2 Unknown Unknown))
+         (, (Bound $v $mode $writer $step $start $who $route $request)))
+(exec 15 (, (Bound $v $mode $writer $step $start clientA East1 $request) (Handler $v West1 0))
+         (, (Check $v $mode $writer $step $start clientA East1 $request)))
+(exec 16 (, (Bound $v $mode $writer $step $start clientB West1 $request) (Handler $v East1 0))
+         (, (Check $v $mode $writer $step $start clientB West1 $request)))
+
+; The outside log can change while the same report stays visible.
+(exec 17 (, (Check $v $mode $writer $step $start $who $route $request)
+            (ModelReported $v $who $step $start $report NoReply)
+            (ModelReport $v Held $report NoReply $late)
+            (Held $v $report NoReply $late)
+            (Schedule $v $late))
+         (, (Report $v $mode $writer $route $step $request $late)))
+(exec 18 (, (Report $v $mode $writer $route $step $request Empty)
+            (Handler $v $route 0))
+         (, (Action $v NoArrivalYet $mode $writer $route $step)))
+(exec 19 (, (Report $v $mode $writer $route $step $request Empty)
+            (Handler $v $route 1) (Arrival $v $route $step $request 200 $response)
+            (Unrecorded $v $response))
+         (, (Action $v Arrived $mode $writer $route $step)))
+(exec 20 (, (Report $v $mode $writer $route $step $request $late)
+            (Handler $v $route 1) (Arrival $v $route $step $request 200 $response)
+            (LateAnswer $v $late $response))
+         (, (Action $v Late $mode $writer $route $step)))
+
+; A Note supplies the same tool result for either spelling of the
+; response. Its exact bytes and any helper writer still have to agree.
+(exec 21 (, (Check $v $mode $writer $step $start $who $route $request)
+            (Handler $v $route 1) (Arrival $v $route $step $request 200 $response)
+            (Note $v $who $start $note $value)
+            (ModelNote $v $phase $note $value $response $delivery)
+            (Answer $v $status $note $value $response $delivery))
+         (, (Noted $v $mode $writer $route $step $phase $status $delivery)))
+(exec 22 (, (Noted $v $mode $writer $route $step Offered Offered Empty))
+         (, (Action $v Offered $mode $writer $route $step)))
+(exec 23 (, (Noted $v $mode $writer $route $step Helper Started $delivery)
+            (Started $v $delivery))
+         (, (Action $v Started $mode $writer $route $step)))

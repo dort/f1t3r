@@ -1,0 +1,132 @@
+"""Recover the input journal and the actual outcome from a single first observation."""
+import json
+from pathlib import Path
+
+from . import (check_replies, last_batch, model_body, model_clients, model_past, model_past_worker as past,
+               model_spend_audit as audit, model_spend_route_answer as answer, model_spend_route_grant as grant,
+               model_spend_route_input as intake, model_spend_route_next as following,
+               model_spend_route_rest as rest, model_spend_route_sealed as sealed)
+from .probe import require
+from .protocol import run_id
+
+
+class RouteResult(grant.RouteGrant):
+    def install(self, run, keys, *, preferred):
+        source = super().install(run, keys, preferred=preferred)
+        route = last_batch.reader_route(
+            run, "RouteResult", '["RouteResult"]',
+            "@facts, @store, @job, @journal <<- cell & @index <<- archive",
+            "routeResult!(facts, store, job, journal, index, height, *result)")
+        prior = f'            ["{run}", ["RouteGrant"]] =>'
+        layer = Path(__file__).with_suffix(".rho").read_text()
+        for name, form in zip(("SPACED", "COMPACT"), model_body.reports("START_ID"), strict=True):
+            layer = layer.replace(name, json.dumps(form).replace('"START_ID"', "start"))
+        for old, new in (("routeInput, routeGrant,", "routeInput, routeGrant, routeResult,"),
+                         ("  contract entry(", layer + "\n  contract entry("), (prior, route + prior)):
+            require(source.count(old) == 1, "unexpected RouteGrant installation")
+            source = source.replace(old, new)
+        check_replies.check(source)
+        return source
+
+    def transition(self, state, actor, signal, deploy, *, run, height, preferred):
+        if signal != ["RouteResult"]:
+            return super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
+        if actor != "runner":
+            return "Ignored", state, ["Quiet"], []
+        view = self.route_result(state, run, height, deploy, preferred)
+        if view is None:
+            return None
+        return "RouteResult", state, ["Quiet"], [deploy, view]
+
+    def route_result(self, state, run, height, deploy, preferred):
+        facts, store, job, decisions, index, _, marker = state[:7]
+        if index[0] <= 1 or marker != []:
+            return []
+        match job, index[2].get("Send"):
+            case (["Reported", *_] | ["Offered", _], []) | (["Started", _, _], ["helper", _, _]):
+                pass
+            case _:
+                return []
+        view = self.route_change(state, run, height, deploy, preferred)
+        if not view:
+            return view
+        match view:
+            case ["Held", [saved, ["Held", _, lost, ["Recorded", _, _, previous,
+                  [_, ["ModelReport", frozen, _, _], [], [_, debit]]], late], seal]]:
+                match late:
+                    case []:
+                        pass
+                    case [_, at, body] if lost <= at <= height and body in model_body.reports(saved[0]):
+                        pass
+                    case _:
+                        return []
+            case [phase, [saved, [_, _, [previous, [_, ["ModelNote", fields, base, context, offer, _, _],
+                  _, [_, debit]]], _, [kind, _]], seal]] if (phase, kind) in (("Offered", "Offered"), ("Helper", "Started")):
+                frozen = [fields, base, ["AwaitAnswer", offer[4], context]]
+            case _:
+                return []
+        match frozen:
+            case [[_, _, _, _] as fields, _, ["AwaitAnswer", number, ["Context", _, question, rows]]]:
+                pass
+            case _:
+                return []
+        page, (_, position, count, old, slot) = seal
+        if count != index[0] or position != count - 1 or debit != index[3] or index[1] != debit[3]:
+            return []
+        # Only the private replay uses the preceding helper. No second
+        # lookup of the changing head and no inferred "Unreported" reply.
+        prefix = [position, previous, dict(index[2], Send=slot[1][2]), debit]
+        before = ["State", ["NoTurn"], ["At", ["Next", number]], ["Past", rows], ["Model", number]]
+        # NoReply preserves the actual pending question. Do not let the
+        # replay silently repair a different live turn or an old resolution.
+        if saved[0] in index[2] or (view[0] == "Held" and facts != before):
+            return []
+        copy = [before, store, ["ModelJob", question, *fields], decisions, prefix, *state[5:]]
+        replay = self.route_grant(copy, run, height, deploy, preferred)
+        if not replay:
+            return replay
+        reservation, claim, trail, prior = replay
+        if reservation == saved and claim[5] == frozen and prior == [page, [height, position, position, old, slot]]:
+            return [*view, trail]
+        return []
+
+
+MODEL = RouteResult(grant.MODEL.client, grant.MODEL.cutoff)
+
+
+def recover(run, batch, heights, *, capacity):
+    """The first reply fixes the outcome and the journal before any historical reads."""
+    run_id(run)
+    require(type(capacity) is int and capacity > 0, "invalid byte capacity")
+    reader, view = audit.checked_read(run, model_past.verified_reader(batch, heights), ["RouteResult"])
+    at = heights[-1][2]
+    match view:
+        case [("Held" | "Offered" | "Helper") as phase, [saved, outcome, seal], trail]:
+            previous, fields, chunk, writers = sealed.checked_seal(run, reader, at, seal, position=20, max_head=21)
+            require(previous["head"] == 21, "missing successor to Pause 46")
+        case _:
+            raise ValueError("missing result for question 47")
+    if phase == "Held":
+        item, frozen = following.checked_hold(run, reader, at, saved, outcome, writers, position=21)
+        frozen_fields, base, (_, _, context) = frozen
+        following.check_predecessor(previous, item, base, context)
+        assignment = frozen_fields[:3]
+    else:
+        item, assignment, _ = answer.checked_answer(
+            run, reader, at, saved, outcome, previous, 21, helper=phase == "Helper")
+        context = item["context"]
+        writers.append(item["note"])
+        if phase == "Helper":
+            require(item["status"] == "Started", "expected first helper claim")
+            writers.append(item["delivery"][1])
+    writers.extend([previous["event"], previous["key"][0], *item["key"]])
+    opening = dict(asked=item["through"] - model_clients.WINDOW, step=item["key"][0])
+    intake.check_trail(trail, item["event"], previous, opening, writers)
+    proof = rest.follow(run, batch, heights, capacity, previous, fields, seal, writers, change=None)
+    full = [*context[:3], [context[3][0], *chunk, *proof["next"]["context"][3][1:]]]
+    proof["result"] = past.expanded_note(run, dict(item, buffer=trail), assignment, item["recipe"], full, capacity)
+    return proof
+
+
+if __name__ == "__main__":
+    print(MODEL.install("0" * 32, model_clients.KEYS, preferred="clientA"), end="")
