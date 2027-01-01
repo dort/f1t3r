@@ -1191,6 +1191,15 @@ still leave every request unchanged. The original commands
 exposed the missing Resume. The worker kept the spent claim
 through 1,344 races. Only a separate log established arrival.
 
+[At outcome 23](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-actual-outcome-at-23),
+one peek recovered the report or answer for 51 together with
+three sealed turns. Across 3,024 offline races the worker kept
+the first observation and seven exact requests. An arrival
+after NoReply changed only the handler log. In 24 pairs of
+histories, Buffer 53 erased the last distinction between two
+Resume writers. A worker starting during delivery must leave
+the displaced input histories unknown.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
