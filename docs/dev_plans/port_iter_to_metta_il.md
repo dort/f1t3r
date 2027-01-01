@@ -968,6 +968,14 @@ races the first observation survived a late answer, the next
 Ask and a new Start. A fresh read after Ask returned empty.
 No read authorized a resend.
 
+[At the next Ask](../handoffs/claude_and_iterfly_mm2_spend_route.md#the-frozen-question-and-its-writers),
+the runner checked the private Step against the live question
+and recovered the 71-row prompt. A delayed answer for 40 could
+erase the unfinished Buffer journal without changing that prompt.
+Preserving the journal on LateAnswer kept the local Step and
+Resume writers in all 112 offline schedules on the new copy.
+An observation of the open question granted no model call.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

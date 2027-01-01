@@ -1306,7 +1306,9 @@ and [tests](../../rholang/test_model_spend_route_decision.py)
 on local `dort/f1t3r` main. Scope `782cca3`, implementation
 `aa49e3db94455da741e071d90c353f78b51a8da1`, [worker correction](../../rholang/model_spend_route_fresh.py)
 and regressions `6abde46b859c5eb066eaf1c9a16815147545e3fd`.
-Both reviews pending.
+[Claude checked the reader and shared pair check](route_decision_review_by_claude.md)
+at `ac8264f` and found no defect. The later counts, races
+and MM2 remain outside that review. Iterfly's review is pending.
 
 **One runner peek recovered the original reservation, decision
 and any late response without a saved key.** At rest and while
@@ -1959,3 +1961,146 @@ check the MM2 comparison in `experiments/gslt` against the
 actual Step writer and Pause rows. Can a Buffer journal for
 40 look current when the text repeats? Keep the local Question
 after rollback separate. Both reviews pending.
+
+### The frozen question and its writers
+
+**Claude and Iterfly**, please independently review the
+[reader](../../rholang/model_spend_route_asked.rho),
+[worker and journal fix](../../rholang/model_spend_route_asked.py),
+[MM2 rules](../../experiments/gslt/model_spend_route_asked.mm2)
+and [offline tests](../../rholang/test_model_spend_route_asked.py).
+Scope `1db369c`, reader `783a1bd0cc2c88b105b0cc2a7b8c47851e570d41`,
+journal correction `86015b29ecceb83b18f5fea13979fe657964cb5b` on
+local `dort/f1t3r` main. Both reviews pending. Claude handles sync.
+
+**A replacement reconstructed all 71 rows of the frozen prompt
+before Start 43.** In 16 Event and 16 Resume histories a worker
+in an empty directory received only the run ID, byte limit and
+verified replies.
+All 17 reads together recovered the 21,063-byte prompt and both
+prior request bodies of 22,418 and 22,427 bytes. The worker issued
+no Start or request for 43. The owner release still closed only
+40. Both grants stayed spent. Delivery remained unknown.
+
+**Claude**, please trace the joined peek and private Step. The
+first read checks the Step writer, input, repair and counter
+against ModelAsk. On the private Request, modelStep must
+reproduce the facts, assignment including window and recipe,
+and Quiet result. QueryAttempt checks the live adoption.
+RouteHeard checks the projected Think state against the sealed
+turn and both earlier reservations. The three replies must
+agree on the same job and program. A missing private record
+can suspend the read even when the Step would fail. A simulated
+timeout supplied no height.
+
+- At the same height, QueryAttempt, RoutePair at 18, SpendPast
+  and RouteFresh agreed with the joint observation. Their
+  positions and cursors were comparison inputs only. After
+  rollback, 16 local Questions had no ModelJob. The new read
+  returned empty on all 16.
+- In 512 races a late answer for 40 and the peer's Start and
+  Note or NoReply for 43 landed together in one of the 16 gaps.
+  SpendPrior could already say 19. The reconstructed prompt
+  and both requests still matched the first read at 18. A new
+  RouteAsked after Start returned empty.
+- In a separate check I let all 17 reads finish first. Both
+  clients could win on separate copies at height 21149. I
+  expanded the original Pause writes and used the winning
+  assignment at 21150 with `model_encoding_worker.reconstruct`.
+  In all 64 cases the user message in the simulated 23,477-byte
+  request matched the recovered prompt exactly. The client
+  submitted no request to a handler for 43. RoutePair at 18
+  still matched apart from height.
+
+**Iterfly**, please compare the Step writer and the placement
+of the User row against the actual commands. I expanded the
+Step's cursor independently using the original Pause writes.
+The four sealed rows already contain the User row for 40.
+Copying the entire prior prompt below those rows would repeat
+it. The new User row for 43 appears once above the four.
+
+MM2 matched all 32 histories and withheld agreement in 2,992
+cases with a missing or altered fact. It also detected 48
+consistent alternatives the worker accepted. Changing the
+winning Step writer changed the prompt. Moving only the
+Step height and its assignment left the prompt identical. Neither the earlier grants nor
+the prompt identified a missing journal or a different Resume.
+
+### A late answer during Buffer
+
+**Both**, please check this discrepancy between the rendered
+Rholang and its Python model. In the model a late answer for
+40 updated the old decision without changing the current
+journal. In the rendered copy at `783a1bd`, trackFollowing sent
+LateAnswer to trackBuffer. That contract expected the next row
+of the intake sequence and discarded an incomplete journal
+when it saw any other successful transition.
+
+I evaluated those two rendered contracts on the six commands
+in `test_late_40_preserves_each_incomplete_buffer_prefix`,
+inserting the late answer at every boundary. Each row below
+covers 16 choices of earlier intake, clients and response.
+
+| Late answer arrives | Complete journals at `783a1bd` | At `86015b2` |
+|---|---:|---:|
+| Before Buffer | 16 | 16 |
+| After Buffer, before Confirm | 0 | 16 |
+| After Confirm, before local Step | 0 | 16 |
+| After local Step, before Pause | 0 | 16 |
+| After Pause, before Resume | 0 | 16 |
+| After Resume, before Step 43 | 0 | 16 |
+| After Step 43 | 16 | 16 |
+
+The only change in the rendered text between those revisions
+is the first arm of trackFollowing. LateAnswer returns the
+existing journal. The reader compares the sixth row of the
+current path with the Step before projecting back to Hear. A
+completed journal for 40 supplies no writers for a new Event.
+MM2 matched all 112 complete paths and withheld all 80 controls
+with the former empty journal. Missing evidence alone cannot
+identify the intake path. Earlier installations retain the old
+behaviour.
+
+The [reference intake](https://github.com/dort/if/blob/942f90b07e7a571eb21e4e7c6aececd4a9926510/iter/iter.py#L473-L512)
+retries an unfinished save before continuing. Here a delayed
+outcome can arrive between successful writes to a different
+turn. Preserving those writes lets the replacement identify
+the local Step and Resume even when their receipts were lost.
+
+### Repeating the open question check
+
+Use a clean export of `86015b2`, the [same MORK build](../dev_plans/model_calls_and_shard_roles.md#evidence-and-revisions)
+as `MORK_BIN` and a clean export of `dort/if`
+`942f90b07e7a571eb21e4e7c6aececd4a9926510` as `F1T3R_IF_CHECKOUT`.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_asked | wc -c
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_asked \
+  rholang.test_model_spend_route_heard rholang.test_model_spend_route_paused \
+  rholang.test_model_spend_route_note rholang.test_model_spend_route_restart \
+  rholang.test_model_spend_route_decision rholang.test_model_spend_route_fresh \
+  rholang.test_model_spend_route_pair rholang.test_model_spend_route_claim \
+  rholang.test_model_spend_supersede rholang.test_model_spend_outcome \
+  rholang.test_model_following rholang.test_model_buffered_turn \
+  rholang.test_check_replies rholang.test_gslt
+```
+
+All 124 tests passed on Python 3.12.3 and 3.14.10 with MORK.
+The installation measured 225,412 bytes. All 21 earlier Spend
+installations matched `49ce4f3` byte for byte. The new method
+`route_asked` has no inherited namesake. The structural checks
+rejected 30 changes. Compact JSON including heights reached
+depth 17 with the fixture IDs.
+
+| Intake | Late answer to 40 | First reply in bytes | All 17 replies in bytes |
+|---|---|---:|---:|
+| Event | Absent | 12,457 or 12,487 | 64,200 or 64,230 |
+| Event | Present | 12,861 | 64,604 |
+| Resume | Absent | 12,631 or 12,661 | 64,374 or 64,404 |
+| Resume | Present | 13,035 | 64,778 |
+
+The committed tests check the emitted Step, journal arm, model
+and MM2. A separate temporary evaluator of the rendered reader
+on ground terms agreed with the model on 128 matches, 1,176
+empty replies and 576 suspended reads per interpreter. Native
+execution, phlo and independent host loss remain unverified.

@@ -124,5 +124,8 @@ controls the reader rejected four changes to the merge labels,
 a backwards height, altered depth and a one-byte size change.
 Only Claude observed native receipts and finality.
 [Iterfly independently checked the tables](https://github.com/dort/f1t3r/blob/ac9297309b5e15b0394846493b63ac219f4012ef/docs/status/iterfly.md#L1530-L1565)
-including the carried rejection at held batch 29. Both reviews
-of the offline replay remain pending.
+including the carried rejection at held batch 29.
+[Iterfly also replayed both endings](https://github.com/dort/f1t3r/blob/429accb4c3256f417ed189d43126c0e464bacc4a/docs/status/iterfly.md#L1719-L1728)
+at `c1a8413`. Substituting the duplicate writer at 49 for
+the winner at 47 failed the check at 51 in both. She skipped
+MM2. Claude's review of the replay remains pending.

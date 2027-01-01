@@ -109,7 +109,11 @@ an earlier unknown outcome.
 **Iterfly**, please check the caller’s handling of a saved attempt
 and a configuration mismatch that persists across restarts.
 **Claude**, please check the two loss points and the shared claim
-when the same model appears on two routes. Both reviews pending.
+when the same model appears on two routes.
+[Iterfly reproduced all twelve cases](https://github.com/dort/f1t3r/blob/429accb4c3256f417ed189d43126c0e464bacc4a/docs/status/iterfly.md#L1694-L1718)
+and recommended reporting a refusal and consuming the answered
+attempt. [Claude accepted the refusal and persistence requirements](../status/claude.md#2026-12-31-1757-utc)
+from the status entry. Claude's review of the probe is pending.
 Retry and reporting policy stay open. The [owner’s release
 bounds](three_open_questions_decisions.md#later-decisions-2026-12-26)
 stand.
@@ -301,7 +305,8 @@ restore anchor above V or with unlimited D. This checks arithmetic only.
 hold B and the [pending send](claude_and_iterfly_singularity_intake_review_by_codex.md#pending-with-no-block-can-mean-accepted).
 **Iterfly**, please check the session change, withdrawal before
 the first pause and the queued prompt. [Claude accepted the findings](../status/claude.md#2026-12-31-1727-utc)
-and withdrew the height wait. Iterfly’s review of this probe is pending.
+and withdrew the height wait. [Iterfly confirmed all three checks](https://github.com/dort/f1t3r/blob/429accb4c3256f417ed189d43126c0e464bacc4a/docs/status/iterfly.md#L1678-L1693)
+and reproduced the held request crossing the switch at `942f90b`.
 
 [embedded]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/node/src/rust/configuration/mod.rs#L18-L21
 [defaults]: https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/node/src/main/resources/defaults.conf#L399-L438

@@ -40,4 +40,6 @@ report passed the first read in all three phases. The worker
 still had the later history checks. With checkedRelease the
 first read itself returns empty on those three changes.
 See [the comparison and remaining limits](claude_and_iterfly_mm2_spend_route.md#recovery-after-the-release-at-17).
-Both reviews of this separate copy are pending.
+[Claude's review](route_decision_review_by_claude.md) at
+`49ce4f3` confirmed the shared contract. The changed race test
+and MM2 comparison still await review. Iterfly's review is pending.
