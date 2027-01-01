@@ -1,0 +1,38 @@
+; Check the two possible assignments and the exact handler exchange.
+(exec 11 (, (Prepared $v clientA East1 $ask $request) (Count $v West1 0))
+         (, (Client $v clientA East1 $ask $request)))
+(exec 12 (, (Prepared $v clientB West1 $ask $request) (Count $v East1 0))
+         (, (Client $v clientB West1 $ask $request)))
+(exec 13 (, (Client $v $client $route $ask $request)
+            (Count $v $route 1) (Arrival $v $route $ask $request 200 $response)
+            (Prior $v $previous $page $old) (Archived $v $at 45 $previous $old)
+            (Seal $v $at 20 21 $previous $page)
+            (Started $v $grant $event $ask $start $client $route $context)
+            (Head $v $at 21 $previous $grant $event $ask $start $response $phase)
+            (Recovered $v $at 47 $event $ask $start $client $route $context $request 200 $response
+                       1 2 Unknown Unknown $phase $trail $pending $events))
+         (, (Confirmed $v $at $event $phase $trail $pending $events $route)))
+
+; The journal belongs either to the original Resume or to a later Buffer.
+; A replaced journal gives no evidence for the original command.
+(exec 14 (, (Event $v $event query-send) (Journal $v Empty Empty))
+         (, (Input $v $event Event $event Empty Empty)))
+(exec 15 (, (Resume $v $event $writer $trail) (Hear $v $event $writer $trail)
+            (Journal $v $trail Empty))
+         (, (Input $v $event Resume $writer $trail Empty)))
+(exec 16 (, (Buffer $v $event $pending) (Journal $v Unknown $pending))
+         (, (Input $v $event Replaced Unknown Unknown $pending)))
+
+; The command log, first observation and worker must agree on the same
+; local Step. Its writer is independent of the writer of the input.
+(exec 17 (, (Confirmed $v $at $event $phase $trail $pending $events $route)
+            (Input $v $event $mode $writer $trail $pending)
+            (Confirm $v $phase $pending $events $accepted)
+            (Step $v $job $events $step $when)
+            (Peek $v $at 48 $job $events Ask $step $when)
+            (Local $v $at 48 $job $events Ask $step $when))
+         (, (Following $v $mode $writer $step $route $accepted)))
+(exec 18 (, (Following $v $mode $writer $step $route $accepted) (Destination $v $accepted Empty))
+         (, (Action $v NoArrival $mode $writer $step $route)))
+(exec 19 (, (Following $v $mode $writer $step $route $accepted) (Destination $v $accepted $accepted))
+         (, (Action $v Delivered $mode $writer $step $route)))

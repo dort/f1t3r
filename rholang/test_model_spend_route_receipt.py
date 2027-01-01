@@ -97,14 +97,7 @@ def evidence(script, ref, accepted, buffered, confirmed, view, proof, handlers, 
     return facts, ("Delivered" if log else "NoArrival", status, mode, writer, route)
 
 
-class ReceiptTests(ResultFixture):
-    model = receipt.MODEL
-    pages = Reads
-
-    def walk(self, state, *, at=21197, later=None, gap=1, edit=None, capacity=CAPACITY):
-        reads = Reads(state, at, edit, later=later, gap=gap)
-        return reads, receipt.recover(RUN, reads, [], capacity=capacity)
-
+class ReceiptFixture(ResultFixture):
     def deliveries(self, claimed, at=21195):
         send = model_flat.pack(claimed[2][1])
         held = self.apply(claimed, "owner", ["Unknown", send, "send47"], "held47", at, "Held")
@@ -114,6 +107,15 @@ class ReceiptTests(ResultFixture):
         done = self.apply(held, "owner", confirm, "owner47", at + 2, "Recorded")
         buffered = self.apply(queued, "owner", confirm, "owner47", at + 2, "Recorded")
         return accepted, (held, done, queued, buffered)
+
+
+class ReceiptTests(ReceiptFixture):
+    model = receipt.MODEL
+    pages = Reads
+
+    def walk(self, state, *, at=21197, later=None, gap=1, edit=None, capacity=CAPACITY):
+        reads = Reads(state, at, edit, later=later, gap=gap)
+        return reads, receipt.recover(RUN, reads, [], capacity=capacity)
 
     def test_fresh_workers_against_both_logs_and_the_original_journal(self):
         cases, controls = [], []

@@ -571,6 +571,74 @@ ROUTE_REST_GUARDS = (
 )
 
 
+ROUTE_FOLLOWING_GUARDS = (
+    live_route_entry("RouteFollowing", "routeFollowing"),
+    ("trackFollowing", "if", """
+        match after {
+          ["State", ["NoTurn"], _, ["Past",
+           [["Did", "send.0", ["OwnerConfirmed", ["Accepted", "RUN_ID",
+              ["send.0", "fixture", event, step, ["Number", n], _, _, _], send], hold, decision]] ...tail]],
+           ["Model", ["Number", nextNumber]]] => {
+            if (event == input and step == ask and nextNumber == (n + 1)) {
+              out!([prior.nth(0), prior.nth(1), ["Ask", send, hold, decision, writer, height]])
+            } else { out!(prior) }
+          }
+          _ => out!(prior)
+        }
+      }"""),
+    ("routeFollowing", "routeReceipt", """match facts {
+      ["State", ["NoTurn"], _, ["Past", rows], ["Model", number]] => {
+        new selected in {
+          match [job, journal.nth(2), journal.nth(1)] {
+            [[], [a, b, [step, at]], [ref, path, ["Ask", _, _, _, _, _]]] =>
+              selected!([step, at, [ref, path, []], [a, b]])
+            [[], [a, b, [step, at]], prior] => selected!([step, at, prior, [a, b]])
+            [["Buffered", _, []], [], [ref, [a, b, ["Ask", step, at]], []]] =>
+              selected!([step, at, [ref, [a, b], []], []])
+            _ => selected!([])
+          } |
+          for (@choice <- selected) {
+            match choice {
+              [writer, when, trail, marker] => {
+                new copy in {
+                  copy!(["State", ["Turn", ["Think"]], ["At", number], ["Past", rows], ["Ready"]]) |
+                  for (@before <- copy) {
+                    new replay, progress in {
+                      rewrite!("agent", before, ["Step"], *replay) |
+                      trackFollowing!(trail, "Ask", writer, when, [], facts, *progress) |
+                      for (@result <- replay; @updated <- progress) {
+                        if (result == ["Ask", facts, ["AskModel", number, rows], []] and
+                            updated == journal.nth(1) and not (when > height)) {
+                          new checked in {
+                            routeReceipt!(before, store, job, [journal.nth(0), trail, marker], index, height, *checked) |
+                            for (@view <- checked) {
+                              match view {
+                                [grant, head, seal, [input, _, [first, ["Recorded", owner, confirmed]]]] => {
+                                  if (not (when < confirmed)) {
+                                    out!([grant, head, seal, [number, job,
+                                          [first, ["Recorded", owner, confirmed], ["Ask", writer, when]]], input])
+                                  } else { out!([]) }
+                                }
+                                _ => out!([])
+                              }
+                            }
+                          }
+                        } else { out!([]) }
+                      }
+                    }
+                  }
+                }
+              }
+              _ => out!([])
+            }
+          }
+        }
+      }
+      _ => out!([])
+    }"""),
+)
+
+
 ROUTE_RECEIPT_GUARDS = (
     live_route_entry("RouteReceipt", "routeReceipt"),
     ("routeReceipt", "routeHelper", """if (index.nth(0) > 1) {
@@ -2207,6 +2275,8 @@ class Processes:
         local_step = "routeStep" in bodies
         route_input = "routeInput" in bodies
         receipt = "routeReceipt" in bodies
+        local_ask = "routeFollowing" in bodies
+        require(not local_ask or receipt, "local Ask needs the delivery and input replay")
         result = "routeResult" in bodies
         require(not receipt or result, "delivery needs the outcome and grant readers")
         grant = "routeGrant" in bodies
@@ -2424,10 +2494,15 @@ class Processes:
                             "unexpected outcome and journal reader")
                     guards += route_result_guards()
                 if receipt:
-                    require(self.tokens.count("routeReceipt") == 3 and
+                    require(self.tokens.count("routeReceipt") == 3 + local_ask and
                             self.signatures["routeReceipt"] == self.signatures["spendPast"],
                             "unexpected delivery and journal reader")
                     guards += ROUTE_RECEIPT_GUARDS
+                if local_ask:
+                    require(self.tokens.count("routeFollowing") == 3 and
+                            self.signatures["routeFollowing"] == self.signatures["spendPast"],
+                            "unexpected local Ask and journal reader")
+                    guards += ROUTE_FOLLOWING_GUARDS
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],

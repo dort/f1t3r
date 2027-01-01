@@ -1,0 +1,58 @@
+  // The local Ask consumes no model allowance. Recreate its exact facts
+  // and journal before using the confirmed prefix for a private read.
+  contract routeFollowing(@facts, @store, @job, @journal, @index, @height, out) = {
+    match facts {
+      ["State", ["NoTurn"], _, ["Past", rows], ["Model", number]] => {
+        new selected in {
+          match [job, journal.nth(2), journal.nth(1)] {
+            // A six-field Ask must be reproduced by trackFollowing from
+            // the same send, hold, owner, Step writer and Step height.
+            [[], [a, b, [step, at]], [ref, path, ["Ask", _, _, _, _, _]]] =>
+              selected!([step, at, [ref, path, []], [a, b]])
+            // Event can leave an older, already paused result in place.
+            [[], [a, b, [step, at]], prior] => selected!([step, at, prior, [a, b]])
+            // Buffer has replaced the old journal and cleared the marker.
+            [["Buffered", _, []], [], [ref, [a, b, ["Ask", step, at]], []]] =>
+              selected!([step, at, [ref, [a, b], []], []])
+            _ => selected!([])
+          } |
+          for (@choice <- selected) {
+            match choice {
+              [writer, when, trail, marker] => {
+                new copy in {
+                  copy!(["State", ["Turn", ["Think"]], ["At", number], ["Past", rows], ["Ready"]]) |
+                  for (@before <- copy) {
+                    new replay, progress in {
+                      rewrite!("agent", before, ["Step"], *replay) |
+                      trackFollowing!(trail, "Ask", writer, when, [], facts, *progress) |
+                      for (@result <- replay; @updated <- progress) {
+                        if (result == ["Ask", facts, ["AskModel", number, rows], []] and
+                            updated == journal.nth(1) and not (when > height)) {
+                          new checked in {
+                            routeReceipt!(before, store, job, [journal.nth(0), trail, marker], index, height, *checked) |
+                            for (@view <- checked) {
+                              match view {
+                                [grant, head, seal, [input, _, [first, ["Recorded", owner, confirmed]]]] => {
+                                  if (not (when < confirmed)) {
+                                    out!([grant, head, seal, [number, job,
+                                          [first, ["Recorded", owner, confirmed], ["Ask", writer, when]]], input])
+                                  } else { out!([]) }
+                                }
+                                _ => out!([])
+                              }
+                            }
+                          }
+                        } else { out!([]) }
+                      }
+                    }
+                  }
+                }
+              }
+              _ => out!([])
+            }
+          }
+        }
+      }
+      _ => out!([])
+    }
+  } |
