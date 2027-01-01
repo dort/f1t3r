@@ -63,6 +63,9 @@ class Ask52Fixture(SendFixture):
 
     def after_step52(self, state, client):
         rested = self.apply(state, "helper", ["Answer", ["Number", 52], ["Rests"]], "pause52", 21320, "Pause")
+        return rested, *self.after_pause52(rested, client)
+
+    def after_pause52(self, rested, client):
         if rested[2]:
             command, writer = ["Resume", rested[2][1]], "resume53"
         else:
@@ -76,7 +79,7 @@ class Ask52Fixture(SendFixture):
         answer = ["AnswerModel", *target, ["Wants", "open_tasks"], model_body.reports("s53")[0]]
         held = self.apply(won, client, report, "report53", 21326, "ModelReported")
         noted = self.apply(won, client, answer, "note53", 21326, "Note")
-        return rested, heard, asked, won, held, noted
+        return heard, asked, won, held, noted
 
 
 class Ask52Tests(Ask52Fixture):

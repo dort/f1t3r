@@ -1,5 +1,6 @@
 """Start at the outcome for 49, without any earlier runner or client receipt."""
 import base64
+from collections import Counter
 from contextlib import closing
 from copy import deepcopy
 from itertools import product
@@ -123,7 +124,11 @@ class SnapshotTests(SnapshotFixture):
             controls.append(([tuple(swap.get(x, x) for x in row) for row in rows], None))
         self.assertEqual(len(controls), 40_976)
         if os.getenv("MORK_BIN"):
-            counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_spend_route_winner.mm2", cases + controls)
+            # Keep the full matrix within the per-process timeout as the rule set grows.
+            counts = Counter()
+            for part in range(4):
+                group = cases[part::4] + controls[part::4]
+                counts.update(compare_actions(Path(os.environ["MORK_BIN"]), "model_spend_route_winner.mm2", group))
             self.assertEqual(counts, dict(NoArrivalYet=48, Arrived=48, Late=48, Offered=48, Started=48,
                                           withheld=len(controls)))
 

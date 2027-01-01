@@ -1,18 +1,28 @@
 """Recover the surviving input and local Ask from a first observation after Pause 48."""
 from pathlib import Path
 
-from . import (check_replies, last_batch, model_clients, model_past, model_past_worker as past,
+from . import (check_replies, last_batch, model_clients, model_flat, model_past, model_past_worker as past,
                model_spend_audit as audit, model_spend_route_following as following,
                model_spend_route_input as intake, model_spend_route_next as successor,
-               model_spend_route_rest as rest, model_spend_route_result as result,
-               model_spend_route_sealed as sealed)
+               model_spend_route_receipt as receipt, model_spend_route_rest as rest,
+               model_spend_route_result as result, model_spend_route_sealed as sealed)
 from .probe import require
 from .protocol import check_receipt, run_id
 
 
-def closed_layer(*, archive=False):
-    """Both readers check the sealed Step and Pause. Only the depth of the private replay changes."""
-    if archive:
+def closed_layer(*, archive=False, pause52=False):
+    """Replay the first debit with the sealed store at each depth of history."""
+    bound = "index.nth(0) > 1"
+    grant = 'grant, ["Unreported", _, _, _, _, attempt], trail'
+    if pause52:
+        reader, replay = "routePause52", "routeReservation"
+        bound = 'index.nth(0) == 23 and facts.nth(2) == ["At", ["Number", 53]]'
+        pattern = f"[seal, repeated, local, _, [older, first, rest, _], [{grant}]]"
+        intact = "[latest, prior, [number, [], kept], trail] ++ result.slice(0, 5)"
+        displaced = ('[latest, prior, [number, job, kept], ["Unknown"], '
+                     'seal, repeated, [local.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"], '
+                     '[older, first, [rest.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"]]]')
+    elif archive:
         reader, replay, history = "routeArchive", "routeWinner", "[seal, older, rest, _]"
         intact = "[latest, prior, [number, [], kept], trail, result.nth(3)]"
         displaced = ('[latest, prior, [number, job, kept], ["Unknown"], '
@@ -21,8 +31,10 @@ def closed_layer(*, archive=False):
         reader, replay, history = "routeClosed", "routeGrant", "seal"
         intact = "[latest, prior, [number, [], kept], trail]"
         displaced = '[latest, prior, [number, job, kept], ["Unknown"]]'
+    if not pause52:
+        pattern = f"[{grant}, {history}]"
     layer = Path(__file__).with_suffix(".rho").read_text()
-    for key, value in (("READER", reader), ("REPLAY", replay), ("HISTORY", history),
+    for key, value in (("READER", reader), ("REPLAY", replay), ("PATTERN", pattern), ("BOUND", bound),
                        ("INTACT", intact), ("DISPLACED", displaced)):
         require(layer.count(key) == 1, "unexpected closed turn template")
         layer = layer.replace(key, value)
@@ -55,7 +67,9 @@ class RouteClosed(following.RouteFollowing):
             return None
         return "RouteClosed", state, ["Quiet"], [deploy, view]
 
-    def route_closed(self, state, run, height, deploy, preferred, *, winner=None):
+    def route_closed(self, state, run, height, deploy, preferred, *, winner=None, pause52=False):
+        if pause52 and (state[4][0] != 23 or model_flat.pack(state[0][2]) != ["At", ["Number", 53]]):
+            return []
         if state[0][1] != ["Turn", ["Rest"]] or state[4][0] <= 1:
             return []
         view = self.route_change(state, run, height, deploy, preferred)
@@ -101,12 +115,12 @@ class RouteClosed(following.RouteFollowing):
             return [latest, prior, [number, job, events], ["Unknown"] if job else replay[2]]
         _, _, _, trail, earlier = replay
         if job:
-            # Buffer displaced both journals. The synthetic empty prefix
-            # verifies the immutable records but cannot establish Event.
-            seal, older, rest, _ = earlier
-            earlier = [seal, older, [rest[0], ["Unknown"], ["Unknown"]], ["Unknown"]]
+            # An empty prefix checks immutable records without establishing Event.
             trail = ["Unknown"]
-        return [latest, prior, [number, job, events], trail, earlier]
+            earlier = ([*receipt.displaced_turn(earlier), receipt.displaced_turn(earlier[4])]
+                       if pause52 else receipt.displaced_turn(earlier))
+        view = [latest, prior, [number, job, events], trail]
+        return [*view, *earlier] if pause52 else [*view, earlier]
 
 
 MODEL = RouteClosed(following.MODEL.client, following.MODEL.cutoff)
@@ -162,84 +176,87 @@ def check_displaced(journal, trail, number):
         journal=[["Number", number], ["Unknown"], ["Unknown"]], trail=["Unknown"]))
 
 
+def checked_turns(run, reader, at, views, *, displaced, at_rest):
+    """Check overlapping seals oldest first, then locate the last surviving Buffer."""
+    prior = views[0][1]
+    first, fields, chunk, writers = sealed.checked_seal(run, reader, at, prior, position=20, max_head=21)
+    require(first["head"] == 21, "preceding seal from another observation")
+    writers.extend([first["event"], first["key"][0]])
+    turns = []
+    previous, preceding = first, prior
+    for position, (latest, repeated, journal, trail) in enumerate(views, 21):
+        if turns:
+            # Only the head changes between the private seal and its next observation.
+            page, entry = preceding
+            check_receipt(dict(seal=repeated), dict(seal=[page, [at, position - 1, position, *entry[3:]]]))
+        item, assignment, rows = checked_successor(run, reader, at, latest, position, previous, writers)
+        item["buffer"] = trail
+        turns.append((item, assignment, rows, journal))
+        previous, preceding = item, latest
+
+    # A Buffer erases every earlier journal, including the one for its
+    # own input. A later Resume still has to match that exact Buffer.
+    for item, _, _, journal in reversed(turns):
+        trail = item["buffer"]
+        if displaced:
+            check_displaced(journal, trail, item["number"] + 1)
+        else:
+            pending = checked_journal(item, journal, trail, writers)
+            if at_rest and item is turns[-1][0]:
+                item["pending_input"] = pending
+            displaced = bool(pending)
+    previous, prior_journal = first, None
+    for item, _, _, journal in turns:
+        if item["buffer"] == ["Unknown"]:
+            writers.append(item["event"])
+        else:
+            check_input_trail(item, item["buffer"], previous, prior_journal, writers)
+        previous, prior_journal = item, journal
+    return first, fields, chunk, writers, turns
+
+
+def check_input_trail(item, trail, previous, journal, writers):
+    opening = dict(asked=item["through"] - model_clients.WINDOW, step=item["key"][0])
+    intake.check_trail(trail, item["event"], previous, opening, writers, prior=journal)
+
+
 def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=None, outcome=None, archive=None,
-            delivery=None, max_head=22):
+            delivery=None, pause52=None, max_head=22):
     """A later input may project this Rest privately. Check it before reading further."""
     require(outcome is None or winner is None, "conflicting input phases")
     require(live is None or (winner is None and outcome is None), "input requires a sealed predecessor")
     require(delivery is None or (outcome is not None and outcome[0] == "Helper"), "missing delivery phase")
     require(isinstance(view, list) and len(view) == 4, "missing closed turn")
-    latest, prior, journal, trail = view
     at = heights[-1][2]
-    previous, fields, chunk, writers = sealed.checked_seal(run, reader, at, prior, position=20, max_head=21)
-    require(previous["head"] == 21, "preceding seal from another observation")
-    writers.extend([previous["event"], previous["key"][0]])
-    item, assignment, latest_chunk = checked_successor(run, reader, at, latest, 21, previous, writers)
-    # With three seals the actual outcome follows 22. Without the
-    # archive, outcome itself is the first observation at 22.
-    observed = archive is not None and outcome is not None
-    has_input = live is not None or winner is not None or observed
-    queued, check = delivery if delivery is not None else ([], None)
+    views = [view]
     if archive is not None:
-        # Position 21 is visible twice. Only the private prefix has head 21.
-        newest, repeated, local, evidence = archive
-        check_receipt(dict(seal=repeated), dict(seal=[latest[0], [at, 21, 22, *latest[1][3:]]]))
-        grant, granted, newest_chunk = checked_successor(run, reader, at, newest, 22, item, writers)
-        if queued:
-            # Buffer 53 replaced the journals at both 50 and 48.
-            check_displaced(local, evidence, 50)
-        else:
-            queued = checked_journal(grant, local, evidence, writers)
-        if not has_input:
-            grant["pending_input"] = queued
-        current = grant["context"]
-    displaced = bool(queued)
-    if displaced:
-        # Buffer 51 or 53 overwrote the journal for the preceding inputs.
-        # Check the surviving sources as writers, never as proof of Event.
-        check_displaced(journal, trail, 48)
-        pending = []
-    else:
-        pending = checked_journal(item, journal, trail, writers)
-    if pending or displaced:
-        writers.append(item["event"])
-    else:
-        opening = dict(asked=item["through"] - model_clients.WINDOW, step=item["key"][0])
-        intake.check_trail(trail, item["event"], previous, opening, writers)
-    has_outcome = outcome is not None or archive is not None
-    at_rest = not has_input and not has_outcome
-    if has_outcome:
-        if outcome is not None and not observed:
-            status, saved, head, evidence = outcome
-            grant, granted, current = result.checked_outcome(
-                run, reader, at, status, saved, head, item, writers, position=22, delivery=check)
-            writers.extend(grant["key"])
-        opening = dict(asked=grant["through"] - model_clients.WINDOW, step=grant["key"][0])
-        if displaced:
-            require(evidence == ["Unknown"], "Buffer replaced the current input journal")
-            writers.append(grant["event"])
-        else:
-            intake.check_trail(evidence, grant["event"], item, opening, writers, prior=journal)
-    # Bind the current input to the most recent sealed turn, even
-    # when the first observation is after the grant was reported.
-    if has_input:
-        predecessor, prior_journal = (grant, local) if archive is not None else (item, journal)
+        views.append(archive)
+    if pause52 is not None:
+        require(archive is not None, "missing intermediate seal")
+        views.append(pause52)
+    queued, check = delivery if delivery is not None else ([], None)
+    at_rest = live is None and winner is None and outcome is None
+    first, fields, chunk, writers, turns = checked_turns(
+        run, reader, at, views, displaced=bool(queued), at_rest=at_rest)
+    predecessor, _, _, prior_journal = turns[-1]
+    minimum = predecessor["position"]
+
     if winner is not None:
-        claim, (claim_fields, base, (_, _, question)), journal_at_start = winner
+        claim, (claim_fields, base, (_, _, question)), trail = winner
         successor.check_predecessor(predecessor, claim, base, question)
         claim_fields = claim_fields[:3]
-    if observed:
-        status, saved, head, journal_at_start = outcome
+    if outcome is not None:
+        minimum += 1
+        status, saved, head, trail = outcome
         claim, claim_fields, question = result.checked_outcome(
-            run, reader, at, status, saved, head, predecessor, writers, position=23, delivery=check)
-    if winner is not None or observed:
+            run, reader, at, status, saved, head, predecessor, writers, position=minimum, delivery=check)
+    if winner is not None or outcome is not None:
         writers.extend(claim["key"])
-        if delivery is not None and delivery[0]:
-            require(journal_at_start == ["Unknown"], "Buffer replaced the current input journal")
+        if queued:
+            require(trail == ["Unknown"], "Buffer replaced the current input journal")
             writers.append(claim["event"])
         else:
-            opened = dict(asked=claim["through"] - model_clients.WINDOW, step=claim["key"][0])
-            intake.check_trail(journal_at_start, claim["event"], predecessor, opened, writers, prior=prior_journal)
+            check_input_trail(claim, trail, predecessor, prior_journal, writers)
     if live is not None:
         match live:
             case [facts, ["Request", str(source)], live_trail, attempt, list(extra)]:
@@ -247,31 +264,26 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
                                                        writers, prior=prior_journal)
             case _:
                 raise ValueError("missing current input")
-    minimum = 23 if observed else 22 if has_outcome else 21
-    proof = rest.follow(run, batch, heights, capacity, previous, fields, prior, writers, change=None,
+
+    proof = rest.follow(run, batch, heights, capacity, first, fields, view[1], writers, change=None,
                         min_head=minimum, max_head=max_head)
-    context = item["context"]
-    full = [*context[:3], [context[3][0], *chunk, *proof["next"]["context"][3][1:]]]
-    item["buffer"] = trail
-    if at_rest:
-        item["pending_input"] = pending
-    proof["result"] = past.expanded_note(run, item, assignment, item["recipe"], full, capacity)
-    proof["rest" if at_rest else "prior_rest"] = rest_phase(item, journal)
-    if archive is not None:
-        proof["rest"] = rest_phase(grant, local)
-    if has_outcome:
-        expanded = [*current[:3], [current[3][0], *latest_chunk, *full[3][1:]]]
-        proof["outcome"] = past.expanded_note(run, dict(grant, buffer=evidence), granted, grant["recipe"],
-                                              expanded, capacity)
-    if has_input:
-        rows, last = (newest_chunk, proof["outcome"]) if archive is not None else (latest_chunk, proof["result"])
-        if winner is not None or observed:
-            expanded = [*question[:3], [question[3][0], *rows, *last["context"][3][1:]]]
-            key = "outcome51" if observed else "grant"
-            proof[key] = past.expanded_note(run, dict(claim, buffer=journal_at_start), claim_fields,
-                                            claim["recipe"], expanded, capacity)
-        else:
-            intake.expand_opening(proof, heard, opening, attempt, rows, last, capacity)
+    last = proof["next"]
+    for item, assignment, rows, journal in turns:
+        context = item["context"]
+        expanded = [*context[:3], [context[3][0], *chunk, *last["context"][3][1:]]]
+        last = past.expanded_note(run, item, assignment, item["recipe"], expanded, capacity)
+        key, phase = {21: ("result", "rest" if at_rest and len(turns) == 1 else "prior_rest"),
+                      22: ("outcome", "rest"), 23: ("outcome51", "rest52")}[item["position"]]
+        proof[key] = last
+        proof[phase] = rest_phase(item, journal)
+        chunk = rows
+    if winner is not None or outcome is not None:
+        expanded = [*question[:3], [question[3][0], *chunk, *last["context"][3][1:]]]
+        key = "grant" if winner is not None else "outcome51" if minimum == 23 else "outcome"
+        proof[key] = past.expanded_note(run, dict(claim, buffer=trail), claim_fields,
+                                        claim["recipe"], expanded, capacity)
+    elif live is not None:
+        intake.expand_opening(proof, heard, opening, attempt, chunk, last, capacity)
     return proof
 
 

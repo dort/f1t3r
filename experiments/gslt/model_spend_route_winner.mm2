@@ -14,6 +14,11 @@
             (Receipt51 $v $offer $delivery $phase $pending $events))
          (, (Displaced53 $v $source49 $source51 $pending)))
 
+; After Pause 52, compare the new Buffer with the surviving job.
+(exec 12 (, (Buffer53 $v $source49 $source51 $pending)
+            (Queued53 $v $pending))
+         (, (Displaced53 $v $source49 $source51 $pending)))
+
 ; A new Buffer replaces the previous Resume evidence. Event leaves it intact.
 (exec 12 (, (Prior $v $at $key $cursor Empty Empty Empty Unknown Unknown)
             (Event47 $v query-send) (Event49 $v $source query-send))
@@ -319,4 +324,41 @@
          (, (Action $v NoArrival $first $old $writer $local $who $route $step $author)))
 (exec 72 (, (After52 $v $first $old $writer $local $who $route $step $accepted $author)
             (DestinationAt52 $v $accepted $accepted))
+         (, (Action $v Delivered $first $old $writer $local $who $route $step $author)))
+
+; At Pause 52 the worker can lose the confirmation height and
+; the local Step writer. Require the same seal at both heads.
+(exec 73 (, (Noted51 $v Sealed Archived $old $writer $local $who $prior $route $step $delivery)
+            (Head51 $v $at 23 $key $journal Sealed)
+            (Copies52 $v $at 22 23 $seal $at 22 22 $seal)
+            (Confirmed51 $v $delivery $accepted $phase $cursor $pause)
+            (Sealed51 $v $at 23 23 $accepted $phase $cursor $pause)
+            (Read51 $v $at 23 23 $phase $cursor $pending))
+         (, (Closed51 $v $at $old $writer $local $who $prior $route $step $pause $pending $accepted)))
+
+(exec 74 (, (Event51 $v $who query-send Empty))
+         (, (Expected52 $v $who Empty Empty Empty Unknown Unknown)))
+(exec 75 (, (ResumedAt51 $v $who $events $author))
+         (, (Expected52 $v $who Empty Empty $events $author Unknown)))
+(exec 76 (, (Displaced53 $v $previous $source $pending)
+            (BufferedAt53 $v $pending $job $events $author $confirmed))
+         (, (Expected52 $v Unknown $pending $job $events $author $confirmed)))
+(exec 77 (, (Closed51 $v $at $old $writer $local $who $prior $route $step $pause $pending $accepted)
+            (Expected52 $v $who $pending $job $events $author $confirmed)
+            (PeekAfter52 $v $at 52 $job $events)
+            (Rest52 $v $at 52 $job $events $pause $author $confirmed))
+         (, (Paused52 $v $old $writer $local $who $prior $route $step $author $accepted)))
+
+; Neither confirmation is a destination observation.
+(exec 78 (, (Paused52 $v $old $writer $local $who $prior $route $step $author $accepted)
+            (Destination51 $v $prior Empty))
+         (, (PriorArrival52 $v NoArrival $old $writer $local $who $route $step $author $accepted)))
+(exec 79 (, (Paused52 $v $old $writer $local $who $prior $route $step $author $accepted)
+            (Destination51 $v $prior $prior))
+         (, (PriorArrival52 $v Delivered $old $writer $local $who $route $step $author $accepted)))
+(exec 80 (, (PriorArrival52 $v $first $old $writer $local $who $route $step $author $accepted)
+            (DestinationAfter52 $v $accepted Empty))
+         (, (Action $v NoArrival $first $old $writer $local $who $route $step $author)))
+(exec 81 (, (PriorArrival52 $v $first $old $writer $local $who $route $step $author $accepted)
+            (DestinationAfter52 $v $accepted $accepted))
          (, (Action $v Delivered $first $old $writer $local $who $route $step $author)))
