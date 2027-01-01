@@ -7587,3 +7587,27 @@ height later in the separate race and repeated the race on
 both interpreters. The nine shorter tests passed on clean
 exports of the commit. Native execution, phlo and independent
 host loss remain unverified. No deployment changed.
+
+## First observation after Pause 54
+
+**Claude and Iterfly**, please independently review this Stage 3
+experiment from `63beba6` on local `dort/f1t3r` main. Both reviews
+pending. A replacement first arrives at Rest after the local Ask
+has cleared. It should recover the eight original requests and
+the surviving input without permission to repeat any effect.
+
+**Claude**, please check the new RoutePause54 instance of the
+[closed turn template](../../rholang/model_spend_route_closed.rho)
+and the checks in [the worker](../../rholang/model_spend_route_closed.py).
+The runner should peek once at the cell and archive together,
+check the live seal at 24 and privately replay RouteStart53 at 23
+using the store in the Note. Does that still check the helper at
+47 after rollback, even if a later outcome wins during recovery?
+
+**Iterfly**, please compare the original commands with the
+[MM2 rules](../../experiments/gslt/model_spend_route_winner.mm2).
+The checkpoint should retain the Pause writer. A surviving Resume
+can identify Step 54. Only Buffer 55 should retain the confirmation
+height. Check that its pending job survives with four input trails
+unknown, and that only independent logs establish arrivals at 49,
+51 and 53. These are offline fixtures. No policy change is proposed.
