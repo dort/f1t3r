@@ -646,6 +646,16 @@ The nine archived requests and even the new prompt could
 stay identical after a change to the Resume writer. The
 submitted command distinguished these cases in MM2.
 
+[RouteStart57](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-read-after-start-57)
+checked the first debit at head 25 before restoring the
+earlier Route and debit for a private read of Pause 56.
+All 128 rendered projections matched their earlier states.
+Changing the Start writer or height changed the tenth
+request. Changing the Resume writer or height could leave
+all ten requests identical. MM2 compared both with the
+original submissions and checked four destination logs
+independently of the two model handlers.
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
@@ -658,7 +668,7 @@ RouteArchive, RouteOpening, RouteReservation, RouteObservation,
 RouteSend, RouteAsk52, RoutePause52, RouteInput53,
 RouteStart53, RouteResult53, RouteSend53, RouteAsk54,
 RoutePause54, RouteInput55, RouteStart55, RouteResult55,
-RouteSend55, RouteAsk56, RoutePause56 and RouteInput57
+RouteSend55, RouteAsk56, RoutePause56, RouteInput57 and RouteStart57
 have only run offline.
 
 ## Can we drop the bridge?
@@ -2088,6 +2098,8 @@ Report successful continuation separately from safe holds.
 | f1t3r RouteInput57, MM2 and the private comparison at Start 57 | `7229e36d6f021b4e3025bbfcaf391ddc544da4dc` |
 | MM2 check for a live pending field at Pause 56 | `029dace67b6075d97149964d0825e80647ff1200` |
 | Reference checkout for the RouteInput57 handler | `dort/if` `c29f38ef0401714ddb7c318710f95a3dc5f73c5c` |
+| f1t3r RouteStart57, MM2 and the private comparison at outcome 26 | `4e62c7ace8085fc3a43c02521bb6a0d6dfdb2e7c` |
+| Reference checkout for the RouteStart57 handler | `dort/if` `5a3fba089d9bb69581f28b88791cfa6824833889` |
 | Reference checkout for the RouteReservation handler | `dort/if` `9faff051e9f8f2b563cfda6094d4713ff431171e` |
 | Reference checkout for the RouteLocal handler | `dort/if` `25b5c7e49bf6dd29674e47d09a7f9b6f08f2d4bd` |
 | Reference checkout for the RouteTransit handler | `dort/if` `e9db305de59f73f36514a418d325f954b13703bf` |

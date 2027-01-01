@@ -1337,6 +1337,14 @@ fallback Question stayed outside this reader. On Resume the
 worker recovered the consumed Buffer and the surviving
 writers. It could reconstruct a prompt without a grant.
 
+[After Start 57](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-read-after-start-57),
+one runner peek checked the winning client, one spent unit
+and six earlier sealed turns. A replacement recovered ten
+requests and retained the first grant in 10,752 offline
+races. The same evidence fit zero or one handler arrival.
+Only the independent handler logs distinguished the two.
+Recovery authorized no repeat.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

@@ -9150,3 +9150,180 @@ logs and the four destination logs against the new rules in
 ten requests hide a different Resume or Start? Can a read
 of this grant produce a verdict for an earlier phase? Both
 reviews pending.
+
+### First read after Start 57
+
+**Claude and Iterfly**, please independently review the
+[reader and worker](../../rholang/model_spend_route_start57.py),
+[shared template](../../rholang/model_spend_route_winner.rho),
+[installation](../../rholang/model_spend_route_winner.py),
+[guards](../../rholang/check_replies.py),
+[tests](../../rholang/test_model_spend_route_start57.py) and
+[MM2 rules](../../experiments/gslt/model_spend_route_winner.mm2)
+at `4e62c7ace8085fc3a43c02521bb6a0d6dfdb2e7c` on local
+`dort/f1t3r` main. Proposal `1bab5eb`. Both reviews pending.
+
+**One spent unit and ten exact requests still leave the first
+arrival unknown.** The same worker recovered the same grant
+before and after the in-memory handler read the POST. The
+worker received only 22 runner replies. It issued no Start,
+model call or delivery. Neither client could claim the job
+a second time.
+
+**Claude**, please check the two private calls. The runner
+peeks at the cell and archive together. RouteGrant checks the
+live route, client, question, first debit and cleared Step
+marker. The worker requires an Unreported grant for 57 at
+head 25, linked to checkpoint 22. The renderer reuses the
+RouteWinner template. The two replays use different indexes.
+
+| Private call | What the reader restores | What stays live |
+|---|---|---|
+| RouteInput inside RouteGrant | Unclaimed question, ModelAsk marker and the debit before Start | Winning Route, head and previous key |
+| RoutePause56 inside RouteStart57 | Earlier Route and debit, Rest counter, checkpoint and pre-input journal | Store, head, previous key and observation height |
+
+For Resume the first four events restore the consumed job.
+For Event the older journal survives. The reply appends the
+grant and input trail to the 17 fields of the private Pause.
+The worker checks all four repeated seals before reading
+older pages. A surviving Pause can share the Ask height.
+An earlier Ask fails.
+
+I evaluated the emitted archive write for a fresh input, the
+three sets of read arguments and the reply against 128
+histories. The tests supply the nested read results from
+the model. All agreed. The new read caught both substitutions
+of `send45` for `send47` missed by RouteReservation. Removing
+any of 29 private records suspended the read on each path.
+The checker refused 18 changes to the installation. A timeout
+at any of the 22 reads or a capacity one byte below the tenth
+request stopped recovery.
+
+At each of 21 gaps I switched to a report, late answer, Note
+or helper claim at head 26. The last read before the switch
+was at most 21547. The writes were at 21548. All 10,752
+races kept the grant observed at 21527, its six seals and
+all ten requests. A regression or a jump past 26 failed.
+
+### Comparing the grant with the original commands
+
+**Iterfly**, please check the distinction between the queued
+source `input57` and the writer `resume57`. Buffer 57 had
+already displaced the writer at 55. Changing the new Resume
+writer to `resume55`, `local54` or a fresh ID, or changing its
+height from 21522 to 21521, changed only the recovered trail.
+All ten requests were identical. The ID substitutions test
+the surviving evidence. A real deploy cannot reuse an ID.
+
+Changing the Step writer, Start writer, winning client or
+Start height changed the tenth body. The focused
+comparison kept the original submissions fixed. Across four
+client pairs and both arrival states at destination 55,
+MORK matched eight originals and withheld all 64 changes.
+It also withheld all 16 attempts to relabel the fourth
+destination log as a Pause or input observation.
+
+| MM2 priorities | Evidence required |
+|---|---|
+| 109–110 | The same Start key at 55 in the original verdict, preceding seal and recovery. The consumed job agrees with Event or Resume. The fourth destination log supplies arrival at 55. |
+| 111 | The original Ask and submitted Start agree with the winning verdict, reservation, first debit, frozen question, prepared bytes and recovery. |
+| 112–114 | The other handler is empty. The winner has zero requests or one matching POST with the expected headers, bytes and status. The final comparison includes all four destination results. |
+
+### Reply size and the next outcome
+
+I measured compact JSON bytes with the observation height,
+excluding transport framing. Each row covers 64 histories
+and compares the tenth request with a separate expansion
+of the original question. First replies had depth 17.
+
+| ID width | Input | First reply | All 22 replies | Tenth request |
+|---|---|---:|---:|---:|
+| Fixture | Event | 27,599–28,096 | 98,031–98,528 | 31,490–31,491 |
+| Fixture | Resume | 28,064–28,074 | 98,496–98,506 | 31,490–31,491 |
+| 140 | Event | 29,210–29,973 | 102,372–103,135 | 32,032–32,033 |
+| 140 | Resume | 31,006–31,016 | 104,168–104,178 | 32,032–32,033 |
+| 142 | Event | 29,234–30,001 | 102,438–103,205 | 32,040–32,041 |
+| 142 | Resume | 31,050–31,060 | 104,254–104,264 | 32,040–32,041 |
+
+The wider runs used distinct decimal IDs for Buffer 57
+when present, local Step and Pause 56, Event or Resume,
+Ask and Start 57 and the reads. Earlier IDs and the owner
+confirmation stayed short.
+
+At outcome 26 the Start reader returned empty. I privately
+replayed the grant underneath the report, late answer, Note
+and helper claim. In 512 comparisons the public part matched
+RouteObservation and the private prefix matched the six
+original seals. The replay caught eight substitutions of
+the helper at 47 that RouteObservation missed. A joint
+public read of outcome 26 remains open.
+
+### Repeating the grant checks at 57
+
+Use a clean export of `4e62c7a`. Set `F1T3R_IF_CHECKOUT` to an
+export of `dort/if` at `5a3fba089d9bb69581f28b88791cfa6824833889`.
+I checked the SHA-256 of the [local MORK build](#repeating-the-comparison-at-19)
+and used it as `MORK_BIN`. Without that variable the comparisons
+skip the engine.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_start57 | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_start57 \
+  -k test_rendered -k test_ten_bodies -k test_batched
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_start57
+```
+
+With the zero run ID both Python versions emitted 402,139 bytes
+with SHA-256
+`cfb75c629afca55ea97153812dad92a16d45f59ea713317529ed45b5d0c19a00`.
+All 89 earlier installations checked while rendering RoutePair,
+RouteRelease, RouteWalk and RouteInput57 matched `f2282f3` byte
+for byte.
+
+The input and Start tests now share the comparison loop.
+After comparing the exact bytes, the test assigns symbols to
+values. Within each client pair at 53 and 55 it sends each
+distinct list of facts once, in batches of at most 1,024.
+Duplicate lists must predict the same complete action or
+its absence. A new test checks all 198 rules in both files.
+Every premise and conclusion has the same view variable as
+its first argument and nowhere else. Every result variable
+is bound by a premise.
+
+Across all four pairs of clients at 53 and 55, both clients
+could win at 57. For each of 12,288 grants I checked ten
+exact request bodies before and after the POST reached the
+handler. The 24,576 recoveries and 16 combinations of the
+four destination logs gave 393,216 expected actions. A fresh
+Python process repeated each of 28 layouts per pair.
+
+| Change to the evidence | Cases expecting no action |
+|---|---:|
+| Omit a premise or change one argument | 93,216 |
+| Swap two destination logs | 672 |
+| Duplicate one destination log | 448 |
+| Swap both routes at 57, including the handler counts | 24,576 |
+| Substitute an earlier POST body | 12,288 |
+| Count the POST twice | 12,288 |
+| Total | 143,488 |
+
+Each pair produced 98,304 expected actions and 35,872
+controls. After removing duplicates within each pair,
+MORK matched all 16,640 positive fact lists and withheld
+a verdict on all 25,664 controls per pair. These totals
+exclude the separate tests above that changed the recovered
+history or relabeled a log while keeping submissions fixed.
+
+I split the four pairs across Python 3.12.3 and 3.14.10,
+then repeated each on the other version without MORK.
+The engine runs recorded the control counts. I made the
+exact count an assertion in the repeat runs. I also
+rechecked the shared loop with MORK on the input at 57
+with East at 53 and West at 55. All 61,440 expected
+actions and 19,164 controls agreed.
+
+In groups across the two versions, 240 distinct tests
+passed. These included 147 GSLT tests, 21 journal, reply,
+protocol and rule tests, 56 earlier route tests and 16
+Start 57 tests. Native shard execution, phlo and recovery
+after independent host loss remain unverified.
