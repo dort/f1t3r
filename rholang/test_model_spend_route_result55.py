@@ -74,6 +74,60 @@ class Result55Fixture(Start55Fixture):
         recorded = self.apply(queued, "owner", confirm, "owner55", 21470, "Recorded")
         return held, queued, done, recorded
 
+    def result_terms(self, number):
+        """Locate the live outcome selector, private arguments and public reply in the rendered reader."""
+        tracker = Trackers(self.source)
+        begin = tracker.tokens.index(f"routeResult{number}", tracker.tokens.index("contract"))
+        end = tracker.tokens.index("contract", begin)
+
+        def locate(*tokens):
+            tracker.pos, = (i for i in range(begin, end) if tracker.tokens[i:i + len(tokens)] == list(tokens))
+
+        locate("match", "view", "{")
+        select = tracker.action("selected")
+        locate("match", "[", "choice", ",", "view", "]", "{")
+        tracker.pos += 7
+        pattern = tracker.expression("=>")
+        tracker.take("=>")
+        tracker.take("{")
+        tracker.take("if")
+        guard = tracker.expression("{")
+        locate(f"routeStart{number}", "!", "(")
+        tracker.pos += 3
+        arguments = []
+        for _ in range(6):
+            arguments.append(tracker.expression(","))
+            tracker.take(",")
+        self.assertEqual(tracker.until((")",)), "*replay")
+        locate("match", "result", "{")
+        branch = tracker.action()
+        return tracker, select, pattern, guard, arguments, branch
+
+    def check_result_guards(self, number, head, width):
+        check_replies.check(self.source.replace('reply!({"run":', 'reply!({"height": height, "run":'))
+        for anchor, edits in (
+            (f'["RouteResult{number}"]]', (
+                ('actor == "runner"', 'actor == "helper"'), ("@journal <<-", "@journal <-"),
+                ("@index <<-", "@index <-"), ("height, *result", "0, *result"))),
+            (f"contract routeResult{number}(", (
+                (f"index.nth(0) == {head}", "index.nth(0) > 1"), ("journal.nth(2) == []", "true"),
+                ("routeChange!(", "routeResult!("), ("at < lost", "false"), ("at > height", "false"),
+                ("count == index.nth(0)", "true"), ("debit == index.nth(3)", "true"),
+                ("index.nth(1) == debit.nth(3)", "true"), (f"routeStart{number}!(", f"routeStart{number - 2}!("),
+                ("position, previous, index", "count, previous, index"),
+                ('set("Send", slot.nth(1).nth(2))', 'set("Send", [])'),
+                ("slot.nth(1).nth(2)), debit", "slot.nth(1).nth(2)), []"),
+                ("grant == saved", "true"), ("attempt == choice.nth(2)", "true"),
+                ("position, position", "position, count"), ("seal, _, _, _, _,", "_, seal, _, _, _,"),
+                (f"result.slice(0, {width})", "result"), ("view.nth(1).nth(1), trail", f"result.nth({width}), []"))),
+        ):
+            offset = self.source.index(anchor)
+            for old, new in edits:
+                changed = self.source[:offset] + self.source[offset:].replace(old, new, 1)
+                self.assertNotEqual(changed, self.source)
+                with self.subTest(old=old), self.assertRaises(ValueError):
+                    check_replies.check(changed)
+
 
 class Result55Tests(Result55Fixture):
     def test_first_outcome_survives_a_write_in_every_gap(self):
@@ -222,31 +276,7 @@ class Result55Tests(Result55Fixture):
     def test_rendered_replay_and_public_result_against_the_actual_grant(self):
         # Supply the two independent reader outputs. Evaluate the
         # rendered selectors, private arguments and public reply.
-        tracker = Trackers(self.source)
-        begin = tracker.tokens.index("routeResult55", tracker.tokens.index("contract"))
-        end = tracker.tokens.index("contract", begin)
-
-        def locate(*tokens):
-            tracker.pos, = (i for i in range(begin, end) if tracker.tokens[i:i + len(tokens)] == list(tokens))
-
-        locate("match", "view", "{")
-        select = tracker.action("selected")
-        locate("match", "[", "choice", ",", "view", "]", "{")
-        tracker.pos += 7
-        pattern = tracker.expression("=>")
-        tracker.take("=>")
-        tracker.take("{")
-        tracker.take("if")
-        guard = tracker.expression("{")
-        locate("routeStart55", "!", "(")
-        tracker.pos += 3
-        arguments = []
-        for _ in range(6):
-            arguments.append(tracker.expression(","))
-            tracker.take(",")
-        self.assertEqual(tracker.until((")",)), "*replay")
-        locate("match", "result", "{")
-        branch = tracker.action()
+        tracker, select, pattern, guard, arguments, branch = self.result_terms(55)
 
         def snapshot(state):
             facts, store, job, decisions, index, _, marker, journal, *_ = state
@@ -420,28 +450,7 @@ class Result55Tests(Result55Fixture):
             self.assertEqual(proof["outcome55"]["request_body"], ref.request["payload"].hex())
 
     def test_guard_the_peek_and_private_replay(self):
-        check_replies.check(self.source.replace('reply!({"run":', 'reply!({"height": height, "run":'))
-        for anchor, edits in (
-            ('["RouteResult55"]]', (('actor == "runner"', 'actor == "helper"'), ("@journal <<-", "@journal <-"),
-                                    ("@index <<-", "@index <-"), ("height, *result", "0, *result"))),
-            ("contract routeResult55(", (
-                ("index.nth(0) == 25", "index.nth(0) > 1"), ("journal.nth(2) == []", "true"),
-                ("routeChange!(", "routeResult!("), ("at < lost", "false"), ("at > height", "false"),
-                ("count == index.nth(0)", "true"), ("debit == index.nth(3)", "true"),
-                ("index.nth(1) == debit.nth(3)", "true"), ("routeStart55!(", "routeStart53!("),
-                ("position, previous, index", "count, previous, index"),
-                ('set("Send", slot.nth(1).nth(2))', 'set("Send", [])'),
-                ("slot.nth(1).nth(2)), debit", "slot.nth(1).nth(2)), []"),
-                ("grant == saved", "true"), ("attempt == choice.nth(2)", "true"),
-                ("position, position", "position, count"), ("seal, _, _, _, _,", "_, seal, _, _, _,"),
-                ("result.slice(0, 13)", "result"), ("view.nth(1).nth(1), trail", "result.nth(13), []"))),
-        ):
-            offset = self.source.index(anchor)
-            for old, new in edits:
-                changed = self.source[:offset] + self.source[offset:].replace(old, new, 1)
-                self.assertNotEqual(changed, self.source)
-                with self.subTest(old=old), self.assertRaises(ValueError):
-                    check_replies.check(changed)
+        self.check_result_guards(55, 25, 13)
 
     def test_same_request_different_outcome_writers_and_wrong_headers(self):
         cases, controls = [], []

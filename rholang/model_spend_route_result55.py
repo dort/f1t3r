@@ -9,7 +9,7 @@ from .protocol import run_id
 class RouteResult55(started.RouteStart55):
     def install(self, run, keys, *, preferred):
         source = super().install(run, keys, preferred=preferred)
-        return result.install_after_start(source, run, pause54=True)
+        return result.install_after_start(source, run, number=55)
 
     def transition(self, state, actor, signal, deploy, *, run, height, preferred):
         if signal != ["RouteResult55"]:

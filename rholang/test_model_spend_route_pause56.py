@@ -44,7 +44,9 @@ def evidence(commands, buffered, writer, when, view, proof, logs, *, atom=None):
     item, rest = proof["outcome55"], proof["rest56"]
     # After Hear only the private Rest projection still has the job.
     pending = rest["job"][1] if rest["job"] else []
-    if "grant" in proof:
+    if "outcome57" in proof:
+        destination = "DestinationResult57"
+    elif "grant" in proof:
         destination = "DestinationStart57"
     else:
         destination = "DestinationAfter57" if "heard" in proof else "DestinationAfter56"

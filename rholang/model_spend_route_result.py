@@ -10,14 +10,14 @@ from .probe import require
 from .protocol import run_id
 
 
-def result_layer(*, snapshot=False, archive=False, pause52=False, pause54=False):
+def result_layer(*, snapshot=False, archive=False, number=None):
     """Check the live outcome against the grant at the requested depth."""
     layer = Path(__file__).with_suffix(".rho").read_text()
     grant = 'grant, ["Unreported", _, _, _, _, attempt], trail'
     bound = "> 1"
-    if pause52 or pause54:
+    if number is not None:
         # Each additional Rest contributes four fields before the grant.
-        number, width, bound = (55, 13, "== 25") if pause54 else (53, 9, "== 24")
+        width, bound = {53: (9, "== 24"), 55: (13, "== 25"), 57: (17, "== 26")}[number]
         reader, replay = f"routeResult{number}", f"routeStart{number}"
         pattern = "[seal, " + "_, " * (width - 1) + f"[{grant}]]"
         receipt = f"result.slice(0, {width}) ++ [view.nth(0), saved, view.nth(1).nth(1), trail]"
@@ -43,16 +43,15 @@ def result_layer(*, snapshot=False, archive=False, pause52=False, pause54=False)
     return layer
 
 
-def install_after_start(source, run, *, pause54=False):
+def install_after_start(source, run, *, number):
     """Add the outcome peek beside the corresponding private Start reader."""
-    number = 55 if pause54 else 53
     name, reader = f"RouteResult{number}", f"routeResult{number}"
     route = last_batch.reader_route(
         run, name, f'["{name}"]',
         "@facts, @store, @job, @journal <<- cell & @index <<- archive",
         f"{reader}!(facts, store, job, journal, index, height, *result)")
     prior = f'            ["{run}", ["RouteStart{number}"]] =>'
-    layer = result_layer(pause52=not pause54, pause54=pause54)
+    layer = result_layer(number=number)
     for old, new in ((f"routeStart{number},", f"routeStart{number}, {reader},"),
                      ("  contract entry(", layer + "\n  contract entry("), (prior, route + prior)):
         require(source.count(old) == 1, f"unexpected RouteStart{number} installation")

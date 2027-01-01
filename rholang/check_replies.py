@@ -1057,17 +1057,18 @@ def route_receipt_guards(*, transit=False, archive=False, pause52=False, pause54
     )
 
 
-def route_result_guards(*, snapshot=False, archive=False, pause52=False, pause54=False):
+def route_result_guards(*, snapshot=False, archive=False, number=None):
     from .model_body import reports
     spaced, compact = (json.dumps(row).replace('"START_ID"', "start") for row in reports("START_ID"))
-    if pause54:
-        name, contract, replay = "RouteResult55", "routeResult55", "routeStart55"
-        pattern = '[seal, _, _, _, _, _, _, _, _, _, _, _, _, [grant, ["Unreported", _, _, _, _, attempt], trail]]'
-        receipt = "result.slice(0, 13) ++ [view.nth(0), saved, view.nth(1).nth(1), trail]"
-    elif pause52:
-        name, contract, replay = "RouteResult53", "routeResult53", "routeStart53"
-        pattern = '[seal, _, _, _, _, _, _, _, _, [grant, ["Unreported", _, _, _, _, attempt], trail]]'
-        receipt = "result.slice(0, 9) ++ [view.nth(0), saved, view.nth(1).nth(1), trail]"
+    bound = "> 1"
+    if number is not None:
+        # Independent of the renderer, each consecutive seal adds four fields.
+        head = {53: 24, 55: 25, 57: 26}[number]
+        bound = f"== {head}"
+        prefix = 1 + 4 * (head - 22)
+        name, contract, replay = f"RouteResult{number}", f"routeResult{number}", f"routeStart{number}"
+        pattern = ('[seal, ' + '_, ' * (prefix - 1) + '[grant, ["Unreported", _, _, _, _, attempt], trail]]')
+        receipt = f"result.slice(0, {prefix}) ++ [view.nth(0), saved, view.nth(1).nth(1), trail]"
     elif archive:
         name, contract, replay = "RouteObservation", "routeObservation", "routeReservation"
         pattern = '[seal, _, _, _, _, [grant, ["Unreported", _, _, _, _, attempt], trail]]'
@@ -1149,7 +1150,7 @@ def route_result_guards(*, snapshot=False, archive=False, pause52=False, pause54
         }
       }
     } else { out!([]) }""" % (
-            "== 25" if pause54 else "== 24" if pause52 else "> 1", spaced, compact, replay, pattern, receipt)),
+            bound, spaced, compact, replay, pattern, receipt)),
     )
 
 
@@ -2579,6 +2580,8 @@ class Processes:
                             '[position,previous,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routeReceipt", "routeGrant"):
                             '[position,previous,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
+                        ("routeResult57", "routeStart57"):
+                            '[position,previous,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routeResult55", "routeStart55"):
                             '[position,previous,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routeResult53", "routeStart53"):
@@ -2697,6 +2700,8 @@ class Processes:
         pause56 = "routePause56" in bodies
         input57 = "routeInput57" in bodies
         start57 = "routeStart57" in bodies
+        result57 = "routeResult57" in bodies
+        require(not result57 or start57, "outcome at 57 needs Start and six seals")
         require(not start57 or input57, "Start at 57 needs the input and six seals")
         require(not input57 or pause56, "input at 57 needs all six seals")
         require(not pause56 or ask56, "Pause 56 needs the local Ask and five seals")
@@ -2929,7 +2934,7 @@ class Processes:
                             "unexpected reader at Rest")
                     guards += ROUTE_REST_GUARDS
                 if change:
-                    outcomes = result + snapshot + observation + result53 + result55
+                    outcomes = result + snapshot + observation + result53 + result55 + result57
                     pauses = closed + archive + pause52 + pause54 + pause56
                     require(self.tokens.count("routeChange") == 3 + 3 * outcomes + pauses and
                             self.signatures["routeChange"] == self.signatures["spendPast"],
@@ -3040,7 +3045,7 @@ class Processes:
                     require(self.tokens.count("routeResult53") == 3 and
                             self.signatures["routeResult53"] == self.signatures["spendPast"],
                             "unexpected outcome and four-seal reader")
-                    guards += route_result_guards(pause52=True)
+                    guards += route_result_guards(number=53)
                 if send53:
                     require(self.tokens.count("routeSend53") == 3 + ask54 and
                             self.signatures["routeSend53"] == self.signatures["spendPast"],
@@ -3070,7 +3075,7 @@ class Processes:
                     require(self.tokens.count("routeResult55") == 3 and
                             self.signatures["routeResult55"] == self.signatures["spendPast"],
                             "unexpected outcome and five-seal reader")
-                    guards += route_result_guards(pause54=True)
+                    guards += route_result_guards(number=55)
                 if send55:
                     require(self.tokens.count("routeSend55") == 3 + ask56 and
                             self.signatures["routeSend55"] == self.signatures["spendPast"],
@@ -3092,10 +3097,15 @@ class Processes:
                             "unexpected input and six-seal reader")
                     guards += route_intake_guards(pause56=True)
                 if start57:
-                    require(self.tokens.count("routeStart57") == 3 and
+                    require(self.tokens.count("routeStart57") == 3 + result57 and
                             self.signatures["routeStart57"] == self.signatures["spendPast"],
                             "unexpected grant and six-seal reader")
                     guards += route_winner_guards(pause56=True)
+                if result57:
+                    require(self.tokens.count("routeResult57") == 3 and
+                            self.signatures["routeResult57"] == self.signatures["spendPast"],
+                            "unexpected outcome and six-seal reader")
+                    guards += route_result_guards(number=57)
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],
