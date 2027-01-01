@@ -41,9 +41,9 @@ def evidence(script, ref, view, proof, handlers, arrival=None):
     return rows, ("Arrival" if arrival else "NoArrivalYet", old, writer, route, ref.step)
 
 
-def request_evidence(script, ref, proof, atom, saved, journal, closed, debit, frozen, item):
+def request_evidence(script, ref, proof, atom, saved, journal, closed, debit, frozen, item, *, displaced=False):
     """Compare the original writes and request with a grant or the later outcome."""
-    rows, old, _, writer = prior_evidence(script, ref, closed, journal, proof, atom)
+    rows, old, _, writer = prior_evidence(script, ref, closed, journal, proof, atom, displaced=displaced)
     previous = closed[0][1][3]
     (_, through, (who, win, when), _), _, (_, (_, n), (_, _, (_, event, step), (_, cursor))) = frozen
     command, (_, number), source, ask, (repair, recipe, route) = ref.command

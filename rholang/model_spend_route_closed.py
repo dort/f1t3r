@@ -4,8 +4,8 @@ from pathlib import Path
 from . import (check_replies, last_batch, model_clients, model_past, model_past_worker as past,
                model_spend_audit as audit, model_spend_route_following as following,
                model_spend_route_input as intake, model_spend_route_next as successor,
-               model_spend_route_rest as rest, model_spend_route_result as result,
-               model_spend_route_sealed as sealed)
+               model_spend_route_receipt as receipt, model_spend_route_rest as rest,
+               model_spend_route_result as result, model_spend_route_sealed as sealed)
 from .probe import require
 from .protocol import check_receipt, run_id
 
@@ -111,9 +111,10 @@ def recover(run, batch, heights, *, capacity):
     return rebuild(run, batch, heights, capacity, reader, view)
 
 
-def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=None, outcome=None):
+def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=None, outcome=None, delivery=None):
     """A later input may project this Rest privately. Check it before reading further."""
     require(sum(x is not None for x in (live, winner, outcome)) <= 1, "conflicting input phases")
+    require(delivery is None or outcome is not None, "delivery requires an outcome")
     require(isinstance(view, list) and len(view) == 4, "missing closed turn")
     latest, prior, journal, trail = view
     at = heights[-1][2]
@@ -125,8 +126,16 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
                   dict(value=previous["value"], prediction=previous["prediction"]))
     added.remove(reader)  # Both seals have one reader.
     writers.extend([*added, previous["event"], previous["key"][0], item["key"][0]])
-    pending = checked_journal(item, journal, trail, writers)
-    if pending:
+    displaced = delivery is not None and bool(delivery[0])
+    if displaced:
+        # Buffer 51 overwrites the only journal for both preceding inputs.
+        # Check the surviving sources as writers, never as proof of Event.
+        check_receipt(dict(journal=journal, trail=trail), dict(
+            journal=[["Number", 48], ["Unknown"], ["Unknown"]], trail=["Unknown"]))
+        pending = []
+    else:
+        pending = checked_journal(item, journal, trail, writers)
+    if pending or displaced:
         writers.append(item["event"])
     else:
         opening = dict(asked=item["through"] - model_clients.WINDOW, step=item["key"][0])
@@ -136,15 +145,23 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
     if has_debit:
         if outcome is not None:
             status, saved, head, evidence = outcome
+            check = None
+            if delivery is not None:
+                require(status == "Helper", "missing delivery phase")
+                check = receipt.delivery_check(*delivery)
             grant, granted, current = result.checked_outcome(
-                run, reader, at, status, saved, head, item, writers, position=22)
+                run, reader, at, status, saved, head, item, writers, position=22, delivery=check)
         else:
             grant, (fields49, base, (_, _, current)), evidence = winner
             successor.check_predecessor(item, grant, base, current)
             granted = fields49[:3]
         writers.extend(grant["key"])
         opening = dict(asked=grant["through"] - model_clients.WINDOW, step=grant["key"][0])
-        intake.check_trail(evidence, grant["event"], item, opening, writers, prior=journal)
+        if displaced:
+            require(evidence == ["Unknown"], "Buffer replaced the current input journal")
+            writers.append(grant["event"])
+        else:
+            intake.check_trail(evidence, grant["event"], item, opening, writers, prior=journal)
     elif live is not None:
         match live:
             case [facts, ["Request", str(source)], evidence, attempt, list(extra)]:
@@ -162,7 +179,7 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
     proof["result"] = past.expanded_note(run, item, assignment, item["recipe"], full, capacity)
     events = journal[2]
     phase = dict(observed=at, number=48, job=journal[1], events=events, pause=item["checkpoint"][3],
-                 step=events[-2][1] if events else None, confirmed=events[1][2] if pending else None)
+                 step=events[-2][1] if events and not displaced else None, confirmed=events[1][2] if pending else None)
     proof["rest" if at_rest else "prior_rest"] = phase
     if has_debit:
         expanded = [*current[:3], [current[3][0], *latest_chunk, *full[3][1:]]]

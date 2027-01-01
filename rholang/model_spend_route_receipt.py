@@ -7,6 +7,25 @@ from .probe import require
 from .protocol import run_id
 
 
+def receipt_layer(*, transit=False):
+    """Check the same live delivery. The longer history also needs both prior seals."""
+    if transit:
+        reader, replay, history = "routeTransit", "routeWinner", "[seal, older, rest, _]"
+        intact = "[saved, view.nth(1), [trail, [], proof.nth(2)], result.nth(3)]"
+        displaced = ('[saved, view.nth(1), [["Unknown"], queued, proof.nth(2)], '
+                     '[seal, older, [rest.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"]]]')
+    else:
+        reader, replay, history = "routeReceipt", "routeGrant", "seal"
+        intact = "view ++ [[trail, [], proof.nth(2)]]"
+        displaced = 'view ++ [[["Unknown"], queued, proof.nth(2)]]'
+    layer = Path(__file__).with_suffix(".rho").read_text()
+    for key, value in (("READER", reader), ("REPLAY", replay), ("HISTORY", history),
+                       ("INTACT", intact), ("DISPLACED", displaced)):
+        require(layer.count(key) == 1, "unexpected delivery template")
+        layer = layer.replace(key, value)
+    return layer
+
+
 class RouteReceipt(result.RouteResult):
     def install(self, run, keys, *, preferred):
         source = super().install(run, keys, preferred=preferred)
@@ -15,7 +34,7 @@ class RouteReceipt(result.RouteResult):
             "@facts, @store, @job, @journal <<- cell & @index <<- archive",
             "routeReceipt!(facts, store, job, journal, index, height, *result)")
         prior = f'            ["{run}", ["RouteResult"]] =>'
-        layer = Path(__file__).with_suffix(".rho").read_text()
+        layer = receipt_layer()
         for old, new in (("routeGrant, routeResult,", "routeGrant, routeResult, routeReceipt,"),
                          ("  contract entry(", layer + "\n  contract entry("), (prior, route + prior)):
             require(source.count(old) == 1, "unexpected RouteResult installation")
@@ -33,7 +52,7 @@ class RouteReceipt(result.RouteResult):
             return None
         return "RouteReceipt", state, ["Quiet"], [deploy, view]
 
-    def route_receipt(self, state, run, height, deploy, preferred):
+    def route_receipt(self, state, run, height, deploy, preferred, *, winner=None):
         if state[4][0] <= 1:
             return []
         view = self.route_helper(state, run, height, deploy, preferred)
@@ -60,10 +79,20 @@ class RouteReceipt(result.RouteResult):
         # Buffer checks the request but proves nothing about Resume.
         copy = [*state[:6], [], trail, *state[8:]]
         frozen = [fields, base, ["AwaitAnswer", offer[4], context]]
-        replay = self.replay_grant(copy, run, height, deploy, preferred, ["Helper", view], previous, debit, frozen)
+        replay = self.replay_grant(copy, run, height, deploy, preferred, ["Helper", view],
+                                   previous, debit, frozen, winner=winner)
         if not replay:
             return replay
-        return [*view, [["Unknown"] if queued else replay[2], queued, events]]
+        if winner is None:
+            return [*view, [["Unknown"] if queued else replay[2], queued, events]]
+        _, _, _, evidence, prior = replay
+        journal = [["Unknown"] if queued else evidence, queued, events]
+        if queued:
+            # The empty prefix was enough to check the bytes. It cannot
+            # establish an Event at either input or an empty job at Rest.
+            latest, older, rest, _ = prior
+            prior = [latest, older, [rest[0], ["Unknown"], ["Unknown"]], ["Unknown"]]
+        return [saved, view[1], journal, prior]
 
 
 MODEL = RouteReceipt(result.MODEL.client, result.MODEL.cutoff)
@@ -96,6 +125,11 @@ def recover(run, batch, heights, *, capacity):
         case _:
             raise ValueError("missing delivery for question 47")
 
+    return result.rebuild(run, batch, heights, capacity, reader, ["Helper", view[:3], trail],
+                          delivery=delivery_check(queued, events))
+
+
+def delivery_check(queued, events):
     def check_delivery(item, writers):
         phase = item["delivery_status"]
         _, sender, sent = item["delivery"]
@@ -106,7 +140,7 @@ def recover(run, batch, heights, *, capacity):
             writers.append(queued[1])
         item.update(pending_input=queued, delivery_events=events)
 
-    return result.rebuild(run, batch, heights, capacity, reader, ["Helper", view[:3], trail], delivery=check_delivery)
+    return check_delivery
 
 
 if __name__ == "__main__":

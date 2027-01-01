@@ -37,7 +37,7 @@ def atoms():
     return atom
 
 
-def prior_evidence(script, ref, closed, journal, proof, atom):
+def prior_evidence(script, ref, closed, journal, proof, atom, *, displaced=False):
     latest, prior, ((_, number), job, events), trail = closed
     page, (at, position, count, _, slot) = latest
     previous, (when, old, head, _, _) = prior
@@ -54,6 +54,9 @@ def prior_evidence(script, ref, closed, journal, proof, atom):
         ("Rest", str(rest["observed"]), str(rest["number"]), atom(rest["job"]), atom(rest["events"]),
          rest["pause"], rest["step"] or "Unknown", atom(rest["confirmed"])),
     ]
+    if displaced:
+        # A later Buffer command supersedes both input journals.
+        return rows, "Unknown", "Unknown", "Unknown"
     if script.job:
         old_writer, local = "Replaced", "local48"
         new = [script.job[1], [*script.events, ["Hear", "resume49", 21200]], []]

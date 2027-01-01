@@ -1,6 +1,6 @@
   // Read the live helper before projecting back to the first debit.
   // A new Buffer records its own writer and loses the earlier journal.
-  contract routeReceipt(@facts, @store, @job, @journal, @index, @height, out) = {
+  contract READER(@facts, @store, @job, @journal, @index, @height, out) = {
     if (index.nth(0) > 1) {
       new live in {
         routeHelper!(facts, store, job, journal, index, height, *live) |
@@ -43,7 +43,7 @@
                               head == count and position == (count - 1) and debit == index.nth(3) and
                               index.nth(1) == debit.nth(3) and not (index.nth(2).contains(saved.nth(0)))) {
                             new replay in {
-                              routeGrant!(["State", ["NoTurn"], ["At", ["Number", (n + 1)]], ["Past", rows],
+                              REPLAY!(["State", ["NoTurn"], ["At", ["Number", (n + 1)]], ["Past", rows],
                                            ["Model", ["Number", n]]], store,
                                           ["ModelJob", question, priority, through, claim, recipe],
                                           [journal.nth(0), proof.nth(0), []],
@@ -51,12 +51,12 @@
                                           height, *replay) |
                               for (@result <- replay) {
                                 match result {
-                                  [grant, ["Unreported", _, _, _, _, attempt], trail, seal] => {
+                                  [grant, ["Unreported", _, _, _, _, attempt], trail, HISTORY] => {
                                     if (grant == saved and seal == [page, [height, position, position, old, slot]] and
                                         attempt == [[priority, through, claim, recipe], base,
                                           ["AwaitAnswer", offer.nth(4), ["Context", original, question, rows]]]) {
-                                      if (queued == []) { out!(view ++ [[trail, [], proof.nth(2)]]) }
-                                      else { out!(view ++ [[["Unknown"], queued, proof.nth(2)]]) }
+                                      if (queued == []) { out!(INTACT) }
+                                      else { out!(DISPLACED) }
                                     } else { out!([]) }
                                   }
                                   _ => out!([])

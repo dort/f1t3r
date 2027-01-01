@@ -21,6 +21,12 @@
             (Resume49 $v $job $source $writer $journal) (Resumed $v $writer $journal))
          (, (Input $v $at $key $cursor Replaced $source $writer $journal)))
 
+; Buffer 51 displaces both journals. The sealed source still links
+; the question to the intended request, without naming a Resume.
+(exec 14 (, (Prior $v $at $key $cursor Unknown Unknown Unknown Unknown Unknown)
+            (Buffer51 $v $source $pending) (Queued $v $pending))
+         (, (Input $v $at $key $cursor Unknown $source Unknown Unknown)))
+
 ; Check the command, winning receipt, frozen assignment and debit
 ; against the bytes prepared before the client disappeared.
 (exec 15 (, (Input $v $at $key $cursor $old $event $writer $trail)
@@ -87,3 +93,18 @@
 (exec 27 (, (Noted $v $old $writer $route $step Helper Started $delivery)
             (Started $v $delivery))
          (, (Action $v Started $old $writer $route $step)))
+
+; Delivery at 49. Match the original offer and helper, the actual
+; owner statement and the journal before consulting the destination.
+(exec 28 (, (Noted $v $old $writer $route $step Helper $status $delivery)
+            (HelperStart $v $offer $delivery $accepted)
+            (Decision $v $accepted $status $phase $pending $events)
+            (Receipt $v $offer $delivery $phase $pending $events)
+            (Recovered $v $phase $pending $events))
+         (, (Transit $v $old $writer $route $step $status $accepted)))
+(exec 29 (, (Transit $v $old $writer $route $step $status $accepted)
+            (Destination $v $accepted Empty))
+         (, (Action $v NoArrival $status $old $writer $route $step)))
+(exec 30 (, (Transit $v $old $writer $route $step $status $accepted)
+            (Destination $v $accepted $accepted))
+         (, (Action $v Delivered $status $old $writer $route $step)))

@@ -818,9 +818,21 @@ ROUTE_FOLLOWING_GUARDS = (
 )
 
 
-ROUTE_RECEIPT_GUARDS = (
-    live_route_entry("RouteReceipt", "routeReceipt"),
-    ("routeReceipt", "routeHelper", """if (index.nth(0) > 1) {
+def route_receipt_guards(*, transit=False):
+    if transit:
+        name, contract, replay = "RouteTransit", "routeTransit", "routeWinner"
+        history = "[seal, older, rest, _]"
+        intact = "[saved, view.nth(1), [trail, [], proof.nth(2)], result.nth(3)]"
+        displaced = ('[saved, view.nth(1), [["Unknown"], queued, proof.nth(2)], '
+                     '[seal, older, [rest.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"]]]')
+    else:
+        name, contract, replay = "RouteReceipt", "routeReceipt", "routeGrant"
+        history = "seal"
+        intact = "view ++ [[trail, [], proof.nth(2)]]"
+        displaced = 'view ++ [[["Unknown"], queued, proof.nth(2)]]'
+    return (
+        live_route_entry(name, contract),
+        (contract, "routeHelper", """if (index.nth(0) > 1) {
       new live in {
         routeHelper!(facts, store, job, journal, index, height, *live) |
         for (@view <- live) {
@@ -862,7 +874,7 @@ ROUTE_RECEIPT_GUARDS = (
                               head == count and position == (count - 1) and debit == index.nth(3) and
                               index.nth(1) == debit.nth(3) and not (index.nth(2).contains(saved.nth(0)))) {
                             new replay in {
-                              routeGrant!(["State", ["NoTurn"], ["At", ["Number", (n + 1)]], ["Past", rows],
+                              %s!(["State", ["NoTurn"], ["At", ["Number", (n + 1)]], ["Past", rows],
                                            ["Model", ["Number", n]]], store,
                                           ["ModelJob", question, priority, through, claim, recipe],
                                           [journal.nth(0), proof.nth(0), []],
@@ -870,12 +882,12 @@ ROUTE_RECEIPT_GUARDS = (
                                           height, *replay) |
                               for (@result <- replay) {
                                 match result {
-                                  [grant, ["Unreported", _, _, _, _, attempt], trail, seal] => {
+                                  [grant, ["Unreported", _, _, _, _, attempt], trail, %s] => {
                                     if (grant == saved and seal == [page, [height, position, position, old, slot]] and
                                         attempt == [[priority, through, claim, recipe], base,
                                           ["AwaitAnswer", offer.nth(4), ["Context", original, question, rows]]]) {
-                                      if (queued == []) { out!(view ++ [[trail, [], proof.nth(2)]]) }
-                                      else { out!(view ++ [[["Unknown"], queued, proof.nth(2)]]) }
+                                      if (queued == []) { out!(%s) }
+                                      else { out!(%s) }
                                     } else { out!([]) }
                                   }
                                   _ => out!([])
@@ -895,8 +907,8 @@ ROUTE_RECEIPT_GUARDS = (
           }
         }
       }
-    } else { out!([]) }"""),
-)
+    } else { out!([]) }""" % (replay, history, intact, displaced)),
+    )
 
 
 def route_result_guards(*, snapshot=False):
@@ -2378,6 +2390,8 @@ class Processes:
                             '[index.nth(0),index.nth(1),index.nth(2).set("Route",old),spent]',
                         ("routeClosed", "routeGrant"):
                             '[position,link,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
+                        ("routeTransit", "routeWinner"):
+                            '[position,previous,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routeReceipt", "routeGrant"):
                             '[position,previous,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routeSnapshot", "routeWinner"):
@@ -2471,7 +2485,9 @@ class Processes:
         route_input = "routeInput" in bodies
         receipt = "routeReceipt" in bodies
         local_ask = "routeFollowing" in bodies
+        transit = "routeTransit" in bodies
         snapshot = "routeSnapshot" in bodies
+        require(not transit or snapshot, "delivery after 49 needs the extended history")
         winner = "routeWinner" in bodies
         require(not snapshot or winner, "snapshot needs the winner and both seals")
         intake = "routeIntake" in bodies
@@ -2662,7 +2678,7 @@ class Processes:
                             "unexpected reader for the offered answer")
                     guards += route_answer_guards()
                 if helper:
-                    require(self.tokens.count("routeHelper") == 3 + local_step + change + receipt and
+                    require(self.tokens.count("routeHelper") == 3 + local_step + change + receipt + transit and
                             self.signatures["routeHelper"] == self.signatures["spendPast"],
                             "unexpected helper reader")
                     guards += ROUTE_HELPER_GUARDS
@@ -2700,7 +2716,7 @@ class Processes:
                     require(self.tokens.count("routeReceipt") == 3 + local_ask and
                             self.signatures["routeReceipt"] == self.signatures["spendPast"],
                             "unexpected delivery and journal reader")
-                    guards += ROUTE_RECEIPT_GUARDS
+                    guards += route_receipt_guards()
                 if local_ask:
                     require(self.tokens.count("routeFollowing") == 3 and
                             self.signatures["routeFollowing"] == self.signatures["spendPast"],
@@ -2717,7 +2733,7 @@ class Processes:
                             "unexpected input and closed turn reader")
                     guards += ROUTE_INTAKE_GUARDS
                 if winner:
-                    require(self.tokens.count("routeWinner") == 3 + snapshot and
+                    require(self.tokens.count("routeWinner") == 3 + snapshot + transit and
                             self.signatures["routeWinner"] == self.signatures["spendPast"],
                             "unexpected winner and sealed turn reader")
                     guards += ROUTE_WINNER_GUARDS
@@ -2726,6 +2742,11 @@ class Processes:
                             self.signatures["routeSnapshot"] == self.signatures["spendPast"],
                             "unexpected outcome and sealed turn reader")
                     guards += route_result_guards(snapshot=True)
+                if transit:
+                    require(self.tokens.count("routeTransit") == 3 and
+                            self.signatures["routeTransit"] == self.signatures["spendPast"],
+                            "unexpected delivery and sealed turn reader")
+                    guards += route_receipt_guards(transit=True)
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],

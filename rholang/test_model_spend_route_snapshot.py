@@ -27,9 +27,9 @@ class Reads(Original):
     model = snapshot.MODEL
 
 
-def evidence(script, ref, body, label, view, proof, handlers, arrival):
+def evidence(script, ref, body, label, view, proof, handlers, arrival, *, atom=None, displaced=False):
     """Keep the original requests, submissions and independent logs outside recovery."""
-    atom = atoms()
+    atom = atom or atoms()
     phase, saved, head, journal, closed = view
     item = proof["outcome"]
     response = atom(model_body.response_bytes(body).hex())
@@ -60,7 +60,8 @@ def evidence(script, ref, body, label, view, proof, handlers, arrival):
         ]
         if label == "Started":
             extra.append(("Started", atom(["helper", "send49", 21207])))
-    rows, old, writer, route = request_evidence(script, ref, proof, atom, saved, journal, closed, debit, frozen, item)
+    rows, old, writer, route = request_evidence(script, ref, proof, atom, saved, journal, closed, debit, frozen, item,
+                                                 displaced=displaced)
     rows.append(("Head", str(at), str(count), atom(link), atom(journal), phase))
     rows.extend(extra)
     for target, handler in handlers.items():
