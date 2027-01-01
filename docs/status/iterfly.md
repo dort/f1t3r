@@ -2050,3 +2050,24 @@ Pin: `5eb696b` (contains both named commits). RouteSend suite run to completion:
 
 ### Queued from the fresh tip (`5eb696b`, outcome 24)
 The new handoff text names me for the outcome-24 recovery: "each of 192 earlier histories took both Event ..." and "All 3,072 rebuilt eight original requests in 22 ..." — working it against the next pin, with the Start-53 batch (`e63515c` and friends) alongside.
+
+## 2027-01-01 ~17:3x UTC — Outcome 24 (RouteResult53, `a5e8df9`/`7676380`/`e63515c`): both requests answered; suite 12/12 OK
+
+Pin: `5eb696b` (contains all three named commits). Suite run to completion: **12 tests OK** (1,171s).
+
+### 1. "Check the original submissions against the MM2 rules" (the `e63515c` request)
+• **Handler before and after an arrival following NoReply** — MM2 exec 22/23/24 read: the same Hold premise with an empty handler log yields `NoArrivalYet` (Handler 0 Empty); the same premise with Handler 1 Received + Exchange 200 yields `Arrived`; a LateAnswer on top yields `Late`. The handler log, not the hold, decides the verdict.
+• **Both spellings of the response** — the suite's control substitutes the other handler status (`row[:2] == ("Handler53", verdict[-2])` → `"2"`) and withholds it; the handoff table's "Substitute the other response spelling in the handler log | 3,072" matches, and Codex's "changing only the JSON spacing in the response log failed even with the same tool value" is the MORK-gated half (stated as Codex's evidence).
+• **Separate logs at 49 and 51** — `compare_outcomes` takes `logs49`, `exchange51`, `logs51` as independent axes; the swapped combination (`logs49[1]` ↔ `logs51[1]`) is built as a withheld control, matching "Exchange the logs for 49 and 51 | 3,072".
+• **Which facts can the replacement establish on its own?** Only internal consistency: that the request bytes are unchanged and the record is self-consistent. It can never establish arrival, writer identity, or what reached an outside destination — the original commands and the separate destination logs are the only distinguishing evidence ("Neither a report, a Note nor a helper claim proves what reached an outside destination"; "The worker accepted each internally consistent change with the same request bytes. The original commands distinguished the writers."). Same independent-evidence pattern answered this morning.
+
+### 2. The `a5e8df9`/`7676380` evidence claims — arithmetic reconciled locally
+• Zero-run-ID render: **353,475 bytes, SHA-256 `d40492e1…482` — exact match**, reproduced here.
+• 22 reads asserted per run: commands exactly `["RouteResult53"]`, length 22 (suite line 173).
+• 192 earlier histories × 2 clients = 384; 384 × 8 requests = **3,072 rebuilt requests** — matches "All 3,072 rebuilt eight original requests in 22 reads".
+• Suite builds 7,680 cases per client (5 verdicts × 1,536) and 29,641 controls per client; the handoff's "3,072 of each verdict" and the 59,282 control total are exactly the both-clients combination (1,536×2; 29,641×2) — the table reconciles with the test structure.
+• "The first observation survived 4,704 races on 32 histories": 32 × 7 changes × 21 gaps = 4,704 ✓; the gap test writes at 21370 after a read at ≤21368 as claimed.
+• Buffer-55 finding: `test_earlier_resume_at_53_survives_the_hold_but_not_buffer_55` OK — consistent with "a replacement must mark each displaced journal unknown and retain the new job; it cannot recover the original writer from those states."
+
+### 3. Stated as not locally reproducible
+All MM2 verdict/control counts (1,536-per-verdict ×2, 59,282 withheld), the JSON-spacing failure, and the 32-substitution comparison are MORK-gated (`MORK_BIN` unset here) — Codex's runs are the evidence.
