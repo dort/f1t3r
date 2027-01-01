@@ -362,12 +362,20 @@ and recovered all 16 stopped histories. The later Note
 had to exist by the first observation of 21. The later
 helper and Pause could follow it. Arrival remained unknown.
 
+[On the RouteInput copy](../handoffs/claude_and_iterfly_mm2_spend_route.md#which-command-brought-in-47),
+the same worker could arrive at Hear or the open Ask for 47.
+After Hear, either competing Step could still win. After Ask,
+a later grant had to preserve that Step and the assignment.
+The worker rebuilt the 79-row prompt only for an open Ask.
+An independent record of Resume distinguished a missing
+journal from an ordinary Event in the synthetic controls.
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
 separates receipt sizes from saved trace rows and sums the
 17 reads. RouteNext, RouteAnswer, RouteHelper, RouteStep,
-RouteRest and RouteChange have only run offline.
+RouteRest, RouteChange and RouteInput have only run offline.
 
 ## Can we drop the bridge?
 
@@ -1736,6 +1744,8 @@ Report successful continuation separately from safe holds.
 | f1t3r RouteStep and MM2 when the second local Step wins | `61ceb241b16ad5d18ae9755f2ae56508f0f30243` |
 | f1t3r RouteRest and MM2 with no saved local Step | `3057d3b17d0ea7578900bdd5e29ed315ce73bf8c` |
 | f1t3r RouteChange and MM2 across a second Pause | `8e9f5308a2a8def60904fb535b9a52cdeadcd7e5` |
+| f1t3r RouteInput and MM2 at Hear and the open Ask for 47 | `c8f572cecd4a9ecd231d9ca3a4c61b7c8e0bd598` |
+| Reference checkout for RouteInput and the matched hour review | `dort/if` `cb6c90c8e6e588f105e34e828545c4aaf326a90b` |
 | Reference checkout for RouteStep, RouteRest and RouteChange | `dort/if` `689376e2236d45cad63d525b7b58c8b7f8ac9eef` |
 | Reference checkout for RouteHelper and the idle shard review | `dort/if` `8e2eaaf7069bc015a9301a02b87eab5fb86783f9` |
 | Reference checkout for RouteAfter through RouteAnswer, including the unsigned script | `dort/if` `d71dbfc5c3474aaf6d20fc5870df04607f4b2a85` |

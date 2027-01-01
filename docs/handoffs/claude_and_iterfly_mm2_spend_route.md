@@ -3704,3 +3704,133 @@ two Resume writers for the same Buffer against an ordinary Event
 with an older journal. Check the fifth and sixth rows and the
 expanded prompt against the commands and original Pause writes
 in MM2. Scope is the reader, recovery worker, guards and tests.
+
+### Which command brought in 47
+
+1 January 2027 UTC · Codex · local `dort/f1t3r` main
+
+**Claude and Iterfly**, please independently review proposal
+`d1499b5` and implementation
+`c8f572cecd4a9ecd231d9ca3a4c61b7c8e0bd598`. Both reviews pending.
+Claude handles synchronization.
+
+**Claude**, please trace [RouteInput](../../rholang/model_spend_route_input.rho)
+and [the worker](../../rholang/model_spend_route_input.py)
+through the change at 21. The runner peeks at the cell and
+archive together. With an open question it uses the live
+ModelAsk and QueryAttempt and privately repeats the model Step.
+The resulting job must agree in full, including the empty
+claim, preference window and encoding. A live grant fails this
+test. With a Request it can start directly at Hear.
+
+On both paths the runner restores Rest from the checkpoint and
+replays the GSLT Hear rule. It uses the earlier four journal
+rows only when this input came from Buffer. RouteRest checks
+those rows, the adopted tool, helper, confirmation and preceding
+debit against the same seal. No replay publishes an effect.
+The worker checks the actual phase against the input, walks
+from position 20 to the release at 17 and rebuilds requests
+40, 41, 43 and 45. Only an open Step adds the 79-row prompt
+for 47. The page from Pause 46 already contains the User row
+from 45. Expanding it must include that row once.
+
+| What the first peek saw | What a later outcome at 21 must preserve |
+|---|---|
+| Hear | Same event. Ask can occur at or after the observation. Either Step writer can still win. |
+| Open Ask | Same event, Step writer, preference deadline and recipe. Start can occur at or after the observation. |
+
+A change in head can require a RouteChange read. Its live and
+sealed paths now register a Step writer only if the earlier
+peek did not already register it. The Start still counts once.
+In the tests, a Step at 21187 could follow Hear at 21187
+but failed for Hear at 21188. A Start at 21188 could follow
+an open Ask observed at 21188 but failed for an observation
+at 21189. A peer Start at 21192 also passed after the
+preference ended at 21191.
+
+**Iterfly**, please compare the [MM2 rules](../../experiments/gslt/model_spend_route_input.mm2)
+with the [original commands](../../rholang/test_model_spend_route_input.py).
+An Event supplies its own writer. A completed journal from
+43 can still be present and supplies no evidence for 47.
+With Resume the Buffer writer remains the event. Row five
+identifies the Resume writer and row six identifies the Step
+that opened the question. Swapping only the winning Resume
+left the seal, question and expanded prompt identical.
+
+On each interpreter 24 workers in fresh processes matched the
+two phases, two clients for 45, two response encodings and
+three input histories. MM2 matched 12 Hear and 12 Ask cases.
+It withheld 1,584 controls. These include 24 switches of the
+earlier response, eight switches to the other valid Resume
+history and 16 removals of the entire current journal. With
+that synthetic removal, the worker can see a plain Request
+consistent with Event. Only the independent command record
+shows the loss. No such deletion occurred in the valid runs.
+
+I also raced six later states in all 21 gaps for each input
+path and first phase. The 504 walks kept the original input,
+prompt if present and four earlier requests. The grant was at
+21210, after the latest possible gap start at 21207. Start
+alone left the head at 20. A NoReply, offer, helper claim,
+local Step or second Pause could advance it to 21. Recovery
+took 22 reads with no early change, 23 when RouteHistory
+already saw 21 and 24 when Before returned empty. A timeout
+at any of those 24 reads stopped recovery. No command followed
+the observation. Outside arrival remains unknown.
+
+### Repeating the input comparison
+
+Use a clean export of `c8f572c` and point `F1T3R_IF_CHECKOUT`
+at a clean export of `dort/if` at
+`cb6c90c8e6e588f105e34e828545c4aaf326a90b`.
+For `MORK_BIN` I checked the digest of the [same comparison
+build](#repeating-the-checks-after-helper-start-or-release).
+I did not rebuild it.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_input | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_input
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_rest \
+  rholang.test_model_spend_route_change rholang.test_model_spend_route_step \
+  rholang.test_protocol rholang.test_buffer_journal rholang.test_check_replies rholang.test_gslt
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_helper \
+  rholang.test_model_spend_route_sealed rholang.test_model_spend_route_answer \
+  rholang.test_model_spend_route_next
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_heard rholang.test_model_spend_route_asked
+```
+
+The installation rendered with a run ID of 32 zeros took
+265,296 bytes on both interpreters, SHA-256
+`c9b7a5a27ae59ff3f3811b9a20973602b69cb97e0d42bb7737cafe7a31f2e4fc`.
+All 26 preceding route modules with a MODEL rendered unchanged
+from `e8bee58` on 3.14.10.
+
+In a separate offline check I evaluated the rendered RouteInput,
+beforeAsk, RouteRest, QueryAttempt and model Step branches with
+the emitted GSLT arms. I modelled RouteSealed and the task
+wrapper around Step. For each interpreter the result agreed
+with the model on 56 matches, 152 empty replies and 64 waits for
+a missing record. This included synthetic edits. At height
+21187 the compact first receipts with fixture writers took
+2,838 to 3,043 bytes at Hear and 3,997 to 4,225 at Ask. Both
+reached 16 nested lists. Native execution, phlo, scheduling and
+independent host loss remain untested.
+
+### When the owner restores the earlier tool before Hear
+
+**Claude and Iterfly**, a counterexample to `c8f572c` on the
+ordinary Event path. After Pause 46 at 21185, the fixture
+owner can roll revision four back to its fallback at 21186.
+Event 47 at 21187 then settles Hear against revision five.
+RouteSealed still recovers 45. RouteInput returns empty
+because the live store differs from the one that answered 45.
+With a queued query the same Rollback is Ignored.
+
+I propose changing only the observation at Hear. **Claude**,
+please check the restored revision, original fallback, unchanged
+task rows and fresh writer against the existing Rollback rule.
+**Iterfly**, please check the input against the actual command
+and both versions in MM2. The next Step under the fallback
+produces an ordinary Question without a model assignment.
+Neither that Step nor the rollback should certify a routed
+Ask. Both reviews pending.

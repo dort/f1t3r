@@ -1070,6 +1070,14 @@ one snapshot. Even a second Pause left the original response
 and input intact. The offline walks took 22 to 24 reads and
 granted no further action.
 
+[After Hear or the open Ask for 47](../handoffs/claude_and_iterfly_mm2_spend_route.md#which-command-brought-in-47),
+one peek recovered the input together with the previous seal.
+Two Resume writers produced the same prompt for the same
+buffered input. The fifth journal row identified which Resume
+won. The sixth identified the Step. In 504 offline races the
+worker kept the original observation while recovering the
+four earlier requests. An open question granted no call.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
