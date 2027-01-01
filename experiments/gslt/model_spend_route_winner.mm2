@@ -825,3 +825,42 @@
 (exec 108 (, (Paused56 $v $third $history $route $step $start $writer $accepted)
              (DestinationAfter56 $v $accepted $accepted))
           (, (Observed56 $v Delivered $third $history $route $step $start $writer)))
+
+; The input at 57 consumes the exact buffered job or follows an
+; empty job. A Resume retains the first four events and adds Hear
+; and possibly Ask. Only a direct Event can follow a rollback.
+(exec 108 (, (Event57 $v $source query-send $extra))
+          (, (Expected57 $v Empty $source $source Empty $extra)))
+(exec 108 (, (Resume57 $v $job $source $resume $journal)
+             (Resumed57 $v $resume $journal))
+          (, (Expected57 $v $job $source $resume $journal Empty)))
+(exec 109 (, (Paused56 $v $third $history $route $step $start $writer $accepted)
+             (PeekAfter56 $v $at 56 $job $events)
+             (Sealed55 $v $at 25 25 $accepted $phase $cursor $pause)
+             (Expected57 $v $job $source $input $journal $extra)
+             (Live57 $v $source $cursor $journal $attempt $extra)
+             (Heard57 $v $at 57 $source $cursor $journal $extra))
+          (, (Opening57 $v $at $third $history $route $step $start $writer $accepted $source $input $attempt $extra)))
+
+; Compare the original Step with the frozen question and expanded
+; prompt. Neither a Hear nor an open Ask records a model grant.
+(exec 110 (, (Opening57 $v $at $third $history $route $step $start $writer $accepted $source $input Empty $extra)
+             (HearOnly57 $v $at $source $extra))
+          (, (Checked57 $v Hear $third $history $route $step $start $writer $accepted $input)))
+(exec 110 (, (Opening57 $v $at $third $history $route $step $start $writer $accepted $source $input $attempt Empty)
+             (Step57 $v $source $ask $height $attempt $fields $context $prompt)
+             (Open57 $v $at 57 $source $ask $height $fields $context $prompt))
+          (, (Checked57 $v Ask $third $history $route $step $start $writer $accepted $input)))
+
+; The fourth destination is independent of all three previous logs.
+(exec 111 (, (Checked57 $v $kind $third $history $route $step $start $writer $accepted $input)
+             (DestinationAfter57 $v $accepted Empty))
+          (, (Observed57 $v NoArrival $kind $third $history $route $step $start $writer $input)))
+(exec 111 (, (Checked57 $v $kind $third $history $route $step $start $writer $accepted $input)
+             (DestinationAfter57 $v $accepted $accepted))
+          (, (Observed57 $v Delivered $kind $third $history $route $step $start $writer $input)))
+(exec 112 (, (Observed57 $v $fourth $kind $third
+              (($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+              $route $step $start $current $next))
+          (, (Action $v $fourth $third $second $first $old $writer $local $who $prior $ask $author $input
+                     $last $previous $latest $new $route $step $start $current $kind $next)))

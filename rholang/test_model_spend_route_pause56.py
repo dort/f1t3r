@@ -25,9 +25,9 @@ class Reads(Original):
     model = pause.MODEL
 
 
-def evidence(commands, buffered, writer, when, view, proof, logs):
+def evidence(commands, buffered, writer, when, view, proof, logs, *, atom=None):
     """Match the six seals with the original commands and four independent destination logs."""
-    atom = atoms()
+    atom = atom or atoms()
 
     def copy(seal):
         page, (at, pos, count, saved, slot) = seal
@@ -42,6 +42,13 @@ def evidence(commands, buffered, writer, when, view, proof, logs):
         args, resumed, ref, handlers, answer, "Archived", snapshot, proof, logs[:3], arrival,
         atom=atom, displaced=buffered)
     item, rest = proof["outcome55"], proof["rest56"]
+    if "heard" in proof:
+        # Only the private Rest projection still has the consumed job.
+        pending = rest["job"][1] if rest["job"] else []
+        destination = "DestinationAfter57"
+    else:
+        pending = item["pending_input"]
+        destination = "DestinationAfter56"
     _, position, size, _ = ref.cursor
     cursor = ["Checkpoint", position + 1, size + 4, "pause56"]
     rows.extend([
@@ -50,11 +57,11 @@ def evidence(commands, buffered, writer, when, view, proof, logs):
          atom(["OwnerConfirmed", "send55", "held55", "owner55"]), atom(cursor), "pause56"),
         ("Sealed55", str(at), str(pos), str(count), atom([accepted]), atom(phase), atom(page[0]), page[0][3]),
         ("Read55", str(item["observed"]), str(item["position"]), str(item["head"]),
-         atom(item["delivery_status"]), atom(item["checkpoint"]), atom(item["pending_input"])),
+         atom(item["delivery_status"]), atom(item["checkpoint"]), atom(pending)),
         ("PeekAfter56", str(at), str(number), atom(job), atom(events)),
         ("Rest56", str(rest["observed"]), str(rest["number"]), atom(rest["job"]), atom(rest["events"]),
          rest["pause"], rest["step"] or "Unknown", atom(rest["confirmed"])),
-        ("DestinationAfter56", atom([target]), atom(logs[3])),
+        (destination, atom([target]), atom(logs[3])),
     ])
     suffix = [["Ask", writer, 21500], ["Pause", "pause56", 21500]]
     if buffered:
