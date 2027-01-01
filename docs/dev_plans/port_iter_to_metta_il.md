@@ -1183,6 +1183,14 @@ workers recovered six requests and each open Ask matched
 the original prompt. Only an independent log established
 delivery. Recovery granted no new call or send.
 
+[After Start 51](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-winning-start-at-51),
+192 fresh workers recovered seven exact requests in 22
+offline reads. Checking three seals caught both changes of
+the helper at 47. Removing the whole surviving journal could
+still leave every request unchanged. The original commands
+exposed the missing Resume. The worker kept the spent claim
+through 1,344 races. Only a separate log established arrival.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

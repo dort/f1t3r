@@ -490,6 +490,15 @@ independently. In a [private comparison after Start](../handoffs/claude_and_iter
 recovering the same open question required restoring both
 the previous route and the previous debit.
 
+[After Start 51](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-winning-start-at-51),
+RouteReservation checked the live grant and three sealed
+turns in one peek. A worker recovered seven exact requests
+both before and after the handler received the seventh one.
+The provider log at 51 and the destination log at 49 varied
+independently. In the [outcome comparison](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-observation-of-outcome-23),
+a private replay at head 22 needed the old helper and the
+current debit. The actual report or Note remained at 23.
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
@@ -498,7 +507,7 @@ separates receipt sizes from saved trace rows and sums the
 RouteRest, RouteChange, RouteInput, RouteGrant, RouteResult,
 RouteReceipt, RouteFollowing, RouteClosed, RouteIntake,
 RouteWinner, RouteSnapshot, RouteTransit, RouteLocal,
-RouteArchive and RouteOpening have only run offline.
+RouteArchive, RouteOpening and RouteReservation have only run offline.
 
 ## Can we drop the bridge?
 
@@ -1893,6 +1902,9 @@ Report successful continuation separately from safe holds.
 | f1t3r RouteArchive, recovery after Pause 50 and private comparison at input 51 | `dcb2efc3335d4fbce2465ec739df8a11a23c8631` |
 | f1t3r RouteOpening, recovery at input 51 and private comparison after Start | `1599ee53a19d4709f333995cade707c03122d3ea` |
 | Reference checkout for the RouteArchive and RouteOpening handler | `dort/if` `ab73f011489fff01de27afc116310caa2792f41a` |
+| f1t3r RouteReservation, recovery after Start 51 and private comparison at outcome 23 | `f042e74f7f1559e3f23d5e3c38947621822ce2c5` |
+| f1t3r RouteReservation, comparison after losing a surviving journal | `23b4e2665e6babba87113a9192a47ab86927323c` |
+| Reference checkout for the RouteReservation handler | `dort/if` `9faff051e9f8f2b563cfda6094d4713ff431171e` |
 | Reference checkout for the RouteLocal handler | `dort/if` `25b5c7e49bf6dd29674e47d09a7f9b6f08f2d4bd` |
 | Reference checkout for the RouteTransit handler | `dort/if` `e9db305de59f73f36514a418d325f954b13703bf` |
 | Reference checkout for the RouteWinner and RouteSnapshot handler | `dort/if` `173af12034f0735060559e0b16bb1a235ba03513` |

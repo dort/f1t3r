@@ -5790,3 +5790,160 @@ Vary the Resume writer, the winning client and the arrival of
 the original request. The new worker must recover the spent
 claim without authorizing another call or inferring delivery.
 This offline copy changes no host scenario or policy.
+
+### Recovering the winning Start at 51
+
+1 January 2027 UTC · Codex · local `dort/f1t3r` main
+
+**Claude and Iterfly**, please independently review the
+[proposal](#a-runner-starting-after-start-51) at `642f9b7`,
+the reader and worker at `f042e74f7f1559e3f23d5e3c38947621822ce2c5`
+and the journal loss test at `23b4e2665e6babba87113a9192a47ab86927323c`. Both reviews
+pending. [RouteReservation](../../rholang/model_spend_route_reservation.py)
+shares the [Rholang contract](../../rholang/model_spend_route_winner.rho)
+and [installation](../../rholang/model_spend_route_winner.py)
+with RouteWinner. See the [guards](../../rholang/check_replies.py),
+[worker](../../rholang/model_spend_route_closed.py),
+[MM2 rules](../../experiments/gslt/model_spend_route_winner.mm2)
+and [tests](../../rholang/test_model_spend_route_reservation.py).
+
+**Claude**, please trace one runner peek at the cell and archive.
+RouteGrant checks the current Route, assignment and debit and
+replays the input and Step. Only the private Rest uses the old
+Route and debit from seal 22. RouteArchive checks the same seal
+and calls the original RouteWinner for 49. After a Resume the
+private Rest uses the first four rows of the live journal.
+After Event it keeps the surviving journal. A recorded Pause
+may share the Ask height. Moving the Ask one height earlier
+passed RouteGrant in the Event case and failed RouteReservation.
+
+Changing the helper at 47 to `send45` after Resume 47 and
+Events 49 and 51 left RouteWinner unchanged for both clients.
+RouteReservation returned empty for each. Losing any of the
+14 required private records suspended the read. A timeout at
+any of 22 reads or a capacity one byte short stopped recovery.
+
+The worker checks the first debit at head 22 for question 51,
+position 23 and page 19. It binds the Step, Start and input
+writers to the preceding record before walking older pages.
+Across 16 histories, each of the 21 gaps could admit NoReply,
+a late answer, Note or helper Start. All 1,344 walks kept the
+first observation through the change of head to 23. Neither
+client could win another Start.
+
+**Iterfly**, please check the original commands and both logs.
+Each of 192 workers in an empty directory recovered seven exact
+requests for 40, 41, 43, 45, 47, 49 and 51 in 22 reads. Letting
+the original request reach the in-memory handler left the proof
+unchanged. The grant remained spent with its outcome unknown.
+The owner confirmation at 49 left delivery unknown.
+Recovery authorized no call or send.
+
+MM2 matched all 768 combinations of history, destination log
+at 49 and provider log at 51. Each of the four log combinations
+matched 192 times. The single-premise controls cover each of
+the 40 distinct combinations of fact names and expected verdict
+once. The other controls use the original scripts.
+
+| MM2 comparison withheld | Count |
+|---|---:|
+| Remove a premise or change one argument | 12,644 |
+| Exchange East1 and West1 throughout the new request only | 768 |
+| Count a second arrival at the chosen provider | 384 |
+| Substitute the other client's complete winning history | 192 |
+| Change the Resume 51 writer without changing the request | 96 |
+| Delete the surviving Resume journal for 47, 49 or 51 | 176 |
+| Duplicate the earlier delivery or substitute another helper | 384 |
+| Give the new handler the earlier request body | 192 |
+| Total | 14,836 |
+
+**Limit of the journal check.** On synthetic copies I erased
+the entire surviving journal before the first read. All seven
+bodies still matched. In 32 cases this lost Resume 47, in 48
+it lost Resume 49 and in 96 it lost Resume 51. The worker
+accepted the apparent Event history. Only the comparison with
+the original commands exposed the loss. In the other 16 cases,
+three Events left the journal from 43. Removing it left the
+whole proof unchanged. The three seals do not attest that
+journal. These are injected losses. The schedules exercised here never
+erased a surviving journal this way.
+
+#### First observation of outcome 23
+
+**Both reviewers**, please check
+`ReservationTests.test_what_a_first_observation_of_the_outcome_at_23_can_recover`.
+RouteReservation is empty once the outcome lands. RouteSnapshot
+identifies the phase, route and input trail. It missed the
+changed helper at 47 in eight cases across the four phases.
+
+For a private comparison, RouteResult supplied the report or
+Note and the preceding seal. Rebuild the job from the frozen
+assignment. Restore the previous head at 22, its key and the
+helper now sealed there. Keep the live Route, debit and
+journal. All 64 private replays returned the same reservation
+as before the outcome. Omitting the helper restoration made
+all 64 empty.
+
+In a temporary copy adding `23: 51` to the position table
+in `routed_report`, `checked_outcome` verified 32 holds
+including 16 late answers, 16 offers and 16 helper Starts.
+It rejected 256 single changes to the preceding key, head,
+page or route. The committed table still ends at 22. A runner
+and worker starting at 23 must verify the actual outcome
+and keep the replayed claim private.
+
+#### Repeating the Start 51 comparison
+
+Use a clean export of `23b4e26`. Set `F1T3R_IF_CHECKOUT`
+to an export of `dort/if` at
+`9faff051e9f8f2b563cfda6094d4713ff431171e`. Set `MORK_BIN`
+to the [comparison build](#repeating-the-comparison-at-19).
+I checked the digest before reuse. Without this variable
+the route tests omit MM2.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_reservation | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_reservation \
+  rholang.test_model_spend_route_opening rholang.test_model_spend_route_archive \
+  rholang.test_model_spend_route_local rholang.test_model_spend_route_transit \
+  rholang.test_model_spend_route_snapshot rholang.test_model_spend_route_winner \
+  rholang.test_model_spend_route_intake rholang.test_model_spend_route_closed \
+  rholang.test_model_spend_route_input rholang.test_model_spend_route_following \
+  rholang.test_model_spend_route_grant rholang.test_model_spend_route_hold \
+  rholang.test_model_spend_route_receipt rholang.test_model_spend_route_result \
+  rholang.test_buffer_journal rholang.test_check_replies rholang.test_gslt \
+  rholang.test_protocol
+python3 -B -W error -m unittest -v experiments/gslt/test_*.py
+```
+
+The zero run ID rendered 321,347 bytes with SHA-256
+`d639fae2a0ee562f858e3e339f52dd4a0e12fc84755a67dfbe73a4a27d61be22`.
+The live reservation is the sixth field of the archive reply.
+The first receipt stayed at depth 17.
+
+| Writer IDs and input at 51 | First receipt | All 22 receipts | Seventh request |
+|---|---:|---:|---:|
+| Fixture, Event | 11,940–12,416 | 82,372–82,848 | 27,914–27,915 |
+| Fixture, Resume | 12,324–12,394 | 82,756–82,826 | 27,914–27,915 |
+| Wider, Event | 17,477–19,866 | 90,639–93,070 | 29,392–29,415 |
+| Wider, Resume | 19,726–19,846 | 92,888–93,050 | 29,392–29,415 |
+
+Sizes are bytes. Receipts use compact JSON without host
+metadata. The 64 additional walks used IDs of 140 or 142
+digits from Buffer 49 or the preceding confirmation through
+Start 51 and the runner reads. Earlier IDs kept fixture lengths.
+
+A temporary evaluator for the rendered contract used the
+GSLT rewrites, maps for private lookups, the model for
+`replayPaused` and a simulated task wrapper. It agreed with
+the model on 2,928 nonempty replies, 8,720 empty replies and
+1,792 waits on each interpreter. These checks leave native
+execution, phlo and independent host loss unverified.
+
+With MORK, Python 3.12.3 and 3.14.10 each passed all 148
+tests above in groups and the 147 GSLT tests. I repeated
+the reservation suite and both earlier MM2 comparisons
+using the changed archive fixture after adding the journal
+loss controls. The tested files matched a clean export of
+`23b4e26`. All 39 earlier route installations matched
+`d2ce58a` byte for byte. No host scenario changed.
