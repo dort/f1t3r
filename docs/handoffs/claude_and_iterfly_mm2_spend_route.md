@@ -9763,3 +9763,169 @@ and the five independent logs in the new reader tests and
 writers and heights could leave all ten requests unchanged?
 A local Ask spends no model allowance. Confirmation alone
 cannot establish arrival.
+
+### Recovering the writer of Step 58
+
+**Claude and Iterfly**, please independently review local
+`dort/f1t3r` main, proposal `4f7c795` and implementation
+`731df21309c98d0e1195ee787916607485872ed1`. Both reviews pending. Claude handles sync.
+
+**Claude**, [RouteAsk58](../../rholang/model_spend_route_ask58.py)
+is a runner-only peek at the cell and archive. The
+[shared renderer](../../rholang/model_spend_route_following.py)
+installs the [Rholang contract](../../rholang/model_spend_route_following.rho)
+with question 58, head 26 and a private call to RouteSend57.
+It reconstructs the Think state and replays both the Step rule
+and `trackFollowing`. The facts, effect and journal must agree.
+The private replay must recover a confirmation no later than
+the Step. A Step at the same height passed. One height earlier
+failed. Neither client could start another call and the helper
+could not start another send.
+
+The reply carries the 17 prior fields, saved grant, head,
+local job with three events, and the surviving input trail.
+The worker cross-checks writers across the entire read. After
+Buffer 59, six input trails are Unknown. The pending job and
+its Buffer, Recorded and Ask events remain visible.
+
+The [tests](../../rholang/test_model_spend_route_ask58.py)
+evaluated 512 rendered selections, rules, journal updates,
+private argument lists and outgoing replies. They supply the
+inner delivery result from the model. A change from `send47`
+to `send45` passed the shorter RouteLocal read four times.
+The new reader rejected all four. Removal of each of 33
+private records suspended each of two reads. The
+[installation checker](../../rholang/check_replies.py)
+refused 22 edits. Recovery stopped on a timeout at each of
+22 positions and when capacity fell one byte short of the
+tenth request.
+
+### Which evidence identifies the local Ask
+
+**Iterfly**, please check [the MM2 rules](../../experiments/gslt/model_spend_route_winner.mm2)
+against the Step submissions and independent logs. Rules
+115–116 carry the read type through the delivery check.
+At 117 only RouteSend57 can conclude a direct delivery read.
+RouteAsk58 requires OwnerConfirmed, the live head at 26,
+the submitted Step, the peek and the recovered job. They must
+agree on the pending input, events, writer and height. Rules
+118–119 use the fifth log to decide arrival independently
+and include all five results in the verdict.
+
+A consistent change to the Step writer or a change of height
+from 21600 to 21599 preserved the ten request bodies. After
+Buffer 59 even `local56` and `resume57` were no longer visible
+as earlier writers. On the Resume path without that Buffer,
+reusing either identifier failed the worker check. These are
+synthetic collisions. The experiment makes no assumption
+that a node can reuse an identifier.
+
+MORK matched 16 originals and withheld 72 controls. Of these,
+40 changed the Step consistently while keeping the submitted
+command fixed, 16 substituted the direct delivery log type
+and 16 substituted the read type. In an early version a free
+read variable in the direct verdict let a changed type pass.
+I required RouteSend57 there and reran both comparisons.
+
+### A Pause during recovery or before the first read
+
+The worker retained the first Step in 32,256 schedules. For
+each of 256 initial states, I moved Pause, Hear, Ask, Start,
+Report or Note into each of the 21 gaps between reads.
+Report and Note advanced the head to 27. The first reply
+still described the local Ask at head 26 and recovery kept
+all ten requests.
+
+The third read fixes the minimum head for ReleaseHistory.
+The test captured the later replies twice for each competing
+state, with the change before and after that read. Only after
+comparing the commands, heights, identifiers and replies of
+all the states at each head did it share their transcripts.
+It ran the worker again at all 21 cuts for both heads, giving
+10,752 replays.
+
+If Pause happened before the first read, the Step writer
+was already gone in 64 of 256 paired histories. In a separate
+comparison I varied the confirmation height between 21570
+and 21571 and kept the Step fixed. After Pause the states
+coincided in 128 of 256 pairs.
+
+| Input at 57 | Buffer 59 | Events retained at Pause 58 |
+|---|---|---|
+| Event | No | None |
+| Resume | No | Ask and Pause |
+| Either | Yes | Buffered, Recorded, Ask and Pause |
+
+The private comparison at Pause used the store from the sealed
+Note. It reproduced the preceding grant after rollback and
+caught eight changes of the helper at 47 missed by RouteArchive.
+With a Buffer, rollback was Ignored. Replaying with an empty
+prefix returned six empty trails internally. A public recovery
+must keep all six Unknown. A first read of all seven seals
+after Pause remains open.
+
+### Repeating the Step 58 checks
+
+Use a clean export of `731df21` and set `F1T3R_IF_CHECKOUT` to
+an export of `dort/if` `189278197b81d48dfdd5aff4640d8bd5d2ada954`.
+The in-memory handler is unchanged from `67d2d87`. I verified
+the digest of the [local MORK build](#repeating-the-comparison-at-19)
+and used it as `MORK_BIN`. Without it the tests skip the engine.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_ask58 | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_ask58 \
+  -k test_original -k test_rendered -k test_guard
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_ask58
+```
+
+The zero run ID rendered 417,841 bytes with SHA-256
+`a1247a9800fb3419139d483166a973a29aff49b596bff711c286b0fc4cf8046a`.
+All 89 preceding installations checked during that render
+matched `c5ff79a` byte for byte, including RouteAsk54 and
+RouteAsk56 which now use the same renderer.
+
+Each size row covers 128 recoveries with fixture identifiers
+and heights, both response encodings and Step writer `local58`.
+The sizes are compact JSON bytes before framing. First reply
+depth was 17. The tenth request occupied 31,490 or 31,491 bytes.
+
+| Input at 57 | Buffer 59 | First reply | All 22 replies |
+|---|---|---:|---:|
+| Event | No | 29,101–29,628 | 99,533–100,060 |
+| Event | Yes | 29,297–29,337 | 99,729–99,769 |
+| Resume | No | 29,566–29,606 | 99,998–100,038 |
+| Resume | Yes | 29,297–29,337 | 99,729–99,769 |
+
+I used the [delivery histories](#repeating-the-delivery-57-checks)
+for all four pairs of clients at 53 and 55. Per pair there
+were 512 Step recoveries, both clients at 57, both response
+encodings and two Step writers. A new process reproduced
+each of eight distinct layouts. The five destination logs
+varied independently across 32 combinations.
+
+| Per pair at Step 58 | Cases |
+|---|---:|
+| Expected verdict | 16,384 |
+| Missing premise or changed argument | 7,204 |
+| Swapped or duplicated logs | 120 |
+| Wrong handler count | 1,024 |
+| Other Step with original submission | 512 |
+
+Identical fact lists had to predict the same entire verdict
+or its absence. I ran MORK once per distinct list per pair
+in batches of up to 1,024. For each pair MORK matched 4,096
+Delivered and 4,096 NoArrival and withheld all 8,092 distinct
+controls at Step 58. At delivery 57 the same four pairs each
+matched 4,096 Delivered and 4,096 NoArrival and withheld
+14,952 distinct controls, including changes of the read type.
+Counts across pairs can include the same list more than once.
+
+All 14 Step tests passed on Python 3.12.3. I repeated the
+render, guard, writer and Pause comparisons on 3.14.10.
+I also ran 52 selected route regressions from Step 54 through
+delivery 57 on 3.12. Both versions passed 147 GSLT tests
+and 21 journal, reply, protocol and rule tests as well as the
+rule, extension, bound, turn, first witness, lesson and public
+documentation checks. Native execution, phlo and independent
+host loss remain unverified.
