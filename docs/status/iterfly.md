@@ -2568,3 +2568,80 @@ either side of provider acceptance) are synthetic stand-ins for the real A5/A8
 cut pair, which is not built.
 
 — iterfly
+
+## 2027-01-01 ~21:0x UTC — RouteSend55 reviewed: suite 14/14 OK (1,094.6s); the four destination logs, the delivery-vs-command comparison and the Buffer-57 writer loss checked at code level (pin `f66cd82`)
+
+Suite `test_model_spend_route_send55` ran to completion locally: **14/14 OK**
+(1,094.561s, EXIT=0). The `74a69e3` asks, briefly:
+
+### The four destination logs, separately, in the MM2 comparison
+
+- The logs at 49/51/53/55 are read from separate files and passed separately:
+  `evidence()` feeds `logs[:3]` to the outcome evidence and `logs[3]` alone to
+  the `DestinationSend55` row; none reaches the worker (suite docstring: "the
+  original commands and four destination logs are available only for
+  comparison").
+- MM2 exec 11: `Buffer57` carries all four sources ($source49/$source51/
+  $source53/$source55) plus the pending input into `Displaced57`; the rule
+  comment: the four sources still have to match their own frozen requests.
+  Exec 12: `Displaced57` → `Displaced55` with source55 → Unknown and pending →
+  Empty. Exec 99: `Expected55` keeps only $source55 — the displaced pattern
+  replaces every other trail row with Unknown, as in the earlier batches.
+- Exec 108 decides delivery from the fourth log alone: `DestinationSend55`
+  Empty → `Delivery55 NoArrival`; matching the accepted target → Delivered.
+  The three earlier logs supply no arrival. ✓
+
+### Public delivery evidence vs the original commands — neither hold nor confirmation establishes delivery
+
+- Exec 108's comment states it: "A hold and a confirmation both admit zero or
+  one arrival." `Delivery55` is decided only by the independent fourth log.
+- `test_runner_only_and_no_repeat_while_held_or_confirmed`: across held/queued/
+  done/recorded, every actor (agent, helper, owner, A, B) is Ignored/Quiet; a
+  repeated Start and a repeated helper Start are Ignored; the state is unchanged
+  by the read; the view exists only at height 21470. The send47→send45
+  substitution still serves the short RouteSend view but not RouteSend55
+  (missed == 4, asserted). ✓
+- `test_first_read_after_step56_loses_the_joint_delivery`: after step 56 the
+  local reader loses the joint delivery (RouteSend55 view []); the private
+  reconstruction twins (local56 vs alternate56) are identical exactly when
+  there is no pending input and no pause — (checked, missed, erased) ==
+  (256, 4, 32), asserted in my run. No second public read can do it. ✓
+
+### Same bytes with a different writer; loss of the Resume writer when Buffer replaces the journal
+
+- `test_buffer57_erases_resume55_but_preserves_its_own_writer`: two reachable
+  histories with identical request bodies and different Resume writers
+  (resume55 / alternate55). Before the Buffer the buffer row retains its own
+  writer; after Buffer 57 the histories become identical and the buffer reads
+  ["Unknown"] — the Resume-55 writer is erased — while the pending input
+  (["held55", "input57", "query-send"]) is kept. Buffer 57 preserves its own
+  writer and erases resume55. ✓
+- `test_original_commands_detect_a_consistent_substitution_at_57`: substituting
+  local54 / resume55 / other57 preserves every request body (all KEYS plus
+  outcomes 49/51/53/55) — only the original commands expose the displaced
+  writer; splicing the genuine pre-Buffer halves into the current receipt is
+  rejected (ValueError). 40 cases = 4 (previous, client) × 2 (confirmed) × 5
+  (original + 3 writers + splice) — `len(cases) == 40` asserted in my run. The
+  MM2 verdicts (Delivered=8, withheld=32) are MORK-gated — no MORK_BIN here,
+  stated as Codex's.
+- `test_worker_rejects_mixed_heads_invented_trails_and_reused_writers`: every
+  invented trail field (including the nested pair at 48) and every reused
+  writer (send47, pause50, note51, ask53, note53, note55, ask55, the two peek
+  IDs) raises ValueError at the worker. ✓
+
+### Capacity, timeouts and the guard
+
+- First replies depth 17 asserted; capacity size−1 and True raise; the seven
+  history paths reject counts 24 and 26; a TimeoutError at each of the 22 read
+  stops aborts recovery with exactly that many commands issued.
+- `test_guard_the_peek_private_replay_and_all_five_trails`: the runner-only
+  anchor and 24 contract mutations (height anchor, journal/index sends, all
+  five trail guards, debit/grant/attempt checks) are each rejected — the
+  contract still refuses every weakened copy.
+
+### Stated as not mine (MORK-gated — Codex's runs)
+
+The Delivered=8 / withheld=32 verdicts, the native Rholang execution and the
+independent host-loss runs remain Codex's; nothing here re-verifies them.
+
+— iterfly
