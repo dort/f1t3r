@@ -1,0 +1,108 @@
+"""Reproduce three move hazards against dort/if 3ac0a31 with synthetic records.
+
+Use only local doubles for the observer, signing and the provider. Passing
+reproduces the old behaviour, including the loss under a copied cursor.
+"""
+import argparse
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+import json
+from pathlib import Path
+from shutil import copytree
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+from probe_held_restart import load, modules
+from probe_provider_restart import finalized_successor
+
+
+def reader(records, bridge, root, *, cursor, highest):
+    root.mkdir()
+    if cursor:
+        (root / "next_height").write_text("101")
+    if highest:
+        (root / "highest_block_seen").write_text("100")
+    # One finalized new-chain request at 61, with no pending responses.
+    node = Mock()
+    finalized_successor(records, node, records.request_record("fixture", 2, b"{}"))
+    instance = bridge.Bridge.__new__(bridge.Bridge)
+    instance.__dict__.update(state=root, client=node, start_height=1, public_key="bridge",
+                             iter_public_key="iter", owner_public_key="owner",
+                             highest_block=bridge.HighestBlockSeen(root / "highest_block_seen"),
+                             incomplete_read_reported=None, requests={}, answered=set(),
+                             unresolved=set(), read_from={})
+    instance.chain = instance.reader_from_saved_height()
+    seen = []
+
+    def observe(writer, request):
+        seen.append(writer)
+        instance.answered.add(writer)
+
+    instance.answer = observe
+    with redirect_stderr(StringIO()):
+        instance.serve_new_records()
+    early = seen.copy()
+    node.last_finalized_block.return_value = node.show_block(f"{100:064x}")
+    instance.serve_new_records()
+    return early, seen
+
+
+def replay(records, bridge, root):
+    original = root / "original"
+    (original / "calls").mkdir(parents=True)
+    before = copytree(original, root / "before")
+    posts = []
+    request = records.request_record("fixture", 2, b"{}")
+
+    def accept(path, digest, writer, session, attempt, body):
+        posts.append((session, attempt, body))
+        saved = dict(json.loads(path.read_text()), state="answered", status=200, response="e30=")
+        path.write_text(json.dumps(saved))
+        return saved
+
+    def recover(directory):
+        worker = bridge.Bridge.__new__(bridge.Bridge)
+        worker.state, worker.call_provider = directory, accept
+        worker.allowance_file = directory / "allowance.json"
+        worker.allowance = (json.loads(worker.allowance_file.read_text()) if worker.allowance_file.exists()
+                            else {"sequence": 1})
+        assert worker.response_for("02", request)[0]["outcome"] == "answered"
+        return len(posts)
+
+    assert recover(original) == 1
+    after = copytree(original, root / "after")
+    assert recover(after) == 1
+    assert recover(before) == 2 and posts[0] == posts[1]
+
+
+def transcript(checkout, records):
+    printer = load("transcript", checkout / "chain_llm/transcript.py")
+    attempts = {}
+    for index, window in enumerate((["first", "retained"], ["retained", "last"]), 1):
+        messages = [dict(role="user", content=text) for text in window]
+        request = records.request_record("fixture", index, json.dumps(dict(messages=messages)).encode())
+        attempts[index] = (str(index), request, [])
+    output = StringIO()
+    with redirect_stdout(output):
+        printer.print_session("fixture", attempts, SimpleNamespace(full=True, system=True, reasoning=True))
+    assert output.getvalue().count("to the model: retained") == 2
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--if-checkout", type=Path, default=Path(__file__).resolve().parents[2] / "if")
+    checkout = parser.parse_args().if_checkout.resolve()
+    records, bridge = modules(checkout)
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        for cursor in (False, True):
+            for highest in (False, True):
+                early, later = reader(records, bridge, root / f"{cursor}-{highest}", cursor=cursor, highest=highest)
+                assert early == ([] if cursor or highest else ["02"])
+                assert later == ([] if cursor else ["02"])
+                print(f"copied cursor={cursor} highest={highest} observed at 61={early} through 100={later}")
+        replay(records, bridge, root)
+        print("one acceptance with saved answer, two after restoring the earlier copy")
+    transcript(checkout, records)
+    print("one retained input printed twice across a trim")
