@@ -4,7 +4,7 @@ from pathlib import Path
 from . import (check_replies, gslt, last_batch, model_clients, model_clients_worker, model_encoding_worker,
                model_past, model_past_worker as past, model_spend_audit as audit, model_spend_route_asked as asked,
                model_spend_route_change as change, model_spend_route_rest as rest,
-               model_spend_route_sealed as sealed, pending_query)
+               model_spend_route_sealed as sealed, pending_query, task_tool)
 from .probe import require
 from .protocol import check_receipt, run_id
 
@@ -80,10 +80,19 @@ class RouteInput(change.RouteChange):
             return view
         seal, _ = view
         _, (_, _, _, (_, _, previous, *_), (_, (_, note, (_, _, sent), _))) = seal
-        if (gslt.reduce("agent", before, ["Event", "query-send"]) == ["Hear", heard, ["Quiet"], []]
-                and source != previous and store == note[3][1] and sent <= limit
-                and (not attempt or attempt[1] == note[2])):
-            return [facts, ["Request", source], evidence, attempt, seal]
+        if (gslt.reduce("agent", before, ["Event", "query-send"]) != ["Hear", heard, ["Quiet"], []]
+                or source == previous or sent > limit or (attempt and attempt[1] != note[2])):
+            return []
+        result = [facts, ["Request", source], evidence, attempt, seal]
+        original = note[3][1]
+        if store == original:
+            return result
+        # A queued job excludes Rollback. The restored fallback cannot
+        # open a routed Ask, but can still receive an ordinary Event.
+        if not attempt and not evidence:
+            restored = task_tool.transition([before, original, []], "owner", ["Rollback", original[1]], store[1])
+            if restored == ("Restored", [before, store, []], ["Quiet"], [original[1]]):
+                return [*result, ["Restored", store]]
         return []
 
 
@@ -126,6 +135,10 @@ def check_trail(trail, source, item, opening, writers):
     writers.append(resumed)
 
 
+def reject_routed_change(*args, **kwargs):
+    raise ValueError("the restored tool cannot explain a new routed outcome")
+
+
 def recover(run, batch, heights, *, capacity):
     """Retain the first input through later outcomes without promoting it to a grant."""
     run_id(run)
@@ -133,7 +146,7 @@ def recover(run, batch, heights, *, capacity):
     reader, view = audit.checked_read(run, model_past.verified_reader(batch, heights), ["RouteInput"])
     at = heights[-1][2]
     match view:
-        case [facts, ["Request", str(source)], trail, attempt, seal]:
+        case [facts, ["Request", str(source)], trail, attempt, seal, *extra]:
             pass
         case _:
             raise ValueError("missing input after Pause 46")
@@ -148,9 +161,22 @@ def recover(run, batch, heights, *, capacity):
         expected = ["State", ["NoTurn"], ["At", ["Number", 48]], ["Past", rows], ["Model", ["Number", 47]]]
     check_receipt(dict(facts=facts), dict(facts=expected))
     check_trail(trail, source, item, opening, writers)
-    proof = rest.follow(run, batch, heights, capacity, item, fields, seal, writers, change.checked_change,
+    heard = dict(observed=at, number=47, source=source, checkpoint=item["checkpoint"], buffer=trail)
+    check = change.checked_change
+    if extra:
+        match extra:
+            case [["Restored", [_, str(writer), _, _, _] as store]] if not opening and not trail:
+                revision, _, _, fallback, tasks = item["context"][1]
+                require(fallback != [], "missing rollback target")
+                check_receipt(dict(store=store), dict(store=[revision + 1, writer, fallback, [], tasks]))
+                writers.append(writer)
+                heard["restored"] = store
+                check = reject_routed_change
+            case _:
+                raise ValueError("unexpected change of tool at input")
+    proof = rest.follow(run, batch, heights, capacity, item, fields, seal, writers, check,
                         earliest_ask=None if opening else at, pinned_event=source, opening=opening)
-    proof["heard"] = dict(observed=at, number=47, source=source, checkpoint=item["checkpoint"], buffer=trail)
+    proof["heard"] = heard
     if opening:
         # The sealed page already contains the User row that began 45.
         full = [*attempt[2][2][:3], [rows[0], *chunk, *proof["next"]["context"][3][1:]]]

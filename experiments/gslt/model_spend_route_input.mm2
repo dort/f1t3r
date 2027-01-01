@@ -25,3 +25,11 @@
             (Step $v 47 $input $step $when $fields $attempt $prompt)
             (Open $v $at 47 $input $step $when $fields $prompt))
          (, (Action $v Ask $kind $input $writer $step)))
+; A restoration is compatible with Event alone. Compare the archived
+; store, the new writer and the exact restored store with the script.
+(exec 17 (, (Bound $v $at Event $writer $writer Restored Empty)
+            (Rollback $v $before $rollback $after)
+            (EventTarget $v $writer $rollback)
+            (Stores $v $at $before $rollback $after)
+            (Fallback $v $at $rollback $after))
+         (, (Action $v Restored Event $writer $writer $rollback)))

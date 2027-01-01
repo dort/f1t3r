@@ -32,16 +32,17 @@ class Reads(Original):
         return super().__call__(commands)
 
 
-def evidence(prior, response, page, command, writer, journal, state, reference, view, proof):
+def evidence(prior, response, page, command, writer, journal, state, reference, view, proof, *, rollback=None):
     """Keep actual commands and the independently expanded prompt outside the worker."""
     symbols = {}
 
     def atom(value):
         return "Empty" if value == [] else symbols.setdefault(encode(value), f"x{len(symbols)}")
 
-    facts, (_, event), trail, attempt, (sealed, (at, pos, count, grant, (_, entry))) = view
+    facts, (_, event), trail, attempt, (sealed, (at, pos, count, grant, (_, entry))), *extra = view
     item, heard = proof["next"], proof["heard"]
-    phase = "Ask" if reference else "Hear"
+    phase = "Restored" if rollback else "Ask" if reference else "Hear"
+    observed_phase = extra[0][0] if extra else "Ask" if attempt else "Hear"
     expected = [
         ("ModelStarted", "45", atom(prior.grant), prior.step, prior.grant[0], atom(prior.request["payload"].hex())),
         ("AnswerModel", "45", atom(model_body.response_bytes(response).hex())),
@@ -53,7 +54,7 @@ def evidence(prior, response, page, command, writer, journal, state, reference, 
          atom(sealed), atom(sealed[0])),
         (item["status"], str(item["observed"]), str(item["number"]), *item["key"], atom(item["request_body"]),
          atom(item["client_response"]["body"]), item["destination"]),
-        ("State", str(at), "Ask" if attempt else "Hear", atom(facts), event, atom(facts[3][1][1]), atom(trail),
+        ("State", str(at), observed_phase, atom(facts), event, atom(facts[3][1][1]), atom(trail),
          atom(attempt)),
         ("Observed", str(heard["observed"]), str(heard["number"]), heard["source"], atom(heard["checkpoint"]),
          atom(heard["buffer"])),
@@ -67,6 +68,15 @@ def evidence(prior, response, page, command, writer, journal, state, reference, 
         source = writer
         expected.append(("Event", str(command[1][1]), writer, command[3]))
     action = (phase, command[0], source, writer)
+    if rollback:
+        expected.extend([("Rollback", atom(prior.store), rollback, atom(state[1])),
+                         ("EventTarget", writer, command[2])])
+        if extra:
+            current = extra[0][1]
+            observed.append(("Stores", str(at), atom(entry[1][3][1]), current[1], atom(current)))
+        if "restored" in heard:
+            observed.append(("Fallback", str(heard["observed"]), heard["restored"][1], atom(heard["restored"])))
+        action += (rollback,)
     if reference:
         opened = proof["asked"]
         expected.append(("Step", str(reference.number), reference.full[2][1], reference.step,
@@ -321,6 +331,63 @@ class InputTests(StepFixture):
                 self.assertEqual(self.view(changed, ["RouteInput"], 21187), [])
             self.assertEqual(original, (paused, heard, asked))
 
+    def test_event_after_rollback_keeps_the_archive_and_no_routed_question(self):
+        cases, controls = [], []
+        for who, encoding in product((A, B), (0, 1)):
+            (paused, ordinary, opened), (old, won, page, *_) = self.turns(False, who=who, encoding=encoding)
+            prior = self.original(old, won, who)
+            response = model_body.reports("s45")[encoding]
+            rollback = ["Rollback", paused[1][1]]
+            (queued, resumed, _), _ = self.turns(True, who=who, encoding=encoding)
+            self.apply(queued, "owner", rollback, "blocked", 21186, "Ignored")
+            other = None
+            for writer in ("restore46", "another46"):
+                restored = self.apply(paused, "owner", rollback, writer, 21186, "Restored")
+                command = ["Event", ["Number", 47], writer, "query-send"]
+                heard = self.apply(restored, "agent", command, "event47", 21187, "Hear")
+                asked = self.apply(heard, "agent", ["Step"], "ask47", 21188, "Ask")
+                self.assertEqual(asked[2], ["Question", "event47", "ask47"])
+                self.assertEqual(self.view(asked, ["RouteInput"], 21188), [])
+                reads, proof = fresh_recovery(heard, dict(capacity=CAPACITY), pages=Reads,
+                                              recover=intake.recover, height=21187)
+                self.assertEqual((len(reads.commands), reads.views[0][-1]), (22, ["Restored", restored[1]]))
+                self.assertEqual(proof["heard"]["restored"], restored[1])
+                self.assertEqual(proof["next"]["request_body"], prior.request["payload"].hex())
+                self.assertEqual(proof["next"]["context"][1], prior.store)
+                self.assertNotIn("asked", proof)
+                args = prior, response, page, command, "event47", [], heard, None
+                cases.append(evidence(*args, reads.views[0], proof, rollback=writer))
+                if other:
+                    controls.append((evidence(*args, *other, rollback=writer)[0], None))
+                other = reads.views[0], proof
+                direct, result = self.walk(ordinary)
+                controls.append((evidence(*args, direct.views[0], result, rollback=writer)[0], None))
+
+                def append_store(signal, reply):
+                    if signal == ["RouteInput"]:
+                        reply["details"][1].append(["Restored", restored[1]])
+
+                for state in (opened, resumed):
+                    with self.assertRaises(ValueError):
+                        self.walk(state, edit=append_store)
+                for key, wrong in ((0, 4), (1, "event47"), (1, "pause46"), (1, "ask43"),
+                                   (1, "peek-21187"), (2, []), (3, prior.store[3]), (4, [])):
+                    def edit(signal, reply):
+                        if signal == ["RouteInput"]:
+                            reply["details"][1][-1][1][key] = wrong
+
+                    with self.assertRaises(ValueError):
+                        self.walk(heard, edit=edit)
+                for later in self.later(opened)[1:]:
+                    with self.assertRaisesRegex(ValueError, "restored tool"):
+                        self.walk(heard, later=later)
+        for facts, _ in cases:
+            controls.extend(broken_relay_evidence(facts))
+        self.assertEqual((len(cases), len(controls)), (8, 540))
+        if os.getenv("MORK_BIN"):
+            counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_spend_route_input.mm2", cases + controls)
+            self.assertEqual(counts, dict(Restored=8, withheld=len(controls)))
+
     def test_route_next_after_start_cannot_distinguish_the_two_resume_writers(self):
         for client, at in ((A, 21188), (B, 21192)):
             observations = []
@@ -348,7 +415,10 @@ class InputTests(StepFixture):
                 ("resumed < when", "resumed > when"), ("resumed > limit", "resumed > height"),
                 ('rewrite!("agent"', 'rewrite!("owner"'), ("routeRest!(before", "routeRest!(facts"),
                 ("[journal.nth(0), prior, []]", "journal"), ("source != previous", "true"),
-                ("store == original", "true"), ("origin == base", "true"), ("evidence, attempt", "[], attempt"))),
+                ("store == original", "true"), ("origin == base", "true"), ("evidence, attempt", "[], attempt"),
+                ("[attempt, evidence, original]", "[[], [], original]"), ("fallback != []", "true"),
+                ("revision + 1", "revision"), ("fallback, [], rows", "fallback, [], []"),
+                ('["Restored", store]', '["Restored", original]'))),
         ):
             offset = self.source.index(anchor)
             for old, new in edits:

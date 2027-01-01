@@ -66,15 +66,26 @@
                            [_, [_, ["ModelNote", _, base, ["Context", original, _, _], _, _, _],
                             ["helper", _, sent], _]]]], _] => {
                             if (result == ["Hear", choice.nth(0), ["Quiet"], []] and source != previous and
-                                store == original and not (sent > limit)) {
-                              match attempt {
-                                [] => out!([facts, ["Request", source], evidence, [], view.nth(0)])
-                                [_, origin, _] => {
-                                  if (origin == base) {
-                                    out!([facts, ["Request", source], evidence, attempt, view.nth(0)])
-                                  } else { out!([]) }
+                                not (sent > limit)) {
+                              if (store == original) {
+                                match attempt {
+                                  [] => out!([facts, ["Request", source], evidence, [], view.nth(0)])
+                                  [_, origin, _] => {
+                                    if (origin == base) {
+                                      out!([facts, ["Request", source], evidence, attempt, view.nth(0)])
+                                    } else { out!([]) }
+                                  }
+                                  _ => out!([])
                                 }
-                                _ => out!([])
+                              } else {
+                                match [attempt, evidence, original] {
+                                  [[], [], [revision, _, _, fallback, rows]] => {
+                                    if (fallback != [] and store == [revision + 1, store.nth(1), fallback, [], rows]) {
+                                      out!([facts, ["Request", source], [], [], view.nth(0), ["Restored", store]])
+                                    } else { out!([]) }
+                                  }
+                                  _ => out!([])
+                                }
                               }
                             } else { out!([]) }
                           }
