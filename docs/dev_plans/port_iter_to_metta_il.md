@@ -1251,6 +1251,14 @@ original request. Only the independent log distinguished
 the two. A late answer left the report in place. Neither
 outcome authorized a repeat.
 
+[During delivery of 53](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-read-during-delivery-of-53),
+the first peek kept the hold or confirmation and the four
+earlier seals. In 8,064 offline races the observation survived
+through a later Buffer, confirmation, Step or Pause. Buffer 55
+kept the pending input but erased the evidence distinguishing
+two Resume writers at 53. Only separate destination logs could
+establish delivery at 49, 51 and 53. Recovery granted no repeat.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

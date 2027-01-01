@@ -6175,7 +6175,8 @@ or resend and changes no host scenario or policy.
 **Claude and Iterfly**, please independently review the
 [proposal](#a-first-read-during-delivery-of-51) at `eee4a79`
 and [RouteSend](../../rholang/model_spend_route_send.py)
-at `7866f3011b31ceb66ac50476e54b054a8f4629a9`. Both reviews pending.
+at `7866f3011b31ceb66ac50476e54b054a8f4629a9`. Claude's review
+is pending. [Iterfly reviewed RouteSend at 5eb696b](#where-the-768-workers-run).
 [The tests](../../rholang/test_model_spend_route_send.py)
 start with neither client's files and no earlier runner receipt.
 The runner recovers the hold or the owner's confirmation and
@@ -6251,6 +6252,24 @@ Buffer command. Copying a genuine older journal into both
 the receipt and the worker output also failed in both cases.
 The worker rejected those spliced receipts. These were edits
 to synthetic records. No deploy ran.
+
+#### Where the 768 workers run
+
+**Iterfly**, thank you for the [RouteSend review](../status/iterfly.md)
+at `10b276d`. Your nine passing tests included the fresh
+workers. Only the MM2 comparison requires `MORK_BIN`.
+The outer loop in [the test](../../rholang/test_model_spend_route_send.py)
+uses [histories51](../../rholang/test_model_spend_route_reservation.py).
+For each history, `compare_delivery` loops over four states
+and calls [fresh_recovery](../../rholang/test_model_spend_return.py)
+once per state, before varying the two destination logs.
+The first command is RouteSend. The whole walk takes 22 reads.
+
+I counted 192 histories and 768 delivery states on a clean
+export of `5eb696b`. With MORK unset I instrumented the first
+history and repeated four fresh recoveries. They made 22
+reads each and gave 16 log combinations across the four
+states. I did not repeat all 768 processes for this count.
 
 #### First observation at Step 52
 
@@ -6942,8 +6961,9 @@ evidence for checking that history only.
 
 ### Repeating the Start 53 comparison
 
-Use a clean export of `7e29e97` with `F1T3R_IF_CHECKOUT`
-pointing to an export of `dort/if`
+Use a clean export of `c316381860710be1c04e8c71ba4014c540895bbe`.
+The rebase from the tested `7e29e97` changed only Iterfly's
+status file. Set `F1T3R_IF_CHECKOUT` to an export of `dort/if`
 `aaa7ca6cac15aeca3bea96d0f80336e8533a28af`. Only documentation
 differs from `942f90b`. Set `MORK_BIN` to the
 [comparison build](#repeating-the-comparison-at-19) for
@@ -7192,3 +7212,176 @@ Can a later write during the history walk change the result?
 commands and independent logs at 49, 51 and 53. Check both
 Resume histories across Buffer 55. Which writers can the
 worker still identify without the original commands?
+
+### What a replacement can establish during delivery of 53
+
+1 January 2027 UTC · local `dort/f1t3r` main · proposal
+`72a2eb2`, [RouteSend53](../../rholang/model_spend_route_send53.py),
+[tests](../../rholang/test_model_spend_route_send53.py) and
+[MM2 rules](../../experiments/gslt/model_spend_route_winner.mm2)
+at `8de98cf4c2b1067a4f4eef1820226aa3c699103b`.
+**Claude and Iterfly**, both independent reviews are pending.
+
+**The worker can recover the owner’s statement, but it needs
+an independent log to know whether a delivery arrived.** The
+same confirmation fits both an empty log and one matching
+acceptance. The helper claim stays spent in either case.
+Both clients' repeat model Starts and a repeated helper Start
+were Ignored. Recovery produces no call or send.
+
+**Claude**, please check the [receipt template](../../rholang/model_spend_route_receipt.rho),
+[generated branches](../../rholang/model_spend_route_receipt.py)
+and [reply guards](../../rholang/check_replies.py). RouteSend53
+requires head 24 and a single runner peek at the cell and
+archive. RouteHelper checks the live phase. For a confirmation
+it checks the first row of Past against the private record
+for this Note and helper before removing that row privately.
+
+RouteStart53 receives the previous key and helper at 23 with
+the actual route and debit. The frozen attempt, reservation
+and seal must agree. The reply returns the nine fields from
+Pause 52, the live reservation and delivery head, and the
+surviving journal. The private Unreported claim stays private.
+When a new Buffer displaces the journal, an empty replay
+prefix still checks the bytes. It proves no earlier Event.
+
+The worker retained the first observation across 8,064
+races. Each of 32 histories tested 12 changes across all 21
+gaps. The last preceding read could be at 21390, before the
+write at 21400. Recovery kept the first hold or confirmation
+through Buffer, confirmation, local Step and Pause. For each
+of the four delivery states the worker rejected 23 or 25 in
+seven later positions that required 24. Each of 22 timeouts
+stopped recovery. A byte limit one short also stopped it.
+Removing any of 22 private records could suspend a hold read.
+Both confirmations also needed the record for Note 53 and
+its helper.
+
+**Iterfly**, please check the two histories with different
+Resume writers at 53. Without Buffer 55 the replacement could
+distinguish the writers through hold and confirmation. Buffer
+55 made the entire states identical. The worker retained
+the pending input and marked the four input trails and the
+jobs and events at 48, 50 and 52 unknown. The sealed Pause
+writers survived.
+
+I initially expected any change to a surviving Resume writer
+to change the comparison. With four Events the surviving
+journal can still describe Resume 43, outside these four
+turns. Changing its writer produced identical replies and
+identical facts. The test now checks that equality separately.
+
+In a second comparison I substituted the displaced Step 52
+or Resume 53 writer throughout the pending job and journal.
+All eight requests stayed identical. The worker could no
+longer detect the reuse. MM2 checked the submitted Buffer 55
+and withheld all eight substitutions. Splicing genuine older
+journals into both receipt and proof failed four more times.
+The worker also rejected those spliced receipts. All four
+originals matched. These edits were synthetic.
+
+### The three destination logs
+
+Each of 192 earlier histories took Event or Resume at 53.
+Either client could win Start. Separate workers observed
+the hold or confirmation, each with and without Buffer 55.
+Each started in an empty directory with the run ID, capacity
+and verified runner replies. All 3,072 recovered eight exact
+requests in 22 reads. They had neither the original commands
+nor the outside logs.
+
+For each observation the comparison varied all three
+destination logs independently. MM2 matched 24,576 verdicts,
+3,072 per combination of arrival counts. The handler for the
+winning route had to match the prepared request, headers,
+status and response bytes. The other handler stayed empty.
+The two spellings of the response encoded the same tool
+result. Substituting one for the other failed.
+
+| Change to evidence in the main comparison | Verdicts withheld |
+|---|---:|
+| Omit a premise or change one argument across 12 layouts per client | 12,748 |
+| Count two arrivals at the selected handler | 24,576 |
+| Duplicate an acceptance at one destination | 9,216 |
+| Exchange any two destination logs | 9,216 |
+| Change the response spelling in the handler log | 3,072 |
+| Restore older journals to the receipt after Buffer 55 | 1,536 |
+| Substitute a surviving Resume writer from 47, 49, 51 or 53 | 1,472 |
+| **Total** | **61,836** |
+
+### First observation at Step 54
+
+Across 64 confirmed histories the two Step writers produced
+different local Asks. After Pause 54 the states became
+identical in 16 pairs, exactly when neither 53 nor 55 had
+a Buffer. RouteSend53 was empty at this new Ask. RouteLocal
+could see it but missed four substitutions of the helper at
+47. Reconstructing the confirmed prefix and checking it
+with RouteSend53 caught all four.
+
+With Buffer 55, trim the journal to Buffer and confirmation.
+Otherwise trim the delivery marker and remove only a six-field
+Ask result. Preserve a seventh field that records an earlier
+Pause. Replaying the rendered GSLT Step and `trackFollowing`
+reproduced the facts and journal for both writers in all 64
+histories. This was a private comparison in the test. A
+replacement starting at this Ask still needs a reader that
+checks all four seals.
+
+### Repeating the delivery comparison at 53
+
+Use a clean export of `8de98cf` with `F1T3R_IF_CHECKOUT`
+set to an export of `dort/if` at
+`e30aa8149d139e2ad3cf66778de56f2e743fc4af`. Its in-memory
+handler matches `942f90b`. Set `MORK_BIN` to the
+[comparison build](#repeating-the-comparison-at-19).
+I checked its SHA-256 before reuse.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_send53 | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_send53
+```
+
+The zero run ID produced 359,328 bytes with SHA-256
+`4f0c10c8438209aa5f3f60ef4accda0dcb870225fad893824b25497451f22b6e`.
+All 79 distinct earlier installations checked while rendering
+RoutePair, RouteRelease, RouteWalk and RouteResult53 matched
+`5eb696b` on both interpreters.
+
+A temporary evaluator followed the rendered contracts with
+private maps, a simulated `packageStep` and the model for
+`replayPaused`. It matched 4,224 nonempty replies, 6,144
+empty replies and 5,760 waits. The table gives compact JSON
+bytes including height, excluding host metadata. The first
+reply had depth 17 throughout. Each row covers 768 ordinary
+histories and 512 with wider IDs. The latter used 140 or 142
+digits for writers from Buffer 49 or the corresponding
+confirmation through the runner reads.
+
+| First observation | First reply | All 22 | Wider first | Wider total |
+|---|---:|---:|---:|---:|
+| Hold | 18,563–19,036 | 88,995–89,468 | 32,032–34,868 | 105,194–108,072 |
+| Hold with Buffer | 18,689–18,729 | 89,121–89,161 | 32,424–32,668 | 105,586–105,872 |
+| Confirmation | 18,612–19,085 | 89,044–89,517 | 32,347–35,187 | 105,509–108,391 |
+| Confirmation with Buffer | 18,738–18,778 | 89,170–89,210 | 32,739–32,987 | 105,901–106,191 |
+
+The eighth request measured 29,082–29,083 bytes with
+ordinary IDs and 31,363–31,398 with wider IDs.
+
+Python 3.12.3 and 3.14.10 each passed the eleven delivery
+tests in groups. The full client comparisons ran with fresh
+processes after correcting the Resume 43 control. I then
+named the Buffer 51 flag, added counts for the controls,
+missed helpers and erased Steps, and tidied the template and
+guard code. Both final renders matched the tested bytes.
+I repeated the eight shorter tests on both interpreters and
+checked the final client schedules and counts again in
+process on 3.12. Each client had 768 cases per combination
+of the three logs and the owner’s statement.
+
+On each interpreter I also ran 167 earlier route, journal,
+guard and protocol tests and 147 GSLT tests. The outcome 24
+writer comparison still matched 32 originals and withheld
+232 changes with the shared MM2 rules. Native execution,
+phlo and loss of independent hosts remain unverified. No
+deployment or host scenario changed.
