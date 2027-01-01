@@ -27,8 +27,18 @@ def recover(run, batch, heights, *, capacity):
     following.update(observed=at, event=current["event"], asked=fields[1] - model_clients.WINDOW,
                      assignment=fields[:3], recipe=fields[3], debit=debit)
 
-    # The first peek already contains the archived answer to 41 but
-    # neither its private reservation nor the page ending that turn.
+    proof, full = expand_history(run, batch, heights, capacity, reader, at, prior, frozen, previous, writers)
+    proof["current"] = past.expanded_note(run, current, frozen[0][:3], current["recipe"], full, capacity)
+    if following["status"] == "Unreported":
+        context = ["Context", full[1], ["Question", current["event"], step], full[3]]
+        following.update(key=debit[3], spent=2, cap=2, destination="Unknown")
+        following = past.expanded_note(run, following, fields[:3], fields[3], context, capacity)
+    return dict(proof, successor=following)
+
+
+def expand_history(run, batch, heights, capacity, reader, at, prior, frozen, previous, writers):
+    """Join archived 41 to its Pause and both private reservations before rebuilding 43."""
+    read = model_past.verified_reader(batch, heights)
     answer, confirmation = audit.prior_pair(run, reader, at, 19, 19, prior)
     cursor = frozen[2][2][3][1]
     page, rows = audit.last_pause(run, read, cursor)
@@ -41,12 +51,7 @@ def recover(run, batch, heights, *, capacity):
     proof = restart.expand_requests(run, batch, heights, capacity, first, second, original, answer[1],
                                     earlier, writers, initial=count, min_head=count, max_head=20)
     full = [*frozen[2][2][:3], [["User", "query-send"], *chunk, *proof["second"]["context"][3][1:]]]
-    proof["current"] = past.expanded_note(run, current, frozen[0][:3], current["recipe"], full, capacity)
-    if following["status"] == "Unreported":
-        context = ["Context", full[1], ["Question", current["event"], step], full[3]]
-        following.update(key=debit[3], spent=2, cap=2, destination="Unknown")
-        following = past.expanded_note(run, following, fields[:3], fields[3], context, capacity)
-    return dict(proof, successor=following)
+    return proof, full
 
 
 def sealed_pair(run, reader, at, prior, answer, observed, pair, writers):

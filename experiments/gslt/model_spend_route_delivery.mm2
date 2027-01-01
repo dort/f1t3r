@@ -1,0 +1,36 @@
+; The previous report is read later than the delivery. Its own observation
+; height must agree with both rebuilt requests.
+(exec 11 (, (Won $v 40 $first $one) (Won $v 41 $second $two)
+            (Rebuilt $v $at 40 Released $first $one)
+            (Rebuilt $v $at 41 Archived $second $two)
+            (Earlier $v $at 17 19 $decision $first $second)
+            (Pair $v 18 $first $second $decision)
+            (Written $v $decision $page $context) (Pause $v $page))
+         (, (Prior $v $second $context)))
+
+; Match the pinned Note, subsequent historical lookup, and winning grant.
+(exec 12 (, (Prior $v $second $context)
+            (ModelStarted $v $grant $step $start $route $bytes)
+            (Status $v $at 19 $second $slot $offer $send $phase)
+            (History $v 19 19 $grant $slot)
+            (Current $v $at 43 $step $start $route $context $bytes $send $phase Unknown)
+            (Helper $v $offer $send $accepted))
+         (, (Check $v $step $start $send $phase $accepted)))
+
+; A held job is compatible with zero or one matching delivery.
+(exec 13 (, (Check $v $step $start $send $phase $accepted)
+            (Unknown $v $send $hold)
+            (Held $v $phase $send $hold))
+         (, (Waiting $v $step $start $hold $accepted)))
+(exec 14 (, (Waiting $v $step $start $hold $accepted) (Log $v $accepted Empty))
+         (, (Action $v HeldEmpty $step $start $hold)))
+(exec 15 (, (Waiting $v $step $start $hold $accepted) (Log $v $accepted $accepted))
+         (, (Action $v HeldDelivered $step $start $hold)))
+
+; Verify the owner's statement against an independent destination log.
+(exec 16 (, (Check $v $step $start $send $phase $accepted)
+            (Unknown $v $send $hold)
+            (Confirm $v $hold $accepted $owner)
+            (OwnerConfirmed $v $phase $send $hold $owner)
+            (Log $v $accepted $accepted))
+         (, (Action $v Confirmed $step $start $owner)))
