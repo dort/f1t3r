@@ -17,7 +17,7 @@ class Paired(history.History):
             "routePair!(facts, store, job, journal, index, position, height, *result)")
         prior = f'            ["{run}", ["RouteHistory", position]] =>'
         layer = Path(__file__).with_suffix(".rho").read_text().replace("WINDOW", str(model_clients.WINDOW))
-        for old, new in (("routeHistory, checkSpend,", "routeHistory, routePair, checkSpend,"),
+        for old, new in (("routeHistory, ", "routeHistory, routePair, "),
                          ("  contract entry(", layer + "\n  contract entry("), (prior, route + prior)):
             require(source.count(old) == 1, "unexpected route history installation")
             source = source.replace(old, new)

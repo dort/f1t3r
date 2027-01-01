@@ -1,0 +1,69 @@
+  // At Rest the most recent Pause and both grants are still at the
+  // head. The current program can already have been rolled back.
+  contract routePaused(@facts, @store, @job, @journal, @index, @height, out) = {
+    match [facts, job, index] {
+      [["State", ["Turn", ["Rest"]], ["At", ["Number", n]], ["Past", [cursor]], ["Ready"]],
+       [], [count, [ask, start], _, [input, 2, 2, key, []]]] => {
+        if (count > 4 and key == [ask, start]) {
+          new loaded, found in {
+            readPage!([cursor], cursor, *loaded) |
+            routePair!(facts, store, job, journal, index, count, height, *found) |
+            for (@page <- loaded; @pair <- found) {
+              match [page, pair] {
+                [[["Checkpoint", position, total, _],
+                  [["Rested"], ["Did", "send.0", ["OwnerConfirmed", accepted, _, _]],
+                   ["Did", "open_tasks", result], ["User", "query-send"], ["Checkpoint", prior, size, _]]],
+                 [_, [_, _, _, _, [_, [_, ["ModelNote", _, _, ["Context", _, _, past],
+                   ["send.0", "fixture", _, _, ["Number", answered], _, note, value], _, _],
+                   ["helper", winner, _], [_, debit]]]], _]] => {
+                  if (position == (prior + 1) and total == (size + 4) and
+                      n == (position + count + 10) and n == (answered + 2) and
+                      debit == index.nth(3) and result == value and
+                      past == [["User", "query-send"], page.nth(1).nth(4)] and
+                      accepted == ["Accepted", "RUN_ID", pair.nth(1).nth(4).nth(1).nth(1).nth(4), winner]) {
+                    new checked in {
+                      replayPaused!(journal.nth(0), pair.nth(1).nth(4).nth(1).nth(1), *checked) |
+                      for (@saved <<- @[*confirmations, note, winner]) {
+                        for (@valid <- checked) {
+                          if (valid and saved == page.nth(1).nth(1)) { out!([page] ++ pair) }
+                          else { out!([]) }
+                        }
+                      }
+                    }
+                  } else { out!([]) }
+                }
+                _ => out!([])
+              }
+            }
+          }
+        } else { out!([]) }
+      }
+      _ => out!([])
+    }
+  } |
+
+  // The archived store and question are private inputs to the ordinary
+  // adoption check and GSLT tool path. Discard all proposed state.
+  contract replayPaused(@decisions, @record, out) = {
+    match record {
+      ["ModelNote", _, base, ["Context", store, question, past], offer, prediction, _] => {
+        new copy, adopted, replayed in {
+          copy!(["State", ["NoTurn"], ["At", ["Number", (offer.nth(4).nth(1) + 1)]],
+                 ["Past", past], ["Model", offer.nth(4)]]) |
+          for (@before <- copy) {
+            queryAttempt!(before, store, question, decisions, *adopted) |
+            sendStep!("helper", ["Answer", offer.nth(4), ["Wants", "open_tasks"]], offer.nth(6),
+                      before, store, question, *replayed) |
+            for (@current <- adopted; @kind, @after, @chosen, @waiting, @effect, @details <- replayed) {
+              out!(current == [[], base, ["AwaitAnswer", offer.nth(4), ["Context", store, question, past]]] and
+                   kind == "Note" and chosen == store and waiting == ["Offered", offer] and effect == ["Quiet"] and
+                   details == [store.nth(1), offer.nth(7), prediction] and
+                   after == ["State", ["Turn", ["Think"]], before.nth(2),
+                             ["Past", [["Did", "open_tasks", offer.nth(7)]] ++ past], ["Ready"]])
+            }
+          }
+        }
+      }
+      _ => out!(false)
+    }
+  } |

@@ -87,7 +87,7 @@ def evidence(path, other, report, verdict, scheduled, state, view, proof):
     yield [tuple(swap.get(field, field) for field in fact) for fact in facts], None
 
 
-class NoteTests(RestartFixture):
+class NoteFixture(RestartFixture):
     def note41(self, path, client, who, style, late=None):
         released, verdict = self.release40(path, client, late)
         won, grant = self.win41(self.resume(released), who)
@@ -103,6 +103,8 @@ class NoteTests(RestartFixture):
         other.send, = details
         return verdict, other, won, noted, started
 
+
+class NoteTests(NoteFixture):
     def peek(self, state, role="runner", at=21123):
         return issue(self.model, state, role, ["RouteNote"], "peek", at)
 

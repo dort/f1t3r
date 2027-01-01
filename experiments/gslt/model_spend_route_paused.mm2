@@ -1,0 +1,56 @@
+; Reconstruct the two attempts independently. The handler and winning
+; verdicts are available only to this comparison.
+(exec 11 (, (Won $v $n $event $step $start $repair $recipe $who $route $at)
+            (Reserved $v $n $event $step $start $repair $recipe $who $route $at)
+            (Rebuilt $v $n $event $step $start $repair $recipe $who $route $at $used 2 $request Unknown)
+            (Debit $v $event $used 2 $step $start)
+            (Prepared $v $n $step $route $request $response)
+            (Handler $v $route $step $request 200 $response))
+         (, (Exchange $v $n $event $step $start $repair $who $route $used $response)))
+(exec 12 (, (Exchange $v $n $event $step $start $repair clientA East1 $used $body))
+         (, (Checked $v $n $event $step $start $repair clientA East1 $used $body)))
+(exec 13 (, (Exchange $v $n $event $step $start $repair clientB West1 $used $body))
+         (, (Checked $v $n $event $step $start $repair clientB West1 $used $body)))
+
+; The approval names the first report. A late response stays there.
+(exec 14 (, (Checked $v 40 $event $step $start $repair $who $route 1 $body)
+            (ModelReported $v $writer $at $who $start $step NoReply)
+            (Superseded $v $decision SupersedeModel 40 $event $step $repair $start $writer owner)
+            (Report $v $height 18 17 $step $start $writer $at NoReply $decision Archived)
+            (Released $v $height 17 $writer $at NoReply $decision))
+         (, (Closed $v $height $event $step $start $repair $route $body)))
+(exec 15 (, (Closed $v $height $event $step $start $repair $route $body)
+            (Scheduled $v Empty) (Saved $v Empty) (Recovered $v Empty))
+         (, (First $v $height $event $step $start $repair $route Empty)))
+(exec 16 (, (Closed $v $height $event $step $start $repair $route $body)
+            (Scheduled $v $writer $at $body) (Saved $v $writer $at $body) (Recovered $v $writer $at $body))
+         (, (First $v $height $event $step $start $repair $route $writer)))
+
+; The second grant produced the value in the sealed page. The owner
+; statement and Pause must belong to this Note and this helper.
+(exec 17 (, (Checked $v 41 $event $step $start $repair $who $route 2 $body)
+            (Note $v $note $at $repair $value $prediction $start $who)
+            (Slot $v $height 18 18 $prior $first $offer $note $at $value $prediction $body helper $send $sent)
+            (Archived $v $height 18 $note $at $value $prediction 200 $body helper $send $sent Unknown)
+            (Started $v $offer $event $step 41 $repair $note $value $send $sent))
+         (, (Second $v $height $event $prior $first $repair $start $route $offer $send $value $sent)))
+(exec 18 (, (Second $v $height $event $prior $first $repair $start $route $offer $send $value $sent)
+            (Recorded $v $send $hold $owner $accepted)
+            (Pause $v $cursor $page)
+            (Sealed $v $cursor $page Rested send.0 OwnerConfirmed $accepted $offer $send $hold $owner open_tasks $value)
+            (Confirmation $v $cursor OwnerConfirmed $send $hold $owner))
+         (, (Statement $v $height $event $prior $first $repair $start $route $cursor $owner $accepted)))
+
+; Only an explicit count from the independent destination can distinguish
+; these two fixtures. An absent log supports neither conclusion.
+(exec 19 (, (Destination $v 1 $accepted)) (, (Observed $v Received $accepted)))
+(exec 20 (, (Destination $v 0 Empty)) (, (Observed $v NoArrival Empty)))
+(exec 21 (, (Statement $v $height $event $prior $first $repair $start $route $cursor $owner $accepted)
+            (Observed $v Received $accepted))
+         (, (Compared $v $height $event $prior $first $repair $start $route $cursor $owner Received)))
+(exec 22 (, (Statement $v $height $event $prior $first $repair $start $route $cursor $owner $accepted)
+            (Observed $v NoArrival Empty))
+         (, (Compared $v $height $event $prior $first $repair $start $route $cursor $owner NoArrival)))
+(exec 23 (, (First $v $height $event $step $first $repair $route $late)
+            (Compared $v $height $event $step $first $repair $start $next $cursor $owner $result))
+         (, (Action $v $result $first $route $late $start $next $cursor $owner)))

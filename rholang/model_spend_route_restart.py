@@ -102,10 +102,7 @@ def _recover(run, batch, heights, capacity, command):
             status = "Noted"
         case _:
             raise ValueError("wrong second outcome")
-    second = decision.check_grant(first, step, fields, debit, view[1], writers)
-    require(second is not None, "missing successor grant")
-    second.update(status=status, position=18, key=[step, second["start"]], spent=2, cap=2,
-                  event=first["event"], repair=first["repair"], recipe=fields[3], observed=at)
+    second = successor(first, step, fields, debit, view[1], writers, status)
     if status == "Held":
         repair.no_reply(second, writers, at, *phase[4:])
     else:
@@ -114,6 +111,20 @@ def _recover(run, batch, heights, capacity, command):
         answer, _ = audit.prior_pair(run, reader, at, 18, 17, latest)
         supersede.checked_note(run, view[2][0], answer, second, writers)
         second["noted"] = phase[6]
+    return expand_requests(run, batch, heights, capacity, first, second, frozen, fields, latest, writers)
+
+
+def successor(first, step, fields, debit, reservation, writers, status):
+    second = decision.check_grant(first, step, fields, debit, reservation, writers)
+    require(second is not None, "missing successor grant")
+    second.update(status=status, position=18, key=[step, second["start"]], spent=2, cap=2,
+                  event=first["event"], repair=first["repair"], recipe=fields[3], observed=first["observed"])
+    return second
+
+
+def expand_requests(run, batch, heights, capacity, first, second, frozen, fields, latest, writers):
+    """Both frozen requests use the same earlier Past, including after the next Pause."""
+    step = second["key"][0]
     full = fresh.follow(run, batch, heights, capacity, frozen, latest, first["previous"], writers, initial=18)
     following = ["Context", full[1], ["Question", first["event"], step], full[3]]
     return dict(first=past.expanded_note(run, first, frozen[0][:3], first["recipe"], full, capacity),

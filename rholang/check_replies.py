@@ -186,7 +186,7 @@ def check_path(path, contract):
         if channel == CONFIRMATION:
             require((contract, operation) in (("saveConfirmation", "!"), ("readRecorded", "<<-"),
                                               ("repairPage", "<<-"), ("spendPast", "<<-"),
-                                              ("spendConfirmation", "<<-"))
+                                              ("spendConfirmation", "<<-"), ("routePaused", "<<-"))
                     and count == 1, "unexpected confirmation operation")
             continue
         if channel == NOTE:
@@ -355,6 +355,65 @@ def live_route_entry(kind, reader, target=None):
         "effect": ["Quiet"], "details": [*actual.toString(), record]}) } } } } else {
         reply!({HEIGHT_FIELD "run": "RUN_ID", "kind": "Ignored", "effect": ["Quiet"], "details": []}) } } }"""
             % (kind, reader, f'"{target}", ' if target else "", kind))
+
+
+ROUTE_PAUSED_GUARDS = (
+    live_route_entry("RoutePaused", "routePaused"),
+    ("routePaused", CONFIRMATION, """
+        match [facts, job, index] {
+        [["State", ["Turn", ["Rest"]], ["At", ["Number", n]], ["Past", [cursor]], ["Ready"]],
+        [], [count, [ask, start], _, [input, 2, 2, key, []]]] => {
+        if (count > 4 and key == [ask, start]) {
+        new loaded, found in {
+        readPage!([cursor], cursor, *loaded) |
+        routePair!(facts, store, job, journal, index, count, height, *found) |
+        for (@page <- loaded; @pair <- found) {
+        match [page, pair] {
+        [[["Checkpoint", position, total, _],
+        [["Rested"], ["Did", "send.0", ["OwnerConfirmed", accepted, _, _]],
+        ["Did", "open_tasks", result], ["User", "query-send"], ["Checkpoint", prior, size, _]]],
+        [_, [_, _, _, _, [_, [_, ["ModelNote", _, _, ["Context", _, _, past],
+        ["send.0", "fixture", _, _, ["Number", answered], _, note, value], _, _],
+        ["helper", winner, _], [_, debit]]]], _]] => {
+        if (position == (prior + 1) and total == (size + 4) and
+        n == (position + count + 10) and n == (answered + 2) and
+        debit == index.nth(3) and result == value and
+        past == [["User", "query-send"], page.nth(1).nth(4)] and
+        accepted == ["Accepted", "RUN_ID", pair.nth(1).nth(4).nth(1).nth(1).nth(4), winner]) {
+        new checked in {
+        replayPaused!(journal.nth(0), pair.nth(1).nth(4).nth(1).nth(1), *checked) |
+        for (@saved <<- @[*confirmations, note, winner]) {
+        for (@valid <- checked) {
+        if (valid and saved == page.nth(1).nth(1)) { out!([page] ++ pair) }
+        else { out!([]) }
+        } }
+        } } else { out!([]) }
+        } _ => out!([])
+        } }
+        } } else { out!([]) }
+        } _ => out!([])
+        }"""),
+    ("replayPaused", "sendStep", """
+        match record {
+        ["ModelNote", _, base, ["Context", store, question, past], offer, prediction, _] => {
+        new copy, adopted, replayed in {
+        copy!(["State", ["NoTurn"], ["At", ["Number", (offer.nth(4).nth(1) + 1)]],
+        ["Past", past], ["Model", offer.nth(4)]]) |
+        for (@before <- copy) {
+        queryAttempt!(before, store, question, decisions, *adopted) |
+        sendStep!("helper", ["Answer", offer.nth(4), ["Wants", "open_tasks"]], offer.nth(6),
+        before, store, question, *replayed) |
+        for (@current <- adopted; @kind, @after, @chosen, @waiting, @effect, @details <- replayed) {
+        out!(current == [[], base, ["AwaitAnswer", offer.nth(4), ["Context", store, question, past]]] and
+        kind == "Note" and chosen == store and waiting == ["Offered", offer] and effect == ["Quiet"] and
+        details == [store.nth(1), offer.nth(7), prediction] and
+        after == ["State", ["Turn", ["Think"]], before.nth(2),
+        ["Past", [["Did", "open_tasks", offer.nth(7)]] ++ past], ["Ready"]])
+        } }
+        } }
+        _ => out!(false)
+        }"""),
+)
 
 
 ROUTE_RESTART_GUARDS = (
@@ -1170,6 +1229,9 @@ class Processes:
         require(restart == ("reportRoute" in bodies) and (not restart or decision),
                 "route restart needs both reservations and the shared pair lookup")
         paired = "routePair" in bodies
+        paused = "routePaused" in bodies
+        require(paused == ("replayPaused" in bodies) and (not paused or paired),
+                "paused read requires the archived pair and private replay")
         released = "routeRelease" in bodies
         walk = "routeWalk" in bodies
         if (historical or fresh or claimed or offered or held or decision or paired or released or walk
@@ -1264,10 +1326,17 @@ class Processes:
                             "unexpected routed restart")
                     guards += ROUTE_RESTART_GUARDS
                 if paired:
-                    require(self.tokens.count("routePair") == 3 and self.signatures["routePair"] ==
+                    require(self.tokens.count("routePair") == 3 + paused and self.signatures["routePair"] ==
                             ["@facts", "@store", "@job", "@journal", "@index", "@position", "@height", "out"],
                             "unexpected route pair reader")
                     guards += ROUTE_PAIR_GUARDS
+                if paused:
+                    require(self.tokens.count("routePaused") == 3 and
+                            self.signatures["routePaused"] == self.signatures["spendPast"] and
+                            self.tokens.count("replayPaused") == 3 and self.signatures["replayPaused"] ==
+                            ["@decisions", "@record", "out"],
+                            "unexpected paused route reader")
+                    guards += ROUTE_PAUSED_GUARDS
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],
@@ -1330,7 +1399,8 @@ class Processes:
             require("pages" in self.tokens[:self.tokens.index("in")]
                     and {"pastInfo", "sealPast", "readPage"} <= bodies.keys()
                     and self.tokens.count("sealPast") == 3
-                    and self.tokens.count("readPage") == 3 + len({"repairPage", "spendPast", "spendPage"} & bodies.keys())
+                    and self.tokens.count("readPage") == 3 + len(
+                        {"repairPage", "spendPast", "spendPage", "routePaused"} & bodies.keys())
                     and self.tokens.count(PAGE) == 2, "unexpected Past page channels")
             for name, token, pattern in (
                 ("entry", "sealPast", 'if (kind == "Pause") { sealPast!(after, *actual.toString(), *sealed) }'),
@@ -1353,7 +1423,7 @@ class Processes:
                     and self.tokens.count("saveConfirmation") == 3
                     and self.tokens.count("readRecorded") == 3 + len({"pastPair", "repairLink"} & bodies.keys())
                     and self.tokens.count(CONFIRMATION) == 2 + len(
-                        {"repairPage", "spendPast", "spendConfirmation"} & bodies.keys()),
+                        {"repairPage", "spendPast", "spendConfirmation", "routePaused"} & bodies.keys()),
                     "unexpected confirmation channels")
             start = bodies["saveConfirmation"]
             writer = TOKEN.findall("{ @[*confirmations, note, winner]!(row) | out!(true) }")
