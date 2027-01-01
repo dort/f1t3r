@@ -1277,6 +1277,16 @@ in 22 offline reads. Only the independent destination logs
 established arrivals at 49, 51 and 53. Recovery authorized no
 call or delivery.
 
+[At input 55](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-read-at-input-55),
+a single runner peek checked five seals against Hear or the
+open Ask. The worker recovered eight requests and kept the
+first observation in 10,080 offline races. After rollback
+it retained the restored store at Hear and excluded the
+fallback Question. After Buffer 55 even an unchanged prompt
+could hide a substituted Resume writer. MM2 detected the
+change against the original command. Recovery authorized
+no call or delivery.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

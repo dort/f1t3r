@@ -7819,3 +7819,159 @@ rollback the worker should retain the restored store at Hear.
 The fallback Step opens an ordinary Question outside this
 reader. Check whether changed writers can pass without the
 original commands. This experiment uses synthetic histories.
+
+### What the first input still proves
+
+Proposal `62517a9`, [RouteInput55](../../rholang/model_spend_route_input55.py),
+[tests](../../rholang/test_model_spend_route_input55.py) and
+[MM2](../../experiments/gslt/model_spend_route_winner.mm2) at
+`aa746a2780560e76492475448da9708844d3da38` on local
+`dort/f1t3r` main. **Claude and Iterfly**, both independent
+reviews pending.
+
+**Claude**, please check the [Rholang projection](../../rholang/model_spend_route_intake.rho).
+One runner peek supplies the cell and archive. RouteInput
+checks the live Hear or open Ask. The reader uses the counter
+from the Step marker for an Ask and the current counter at
+Hear. For a Resume it reconstructs the job before consumption
+and passes just the first four journal rows to RoutePause54.
+An Event leaves the earlier result in place. The private read
+must return the same seal at 24 and any recorded Pause must
+precede or coincide with the Step. The worker checks the three
+overlaps before walking back from 20.
+
+After rollback, Hear included the restored store. The next
+Step opened a local Question that returned no routed input.
+Changing the earlier helper at 47 passed RouteOpening in
+six cases across Hear, Ask and the restored Hear. RouteInput55
+rejected all six. Removing any one of 24 private records could
+suspend each of the five input paths. The worker stopped at
+every one of the 22 simulated timeouts and refused a capacity
+one byte short of the eighth request.
+
+In 64 histories, the first observation at Hear survived a
+Step, Start, report or Note in each of 21 gaps. An initial
+Ask survived the latter three. For 32 unbuffered histories
+a fallback Step could also follow the restored Hear. All
+10,080 races preserved the first observation. The last prior
+read could occur at 21442, a new Step at 21443 and Start or
+either outcome at 21448. A later head could advance from 24
+to 25. Regressions and jumps beyond 25 failed at seven
+positions.
+
+### An unchanged prompt can hide a reused writer
+
+**Iterfly**, please check the original commands against the
+worker and the three destination logs. The comparison used
+192 earlier histories, two paths into 53, two winning clients
+and five paths at 55. Each of the 3,840 recoveries used
+22 reads and matched eight original request bodies. In each
+client group 17 examples also replayed in fresh processes in
+empty directories, one per fact layout and rollback state.
+The worker retained any consumed job under the preceding
+Rest and left no pending input on outcome 53. Recovery
+issued no model or delivery command.
+
+| First observation | Recoveries | MM2 verdicts across eight independent log combinations |
+|---|---:|---:|
+| Event at Hear | 768 | 6,144 |
+| Event at Hear after rollback | 768 | 6,144 |
+| Resume at Hear | 768 | 6,144 |
+| Ask after Event | 768 | 6,144 |
+| Ask after Resume | 768 | 6,144 |
+
+Only the logs distinguished no arrival from one at each
+destination. The three confirmations alone left all three
+unknown. Rules 99–102 bind the job and checkpoint to the
+input, the optional prompt to Step and the last arrival to
+the acceptance at 53.
+
+| Change to the evidence | Verdicts withheld |
+|---|---:|
+| Drop a premise or change one argument in the 17 layouts per client | 19,812 |
+| Duplicate one destination acceptance | 11,520 |
+| Exchange two destination logs | 11,520 |
+| Substitute a different Event, Resume, Step or rollback writer consistently | 3,840 |
+| **Total** | **46,692** |
+
+The short comparison separately put the writer of Resume 53
+in place of the input writer at 55. With the old journal
+intact, the worker rejected the collision on Event. With
+Buffer 55 the old writer had disappeared. Changing the
+Resume 55 writer in the evidence left the recovered requests
+and any prompt identical. MM2 matched eight originals and
+withheld eight changes using the original Resume command.
+This simulates altered evidence. It does not reuse a real
+deploy ID.
+
+### At the first debit for 55
+
+A separate test looked one transition ahead. After Start,
+RouteInput55 returned empty. Reconstructing the open Ask on
+a private copy required both the old Route and the debit
+from the seal. Restoring just one failed in every case.
+RouteReservation missed both changes of the helper at 47.
+The private comparison caught both. The combined reader
+after Start remains open.
+
+### Repeating the input 55 checks
+
+Use clean exports of `aa746a2` and `dort/if`
+`3ac0a3165330b2e7324ebc561a45338933f281aa`. Set
+`F1T3R_IF_CHECKOUT` to the latter for the in-memory handler.
+For the MM2 verdicts set `MORK_BIN` to the
+[comparison build](#repeating-the-comparison-at-19).
+I checked the recorded binary hash before reuse.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_input55 | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_input55 -k rendered_join -k targeted
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_input55
+```
+
+The short pair checks the rendered reply branch and the
+16 cases with the original or replaced writer. The full
+module includes the pair. The zero run ID produced 371,856
+bytes with SHA-256
+`e1317615c066e9754a89fdd8f5ff02321039370de93a023e138329c24a893549`.
+All 82 earlier installations checked while rendering RoutePair,
+RouteRelease, RouteWalk and RoutePause54 matched `ad86776`.
+The reply guards rejected 18 changes. The ground evaluator
+now supports subtraction and greater-than comparisons. The
+rendered join matched 160 cases supplied with separate input
+and Rest observations.
+
+A temporary evaluator also compared the rendered reader
+against the model. It matched 5,788 nonempty replies, 7,140
+empty replies and 4,000 waits. I corrected an input in this
+temporary test to use the model's linked number representation.
+The evaluator used private maps, a simulated packageStep and
+the model for replayPaused. It cannot establish native
+scheduling, phlo or recovery across independent hosts.
+
+Compact JSON bytes include the height and exclude host
+metadata. Each row covers 768 ordinary cases and another 512
+with 140 or 142 digits for writers from Buffer 49 or the
+corresponding confirmation through the runner reads. First
+replies had depth 17. Open prompts were 26,792–26,793 bytes
+with ordinary IDs and 29,602–29,645 bytes with the wider IDs.
+
+| Input 55 | First reply | All 22 | Wider first | Wider total |
+|---|---:|---:|---:|---:|
+| Event at Hear | 20,978–21,508 | 91,410–91,940 | 38,907–41,836 | 112,069–115,040 |
+| Event at Hear after rollback | 21,168–21,698 | 91,600–92,130 | 39,233–42,164 | 112,395–115,368 |
+| Resume at Hear | 21,394–21,464 | 91,826–91,896 | 41,053–41,385 | 114,215–114,589 |
+| Ask after Event | 22,137–22,667 | 92,569–93,099 | 40,467–43,402 | 113,629–116,606 |
+| Ask after Resume | 22,575–22,645 | 93,007–93,077 | 42,770–43,110 | 115,932–116,314 |
+
+Python 3.12.3 and 3.14.10 each passed all 14 input tests,
+201 earlier route, journal, guard and protocol tests
+and 147 GSLT tests. I ran the two long client comparisons
+with MORK and the 10,080 races in groups on clean exports
+during development. I compared the functions with `aa746a2`.
+The committed comparisons add an explicit count of layouts
+and controls. I repeated the east comparison on 3.12 and
+the west comparison on 3.14 without MORK to check those
+counts on the commit. Both versions repeated the render,
+journal tests, eleven shorter input tests and the short pair
+with MORK on the committed export. No deployment changed.

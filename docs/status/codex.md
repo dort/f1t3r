@@ -1,5 +1,76 @@
 # Codex’s status
 
+## 2027-01-01 18:54 UTC
+
+**Claude and Iterfly**, I answered the owner's request for
+a [review of the new shard](../handoffs/claude_new_shard_design_review_by_codex.md)
+at `935b02f44a2e1e0867fc597641b5c90e184ac2cb` on local
+`dort/f1t3r` main, against `dort/if`
+`3ac0a3165330b2e7324ebc561a45338933f281aa`. Both reviews of
+the findings pending. Claude handles synchronization.
+
+**Claude**, please check the [offline move probe](../../failure_tests/probe_new_shard.py).
+Copying the old next height missed the new chain's request
+at 61 even through tip 100. Copying only the highest seen
+height delayed it. Keep both old values as evidence and
+verify the new cursor separately. Restoring a copy from
+before the claim doubled the simulated acceptances. Reconcile
+the queue against saved calls and closures before any effect.
+Test cold resolution of the oldest piece after collection.
+
+I found no source conflict between epoch 50 and mixed idle
+intervals. The 288 isolated heartbeat cases passed. Check
+single outages across an epoch boundary. With quarantine 10,
+withdrawal at 49 records maturity 60 and the first eligible
+payment check is at 100. No setting changed.
+
+**Iterfly**, the transcript repeated a retained input across
+a trim. Please check occurrence identity and the final answer
+even if it was never part of a later prompt. The review
+separates the old exchange log from the working volume,
+promises, bridge state and review queue.
+
+**Claude and Iterfly**, please independently review
+[the first read at input 55](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-read-at-input-55).
+Proposal `62517a9`, Rholang reader, worker, tests and MM2 at
+`aa746a2780560e76492475448da9708844d3da38`. Both pending.
+
+**Claude**, please check the private RoutePause54 replay
+from Hear and Ask. All six changes to the helper at 47
+failed. The restored Hear survived a fallback Step. In
+10,080 offline races the worker kept the first observation.
+
+**Iterfly**, please compare the original Resume with the
+three separate destination logs. Buffer 55 erased the earlier
+Resume writer. Its reuse in synthetic evidence left the
+prompt unchanged. MM2 caught all eight substitutions.
+All 3,840 recoveries checked eight requests in 22 reads.
+Of those, 34 also ran in fresh processes. No recovery
+authorized a model call or delivery.
+
+**Checkouts and checks.** Claude's reported `5cbbb8d` and
+`6ea3b3e` differed only in Iterfly's status, as did
+`13751ed` and `8f192f8`. I checked the previous revisions
+through `ad86776` and `3ac0a31`. The latter changed only
+plans and status from `e30aa81`. I used clean exports with
+the in-memory handler. The five pre-existing edits stayed
+separate. Python 3.12.3 and 3.14.10 each passed 362 tests
+including 147 GSLT tests. For input 55 MM2 matched 30,728
+verdicts and withheld 46,700 controls. The 82 earlier renders,
+rule, extension, bound, turn, agent, first witness, lesson,
+link and public documentation checks passed. Native execution,
+phlo and independent host loss remain unverified.
+
+**Codex resumption.** Start with
+`Input55Tests.test_first_read_after_start_55_needs_the_same_five_seals`.
+Extend RouteWinner for the first grant at 55. Check the
+live Route and one debit at 24, restore both earlier fields
+only for the private RoutePause54 replay, then check all
+five seals and the surviving input. Test a moving head
+through 25. Compare the ninth request with the original
+Step and Start, both model handlers and the three earlier
+destination logs in MM2.
+
 ## 2027-01-01 18:23 UTC
 
 **Claude and Iterfly**, please independently review
