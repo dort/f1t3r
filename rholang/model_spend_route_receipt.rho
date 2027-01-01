@@ -51,7 +51,7 @@
                                           height, *replay) |
                               for (@result <- replay) {
                                 match result {
-                                  [grant, ["Unreported", _, _, _, _, attempt], trail, HISTORY] => {
+                                  PATTERN => {
                                     if (grant == saved and seal == [page, [height, position, position, old, slot]] and
                                         attempt == [[priority, through, claim, recipe], base,
                                           ["AwaitAnswer", offer.nth(4), ["Context", original, question, rows]]]) {

@@ -156,12 +156,18 @@ def checked_successor(run, reader, at, view, position, previous, writers):
     return item, assignment, chunk
 
 
+def check_displaced(journal, trail, number):
+    """An empty replay prefix cannot establish either an Event or an empty job."""
+    check_receipt(dict(journal=journal, trail=trail), dict(
+        journal=[["Number", number], ["Unknown"], ["Unknown"]], trail=["Unknown"]))
+
+
 def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=None, outcome=None, archive=None,
             delivery=None, max_head=22):
     """A later input may project this Rest privately. Check it before reading further."""
     require(outcome is None or winner is None, "conflicting input phases")
     require(live is None or (winner is None and outcome is None), "input requires a sealed predecessor")
-    require(delivery is None or (outcome is not None and archive is None), "delivery requires an outcome")
+    require(delivery is None or (outcome is not None and outcome[0] == "Helper"), "missing delivery phase")
     require(isinstance(view, list) and len(view) == 4, "missing closed turn")
     latest, prior, journal, trail = view
     at = heights[-1][2]
@@ -179,16 +185,19 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
         newest, repeated, local, evidence = archive
         check_receipt(dict(seal=repeated), dict(seal=[latest[0], [at, 21, 22, *latest[1][3:]]]))
         grant, granted, newest_chunk = checked_successor(run, reader, at, newest, 22, item, writers)
-        queued = checked_journal(grant, local, evidence, writers)
+        if queued:
+            # Buffer 53 replaced the journals at both 50 and 48.
+            check_displaced(local, evidence, 50)
+        else:
+            queued = checked_journal(grant, local, evidence, writers)
         if not has_input:
             grant["pending_input"] = queued
         current = grant["context"]
     displaced = bool(queued)
     if displaced:
-        # Buffer 51 overwrites the only journal for both preceding inputs.
+        # Buffer 51 or 53 overwrote the journal for the preceding inputs.
         # Check the surviving sources as writers, never as proof of Event.
-        check_receipt(dict(journal=journal, trail=trail), dict(
-            journal=[["Number", 48], ["Unknown"], ["Unknown"]], trail=["Unknown"]))
+        check_displaced(journal, trail, 48)
         pending = []
     else:
         pending = checked_journal(item, journal, trail, writers)
@@ -202,8 +211,6 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
     if has_outcome:
         if outcome is not None and not observed:
             status, saved, head, evidence = outcome
-            if delivery is not None:
-                require(status == "Helper", "missing delivery phase")
             grant, granted, current = result.checked_outcome(
                 run, reader, at, status, saved, head, item, writers, position=22, delivery=check)
             writers.extend(grant["key"])
@@ -224,11 +231,15 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
     if observed:
         status, saved, head, journal_at_start = outcome
         claim, claim_fields, question = result.checked_outcome(
-            run, reader, at, status, saved, head, predecessor, writers, position=23)
+            run, reader, at, status, saved, head, predecessor, writers, position=23, delivery=check)
     if winner is not None or observed:
         writers.extend(claim["key"])
-        opened = dict(asked=claim["through"] - model_clients.WINDOW, step=claim["key"][0])
-        intake.check_trail(journal_at_start, claim["event"], predecessor, opened, writers, prior=prior_journal)
+        if delivery is not None and delivery[0]:
+            require(journal_at_start == ["Unknown"], "Buffer replaced the current input journal")
+            writers.append(claim["event"])
+        else:
+            opened = dict(asked=claim["through"] - model_clients.WINDOW, step=claim["key"][0])
+            intake.check_trail(journal_at_start, claim["event"], predecessor, opened, writers, prior=prior_journal)
     if live is not None:
         match live:
             case [facts, ["Request", str(source)], live_trail, attempt, list(extra)]:

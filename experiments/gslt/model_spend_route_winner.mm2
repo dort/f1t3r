@@ -8,6 +8,12 @@
             (Rest $v $at 48 $job $events $pause $step $confirmed))
          (, (Prior $v $at $key $cursor $trail $job $events $step $confirmed)))
 
+; A later Buffer at 53 leaves the sealed sources, but no journal
+; for 47, 49 or 51. Match its job against the actual delivery.
+(exec 12 (, (Buffer53 $v $source49 $source51 $pending)
+            (Receipt51 $v $offer $delivery $phase $pending $events))
+         (, (Displaced53 $v $source49 $source51 $pending)))
+
 ; A new Buffer replaces the previous Resume evidence. Event leaves it intact.
 (exec 12 (, (Prior $v $at $key $cursor Empty Empty Empty Unknown Unknown)
             (Event47 $v query-send) (Event49 $v $source query-send))
@@ -25,6 +31,10 @@
 ; the question to the intended request, without naming a Resume.
 (exec 14 (, (Prior $v $at $key $cursor Unknown Unknown Unknown Unknown Unknown)
             (Buffer51 $v $source $pending) (Queued $v $pending))
+         (, (Input $v $at $key $cursor Unknown $source Unknown Unknown)))
+
+(exec 14 (, (Prior $v $at $key $cursor Unknown Unknown Unknown Unknown Unknown)
+            (Displaced53 $v $source $next $pending))
          (, (Input $v $at $key $cursor Unknown $source Unknown Unknown)))
 
 ; Check the command, winning receipt, frozen assignment and debit
@@ -142,6 +152,8 @@
          (, (Expected50 $v $writer Empty Empty $events $local Unknown)))
 (exec 37 (, (BufferedAt51 $v $pending $job $events $local $confirmed))
          (, (Expected50 $v Unknown $pending $job $events $local $confirmed)))
+(exec 37 (, (Displaced53 $v $source $next $pending))
+         (, (Expected50 $v Unknown Unknown Unknown Unknown Unknown Unknown)))
 (exec 38 (, (Closed49 $v $at $old $writer $route $step $pause $pending $accepted $cursor)
             (Expected50 $v $writer $pending $job $events $local $confirmed)
             (Peek50 $v $at 50 $job $events)
@@ -161,6 +173,8 @@
 (exec 42 (, (Resume51 $v $job $source $resume $journal)
             (Resumed51 $v $resume $journal))
          (, (Expected51 $v $job $source $resume $journal Empty)))
+(exec 42 (, (Displaced53 $v $previous $source $pending))
+         (, (Expected51 $v Unknown $source Unknown Unknown Empty)))
 (exec 43 (, (Paused50 $v $at $old $writer $route $step $local $accepted $cursor $job)
             (Expected51 $v $job $source $who $journal $extra)
             (Live51 $v $source $cursor $journal $attempt $extra)
@@ -263,3 +277,29 @@
 (exec 62 (, (ArrivalStatus51 $v $status $old $writer $local $who $accepted $route $step)
             (Destination51 $v $accepted $accepted))
          (, (Action $v $status Delivered $old $writer $local $who $route $step)))
+
+; During delivery at 51, compare the actual hold or confirmation
+; and keep both destination observations independent of the provider.
+(exec 63 (, (Noted51 $v Helper $status $old $writer $local $who $prior $route $step $delivery)
+            (HelperStart51 $v $offer $delivery $accepted)
+            (Decision51 $v $accepted $status $phase $pending $events)
+            (Receipt51 $v $offer $delivery $phase $pending $events)
+            (Recovered51 $v $phase $pending $events))
+         (, (Send51 $v $status $old $writer $local $who $prior $route $step $accepted $pending)))
+(exec 64 (, (Send51 $v $status $old $writer $local $who $prior $route $step $accepted Empty))
+         (, (CheckedSend51 $v $status $old $writer $local $who $prior $route $step $accepted)))
+(exec 65 (, (Send51 $v $status Unknown Unknown Unknown Unknown $prior $route $step $accepted $pending)
+            (Displaced53 $v $previous $source $pending))
+         (, (CheckedSend51 $v $status Unknown Unknown Unknown Unknown $prior $route $step $accepted)))
+(exec 66 (, (CheckedSend51 $v $status $old $writer $local $who $prior $route $step $accepted)
+            (Destination51 $v $prior Empty))
+         (, (At49 $v NoArrival $status $old $writer $local $who $route $step $accepted)))
+(exec 67 (, (CheckedSend51 $v $status $old $writer $local $who $prior $route $step $accepted)
+            (Destination51 $v $prior $prior))
+         (, (At49 $v Delivered $status $old $writer $local $who $route $step $accepted)))
+(exec 68 (, (At49 $v $first $status $old $writer $local $who $route $step $accepted)
+            (DestinationSend51 $v $accepted Empty))
+         (, (Action $v NoArrival $first $status $old $writer $local $who $route $step)))
+(exec 69 (, (At49 $v $first $status $old $writer $local $who $route $step $accepted)
+            (DestinationSend51 $v $accepted $accepted))
+         (, (Action $v Delivered $first $status $old $writer $local $who $route $step)))

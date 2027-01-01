@@ -42,7 +42,7 @@ class ArchiveFixture(LocalFixture):
 
 
 def evidence(script, ref, body, accepted, buffered, writer, cursor, view, proof, handlers, arrival, log, *,
-             atom=None):
+             atom=None, displaced=False):
     """Keep independent commands, prepared bytes and both logs out of the worker."""
     atom = atom or atoms()
 
@@ -55,12 +55,12 @@ def evidence(script, ref, body, accepted, buffered, writer, cursor, view, proof,
     decision = ["OwnerConfirmed", seen[3], hold, owner]
     snapshot = ["Sealed", saved, [at, count, slot, [], decision], trail, prior]
     rows, (_, old, heard, route, step) = outcome_evidence(
-        script, ref, body, "Archived", snapshot, proof, handlers, arrival, atom=atom, displaced=buffered)
+        script, ref, body, "Archived", snapshot, proof, handlers, arrival, atom=atom, displaced=buffered or displaced)
     item, rest = proof["outcome"], proof["rest"]
     if "heard" in proof or "grant" in proof or "outcome51" in proof:
         # The new input has consumed this job. Only the private Rest
         # can attest what was pending at the preceding Pause.
-        pending = rest["job"][1] if rest["job"] else []
+        pending = ["Unknown"] if displaced else rest["job"][1] if rest["job"] else []
         destination = "Destination51"
     else:
         pending = item["pending_input"]
@@ -78,7 +78,9 @@ def evidence(script, ref, body, accepted, buffered, writer, cursor, view, proof,
         (destination, atom([accepted]), atom(log)),
     ])
     suffix = [["Ask", writer, 21232], ["Pause", "pause50", 21233]]
-    if buffered:
+    if displaced:
+        writer = "Unknown"
+    elif buffered:
         queued = ["held49", "input51", "query-send"]
         expected = [["Buffered", "input51", 21209], ["Recorded", "owner49", 21210], *suffix]
         rows.extend([

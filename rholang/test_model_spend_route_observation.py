@@ -33,13 +33,17 @@ class Reads(Original):
 
 
 def evidence(script, prior, body, accepted, buffered, cursor, handlers, arrival, ref, answer, label,
-             view, proof, log, current, received):
+             view, proof, log, current, received, *, atom=None, displaced=False):
     """Only this comparison sees the original commands and both independent logs."""
-    atom = atoms()
+    atom = atom or atoms()
     *archive, phase, saved, head, journal = view
     rows, (delivery, old, writer, _, _, local) = archive_evidence(
-        script, prior, body, accepted, buffered, "local50", cursor, archive, proof, handlers, arrival, log, atom=atom)
-    who, _ = input_rows(rows, atom, buffered, journal, ref, [])
+        script, prior, body, accepted, buffered, "local50", cursor, archive, proof, handlers, arrival, log,
+        atom=atom, displaced=displaced)
+    if displaced:
+        who = "Unknown"
+    else:
+        who, _ = input_rows(rows, atom, buffered, journal, ref, [])
     item = proof["outcome51"]
     previous = archive[0][1][3]
     response = atom(model_body.response_bytes(answer).hex())
@@ -97,6 +101,17 @@ class ObservationFixture(ReservationFixture):
             return reads(commands)
 
         return reads, observation.recover(RUN, batch, [], capacity=capacity)
+
+    def delivery51(self, helper, at):
+        offer = model_flat.pack(helper[2][1])
+        held = self.apply(helper, "owner", ["Unknown", offer, "send51"], "held51", at, "Held")
+        queued = self.apply(held, "agent", ["Buffer", "held51", "query-send"], "input53", at, "Buffered")
+        confirm = ["Confirm", "held51", [["Accepted", RUN, offer, "send51"]]]
+        done = self.apply(held, "owner", confirm, "owner51", at, "Recorded")
+        recorded = self.apply(queued, "owner", confirm, "owner51", at, "Recorded")
+        local = self.apply(recorded, "agent", ["Step"], "local52", at, "Ask")
+        sealed = self.apply(local, "helper", ["Answer", ["Number", 52], ["Rests"]], "pause52", at, "Pause")
+        return held, queued, done, recorded, local, sealed
 
 
 class ObservationTests(ObservationFixture):
@@ -191,17 +206,6 @@ class ObservationTests(ObservationFixture):
                 other_bytes = model_body.response_bytes(model_body.reports("s51")[1 - encoding])
                 wrong = dict(row, response_body=base64.b64encode(other_bytes).decode())
                 controls.append((evidence(*args, label, view, proof, delivered, current, wrong)[0], None))
-
-    def delivery51(self, helper, at):
-        offer = model_flat.pack(helper[2][1])
-        held = self.apply(helper, "owner", ["Unknown", offer, "send51"], "held51", at, "Held")
-        queued = self.apply(held, "agent", ["Buffer", "held51", "query-send"], "input53", at, "Buffered")
-        confirm = ["Confirm", "held51", [["Accepted", RUN, offer, "send51"]]]
-        done = self.apply(held, "owner", confirm, "owner51", at, "Recorded")
-        recorded = self.apply(queued, "owner", confirm, "owner51", at, "Recorded")
-        local = self.apply(recorded, "agent", ["Step"], "local52", at, "Ask")
-        sealed = self.apply(local, "helper", ["Answer", ["Number", 52], ["Rests"]], "pause52", at, "Pause")
-        return held, queued, done, recorded, local, sealed
 
     def test_the_first_outcome_survives_changes_in_every_gap(self):
         for resumed, queued, client in product((False, True), (False, True), (A, B)):
