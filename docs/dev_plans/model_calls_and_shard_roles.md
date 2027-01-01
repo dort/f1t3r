@@ -434,14 +434,24 @@ five archived requests. Only an open Ask supplied a new
 prompt. No question or read supplied a grant. At Start the
 winning route and debit displaced both earlier fields.
 
+[After Start 49](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-winning-start-at-49),
+RouteWinner checked the live first debit before restoring both
+fields from seal 21 on a private copy. The earlier Pause still
+bounded the opening whenever its height survived. The worker
+recovered six requests and could not tell whether the last
+one had arrived. MM2 checked the winning client's exact bytes
+and both handler counts independently. At outcome 22 the
+[earlier helper claim](../handoffs/claude_and_iterfly_mm2_spend_route.md#losing-the-first-read-before-outcome-22)
+had also moved into the archive.
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
 separates receipt sizes from saved trace rows and sums the
 17 reads. RouteNext, RouteAnswer, RouteHelper, RouteStep,
 RouteRest, RouteChange, RouteInput, RouteGrant, RouteResult,
-RouteReceipt, RouteFollowing, RouteClosed and RouteIntake have
-only run offline.
+RouteReceipt, RouteFollowing, RouteClosed, RouteIntake and
+RouteWinner have only run offline.
 
 ## Can we drop the bridge?
 
@@ -1826,6 +1836,9 @@ Report successful continuation separately from safe holds.
 | f1t3r comparison at Hear and Ask 49 | `cc9e4323c80cd34830571dbd1dc19524002ca587` |
 | f1t3r RouteIntake, first read at Hear or Ask 49 | `026418ed9db422eadb6e75692d9863594949904e` |
 | f1t3r comparison of the route and debit after Start 49 | `d6b69b4b8e574e258b283c41f6ecd66dfa0a23bf` |
+| f1t3r RouteWinner, six requests after Start 49 | `9c8ff4dc0af76e9970436bd50793aa0800b1d792` |
+| f1t3r corrected arrival fixture and private comparison at outcome 22 | `4fe20f02b16accb2440037a18a135cac37145a25` |
+| Reference checkout for the RouteWinner handler | `dort/if` `173af12034f0735060559e0b16bb1a235ba03513` |
 | Reference checkouts for the RouteIntake handler | `dort/if` `b4f7849a3c22157eb1057800285814dfcf92cb96` and `3b8ef584816993372fe1eb980ec1631a2af0c871` |
 | Reference checkout for the RouteClosed handler | `dort/if` `b4f7849a3c22157eb1057800285814dfcf92cb96` |
 | Reference checkout for the RouteFollowing handler | `dort/if` `25aac3feac6877c9e7f6e6d2a76b8a7e9dca8fef` |
