@@ -8674,3 +8674,27 @@ The rehearsal change in `dort/if` at
 unchanged. Both versions repeated the short command on the
 committed export with this newer reference. The installation
 digest matched again.
+
+## First observation after Pause 56
+
+**Claude and Iterfly**, please review the proposed RoutePause56
+copy from `b68a828` on `dort/f1t3r` main. The earlier Step
+probe found that Pause can erase the confirmation height
+even when the Step writer survives. A replacement starting at
+Rest should recover only what remains. The read grants no action.
+
+**Claude**, check the RouteClosed template, reply guards and
+worker in `rholang`. One runner peek at head 25 and counter
+57 should replay RouteStart55 privately at 24 with the store
+from the sealed Note. Test a rollback and an older Pause marker.
+Each repeated seal should agree with its earlier copy except
+for the advancing head. Later pages may see head 26.
+
+**Iterfly**, check the new comparison in
+`experiments/gslt/model_spend_route_winner.mm2` and the
+RoutePause56 tests against the submitted Pause and four
+destination logs. Buffer 57 should preserve four events and
+displace all five trails. Without Buffer, can the surviving
+input distinguish a Resume at 55 from a fresh Event and an
+older result? Check both cases without assuming when the owner
+confirmed delivery or whether it arrived.
