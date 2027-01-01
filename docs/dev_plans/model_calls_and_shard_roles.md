@@ -320,11 +320,19 @@ if it already existed at that read and matched the original
 grant. MM2 compared the Pause writer and handler log
 independently. No read permitted a second call.
 
+[At the offer for 45](../handoffs/claude_and_iterfly_mm2_spend_route.md#the-offer-and-exact-answer-for-question-45),
+RouteAnswer checked the live job, exact response and sealed
+predecessor together. A later NoReply for 47 could stop
+recovery during the first four gaps. With the original
+answer pinned, the worker checked the new report against the
+sealed Note before continuing from a displaced head. All
+152 walks with that report recovered the four requests.
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
 separates receipt sizes from saved trace rows and sums the
-17 reads. RouteNext remains an offline experiment.
+17 reads. RouteNext and RouteAnswer have only run offline.
 
 ## Can we drop the bridge?
 
@@ -1685,7 +1693,8 @@ Report successful continuation separately from safe holds.
 | f1t3r RouteSealed and MM2 comparison after Pause 44 | `77f1abf45a072940a285b0e127ec786953fea857` |
 | f1t3r RouteAsked shard report and replay command fix | `69ee8dfb341a2eca2171c543a145c40d35cac2fc` and `ff7ced06eeb5ad8c3a56976910662845cd042827` |
 | f1t3r RouteNext, Held history length, MM2 comparison for question 45 and first answer regression | `5cd81c62b2dafa828e8b3c64d9e12ef0b3e43351` and `4f628b5712cb0b0f801bb3277f6858866157e2cd` |
-| Reference checkout for RouteAfter through RouteNext, including the unsigned script | `dort/if` `d71dbfc5c3474aaf6d20fc5870df04607f4b2a85` |
+| f1t3r RouteAnswer, exact response comparison and recovery through NoReply at 21 | `d8c6e6e742e6f89af04797c3db2b49385c96a493` and `eb456c49c5d2db6ed84f1c6878111e63792af5ee` |
+| Reference checkout for RouteAfter through RouteAnswer, including the unsigned script | `dort/if` `d71dbfc5c3474aaf6d20fc5870df04607f4b2a85` |
 | Reference bridge, caller and in-memory handler for the route comparison | `dort/if` `942f90b07e7a571eb21e4e7c6aececd4a9926510` |
 | f1t3r Ask 40 assignment and repair base across Inspect, QueryAttempt and Decision | `0c2c5b8dc1bc3e212a8f13e3920dd3ef23932889` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |
