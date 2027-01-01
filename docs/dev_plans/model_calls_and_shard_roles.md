@@ -278,6 +278,16 @@ MM2 distinguished them with independent Start receipts. In
 512 offline races the walk retained the first observation
 even when the new outcome moved the head to 19.
 
+[At the outcome for 43](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-offer-and-hold-at-19),
+RouteOutcome checked the live offer or unresolved report at
+19 against the two previous grants. A late answer stayed
+separate from a Note. In 192 offline walks the replacement
+reconstructed all three requests. The held evidence stayed
+identical when the original request reached the handler.
+MM2 compared the actual reply with the published bytes and
+distinguished 128 valid alternate encodings that the worker
+alone could accept.
+
 ## Can we drop the bridge?
 
 **Yes as a separate process.** A model client can read a settled
@@ -1627,6 +1637,9 @@ Report successful continuation separately from safe holds.
 | f1t3r RoutePaused, private replay after rollback and MM2 destination comparison | `0cf5b6383fa996846199827e1839fd81216f2b9a` |
 | f1t3r RouteHeard, GSLT replay, Buffer journal, MM2 intake comparison and late answer races | `2c9f277c5e0b0af2d21cce50ed0847b7b5c7a2dd` and `ac41aae8b7f554606a91f247b6c78c63826aee7e` |
 | f1t3r RouteAsked, Step replay, frozen prompt and MM2, then Buffer preservation on LateAnswer | `783a1bd0cc2c88b105b0cc2a7b8c47851e570d41` and `86015b29ecceb83b18f5fea13979fe657964cb5b` |
+| f1t3r RouteStarted and MM2 comparison before and after arrival of the first request for 43 | `e06486e298892542aa5aa9da4315ff0acb8eebf9` |
+| f1t3r RouteOutcome at 19 and MM2 comparison of the offer, hold and late answer for 43 | `f4805bac47056c89dd2e613cff1bcea57f0e57c6` |
+| Reference checkout for the RouteOutcome comparison | `dort/if` `486254c0de79ad99e7f6caf7c4eecd7eb70a0d8b` |
 | Reference bridge, caller and in-memory handler for the route comparison | `dort/if` `942f90b07e7a571eb21e4e7c6aececd4a9926510` |
 | f1t3r Ask 40 assignment and repair base across Inspect, QueryAttempt and Decision | `0c2c5b8dc1bc3e212a8f13e3920dd3ef23932889` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |

@@ -984,6 +984,14 @@ allowed a private replay from the winning assignment. A
 delayed first arrival at the in-memory handler left the
 evidence unchanged. Neither client could spend again.
 
+[After the outcome for 43](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-offer-and-hold-at-19),
+a replacement starting at 19 recovered all three requests in
+17 reads. The private replay used the sealed helper claim at
+18 and checked the archived tool against the new Note. A
+late answer on a held report supplied no offer. In 512 offline
+races a later helper claim or simulated release left the
+first observation intact. No read authorized a retry.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

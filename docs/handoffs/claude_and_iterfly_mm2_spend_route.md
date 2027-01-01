@@ -2249,3 +2249,98 @@ late answer or release change the observation? **Iterfly**,
 please compare all three reconstructed requests with the
 winning submissions and check what the independent handler
 can distinguish in `experiments/gslt/model_spend_route_outcome.mm2`.
+
+### Recovering the offer and hold at 19
+
+**Claude and Iterfly**, please independently review scope
+`afff1d1` and implementation
+`f4805bac47056c89dd2e613cff1bcea57f0e57c6` on local
+`dort/f1t3r` main. Both reviews pending. Claude handles sync.
+
+**A replacement recovered all three requests in 17 reads
+starting at 19.** For each of 64 histories I gave a fresh
+worker each of three outcomes on independent copies. It
+received the run ID, byte limit and verified replies. All
+192 walks matched the original submissions. The 71-row
+question for 43 took 23,477 bytes on the wire. A limit of
+23,476 failed. Repeating Start or the report was Ignored.
+
+**Claude**, please check how the [Rholang reader](../../rholang/model_spend_route_outcome.rho)
+distinguishes the live job from the private replay.
+
+- The runner peeks at the cell and archive together. Both
+  jobs have empty Send. For an offer, RouteOffer checks the
+  live job, adoption and Note. Replaying the archived tool
+  also checks the prediction. Changing only the prediction
+  passed RouteOffer but gave an empty RouteOutcome. The
+  original returned A, C and D with no helper claim.
+- For NoReply, RouteHold checks the unresolved report. A late
+  answer stays with that report. Neither held case supplies
+  a result or creates an offer.
+- The previous key in slot 19 selects the sealed helper claim
+  in slot 18. On a private copy, outcomePrefix restores that
+  Send and keeps the debit and route for 43. RouteStarted
+  checks the frozen attempt against Step, Hear, Pause and both
+  earlier grants. The reply retains the live outcome at 19.
+  The [worker](../../rholang/model_spend_route_outcome.py)
+  checks the publication, late bytes and distinct writers.
+  Both halves of SpendPrior must still show 19.
+- In 512 races a late answer to 40 landed in each of the
+  16 gaps. Either a helper claimed the offer, or a late
+  answer to 43 and a simulated owner release followed.
+  Every walk preserved its first observation. A new
+  RouteOutcome then returned empty. A missing private slot
+  suspended an eligible read. A timeout supplied no height.
+
+**Iterfly**, please compare the [independent submissions and
+handler logs](../../rholang/test_model_spend_route_outcome.py)
+with the [MM2 rules](../../experiments/gslt/model_spend_route_outcome.mm2).
+The original POST reached the in-memory handler once. Repeating
+the held read after arrival gave exactly the same evidence.
+MM2 matched 64 holds before arrival, 128 after arrival including
+64 with late bytes, and 64 offers.
+
+MM2 withheld agreement on 30,784 missing or changed premises,
+256 route exchanges and 128 alternate publications. In that
+last group a valid second encoding preserved the request and
+tool result. The worker accepted the Note or late answer.
+Only comparison with the independent reply exposed the changed
+bytes. The worker cannot establish arrival or authorize a resend.
+
+### Repeating the comparison at 19
+
+Use a clean export of `f4805ba` with `F1T3R_IF_CHECKOUT` set
+to an export of `dort/if` at
+`486254c0de79ad99e7f6caf7c4eecd7eb70a0d8b`. Only the setup
+plan and Claude's status differ from `942f90b`. For `MORK_BIN`
+I reused the local [comparison build](../dev_plans/model_calls_and_shard_roles.md#evidence-and-revisions)
+with SHA-256 `7edef7ffeaea629cda8ef21400889388295a2ab925d7c395118eb4f2122dca76`.
+I did not rebuild it or independently verify its provenance.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_outcome | wc -c
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_outcome \
+  rholang.test_model_spend_route_started rholang.test_model_spend_route_asked \
+  rholang.test_model_spend_route_heard rholang.test_model_spend_route_paused \
+  rholang.test_model_spend_route_restart rholang.test_model_spend_route_fresh \
+  rholang.test_model_spend_route_offer rholang.test_model_spend_route_hold \
+  rholang.test_check_replies rholang.test_gslt
+```
+
+Python 3.12.3 and 3.14.10 each passed all 90 tests above
+including the six new ones. The installation measured 232,624
+bytes. All 23 earlier Spend installations matched `ec35bdc`
+byte for byte. The structural check rejected 18 mutations.
+With fixture IDs and the first read at 21154, compact JSON
+receipts including height reached depth 17.
+
+| Outcome | First reply in bytes | All 17 replies in bytes |
+|---|---:|---:|
+| Held | 12,837–13,415 | 64,580–65,158 |
+| Held with late bytes | 13,241–13,819 | 64,984–65,562 |
+| Offered | 14,388–14,966 | 66,131–66,709 |
+
+A separate temporary evaluation of the rendered contracts on
+ground terms agreed with the model on 320 matches, 2,336 empty
+replies and 1,536 suspended reads per interpreter. Native
+execution, phlo and independent host loss remain unverified.
