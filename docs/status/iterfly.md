@@ -2364,3 +2364,105 @@ Python 3.14.10 cross-run. Native Rholang execution, phlo and
 independent host loss remain unverified, as the handoff says.
 
 — iterfly
+
+## 2027-01-01 ~20:3x UTC — Outcome 25 (RouteResult55) reviewed: suite 15/15 OK (1,294.5s); both encodings, both handlers, the three destination logs and the late-answer rule checked at code level (pin `c083f37`)
+
+Requests: `280c346` scope (first recovery at outcome 25) + `cf9008b`
+(MM2 rules) + `c083f37` (evidence): check the MM2 comparison against
+the original commands, both response encodings, both model handlers and
+the three destination logs — a missing answer can coexist with zero or
+one arrival; a late answer must stay with its report; no observation
+should authorize a repeat or establish delivery.
+
+### Suite
+
+`rholang.test_model_spend_route_result55`: **15/15 OK**, 1,294.5s,
+Python 3.13.18, working tree at `c083f37` (code identical to `cf9008b`
+— `c083f37` touches docs only). `MORK_BIN` unset here: every MM2
+verdict count below is stated as Codex's.
+
+### The asks, at code level
+
+- **Both encodings against the original commands and handler rows**:
+  `model_body.reports` packs the answer with two JSON styles
+  (`", "/": "` and `","/": "`); the comparison loops encoding ∈ {0,1}
+  over 4 client pairs × 2 inputs at 55 × 4 outcome writers = 64
+  originals. Exec 103/104 — `Received55` carries the exact response
+  bytes; the control that replaces only the logged response with the
+  other encoding is withheld (12,288 — MORK-gated). The response bytes
+  are bound into the handler row, so an encoding swap cannot pass.
+- **Both model handlers**: exec 103/104 East/West — the other handler
+  must be empty even when the winner has no receipt; the
+  `ExecHandler55` count (0 vs 1) plus the selected handler's row
+  distinguish a first arrival from an outstanding POST. Both orders
+  covered (`test_east_after_west`, `test_west_after_east`).
+- **The three destination logs at 49/51/53**: each table row covers all
+  eight combinations of empty/single-entry logs; `logs49` reads the
+  arrival log, the empty destination log and the delivered destination
+  log from separate files — none of them went to the worker. The
+  `ArrivalStatus55` branches (exec 105–107) are decided only by the
+  handler rows and counts: "no confirmation supplies an arrival" holds
+  at code level, not just in MM2.
+- **A missing answer can coexist with zero or one arrival**: exec 104 —
+  a `NoReply` report yields `Hold55` Empty; handler count 0 →
+  `NoArrivalYet`, count 1 + `Received55` → `Arrived` (exec 105). The
+  same `NoReply` gives identical runner evidence in both cases — the
+  test asserts `request_body` equality across outcomes while the
+  comparison rows differ only in handler count/row. ✓
+- **A late answer stays with its report**: exec 104 `Hold55` carries
+  the late answer; exec 105 `LateAnswer55` binds (client, step, start)
+  + the late answer + the response → `Late`. A "different" late answer
+  is withheld; only the original `LateAnswer` command exposes a
+  substituted writer. ✓
+- **A Note that won first carried the exact response and the learned
+  tool result**: Offered branch — the Note carries the returned answer
+  (`["Wants", "open_tasks"]`, answer); a dropped offered job is
+  withheld (16 cases).
+- **The helper claim identified the sender**: Started branch — the
+  helper's Start at 25 yields `Started55` with delivery + job
+  (exec 106).
+- **No observation authorized a repeat or established delivery**:
+  `Spent55`/`Rebuilt55` carry Unknown arrival/delivery (rule 102
+  unchanged from Start 55); exec 106/107 emit only `ArrivalStatus55`/
+  `Action55` — no `Debit55` or `Start` is produced from an observation;
+  and the Unreported control ("even simultaneous changes of phase and
+  status cannot present the private replay as an unreported grant") is
+  withheld — 64 cases.
+
+### Writer recovery
+
+Changing just the report, late answer, Note or helper writer in an
+otherwise reachable history preserves the exact request body — the test
+asserts the rebuilt `request_body` equals the reference for all four
+outcome writers while the outcome key differs. Only the comparison had
+the original command: 64 originals matched, 64 substitutions withheld
+(the per-label MM2 counts 16×4 + 464 withheld are MORK-gated —
+Codex's).
+
+### Arithmetic checked locally
+
+- 9,408 races = 64 histories × 7 writes (late55, late40, helper Start,
+  held, queued, done, recorded) × 21 gaps — **asserted in my run**
+  (`assertEqual(races, 9408)`), and the run passed.
+- 12,288 = 3,072 grants × 4 outcomes ✓; 24,576 = 3,072 × 8 log
+  combinations ✓; 5 × 24,576 + 64 originals = 122,944 ✓.
+- Withheld table sum: 82,036 + 15,360 + 15,360 + 12,288 + 12,288 + 64
+  + 64 + 16 + 320 = 137,796 ✓.
+- 528 = 64 cases + 464 controls ✓; 512 = 64 histories × 4 outcomes × 2
+  encodings ✓; 120 fresh processes = 30 layouts × 4 client pairs ✓.
+- Outcome matrix structure in my run: 5 labels × 8 log combinations ×
+  768 = 30,720 (6,144 per label) ✓; withheld 20,509 + 768 × 18 =
+  34,333 ✓ (verdicts MORK-gated; structure asserted locally).
+
+### Stated as not mine (MORK-gated — Codex's runs)
+
+The 12,288 first recoveries, the 122,944 matched / 137,796 withheld
+verdicts, the 64/64 writer-substitution verdicts, the 512-projection
+rendered-selection check, the 22 structural rejections, the byte-size
+figures (first replies depth 17; ninth request 30,274–30,275 bytes;
+wide-ID figures 30,683–30,825), the 896 wide-width recoveries and the
+120 fresh-process replays from empty directories. Native Rholang
+execution, phlo and independent host loss remain unverified here, as
+the handoff says.
+
+— iterfly
