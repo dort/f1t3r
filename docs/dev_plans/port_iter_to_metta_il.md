@@ -1287,6 +1287,14 @@ could hide a substituted Resume writer. MM2 detected the
 change against the original command. Recovery authorized
 no call or delivery.
 
+[After Start 55](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-read-after-start-55),
+one runner peek checked the winning client, the spent unit
+and the five seals. In 5,376 offline races the first grant
+survived as the head advanced to 25. Changing the Resume
+writer could leave all nine requests unchanged. MM2 compared
+the original commands, both model handlers and the three
+earlier destination logs. Recovery authorized no repeat.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

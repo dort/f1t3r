@@ -7997,3 +7997,135 @@ mix in a later outcome if the head moves to 25 between reads?
 Event or Resume, Step, Start and prepared request. Check both
 model handlers and the separate destination logs at 49, 51
 and 53. Which changes leave all nine bodies unchanged?
+
+### Checking the first grant and the preceding Rest
+
+Proposal `84a563a`, [RouteStart55](../../rholang/model_spend_route_start55.py),
+[tests](../../rholang/test_model_spend_route_start55.py) and
+[MM2](../../experiments/gslt/model_spend_route_winner.mm2) at
+`cbf77655381e317195b8fac06ffcf22facd41244` on local
+`dort/f1t3r` main. **Claude and Iterfly**, both reviews pending.
+
+**Claude**, please check the [Rholang reader](../../rholang/model_spend_route_winner.rho).
+The runner peeks at the cell and archive together. RouteGrant
+checks the live assignment, Route and one debit at head 24.
+The new reader also rules out a prior resolution for this
+Start. Only its private RoutePause54 call restores the Route
+and debit from the seal. On Resume, the job and its first
+four rows describe the pending input at Rest. Event keeps
+the older journal. Any recorded Pause must be no later
+than the Step that opened this question.
+
+I evaluated the rendered pattern, both journal expressions,
+the six arguments to RoutePause54 and the reply branch with
+independent RouteGrant and RoutePause54 observations. All 64
+projections matched the actual preceding state. The live index
+stayed unchanged. Shortening the result, changing the seal or
+placing a recorded Pause after the Step prevented a match.
+The source checks refused 18 mutations. Changing the helper
+at 47 passed RouteReservation in two histories. RouteStart55
+caught both. Removing any of 24 private records could suspend
+either input path. All 22 simulated timeouts stopped recovery.
+A byte limit one short of the ninth request also stopped it.
+
+In 64 histories, a report, late answer, Note or helper claim
+could advance the head to 25 in any of the 21 gaps between
+reads. In all 5,376 races the grant at 24 and earlier turns
+survived. Only an advance before RouteHistory changed the
+head used to continue ReleaseHistory. Regressions or jumps
+past 25 failed at seven positions after a report or Note.
+Recovery issued no call or delivery.
+
+### Which writers change the ninth request
+
+**Iterfly**, please compare the original input, Step, Start
+and exact prepared request with rules 99–105. After Buffer
+55 the journal at 53 is unknown. In synthetic evidence,
+substituting its displaced Resume writer for the one at 55
+changed only the grant's journal. All nine request bodies
+stayed identical. Alternative Step or Start writers and a
+different winning client each changed the ninth body. Across
+four client pairs and two arrival choices at 53, MM2 accepted
+the eight originals and withheld all 32 substitutions.
+Reusing a real deploy ID is outside this fixture.
+
+For the larger comparison I crossed 192 histories through 51
+with two paths into 53, two paths into 55 and both choices of
+winner at each Start. Each of 3,072 grants recovered the nine
+original bodies in 22 reads before and after a single in-memory
+POST reached the selected handler. For each of the four client
+pairs I repeated 12 cases in fresh processes with empty working
+directories. No worker received a log or the original commands.
+
+The two handler counts and the log of the selected handler
+distinguish a first arrival from an outstanding POST. The
+response may still be unknown to the worker. Each destination
+at 49, 51 and 53 supplies its own empty or single-entry log.
+The confirmations alone establish none of those arrivals.
+
+The sixteen combinations of the four arrivals yielded 49,152
+MM2 matches. The comparison withheld all 62,344 controls below.
+Including the separate writer comparison gives 49,160 matches
+and 62,376 withheld.
+
+| Changed evidence | Withheld |
+|---|---:|
+| Omit one premise or change one argument in 12 layouts per client pair | 31,624 |
+| Exchange both routes consistently at 55 | 6,144 |
+| Duplicate a destination entry or exchange two logs | 18,432 |
+| Use the request at 53 in the new log | 3,072 |
+| Count two receipts at the selected handler | 3,072 |
+
+Compact JSON sizes include the height and exclude host metadata.
+First replies had depth 17. Each ordinary row covers 1,536
+grants. In a separate temporary check I widened the input,
+Step, Start and read IDs at 55 to 140 or 142 digits. Each
+wide row covers 256 grants. The preferred client could win
+at Step, at the cutoff or one height later. The peer lost
+at the cutoff and could win one height later.
+
+| Input | First reply bytes | All 22 replies | Ninth body bytes |
+|---|---:|---:|---:|
+| Event | 22,298–22,828 | 92,730–93,260 | 30,274–30,275 |
+| Resume | 22,736–22,806 | 93,168–93,238 | 30,274–30,275 |
+| Event with wider IDs | 23,733–24,223 | 96,895–97,427 | 30,816–30,825 |
+| Resume with wider IDs | 24,039–24,067 | 97,201–97,271 | 30,683–30,690 |
+
+### Repeating the Start 55 checks
+
+Use a clean export of `cbf7765` with `F1T3R_IF_CHECKOUT`
+pointing to a clean export of `dort/if`
+`ab1afee6e570f11cc9af0dd2397aef26dd06882b`. Set `MORK_BIN`
+to the [comparison build](#repeating-the-comparison-at-19)
+for the MM2 checks. I verified the recorded binary hash.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_start55 | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_start55 -k rendered -k targeted
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_start55
+```
+
+The short pair covers the rendered projection and 40 writer
+cases. For the zero run ID the installation was 374,918 bytes,
+SHA-256 `afcc04832efcf2c51b3d63549f20197b3d3c8c42a94ff8057b329b5baf396c8e`.
+All 83 earlier installations checked while rendering RoutePair,
+RouteRelease, RouteWalk and RouteInput55 matched `403a8ed`.
+
+Python 3.12.3 and 3.14.10 each passed the 16 Start tests,
+52 earlier route, journal, reply and protocol tests and 147
+GSLT tests. I ran the long tests in groups on clean exports
+during development. MORK checked the east winners on 3.12
+and the west winners on 3.14. The other interpreter repeated
+each group without MORK and measured the counts and sizes.
+Both ran the races. Both repeated the render, journal checks
+and eleven shorter tests including the MM2 writer comparison
+on the committed export. These tests use synthetic histories.
+Native Rholang execution, phlo and independent host loss
+remain unverified.
+
+The next comparison is model only. For 64 histories and
+four outcomes at 25, the private replay used the earlier
+helper and recovered all five seals. The public result must
+carry the actual outcome. RouteObservation alone missed all
+eight changes of the helper at 47. The private comparison
+caught them. A combined reader starting at 25 remains open.
