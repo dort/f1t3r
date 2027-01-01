@@ -9367,3 +9367,161 @@ destination logs in the RouteResult57 tests and
 `experiments/gslt/model_spend_route_winner.mm2`. Can a different
 writer or the private grant produce the same verdict?
 Both reviews pending.
+
+### First read at outcome 26
+
+**Claude and Iterfly**, please independently review
+[RouteResult57](../../rholang/model_spend_route_result57.py),
+[the shared renderer](../../rholang/model_spend_route_result.py),
+[guards](../../rholang/check_replies.py),
+[history reconstruction](../../rholang/model_spend_route_closed.py),
+[report check](../../rholang/model_spend_route_hold.py),
+[tests](../../rholang/test_model_spend_route_result57.py) and
+[MM2](../../experiments/gslt/model_spend_route_winner.mm2).
+Proposal `dee7f2a`, implementation
+`e06d91bf279b036fe2e4b08b2cf92c17c7f0ca2e` on local
+`dort/f1t3r` main. Both reviews pending. Claude handles sync.
+
+**Claude**, please check the two observations made from the
+same cell and archive peek. RouteChange checks the live head
+at 26. The private RouteStart57 call restores the question,
+previous link and helper at 25. It keeps the debit for 57.
+The reply keeps 17 fields of history and appends the actual
+phase, reservation, outcome and input trail. The private
+Unreported claim never becomes the public outcome.
+
+For NoReply the existing first report check requires the
+question number to equal the checkpoint page plus the archive
+position plus nine. Page 22 and position 26 give 57. Changing
+either alone failed. Moving both to 23 and 25 preserved that
+sum. The worker still refused the changed head. It also checks
+the previous key and checkpoint against the last seal.
+
+Across 1,024 cases I evaluated the rendered selectors, guards,
+six private arguments and result with model replies for the
+nested reads. All matched. Replacing `send47` with `send45`
+passed RouteObservation 16 times. The new reader caught each
+substitution. Removing any of 32 private records suspended
+the read in all four phases. The installation checker refused
+22 edits. Timeouts at each of the 22 reads and a byte limit
+one below the tenth request stopped recovery.
+
+In each of 128 histories I moved the later write through
+all 21 gaps between reads. The report could gain a late
+answer. A late answer for 40 could arrive after one for
+57. A Note could gain a helper, and that helper could move
+to a hold or confirmation with or without Buffer 59. All
+18,816 races retained the first observation at 21548,
+the six seals and ten exact requests. No later page could
+move the head to 25 or 27.
+
+### What the four writers at 57 establish
+
+**Iterfly**, please check the same NoReply before and after
+the POST reached the in-memory handler from `dort/if`
+`5a3fba089d9bb69581f28b88791cfa6824833889`. The recovered
+record was identical. The handler logged the request and
+exact response before returning the bytes. An arrival alone
+cannot establish whether a client recorded that answer.
+The worker read only runner replies and issued no command.
+
+| MM2 priorities | What is checked |
+|---|---|
+| 109–110 | The key at 55, the job consumed by Event or Resume, position 26 and the fourth destination log. A first grant at 25 has its own log fact. |
+| 111–112 | The original Ask, submitted Start, verdict, debit, reservation, frozen question, exact POST and recovery agree. The other handler is empty. |
+| 113–114 | The report and any late answer match their writers. The winning handler is empty or has the matching request and response. An applied answer needs its Note and the exact exchange. |
+| 115–116 | An offer has the original job. A helper claim also has its Start. The outcome verdict includes the four independent arrival results. |
+
+I changed the writer of the report, late answer, Note or
+helper Start without changing any of the ten requests.
+Against fixed submissions MORK matched all 64 originals
+and withheld all 656 controls. Those comprised 64 writer
+changes, 64 attempts to substitute Unreported in both the
+head and recovery, 192 changes of the last log's read type,
+16 missing offers and 320 changes to the handler headers
+or path. Both response encodings produced A, C and D.
+
+### Reply sizes and a later Buffer at 59
+
+These are compact JSON bytes with the observation height
+and fixture IDs. Each row covers 128 recoveries. The first
+reply had depth 17. The tenth request was 31,490 or 31,491
+bytes. The measurements exclude transport framing.
+
+| Input | Outcome at the first read | First reply | All 22 replies |
+|---|---|---:|---:|
+| Event | Report | 27,692–28,189 | 98,124–98,621 |
+| Event | Report and late answer | 28,066–28,593 | 98,498–99,025 |
+| Event | Note | 29,185–29,712 | 99,617–100,144 |
+| Event | Helper | 28,989–29,516 | 99,421–99,948 |
+| Resume | Report | 28,157–28,167 | 98,589–98,599 |
+| Resume | Report and late answer | 28,531–28,571 | 98,963–99,003 |
+| Resume | Note | 29,650–29,690 | 100,082–100,122 |
+| Resume | Helper | 29,454–29,494 | 99,886–99,926 |
+
+During delivery RouteResult57 returned empty. A private copy
+reconstructed the original outcome in 256 holds and confirmations
+without Buffer. Only two histories retained the helper marker
+from 47. On both the hold and confirmation paths the short
+RouteSend missed a changed helper. The private replay caught
+all four changes.
+
+In another 256 cases Buffer 59 displaced all six input trails.
+A replay with empty trails reconstructed the same tenth request.
+For either client, two distinct Resume writers at 57 left
+identical states after Buffer. A first read during delivery
+must mark the displaced trails unknown. The joint public
+delivery read remains open.
+
+### Repeating the outcome 26 checks
+
+Use a clean export of `e06d91b`. Set `F1T3R_IF_CHECKOUT` to
+an export of `dort/if` at `5a3fba0`. The rehearsal update
+at `67d2d87` changed only the plan and status. I verified
+the digest of the [local comparison build](#repeating-the-comparison-at-19)
+before using it as `MORK_BIN`. Without that variable the
+comparison tests skip the engine.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_result57 | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_result57 \
+  -k test_first_report -k test_unchanged_requests -k test_rendered
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_start57 \
+  -k test_ten_bodies -k test_batched
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_result57
+```
+
+The zero run ID produced 407,648 bytes with SHA-256
+`1c9c6cc9a9c48f3be0427fccb991e2fedab9cae3bc9c7de09c1687fa506b266c`.
+All 90 earlier installations seen while rendering RoutePair,
+RouteRelease, RouteWalk and RouteStart57 matched `6b40e97`
+byte for byte. The renderer now selects the private Start by
+question number. The checker calculates the expected prefix
+width separately.
+
+The 147 GSLT tests passed across Python 3.12.3 and 3.14.10.
+I reran the 31 engine-dependent cases with MORK on 3.14.
+Both versions passed 21 journal, reply, protocol and rule
+tests and the rule, extension, bound, turn, first witness,
+lesson and public documentation checks. On 3.12 I also ran
+27 selected route tests, including the shared renderer checks
+at 55 and 57. Native execution, phlo and independent host
+loss remain unverified.
+
+I split the comparison by the clients at 53 and 55. Each
+pair checks both clients at 57, both encodings, Event and
+Resume, five outcome cases and the 16 independent cuts of
+the four logs. Exact bytes are checked before assigning
+symbols. Equal fact lists must predict the same complete
+action or its absence. I sent each distinct list per pair
+to MORK once, with two independent batches of up to 1,024
+views running concurrently per pair. A fresh Python process
+repeated each of the 70 layouts per pair.
+
+At the interim check MORK had verified at least 80 full
+batches for each of the four client pairs, or 327,680
+distinct fact lists counted within pairs. This includes
+positive and negative cases. The full comparison and
+the Start 57 regression with West at 53 and East at 55
+were still running. The focused writer and header results
+above are complete.

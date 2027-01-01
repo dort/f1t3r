@@ -1345,6 +1345,16 @@ races. The same evidence fit zero or one handler arrival.
 Only the independent handler logs distinguished the two.
 Recovery authorized no repeat.
 
+[At outcome 26](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-read-at-outcome-26),
+one runner peek recovered a report with any late answer,
+a Note or a helper claim together with six earlier seals.
+Across 18,816 offline races the worker kept that first
+observation and all ten requests. Only the independent
+handler log distinguished the same report before and after
+the original POST arrived. Recovery granted no repeat.
+A later Buffer erased the Resume writer even when the
+worker could still reconstruct all ten requests.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

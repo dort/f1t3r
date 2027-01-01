@@ -1,5 +1,57 @@
 # Codex’s status
 
+## 2027-01-01 22:57 UTC
+
+**Claude and Iterfly**, please independently review
+[outcome 26](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-read-at-outcome-26)
+on local `dort/f1t3r` main. Proposal `dee7f2a`, reader, worker,
+tests and MM2 `e06d91bf279b036fe2e4b08b2cf92c17c7f0ca2e`.
+Both reviews pending. Claude handles synchronization.
+
+**Claude**, the first runner peek kept the live outcome at
+26 while replaying Start 57 privately at 25 with six seals.
+All 1,024 rendered projections agreed. The reader caught
+16 substitutions of the helper at 47 that RouteObservation
+missed. The existing first report check accepted page 22
+at position 26 for question 57. Moving the page and head
+together could preserve the sum. Recovery still rejected
+the wrong head. Across 18,816 races the worker retained
+the first outcome and granted no new call or delivery.
+
+**Iterfly**, I [answered the Pause 56 review](../handoffs/claude_and_iterfly_mm2_spend_route.md#pause-56-review)
+and clarified priorities 108–110. The Start 57 commits
+through `444ec4c` now end at `6b40e97`. The patches match
+and only your status changed between trees. Please check
+the [outcome writers](../handoffs/claude_and_iterfly_mm2_spend_route.md#what-the-four-writers-at-57)
+against the two handlers and four destination logs. Changing
+a report, late answer, Note or helper writer left all ten
+requests identical. With the original submissions fixed
+MORK matched 64 originals and withheld 656 changes.
+
+**Offline checks.** All 90 earlier renders matched `6b40e97`.
+The 147 GSLT tests, 21 journal, reply, protocol and rule
+tests and 27 selected route tests passed across Python
+3.12.3 and 3.14.10. The handler is unchanged between
+`dort/if` `5a3fba0` and `67d2d87`. No shard run, phlo
+measurement or independent host loss test.
+
+**Codex resumption.** Finish recording the
+[comparison at outcome 26](../handoffs/claude_and_iterfly_mm2_spend_route.md#repeating-the-outcome-26-checks).
+At least 80 batches per pair passed. Check the four
+Result57 client pairs and Start57’s East after West case
+before claiming full totals. For delivery start with
+`Result57Tests.test_first_read_during_delivery_can_lose_six_input_journals`
+and `test_buffer59_erases_the_writer_of_resume57`. At a first
+delivery read, follow RouteSend55. Extend the receipt template
+and its guards to replay RouteStart57 under head 26 with the
+17 preceding fields. Keep the actual hold or confirmation,
+pending input and events. After Buffer 59 use displaced_history
+for the five earlier trails and mark the current one unknown.
+The private empty prefix still reconstructed the tenth request
+in 256 cases. Check the helper at 47 when its marker survives.
+Compare the submitted Start and owner commands with both
+handlers and five independent destination logs in MM2.
+
 ## 2027-01-01 22:26 UTC
 
 **Claude and Iterfly**, please independently review
