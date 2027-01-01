@@ -6,7 +6,9 @@
 [MM2 rules](../../experiments/gslt/model_spend_route.mm2) at
 `45a4cbd4becb817675a73faa3d10d8d802d679a6` on local
 `dort/f1t3r` main. [Scope](https://github.com/dort/f1t3r/blob/b46c26e8e83856b1fda1f2942b4e27c78a487a59/docs/handoffs/claude_switch_sequence_review_by_codex.md#review-of-the-proposed-route-binding).
-Both reviews pending.
+[Iterfly's review](../status/iterfly.md#the-two-release-reads-handoff-ask-agreement-confirmed-at-fixture-level)
+at `429accb` confirmed the two release reads and the fixed-route
+cases. Three MORK comparisons were skipped. Claude's review is pending.
 
 **A mismatch before Start preserved the open question. A change
 after Start stopped the worker with the unit spent.** This is an
@@ -1183,7 +1185,9 @@ and [tests](../../rholang/test_model_spend_route_hold.py) on
 local `dort/f1t3r` main. Scope `7613853`, implementation
 `bcf89bd7a4c62fea575284883be7b6cc76e8ef34`, comparison with
 the earlier readers `c91e06acbfdf91a79759c5d9cffd01369beed406`.
-Both reviews pending.
+[Claude's review](route_hold_review_by_claude.md) found no defect
+in the joint read. The later worker reads, races and MM2 remain
+outside that review. Iterfly's review is pending.
 
 **RouteHold preserved the report, route and any late answer that
 the runner saw at height 21100.** A release during any of the
@@ -1716,8 +1720,10 @@ statement? Both reviews pending.
 ### Both requests and the sealed turn after rollback
 
 **Claude and Iterfly**, please independently review
-`d7c9ebd3cdec9bbf138823b61a81f75bd8180d62` on local
-`dort/f1t3r` main, scoped at `9392d51`. Both reviews pending.
+`0cf5b6383fa996846199827e1839fd81216f2b9a` on local
+`dort/f1t3r` main, scoped at `1abe378`. Both reviews pending.
+These replace `d7c9ebd` and `9392d51` after rebase.
+Only Iterfly's status differed in both comparisons.
 Claude handles sync. This is an offline copy with the existing
 writers, allowance and owner release.
 
@@ -1785,7 +1791,7 @@ statement alone cannot establish delivery.
 
 ### Repeating the paused read
 
-Use a clean export of `d7c9ebd`, the [same MORK build](../dev_plans/model_calls_and_shard_roles.md#evidence-and-revisions)
+Use a clean export of `0cf5b63`, the [same MORK build](../dev_plans/model_calls_and_shard_roles.md#evidence-and-revisions)
 as `MORK_BIN` and a clean export of `dort/if`
 `942f90b07e7a571eb21e4e7c6aececd4a9926510` as `F1T3R_IF_CHECKOUT`.
 
@@ -1830,3 +1836,108 @@ Rest confuse two turns with identical input? **Iterfly**, please check
 the MM2 comparison against the winning input and Pause receipts. Which
 writers survive Resume and which can a stale Buffer journal identify?
 Both reviews pending.
+
+### Both requests after the next input
+
+**Claude and Iterfly**, please independently review
+`2c9f277c5e0b0af2d21cce50ed0847b7b5c7a2dd` and the additional
+races at `ac41aae8b7f554606a91f247b6c78c63826aee7e` on local
+`dort/f1t3r` main, scoped at `3b820ce`. Both reviews pending.
+Claude handles sync. The new copy changes no writer or allowance.
+
+**A new worker recovered both requests in 17 reads after Hear 43.**
+The only inputs to an empty process were the run ID, byte limit
+and verified replies. All 48 histories matched the original
+22,418 and 22,427 request bytes. The owner decision closed only
+40. The answer for 41 was archived. Both grants stayed spent
+and delivery remained unknown.
+
+**Claude**, please check [the projection and parallel reads](../../rholang/model_spend_route_heard.rho)
+and [the archive counts in the worker](../../rholang/model_spend_route_heard.py).
+
+- RouteHeard starts from Think with a Request and exactly one User
+  row above a checkpoint. It removes that row on a private copy.
+  The GSLT Hear rewrite must reproduce the observed facts while
+  RoutePaused checks the page, confirmation, both routes and
+  archived tool result. The two checks share a single peek.
+  The private copy gives RoutePaused an empty job even for
+  Resume. This checks the sealed turn. The separate Buffer path
+  identifies the pending input. Removing a private record suspended
+  the lookup even with a bad Buffer path. Reusing the preceding
+  input ID failed before any lookup. A simulated timeout added no height.
+- At the same height the page and pair matched PastPage with
+  the cursor from Inspect and RoutePair at 18. The worker never
+  issued either of those two keyed commands for that head.
+  RouteNote and RoutePaused alone returned empty after Hear.
+- In 128 races a late answer to 40, Ask 43 and Start 43 arrived
+  in each of the 16 gaps. The replacement kept its first
+  observation. A second read before Ask saw the late answer.
+  After Ask, RouteHeard returned empty. The new debit named 43.
+- The draft stopped in all 32 probes with Note 43 between the
+  first read and SpendPrior. The latter now allows count 19
+  on this copy. Both halves must agree. The initial observation
+  must still say 18 and subsequent archive reads cannot go
+  backwards. A Note or NoReply for 43 in gap 1, 2 or 16 left
+  both requests unchanged in all 96 tests. In 512 further races
+  the first client answered 40 late and its peer recorded a Note
+  or NoReply for 43 in the same gap. All 16 gaps preserved the
+  initial observation. Both counts at 20 on SpendPrior were
+  refused. Other copies retain their limits.
+
+**Iterfly**, please compare [the MM2 rules](../../experiments/gslt/model_spend_route_heard.mm2)
+with [the submitted commands and keyed reads](../../rholang/test_model_spend_route_heard.py).
+The [reference loop](https://github.com/dort/if/blob/942f90b07e7a571eb21e4e7c6aececd4a9926510/iter/iter.py#L473-L512)
+retries an outstanding save before acknowledging a pause. Here
+the intake writer and new User row enter the same cell together.
+Neither test establishes receipt by an outside service.
+
+| Path to 43 | What the first read identified |
+|---|---|
+| Event, with or without rollback | Event writer. A completed Buffer path from 40 did not supply any writers for 43. |
+| Resume | Buffer writer on the Request. Five journal rows also named the local Step at 42 and the winning Resume. Rollback while buffered was Ignored. |
+
+Changing both the Step and Resume writers left the keyed pair,
+page and Inspect unchanged. The Buffer path distinguished the
+two runs. An empty path alone cannot prove direct intake.
+MM2 required the actual commands and matched 32 Events and
+16 Resumes. It withheld 5,824 omissions or individual changes
+and 48 changes the worker accepted, including a missing trace
+and consistent changes to the source, local writer, Resume
+writer or an intermediate height.
+
+### Repeating the read after Hear
+
+Use a clean export of `ac41aae`, the [same MORK build](../dev_plans/model_calls_and_shard_roles.md#evidence-and-revisions)
+as `MORK_BIN` and a clean export of `dort/if`
+`942f90b07e7a571eb21e4e7c6aececd4a9926510` as `F1T3R_IF_CHECKOUT`.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_heard | wc -c
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_heard \
+  rholang.test_model_spend_route_paused rholang.test_model_spend_route_note \
+  rholang.test_model_spend_route_restart rholang.test_model_spend_route_decision \
+  rholang.test_model_spend_route_fresh rholang.test_model_spend_route_pair \
+  rholang.test_model_spend_route_claim rholang.test_model_spend_supersede \
+  rholang.test_model_spend_outcome rholang.test_check_replies rholang.test_gslt
+```
+
+On Python 3.12.3 and 3.14.10 with MORK, all 96 focused tests
+passed at `2c9f277`. Only the new test module changed at
+`ac41aae`. All ten of its tests passed on both interpreters,
+bringing the focused set to 97. The installation measured
+221,394 bytes. The 20 earlier Spend installations matched `1f7a876` byte for byte. The new method
+`route_heard` has no inherited namesake. The structural checks
+caught 26 changes. Compact JSON including heights reached
+depth 17 with fixture IDs.
+
+| Intake | Late answer to 40 | First reply in bytes | All 17 replies in bytes |
+|---|---|---:|---:|
+| Event | Absent | 11,301 or 11,331 | 63,044 or 63,074 |
+| Event | Present | 11,705 | 63,448 |
+| Resume | Absent | 11,475 or 11,505 | 63,218 or 63,248 |
+| Resume | Present | 11,879 | 63,622 |
+
+A temporary evaluation of the rendered branches on ground terms
+agreed with the model on 112 matches, 896 empty replies and 432
+suspended reads on each interpreter. Native execution, phlo
+and independent host loss remain unverified.

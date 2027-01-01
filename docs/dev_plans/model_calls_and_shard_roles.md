@@ -251,6 +251,15 @@ In 64 offline races a late answer to 40 and new input arrived
 while the worker rebuilt both requests. The worker retained
 the initial observation. The destination remained unknown.
 
+[After Hear 43](../handoffs/claude_and_iterfly_mm2_spend_route.md#both-requests-after-the-next-input),
+RouteHeard recovered the same pair from the checkpoint beneath
+one new User row. A matching Buffer journal also identified
+the local Step and Resume writers. A completed journal from
+input 40 survived a fresh Event for 43 and supplied neither
+writer. In 608 offline races an outcome for 43 advanced the
+archive during recovery, including 512 with a late answer to
+40 in the same gap. Both original requests stayed intact.
+
 ## Can we drop the bridge?
 
 **Yes as a separate process.** A model client can read a settled
@@ -1597,7 +1606,8 @@ Report successful continuation separately from safe holds.
 | f1t3r shared pair checks, RouteDecision and MM2 after release at 17, recovery through a second report and restart test at 18 | `e443057260b09bee80afd3828e88fbb40934f55a`, `aa49e3db94455da741e071d90c353f78b51a8da1`, `6abde46b859c5eb066eaf1c9a16815147545e3fd` and `ac8264f1d2648188eecff6fdea6407df2018c25a` |
 | f1t3r helper claim check, RouteRestart and MM2 at 18, offer and allowance controls | `8254e0acb9c53b79a33325a0eb0a7ff871362b03`, `ca6cd30068763d6ea6ea34b80c82496da5f1602d` and `c7f033bd5d15d208182ee10cf40a859e1272bfe8` |
 | f1t3r RouteClaim report key and page race, RouteNote with both reservations at 18, MM2 and helper guard checks | `3a7b6ed35c7ebc60b8932042791756ebaae035e7`, `a24a4f6e6d7902e2e0fe274a8aabdcae945f7986` and `82a728d00c809caeb800b4c837ea211eefac0ecd` |
-| f1t3r RoutePaused, private replay after rollback and MM2 destination comparison | `d7c9ebd3cdec9bbf138823b61a81f75bd8180d62` |
+| f1t3r RoutePaused, private replay after rollback and MM2 destination comparison | `0cf5b6383fa996846199827e1839fd81216f2b9a` |
+| f1t3r RouteHeard, GSLT replay, Buffer journal, MM2 intake comparison and late answer races | `2c9f277c5e0b0af2d21cce50ed0847b7b5c7a2dd` and `ac41aae8b7f554606a91f247b6c78c63826aee7e` |
 | Reference bridge, caller and in-memory handler for the route comparison | `dort/if` `942f90b07e7a571eb21e4e7c6aececd4a9926510` |
 | f1t3r Ask 40 assignment and repair base across Inspect, QueryAttempt and Decision | `0c2c5b8dc1bc3e212a8f13e3920dd3ef23932889` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |

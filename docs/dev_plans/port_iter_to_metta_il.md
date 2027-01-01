@@ -960,6 +960,14 @@ reads. The sealed page named the Pause writer. Two different
 local Step writers left identical archives. Only the destination
 log distinguished zero deliveries from one in 48 offline pairs.
 
+[After the next input](../handoffs/claude_and_iterfly_mm2_spend_route.md#both-requests-after-the-next-input),
+a replacement with no saved cursor or position recovered both
+requests and the source of input 43. A private Hear replay
+checked the one new row against the sealed turn. In 128 offline
+races the first observation survived a late answer, the next
+Ask and a new Start. A fresh read after Ask returned empty.
+No read authorized a resend.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
