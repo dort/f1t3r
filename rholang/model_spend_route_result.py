@@ -10,17 +10,24 @@ from .probe import require
 from .protocol import run_id
 
 
-def result_layer(*, snapshot=False):
+def result_layer(*, snapshot=False, archive=False):
     """Share the live outcome checks. Only the private replay and its reply differ."""
     layer = Path(__file__).with_suffix(".rho").read_text()
-    if snapshot:
+    grant = 'grant, ["Unreported", _, _, _, _, attempt], trail'
+    if archive:
+        reader, replay = "routeObservation", "routeReservation"
+        pattern = f"[seal, _, _, _, _, [{grant}]]"
+        receipt = "result.slice(0, 5) ++ [view.nth(0), saved, view.nth(1).nth(1), trail]"
+    elif snapshot:
         # RouteWinner checks RouteGrant as well. Return its two seals once,
         # with the actual outcome in place of the private Unreported claim.
-        reader, replay, history = "routeSnapshot", "routeWinner", "[seal, _, _, _]"
+        reader, replay = "routeSnapshot", "routeWinner"
+        pattern = f"[{grant}, [seal, _, _, _]]"
         receipt = "[view.nth(0), saved, view.nth(1).nth(1), trail, result.nth(3)]"
     else:
-        reader, replay, history, receipt = "routeResult", "routeGrant", "seal", "view ++ [trail]"
-    for key, value in (("READER", reader), ("REPLAY", replay), ("HISTORY", history), ("RECEIPT", receipt)):
+        reader, replay, receipt = "routeResult", "routeGrant", "view ++ [trail]"
+        pattern = f"[{grant}, seal]"
+    for key, value in (("READER", reader), ("REPLAY", replay), ("PATTERN", pattern), ("RECEIPT", receipt)):
         require(layer.count(key) == 1, "unexpected outcome template")
         layer = layer.replace(key, value)
     for name, form in zip(("SPACED", "COMPACT"), model_body.reports("START_ID"), strict=True):

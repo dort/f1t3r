@@ -159,9 +159,9 @@ def checked_successor(run, reader, at, view, position, previous, writers):
 def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=None, outcome=None, archive=None,
             delivery=None, max_head=22):
     """A later input may project this Rest privately. Check it before reading further."""
-    require(outcome is None or (winner is None and archive is None), "conflicting input phases")
+    require(outcome is None or winner is None, "conflicting input phases")
     require(live is None or (winner is None and outcome is None), "input requires a sealed predecessor")
-    require(delivery is None or outcome is not None, "delivery requires an outcome")
+    require(delivery is None or (outcome is not None and archive is None), "delivery requires an outcome")
     require(isinstance(view, list) and len(view) == 4, "missing closed turn")
     latest, prior, journal, trail = view
     at = heights[-1][2]
@@ -169,7 +169,10 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
     require(previous["head"] == 21, "preceding seal from another observation")
     writers.extend([previous["event"], previous["key"][0]])
     item, assignment, latest_chunk = checked_successor(run, reader, at, latest, 21, previous, writers)
-    has_input = live is not None or winner is not None
+    # With three seals the actual outcome follows 22. Without the
+    # archive, outcome itself is the first observation at 22.
+    observed = archive is not None and outcome is not None
+    has_input = live is not None or winner is not None or observed
     queued, check = delivery if delivery is not None else ([], None)
     if archive is not None:
         # Position 21 is visible twice. Only the private prefix has head 21.
@@ -197,7 +200,7 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
     has_outcome = outcome is not None or archive is not None
     at_rest = not has_input and not has_outcome
     if has_outcome:
-        if outcome is not None:
+        if outcome is not None and not observed:
             status, saved, head, evidence = outcome
             if delivery is not None:
                 require(status == "Helper", "missing delivery phase")
@@ -210,13 +213,19 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
             writers.append(grant["event"])
         else:
             intake.check_trail(evidence, grant["event"], item, opening, writers, prior=journal)
-    # Both an open input and a first debit consume the same pending
-    # job. Bind the surviving trail to the most recent sealed turn.
+    # Bind the current input to the most recent sealed turn, even
+    # when the first observation is after the grant was reported.
     if has_input:
         predecessor, prior_journal = (grant, local) if archive is not None else (item, journal)
     if winner is not None:
         claim, (claim_fields, base, (_, _, question)), journal_at_start = winner
         successor.check_predecessor(predecessor, claim, base, question)
+        claim_fields = claim_fields[:3]
+    if observed:
+        status, saved, head, journal_at_start = outcome
+        claim, claim_fields, question = result.checked_outcome(
+            run, reader, at, status, saved, head, predecessor, writers, position=23)
+    if winner is not None or observed:
         writers.extend(claim["key"])
         opened = dict(asked=claim["through"] - model_clients.WINDOW, step=claim["key"][0])
         intake.check_trail(journal_at_start, claim["event"], predecessor, opened, writers, prior=prior_journal)
@@ -227,8 +236,9 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
                                                        writers, prior=prior_journal)
             case _:
                 raise ValueError("missing current input")
+    minimum = 23 if observed else 22 if has_outcome else 21
     proof = rest.follow(run, batch, heights, capacity, previous, fields, prior, writers, change=None,
-                        min_head=22 if has_outcome else 21, max_head=max_head)
+                        min_head=minimum, max_head=max_head)
     context = item["context"]
     full = [*context[:3], [context[3][0], *chunk, *proof["next"]["context"][3][1:]]]
     item["buffer"] = trail
@@ -244,10 +254,11 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
                                               expanded, capacity)
     if has_input:
         rows, last = (newest_chunk, proof["outcome"]) if archive is not None else (latest_chunk, proof["result"])
-        if winner is not None:
+        if winner is not None or observed:
             expanded = [*question[:3], [question[3][0], *rows, *last["context"][3][1:]]]
-            proof["grant"] = past.expanded_note(run, dict(claim, buffer=journal_at_start), claim_fields[:3],
-                                                claim["recipe"], expanded, capacity)
+            key = "outcome51" if observed else "grant"
+            proof[key] = past.expanded_note(run, dict(claim, buffer=journal_at_start), claim_fields,
+                                            claim["recipe"], expanded, capacity)
         else:
             intake.expand_opening(proof, heard, opening, attempt, rows, last, capacity)
     return proof

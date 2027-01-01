@@ -49,7 +49,7 @@
                                   height, *replay) |
                       for (@result <- replay) {
                         match result {
-                          [grant, ["Unreported", _, _, _, _, attempt], trail, HISTORY] => {
+                          PATTERN => {
                             if (grant == saved and attempt == choice.nth(2) and
                                 seal == [page, [height, position, position, old, slot]]) {
                               out!(RECEIPT)

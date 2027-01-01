@@ -69,21 +69,19 @@ class ReservationFixture(OpeningFixture):
 
         return reads, reservation.recover(RUN, batch, [], capacity=capacity)
 
-    def outcomes51(self, asked, client):
+    def outcomes51(self, asked, client, encoding=0):
         won, ref = self.reference_grant(asked, client, 21258, number=51, height=21253)
         claim = [*start(asked)[1:], "s51"]
         report = ["ReportModel", *claim, ["NoReply"]]
-        answer = ["AnswerModel", *claim, ["Wants", "open_tasks"], model_body.reports("s51")[0]]
+        answer = ["AnswerModel", *claim, ["Wants", "open_tasks"], model_body.reports("s51")[encoding]]
         held = self.apply(won, client, report, "report51", 21279, "ModelReported")
         late = self.apply(held, client, answer, "late51", 21279, "LateAnswer")
         noted = self.apply(won, client, answer, "note51", 21279, "Note")
         helper = self.apply(noted, "helper", ["Start", model_flat.pack(noted[2][1])], "send51", 21279, "Started")
         return won, ref, (held, late, noted, helper)
 
-
-class ReservationTests(ReservationFixture):
-    def test_seven_original_requests_and_two_independent_logs(self):
-        cases, controls = [], []
+    def histories51(self):
+        """Original inputs and logs shared by the Start and first outcome comparisons."""
         prefix = self.first_three()
         for peer, encoding, writer in product((A, B), (0, 1), ("event47", "resume47", "alternate47")):
             for _, paused, script in self.sealed_inputs(prefix, peer, encoding, writer):
@@ -96,7 +94,14 @@ class ReservationTests(ReservationFixture):
                         _, rested = self.finish49(done)
                         asked = self.after_pause50(rested, client)[1]
                         for who in (A, B):
-                            self.compare_grant(script, prior, body, accepted, logs, rested, asked, who, cases, controls)
+                            yield script, prior, body, accepted, logs, rested, asked, who, encoding
+
+
+class ReservationTests(ReservationFixture):
+    def test_seven_original_requests_and_two_independent_logs(self):
+        cases, controls = [], []
+        for *args, _ in self.histories51():
+            self.compare_grant(*args, cases, controls)
 
         self.assertEqual((len(cases), len(controls)), (768, 1040))
         # Exercise every omission and single-field change once per fact
