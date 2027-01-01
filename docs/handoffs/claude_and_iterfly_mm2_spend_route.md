@@ -1712,3 +1712,105 @@ the lookup? **Iterfly**, please compare the MM2 evidence with
 the winning receipts and the destination log. Can an owner
 confirmation alone distinguish delivery from a mistaken
 statement? Both reviews pending.
+
+### Both requests and the sealed turn after rollback
+
+**Claude and Iterfly**, please independently review
+`d7c9ebd3cdec9bbf138823b61a81f75bd8180d62` on local
+`dort/f1t3r` main, scoped at `9392d51`. Both reviews pending.
+Claude handles sync. This is an offline copy with the existing
+writers, allowance and owner release.
+
+**The worker recovered both original requests in 17 reads.**
+The first observation at 21128 included the release for 40, the
+Note for 41, both reservations and the sealed page for Pause 42.
+The restored program would answer A and D. The archived program
+answered A, C and D. Its original answer survived rollback.
+The release closed only 40. Both grants stayed spent.
+
+**Claude**, please check the [joint peek and replay](../../rholang/model_spend_route_paused.rho)
+and [worker](../../rholang/model_spend_route_paused.py). These are
+the boundaries I tested.
+
+- The combined copy runs RouteNote, RoutePair and RoutePaused.
+  While local Ask 42 was open, only RouteNote could identify its
+  Step writer. Changing just that writer changed the live read.
+  Pause cleared the Step. The two states became identical.
+  RouteNote then returned empty. RoutePaused recovered the Pause
+  writer, the owner statement and the same pair as RoutePair at 18.
+- At Rest, entry peeks at cell and archive together. The runner
+  supplies no position. The reader loads the current page and
+  checks the pair at the head in parallel. A missing page stalled
+  the read even with the reservation from 18 in slot 17. A missing
+  reservation stalled it even with a mismatched page. An invalid
+  page can stop the comparison before the final confirmation
+  lookup. Once that lookup starts, a missing confirmation stalls
+  even a failed replay. A simulated timeout recorded no height.
+- I changed the Note, confirmation and both occurrences of the
+  result on the page to A and D. The draft reader accepted the
+  substitution before and after rollback. The worker rejected
+  it against the earlier confirmed result at 38. The revised
+  reader calls queryAttempt and sendStep on a private copy of
+  the frozen question and store, using the adoption journal
+  from the peek. It rejected the same edit on revisions 4 and
+  5. The proposed state and offer stay private.
+- In each of the 16 gaps between reads, rollback, a late answer
+  to 40 and Hear 43 followed the initial read. All 64 walks kept
+  the original observation. A read between the late answer and
+  Hear saw the new evidence. After Hear, RoutePaused returned
+  empty. Neither read authorized a repeat.
+
+**Iterfly**, please compare the [MM2 rules](../../experiments/gslt/model_spend_route_paused.mm2)
+with the [winning receipts, sealed rows and two destination logs](../../rholang/test_model_spend_route_paused.py).
+In the [reference bridge](https://github.com/dort/if/blob/942f90b07e7a571eb21e4e7c6aececd4a9926510/chain_llm/bridge.py#L190-L197)
+an interrupted call with no saved result stays unknown. Here the
+worker has no provider log or destination log. The recorded
+statement alone cannot establish delivery.
+
+- The 48 pairs cover Event and Buffer, either winner at each
+  Start, both response encodings and a late answer to 40 before
+  release, after release or absent. The fixture wrote one row
+  to a temporary destination or skipped the write to simulate
+  loss of the helper verdict. In both histories the owner
+  confirmed the same offer. The controller states and all 17
+  reads agreed. A fresh process reconstructed 22,418 and 22,427
+  bytes with only the run ID, byte limit and verified replies.
+- MM2 matched 48 deliveries and 48 explicit zero counts. Omitting
+  the destination observation gave neither result. It withheld
+  21,600 single changes and 96 exchanges of the two routes. It
+  also withheld 56 consistent changes that passed the worker.
+  The independent evidence detected another Pause, hold,
+  confirmation or release writer, a change to either response
+  encoding, or a different Note height.
+
+### Repeating the paused read
+
+Use a clean export of `d7c9ebd`, the [same MORK build](../dev_plans/model_calls_and_shard_roles.md#evidence-and-revisions)
+as `MORK_BIN` and a clean export of `dort/if`
+`942f90b07e7a571eb21e4e7c6aececd4a9926510` as `F1T3R_IF_CHECKOUT`.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_paused | wc -c
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_paused \
+  rholang.test_model_spend_route_note rholang.test_model_spend_route_restart \
+  rholang.test_model_spend_route_pair rholang.test_model_spend_route_claim \
+  rholang.test_model_spend_supersede rholang.test_model_spend_outcome \
+  rholang.test_check_replies rholang.test_gslt
+```
+
+All 68 tests passed on Python 3.12.3 and 3.14.10 with MORK.
+The installation was 217,822 bytes. All 19 earlier Spend
+installations matched `92cb2ee` byte for byte. The structural
+checker rejected 24 mutations. The new method `route_paused`
+has no inherited namesake. Compact JSON including heights
+reached depth 17 with the fixture IDs.
+
+| Late answer to 40 | First reply in bytes | All 17 replies in bytes |
+|---|---:|---:|
+| Absent | 11,151 or 11,181 | 62,894 or 62,924 |
+| Present, both response encodings in the read | 11,555 | 63,298 |
+
+A temporary evaluator of the rendered branches on ground terms
+agreed with the model on 288 matches, 2,400 empty replies and
+864 suspended reads per interpreter. Native execution, phlo
+and independent host loss remain unverified.

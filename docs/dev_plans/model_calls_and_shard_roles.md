@@ -243,6 +243,14 @@ helper claims. Independent verdicts and handler logs exposed
 After Pause 42, the separate archived pair reader could still
 identify both routes through rollback.
 
+[At Rest after Pause 42](../handoffs/claude_and_iterfly_mm2_spend_route.md#both-requests-and-the-sealed-turn-after-rollback),
+RoutePaused found the pair from the archive head and checked
+the sealed page against the private owner confirmation. A
+replay with the frozen tool and its adoption survived rollback.
+In 64 offline races a late answer to 40 and new input arrived
+while the worker rebuilt both requests. The worker retained
+the initial observation. The destination remained unknown.
+
 ## Can we drop the bridge?
 
 **Yes as a separate process.** A model client can read a settled
@@ -1589,6 +1597,7 @@ Report successful continuation separately from safe holds.
 | f1t3r shared pair checks, RouteDecision and MM2 after release at 17, recovery through a second report and restart test at 18 | `e443057260b09bee80afd3828e88fbb40934f55a`, `aa49e3db94455da741e071d90c353f78b51a8da1`, `6abde46b859c5eb066eaf1c9a16815147545e3fd` and `ac8264f1d2648188eecff6fdea6407df2018c25a` |
 | f1t3r helper claim check, RouteRestart and MM2 at 18, offer and allowance controls | `8254e0acb9c53b79a33325a0eb0a7ff871362b03`, `ca6cd30068763d6ea6ea34b80c82496da5f1602d` and `c7f033bd5d15d208182ee10cf40a859e1272bfe8` |
 | f1t3r RouteClaim report key and page race, RouteNote with both reservations at 18, MM2 and helper guard checks | `3a7b6ed35c7ebc60b8932042791756ebaae035e7`, `a24a4f6e6d7902e2e0fe274a8aabdcae945f7986` and `82a728d00c809caeb800b4c837ea211eefac0ecd` |
+| f1t3r RoutePaused, private replay after rollback and MM2 destination comparison | `d7c9ebd3cdec9bbf138823b61a81f75bd8180d62` |
 | Reference bridge, caller and in-memory handler for the route comparison | `dort/if` `942f90b07e7a571eb21e4e7c6aececd4a9926510` |
 | f1t3r Ask 40 assignment and repair base across Inspect, QueryAttempt and Decision | `0c2c5b8dc1bc3e212a8f13e3920dd3ef23932889` |
 | f1t3r release lookup after the last unit ends in 402 or NoReply | `95dca79ca76fe93f17f77c153fe6b6c02ba9f25b` |

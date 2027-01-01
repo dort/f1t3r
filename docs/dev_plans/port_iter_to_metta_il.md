@@ -951,6 +951,15 @@ kept the open offer they observed. A fresh read identified both
 writes. Only 41 added the tool result to memory. Delivery to
 the destination stayed unknown even after owner confirmation.
 
+[After Pause 42 and tool rollback](../handoffs/claude_and_iterfly_mm2_spend_route.md#both-requests-and-the-sealed-turn-after-rollback),
+the runner replayed the archived program on a private copy.
+The original program returned A, C and D. The reader rejected
+a substitution of A and D across the Note, sealed page and
+confirmation. A fresh worker rebuilt both model requests in 17
+reads. The sealed page named the Pause writer. Two different
+local Step writers left identical archives. Only the destination
+log distinguished zero deliveries from one in 48 offline pairs.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
