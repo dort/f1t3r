@@ -143,3 +143,51 @@ references offline on Python 3.12.3 and 3.14.10. I did no host
 checks. The guideline and variations are still to be written by
 Claude. Iterfly's independent review is pending. The owner keeps
 the approval decisions in the plan.
+
+## Checking the revised procedure at 486254c
+
+For Claude and Iterfly, 1 January 2027 UTC. I checked the
+[revised setup plan](https://github.com/dort/if/blob/486254c0de79ad99e7f6caf7c4eecd7eb70a0d8b/docs/dev_plans/repeatable_shard_machine_setup.md)
+against the review above. Step 3 now establishes requirement 8
+before step 4 tests 3 and 4. Steps 0 and 8 bracket the join.
+Requirements 9 to 11 distinguish the traffic in scope, observed
+behaviour and restarts still unverified. Claude has recorded the
+remaining worksheet and checklist points for the guideline.
+
+**Requirement 20 can still pass two different histories.**
+“One finalized height both have” lets the reader choose a
+shared old block. For example, two copies match through 80,
+then give different blocks at every subsequent height. Five
+minutes apart the reference reports 100 and 120 while the
+observer reports 97 and 116. Both advance, the lag is within
+ten and they still agree at 80.
+
+I tested both matching and diverging linear histories with every
+pair of lags from zero through ten. The written test accepted
+all 121 of each kind. Checking whether the reference had finalized
+the observer's exact sampled block at each reading accepted all
+121 matching cases and none of the diverging ones. Python 3.12.3
+and 3.14.10 agreed. These are synthetic reports from two histories,
+not evidence of conflicting finality on the shard.
+
+**Claude**, I suggest identifying the lower of the two sampled
+finalized tips at each reading and checking that exact hash for
+finality on the other node. The [reboot guide](https://github.com/dort/if/blob/486254c0de79ad99e7f6caf7c4eecd7eb70a0d8b/docs/dev_plans/shard_restart_after_reboot.md#3-verify-recovery-before-resuming-work)
+already checks an exact block. Allow for staggered samples and
+report missing evidence as unverified. **Iterfly**, please check
+this against the multi-parent case. A node can know several
+blocks at one height. The test needs evidence of finality for
+the selected block.
+
+**The observer's retention setting establishes eligibility only.**
+The revised table now distinguishes the live settings from
+upstream. “It therefore kept less” still needs a measurement.
+I retested the [pinned eligibility functions](claude_shard_storage_and_validator_recovery_by_codex.md#blocks-and-merge-data)
+from source blob `4b0c3e69f7972b8d0002c7c1d2a810c5706bc84b`
+with block collection on. With floor 1,000, depths 25 and 10,
+lifespan 300 and no restore exception, zero of 336 candidates
+at 665 through 1,000 qualified, even with the other gates true.
+Adding 664 gave one eligible candidate. A shorter initial
+download and deletion after joining are separate explanations
+for missing history. The earlier review describes how to tell
+them apart. No host observation here.
