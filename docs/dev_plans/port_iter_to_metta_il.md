@@ -1141,6 +1141,15 @@ the first grant stayed fixed through a later outcome. The
 first arrival at the in-memory handler left the grant
 unchanged. Recovery gave neither client another Start.
 
+[At outcome 22](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-first-outcome-at-22),
+one peek checked the actual report or Note and both earlier
+turns. In 1,512 offline races the worker kept its first outcome
+through later writes. MM2 distinguished the first arrival after
+NoReply using the handler log. After a new Buffer, identical
+request bytes could hide a previous Resume at 47 or 49. A
+replacement starting during delivery must leave the displaced
+input histories unknown.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

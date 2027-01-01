@@ -444,14 +444,23 @@ and both handler counts independently. At outcome 22 the
 [earlier helper claim](../handoffs/claude_and_iterfly_mm2_spend_route.md#losing-the-first-read-before-outcome-22)
 had also moved into the archive.
 
+[At the first outcome for 49](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-first-outcome-at-22),
+RouteSnapshot checked the report or Note at count 22 before
+replaying the winning Start privately at 21. Only Send had to
+come back from the preceding seal. All 192 workers recovered
+the six requests. A later arrival at the provider left NoReply
+unchanged. The handler log distinguished the two cases. A first
+read during delivery needs separate treatment because
+[Buffer 51 can erase both earlier input histories](../handoffs/claude_and_iterfly_mm2_spend_route.md#what-buffer-51-erases).
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
 separates receipt sizes from saved trace rows and sums the
 17 reads. RouteNext, RouteAnswer, RouteHelper, RouteStep,
 RouteRest, RouteChange, RouteInput, RouteGrant, RouteResult,
-RouteReceipt, RouteFollowing, RouteClosed, RouteIntake and
-RouteWinner have only run offline.
+RouteReceipt, RouteFollowing, RouteClosed, RouteIntake,
+RouteWinner and RouteSnapshot have only run offline.
 
 ## Can we drop the bridge?
 
@@ -1838,7 +1847,9 @@ Report successful continuation separately from safe holds.
 | f1t3r comparison of the route and debit after Start 49 | `d6b69b4b8e574e258b283c41f6ecd66dfa0a23bf` |
 | f1t3r RouteWinner, six requests after Start 49 | `9c8ff4dc0af76e9970436bd50793aa0800b1d792` |
 | f1t3r corrected arrival fixture and private comparison at outcome 22 | `4fe20f02b16accb2440037a18a135cac37145a25` |
-| Reference checkout for the RouteWinner handler | `dort/if` `173af12034f0735060559e0b16bb1a235ba03513` |
+| f1t3r RouteSnapshot, MM2 at outcome 22 and private comparison after Buffer 51 | `a43a583f641a3dc2fccbd3e48c4df02cf72ddc14` |
+| f1t3r comparison of Resume writers hidden at delivery and erased by Buffer 51 | `d6d09b84e2ae989a73074440605076436711d3f3` |
+| Reference checkout for the RouteWinner and RouteSnapshot handler | `dort/if` `173af12034f0735060559e0b16bb1a235ba03513` |
 | Reference checkouts for the RouteIntake handler | `dort/if` `b4f7849a3c22157eb1057800285814dfcf92cb96` and `3b8ef584816993372fe1eb980ec1631a2af0c871` |
 | Reference checkout for the RouteClosed handler | `dort/if` `b4f7849a3c22157eb1057800285814dfcf92cb96` |
 | Reference checkout for the RouteFollowing handler | `dort/if` `25aac3feac6877c9e7f6e6d2a76b8a7e9dca8fef` |
