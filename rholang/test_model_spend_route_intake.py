@@ -7,13 +7,14 @@ from types import SimpleNamespace
 
 from experiments.gslt.check_row_evidence import compare_actions
 from experiments.gslt.task_changes import encode
-from . import check_replies, model_body, model_spend_route_intake as intake
+from . import check_replies, model_body, model_clients, model_spend_route as routed, model_spend_route_intake as intake
 from .model_repair_race import CAPACITY
 from .test_activation_race import RUN
 from .test_model_past_repair import issue
-from .test_model_release_spend import A, B
+from .test_model_release_spend import A, B, start
 from .test_model_return import broken_relay_evidence
 from .test_model_spend_return import fresh_recovery
+from .test_model_spend_route import tagged
 from .test_model_spend_route_closed import ClosedFixture, Reads as Original
 from .test_model_spend_route_pair import replace
 
@@ -320,3 +321,44 @@ class IntakeTests(ClosedFixture):
                 self.assertNotEqual(changed, self.source)
                 with self.subTest(old=old), self.assertRaises(ValueError):
                     check_replies.check(changed)
+
+    def test_what_start_49_replaces_before_the_first_read(self):
+        # A comparison with private state, outside the worker. RouteGrant
+        # returns the new Start and its seal but can omit the older Resume.
+        for queued, peer in product((False, True), (A, B)):
+            twins = {}
+            for writer in ("event47", "resume47", "alternate47"):
+                (_, _, asked), _ = self.turns(writer != "event47", writer=writer)
+                _, _, outcomes = self.outcomes47(asked, peer)
+                _, (_, done, _, recorded) = self.deliveries(outcomes[-1])
+                _, paused, _ = self.close_turn(recorded if queued else done)
+                _, opened, *_ = self.later_states(paused, intake_at=21200)
+                expected = self.view(opened, ["RouteIntake"], 21220)
+                for client in (A, B):
+                    command = tagged(start(opened), routed.ROUTES[client])
+                    won = self.apply(opened, client, command, "s49", 21220, "ModelStarted")
+                    self.assertEqual(self.view(won, ["RouteIntake"], 21220), [])
+                    view = self.view(won, ["RouteGrant"], 21220)
+                    self.assertEqual(view[2:], [expected[1][2], expected[0][0]])
+                    if writer == "resume47":
+                        twins[client] = view, expected
+                    if writer == "alternate47":
+                        other, before = twins[client]
+                        self.assertEqual(view, other)
+                        self.assertEqual(expected == before, queued)
+
+                    # Restore just the open assignment, ModelAsk and the
+                    # two index fields on a private copy of the winning state.
+                    grant, claim, _, seal = issue(self.model, won, "runner", ["RouteGrant"], "read", 21220)[3][1]
+                    facts, store, job, decisions, index, slots, marker = won[:7]
+                    _, (_, event, step), _, through, _, recipe = job
+                    self.assertEqual((marker, grant, claim[0]), ([], index[2]["Route"], "Unreported"))
+                    witness = ["ModelAsk", step, through - model_clients.WINDOW, ["Request", event],
+                               store[1], ["At", facts[4][1]]]
+                    _, (_, _, _, old, (_, (_, _, _, (_, debit)))) = seal
+                    for route, budget in ((old, debit), (grant, debit), (old, index[3])):
+                        prior = [*index[:2], dict(index[2], Route=route), budget]
+                        copy = [facts, store, [*job[:4], [], recipe], decisions, prior, slots, witness, *won[7:]]
+                        complete = route == old and budget == debit
+                        self.assertEqual(copy == opened, complete)
+                        self.assertEqual(self.view(copy, ["RouteIntake"], 21220), expected if complete else [])
