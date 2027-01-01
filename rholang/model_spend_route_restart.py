@@ -123,11 +123,11 @@ def successor(first, step, fields, debit, reservation, writers, status):
 
 
 def expand_requests(run, batch, heights, capacity, first, second, frozen, fields, latest, writers, *,
-                    min_head=18, max_head=18):
+                    initial=18, min_head=18, max_head=18):
     """Both frozen requests use the same earlier Past, including after the next Pause."""
     step = second["key"][0]
     full = fresh.follow(run, batch, heights, capacity, frozen, latest, first["previous"], writers,
-                        initial=18, min_head=min_head, max_head=max_head)
+                        initial=initial, min_head=min_head, max_head=max_head)
     following = ["Context", full[1], ["Question", first["event"], step], full[3]]
     return dict(first=past.expanded_note(run, first, frozen[0][:3], first["recipe"], full, capacity),
                 second=past.expanded_note(run, second, fields[:3], second["recipe"], following, capacity))

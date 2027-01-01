@@ -93,16 +93,17 @@ def recover(run, batch, heights, *, capacity):
     return past.expanded_note(run, dict(proof, status="Held"), frozen[0][:3], proof["recipe"], full, capacity)
 
 
-def routed_report(run, reader, observed, previous, entry, saved):
+def routed_report(run, reader, observed, previous, entry, saved, *, position=17):
     """The first debit and its reservation are immutable across a release."""
-    _, step, start = spend.first_report(run, reader, observed, 17, previous, entry)
+    expected = {17: 40, 19: 43}[position]
+    _, step, start = spend.first_report(run, reader, observed, position, previous, entry)
     frozen = entry[1][1]
     fields, _, (_, number, (_, store, (_, event, _), _)) = frozen
     _, through, (client, _, called), recipe = fields
     route = routed.ROUTES[client]
     check_receipt(dict(saved=saved, number=number), dict(
-        saved=[start, number, event, step, [store[1], recipe, route], client, called], number=["Number", 40]))
-    proof = dict(observed=observed, position=17, number=40, event=event, key=[step, start],
+        saved=[start, number, event, step, [store[1], recipe, route], client, called], number=["Number", expected]))
+    proof = dict(observed=observed, position=position, number=expected, event=event, key=[step, start],
                  previous=previous, client=client, started=called, through=through, recipe=recipe, repair=store[1],
                  spent=1, cap=2, model_route=route, provider=None, destination="Unknown")
     return proof, frozen

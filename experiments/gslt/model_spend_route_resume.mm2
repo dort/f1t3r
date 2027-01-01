@@ -1,0 +1,44 @@
+; RoutePair supplies the missing reservations. Match the original grants,
+; the earlier release seen twice and the Pause that separates the inputs.
+(exec 11 (, (Won $v 40 $grant40 $first $one) (Won $v 41 $grant41 $second $two)
+            (Rebuilt $v $at 40 Released $first $one 1 2)
+            (Rebuilt $v $at 41 Archived $second $two 2 2)
+            (Pair $v 18 $grant40 $grant41 $old)
+            (Prior $v $at 17 $old $owner)
+            (Written $v $owner $page $context)
+            (PastPage $v $page))
+         (, (Previous $v $at $second $context)))
+
+; Both the first grant and its debit survive the owner's release.
+(exec 12 (, (Previous $v $at $second $context)
+            (ModelStarted $v $start 43 $event $step $route $client $when)
+            (Saved $v $start 43 $event $step $route $client $when)
+            (Head $v $at 19 $second $event 1 2 $step $start $decision $late)
+            (Superseded $v $step $start $decision $late)
+            (Prepared $v $step $route $body)
+            (Released $v $at 43 $context $event $step $start $route $client $when $body $decision $late))
+         (, (Closed $v $at $event $step $start $route $client $when)))
+
+; Resume alone spends nothing. An open question has no new request.
+(exec 13 (, (Closed $v $at $event $step $start $route $client $when)
+            (Live $v $start 43 $event $step $route $client $when)
+            (Resume $v $event $ask $fields)
+            (Ask $v $ask $fields $event 1 2 $step $start)
+            (Open $v $at 44 $event $ask $fields 1 2 $step $start))
+         (, (Action $v Open $step $start $ask)))
+
+; Compare each claimed request with independent Start and serialization
+; evidence, even when the same client won both times.
+(exec 14 (, (Closed $v $at $event $step $start $route $client $when)
+            (Resume $v $event $ask $fields)
+            (Ask $v $ask $fields $event 2 2 $ask $winner)
+            (ModelStarted $v $winner 44 $event $ask $next $who $called)
+            (Live $v $winner 44 $event $ask $next $who $called)
+            (Prepared44 $v $ask $next $bytes)
+            (Unreported $v $at 44 $event $ask $fields 2 2 $ask $winner)
+            (Reconstructed $v $winner $next $who $called $bytes Unknown))
+         (, (Claimed $v $ask $winner $next $who)))
+(exec 15 (, (Claimed $v $ask $winner East1 clientA))
+         (, (Action $v Started $ask $winner East1)))
+(exec 16 (, (Claimed $v $ask $winner West1 clientB))
+         (, (Action $v Started $ask $winner West1)))

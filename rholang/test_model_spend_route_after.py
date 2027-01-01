@@ -67,7 +67,7 @@ def evidence(path, other, decision, turn, win, view, proof, handlers, row, *, lo
     return facts, ("ReleasedBeforeArrival", route, step, start_id)
 
 
-class AfterTests(OutcomeFixture):
+class AfterFixture(OutcomeFixture):
     model = after.MODEL
     pages = Reads
 
@@ -83,6 +83,8 @@ class AfterTests(OutcomeFixture):
         closed = self.apply(late, "owner", release, "release43", 21155, "Superseded")
         return claimed, released, closed
 
+
+class AfterTests(AfterFixture):
     def observe_after(self, state, at=21156, role="runner"):
         return self.peek(state, role, at, "RouteAfter")
 

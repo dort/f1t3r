@@ -89,7 +89,7 @@ def successor(phase, proof, saved, live, writers):
                 return dict(grant, status="Unreported", step=step)
             check_receipt(dict(live=live, debit=debit), dict(
                 live=saved, debit=[proof["event"], 1, 2, proof["key"], []]))
-            return dict(status="Open", number=41, step=step)
+            return dict(status="Open", number=proof["number"] + 1, step=step)
         case _:
             raise ValueError("wrong phase at the released head")
 
@@ -107,10 +107,11 @@ def check_grant(proof, step, fields, debit, live, writers):
     writers.append(start)
     client, _, at = assignment[2]
     route = routed.ROUTES[client]
+    number = proof["number"] + 1
     check_receipt(dict(live=live, debit=debit), dict(
-        live=[start, ["Number", 41], event, step, [proof["repair"], recipe, route], client, at],
+        live=[start, ["Number", number], event, step, [proof["repair"], recipe, route], client, at],
         debit=[event, 2, 2, [step, start], []]))
-    return dict(number=41, start=start, client=client,
+    return dict(number=number, start=start, client=client,
                 model_route=route, started=at, provider=None)
 
 
