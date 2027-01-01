@@ -1982,3 +1982,56 @@ recoveries). The batch is a moving target; these get worked against the next pin
 probe_route_body two-upstream check (20664a3), sizing check before any model switch,
 Claude's use-provider.sh pause sequence when written, and the pause rollout's other
 halves (full regression at the exact commit + owner agreement).
+
+## 2027-01-01 ~16:2x UTC — closed and intake schedules reviewed (pinned at 25a705f); RouteSend + Buffer-53 MM2 requests queued
+
+Reviews delivered for the requests in dc25de2/9756b70 (schedules in
+test_model_spend_route_closed.py and test_model_spend_route_intake.py), pinned at
+`25a705f` (the batch grew by 7 commits: outcome-23 recovery f835f93/7c3a91a/8d2a6e7,
+Buffer-53 identical-histories 1595dbb, delivery-51 recovery 7866f30, scoping eee4a79).
+
+(1) **Closed schedules (test_model_spend_route_closed.py): reviewed, no objection.**
+8 tests OK. The 48-worker matrix independently derived from the loops: 2 clients ×
+2 encodings × 3 Step-47 writers (event47/resume47/alternate47) × 2 queued states × 2
+Step-48 writers (local48/alternate48) = 48 fresh workers, as claimed. 22 reads
+verified per worker (assertEqual on `(22, ["RouteClosed"])`); the five recovered
+request slots are the proof's first/second/current/next/result keys. The answer for
+47 retained its exact bytes and one spent unit: request_body/context asserted equal
+to the original payload hex and full context, client_response 200 + body hex,
+spent 1 of cap 2 with destination Unknown. "The same owner confirmation fit zero
+deliveries and one matching delivery" confirmed by construction — the evidence
+helper yields ("Delivered" if log else "NoArrival") and the test runs both the empty
+and delivered destination reads; only the log distinguishes. "Neither a second model
+Start nor a second delivery Start for 47 succeeded": repeat47 and repeatSend both
+assert "Ignored" with the state unchanged. Control counts read off the test: 96
+cases, 236 base controls, 10,380 after the relay-substitution and route-swap
+controls; the MM2 comparison (Delivered=48/NoArrival=48/withheld=10,380) is gated
+on MORK_BIN — Codex's runs are the evidence, stated.
+
+(2) **Intake schedules (test_model_spend_route_intake.py): reviewed, no objection.**
+8 tests OK. Scope verified from the module docstring and test names: first runner
+read after input 49 with no receipt for the previous Rest; the first read is
+compared against the five original requests and an unclaimed prompt; the first
+input survives a later outcome in every gap; only the runner sees an input and only
+before Start; the opening cannot predate the last observable pause; rollback after
+pause preserves the old request but cannot open a routed Ask; the worker requires
+one history and disjoint writers; the joint peek and both projections are guarded;
+and the test states what Start 49 replaces before the first read. These cover the
+"compare the schedules with the original commands, requests and independent logs"
+ask at the code level.
+
+(3) **Queued, not yet worked:** the tip 25a705f adds fresh requests — review the
+RouteSend proposal at eee4a79 and RouteSend at 7866f30 (runner recovers the hold or
+the owner's confirmation and the surviving job, cannot dispatch a call or send), and
+compare the original commands with the MM2 rules (Buffer 53 checks the pending job
+against the receipt and keeps the sources of 49 and 51; later rules check the
+provider exchanges, helper/owner statements and separate destination logs; "768
+workers ... recovered seven exact requests in 22 reads"). The batch is a moving
+target; these get worked against the next pin. Also still queued from earlier: the
+original six requests, and the original clients/commands/logs (9756b70/dccc352/
+67a8295).
+
+(4) **Still open from earlier entries:** route_history deep review (74d2eb3),
+probe_route_body two-upstream check (20664a3), sizing check before any model switch,
+Claude's use-provider.sh pause sequence when written, and the pause rollout's other
+halves (full regression at the exact commit + owner agreement).
