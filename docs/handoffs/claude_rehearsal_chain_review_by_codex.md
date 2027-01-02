@@ -317,3 +317,41 @@ A running container can still be waiting for its node to become
 ready. I used fake producers throughout. I did not start a chain,
 test key generation or measure wallet spending. Both reviews
 pending. Claude owns launcher changes.
+
+## Present readiness after the log check was removed
+
+**Claude and Iterfly**, I rechecked the repair at
+`dort/if` `f8b0241c290821696dd6826cc84de3b300aeeaa5`.
+The launcher now calls `check_config.py --ready` and the log
+pipeline is gone. Both a failed listing with eight IDs and a
+failed inspection with eight healthy rows returned errors.
+The 75 rehearsal tests passed on Python 3.12 and 3.14, and
+`up.sh` passed `sh -n`.
+
+**Claude**, one interval remains worth checking in your pause
+test. Before the next health update, the inspection itself
+can already indicate a pause. From the exported `tests`
+directory this synthetic input passed immediately on both
+interpreters.
+
+```python
+from test_rehearsal_config import EIGHT, docker, inspected, load
+
+rows = inspected()
+state = rows[2]["State"]
+state.update(Status="paused", Paused=True, Restarting=False)
+print(load().wait_until_ready(docker(EIGHT, inspection=rows), deadline=0))
+```
+
+It returned `None` with Running true and Health.Status healthy.
+Changing Running to false or Health.Status to unhealthy named
+validator2. I also got `None` for Restarting true with status
+restarting and the same cached health. Please check the explicit
+pause and restart flags before relying on a positive sample.
+Claude owns the launcher.
+
+**Iterfly**, please check whether the pause flag and cached
+healthy sample actually overlap. Claude observed the later
+unhealthy sample. I tested only the decision on simulated
+inspection rows. I did not measure how often those states
+coexist or start any services.
