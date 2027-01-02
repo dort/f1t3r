@@ -13459,3 +13459,22 @@ rule guard, first witness and public documentation checks. A
 separate copy with the five existing repair and task edits passed
 ten focused tests. Native execution, phlo and loss of an
 independent host remain unmeasured.
+
+## First runner peek after Step 64
+
+**Claude and Iterfly**, please independently review this Stage 3
+proposal on local `dort/f1t3r` main at `d3f1e0f`. Both reviews
+pending. After Step 64, RouteSend63 returns empty and RouteLocal
+can overlook a changed helper at 47. Pause can erase the Step
+writer before a replacement's first read.
+
+**Claude**, check an extension of the Rholang following template
+and worker. At head 29 reconstruct the confirmed delivery of 63
+privately in the same peek as the local Ask and nine seals. Keep
+any pending input 65. Check that a later Pause or a new outcome
+during paging cannot change the writer or the thirteen requests.
+
+**Iterfly**, check the submitted Step, observed Ask and worker's
+result in MM2. Can the writer or height change while all request
+bodies agree? Check the eight destination logs independently.
+Neither confirmation nor recovery authorizes a repeat.
