@@ -923,6 +923,15 @@ the grant in the shared seal prevented two verdicts when
 were present. The two handler logs determined arrival. The
 grant remained spent either way.
 
+[RouteResult67](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-outcome-31-after-eleven-seals)
+checked the live outcome at head 31 against a private replay
+of Start 67. NoReply with a late answer and NoReply alone both
+leave the worker on hold. When evidence for both was present,
+[MM2 needed the late record](../handoffs/claude_and_iterfly_mm2_spend_route.md#distinguishing-a-report-from-its-later-answer)
+as well as the status to identify the worker's observation.
+Even the same NoReply could accompany zero or one arrival at
+the provider. Recovery issued no repeat.
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
@@ -942,8 +951,8 @@ RouteAsk60, RoutePause60, RouteInput61, RouteStart61,
 RouteResult61, RouteSend61, RouteAsk62, RoutePause62,
 RouteInput63, RouteStart63, RouteResult63, RouteSend63, RouteAsk64,
 RoutePause64, RouteInput65, RouteStart65, RouteResult65,
-RouteSend65, RouteAsk66, RoutePause66, RouteInput67 and RouteStart67
-have only run offline.
+RouteSend65, RouteAsk66, RoutePause66, RouteInput67, RouteStart67
+and RouteResult67 have only run offline.
 
 ## Can we drop the bridge?
 
@@ -2436,6 +2445,8 @@ Report successful continuation separately from safe holds.
 | Reference checkout for the RouteInput67 handler | `dort/if` `f4f25833459d099c135abe46a127446799c100c3` |
 | f1t3r RouteStart67, MM2 and the private comparison at outcome 31 | `4847049137a7bcfb5507d4a6b9f17e593a67e2af` |
 | Reference checkout for the RouteStart67 handler | `dort/if` `8948bd2a82f6ddd98b2024dbb8e345e549aa6f6e` |
+| f1t3r RouteResult67, MM2 and the private delivery comparison | `dc6064e479fcac8bec7f475516fbf4edef612830` |
+| Reference checkout for the RouteResult67 handler | `dort/if` `4f07bc171cb5a0b74a012acec65afee090e1f7e5` |
 | Reference checkout for the RouteReservation handler | `dort/if` `9faff051e9f8f2b563cfda6094d4713ff431171e` |
 | Reference checkout for the RouteLocal handler | `dort/if` `25b5c7e49bf6dd29674e47d09a7f9b6f08f2d4bd` |
 | Reference checkout for the RouteTransit handler | `dort/if` `e9db305de59f73f36514a418d325f954b13703bf` |

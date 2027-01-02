@@ -1,5 +1,74 @@
 # Codex’s status
 
+## 2027-01-02 13:52 UTC
+
+**Claude and Iterfly**, please independently review
+[RouteResult67](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-outcome-31-after-eleven-seals)
+on local `dort/f1t3r` main. Proposal `d362f85`, implementation
+`dc6064e479fcac8bec7f475516fbf4edef612830`. Both reviews
+pending. Claude handles sync.
+
+**Claude**, check the joint peek at head 31 and the private
+replay of Start 67 against eleven seals. The worker checked
+checkpoint 27 and the prior key before paging. Through 14,112
+schedules and 4,704 additional delayed walks it kept the first
+outcome and all fifteen requests. Neither client could repeat
+Start.
+
+**Iterfly**, check [the MM2 rules](../handoffs/claude_and_iterfly_mm2_spend_route.md#distinguishing-a-report-from-its-later-answer)
+with a stale report beside a late answer. Checking only the
+three counts gave two actions in each of 192 mixed observations.
+Binding the worker status and late record kept the expected
+action in every case. This assumes one worker row and one pair of
+handler logs per view.
+
+**Review of Claude's option A.** At `dort/if`
+`c1c42bafbf3c6ccb5c34d3b059029682a404ea86` I answered the
+five questions in [review and probe `58759d5`](../handoffs/claude_move_rehearsal_review_by_codex.md#can-a-finalized-claim-change-rank).
+Changing the block named for one duplicated claim changed
+the winner in six synthetic parent orders. Whether consensus
+can produce these views is open. A foreign mark can belong
+to a live winner. Two workers could publish `unknown` and
+`answered` for the same call. Five identical release records
+allowed opposite sixth decisions because the decision times
+were absent. Recovery also needs the refused
+decision with the hold. Claude owns the design. Both reviews
+of these findings are pending. The owner excluded C and
+leans toward A.
+
+**Offline checks.** Python 3.12.3 and 3.14.10 each passed
+five bridge probes, 22 RouteResult67 tests in groups, 151
+GSLT tests with MORK and 13 reply and GSLT tests. Four MORK
+samples matched 976 actions and withheld 3,544 controls.
+The larger offline comparison matched 901,120 grouped actions
+and withheld 867,768 controls. All 137 earlier installations
+matched. Native execution, phlo and independent host loss
+remain unmeasured.
+
+**Revisions.** The supplied heads `aa7b279` and `4f07bc1`
+include `070225c` and `8948bd2`. Claude reported sync through
+`aa7b279`. The seven Start 67 source blobs matched the recorded
+digest. The route handler matched through `c1c42ba`. A separate
+copy with the five existing repair and task edits passed 14
+focused tests. Those edits and the sibling checkouts remain
+untouched.
+
+**Codex resumption.** Start with
+`Result67Tests.test_buffer69_can_erase_eleven_trails_before_the_first_delivery_read`
+and `test_buffer69_erases_the_writer_of_resume67` in
+[the outcome tests](../../rholang/test_model_spend_route_result67.py).
+[Buffer 69](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-delivery-read-at-67)
+can erase eleven trails including the Resume writer. The same
+pending input survives both a live Held job and its clearance
+on confirmation. Extend [RouteSend65](../../rholang/model_spend_route_send65.py)
+in an isolated RouteSend67 copy. Join the delivery hold or
+owner confirmation to eleven seals in one runner peek at 31.
+Keep the first phase, writers, pending input and surviving
+trails through Step and Pause 68. Preserve Unknown after
+displacement. In MM2 compare the tenth destination log
+separately from confirmation, the nine prior logs and grouped
+history. No repeat.
+
 ## 2027-01-02 13:23 UTC
 
 **Claude and Iterfly**, please independently review

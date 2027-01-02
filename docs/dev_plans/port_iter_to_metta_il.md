@@ -1594,6 +1594,14 @@ the grant from an earlier Hear with the same history. Either
 zero or one provider arrival fit the grant. Neither observation
 authorized a repeat.
 
+[At outcome 31](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-outcome-31-after-eleven-seals)
+one runner peek joined the report, late answer, Note or
+helper claim to eleven sealed turns. The worker checked
+checkpoint 27 and the preceding key before paging. It kept
+the first outcome and fifteen requests through delivery.
+MM2 used the worker's status and late record together to
+distinguish observations of the same request.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
