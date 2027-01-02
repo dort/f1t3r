@@ -51,12 +51,14 @@ class Ask58Fixture(Send57Fixture):
     pages = Reads
     recovery = staticmethod(ask.recover)
 
-    def walk(self, state, *, at=21600, later=None, gap=1, edit=None, capacity=CAPACITY, trace=None):
-        reads = self.pages(state, at, edit)
+    observed, later_at = 21600, 21627
+
+    def walk(self, state, *, at=None, later=None, gap=1, edit=None, capacity=CAPACITY, trace=None):
+        reads = self.pages(state, self.observed if at is None else at, edit)
 
         def batch(commands):
             if later is not None and len(reads.commands) == gap:
-                reads.state, reads.height = later, 21627
+                reads.state, reads.height = later, self.later_at
             replies = reads(commands)
             if trace is not None:
                 trace.append((commands, replies))
@@ -86,7 +88,7 @@ class Ask58Fixture(Send57Fixture):
         noted = self.apply(won, client, answer, "note59", 21627, "Note")
         return heard, asked, won, held, noted
 
-    def replay_gaps(self, state, changes):
+    def replay_gaps(self, state, changes, *, heads=(26, 27)):
         # Capture the two schedules at which the continuation can change.
         # The third read pins the minimum head for ReleaseHistory. After
         # that read a competing Note can advance the head but cannot
@@ -105,7 +107,7 @@ class Ask58Fixture(Send57Fixture):
             self.assertEqual(late[:3], before[:3])
             self.assertEqual(late[3][0], before[3][0])
             self.assertEqual(groups.setdefault(head, (early, late)), (early, late))
-        self.assertEqual(set(groups), {26, 27})
+        self.assertEqual(set(groups), set(heads))
         replays = 0
         for early, late in groups.values():
             for gap in range(1, 22):
@@ -127,10 +129,10 @@ class Ask58Fixture(Send57Fixture):
                 replays += 1
         return 21 * len(changes), replays
 
-    def check_timeouts_and_capacity(self):
-        ref, direct, queued = self.samples()
+    def check_timeouts_and_capacity(self, samples=None):
+        ref, direct, queued = self.samples() if samples is None else samples
         for stop in range(22):
-            reads = self.pages(queued, 21600)
+            reads = self.pages(queued, self.observed)
 
             def batch(commands):
                 if len(reads.commands) == stop:
@@ -163,18 +165,18 @@ class Ask58Fixture(Send57Fixture):
                 with self.subTest(name=name, path=path, count=count), self.assertRaises(ValueError):
                     self.walk(state, later=later, edit=edit)
 
-    def check_missing_records(self, command, direct, queued):
+    def check_missing_records(self, command, *states):
         paths = [(5, p) for p in range(20, 27)] + [(5, "routes", p) for p in range(20, 27)]
         paths += [(5, "sends", p) for p in range(20, 26)] + [(9, p) for p in range(17, 23)]
         paths += [(8, (f"note{n}", f"send{n}")) for n in range(45, 58, 2)]
-        for state, path in product((direct, queued), paths):
+        for state, path in product(states, paths):
             missing = deepcopy(state)
             data = missing
             for key in path[:-1]:
                 data = data[key]
             del data[path[-1]]
             with self.subTest(path=path):
-                self.assertIsNone(issue(self.model, missing, "runner", command, "read", 21600))
+                self.assertIsNone(issue(self.model, missing, "runner", command, "read", self.observed))
 
 
 class Ask58Tests(Ask58Fixture):

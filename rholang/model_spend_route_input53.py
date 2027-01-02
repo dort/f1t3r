@@ -7,14 +7,14 @@ from .protocol import run_id
 
 class RouteInput53(pause.RoutePause52):
     def install(self, run, keys, *, preferred):
-        return intake.install_intake(super().install(run, keys, preferred=preferred), run, pause52=True)
+        return intake.install_intake(super().install(run, keys, preferred=preferred), run, pause_number=52)
 
     def transition(self, state, actor, signal, deploy, *, run, height, preferred):
         if signal != ["RouteInput53"]:
             return super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
         if actor != "runner":
             return "Ignored", state, ["Quiet"], []
-        view = self.route_intake(state, run, height, deploy, preferred, winner=self.replay_reservation, pause52=True)
+        view = self.route_intake(state, run, height, deploy, preferred, winner=self.replay_reservation, pause_number=52)
         if view is None:
             return None
         return "RouteInput53", state, ["Quiet"], [deploy, view]

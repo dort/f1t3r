@@ -7,17 +7,16 @@ from .probe import require
 from .protocol import run_id
 
 
-def install_intake(source, run, *, archive=False, pause52=False, pause54=False, pause56=False):
+def install_intake(source, run, *, archive=False, pause_number=None):
     """Use the same projection with the private Rest reader for each depth."""
-    if pause56:
-        name, reader, parent, replay = "RouteInput57", "routeInput57", "RoutePause56", "routePause56"
-        depth, history = "six", "[seal, _, [_, _, events]" + ", _" * 14 + "]"
-    elif pause54:
-        name, reader, parent, replay = "RouteInput55", "routeInput55", "RoutePause54", "routePause54"
-        depth, history = "five", "[seal, _, [_, _, events], _, _, _, _, _, _, _, _, _, _]"
-    elif pause52:
-        name, reader, parent, replay = "RouteInput53", "routeInput53", "RoutePause52", "routePause52"
-        depth, history = "four", "[seal, _, [_, _, events], _, _, _, _, _, _]"
+    if pause_number is not None:
+        head, _ = closed.PAUSES[pause_number]
+        depth = {23: "four", 24: "five", 25: "six", 26: "seven"}[head]
+        name, reader = f"RouteInput{pause_number + 1}", f"routeInput{pause_number + 1}"
+        parent, replay = f"RoutePause{pause_number}", f"routePause{pause_number}"
+        # Four fields per turn after the oldest pair, which occupies one field.
+        width = 4 * (head - 21) + 1
+        history = "[seal, _, [_, _, events]" + ", _" * (width - 3) + "]"
     elif archive:
         name, reader, parent, replay = "RouteOpening", "routeOpening", "RouteArchive", "routeArchive"
         depth, history = "three", "[seal, _, [_, _, events], _, _]"
@@ -25,7 +24,7 @@ def install_intake(source, run, *, archive=False, pause52=False, pause54=False, 
         name, reader, parent, replay = "RouteIntake", "routeIntake", "RouteClosed", "routeClosed"
         depth, history = "two", "[seal, _, [_, _, events], _]"
     # Append one field for the longer histories to avoid another level of nesting.
-    result = ("prior ++ [[facts, request, evidence, attempt, extra]]" if archive or pause52 or pause54 or pause56 else
+    result = ("prior ++ [[facts, request, evidence, attempt, extra]]" if archive or pause_number is not None else
               "[prior, [facts, request, evidence, attempt, extra]]")
     layer = Path(__file__).with_suffix(".rho").read_text()
     require(layer.count("RESULT") == 2, "expected replies with and without a recorded Pause")
@@ -60,8 +59,7 @@ class RouteIntake(closed.RouteClosed):
             return None
         return "RouteIntake", state, ["Quiet"], [deploy, view]
 
-    def route_intake(self, state, run, height, deploy, preferred, *, winner=None,
-                     pause52=False, pause54=False, pause56=False):
+    def route_intake(self, state, run, height, deploy, preferred, *, winner=None, pause_number=None):
         live = self.route_input(state, run, height, deploy, preferred)
         if not live:
             return live
@@ -70,14 +68,14 @@ class RouteIntake(closed.RouteClosed):
         # the active journal. Event leaves an older result in the cell.
         counter, limit = (state[6][5], state[6][2]) if attempt else (facts[2], height)
         prior = self.prior_rest(state, run, height, deploy, preferred, counter, limit, evidence, seal,
-                                winner=winner, pause52=pause52, pause54=pause54, pause56=pause56)
+                                winner=winner, pause_number=pause_number)
         if not prior:
             return prior
         current = [facts, request, evidence, attempt, extra]
         return [*prior, current] if winner is not None else [prior, current]
 
     def prior_rest(self, state, run, height, deploy, preferred, counter, limit, evidence, seal, *,
-                   winner=None, pause52=False, pause54=False, pause56=False):
+                   winner=None, pause_number=None):
         """Check the Rest immediately before this input, including any surviving Pause height."""
         facts = state[0]
         before = ["State", ["Turn", ["Rest"]], counter, ["Past", facts[3][1][2]], ["Ready"]]
@@ -86,8 +84,7 @@ class RouteIntake(closed.RouteClosed):
         else:
             pending, trail = [], state[7]
         copy = [before, state[1], pending, *state[3:6], [], trail, *state[8:]]
-        pause = 56 if pause56 else 54 if pause54 else 52 if pause52 else None
-        prior = self.route_closed(copy, run, height, deploy, preferred, winner=winner, pause_number=pause)
+        prior = self.route_closed(copy, run, height, deploy, preferred, winner=winner, pause_number=pause_number)
         if not prior:
             return prior
         events = prior[2][2]

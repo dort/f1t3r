@@ -22,9 +22,9 @@ class Reads(Original):
     model = pause.MODEL
 
 
-def evidence(commands, buffered, writer, when, view, proof, logs):
+def evidence(commands, buffered, writer, when, view, proof, logs, *, atom=None):
     """The submitted commands and five destination logs are independent of the worker."""
-    atom = atoms()
+    atom = atom or atoms()
 
     def copy(seal):
         page, (at, pos, count, saved, slot) = seal
@@ -39,6 +39,7 @@ def evidence(commands, buffered, writer, when, view, proof, logs):
                                      logs[:4], arrival, atom=atom, displaced=buffered)
     fourth, third, second, first, *writers, _, _, route, step, start_id = verdict
     item, rest = proof["outcome57"], proof["rest58"]
+    destination = "DestinationAfter59" if "heard" in proof else "DestinationAfter58"
     pending = rest["job"][1] if rest["job"] else []
     _, position, size, _ = ref.cursor
     cursor = ["Checkpoint", position + 1, size + 4, "pause58"]
@@ -52,9 +53,10 @@ def evidence(commands, buffered, writer, when, view, proof, logs):
         ("PeekAfter58", str(at), str(number), atom(job), atom(events)),
         ("Rest58", str(rest["observed"]), str(rest["number"]), atom(rest["job"]), atom(rest["events"]),
          rest["pause"], rest["step"] or "Unknown", atom(rest["confirmed"])),
-        ("PendingAtRest58", str(item["observed"]), atom(item["pending_input"])),
-        ("DestinationAfter58", atom([target]), atom(logs[4])),
+        (destination, atom([target]), atom(logs[4])),
     ])
+    if "pending_input" in item:
+        rows.append(("PendingAtRest58", str(item["observed"]), atom(item["pending_input"])))
     suffix = [["Ask", writer, 21600], ["Pause", "pause58", 21600]]
     if buffered:
         _, at49, *_, at51, _ = args[0][0][0]

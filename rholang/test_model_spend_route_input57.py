@@ -136,6 +136,107 @@ class Input57Fixture(Pause56Fixture):
             self.assertEqual(counts, Counter(v[0] if v else "withheld" for v in projections.values()))
         return outcomes, len(seen), withheld
 
+    def check_rendered_input(self, number, at, paused_at, pauses, advance, restore):
+        # Evaluate the two GSLT arms, journal updates and the emitted
+        # intake projection. Supply model results for its nested reads.
+        tracker = Trackers(self.source)
+        begin = tracker.tokens.index(f"routeInput{number}", tracker.tokens.index("contract"))
+        end = tracker.tokens.index("contract", begin)
+
+        def locate(*tokens):
+            tracker.pos, = (i for i in range(begin, end) if tracker.tokens[i:i + len(tokens)] == list(tokens))
+
+        locate("match", "view", "{")
+        tracker.pos += 3
+        pattern = tracker.expression("=>")
+        locate("if", "(", "journal")
+        clock = tracker.action("clock")
+        locate("if", "(", "evidence")
+        history = tracker.action("history")
+        locate(f"routePause{number - 1}", "!", "(")
+        tracker.pos += 3
+        arguments = []
+        for _ in range(6):
+            arguments.append(tracker.expression(","))
+            tracker.take(",")
+        self.assertEqual(tracker.until((")",)), "*found")
+        locate("match", "prior", "{")
+        reply = tracker.action()
+        arms = self.source.split("match [actor, facts, signal] {")[1].split("_ =>")[0].strip().splitlines()
+
+        def snapshot(state):
+            facts, store, job, decisions, index, _, marker, trail, *_ = state
+            return model_flat.pack([facts, store, job, [decisions, trail, marker], index, at + 1])
+
+        checked = missed = 0
+        for client, pause in pauses:
+            heard, opened = advance(pause, client)[:2]
+            event = ["Event", "query-send"]
+            writer = f"resume{number}" if pause[2] else f"event{number}"
+            paths = [(pause, pause, heard, event, writer), (pause, heard, opened, ["Step"], f"ask{number}")]
+            if not pause[2]:
+                restored = self.apply(pause, "owner", ["Rollback", pause[1][1]], "roll", paused_at, "Restored")
+                paths.append((restored, restored, restore(pause)[0], event, writer))
+            for rest, before, live, signal, identity in paths:
+                facts, store, job, journal, index, height = snapshot(live)
+                old = model_flat.pack(before[0])
+                rule, = (r for arm in arms if (r := emitted(arm.strip(), "agent", old, signal)))
+                self.assertEqual(rule[:2], ["Ask" if signal == ["Step"] else "Hear", facts])
+                self.assertEqual(tracker.run("trackFollowing", model_flat.pack(before[7]), rule[0],
+                                             identity, at, [], facts), journal[1])
+                view = self.view(live, ["RouteInput"], height)
+                env = dict(view=view, facts=facts, store=store, job=job, journal=journal, index=index, height=height)
+                self.assertTrue(bind(pattern, view, env))
+                env["time"] = tracker.evaluate(clock, env)
+                env["before"] = tracker.evaluate(history, env)
+                self.assertEqual(env["time"][1], at if signal == ["Step"] else height)
+                self.assertEqual([read(arg, env) for arg in arguments], snapshot(rest))
+                prior = self.view(rest, [f"RoutePause{number - 1}"], height)
+                expected = self.view(live, [f"RouteInput{number}"], height)
+                self.assertTrue(expected)
+                self.assertEqual(tracker.evaluate(reply, dict(env, prior=prior)), expected)
+                self.assertEqual(tracker.evaluate(reply, dict(env, prior=prior[:-1])), [])
+                changed = deepcopy(prior)
+                changed[0][0][0][3] = "other"
+                self.assertEqual(tracker.evaluate(reply, dict(env, prior=changed)), [])
+                if prior[2][2]:
+                    self.assertEqual(tracker.evaluate(reply, dict(env, prior=prior, time=[None, paused_at - 1])), [])
+                checked += 1
+                if not pause[2] and pause[7] and pause[7][2][1] == "send47":
+                    wrong = deepcopy(live)
+                    wrong[7][2][1] = "send45"
+                    short = self.view(live, ["RouteOpening"], height)
+                    self.assertTrue(short)
+                    self.assertEqual(self.view(wrong, ["RouteOpening"], height), short)
+                    self.assertEqual(self.view(wrong, [f"RouteInput{number}"], height), [])
+                    with self.assertRaises(ValueError):
+                        self.walk(wrong)
+                    missed += 1
+        return checked, missed
+
+    def check_intake_guards(self, number):
+        check_replies.check(self.source.replace('reply!({"run":', 'reply!({"height": height, "run":'))
+        for anchor, edits in (
+            (f'["RouteInput{number}"]]', (
+                ('actor == "runner"', 'actor == "owner"'), ("@journal <<-", "@journal <-"),
+                ("@index <<-", "@index <-"), ("height, *result", "0, *result"))),
+            (f"contract routeInput{number}(", (
+                ("routeInput!(", "routeOpening!("), ("journal, index, height", "journal, index, 0"),
+                ("journal.nth(2).nth(5)", "facts.nth(2)"), ("journal.nth(2).nth(2)", "height"),
+                ("[], journal.nth(1)", "[], []"), ("slice(0, 4)", "slice(0, 5)"),
+                (f"routePause{number - 1}!(", f"routePause{number - 3}!("), ("store, before.nth(0)", "[], before.nth(0)"),
+                ("before.nth(0)", "[]"), ("before.nth(1)", "[]"), ("[_, _, events], _", "[_, _, events]"),
+                ("seal != view.nth(4)", "false"), ("time.nth(1)", "height"), ("prior ++", "[] ++"),
+                ("request, evidence, attempt, extra", "request, [], attempt, extra"),
+                ("request, evidence, attempt, extra", "request, evidence, attempt, []"))),
+        ):
+            offset = self.source.index(anchor)
+            for old, new in edits:
+                changed = self.source[:offset] + self.source[offset:].replace(old, new, 1)
+                self.assertNotEqual(changed, self.source)
+                with self.subTest(old=old), self.assertRaises(ValueError):
+                    check_replies.check(changed)
+
 
 class Input57Tests(Input57Fixture):
     def test_east_after_east(self):
@@ -279,82 +380,8 @@ class Input57Tests(Input57Fixture):
         return 21 * len(changes)
 
     def test_rendered_hear_ask_and_private_rest_use_the_same_snapshot(self):
-        # Evaluate the two GSLT arms, journal updates and the emitted
-        # intake projection. Supply model results for its nested reads.
-        tracker = Trackers(self.source)
-        begin = tracker.tokens.index("routeInput57", tracker.tokens.index("contract"))
-        end = tracker.tokens.index("contract", begin)
-
-        def locate(*tokens):
-            tracker.pos, = (i for i in range(begin, end) if tracker.tokens[i:i + len(tokens)] == list(tokens))
-
-        locate("match", "view", "{")
-        tracker.pos += 3
-        pattern = tracker.expression("=>")
-        locate("if", "(", "journal")
-        clock = tracker.action("clock")
-        locate("if", "(", "evidence")
-        history = tracker.action("history")
-        locate("routePause56", "!", "(")
-        tracker.pos += 3
-        arguments = []
-        for _ in range(6):
-            arguments.append(tracker.expression(","))
-            tracker.take(",")
-        self.assertEqual(tracker.until((")",)), "*found")
-        locate("match", "prior", "{")
-        reply = tracker.action()
-        arms = self.source.split("match [actor, facts, signal] {")[1].split("_ =>")[0].strip().splitlines()
-
-        def snapshot(state):
-            facts, store, job, decisions, index, _, marker, trail, *_ = state
-            return model_flat.pack([facts, store, job, [decisions, trail, marker], index, 21523])
-
-        checked = missed = 0
-        for client, pause in self.pauses56():
-            heard, opened = self.after_pause56(pause, client)[:2]
-            event = ["Event", "query-send"]
-            writer = "resume57" if pause[2] else "event57"
-            paths = [(pause, pause, heard, event, writer), (pause, heard, opened, ["Step"], "ask57")]
-            if not pause[2]:
-                restored = self.apply(pause, "owner", ["Rollback", pause[1][1]], "roll", 21500, "Restored")
-                paths.append((restored, restored, self.restored57(pause)[0], event, writer))
-            for rest, before, live, signal, identity in paths:
-                facts, store, job, journal, index, height = snapshot(live)
-                old = model_flat.pack(before[0])
-                rule, = (r for arm in arms if (r := emitted(arm.strip(), "agent", old, signal)))
-                self.assertEqual(rule[:2], ["Ask" if signal == ["Step"] else "Hear", facts])
-                self.assertEqual(tracker.run("trackFollowing", model_flat.pack(before[7]), rule[0],
-                                             identity, 21522, [], facts), journal[1])
-                view = self.view(live, ["RouteInput"], height)
-                env = dict(view=view, facts=facts, store=store, job=job, journal=journal, index=index, height=height)
-                self.assertTrue(bind(pattern, view, env))
-                env["time"] = tracker.evaluate(clock, env)
-                env["before"] = tracker.evaluate(history, env)
-                self.assertEqual(env["time"][1], 21522 if signal == ["Step"] else height)
-                self.assertEqual([read(arg, env) for arg in arguments], snapshot(rest))
-                prior = self.view(rest, ["RoutePause56"], height)
-                expected = self.view(live, ["RouteInput57"], height)
-                self.assertTrue(expected)
-                self.assertEqual(tracker.evaluate(reply, dict(env, prior=prior)), expected)
-                self.assertEqual(tracker.evaluate(reply, dict(env, prior=prior[:-1])), [])
-                changed = deepcopy(prior)
-                changed[0][0][0][3] = "other"
-                self.assertEqual(tracker.evaluate(reply, dict(env, prior=changed)), [])
-                if prior[2][2]:
-                    self.assertEqual(tracker.evaluate(reply, dict(env, prior=prior, time=[None, 21499])), [])
-                checked += 1
-                if not pause[2] and pause[7] and pause[7][2][1] == "send47":
-                    wrong = deepcopy(live)
-                    wrong[7][2][1] = "send45"
-                    short = self.view(live, ["RouteOpening"], height)
-                    self.assertTrue(short)
-                    self.assertEqual(self.view(wrong, ["RouteOpening"], height), short)
-                    self.assertEqual(self.view(wrong, ["RouteInput57"], height), [])
-                    with self.assertRaises(ValueError):
-                        self.walk(wrong)
-                    missed += 1
-        self.assertEqual((checked, missed), (320, 6))
+        counts = self.check_rendered_input(57, 21522, 21500, self.pauses56(), self.after_pause56, self.restored57)
+        self.assertEqual(counts, (320, 6))
 
     def test_runner_only_at_hear_or_open_routed_ask(self):
         for pause in self.examples56():
@@ -492,25 +519,7 @@ class Input57Tests(Input57Fixture):
                     self.walk(heard, later=later, edit=edit)
 
     def test_guard_the_private_projection_and_each_journal_choice(self):
-        check_replies.check(self.source.replace('reply!({"run":', 'reply!({"height": height, "run":'))
-        for anchor, edits in (
-            ('["RouteInput57"]]', (('actor == "runner"', 'actor == "owner"'), ("@journal <<-", "@journal <-"),
-                                   ("@index <<-", "@index <-"), ("height, *result", "0, *result"))),
-            ("contract routeInput57(", (
-                ("routeInput!(", "routeOpening!("), ("journal, index, height", "journal, index, 0"),
-                ("journal.nth(2).nth(5)", "facts.nth(2)"), ("journal.nth(2).nth(2)", "height"),
-                ("[], journal.nth(1)", "[], []"), ("slice(0, 4)", "slice(0, 5)"),
-                ("routePause56!(", "routePause54!("), ("before.nth(0)", "[]"), ("before.nth(1)", "[]"),
-                ("seal != view.nth(4)", "false"), ("time.nth(1)", "height"), ("prior ++", "[] ++"),
-                ("request, evidence, attempt, extra", "request, [], attempt, extra"),
-                ("request, evidence, attempt, extra", "request, evidence, attempt, []"))),
-        ):
-            offset = self.source.index(anchor)
-            for old, new in edits:
-                changed = self.source[:offset] + self.source[offset:].replace(old, new, 1)
-                self.assertNotEqual(changed, self.source)
-                with self.subTest(old=old), self.assertRaises(ValueError):
-                    check_replies.check(changed)
+        self.check_intake_guards(57)
 
     def test_unchanged_nine_bodies_and_prompt_cannot_identify_the_resume(self):
         cases = []

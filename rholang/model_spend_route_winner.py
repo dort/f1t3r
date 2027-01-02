@@ -75,16 +75,16 @@ class RouteWinner(intake.RouteIntake):
         copy = [*state[:4], prior_index, *state[5:]]
         # The private Rest checks the preceding winner one level down.
         if pause56:
-            replay = self.replay_start55
+            replay, pause = self.replay_start55, 56
         elif pause54:
-            replay = self.replay_start53
+            replay, pause = self.replay_start53, 54
         elif pause52:
-            replay = self.replay_reservation
+            replay, pause = self.replay_reservation, 52
         else:
             replay = self.route_winner if archive else None
+            pause = None
         prior = self.prior_rest(copy, run, height, deploy, preferred, ["At", number],
-                                fields[1] - model_clients.WINDOW, trail, seal, winner=replay,
-                                pause52=pause52, pause54=pause54, pause56=pause56)
+                                fields[1] - model_clients.WINDOW, trail, seal, winner=replay, pause_number=pause)
         if not prior:
             return prior
         return [*prior, [saved, claim, trail]] if replay else [saved, claim, trail, prior]

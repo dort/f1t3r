@@ -1106,3 +1106,46 @@
           (, (Action $v $fifth $fourth $third $second $first $old $writer $local $who $prior $ask $author $input
                      $last $previous $latest $new $route55 $step55 $start55 $current $next $route $step $start
                      Paused $pause $latestStep)))
+
+; A first observation after Hear can reconstruct the old job but
+; cannot assert PendingAtRest58. Match the submitted input to its
+; own journal. An Event leaves any earlier journal with its source.
+(exec 117 (, (Event59 $v $source query-send $change))
+          (, (Expected59 $v Empty Empty $source $source Empty $change)))
+(exec 117 (, (Resume59 $v $pending $job $source $writer $journal)
+             (Resumed59 $v $writer $journal))
+          (, (Expected59 $v $pending $job $source $writer $journal Empty)))
+(exec 118 (, (Paused58 $v $at $fourth $third $history $route $step $start $pause $local $pending $accepted)
+             (PeekAfter58 $v $at 58 $job $events)
+             (Sealed57 $v $at 26 26 $accepted $phase $cursor $pause)
+             (Expected59 $v $pending $job $source $writer $journal $change)
+             (Live59 $v $source $cursor $journal $attempt $change)
+             (Heard59 $v $at 59 $source $cursor $journal $change))
+          (, (Opening59 $v $at $fourth $third $history $route $step $start $pause $local $accepted
+                        $source $writer $attempt $change)))
+
+; A rollback can precede Hear. Only the unreverted tool can open
+; a routed Ask. Check the Step and the full prompt independently.
+(exec 119 (, (Opening59 $v $at $fourth $third $history $route $step $start $pause $local $accepted
+                        $source $writer Empty $change)
+             (HearOnly59 $v $at $source $change))
+          (, (Checked59 $v $fourth $third $history $route $step $start $pause $local $accepted Hear $writer Empty)))
+(exec 119 (, (Opening59 $v $at $fourth $third $history $route $step $start $pause $local $accepted
+                        $source $writer $attempt Empty)
+             (Step59 $v $source $ask $height $attempt $fields $context $prompt)
+             (Open59 $v $at 59 $source $ask $height $fields $context $prompt))
+          (, (Checked59 $v $fourth $third $history $route $step $start $pause $local $accepted Ask $writer $ask)))
+
+; Only the fifth destination log settles arrival at 57.
+(exec 120 (, (Checked59 $v $fourth $third $history $route $step $start $pause $local $accepted $kind $writer $ask)
+             (DestinationAfter59 $v $accepted Empty))
+          (, (Observed59 $v NoArrival $fourth $third $history $route $step $start $pause $local $kind $writer $ask)))
+(exec 120 (, (Checked59 $v $fourth $third $history $route $step $start $pause $local $accepted $kind $writer $ask)
+             (DestinationAfter59 $v $accepted $accepted))
+          (, (Observed59 $v Delivered $fourth $third $history $route $step $start $pause $local $kind $writer $ask)))
+(exec 121 (, (Observed59 $v $fifth $fourth $third
+              ((($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+               $route55 $step55 $start55 $current $next) $route $step $start $pause $latestStep $kind $heard $opened))
+          (, (Action $v $fifth $fourth $third $second $first $old $writer $local $who $prior $ask $author $input
+                     $last $previous $latest $new $route55 $step55 $start55 $current $next $route $step $start
+                     Paused $pause $latestStep $kind $heard $opened)))
