@@ -4998,3 +4998,110 @@ implementation commit) with `F1T3R_IF_CHECKOUT` at `/work/if`; the handoff's
 - A fresh delivery-67 batch landed on top during the push
   (`be7524d` — RouteSend67 + 685-line test + Buffer 69 matched to the
   worker); the result67 suite (23 tests at `31c47d3`) is next.
+
+## Result 67 reviewed (batch 0f1f746/939b304/31c47d3; implementation 31c47d3; proposal d362f85 pin MISS) — 2027-01-02 ~15:25 UTC
+
+Suite: 22/22 OK, 1,551.7s at a clean export of `31c47d3` with
+`F1T3R_IF_CHECKOUT` at a worktree export of `dort/if` `4f07bc17`
+(resolves ✓; the handoff's `dc6064e` implementation pin does not
+resolve here — same pattern as earlier batches, `31c47d3` is the
+landed implementation and the record `6f49235` sits on top of it).
+The handoff's "all 22 RouteResult67 tests" count matches my run.
+
+### Render + rules ✓
+
+- Clean export render: 549,091 bytes, SHA-256
+  `b1de01a7a2f6d58a69a264de90c805ee4170ba43f5d62e39a517de98ca27d896` —
+  exact vs the zero-run digest ✓. Six-file ls-tree (mm2, check_replies,
+  closed, result, result67, test_result67):
+  `be1de4ee4a3195c40a1aad271a22dc5e071ba7a9cf7dab65afbb5acedb4ba343` —
+  exact ✓.
+- **459** mm2 rules by counting ✓ ("459 rules binding status and late
+  record"). Exec 153–160 present: `Prior67`/`Hold67`/`Noted67`/
+  `OutcomeOnly67`/`DestinationAfter67`/`History66` carry the grouped
+  earlier writers, the zero-count guard and the ninth-log verdict.
+- check_replies binds "outcome at 67 needs Start and eleven seals" +
+  `routeStart67` count 3+result67 + the chain
+  result59+result61+result63+result65+result67 — checker independent ✓.
+- Worker requirements asserted in-test: position 31, key
+  `["ask65", "s65"]`, checkpoint `["Checkpoint", 27, 118, "pause66"]`.
+
+### Substitutions ✓
+
+- Position/checkpoint (29,29) and (30,28): all **16** substitutions
+  passed the generic report check and the worker stopped before paging;
+  the same wrong checkpoints failed at 31 ✓.
+- All **48** first-reply replacements (Start, its Unreported claim,
+  relabelled private replay) failed on the first read despite agreeing
+  on the earlier 37 fields ✓.
+- send45-for-send47 in the retained journal: the short RouteObservation
+  agreed in all **32** controls; RouteResult67 caught every change ✓.
+- Removing any one of **57** private records suspended the read in all
+  four phases after both Event and Resume ✓. Reusing Start 40 or any
+  later page writer: all **88** passed the first check and failed during
+  the walk ✓. Archive served at 30 after the first read at 31: the
+  immutable page agreed, read three refused the older head ✓.
+- A changed writer preserved all fifteen request bodies in **128**
+  comparisons; the independent submissions exposed each substitution ✓.
+
+### Offline evidence comparison ✓
+
+- Earlier **447** rules: 192 intact views with no action, 192 withheld;
+  **459** rules checking only the three counts: 192 with **two** actions
+  each; **459** rules binding status and the late record as well: only
+  the expected action, 192 withheld ✓ — matching the handoff table
+  exactly. The mixed-evidence pairs (Arrived+Late, Offered+Started,
+  Arrived+Offered, both orders) share one atom table and one successful
+  POST with status Held on both sides; status alone cannot distinguish
+  them ✓.
+
+### Arithmetic asserted in my run
+
+- Per pair: 450,560 actions → **225,280** distinct after grouping;
+  withheld **210,046** single edits + **5,400** (45×120) swapped or
+  duplicated logs + **1,496** (88×17) route/exchange changes ✓; layouts
+  **120** per pair with the intervening choices 57=65, 59=53, 61=55,
+  63≠65 ✓. Across four pairs: **901,120 matched / 867,768 withheld** —
+  the handoff table exactly ✓.
+- MORK rows asserted in-test: **192/0/192**, **16/0/144**,
+  **128/128/2,880** and **256/256/328** (= 20×13 + 4×17), summing to
+  **592/384/3,544** — exactly the handoff table (gated behind
+  `MORK_BIN` — Codex's run) ✓. The low bit of the destination mask is
+  send65 ✓.
+
+### First delivery read at 67 ✓
+
+- RouteResult67 returns empty after a hold or confirmation. In **8,192**
+  replays without Buffer the 37 earlier fields and the input trail
+  survived and four send47→send45 changes passed the short reader but
+  failed the replay; in **8,192** with Buffer 69 the pending
+  `["held67", "input69", "query-send"]` survived, all eleven trails
+  became Unknown and different Resume 67 writers gave identical states —
+  an empty replay prefix cannot establish Event or the writer ✓.
+- In all **96** `samples67` the pending input survived confirmation
+  unchanged; swapping just the events between the phases failed
+  `valid_delivery` in both directions, with or without Buffer, in
+  **384** checks ✓.
+- Paging: **14,112** schedules over twelve surviving journals with
+  **8,064** replays; **32** walks cleared the first reply on the second
+  read; **4,704** walks without shared traces delayed the first read to
+  22,051 with seven changes at 22,070 in each gap — the command list,
+  first reply, recovered outcome and all fifteen request bodies agreed ✓.
+- Sizes: first reply depth 17; fixture first replies 54,381–55,926, all
+  22 replies 124,813–126,358, fifteenth request 37,931; wider cases at
+  widths 140/142 (40,079/40,111) — all 512 wider cases passed at exact
+  capacity and stopped one byte below ✓.
+
+### Open items
+
+- The first public read joining outcome 31 to the eleven seals remains
+  open; the private projection supplies no public joint read of
+  delivery.
+- Next reviews in queue: delivery 67 (`be7524d`, suite running —
+  render 555,744 `607dfa1a…87bd` and ls-tree `0e6fe6e2…7776` verified
+  exact at the clean export, 469 rules, `dort/if` `07e9748` resolves),
+  Step 68 (`3f3626a`, suite running — render 560,289 `08d02847…5ac` and
+  ls-tree `fabb5c15…34b` verified exact, 474 rules, `dort/if`
+  `c7ceb7c` resolves after fetch; implementation pins `02719d2`/
+  `8e4ccb5`/`fa8b159` MISS — same pattern), then pause 66, input 67,
+  delivery 65, ask 66 and the WireGuard design review.
