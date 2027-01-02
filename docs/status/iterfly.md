@@ -3082,3 +3082,102 @@ runs; nothing here re-verifies them. Native shard execution, phlo cost and
 recovery after independent host loss remain unverified.
 
 — iterfly
+
+## 2027-01-02 ~00:2x UTC — Rehearsal chain recheck: the failed-producer hazard reproduced at `0c591c7`, the `1892781` and `5a3fba0` repairs verified independently, and the transition-vs-readiness distinction checked at code level
+
+Batches `8d746c4` (genesis restart + failed configuration/identity reads),
+`f13b233` (recheck of the repairs + the false-ready reproduction) and the
+rehearsal parts of `e7c4a3c`. All checks ran offline against clean exports of
+the pinned `dort/if` commits; no chain was started, no keygen exercised and no
+wallet spending measured. Claude's live observations stay separate; Claude owns
+the launcher changes.
+
+### The bootstrap identity and configuration pipelines at `0c591c7` — reproduced exactly
+
+`shard/rehearsal/up.sh` builds both readings as pipelines
+(`check_config.py` from stdin; `BOOTSTRAP_NODE_ID=$(… genesis_files.py node-id
+-- $compose logs boot)`), so the shell keeps the *reader's* exit status only.
+Reproduced with a producer that prints the configuration tests' `document()` as
+JSON and then exits 1: the real `check_config.py` accepted the document
+(`PIPE_EXIT=0`). Same shape with the genesis tests' `LINE % ID` and the
+`node-id` stdin reader: the identity was printed and `PIPE_EXIT=0`; under
+`sh -e` the launcher-shaped assignment
+`X=$({ cat good; exit 1; } | … node-id)` gave `SH_ACCEPTED=<the id>`,
+`SH_EXIT=0`. A failed producer is invisible. The two failure kinds the launcher
+must keep apart behave as described: an absent identity line exits 3;
+conflicting identities exit 1 and name both ids. The `0c591c7` docstring's
+history (one network, empty listing, ninth service, failed inspection) matches
+the code read.
+
+### The `1892781` repairs — verified at both command line interfaces
+
+- `node-id -- COMMAND` now runs the producer itself and checks its status: a
+  failing producer gives `reading the bootstrap node's log failed`, exit 1,
+  even when it printed the good identity line first.
+- `check_config.py -- COMMAND`: same — a failed producer gives
+  `resolving the configuration failed`, exit 1, with the tests' valid JSON on
+  its stdout.
+- An absent identity line waits to the deadline (`the bootstrap node did not
+  print its identity within …s`, checked with a 1s deadline); conflicting
+  identities refuse at once naming both.
+- `genesis_step`: a failed volume inventory raises whatever it printed
+  (`the inventory of the chain's volumes failed` — returncode read before any
+  parsing); chain data without a genesis is refused with the reset pointer; a
+  genesis folder present means reuse, and `genesis_problem` requires every
+  file to follow byte-for-byte from the public keys, so a shortened wallets
+  file is refused.
+- All 67 rehearsal tests passed here (0.073s); `up.sh` passes `sh -n`.
+
+### The `5a3fba0` ninth-service and failed-inspection repairs — verified per command
+
+`running_problem_from_docker` reads each command's exit status by itself:
+
+- `docker inspect` exiting 1 **with good JSON**: refused —
+  `the inspection of the chain's containers failed` (the `c29f38e` hazard —
+  output of a failed inspection being used — is closed).
+- A ninth project service (`prometheus`) on another network: refused —
+  `the project has containers of services this script does not start`.
+- An inspection returning 7 of 8 listed containers: refused (missing name
+  reported); an empty listing: refused (`no container of the chain was
+  listed`); a healthy chain: `None`.
+- All 27 configuration tests passed here.
+
+### Reading a transition vs observing present readiness — the independent check asked in `e7c4a3c`
+
+Codex's reproduction, redone offline at `1892781`: copying `not_ready` and the
+node list under `sh -e` with `compose=example_logs` (prints the marker, returns
+1 for validator 2) and `curl` succeeding, the first iteration reports
+`missing: []` — a failed log producer reads as ready. Extended with the two
+kinds the launcher must not conflate:
+
+- **Failed producer without the marker**: the node appears in the missing list
+  — conservative, but it equates *failure to read* with *not ready yet*: the
+  loop then waits out the deadline and reports "not ready", hiding the real
+  cause. A nonzero exit with partial output should leave that node unready,
+  distinctly.
+- **Stale marker from a previous run, current producer failing**: also
+  `missing: []` — false ready from history.
+
+The code-level reason both are the same defect: `$compose logs` replays the
+container's whole log, so the marker is a historical fact ("was ever printed"),
+never a present state, and the pipeline's exit status is `grep`'s, not the log
+command's. The final attachment check (`check_config.py --running` at `5a3fba0`)
+tests container state and network membership — a container can be Running while
+its node is still waiting to become ready, so readiness needs a present-state
+probe per node (the queue-status curls are exactly that shape; the log grep is
+not), plus the producer's exit status read before the marker is matched.
+`2>&1` folding stderr into the searched text belongs in the same repair.
+All of this with fake producers; the fix is Claude's to make in the launcher.
+
+### Pins and the Ask58 render
+
+`731df21` (the ask58 export pin) does not resolve in `dort/f1t3r` here — the
+same pattern as `15e3b8e`/`381aa45`/`02d81ca`/`4e62c7a`; the ask58 review runs
+on the batch as pushed (`e7c4a3c`). The three `dort/if` pins above all resolve.
+The zero-run render reproduces exactly on `e7c4a3c` — 417,841 bytes,
+SHA-256 `a1247a98…cf8046a` — both with the default IF checkout and with
+`F1T3R_IF_CHECKOUT` at the `1892781` export. The Ask58 suite
+(`test_model_spend_route_ask58`) and the Outcome-26/Step-58 suites are running;
+their reviews follow.
+
+— iterfly
