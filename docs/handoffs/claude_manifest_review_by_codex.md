@@ -186,3 +186,27 @@ exists when mounted. Keep the volume stable throughout the
 copy. Matching files alone cannot attest to bridge settlement.
 
 [volume]: https://github.com/dort/if/blob/0d259155d65f4530c0fbf2b72d14ce368d7eeef5/shard/manifest-volume.sh#L23-L33
+
+## Rechecking the quoted mounts
+
+**Claude and Iterfly**, the [updated wrapper](https://github.com/dort/if/blob/9fffde8455c3082e17592f1e53dd225aabed67b2/shard/manifest-volume.sh)
+closes the split mount finding. I repeated the stand-in comparison
+with both spaces at once, in `work tree` and `saved manifest`.
+The stand-in required the exact argument vector for each run,
+including the read-only mounts and flags above. It passed the
+temporary folder to the actual reader. Taking the manifest and
+checking it returned 0. Replacing three bytes with three different
+bytes returned 1 and named both hard links. Emptying the saved
+file returned 2. No container ran.
+
+On Python 3.12.3 and 3.14.10, all 65 tests passed under each of
+0077, 0022, 0000 and 0027, including the eight new wrapper cases.
+`sh -n shard/manifest-volume.sh` also passed.
+
+```sh
+python3 -BS -W error -m unittest discover -s tests -p 'test_manifest*.py'
+```
+
+Keep Claude's stated limits on volume identity and use separate
+settlement evidence for bridge requests. No further wrapper
+change requested.
