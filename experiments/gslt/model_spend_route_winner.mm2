@@ -31,6 +31,26 @@
 (exec 3 (, (Head69 $v $at 32 $key $journal $phase 32 32)
            (OutcomeOnly69 $v $at 0 0 0 $status $writer $late $delivery))
         (, (Read69 $v $at $key $journal $status (Outcome $phase $status $writer $late $delivery))))
+
+; RouteSend69. Bind the worker to the same live phase, events and
+; nested helper job before a Buffer can displace the older journals.
+; Carry the decision through the existing debit and Note checks.
+(exec 3 (, (Head69 $v $at 32 $key $journal Helper 32 32)
+           (OutcomeOnly69 $v $at 1 0 0 $status $note Empty $delivery)
+           (HelperStart69 $v $offer $delivery $accepted)
+           (Decision69 $v $accepted $status $phase $pending $events $job)
+           (Job69 $v $at $job)
+           (Receipt69 $v $at $offer $delivery $phase $pending $events)
+           (Recovered69 $v $at $phase $pending $events))
+        (, (Read69 $v $at $key $journal $status
+                   (Outcome (Receipt $accepted $pending $phase) $status $note Empty $delivery))))
+(exec 4 (, (Buffer71 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 $source67 $source69 $pending)
+           (Read69 $v $at $key Unknown $status
+                   (Outcome (Receipt $accepted $pending $phase) $status $note Empty $delivery)))
+        (, (Displaced71 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 $source67 $source69 $pending)))
+(exec 5 (, (Displaced71 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 $source67 $source69 $pending))
+        (, (Displaced69 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 $source67 Unknown)))
+
 (exec 4 (, (Read69 $v $at $key $journal $status $kind)
              (Ask69 $v 69 $source $step $cursor $through $context)
              (StartModel69 $v 69 $source $step $version $route $client)
@@ -2914,3 +2934,43 @@
                         $history $input $route $step $start Paused $pause $local))
           (, (Action $v $tenth $ninth $eighth $seventh $sixth $fifth $fourth $third $second $first
                      $history $input $route $step $start Paused $pause $local $writer Outcome $label $route69 $ask $win)))
+
+; The eleven sources survive Buffer 71. None identifies the writer
+; of a displaced Resume or the local Step that preceded it.
+(exec 153 (, (Displaced71 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 $source67 $source69 $pending))
+          (, (Expected68 $v Unknown Unknown Unknown Unknown Unknown Unknown Unknown)))
+(exec 160 (, (Displaced71 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 $source67 $source69 $pending))
+          (, (Expected69 $v Unknown Unknown Unknown $source69 Unknown Unknown Empty)))
+
+; A replay with an empty journal is insufficient for a pending job.
+; In either case the Note and the receipt must agree on the phase.
+(exec 160 (, (Noted69 $v $at $key $cursor $source $journal (Receipt $accepted Empty $phase)
+                      $status $route $step $start $delivery $phase))
+          (, (Delivery69 $v $at $key $cursor $source $journal $status $route $step $start $accepted)))
+(exec 160 (, (Noted69 $v $at $key $cursor $source Unknown (Receipt $accepted $pending $phase)
+                      $status $route $step $start $delivery $phase)
+             (Displaced71 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 $source67 $source $pending))
+          (, (Delivery69 $v $at $key $cursor $source Unknown $status $route $step $start $accepted)))
+
+; Reuse the comparison for the tenth destination and all twelve seals.
+(exec 161 (, (CheckedSend67 $v RoutePause68 (Paused $pause $local $at $cursor $pending $job $events 0 0)
+                    $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted)
+             (Expected69 $v $pending $job $events $source $writer $journal Empty)
+             (Key67 $v $step $start $key $key $key)
+             (Delivery69 $v $at $key $cursor $source $journal $status $route69 $ask $win $target))
+          (, (Outcome69 $v (Send69 $writer $status $route69 $ask $win $target) $ninth $eighth $seventh $sixth $fifth $fourth $third
+                     $history $route $step $start $pause $local $accepted)))
+
+; The eleventh log alone establishes whether send69 arrived.
+(exec 165 (, (History68 $v (Send69 $writer $status $route69 $ask $win $target)
+                        $tenth $ninth $eighth $seventh $sixth $fifth $fourth $third $second $first
+                        $history $input $route $step $start Paused $pause $local)
+             (DestinationSend69 $v $target Empty))
+          (, (Action $v NoArrival $tenth $ninth $eighth $seventh $sixth $fifth $fourth $third $second $first
+                     $status $history $input $route $step $start Paused $pause $local $writer $route69 $ask $win)))
+(exec 165 (, (History68 $v (Send69 $writer $status $route69 $ask $win $target)
+                        $tenth $ninth $eighth $seventh $sixth $fifth $fourth $third $second $first
+                        $history $input $route $step $start Paused $pause $local)
+             (DestinationSend69 $v $target $target))
+          (, (Action $v Delivered $tenth $ninth $eighth $seventh $sixth $fifth $fourth $third $second $first
+                     $status $history $input $route $step $start Paused $pause $local $writer $route69 $ask $win)))

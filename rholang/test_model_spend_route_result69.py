@@ -101,6 +101,28 @@ class Result69Fixture(Start69Fixture):
                 claimed = self.apply(offered, "helper", send, helper, 22148, "Started")
                 yield width, inputs, buffered, ref, (held, delayed, offered, claimed)
 
+    def journal_examples(self, first, second):
+        # Keep one history per last surviving Buffer and encoding.
+        # After each turn a new Buffer contributes just one more
+        # layout. Never reuse an observation across two recoveries.
+        layouts = {}
+        for history in self.prior_examples():
+            for pause, commands, logs in self.histories55(first, history):
+                layouts.setdefault((pause[7][0][1], history[-1]), (pause, commands, logs))
+        self.assertEqual(len(layouts), 12)
+        stages = (self.histories57, self.histories59, self.histories61, self.histories63,
+                  self.histories65, self.histories67, self.histories69)
+        for index, advance in enumerate(stages):
+            following = {}
+            for (_, encoding), previous in layouts.items():
+                client = (second, first)[index % 2]
+                for pause, commands, logs in advance(*previous, client, encoding):
+                    following.setdefault((pause[7][0][1], encoding), (pause, commands, logs))
+            layouts = following
+            self.assertEqual(len(layouts), 2 * (7 + index))
+        for (_, encoding), history in layouts.items():
+            yield *history, encoding
+
 
 class Result69Tests(Result69Fixture):
     def test_capacity_after_wide_grants_reports_notes_and_helper_claims(self):
@@ -741,28 +763,6 @@ class Result69Tests(Result69Fixture):
                         replace_rows = {name for name, flag in zip(names, bits, strict=True) if flag}
                         cases.append(([fresh[r[0]] if r[0] in replace_rows else r for r in rows], None))
         self.check_sample(cases, dict(Delivered=32, withheld=112))
-
-    def journal_examples(self, first, second):
-        # Keep one history per last surviving Buffer and encoding.
-        # After each turn a new Buffer contributes just one more
-        # layout. Never reuse an observation across two recoveries.
-        layouts = {}
-        for history in self.prior_examples():
-            for pause, commands, logs in self.histories55(first, history):
-                layouts.setdefault((pause[7][0][1], history[-1]), (pause, commands, logs))
-        self.assertEqual(len(layouts), 12)
-        stages = (self.histories57, self.histories59, self.histories61, self.histories63,
-                  self.histories65, self.histories67, self.histories69)
-        for index, advance in enumerate(stages):
-            following = {}
-            for (_, encoding), previous in layouts.items():
-                client = (second, first)[index % 2]
-                for pause, commands, logs in advance(*previous, client, encoding):
-                    following.setdefault((pause[7][0][1], encoding), (pause, commands, logs))
-            layouts = following
-            self.assertEqual(len(layouts), 2 * (7 + index))
-        for (_, encoding), history in layouts.items():
-            yield *history, encoding
 
     def test_each_journal_east_then_east(self):
         self.check_journals(A, A)
