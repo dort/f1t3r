@@ -1489,8 +1489,16 @@ Resume explained a consumed job without making it pending again.
 The submitted Resume distinguished writers even when all twelve
 requests and the prompt agreed. After rollback Hear showed
 the restored tool. Its plain question fell outside the routed
-reader. A first read after Start still needs the grant with
-the nine seals.
+reader.
+
+[After Start 63](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-start-63-after-nine-seals)
+one runner peek joined the spent grant to nine seals. Input
+and grant replies could share all 29 earlier fields. The worker
+rejected all 32 exchanges of these replies before paging. It
+retained the first observation and thirteen requests through
+86,016 offline interruption schedules. Only the independent
+handler logs distinguished arrival of the original POST. The
+grant stayed spent in both cases.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).

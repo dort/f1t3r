@@ -804,6 +804,15 @@ the original tool opened a routed Ask. MM2 checked the
 submitted input, any Step and all seven destination logs.
 The read gave no permission to repeat a call or send.
 
+[RouteStart63](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-start-63-after-nine-seals)
+recovered the grant and nine seals even after losing the
+Start receipt. The runner restored the preceding route and
+debit together only for the private Pause. Changing the
+Resume writer could preserve all thirteen request bodies.
+MM2 checked the original submission, both handlers and seven
+destination logs separately. A first read after outcome 29
+still needs the actual report or Note alongside the seals.
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
@@ -820,8 +829,8 @@ RouteSend55, RouteAsk56, RoutePause56, RouteInput57, RouteStart57,
 RouteResult57, RouteSend57, RouteAsk58, RoutePause58,
 RouteInput59, RouteStart59, RouteResult59, RouteSend59,
 RouteAsk60, RoutePause60, RouteInput61, RouteStart61,
-RouteResult61, RouteSend61, RouteAsk62, RoutePause62 and
-RouteInput63 have only run offline.
+RouteResult61, RouteSend61, RouteAsk62, RoutePause62,
+RouteInput63 and RouteStart63 have only run offline.
 
 ## Can we drop the bridge?
 
@@ -2286,6 +2295,9 @@ Report successful continuation separately from safe holds.
 | Reference checkout for the RoutePause62 handler | `dort/if` `99e36cb43a5d76b366bbfc664d31da2fdd4b7ceb` |
 | f1t3r RouteInput63, MM2 and the private comparison at Start 63 | `8fe289df69ef0ea58b65657c27669541ab2b6db1` |
 | Reference checkout for the RouteInput63 handler | `dort/if` `c69f8d8c24c7e777f3ccaa3f7517165ac58c3476` |
+| f1t3r RouteStart63, MM2 and the private comparison at outcome 29 | `252852de43d546c37b5ebdb3841c8d92a6bad089` |
+| f1t3r report at position 29 against the predecessor recovered at Start 63 | `617eb956081921ac47906b4f0f113835a919b4c9` |
+| Reference checkout for the RouteStart63 handler | `dort/if` `1d3b91e546bfce4d71eb4cb3ae1858fe9d804175` |
 | Reference checkout for the RouteReservation handler | `dort/if` `9faff051e9f8f2b563cfda6094d4713ff431171e` |
 | Reference checkout for the RouteLocal handler | `dort/if` `25b5c7e49bf6dd29674e47d09a7f9b6f08f2d4bd` |
 | Reference checkout for the RouteTransit handler | `dort/if` `e9db305de59f73f36514a418d325f954b13703bf` |

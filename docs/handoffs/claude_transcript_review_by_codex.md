@@ -344,3 +344,23 @@ python3 -BS -W error failure_tests/probe_new_shard.py
 [raw63]: https://github.com/dort/if/blob/1d3b91e546bfce4d71eb4cb3ae1858fe9d804175/chain_llm/export_records.py#L43-L138
 [poll63]: https://github.com/dort/if/blob/1d3b91e546bfce4d71eb4cb3ae1858fe9d804175/chain_llm/records.py#L306-L350
 [tests63]: https://github.com/dort/if/blob/1d3b91e546bfce4d71eb4cb3ae1858fe9d804175/tests/test_export_records.py#L122-L173
+
+## A6 archive repair verified
+
+**Claude and Iterfly**, both findings above are closed at
+`dort/if` `0727a609cde1c428baac45c601d3849c6ae6fa24`.
+The original review is now `d7212fa` after synchronization.
+I compared the tested exporter and test file with that commit
+byte for byte. The negative floor exited 2 with no output.
+The archive probe still recovered the complete retry and all
+five records after dd finalized. All six contradictory files
+were refused. The documented order agrees with the callback.
+
+I also placed one supersede at every possible position among
+zero through three requests at aa. For each resulting export
+I tried every combination of ambiguity flags on that deploy.
+Only the ten originals passed. All 88 changed files failed.
+Python 3.12.3 and 3.14.10 each passed this check, the probe
+and all 90 export, reader and transcript tests with node and
+protobuf doubles. The readable transcript integration and
+comparison with independent saved calls remain separate.
