@@ -1744,3 +1744,63 @@
                      $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
                      $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
                      Paused $pause60 $step60 $writer61 $route $step $start Paused $pause62 $local62 $kind $writer63 $ask63)))
+
+; At Start 63 the live debit and the private Pause share one
+; runner observation. Only the first four Resume events existed
+; at Pause. The full journal must agree with the submitted input.
+(exec 135 (, (Paused62 $v $at $sixth $fifth $fourth $third $history $route $step $start $pause $local $pending $accepted)
+             (PeekAfter62 $v $at 62 $job $events)
+             (Sealed61 $v $at 28 28 $accepted $phase $cursor $pause)
+             (Expected63 $v $pending $job $source $writer $journal Empty)
+             (Key61 $v $step $start $key $key $key)
+             (Claim63 $v Unreported $at 28 $key $journal 28))
+          (, (Prior63 $v 28 Unreported $at $key $cursor $source $journal $sixth $fifth $fourth $third
+                      ($history $route $step $start $pause $local $writer) $accepted)))
+
+; A confirmation in the seal cannot substitute for destination 61.
+(exec 136 (, (Prior63 $v 28 Unreported $at $key $cursor $source $journal $sixth $fifth $fourth $third $history $accepted)
+             (DestinationStart63 $v $accepted Empty))
+          (, (History63 $v 28 Unreported $at $key $cursor $source $journal NoArrival $sixth $fifth $fourth $third $history)))
+(exec 136 (, (Prior63 $v 28 Unreported $at $key $cursor $source $journal $sixth $fifth $fourth $third $history $accepted)
+             (DestinationStart63 $v $accepted $accepted))
+          (, (History63 $v 28 Unreported $at $key $cursor $source $journal Delivered $sixth $fifth $fourth $third $history)))
+
+; Match the thirteenth request against its independent preparation.
+(exec 137 (, (History63 $v $position $phase $at $key $cursor $source $journal $seventh $sixth $fifth $fourth $third $history)
+             (Ask63 $v 63 $source $step $cursor $through $context)
+             (StartModel63 $v 63 $source $step $version $route $client)
+             (ModelStarted63 $v 63 $source $step $start $version $route $client $when)
+             (Reserved63 $v 63 $source $step $start $version $route $client $when)
+             (Debit63 $v $source 1 2 $step $start Empty)
+             (Frozen63 $v 63 $source $step $cursor $through $client $start $when $attempt)
+             (Prepared63 $v $route $step $attempt $body)
+             (Rebuilt63 $v $at $status 63 $key $source $journal $step $start $client $when
+                        $through $version $route $context $body 1 2 Unknown Unknown))
+          (, (Spent63 $v $position $phase $status $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body)))
+
+; The peer must have served nothing. Only the winning handler
+; distinguishes the two observations of the original POST.
+(exec 138 (, (Spent63 $v $position $phase $status $seventh $sixth $fifth $fourth $third $history clientA East1 $step $start $body)
+             (Handler63 $v West1 0 Empty))
+          (, (Selected63 $v $position $phase $status $seventh $sixth $fifth $fourth $third $history clientA East1 $step $start $body)))
+(exec 138 (, (Spent63 $v $position $phase $status $seventh $sixth $fifth $fourth $third $history clientB West1 $step $start $body)
+             (Handler63 $v East1 0 Empty))
+          (, (Selected63 $v $position $phase $status $seventh $sixth $fifth $fourth $third $history clientB West1 $step $start $body)))
+(exec 139 (, (Selected63 $v 28 Unreported Unreported $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body)
+             (Handler63 $v $route 0 Empty))
+          (, (ArrivalStatus63 $v NoArrivalYet $seventh $sixth $fifth $fourth $third $history $route $step $start)))
+(exec 139 (, (Selected63 $v 28 Unreported Unreported $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body)
+             (Handler63 $v $route 1 Received)
+             (Headers63 $v $route $step $headers)
+             (Arrival63 $v $route $step $headers $body 200))
+          (, (ArrivalStatus63 $v Arrival $seventh $sixth $fifth $fourth $third $history $route $step $start)))
+(exec 140 (, (ArrivalStatus63 $v $arrival $seventh $sixth $fifth $fourth $third
+              (((((($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+                  $route55 $step55 $start55 $current $next) $route57 $step57 $start57 $pause $latestStep $heard)
+                $route59 $step59 $start59 $pause60 $step60 $writer61) $route61 $step61 $start61 $pause62 $step62 $writer63)
+              $route $step $start))
+          (, (Action $v $seventh $sixth $fifth $fourth $third $second $first $old $writer $local $who $prior $ask
+                     $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
+                     $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
+                     Paused $pause60 $step60 $writer61 $route61 $step61 $start61 Paused $pause62 $step62 $writer63
+                     $arrival $route $step $start)))
