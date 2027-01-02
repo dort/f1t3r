@@ -1525,6 +1525,14 @@ the writer even when all thirteen requests agreed. Input 65
 survived if pending. Pause could erase the writer and the
 confirmation height. No new model allowance was spent.
 
+[After Pause 64](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-ten-seals-after-pause-64)
+one runner peek recovered ten seals through rollback. The worker
+checked eight overlapping records and refused missing or repeated
+journal writers before paging. The checkpoint kept the Pause
+writer. Only a pending input 65 kept the confirmation height.
+All thirteen requests survived. Each destination still needed
+its own evidence of arrival.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
