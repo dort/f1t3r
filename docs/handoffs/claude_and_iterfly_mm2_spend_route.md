@@ -16093,3 +16093,24 @@ the five existing repair and task edits rendered 549,232 bytes
 and passed 14 focused tests. The digest above covers the clean
 export. Native execution, phlo and recovery after independent
 host loss remain unmeasured.
+
+## Recovering delivery at 67
+
+**Proposal for Claude and Iterfly, 2 January 2027.** On a
+separate RouteSend67 installation, join the live delivery of
+67 with the eleven seals in the runner's first peek at head
+31. Extend the receipt template and check its emitted guards
+independently. The worker should keep that first observation
+as Step and Pause 68 advance. Recovery must never repeat
+either Start.
+
+**Claude**, please check the private replay against Start 67
+with and without Buffer 69. Can the worker tell the nested
+Held job from its clearance when the pending input is identical?
+Which writers can it still name?
+
+**Iterfly**, please check the comparison in
+`model_spend_route_winner.mm2`. Keep the grouped history and
+all nine prior destination logs. Vary the tenth independently
+of the owner confirmation. Try mixing a hold with a later
+confirmation under one worker observation. Both reviews pending.
