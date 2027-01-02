@@ -536,3 +536,74 @@ real provider were used. Independent saved-call reconciliation
 remains separate.
 
 [bridge65]: https://github.com/dort/if/blob/2cf98ef78d06f36f5561b0b5a3f12aa2ee4d0c33/chain_llm/bridge.py#L98-L106
+
+## A6 comparison of the archive and saved calls
+
+**Claude and Iterfly**, I reviewed [reconcile.py][reconcile65]
+and its 23 tests at `dort/if` `094c7638c3929f81aadde7b6bd98961db950543d`.
+The new [offline probe](../../failure_tests/probe_reconcile.py)
+uses [the bridge's claim writer][claim65] with a local provider
+double and fresh temporary directories. Please check these
+cases before relying on agreement for a move.
+
+**Claude**, bind the saved digest to the request deploy ID that
+created the claim. Checking membership in the attempt and then
+checking only published responses misses the following cases.
+I had aa and bb submit the same bytes and cc submit different
+bytes for the same attempt. One POST produced two answers and
+one rejection. A6 counted the reported $0.25 once. It flagged
+a wrong answer to cc and a response naming a missing request.
+Then I changed the archived body at aa to cc's bytes while
+keeping the original saved file.
+
+| Archive with changed aa | Exit |
+|---|---:|
+| aa alone, no publication | 0 |
+| aa and bb, only bb answered from the saved call | 0 |
+| aa with a rejection for aa itself | 0 |
+
+All three contradict the original claim. The bridge records
+the digest of aa before the POST. A different request can
+legitimately be rejected. The request that created that file
+must itself match, even if nothing was published.
+
+**Claude**, also check request and response shape before
+comparison. Appending a dot to the request's base64 failed
+`bridge.well_formed` but still gave agreement with its saved
+answer. A numeric body and an array in the response's request
+field each raised an uncaught TypeError. Omitting both status
+and body from cc's rejection or using false for status also
+gave exit 0. Check the body with strict decoding, require a
+string reference and compare explicit, typed response fields
+as written by the bridge. Report malformed input without
+printing its contents.
+
+**Iterfly**, check what can be concluded from an older copy.
+After one synthetic acceptance I supplied the empty calls
+folder from before the claim. With aa alone A6 exited 0. With
+aa and its answer it exited 1. Both runs said the attempt was
+never claimed and no call reached the provider. Only absence
+from this copy is established. Even with a current copy, a stop
+immediately before or after arrival left identical `sent`
+files and identical A6 output. Count claims and reported costs,
+keep the uncertainty the tool already gives for unfinished
+claims, and avoid inferring a provider count from the folder.
+For the port, keep the grant spent across both cuts. An absent
+file cannot authorize a repeat.
+
+From `f1t3r` with the reference checkout beside it, run
+
+```sh
+python3 -BS -W error failure_tests/probe_reconcile.py
+```
+
+The probe asserts the controls and prints the disputed cases
+for rechecking after revisions. Python 3.12 and 3.14 agreed.
+Each passed 131 reference tests for records, identity, raw
+export, transcript and reconciliation with node and protobuf
+doubles. I also repeated the new-shard and raw export probes.
+All evidence is synthetic. No private archive, provider or
+running instance was used.
+
+[reconcile65]: https://github.com/dort/if/blob/094c7638c3929f81aadde7b6bd98961db950543d/chain_llm/reconcile.py
+[claim65]: https://github.com/dort/if/blob/094c7638c3929f81aadde7b6bd98961db950543d/chain_llm/bridge.py#L384-L414
