@@ -2471,3 +2471,79 @@
                      Paused $pause60 $step60 $writer61 $route61 $step61 $start61 Paused $pause62 $step62 $writer63
                      $route63 $step63 $start63 Paused $pause64 $step64 $writer65 $route $step $start Paused $pause66 $local66)
                      $writer67 $arrival $route67 $step67 $start67)))
+
+; At outcome 31, the private grant explains the request at 67.
+; The phase and previous key must come from the live observation.
+(exec 153 (, (Paused66 $v $at 0 0 $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $local $pending $accepted)
+             (PeekAfter66 $v $at 66 $job $events)
+             (Sealed65 $v $at 30 30 $accepted $confirmed $cursor $pause)
+             (Expected67 $v $pending $job $source $writer $journal Empty)
+             (Key65 $v $step $start $key $key $key)
+             (Head67 $v $at 31 $key $journal $phase 31 31))
+          (, (Prior67 $v 31 $phase $at $key $cursor $source $journal $eighth $seventh $sixth $fifth $fourth $third
+                      ($history $route $step $start $pause $local $writer) $accepted)))
+
+; Arrival of send65 requires a separate ninth destination log.
+(exec 154 (, (Prior67 $v 31 $phase $at $key $cursor $source $journal $eighth $seventh $sixth $fifth $fourth $third $history $accepted)
+             (DestinationResult67 $v $accepted Empty))
+          (, (History67 $v 31 $phase $at $key $cursor $source $journal NoArrival $eighth $seventh $sixth $fifth $fourth $third $history)))
+(exec 154 (, (Prior67 $v 31 $phase $at $key $cursor $source $journal $eighth $seventh $sixth $fifth $fourth $third $history $accepted)
+             (DestinationResult67 $v $accepted $accepted))
+          (, (History67 $v 31 $phase $at $key $cursor $source $journal Delivered $eighth $seventh $sixth $fifth $fourth $third $history)))
+
+; A NoReply can survive both sides of the first arrival.
+; Bind the status and the late record to one worker observation.
+; Held alone would match a report both before and after LateAnswer.
+(exec 157 (, (Selected67 $v 31 Held Held $ninth $eighth $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body)
+             (OutcomeOnly67 $v 0 0 0 Held $late)
+             (ReportModel67 $v $client $step $start $report NoReply)
+             (ModelReport67 $v $report $report NoReply $late)
+             (Reported67 $v $report NoReply $late)
+             (ExpectedLate67 $v $late))
+          (, (Hold67 $v $ninth $eighth $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body $late)))
+(exec 158 (, (Hold67 $v $ninth $eighth $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body Empty)
+             (Handler67 $v $route 0 Empty))
+          (, (ResultStatus67 $v NoArrivalYet $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start)))
+
+; Count the original request even if the client has already
+; reported NoReply. Check its headers against the prepared POST.
+(exec 156 (, (Handler67 $v $route 1 Received)
+             (Headers67 $v $route $step $headers)
+             (Exchange67 $v $route $step $headers $body 200 $response))
+          (, (Received67 $v $route $step $body $response)))
+(exec 158 (, (Hold67 $v $ninth $eighth $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body Empty)
+             (Received67 $v $route $step $body $response)
+             (Unrecorded67 $v $response))
+          (, (ResultStatus67 $v Arrived $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start)))
+(exec 158 (, (Hold67 $v $ninth $eighth $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body $late)
+             (Received67 $v $route $step $body $response)
+             (LateAnswer67 $v $client $step $start $late $response))
+          (, (ResultStatus67 $v Late $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start)))
+
+(exec 158 (, (Selected67 $v 31 $phase $status $ninth $eighth $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body)
+             (Received67 $v $route $step $body $response)
+             (OutcomeOnly67 $v 0 0 0 $status Empty)
+             (AnswerModel67 $v $client $step $start $note $value $response)
+             (ModelNote67 $v $note $value $response $delivery $job)
+             (Answer67 $v $note $value $response $delivery $job))
+          (, (Noted67 $v $phase $status $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $delivery $job)))
+(exec 159 (, (Noted67 $v Offered Offered $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start Empty Empty))
+          (, (ResultStatus67 $v Offered $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start)))
+(exec 159 (, (Noted67 $v Helper Started $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $delivery $job)
+             (Started67 $v $delivery $job))
+          (, (ResultStatus67 $v Started $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start)))
+
+(exec 160 (, (ResultStatus67 $v $arrival $ninth $eighth $seventh $sixth $fifth $fourth $third
+              (((((((($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+                  $route55 $step55 $start55 $current $next) $route57 $step57 $start57 $pause $latestStep $heard)
+                $route59 $step59 $start59 $pause60 $step60 $writer61) $route61 $step61 $start61 $pause62 $step62 $writer63)
+                $route63 $step63 $start63 $pause64 $step64 $writer65)
+               $route $step $start $pause66 $local66 $writer67)
+              $route67 $step67 $start67))
+          (, (Action $v $ninth $eighth $seventh $sixth $fifth $fourth $third $second $first
+                     (History66 $old $writer $local $who $prior $ask
+                     $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
+                     $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
+                     Paused $pause60 $step60 $writer61 $route61 $step61 $start61 Paused $pause62 $step62 $writer63
+                     $route63 $step63 $start63 Paused $pause64 $step64 $writer65 $route $step $start Paused $pause66 $local66)
+                     $writer67 Outcome $arrival $route67 $step67 $start67)))
