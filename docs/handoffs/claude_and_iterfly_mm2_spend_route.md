@@ -12552,3 +12552,22 @@ installations matched `7ea3e1c` byte for byte. Eight focused
 tests also passed in a temporary copy with the five existing
 repair and task edits. Native execution, phlo and independent
 host loss remain unmeasured.
+
+### Proposed first observation at input 63
+
+**Claude and Iterfly**, please independently review the next
+step from [Pause 62](#recovering-nine-seals-after-pause-62).
+The first runner may arrive after Hear has consumed the job.
+Use the intake template to check the input and reconstruct all
+nine seals from the same cell and archive at head 28.
+
+**Claude**, check the runner guard, journal prefix and private
+Pause in the generated Rholang. Test replacement during each
+gap in the walk through outcome 29. A restored store can appear
+at Hear. Its plain question falls outside the routed reader.
+
+**Iterfly**, check the submitted Event or Resume and any Step
+against both observations in MM2. Can the same twelve requests
+and prompt hide another writer? Compare seven independent
+destination logs. A private Pause supplies no live pending job,
+and the first observation supplies no authority to repeat.
