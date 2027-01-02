@@ -83,6 +83,11 @@ def views(program):
                 yield reduced, None
 
 
+def action_tuple(term):
+    """Keep nested history fields distinct when comparing MORK output."""
+    return tuple(map(action_tuple, term)) if isinstance(term, list) else term
+
+
 def compare_actions(mork, extension, cases):
     """Run the common ordered prefix followed by the rules for one kind of snapshot."""
     rules = "".join(Path(__file__).with_name(name).read_text()
@@ -103,7 +108,7 @@ def compare_actions(mork, extension, cases):
                         "in.mm2", "out.mm2"], cwd=root, env=dict(os.environ, MORK_ACT_PATH=tmp),
                        timeout=90, check=True)
         with (root / "out.mm2").open() as stream:
-            actual = {tuple(fact) for line in stream if "Action" in line
+            actual = {action_tuple(fact) for line in stream if "Action" in line
                       for fact in mm2.expressions(line) if fact[0] == "Action"}
     if actual != want:
         raise ValueError(f"missing {sorted(want - actual)[:3]}, extra {sorted(actual - want)[:3]}")

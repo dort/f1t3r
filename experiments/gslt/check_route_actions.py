@@ -19,11 +19,21 @@ def variables(term):
     return set().union(*(variables(part) for part in term))
 
 
+def check_arity(term):
+    """MORK stores each expression's arity in six bits."""
+    if isinstance(term, list):
+        require(len(term) < 64, "route expression exceeds MORK arity 63")
+        for child in term:
+            check_arity(child)
+
+
 def route_rules(source):
     """Reject rules outside this comparison, especially joins across views."""
     rules = []
     last_write = {}
     for kind, priority, premises, conclusions in expressions(source):
+        check_arity(premises)
+        check_arity(conclusions)
         require(kind == "exec" and premises[0] == conclusions[0] == "," and
                 len(premises) > 1 and len(conclusions) == 2, "expected one positive route conclusion")
         head = conclusions[1]
