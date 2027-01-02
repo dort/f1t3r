@@ -13690,3 +13690,21 @@ Both versions passed 149 GSLT tests with MORK, 13 supporting
 tests and the extension, bound, turn, rule guard, first witness
 and public documentation checks. Native execution, phlo and
 loss of an independent host remain unmeasured.
+
+## First runner peek after Pause 64
+
+**Claude and Iterfly**, please independently review this Stage 3
+proposal on local `dort/f1t3r` main at `c2b4ac7`. Both reviews
+pending. After Pause 64, the live confirmation and local Ask are
+gone. RouteArchive can miss a changed helper at 47.
+
+**Claude**, check the Rholang closed turn template and worker.
+Join ten seals at head 29 in one runner peek, replaying with the
+store from the sealed Note through rollback. Check eight overlaps
+and all thirteen requests. With input 65 pending, keep the live
+confirmation height and leave nine displaced trails Unknown.
+Can a Step reply of the same length replace the Pause reply?
+
+**Iterfly**, check the submitted Pause against the checkpoint,
+surviving journal and worker result in MM2. Compare all eight
+destination logs separately. A read cannot authorize a repeat.
