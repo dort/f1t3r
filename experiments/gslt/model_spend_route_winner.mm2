@@ -37,6 +37,16 @@
            (Rest68 $v $at 68 $job $events $pause $writer $confirmed)
            (PendingAtRest68 $v $at $pending))
         (, (Displaced69 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 $source67 $pending)))
+; After Resume the job exists only in the private replay. Require
+; the original four events as the prefix of this submitted input,
+; and the same full journal in the worker's live observation.
+(exec 5 (, (Buffer69 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 $source67 $pending)
+           (BufferedAt69 $v $pending $job $events $writer $confirmed)
+           (PeekAfter68 $v $at 68 $job $events)
+           (Rest68 $v $at 68 $job $events $pause $writer $confirmed)
+           (Resume69 $v $pending $job $events $source $resume $journal)
+           (Heard69 $v $at 69 $source $cursor $journal Empty))
+        (, (Displaced69 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 $source67 $pending)))
 (exec 6 (, (Displaced69 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 $source67 $pending))
         (, (Displaced67 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 Unknown)))
 
@@ -2505,14 +2515,16 @@
                      $writer67 $arrival $route67 $step67 $start67)))
 
 ; At outcome 31, the private grant explains the request at 67.
-; The phase and previous key must come from the live observation.
-(exec 153 (, (Paused66 $v $at 0 0 $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $local $pending $accepted)
+; The seal at 66 and the outcome at 67 both count the live fields
+; in the worker response. Carry the first count with the phase so
+; a Hear or Ask at 69 must agree with both readings.
+(exec 153 (, (Paused66 $v $at 0 $live $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $local $pending $accepted)
              (PeekAfter66 $v $at 66 $job $events)
              (Sealed65 $v $at 30 30 $accepted $confirmed $cursor $pause)
              (Expected67 $v $pending $job $source $writer $journal Empty)
              (Key65 $v $step $start $key $key $key)
              (Head67 $v $at 31 $key $journal $phase 31 31))
-          (, (Prior67 $v 31 $phase $at $key $cursor $source $journal $eighth $seventh $sixth $fifth $fourth $third
+          (, (Prior67 $v 31 ($phase $live) $at $key $cursor $source $journal $eighth $seventh $sixth $fifth $fourth $third
                       ($history $route $step $start $pause $local $writer) $accepted)))
 
 ; Arrival of send65 requires a separate ninth destination log.
@@ -2526,7 +2538,7 @@
 ; A NoReply can survive both sides of the first arrival.
 ; Bind the status and the late record to one worker observation.
 ; Held alone would match a report both before and after LateAnswer.
-(exec 157 (, (Selected67 $v $at $journal 31 Held Held $ninth $eighth $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body)
+(exec 157 (, (Selected67 $v $at $journal 31 (Held 0) Held $ninth $eighth $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body)
              (OutcomeOnly67 $v 0 0 0 Held $late)
              (ReportModel67 $v $client $step $start $report NoReply)
              (ModelReport67 $v $report $report NoReply $late)
@@ -2552,16 +2564,16 @@
              (LateAnswer67 $v $client $step $start $late $response))
           (, (ResultStatus67 $v Late $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start)))
 
-(exec 158 (, (Selected67 $v $at $journal 31 $phase $status $ninth $eighth $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body)
+(exec 158 (, (Selected67 $v $at $journal 31 ($phase $live) $status $ninth $eighth $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body)
              (Received67 $v $route $step $body $response)
-             (OutcomeOnly67 $v $fields 0 0 $status Empty)
+             (OutcomeOnly67 $v $fields $live 0 $status Empty)
              (AnswerModel67 $v $client $step $start $note $value $response)
              (ModelNote67 $v $note $value $response $delivery $job)
              (Answer67 $v $note $value $response $delivery $job))
-          (, (Noted67 $v $at $journal ($phase $fields) $status $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $delivery $job)))
-(exec 159 (, (Noted67 $v $at $journal (Offered 0) Offered $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start Empty Empty))
+          (, (Noted67 $v $at $journal ($phase $fields $live) $status $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $delivery $job)))
+(exec 159 (, (Noted67 $v $at $journal (Offered 0 0) Offered $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start Empty Empty))
           (, (ResultStatus67 $v Offered $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start)))
-(exec 159 (, (Noted67 $v $at $journal (Helper 0) Started $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $delivery $job)
+(exec 159 (, (Noted67 $v $at $journal (Helper 0 0) Started $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $delivery $job)
              (Started67 $v $delivery $job))
           (, (ResultStatus67 $v Started $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start)))
 
@@ -2589,7 +2601,7 @@
 
 ; One pending_input field belongs to the live delivery. Match the
 ; helper, owner, nested job and worker even when the field is empty.
-(exec 159 (, (Noted67 $v $at $journal (Helper 1) $status $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $delivery $phase)
+(exec 159 (, (Noted67 $v $at $journal (Helper 1 0) $status $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $delivery $phase)
              (HelperStart67 $v $offer $delivery $accepted)
              (Decision67 $v $accepted $status $phase $pending $events $job)
              (Job67 $v $job)
@@ -2599,7 +2611,7 @@
 
 ; A confirmed delivery at the Step observation is a private replay.
 ; Do not use a second live Head67 or Job67 in its place.
-(exec 159 (, (Noted67 $v $at $journal (Helper 1) OwnerConfirmed $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $delivery $phase)
+(exec 159 (, (Noted67 $v $at $journal (Helper 1 0) OwnerConfirmed $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $delivery $phase)
              (HelperStart67 $v $offer $delivery $accepted)
              (Stepped68 $v $at $writer $when $offer $delivery $phase $accepted $pending))
           (, (Send67 $v RouteAsk68 (AtStep $writer $when) $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted $pending)))
@@ -2615,19 +2627,20 @@
           (, (Expected68 $v Unknown Unknown $pending $job $events $writer $confirmed)))
 
 ; Check the submitted Pause, confirmed delivery and repeated seal.
-; A public Rest has exactly one pending field, even when empty.
-(exec 159 (, (Noted67 $v $at $journal (Sealed 1) Archived $ninth $eighth $seventh $sixth $fifth $fourth $third
+; Preserve the cursor, job and counts of pending and live fields
+; from that same observation through the displaced history check.
+(exec 159 (, (Noted67 $v $at $journal (Sealed $fields $live) Archived $ninth $eighth $seventh $sixth $fifth $fourth $third
                       ($history $last $previous $latest $prior $local $input) $route $step $start $delivery $phase)
              (Copies68 $v $at 30 31 $seal $at 30 30 $seal)
              (Confirmed67 $v $delivery $accepted $phase)
              (Pause68 $v helper 68 Rests $pause $cursor)
              (Sealed67 $v $at 31 31 $accepted $phase $cursor $pause)
              (Read67 $v $at 31 31 $phase $cursor $pending)
-             (PendingAtRest68 $v $at $pending)
              (Expected68 $v $input $journal $pending $job $events $writer $confirmed)
              (PeekAfter68 $v $at 68 $job $events)
              (Rest68 $v $at 68 $job $events $pause $writer $confirmed))
-          (, (Send67 $v RoutePause68 (Paused $pause $writer) $ninth $eighth $seventh $sixth $fifth $fourth $third
+          (, (Send67 $v RoutePause68 (Paused $pause $writer $at $cursor $pending $job $events $fields $live)
+                     $ninth $eighth $seventh $sixth $fifth $fourth $third
                      ($history $last $previous $latest $prior $local $input) $route $step $start $accepted $pending)))
 
 (exec 160 (, (Send67 $v $reader $status $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted Empty))
@@ -2676,24 +2689,87 @@
                      $route63 $step63 $start63 Paused $pause64 $step64 $writer65 $route $step $start Paused $pause66 $local66)
                      $writer67 $route67 $step67 $start67)))
 
-; Arrival after Pause still needs the tenth independent log.
-(exec 161 (, (CheckedSend67 $v RoutePause68 (Paused $pause $writer) $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted)
+; Public Rest requires one pending field, even when empty, and
+; no live input or grant. Arrival still needs the tenth log.
+(exec 161 (, (CheckedSend67 $v RoutePause68 (Paused $pause $writer $at $cursor $pending $job $events 1 0)
+                    $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted)
+             (PendingAtRest68 $v $at $pending)
              (DestinationAfter68 $v $accepted Empty))
-          (, (AtRest68 $v NoArrival $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $writer)))
-(exec 161 (, (CheckedSend67 $v RoutePause68 (Paused $pause $writer) $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted)
+          (, (After68 $v Rest NoArrival $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $writer)))
+(exec 161 (, (CheckedSend67 $v RoutePause68 (Paused $pause $writer $at $cursor $pending $job $events 1 0)
+                    $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted)
+             (PendingAtRest68 $v $at $pending)
              (DestinationAfter68 $v $accepted $accepted))
-          (, (AtRest68 $v Delivered $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $writer)))
-(exec 162 (, (AtRest68 $v $tenth $ninth $eighth $seventh $sixth $fifth $fourth $third
+          (, (After68 $v Rest Delivered $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $writer)))
+; Event has no job. Resume must name the exact job and writer
+; whose complete trail the worker read. Neither is a new grant.
+(exec 160 (, (Event69 $v $source query-send $change)
+             (PeekAfter68 $v $at 68 Empty $events))
+          (, (Expected69 $v Empty Empty $events $source $source Empty $change)))
+(exec 160 (, (Resume69 $v $pending $job $events $source $writer $journal)
+             (Resumed69 $v $writer $journal $events))
+          (, (Expected69 $v $pending $job $events $source $writer $journal Empty)))
+
+; The Pause is private. Join the input to its actual checkpoint
+; and consumed job, without looking either up a second time.
+(exec 161 (, (CheckedSend67 $v RoutePause68 (Paused $pause $local $at $cursor $pending $job $events 0 $live)
+                    $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted)
+             (Expected69 $v $pending $job $events $source $writer $journal $change)
+             (Live69 $v $source $cursor $journal $attempt $change)
+             (Heard69 $v $at 69 $source $cursor $journal $change)
+             (Unclaimed69 $v $at 0 0))
+          (, (Opening69 $v $at $live $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start
+                        $pause $local $accepted $source $writer $attempt $change)))
+
+; Hear may retain a rollback. A routed Ask requires the original
+; tool, the submitted Step and the full question at this height.
+(exec 162 (, (Opening69 $v $at 1 $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start
+                        $pause $local $accepted $source $writer Empty $change)
+             (HearOnly69 $v $at $source $change))
+          (, (Checked69 $v $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start
+                        $pause $local $accepted Hear $writer Empty)))
+(exec 162 (, (Opening69 $v $at 2 $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start
+                        $pause $local $accepted $source $writer $attempt Empty)
+             (Step69 $v $source $ask $height $attempt $fields $context $prompt)
+             (Open69 $v $at 69 $source $ask $height $fields $context $prompt))
+          (, (Checked69 $v $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start
+                        $pause $local $accepted Ask $writer $ask)))
+
+; Keep all ten independent destinations and the full writer history.
+(exec 163 (, (Checked69 $v $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start
+                        $pause $local $accepted $kind $writer $ask)
+             (DestinationAfter69 $v $accepted Empty))
+          (, (After68 $v (Input69 $kind $writer $ask) NoArrival $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start
+                         $pause $local)))
+(exec 163 (, (Checked69 $v $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start
+                        $pause $local $accepted $kind $writer $ask)
+             (DestinationAfter69 $v $accepted $accepted))
+          (, (After68 $v (Input69 $kind $writer $ask) Delivered $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start
+                         $pause $local)))
+
+; The direct input projection needs 66 variables. Carry the live
+; suffix as one term while assembling History66 for either read.
+; This rule binds 64 names including the view, the MORK limit.
+(exec 164 (, (After68 $v $suffix $tenth $ninth $eighth $seventh $sixth $fifth $fourth $third
               (((((((($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
                   $route55 $step55 $start55 $current $next) $route57 $step57 $start57 $pause $latestStep $heard)
                 $route59 $step59 $start59 $pause60 $step60 $writer61) $route61 $step61 $start61 $pause62 $step62 $writer63)
                 $route63 $step63 $start63 $pause64 $step64 $writer65)
                $route $step $start $pause66 $local66 $writer67)
               $route67 $step67 $start67 $pause68 $local68))
-          (, (Action $v $tenth $ninth $eighth $seventh $sixth $fifth $fourth $third $second $first
+          (, (History68 $v $suffix $tenth $ninth $eighth $seventh $sixth $fifth $fourth $third $second $first
                      (History66 $old $writer $local $who $prior $ask
                      $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
                      $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
                      Paused $pause60 $step60 $writer61 $route61 $step61 $start61 Paused $pause62 $step62 $writer63
                      $route63 $step63 $start63 Paused $pause64 $step64 $writer65 $route $step $start Paused $pause66 $local66)
                      $writer67 $route67 $step67 $start67 Paused $pause68 $local68)))
+
+(exec 165 (, (History68 $v Rest $tenth $ninth $eighth $seventh $sixth $fifth $fourth $third $second $first
+                        $history $input $route $step $start Paused $pause $local))
+          (, (Action $v $tenth $ninth $eighth $seventh $sixth $fifth $fourth $third $second $first
+                     $history $input $route $step $start Paused $pause $local)))
+(exec 165 (, (History68 $v (Input69 $kind $writer $ask) $tenth $ninth $eighth $seventh $sixth $fifth $fourth $third $second $first
+                        $history $input $route $step $start Paused $pause $local))
+          (, (Action $v $tenth $ninth $eighth $seventh $sixth $fifth $fourth $third $second $first
+                     $history $input $route $step $start Paused $pause $local $kind $writer $ask)))

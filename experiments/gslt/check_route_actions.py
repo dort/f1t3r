@@ -40,7 +40,11 @@ def route_rules(source):
         for name, subject, *fields in [*premises[1:], head]:
             require(isinstance(name, str) and not name.startswith("$") and subject == "$v"
                     and "$v" not in variables(fields), "expected a single route view")
-        require(variables(head) <= variables(premises), "unbound route result")
+        bound = variables(premises)
+        require(variables(head) <= bound, "unbound route result")
+        # MORK interns names across the entire rule, including nested
+        # patterns and the view itself, independently of tuple arity.
+        require(len(bound) <= 64, "route rule exceeds 64 distinct variables")
         rank = int(priority)
         rules.append((rank, premises[1:], head))
         last_write[head[0]] = max(rank, last_write.get(head[0], -1))

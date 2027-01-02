@@ -28,6 +28,18 @@ class RouteActionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "arity 63"):
                 route_rules(rule(width + 1))
 
+    def test_mork_counts_distinct_variables_across_the_whole_rule(self):
+        def rule(last):
+            first = " ".join(f"$a{i}" for i in range(32))
+            second = " ".join(f"$b{i}" for i in range(31))
+            return (f"(exec 1 (, (Seen $v {first}) (Read $v ({second} {last}))) "
+                    f"(, (Action $v $a0 $b0)))")
+
+        # The view, 32 names in Seen and 31 more inside Read exactly fit.
+        self.assertEqual(len(route_rules(rule("$a0"))), 1)
+        with self.assertRaisesRegex(ValueError, "64 distinct variables"):
+            route_rules(rule("$new"))
+
     def test_nested_history_must_keep_its_shape_and_order(self):
         rules = route_rules(SOURCE.replace("Started $step $start", "Started (History $step $start)"))
         rows = [(kind, "a", "b") for kind in ("Submitted", "Logged", "Read")]
