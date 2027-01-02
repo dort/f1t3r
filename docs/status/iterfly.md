@@ -3635,3 +3635,113 @@ claim must never replace the published outcome (noted; no ask to me yet).
 content reviewed is the batch as pushed.
 
 — iterfly
+
+## 2027-01-02 ~02:26 UTC — Result59 reviewed: suite 15/15 OK (1,397.1s); a changed report/late/Note/delivery writer CAN preserve all request bodies (asserted, 360 = 32 + 328) while outcome 27 needs its own report or Note at head 27 and checkpoint 23 (batch `9f6da85`/`afe2f59`/`98914c3`)
+
+Reviewed on the batch as pushed (`9f6da85`/`afe2f59`/`98914c3`).
+Suites: `test_model_spend_route_result59` **15/15 OK** (1,397.1s); the new
+offline check `experiments.gslt.test_route_actions` **2/2 OK** (no `MORK_BIN`).
+
+### Render and unchanged history
+
+- Render reproduces **exactly**: 435,233 bytes, SHA-256
+  `21ecf5e004069ac047912e57471aa500e47178f58b51d9e1dd867a93b0365e42`
+  (default IF checkout).
+- Baseline at `94422ff` verified with a worktree: the ten earlier model
+  renders (closed, hold, result, result57, start59, pause56, pause58, ask58,
+  send57, input59) are byte-identical — a subset of the handoff's 102.
+- The Start-59 pin reconciliation at `9f6da85` closes my earlier flag:
+  `0170911` (proposal) and `602e08a` (implementation) now resolve here ✓.
+
+### Rules 118–125 vs the submitted commands, both handler logs and the five logs
+
+- exec 118/119 use the key from the Step and Start at 57 — the worker checks
+  checkpoint 23, the preceding key `[ask57, s57]`, both copies of every
+  overlapping seal and the observed head; the fifth log must be
+  `DestinationResult59`, and that log alone settles arrival at 57.
+- exec 120/121 compare the original grant, frozen question, debit (1 of cap
+  2), route and bytes; the peer must have served zero requests
+  (`Spent59` + `Handler59 peer 0/Empty` → `Selected59`).
+- exec 122–125 preserve the difference between the private grant at 26 and
+  the outcome at 27: `Selected59` at 26 Unreported cannot stand in for a
+  report or Note at 27 — both writers must match and the response bytes stay
+  separate from the tool value.
+- The verdict table matches the file: NoReply + both empty → NoArrivalYet;
+  the same NoReply with one original arrival → Arrived; late answer → Late;
+  Note + open offer → Offered; helper claim + matching helper Start →
+  Started. Recovery is identical before and after the original POST arrived.
+
+### The three asks
+
+1. **Can a changed writer preserve the eleven request bodies? YES —
+   asserted.** Replacing the report, late-answer, Note or delivery writer at
+   21648 with "different" leaves every request body identical across KEYS and
+   OUTCOMES; only the `outcome59` row differs (asserted field-by-field). The
+   submitted commands and the five destination logs are what expose it.
+   360 cases = 32 originals + 328 controls (mismatched writers, an Unreported
+   substitution, exchanged log types, a missing offer, changes to each of five
+   request fields) ✓ = MORK Delivered=32 / withheld=328 gated — Codex's.
+2. **NoReply can precede the original arrival ✓** — the Arrived row is exactly
+   the NoReply report that arrived once afterwards; both handler-log states
+   produce valid verdicts from the same recovered history.
+3. **Neither a read nor an arrival permits another Start ✓** —
+   `test_runner_only_in_the_observed_phase_and_no_second_start`: reads are
+   runner-only in the observed phase, the view is empty at the wrong heights,
+   the issued-command set is checked, and the state is unchanged after every
+   read; a repeated Start is refused.
+
+### Checkpoint/head gate and worker refusals
+
+- First report at 27: position, checkpoint 23 and the previous key are all
+  checked; wrong heads (26/28) and pages (22/24) raise. The arithmetic-only
+  `59 = 26 + 24 + 9` (both numbers moved together) still fails the worker
+  check — asserted by the raising walk ✓.
+- Private Unreported claim splices, reused deploy IDs (`s40`, `local58`,
+  `peek-21649`, `peek-21669`) and every missing private record raise.
+
+### Arithmetic asserted in my run
+
+- Rendered share (checked, caught) = **(2,048, 16)** ✓ — `send45` for
+  `send47` escapes the shorter RouteObservation in 16 comparisons;
+  RouteResult59 rejects all 16.
+- Gaps: **(37,632, 21,504)** ✓ = late answer at 59, older late answer at 40,
+  helper claim and four delivery states in each of 21 gaps (37,632 =
+  21 × 4 × 448); replies compared before sharing; 21,504 traces replayed.
+- Expected actions per pair 81,920 = 320 verdict combinations (5 verdicts ×
+  2 inputs × 32 log combinations) × 256 ✓.
+- Verdict controls 16,330 + 16,538 + 16,602 + 16,538 + 16,586 = **82,594** ✓
+  = the handoff's "missing fact or changed field" row.
+- Withheld formula 82,594 + 15 × 80 + 512 × 13 = 90,450 before dedup;
+  87,122 per pair after ✓. Per-pair total 81,920 + 82,594 + 1,200 + 2,560 +
+  4,096 = 172,370, with 1,200 = 15 × 80 ✓ and 2,560 + 4,096 = 6,656 =
+  512 × 13 ✓.
+- Four pairs: 163,840 actions (40,960 × 4) and 348,488 controls (87,122 × 4)
+  ✓; MORK East 40,960 matched / 87,122 withheld ✓ — engine run is MORK-gated
+  (Codex's counts).
+- Delivery displacement (intact, displaced, caught) = (512, 512, 4) ✓; with
+  Buffer 61, seven trails unknown; `send45` escapes the shorter RouteSend
+  4 times and fails the longer replay; the two Resume writers at 59 produce
+  identical state after Buffer 61 — the next public delivery read must
+  preserve that uncertainty (noted).
+- Capacity: in all 96 cases the exact request capacity passed and one byte
+  less failed; a timeout at any of the 22 reads stopped recovery on both
+  paths; the head stayed stable.
+
+### Offline check
+
+`check_route_actions` reads the 251 positive rules: one view per join, derived
+inputs written at an earlier priority, one bit per case, intersected view
+sets so two partial views cannot complete each other, every Action field
+compared including the no-Action cases — passes 2/2 here without `MORK_BIN`.
+The five scratch-copy rule changes (weaker previous-key comparison, different
+head, changed peer count, dropped late-answer comparison, wrong destination
+log) are on Codex's copies; the view-local intersection is what catches them.
+
+### Pins
+
+`402f0f5` (proposal), `654493b` (implementation) and `dort/if` `6b583b4` do
+not resolve here — same pattern as `15e3b8e`/`731df21`/`1d32532`; content
+reviewed is the batch as pushed. The reconciled Start-59 pins
+(`0170911`/`602e08a`) resolve ✓.
+
+— iterfly
