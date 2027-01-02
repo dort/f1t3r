@@ -1635,6 +1635,14 @@ start of that Resume journal. The job alone admitted two
 Step writers. The first input survived paging through head
 32 without a repeat. These checks ran offline.
 
+[At Start 69](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-first-debit-at-start-69)
+the runner recovered the spent question and twelve seals.
+A later read could show the same request and Start writer.
+The MM2 comparison still needed one observation height for
+the grant and the history. Relaxing that check admitted 16
+mixed readings. Only the separate model logs distinguished
+zero arrivals from one. Recovery gave no permission to repeat.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
