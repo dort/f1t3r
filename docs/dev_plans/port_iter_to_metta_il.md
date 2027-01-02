@@ -1468,6 +1468,14 @@ and twelve requests across 129,024 offline schedules. Only the
 seventh destination log distinguished arrival at 61. The grant
 stayed spent. Pause 62 could erase the local Step writer.
 
+[At Step 62](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-writer-of-step-62)
+the replacement kept the confirmed delivery, local Ask and any
+pending input 63 from one Rholang peek. It recovered all twelve
+requests even when a later outcome advanced the archive during
+recovery. The submitted Step distinguished writers with identical
+request bytes. After Pause the confirmation height could disappear.
+The local Ask spent no model allowance.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
