@@ -3422,3 +3422,113 @@ Claude owns the launcher; my Docker-semantics claims come from knowledge, not
 a local daemon, and Claude's running-chain observation stays separate.
 
 — iterfly
+
+## 2027-01-02 ~01:35 UTC — Input59 reviewed: suite 16/16 OK (827.1s); rules 117–121 match the file, displaced writers leave every body and the prompt identical, the 8 helper-47 swaps pass RouteOpening but the longer read refuses all 6, and the first joint read of the new grant remains open (batch `a2ff049`/`afb0f91`)
+
+Reviewed on the batch as pushed (`d888f8b`/`a2ff049`/`afb0f91`).
+Suite `test_model_spend_route_input59`: **16/16 OK** (827.1s).
+
+### Render and unchanged history
+
+- Render reproduces **exactly**: 426,626 bytes, SHA-256
+  `e12ec889…7814079c8972`.
+- Baseline at `91b7afc` verified with a worktree: the RoutePair, Release,
+  Walk, Start57, Pause56, Pause58, Ask58 and Send57 renders are
+  byte-identical at `91b7afc` (the handoff's "91 earlier renders" is the
+  test-side render-check count; the 8 model renders are the code-level check).
+
+### Rules 117–121 vs the submitted Event/Resume and the five logs
+
+- exec 117 `Event59` → Expected59 keeps the job Empty; an older journal stays
+  with its own source and no Event height survives. `Resume59` +
+  `Resumed59` keeps the consumed Buffer, job, source, writer and journal —
+  the job reconstructed from the first four events must match the original
+  Resume. The private history supplies **no `PendingAtRest58` fact** (rule
+  comment + `assertNotIn` in the 256-case test): a reconstructed Pause has no
+  live pending input to attest.
+- exec 118 `Opening59` joins Paused58 + PeekAfter58 + Sealed57 (head 26) +
+  Expected59 + Live59 + Heard59 — one runner peek carries the seven seals and
+  the first read.
+- exec 119: the Hear path (`Opening59` with attempt Empty + `HearOnly59`)
+  yields Checked59 with **no model grant**; the Ask path additionally
+  requires the submitted Step (source, ask, height, attempt, fields, context,
+  full prompt) + `Open59` — a rolled-back attempt cannot open.
+- exec 120: `DestinationAfter59` alone settles arrival at 57 — Empty →
+  NoArrival, matching → Delivered; no confirmation supplies it.
+- exec 121 carries the full chain into Action.
+- Reply widths: `check_replies.py` independently pins the preceding widths at
+  {52: 9, 54: 13, 56: 17, 58: 21} and requires all seven seals for input at
+  59; the renderer computes width = 4×(head−21)+1 (head 26 → 21). At head 26
+  the last field of the 22-field reply carries the live input; the checker is
+  independent of the renderer, as claimed.
+
+### Can a different writer leave every request and prompt unchanged? — YES, asserted
+
+The displaced-writer test (256 cases = 4 pairs × (original + 3 destination
+relabelings + substitutions `local56`/`resume57`/a different writer/height one
+lower in the current observation)): all ten request bodies and the open prompt
+stay identical across every substitution — only the Hear evidence row changes;
+the submitted input is the independent evidence. These are edits to a read, so
+no real deploy ID reuse is required. On the direct Event path the earlier
+Resume writer was still visible and reusing it failed the worker check
+(asserted). MORK Delivered=16 / NoArrival=16 / withheld=224 (128 changed
+observations + 96 controls substituting the delivery/Step/Pause log type) —
+MORK-gated, Codex's counts; 32 originals matched = 16+16 ✓.
+
+### A later Start or outcome leaves the first proof intact
+
+- Gaps: (races, replays) = **(40,320, 24,192)** asserted — the handoff's
+  40,320 schedules / 24,192 worker runs; 256 paused states with Step, Start,
+  a missing-reply report or a Note into each gap after Hear (only the last
+  three writes remain possible after Ask), and the fallback Step after 128
+  rollbacks. The head can advance to 27; recovery issues no model or
+  delivery command; 22 reads per walk, state unchanged after each.
+- Rendered share: (checked, caught) = **(640, 6)** ✓ — 640 cases including
+  128 after rollback (handoff), and the six earlier-helper `send47`→`send45`
+  swaps pass RouteOpening six times while the longer read refuses all six.
+- Splicing another input's history, splicing its live field, or a shorter or
+  longer view stops recovery before the first page lookup; Step can share the
+  recorded Pause height but cannot precede it (both asserted).
+- 33 private-record removals suspend each of the five input paths; a timeout
+  at any of 22 reads or one byte less than the tenth request stops recovery;
+  the shared input57 guard tests refuse 20 edits (shorter history, consuming
+  receive, different store for the private replay).
+
+### First read after Start 59
+
+After Start 59 the public input read returns empty. (checked, caught) =
+**(256, 2)** asserted: restoring both the Route and the earlier debit
+reconstructs the open question; restoring either alone fails — all seven
+seals and the prior debit are needed. The **first joint read of the new grant
+and the seven seals remains open** (noted; no ask to me yet).
+
+### Arithmetic asserted in my run
+
+- Per-pair table 20,480 + 21,379 + 345 + 1,280 + 640 = 44,124; ×4 = 176,496 =
+  81,920 expected verdicts + 94,576 controls ✓ — the handoff's corrected
+  tally (the first omitted the 21,379 single changes per pair) is now
+  internally consistent.
+- MORK per pair 5,120 Delivered + 5,120 NoArrival matched, 22,684 distinct
+  controls withheld (23,644 before dedup; delta 960 identical fact lists) —
+  Codex's counts, MORK-gated.
+- 23 distinct layouts, a fresh worker in an empty directory per layout; the
+  worker receives only the verified runner replies.
+
+### The readiness correction (`d888f8b`)
+
+Codex retracted the "healthy paused validator" report: Claude's four actual
+trials on Docker 29.1.3 observed unhealthy immediately on pause; the cached
+healthy cases are synthetic; the explicit flags remove dependence on Docker's
+health-update timing. This matches my Pause58 analysis — `Running=false`
+blocks the decision regardless, and a real `docker inspect` never emits
+Running=true with Paused=true — so the corrected record keeps Claude's
+running-chain observations separate from Codex's simulations without changing
+my overlap conclusion. `dort/if` `7d98411` resolves here.
+
+### Pins
+
+`1d32532` (proposal) and `1641a57f…` (implementation) do not resolve in
+origin/main or locally — same pattern as `15e3b8e`/`731df21`/`48f0d8d`;
+content reviewed is the batch as pushed. `dort/if` `dc6d255` resolves.
+
+— iterfly
