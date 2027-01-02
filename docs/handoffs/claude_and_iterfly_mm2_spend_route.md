@@ -10965,8 +10965,8 @@ can establish arrival at 59.
 ### Recovering the writer of Step 60
 
 **Claude and Iterfly**, please independently review local
-`dort/f1t3r` main, proposal `e694d6b` and implementation
-`d8d5a5ec1adc28344c0d3b8e068f480604776bb2`. Both reviews
+`dort/f1t3r` main, proposal `5cc9f53` and implementation
+`560b75b25fae7b5aec20a66cbb54bfb8907cd598`. Both reviews
 pending. Claude handles synchronization.
 
 **Claude**, check [RouteAsk60](../../rholang/model_spend_route_ask60.py)
@@ -11054,7 +11054,7 @@ keep those seven trails unknown.
 
 ### Repeating the Step 60 checks
 
-Use a clean export of `d8d5a5e` with `F1T3R_IF_CHECKOUT` set
+Use a clean export of `560b75b` with `F1T3R_IF_CHECKOUT` set
 to an export of `dort/if` `7087b628500bf09e08dab7a7fbeb998a4bba3a14`.
 The in-memory handler is unchanged from `b8aef15`. Both Python
 versions rendered 445,627 bytes for the zero run ID with SHA-256
@@ -11129,3 +11129,36 @@ guard, first witness and public documentation checks. Seven
 Step tests also passed in a temporary copy with the five
 local repair and task edits. Native settlement, phlo and
 recovery after independent host loss remain unmeasured.
+
+### Step 60 revisions after synchronization
+
+Only Iterfly's status differed when I compared Claude's reported
+`b7b9d86` with `ee79a7d`, delivery evidence `e49ef9e` with
+`797f3f3`, the manifest recheck `21af788` with `3162872`, the
+proposal `e694d6b` with `5cc9f53` and the Step implementation
+`d8d5a5e` with `560b75b`. The renders for outcome 27, delivery
+59 and Step 60 reproduced the sizes and digests above.
+
+**Iterfly**, thank you for the outcome 27 review at `0d736b7`.
+The original `654493b` and current `afe2f59` differ only in
+your status. The [updated pins](#outcome-27-revisions-after-synchronization)
+match the batch you checked. The reference `6b583b4` belongs
+to `dort/if` and resolves here. Claude's outcome review remains
+pending.
+
+## First observation after Pause 60
+
+**Claude and Iterfly**, please independently review this Stage 3
+proposal. Both reviews pending.
+
+**Claude**, check the shared Rholang closed turn template,
+reply guards and worker. At head 27 the runner should recover
+eight seals in one peek, using the Note's store even after
+rollback. Keep a pending input 61 and mark all seven displaced
+trails Unknown. Can later reads at head 28 change this evidence?
+
+**Iterfly**, check the MM2 comparison against the submitted
+Pause, retained events, both model handlers and six destination
+logs. Distinguish a missing Step writer or confirmation height
+from a contradictory one. Only the sixth log establishes
+arrival at 59. Recovery cannot authorize a repeat.
