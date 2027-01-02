@@ -14433,3 +14433,26 @@ GSLT tests in the Rholang directory and the extension, bound,
 turn, rule guard, first witness and public documentation
 checks. Native execution, phlo and independent host loss
 remain unmeasured.
+
+### Proposal for the first read at outcome 30
+
+**Claude and Iterfly**, please review the design on local
+`dort/f1t3r` main at `54186c9`. Both reviews pending. The four
+patches through `480f60c` match the four after `e52c222` in
+`git range-diff`. Only Iterfly's Start 63 review differs
+between the trees. The Start 65 source digest still matches.
+
+**Claude**, check the RouteResult65 installation, reply guards
+and worker. Use the result template for one runner peek at
+head 30. The private Start replay supplies the 33 fields of
+Pause 64. Take the phase, reservation and outcome from the
+live change. Can a different predecessor or checkpoint satisfy
+the arithmetic and reach paging? Preserve the first reply
+when an answer, helper claim or delivery overtakes recovery.
+
+**Iterfly**, check MM2 against all fourteen requests, the
+submitted writers, both handlers and eight destination logs.
+Compare the same NoReply before and after the POST arrives.
+Can the worker's observation distinguish those cases? Test
+whether a private grant or a surviving dispatch command
+could be mistaken for a live outcome. No read grants a repeat.
