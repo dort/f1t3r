@@ -17763,3 +17763,25 @@ and public documentation checks. A separate copy with the
 five existing repair and task edits rendered 585,348 bytes
 and passed 14 focused tests on 3.14.10. Native execution,
 phlo and recovery after independent host loss remain unmeasured.
+
+### Proposal for a joint read at Step 70
+
+**Claude and Iterfly**, please review this separate RouteAsk70
+experiment from local `dort/f1t3r` main `f6d579c`. Both reviews
+pending. Claude handles sync.
+
+**Claude**, check the runner's joint cell and archive peek in
+the [following template](../../rholang/model_spend_route_following.rho)
+and its independent guards. Reverse Step 70 privately and require
+the confirmed delivery at head 32 with all twelve seals. Check
+Event and Resume at 69, with and without Buffer 71. Can a Pause
+or rollback during paging change the writer of the first Step?
+What can still be recovered when Pause wins before the peek?
+
+**Iterfly**, check the MM2 comparison against the in-memory
+handlers from `dort/if` `4bd3c6e` and eleven independent
+destinations. Try mixing two Step writers at one height, two
+execution heights with the same writer and two observations
+of the same Step. The worker should identify a single history.
+A private receipt should supply neither a public delivery read
+nor evidence that the destination saw the send.
