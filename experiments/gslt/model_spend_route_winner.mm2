@@ -1589,30 +1589,30 @@
              (HelperStart61 $v $offer $delivery $accepted)
              (Decision61 $v $accepted $status $phase $pending $events)
              (Receipt61 $v $offer $delivery $phase $pending $events)
-             (Recovered61 $v RouteSend61 $phase $pending $events))
-          (, (Send61 $v $status $sixth $fifth $fourth $third $history $route $step $start $accepted $pending)))
+             (Recovered61 $v $read $phase $pending $events))
+          (, (Send61 $v $read $status $sixth $fifth $fourth $third $history $route $step $start $accepted $pending)))
 
 ; Only the intact history can name a previous Resume. With Buffer
 ; 63 the writer of each displaced input and local Step is unknown.
-(exec 134 (, (Send61 $v $status $sixth $fifth $fourth $third $history $route $step $start $accepted Empty))
-          (, (CheckedSend61 $v $status $sixth $fifth $fourth $third $history $route $step $start $accepted)))
-(exec 134 (, (Send61 $v $status $sixth $fifth $fourth $third
+(exec 134 (, (Send61 $v $read $status $sixth $fifth $fourth $third $history $route $step $start $accepted Empty))
+          (, (CheckedSend61 $v $read $status $sixth $fifth $fourth $third $history $route $step $start $accepted)))
+(exec 134 (, (Send61 $v $read $status $sixth $fifth $fourth $third
               ((((($second $first Unknown Unknown Unknown Unknown $prior $ask Unknown Unknown)
                   $last $previous Unknown Unknown) $route55 $step55 $start55 Unknown Unknown)
                 $route57 $step57 $start57 $pause Unknown Unknown) $route59 $step59 $start59 $pause60 Unknown Unknown)
               $route $step $start $accepted $pending)
              (Displaced63 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $pending))
-          (, (CheckedSend61 $v $status $sixth $fifth $fourth $third
+          (, (CheckedSend61 $v $read $status $sixth $fifth $fourth $third
               ((((($second $first Unknown Unknown Unknown Unknown $prior $ask Unknown Unknown)
                   $last $previous Unknown Unknown) $route55 $step55 $start55 Unknown Unknown)
                 $route57 $step57 $start57 $pause Unknown Unknown) $route59 $step59 $start59 $pause60 Unknown Unknown)
               $route $step $start $accepted)))
 
 ; The seventh destination alone establishes arrival at 61.
-(exec 135 (, (CheckedSend61 $v $status $sixth $fifth $fourth $third $history $route $step $start $accepted)
+(exec 135 (, (CheckedSend61 $v RouteSend61 $status $sixth $fifth $fourth $third $history $route $step $start $accepted)
              (DestinationSend61 $v $accepted Empty))
           (, (Delivery61 $v NoArrival $status $sixth $fifth $fourth $third $history $route $step $start)))
-(exec 135 (, (CheckedSend61 $v $status $sixth $fifth $fourth $third $history $route $step $start $accepted)
+(exec 135 (, (CheckedSend61 $v RouteSend61 $status $sixth $fifth $fourth $third $history $route $step $start $accepted)
              (DestinationSend61 $v $accepted $accepted))
           (, (Delivery61 $v Delivered $status $sixth $fifth $fourth $third $history $route $step $start)))
 (exec 136 (, (Delivery61 $v $seventh $status $sixth $fifth $fourth $third
@@ -1623,3 +1623,30 @@
                      $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
                      $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
                      Paused $pause60 $step60 $writer61 $route $step $start)))
+
+; A runner at Step 62 sees the preceding confirmation through a
+; private replay. Bind both the public Ask and the worker result
+; to the submitted Step and to the same observation of head 28.
+(exec 135 (, (CheckedSend61 $v RouteAsk62 OwnerConfirmed $sixth $fifth $fourth $third $history $route $step $start $accepted)
+             (Head61 $v $at 28 $key $journal Helper 28 28)
+             (Decision61 $v $accepted OwnerConfirmed $phase $pending $events)
+             (Step62 $v $pending $job $writer $when)
+             (Peek62 $v $at 62 $job $events Ask $writer $when)
+             (Local62 $v $at 62 $job $events Ask $writer $when))
+          (, (After62 $v $sixth $fifth $fourth $third $history $route $step $start $accepted $writer)))
+
+; The Step supplies no evidence of arrival at destination seven.
+(exec 136 (, (After62 $v $sixth $fifth $fourth $third $history $route $step $start $accepted $writer)
+             (DestinationAt62 $v $accepted Empty))
+          (, (Observed62 $v NoArrival $sixth $fifth $fourth $third $history $route $step $start $writer)))
+(exec 136 (, (After62 $v $sixth $fifth $fourth $third $history $route $step $start $accepted $writer)
+             (DestinationAt62 $v $accepted $accepted))
+          (, (Observed62 $v Delivered $sixth $fifth $fourth $third $history $route $step $start $writer)))
+(exec 137 (, (Observed62 $v $seventh $sixth $fifth $fourth $third
+              ((((($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+                 $route55 $step55 $start55 $current $next) $route57 $step57 $start57 $pause $latestStep $heard)
+               $route59 $step59 $start59 $pause60 $step60 $writer61) $route $step $start $local62))
+          (, (Action $v $seventh $sixth $fifth $fourth $third $second $first $old $writer $local $who $prior $ask
+                     $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
+                     $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
+                     Paused $pause60 $step60 $writer61 $route $step $start $local62)))

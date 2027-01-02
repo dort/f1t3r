@@ -33,7 +33,7 @@ def requests(commands, ref):
 
 
 def evidence(commands, resumed, ref, handlers, answer, arrival, target, confirmed, buffered, view, proof, logs,
-             *, atom=None):
+             *, atom=None, at_step=False):
     """Compare the submitted helper and owner commands against an independent seventh log."""
     atom = atom or atoms()
     *prior, saved, head, (trail, pending, events) = view
@@ -55,9 +55,9 @@ def evidence(commands, resumed, ref, handlers, answer, arrival, target, confirme
         ("HelperStart61", atom(target[2]), atom(["helper", "send61", 21748]), atom([target])),
         ("Decision61", atom([target]), status, atom(phase), atom(job), atom(expected)),
         ("Receipt61", atom(note[4]), atom(delivery), atom(head[4]), atom(pending), atom(events)),
-        ("Recovered61", "RouteSend61", atom(item["delivery_status"]),
+        ("Recovered61", "RouteAsk62" if "local" in proof else "RouteSend61", atom(item["delivery_status"]),
          atom(item["pending_input"]), atom(item["delivery_events"])),
-        ("DestinationSend61", atom([target]), atom(logs[6])),
+        ("DestinationAt62" if at_step else "DestinationSend61", atom([target]), atom(logs[6])),
     ])
     *writers, _, _, route, step, start_id = verdict[6:]
     return rows, ("Delivered" if logs[6] else "NoArrival", *verdict[:6], status, *writers, route, step, start_id)
