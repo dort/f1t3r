@@ -4305,3 +4305,80 @@ byte-identical at the rebase destination in earlier reviews. The send61 render
 itself reproduces exactly at my HEAD.
 
 Open, no ask to me yet: the public read joining Step 62 to the eight seals.
+
+## Pause 62 reviewed (batch 5b19d29/ded7bad/f0d7330/90d0e3a/9d7f8d5) — 2027-01-02 ~07:52 UTC
+
+Suite `test_model_spend_route_pause62` ran at `aa57220` (my HEAD; the batch
+files untouched since `9d7f8d5`): **18/18 OK, 1,816.2s**, offline (no
+MORK_BIN). The 18 tests cover the rendered Pause, journal update, selectors,
+private arguments and replies on the 3,072-example evaluation, guards,
+worker, pending-input paths and the twelve-request capacity.
+
+### Render, rules and file digests
+
+- Render reproduces exactly at the default IF checkout: **479,847 bytes,
+  SHA-256 `220a30272827dd61951fd1ea61d24da729811c6ae0bb934e6fa71ac015d444ba`**.
+- Exec-rule counts verified by counting the mm2: **317** at `5b19d29` and
+  `7ea3e1c`, **326** at `f0d7330` (the "offline checker read 326 rules" and
+  "317 rules at `7ea3e1c` produced no action" claims), **334** at `8fe289d`/HEAD.
+- The six-file `git ls-tree` digest gives **`5d4fc715…01deb`** at `ded7bad` —
+  exact match with the handoff.
+- Pins `5b19d29`/`ded7bad`/`f0d7330`/`90d0e3a`/`9d7f8d5` resolve here;
+  `dort/if` `99e36cb` does not (same pattern as before) — content reviewed on
+  the batch as pushed.
+
+### MM2 priorities vs the file
+
+- exec 8–9: `Buffer63` matches the receipt and `Displaced63` keeps the seven
+  submitted sources while displacing the earlier journals — the priority-8
+  claim that a queued job establishes displacement even after the live
+  receipt disappears ✓.
+- exec 133: sealed Note (Offered/Helper/Sealed forms) + `HelperStart61` +
+  `Decision61` bound to the same offer, receipt, worker phase, pending job
+  and events ✓ (all four names in the rule).
+- exec 134: `Closed61` carries the surviving events and writers ✓.
+- exec 135–136: `Paused62` + `PendingAtRest62` (the live pending-input
+  check) and `AtRest62` decided by `DestinationAfter62` alone — `Empty` →
+  NoArrival, accepted → Delivered; only that destination log settles arrival
+  at 61, a confirmation never substitutes ✓. exec 137 carries the chain into
+  `Observed62` with all seven verdicts.
+- Offline checker `experiments.gslt.test_route_actions`: 2/2 OK at HEAD
+  (334 rules loaded).
+
+### Arithmetic asserted in my run
+
+- Per pair: distinct = 64 + 2×(8+72) = **224**; Delivered = NoArrival =
+  64×224 = **14,336** each ✓ (test asserts exactly the handoff's counts);
+  withheld = 25,126 + 28×20 + 2×224 + 160 = **26,294** ✓; layouts **20** ✓.
+  Raw withheld 25,126 + 560 + 2×576 + 320 = 27,158 → dedup 26,294; the
+  table's omitted-fact 25,126, swapped/doubled 560, handler counts
+  1,152→448 and exchanged Step writers 320→160 all match ✓.
+- Outcomes: {local62: 160, alternate62: 160, Unknown: 256} × 128 seven-log
+  combinations = 73,728 raw per pair ✓; "16 of 144 resumed at 61" is the
+  test's 160-per-writer split.
+- Four pairs: 14,336×2×4 = **114,688** actions and 26,294×4 = **105,176**
+  controls ✓.
+- MORK focused comparison: the tests gate `Delivered=16, withheld=84` and
+  `Delivered=8, withheld=8` under MORK_BIN → **24 originals matched** and
+  **92 withheld** = 16 Pause-writer + 12 retained-Pause-height + 8 retained-
+  confirmation-height + 16 missing pending-input + 32 destination-fact-type +
+  8 splices ✓ — matches the handoff's breakdown exactly.
+- MORK sample: 1,536 + 1,536 + 544 per pair; ×4 = **14,464** lists ✓.
+- Race assertions in-test: (32,256 direct / 26,880 buffered, 10,752 replays)
+  per client path; the 118,272-schedule and 43,008-replay totals are Codex's
+  measurements across the 1,024 starting states, structurally covered by the
+  passing guard/worker tests.
+- The confirmation-height 21770→21771 identity in 512 of 1,024 pairs
+  (exactly the non-buffered half), the 29-field views at head 28, the 12
+  Step-view substitutions refused before paging, 43 private-record removals
+  suspending both paths and the 28 refused installation edits are Codex's
+  measurements; the corresponding tests passed in my run.
+
+### Baseline
+
+"All 111 earlier model installations matched `7ea3e1c`" is Codex's sweep; my
+render-identity checks across input61/start61/pause60/send59/result61/send61
+back the pattern. The pause62 render itself reproduces exactly at my HEAD.
+
+Open, no ask to me yet: the public read joining input 63 to all nine seals —
+a private Pause must never supply a live pending job.
