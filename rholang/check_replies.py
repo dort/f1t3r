@@ -719,10 +719,22 @@ ROUTE_TRACK_PAUSE_GUARD = (
 )
 
 
-def route_closed_guards(*, archive=False, pause52=False, pause54=False, pause56=False):
+def route_closed_guards(*, archive=False, pause52=False, pause54=False, pause56=False, pause58=False):
     bound = "index.nth(0) > 1"
     grant = 'grant, ["Unreported", _, _, _, _, attempt], trail'
-    if pause56:
+    if pause58:
+        name, contract, replay = "RoutePause58", "routePause58", "routeStart57"
+        bound = 'index.nth(0) == 26 and facts.nth(2) == ["At", ["Number", 59]]'
+        result = ("[seal, repeated, local, _, older, first, rest, _, early, middle, past, _, "
+                  f"initial, previous50, journal50, _, [first48, oldest, journal48, _], [{grant}]]")
+        intact = "[latest, prior, [number, [], kept], trail] ++ result.slice(0, 17)"
+        displaced = ('[latest, prior, [number, job, kept], ["Unknown"], '
+                     'seal, repeated, [local.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"], '
+                     'older, first, [rest.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"], '
+                     'early, middle, [past.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"], '
+                     'initial, previous50, [journal50.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"], '
+                     '[first48, oldest, [journal48.nth(0), ["Unknown"], ["Unknown"]], ["Unknown"]]]')
+    elif pause56:
         name, contract, replay = "RoutePause56", "routePause56", "routeStart55"
         bound = 'index.nth(0) == 25 and facts.nth(2) == ["At", ["Number", 57]]'
         result = ("[seal, repeated, local, _, older, first, rest, _, early, middle, past, _, "
@@ -762,7 +774,7 @@ def route_closed_guards(*, archive=False, pause52=False, pause54=False, pause56=
         history = "seal"
         intact = "[latest, prior, [number, [], kept], trail]"
         displaced = '[latest, prior, [number, job, kept], ["Unknown"]]'
-    if not (pause52 or pause54 or pause56):
+    if not (pause52 or pause54 or pause56 or pause58):
         result = f"[{grant}, {history}]"
     pattern = """if (facts.nth(1) == ["Turn", ["Rest"]] and BOUND) {
       new changed in {
@@ -2551,7 +2563,7 @@ class Processes:
                     sealed = (self.name, channel) in (
                         ("routeClosed", "routeGrant"), ("routeArchive", "routeWinner"),
                         ("routePause52", "routeReservation"), ("routePause54", "routeStart53"),
-                        ("routePause56", "routeStart55"))
+                        ("routePause56", "routeStart55"), ("routePause58", "routeStart57"))
                     expected = "original" if sealed else "store"
                     require(value == expected or (self.name == "taskStep" and (channel, value) in STORE_WRITES),
                             f"unexpected store for {channel}")
@@ -2581,6 +2593,8 @@ class Processes:
                             '[index.nth(0),index.nth(1),index.nth(2).set("Route",old),spent]',
                         ("routeWinner", "routeClosed"):
                             '[index.nth(0),index.nth(1),index.nth(2).set("Route",old),spent]',
+                        ("routePause58", "routeStart57"):
+                            '[position,link,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routePause56", "routeStart55"):
                             '[position,link,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routePause54", "routeStart53"):
@@ -2726,6 +2740,8 @@ class Processes:
         result57 = "routeResult57" in bodies
         send57 = "routeSend57" in bodies
         ask58 = "routeAsk58" in bodies
+        pause58 = "routePause58" in bodies
+        require(not pause58 or ask58, "Pause 58 needs the local Ask and six seals")
         require(not ask58 or send57, "local Ask at 58 needs the confirmed delivery and six seals")
         require(not send57 or result57, "delivery at 57 needs the outcome and six seals")
         require(not result57 or start57, "outcome at 57 needs Start and six seals")
@@ -2962,7 +2978,7 @@ class Processes:
                     guards += ROUTE_REST_GUARDS
                 if change:
                     outcomes = result + snapshot + observation + result53 + result55 + result57
-                    pauses = closed + archive + pause52 + pause54 + pause56
+                    pauses = closed + archive + pause52 + pause54 + pause56 + pause58
                     require(self.tokens.count("routeChange") == 3 + 3 * outcomes + pauses and
                             self.signatures["routeChange"] == self.signatures["spendPast"],
                             "unexpected reader for a later outcome")
@@ -3124,7 +3140,7 @@ class Processes:
                             "unexpected input and six-seal reader")
                     guards += route_intake_guards(pause56=True)
                 if start57:
-                    require(self.tokens.count("routeStart57") == 3 + result57 + send57 and
+                    require(self.tokens.count("routeStart57") == 3 + result57 + send57 + pause58 and
                             self.signatures["routeStart57"] == self.signatures["spendPast"],
                             "unexpected grant and six-seal reader")
                     guards += route_winner_guards(pause56=True)
@@ -3143,6 +3159,11 @@ class Processes:
                             self.signatures["routeAsk58"] == self.signatures["spendPast"],
                             "unexpected local Ask and six-seal reader")
                     guards += route_following_guards(pause56=True)
+                if pause58:
+                    require(self.tokens.count("routePause58") == 3 and
+                            self.signatures["routePause58"] == self.signatures["spendPast"],
+                            "unexpected seven-seal reader")
+                    guards += route_closed_guards(pause58=True)
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],

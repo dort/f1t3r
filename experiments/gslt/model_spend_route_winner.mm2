@@ -13,6 +13,9 @@
 (exec 10 (, (Buffer59 $v $source49 $source51 $source53 $source55 $source57 $pending)
             (Receipt57 $v $offer $delivery $phase $pending $events))
          (, (Displaced59 $v $source49 $source51 $source53 $source55 $source57 $pending)))
+(exec 10 (, (Buffer59 $v $source49 $source51 $source53 $source55 $source57 $pending)
+            (Queued59 $v $pending))
+         (, (Displaced59 $v $source49 $source51 $source53 $source55 $source57 $pending)))
 (exec 11 (, (Displaced59 $v $source49 $source51 $source53 $source55 $source57 $pending))
          (, (Displaced57 $v $source49 $source51 $source53 $source55 Unknown)))
 
@@ -1059,3 +1062,47 @@
                $route55 $step55 $start55 $current $next) $route $step $start $latestStep))
           (, (Action $v $fifth $fourth $third $second $first $old $writer $local $who $prior $ask $author $input
                      $last $previous $latest $new $route55 $step55 $start55 $current $next $route $step $start $latestStep)))
+
+; After Pause 58 the stored Note replaces the live delivery job.
+; The repeated seal at 25 must be identical apart from the head.
+(exec 115 (, (Noted57 $v Sealed Archived $fourth $third $history $route $step $start $delivery $phase)
+             (Head57 $v $at 26 $key $journal Sealed 26 26)
+             (Copies58 $v $at 25 26 $seal $at 25 25 $seal)
+             (Confirmed57 $v $delivery $accepted $phase $cursor $pause)
+             (Sealed57 $v $at 26 26 $accepted $phase $cursor $pause)
+             (Read57 $v $at 26 26 $phase $cursor $pending))
+          (, (Closed57 $v $at $fourth $third $history $route $step $start $pause $pending $accepted)))
+
+; Only the surviving journal can identify a local Step or the
+; confirmation height. The Pause writer also survives in the cursor.
+(exec 115 (, (Event57 $v $input query-send Empty))
+          (, (Expected58 $v $input Empty Empty Empty Unknown Unknown)))
+(exec 115 (, (ResumedAt57 $v $input $events $writer))
+          (, (Expected58 $v $input Empty Empty $events $writer Unknown)))
+(exec 115 (, (Displaced59 $v $source49 $source51 $source53 $source55 $source57 $pending)
+             (BufferedAt59 $v $pending $job $events $writer $confirmed))
+          (, (Expected58 $v Unknown $pending $job $events $writer $confirmed)))
+(exec 116 (, (Closed57 $v $at $fourth $third ($history $last $previous $latest $prior $input)
+                       $route $step $start $pause $pending $accepted)
+             (Expected58 $v $input $pending $job $events $writer $confirmed)
+             (PeekAfter58 $v $at 58 $job $events)
+             (Rest58 $v $at 58 $job $events $pause $writer $confirmed))
+          (, (Paused58 $v $at $fourth $third ($history $last $previous $latest $prior $input)
+                       $route $step $start $pause $writer $pending $accepted)))
+
+; A later private projection cannot supply live pending input evidence.
+; Neither the preceding confirmation nor any earlier log proves arrival.
+(exec 117 (, (Paused58 $v $at $fourth $third $history $route $step $start $pause $writer $pending $accepted)
+             (PendingAtRest58 $v $at $pending)
+             (DestinationAfter58 $v $accepted Empty))
+          (, (AtRest58 $v NoArrival $fourth $third $history $route $step $start $pause $writer)))
+(exec 117 (, (Paused58 $v $at $fourth $third $history $route $step $start $pause $writer $pending $accepted)
+             (PendingAtRest58 $v $at $pending)
+             (DestinationAfter58 $v $accepted $accepted))
+          (, (AtRest58 $v Delivered $fourth $third $history $route $step $start $pause $writer)))
+(exec 118 (, (AtRest58 $v $fifth $fourth $third
+              ((($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+               $route55 $step55 $start55 $current $next) $route $step $start $pause $latestStep))
+          (, (Action $v $fifth $fourth $third $second $first $old $writer $local $who $prior $ask $author $input
+                     $last $previous $latest $new $route55 $step55 $start55 $current $next $route $step $start
+                     Paused $pause $latestStep)))

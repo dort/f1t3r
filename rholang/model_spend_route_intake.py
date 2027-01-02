@@ -86,8 +86,8 @@ class RouteIntake(closed.RouteClosed):
         else:
             pending, trail = [], state[7]
         copy = [before, state[1], pending, *state[3:6], [], trail, *state[8:]]
-        prior = self.route_closed(copy, run, height, deploy, preferred, winner=winner,
-                                  pause52=pause52, pause54=pause54, pause56=pause56)
+        pause = 56 if pause56 else 54 if pause54 else 52 if pause52 else None
+        prior = self.route_closed(copy, run, height, deploy, preferred, winner=winner, pause_number=pause)
         if not prior:
             return prior
         events = prior[2][2]

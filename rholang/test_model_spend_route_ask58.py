@@ -49,9 +49,10 @@ def evidence(commands, buffered, writer, view, proof, logs):
 class Ask58Fixture(Send57Fixture):
     model = ask.MODEL
     pages = Reads
+    recovery = staticmethod(ask.recover)
 
     def walk(self, state, *, at=21600, later=None, gap=1, edit=None, capacity=CAPACITY, trace=None):
-        reads = Reads(state, at, edit)
+        reads = self.pages(state, at, edit)
 
         def batch(commands):
             if later is not None and len(reads.commands) == gap:
@@ -61,7 +62,7 @@ class Ask58Fixture(Send57Fixture):
                 trace.append((commands, replies))
             return replies
 
-        return reads, ask.recover(RUN, batch, [], capacity=capacity)
+        return reads, self.recovery(RUN, batch, [], capacity=capacity)
 
     def samples(self):
         _, pause = self.examples56()
@@ -84,6 +85,96 @@ class Ask58Fixture(Send57Fixture):
         held = self.apply(won, client, report, "report59", 21627, "ModelReported")
         noted = self.apply(won, client, answer, "note59", 21627, "Note")
         return heard, asked, won, held, noted
+
+    def replay_gaps(self, state, changes):
+        # Capture the two schedules at which the continuation can change.
+        # The third read pins the minimum head for ReleaseHistory. After
+        # that read a competing Note can advance the head but cannot
+        # change that command. Compare all replies before sharing a trace.
+        before = []
+        _, expected = self.walk(state, trace=before)
+        self.assertEqual(len(before), 22)
+        groups = {}
+        for later in changes:
+            head = later[4][0]
+            early, late = [], []
+            self.walk(state, later=later, trace=early)
+            self.walk(state, later=later, gap=3, trace=late)
+            self.assertEqual(early[0], before[0])
+            self.assertEqual(early[3][0][0][1][2], head)
+            self.assertEqual(late[:3], before[:3])
+            self.assertEqual(late[3][0], before[3][0])
+            self.assertEqual(groups.setdefault(head, (early, late)), (early, late))
+        self.assertEqual(set(groups), {26, 27})
+        replays = 0
+        for early, late in groups.values():
+            for gap in range(1, 22):
+                after = early if gap < 3 else late
+                schedule = iter(before[:gap] + after[gap:])
+
+                def batch(commands):
+                    original, replies = next(schedule)
+                    self.assertEqual(commands, original)
+                    return replies
+
+                proof = self.recovery(RUN, batch, [], capacity=CAPACITY)
+                self.assertIsNone(next(schedule, None))
+                self.assertEqual(proof.keys(), expected.keys())
+                for key in proof.keys() - set(KEYS):
+                    self.assertEqual(proof[key], expected[key])
+                for key in KEYS:
+                    self.assertEqual(proof[key]["request_body"], expected[key]["request_body"])
+                replays += 1
+        return 21 * len(changes), replays
+
+    def check_timeouts_and_capacity(self):
+        ref, direct, queued = self.samples()
+        for stop in range(22):
+            reads = self.pages(queued, 21600)
+
+            def batch(commands):
+                if len(reads.commands) == stop:
+                    raise TimeoutError
+                return reads(commands)
+
+            with self.assertRaises(TimeoutError):
+                self.recovery(RUN, batch, [], capacity=CAPACITY)
+            self.assertEqual(len(reads.commands), stop)
+        size = len(ref.request["payload"])
+        for state in (direct, queued):
+            for limit in (True, size - 1):
+                with self.assertRaises(ValueError):
+                    self.walk(state, capacity=limit)
+            depths = []
+            _, proof = self.walk(state, capacity=size, edit=lambda _, reply: depths.append(levels(reply)))
+            self.assertEqual(depths[0], 17)
+            self.assertEqual(proof["outcome57"]["request_body"], ref.request["payload"].hex())
+
+    def check_heads(self, state, later):
+        for name, path in (
+            ("RouteHistory", (2,)), ("ReleaseHistory", (2, 2)), ("RoutePair", (1, 2)),
+            ("RoutePair", (2, 0, 2)), ("RoutePair", (2, 1, 2)), ("SpendPrior", (0, 2)), ("SpendPrior", (1, 2)),
+        ):
+            for count in (25 if name == "RouteHistory" else 26, 28):
+                def edit(command, reply):
+                    if command[0] == name:
+                        replace(reply["details"][1], path, count)
+
+                with self.subTest(name=name, path=path, count=count), self.assertRaises(ValueError):
+                    self.walk(state, later=later, edit=edit)
+
+    def check_missing_records(self, command, direct, queued):
+        paths = [(5, p) for p in range(20, 27)] + [(5, "routes", p) for p in range(20, 27)]
+        paths += [(5, "sends", p) for p in range(20, 26)] + [(9, p) for p in range(17, 23)]
+        paths += [(8, (f"note{n}", f"send{n}")) for n in range(45, 58, 2)]
+        for state, path in product((direct, queued), paths):
+            missing = deepcopy(state)
+            data = missing
+            for key in path[:-1]:
+                data = data[key]
+            del data[path[-1]]
+            with self.subTest(path=path):
+                self.assertIsNone(issue(self.model, missing, "runner", command, "read", 21600))
 
 
 class Ask58Tests(Ask58Fixture):
@@ -182,10 +273,6 @@ class Ask58Tests(Ask58Fixture):
                 yield evidence(submissions, buffered, writer, view, other, full)[0], None
 
     def test_first_step_survives_every_gap_through_outcome_27(self):
-        # Capture the two schedules at which the continuation can change.
-        # The third read pins the minimum head for ReleaseHistory. After
-        # that read a competing Note can advance the head but cannot
-        # change that command. Compare all replies before sharing a trace.
         races = replays = 0
         for client, pause in self.pauses56():
             helper = self.helper57(pause, client)[0]
@@ -193,41 +280,12 @@ class Ask58Tests(Ask58Fixture):
                 state = self.finish57(done)[0]
                 command = ["Answer", ["Number", 58], ["Rests"]]
                 rested = self.apply(state, "helper", command, "pause58", 21621, "Pause")
-                before = []
-                _, expected = self.walk(state, trace=before)
-                self.assertEqual(len(before), 22)
-                groups = {}
-                for later in (rested, *self.after_pause58(rested, client)):
+                changes = (rested, *self.after_pause58(rested, client))
+                for later in changes:
                     self.assertEqual(self.view(later, ["RouteAsk58"], 21627), [])
-                    head = later[4][0]
-                    early, late = [], []
-                    self.walk(state, later=later, trace=early)
-                    self.walk(state, later=later, gap=3, trace=late)
-                    self.assertEqual(early[0], before[0])
-                    self.assertEqual(early[3][0][0][1][2], head)
-                    self.assertEqual(late[:3], before[:3])
-                    self.assertEqual(late[3][0], before[3][0])
-                    self.assertEqual(groups.setdefault(head, (early, late)), (early, late))
-                    races += 21
-                self.assertEqual(set(groups), {26, 27})
-                for early, late in groups.values():
-                    for gap in range(1, 22):
-                        after = early if gap < 3 else late
-                        schedule = iter(before[:gap] + after[gap:])
-
-                        def batch(commands):
-                            original, replies = next(schedule)
-                            self.assertEqual(commands, original)
-                            return replies
-
-                        proof = ask.recover(RUN, batch, [], capacity=CAPACITY)
-                        self.assertIsNone(next(schedule, None))
-                        self.assertEqual(proof.keys(), expected.keys())
-                        for key in proof.keys() - set(KEYS):
-                            self.assertEqual(proof[key], expected[key])
-                        for key in KEYS:
-                            self.assertEqual(proof[key]["request_body"], expected[key]["request_body"])
-                        replays += 1
+                schedules, runs = self.replay_gaps(state, changes)
+                races += schedules
+                replays += runs
         self.assertEqual((races, replays), (32_256, 10_752))
 
     def test_rendered_step_reconstructs_the_exact_private_delivery(self):
@@ -266,57 +324,17 @@ class Ask58Tests(Ask58Fixture):
                 self.assertEqual(state, original)
 
     def test_timeouts_and_tenth_request_capacity(self):
-        ref, direct, queued = self.samples()
-        for stop in range(22):
-            reads = Reads(queued, 21600)
-
-            def batch(commands):
-                if len(reads.commands) == stop:
-                    raise TimeoutError
-                return reads(commands)
-
-            with self.assertRaises(TimeoutError):
-                ask.recover(RUN, batch, [], capacity=CAPACITY)
-            self.assertEqual(len(reads.commands), stop)
-        size = len(ref.request["payload"])
-        for state in (direct, queued):
-            for limit in (True, size - 1):
-                with self.assertRaises(ValueError):
-                    self.walk(state, capacity=limit)
-            depths = []
-            _, proof = self.walk(state, capacity=size, edit=lambda _, reply: depths.append(levels(reply)))
-            self.assertEqual(depths[0], 17)
-            self.assertEqual(proof["outcome57"]["request_body"], ref.request["payload"].hex())
+        self.check_timeouts_and_capacity()
 
     def test_no_regression_or_jump_beyond_outcome_27(self):
         _, state, _ = self.samples()
         pause = self.apply(state, "helper", ["Answer", ["Number", 58], ["Rests"]], "pause58", 21621, "Pause")
         later = self.after_pause58(pause, B)[-1]
-        for name, path in (
-            ("RouteHistory", (2,)), ("ReleaseHistory", (2, 2)), ("RoutePair", (1, 2)),
-            ("RoutePair", (2, 0, 2)), ("RoutePair", (2, 1, 2)), ("SpendPrior", (0, 2)), ("SpendPrior", (1, 2)),
-        ):
-            for count in (25 if name == "RouteHistory" else 26, 28):
-                def edit(command, reply):
-                    if command[0] == name:
-                        replace(reply["details"][1], path, count)
-
-                with self.subTest(name=name, path=path, count=count), self.assertRaises(ValueError):
-                    self.walk(state, later=later, edit=edit)
+        self.check_heads(state, later)
 
     def test_missing_private_records_and_inconsistent_markers(self):
         _, direct, queued = self.samples()
-        paths = [(5, p) for p in range(20, 27)] + [(5, "routes", p) for p in range(20, 27)]
-        paths += [(5, "sends", p) for p in range(20, 26)] + [(9, p) for p in range(17, 23)]
-        paths += [(8, (f"note{n}", f"send{n}")) for n in range(45, 58, 2)]
-        for state, path in product((direct, queued), paths):
-            missing = deepcopy(state)
-            data = missing
-            for key in path[:-1]:
-                data = data[key]
-            del data[path[-1]]
-            with self.subTest(path=path):
-                self.assertIsNone(issue(self.model, missing, "runner", ["RouteAsk58"], "read", 21600))
+        self.check_missing_records(["RouteAsk58"], direct, queued)
         self.assertEqual(len(direct[7][2]), 6)
         for state, path, value in (
             (direct, (0, 2), ["At", ["Zero"]]), (direct, (4, 3, 1), 2), (direct, (4, 0), 25),

@@ -100,6 +100,107 @@ class Pause56Fixture(Ask56Fixture):
 
         return reads, pause.recover(RUN, batch, [], capacity=capacity)
 
+    def check_rendered_pause(self, number, head, at, offset, history, finish, confirmed):
+        # Evaluate the rendered Pause, journal update, selectors, guards,
+        # six private arguments and reply using the two nested model reads.
+        tracker = Trackers(self.source)
+        begin = tracker.tokens.index(f"routePause{number}", tracker.tokens.index("contract"))
+        end = tracker.tokens.index("contract", begin)
+
+        def locate(*tokens):
+            tracker.pos, = (i for i in range(begin, end) if tracker.tokens[i:i + len(tokens)] == list(tokens))
+
+        def first_arm(*tokens):
+            locate("match", *tokens)
+            tracker.take("match")
+            tracker.until(("{",))
+            tracker.take("{")
+            return tracker.expression("=>")
+
+        locate("if", "(", "facts")
+        tracker.take("if")
+        bound = tracker.expression("{")
+        outer = first_arm("view", "{")
+        seals = first_arm("[", "latest", ",")
+        locate("match", "[", "job", ",")
+        select = tracker.action("selected")
+        choice = first_arm("choice", "{")
+        locate("if", "(", "head")
+        tracker.take("if")
+        guard = tracker.expression("{")
+        locate(f"routeStart{number-1}", "!", "(")
+        tracker.pos += 3
+        arguments = []
+        for _ in range(6):
+            arguments.append(tracker.expression(","))
+            tracker.take(",")
+        self.assertEqual(tracker.until((")",)), "*replay")
+        locate("match", "result", "{")
+        reply = tracker.action()
+        arms = self.source.split("match [actor, facts, signal] {")[1].split("_ =>")[0].strip().splitlines()
+
+        def snapshot(state):
+            facts, store, job, decisions, index, _, marker, journal, *_ = state
+            return model_flat.pack([facts, store, job, [decisions, journal, marker], index, at])
+
+        checked = erased = missed = 0
+        for won, target, waiting in history:
+            for held in waiting:
+                twins = []
+                for when in (confirmed, confirmed + 1):
+                    done = self.apply(held, "owner", ["Confirm", f"held{number-1}", [target]],
+                                      f"owner{number-1}", when, "Recorded")
+                    local, rested = finish(done)
+                    cmd = ["Answer", ["Number", number], ["Rests"]]
+                    facts = model_flat.pack(local[0])
+                    rule, = (r for arm in arms if (r := emitted(arm.strip(), "helper", facts, cmd)))
+                    tracked = tracker.run("trackFollowing", model_flat.pack(local[7]), "Pause", f"pause{number}",
+                                          at, [], rule[1])
+                    self.assertEqual(tracked, model_flat.pack(rested[7]))
+                    reads, proof = self.walk(rested)
+                    expected = reads.views[0]
+                    self.assertEqual(rule[1][3], ["Past", expected[0][0][1]])
+                    self.assertEqual(proof[f"rest{number}"]["confirmed"], when if rested[2] else None)
+                    twins.append((rested, proof))
+                    states = [rested]
+                    if not rested[2]:
+                        states.append(self.apply(rested, "owner", ["Rollback", rested[1][1]], "roll", at, "Restored"))
+                        self.assertNotEqual(rested[1], states[1][1])
+                    for state in states:
+                        facts, store, job, journal, index, height = snapshot(state)
+                        env = dict(facts=facts, store=store, job=job, journal=journal, index=index, height=height)
+                        self.assertTrue(read(bound, env))
+                        self.assertFalse(read(bound, dict(env, index=[head - 1, *index[1:]])))
+                        self.assertTrue(bind(outer, self.view(state, ["RouteChange"], height), env))
+                        self.assertTrue(bind(seals, [env["latest"], env["prior"]], env))
+                        self.assertTrue(bind(choice, tracker.evaluate(select, env), env))
+                        self.assertTrue(read(guard, env))
+                        self.assertFalse(read(guard, dict(env, position=head)))
+                        self.assertFalse(read(guard, dict(env, head=head - 1)))
+                        replay = [*won[:7], [], *won[8:]] if job else won
+                        self.assertEqual([read(arg, env) for arg in arguments], snapshot(replay))
+                        result = self.view(replay, [f"RouteStart{number-1}"], height)
+                        self.assertEqual(tracker.evaluate(reply, dict(env, result=result)), expected)
+                        self.assertEqual(self.view(state, [f"RoutePause{number}"], height), expected)
+                        for path in ((0, 1, 2), (offset, 0, 0), (offset, 1, 5, 1)):
+                            wrong = deepcopy(result)
+                            replace(wrong, path, "other")
+                            self.assertEqual(tracker.evaluate(reply, dict(env, result=wrong)), [])
+                        checked += 1
+                        if state[7] and state[7][2] and state[7][2][1] == "send47":
+                            wrong = deepcopy(state)
+                            wrong[7][2][1] = "send45"
+                            short = self.view(state, ["RouteArchive"], height)
+                            self.assertTrue(short)
+                            self.assertEqual(self.view(wrong, ["RouteArchive"], height), short)
+                            self.assertEqual(self.view(wrong, [f"RoutePause{number}"], height), [])
+                            with self.assertRaises(ValueError):
+                                self.walk(wrong)
+                            missed += 1
+                self.assertEqual(twins[0] == twins[1], held[2][0] != "Buffered")
+                erased += twins[0] == twins[1]
+        return checked, erased, missed
+
 
 class Pause56Tests(Pause56Fixture):
     def samples(self):
@@ -295,107 +396,15 @@ class Pause56Tests(Pause56Fixture):
                     yield evidence(commands, buffered, writer, when, view, changed, full)[0], None
 
     def test_rendered_pause_replays_the_actual_grant_even_after_rollback(self):
-        # Evaluate the rendered Pause, journal update, selectors, guards,
-        # six private arguments and reply using the two nested model reads.
-        tracker = Trackers(self.source)
-        begin = tracker.tokens.index("routePause56", tracker.tokens.index("contract"))
-        end = tracker.tokens.index("contract", begin)
+        def history():
+            for client, previous in self.pauses54():
+                asked = self.after_pause54(previous, client)[1]
+                won, _, phases = self.outcomes55(asked, client)
+                target = ["Accepted", RUN, model_flat.pack(phases[-1][2][1]), "send55"]
+                yield won, target, self.delivery55(phases[-1])[:2]
 
-        def locate(*tokens):
-            tracker.pos, = (i for i in range(begin, end) if tracker.tokens[i:i + len(tokens)] == list(tokens))
-
-        def first_arm(*tokens):
-            locate("match", *tokens)
-            tracker.take("match")
-            tracker.until(("{",))
-            tracker.take("{")
-            return tracker.expression("=>")
-
-        locate("if", "(", "facts")
-        tracker.take("if")
-        bound = tracker.expression("{")
-        outer = first_arm("view", "{")
-        seals = first_arm("[", "latest", ",")
-        locate("match", "[", "job", ",")
-        select = tracker.action("selected")
-        choice = first_arm("choice", "{")
-        locate("if", "(", "head")
-        tracker.take("if")
-        guard = tracker.expression("{")
-        locate("routeStart55", "!", "(")
-        tracker.pos += 3
-        arguments = []
-        for _ in range(6):
-            arguments.append(tracker.expression(","))
-            tracker.take(",")
-        self.assertEqual(tracker.until((")",)), "*replay")
-        locate("match", "result", "{")
-        reply = tracker.action()
-        arms = self.source.split("match [actor, facts, signal] {")[1].split("_ =>")[0].strip().splitlines()
-
-        def snapshot(state):
-            facts, store, job, decisions, index, _, marker, journal, *_ = state
-            return model_flat.pack([facts, store, job, [decisions, journal, marker], index, 21500])
-
-        checked = erased = missed = 0
-        for client, previous in self.pauses54():
-            asked = self.after_pause54(previous, client)[1]
-            won, _, phases = self.outcomes55(asked, client)
-            target = ["Accepted", RUN, model_flat.pack(phases[-1][2][1]), "send55"]
-            for held in self.delivery55(phases[-1])[:2]:
-                twins = []
-                for when in (21470, 21471):
-                    done = self.apply(held, "owner", ["Confirm", "held55", [target]], "owner55", when, "Recorded")
-                    local, rested = self.finish55(done)
-                    cmd = ["Answer", ["Number", 56], ["Rests"]]
-                    facts = model_flat.pack(local[0])
-                    rule, = (r for arm in arms if (r := emitted(arm.strip(), "helper", facts, cmd)))
-                    tracked = tracker.run("trackFollowing", model_flat.pack(local[7]), "Pause", "pause56",
-                                          21500, [], rule[1])
-                    self.assertEqual(tracked, model_flat.pack(rested[7]))
-                    reads, proof = self.walk(rested)
-                    expected = reads.views[0]
-                    self.assertEqual(rule[1][3], ["Past", expected[0][0][1]])
-                    self.assertEqual(proof["rest56"]["confirmed"], when if rested[2] else None)
-                    twins.append((rested, proof))
-                    states = [rested]
-                    if not rested[2]:
-                        states.append(self.apply(rested, "owner", ["Rollback", rested[1][1]], "roll", 21500, "Restored"))
-                        self.assertNotEqual(rested[1], states[1][1])
-                    for state in states:
-                        facts, store, job, journal, index, height = snapshot(state)
-                        env = dict(facts=facts, store=store, job=job, journal=journal, index=index, height=height)
-                        self.assertTrue(read(bound, env))
-                        self.assertFalse(read(bound, dict(env, index=[24, *index[1:]])))
-                        self.assertTrue(bind(outer, self.view(state, ["RouteChange"], height), env))
-                        self.assertTrue(bind(seals, [env["latest"], env["prior"]], env))
-                        self.assertTrue(bind(choice, tracker.evaluate(select, env), env))
-                        self.assertTrue(read(guard, env))
-                        self.assertFalse(read(guard, dict(env, position=25)))
-                        self.assertFalse(read(guard, dict(env, head=24)))
-                        replay = [*won[:7], [], *won[8:]] if job else won
-                        self.assertEqual([read(arg, env) for arg in arguments], snapshot(replay))
-                        result = self.view(replay, ["RouteStart55"], height)
-                        self.assertEqual(tracker.evaluate(reply, dict(env, result=result)), expected)
-                        self.assertEqual(self.view(state, ["RoutePause56"], height), expected)
-                        for path in ((0, 1, 2), (13, 0, 0), (13, 1, 5, 1)):
-                            wrong = deepcopy(result)
-                            replace(wrong, path, "other")
-                            self.assertEqual(tracker.evaluate(reply, dict(env, result=wrong)), [])
-                        checked += 1
-                        if state[7] and state[7][2] and state[7][2][1] == "send47":
-                            wrong = deepcopy(state)
-                            wrong[7][2][1] = "send45"
-                            short = self.view(state, ["RouteArchive"], height)
-                            self.assertTrue(short)
-                            self.assertEqual(self.view(wrong, ["RouteArchive"], height), short)
-                            self.assertEqual(self.view(wrong, ["RoutePause56"], height), [])
-                            with self.assertRaises(ValueError):
-                                self.walk(wrong)
-                            missed += 1
-                self.assertEqual(twins[0] == twins[1], held[2][0] != "Buffered")
-                erased += twins[0] == twins[1]
-        self.assertEqual((checked, erased, missed), (384, 64, 8))
+        counts = self.check_rendered_pause(56, 25, 21500, 13, history(), self.finish55, 21470)
+        self.assertEqual(counts, (384, 64, 8))
 
     def test_runner_only_at_rest_and_no_repeat_after_rollback(self):
         for client, previous in zip((A, B), self.examples54(), strict=True):
