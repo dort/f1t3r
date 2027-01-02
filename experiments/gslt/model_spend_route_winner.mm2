@@ -8,10 +8,13 @@
             (Rest $v $at 48 $job $events $pause $step $confirmed))
          (, (Prior $v $at $key $cursor $trail $job $events $step $confirmed)))
 
-; Match the new pending input to the delivery receipt. The
+; Match the new pending input to the receipt or the job after Pause. The
 ; earlier sources survive in requests, but their trails do not.
 (exec 6 (, (Buffer67 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 $pending)
            (Receipt65 $v $offer $delivery $phase $pending $events))
+        (, (Displaced67 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 $pending)))
+(exec 6 (, (Buffer67 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 $pending)
+           (Queued67 $v $pending))
         (, (Displaced67 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 $pending)))
 (exec 7 (, (Displaced67 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 $pending))
         (, (Displaced65 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 Unknown)))
@@ -2294,3 +2297,57 @@
                      $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
                      Paused $pause60 $step60 $writer61 $route61 $step61 $start61 Paused $pause62 $step62 $writer63
                      $route63 $step63 $start63 Paused $pause64 $step64 $writer65 $route $step $start $local66)))
+
+; After Pause the live helper and receipt are gone. Check the
+; submitted Pause against the checkpoint, the confirmed delivery
+; and both copies of the preceding seal at one observation height.
+(exec 150 (, (Noted65 $v (Sealed 1) Archived $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $delivery $phase)
+             (Head65 $v $at 30 $key $journal Sealed 30 30)
+             (Copies66 $v $at 29 30 $seal $at 29 29 $seal)
+             (Confirmed65 $v $delivery $accepted $phase)
+             (Pause66 $v helper 66 Rests $pause $cursor)
+             (Sealed65 $v $at 30 30 $accepted $phase $cursor $pause)
+             (Read65 $v $at 30 30 $phase $cursor $pending))
+          (, (Closed65 $v $at $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $pending $accepted $journal)))
+
+; A direct Event retains no Step. Resume keeps both local events.
+; Buffer keeps all four events but erases the earlier journals.
+; Bind the input journal as well as its writer. An additional Event
+; or Resume naming that writer cannot change which path survived.
+(exec 150 (, (Event65 $v $input query-send Empty))
+          (, (Expected66 $v $input Empty Empty Empty Empty Unknown Unknown)))
+(exec 150 (, (Resume65 $v $consumed $old $source $input $journal)
+             (ResumedAt65 $v $input $events $writer))
+          (, (Expected66 $v $input $journal Empty Empty $events $writer Unknown)))
+(exec 150 (, (Displaced67 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 $pending)
+             (BufferedAt67 $v $pending $job $events $writer $confirmed))
+          (, (Expected66 $v Unknown Unknown $pending $job $events $writer $confirmed)))
+(exec 151 (, (Closed65 $v $at $eighth $seventh $sixth $fifth $fourth $third ($history $last $previous $latest $prior $local $input)
+                       $route $step $start $pause $pending $accepted $journal)
+             (Expected66 $v $input $journal $pending $job $events $writer $confirmed)
+             (PeekAfter66 $v $at 66 $job $events)
+             (Rest66 $v $at 66 $job $events $pause $writer $confirmed))
+          (, (Paused66 $v $at $eighth $seventh $sixth $fifth $fourth $third ($history $last $previous $latest $prior $local $input)
+                       $route $step $start $pause $writer $pending $accepted)))
+
+; Confirm the live pending field even when empty. Only the ninth
+; destination log supplies evidence of arrival for send65.
+(exec 152 (, (Paused66 $v $at $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $writer $pending $accepted)
+             (PendingAtRest66 $v $at $pending)
+             (DestinationAfter66 $v $accepted Empty))
+          (, (AtRest66 $v NoArrival $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $writer)))
+(exec 152 (, (Paused66 $v $at $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $writer $pending $accepted)
+             (PendingAtRest66 $v $at $pending)
+             (DestinationAfter66 $v $accepted $accepted))
+          (, (AtRest66 $v Delivered $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $writer)))
+(exec 153 (, (AtRest66 $v $ninth $eighth $seventh $sixth $fifth $fourth $third
+              ((((((($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+                  $route55 $step55 $start55 $current $next) $route57 $step57 $start57 $pause $latestStep $heard)
+                $route59 $step59 $start59 $pause60 $step60 $writer61) $route61 $step61 $start61 $pause62 $step62 $writer63)
+                $route63 $step63 $start63 $pause64 $step64 $writer65)
+              $route $step $start $pause66 $local66))
+          (, (Action $v $ninth $eighth $seventh $sixth $fifth $fourth $third $second $first $old $writer $local $who $prior $ask
+                     $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
+                     $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
+                     Paused $pause60 $step60 $writer61 $route61 $step61 $start61 Paused $pause62 $step62 $writer63
+                     $route63 $step63 $start63 Paused $pause64 $step64 $writer65 $route $step $start Paused $pause66 $local66)))

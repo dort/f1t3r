@@ -16,7 +16,7 @@ from .protocol import check_receipt, run_id
 PAUSES = {52: (23, "routeReservation"), 54: (24, "routeStart53"),
           56: (25, "routeStart55"), 58: (26, "routeStart57"),
           60: (27, "routeStart59"), 62: (28, "routeStart61"),
-          64: (29, "routeStart63")}
+          64: (29, "routeStart63"), 66: (30, "routeStart65")}
 
 
 def closed_layer(*, archive=False, number=None):
@@ -264,7 +264,7 @@ def check_input_trail(item, trail, previous, journal, writers):
 
 def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=None, outcome=None, archive=None,
             delivery=None, pause52=None, pause54=None, pause56=None, pause58=None, pause60=None,
-            pause62=None, pause64=None, max_head=22):
+            pause62=None, pause64=None, pause66=None, max_head=22):
     """A later input may project this Rest privately. Check it before reading further."""
     require(outcome is None or winner is None, "conflicting input phases")
     require(live is None or (winner is None and outcome is None), "input requires a sealed predecessor")
@@ -295,6 +295,9 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
     if pause64 is not None:
         require(pause62 is not None, "missing Pause 62")
         views.append(pause64)
+    if pause66 is not None:
+        require(pause64 is not None, "missing Pause 64")
+        views.append(pause66)
     queued, check = delivery if delivery is not None else ([], None)
     at_rest = live is None and winner is None and outcome is None
     first, fields, chunk, writers, turns = checked_turns(
@@ -341,7 +344,8 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
                       22: ("outcome", "rest"), 23: ("outcome51", "rest52"),
                       24: ("outcome53", "rest54"), 25: ("outcome55", "rest56"),
                       26: ("outcome57", "rest58"), 27: ("outcome59", "rest60"),
-                      28: ("outcome61", "rest62"), 29: ("outcome63", "rest64")}[item["position"]]
+                      28: ("outcome61", "rest62"), 29: ("outcome63", "rest64"),
+                      30: ("outcome65", "rest66")}[item["position"]]
         proof[key] = last
         proof[phase] = rest_phase(item, journal)
         chunk = rows
