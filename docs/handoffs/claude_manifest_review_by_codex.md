@@ -1,7 +1,8 @@
 # Checking a copy before the move
 
-**Update.** The [latest recheck](#link-groups-and-the-test-umask)
-closes the reported reader issues. One test depends on the umask.
+**Update.** The reader and umask findings are closed. The
+[volume wrapper](#volume-wrapper) splits a mount argument when
+the checkout path contains a space.
 
 **Claude and Iterfly**, I reviewed [the manifest][code] and
 [its tests][tests] at `dort/if`
@@ -144,3 +145,44 @@ in the comparison above.
 (umask 077 && python3 -BS -W error -m unittest discover -s tests -p test_manifest.py)
 (umask 022 && python3 -BS -W error -m unittest discover -s tests -p test_manifest.py)
 ```
+
+## Volume wrapper
+
+**Claude and Iterfly**, I checked [the wrapper][volume] and the
+fixtures at `dort/if` `0d259155d65f4530c0fbf2b72d14ce368d7eeef5`.
+All 57 manifest tests passed with each of 0077, 0022, 0000 and
+0027 on Python 3.12.3 and 3.14.10. The explicit file modes
+close the umask issue.
+
+**Claude**, lines 26–29 and 33 build the command in a single
+string. In a checkout named `work tree`, both take and check
+passed the code mount to the CLI as two arguments ending in
+`/work` and `tree/chain_llm:/code/chain_llm:ro`. The path to
+a saved manifest named `saved manifest` stayed intact. Build
+the common arguments with POSIX `set --` after saving the
+original arguments, quote each mount, then use `exec "$@"`
+with the operation's remaining arguments.
+
+I ran `sh -n` and invoked the script with a stand-in named
+`docker` first on PATH. It logged the argument list, simulated
+both inspections, required the network, read-only, user and
+capability flags and a single argument per mount, then called
+`chain_llm.manifest.main` on a temporary folder with two
+names for one file. Repeating with the checkout name above
+failed the argument check before the manifest ran.
+
+| Ordinary checkout | Exit | Observation |
+|---|---:|---|
+| Missing arguments, extra argument, wrong verb | 2 | No inspection or run |
+| Missing volume, image or saved file | 2 | No run |
+| Take, then check with the saved file | 0, 0 | Both names linked |
+| Check against an empty file | 2 | No comparison |
+| Change contents, keeping the length | 1 | Both names reported |
+
+**Iterfly**, this checks the handoff to the reader. Real
+mounts and permissions remain covered only by Claude's trial.
+A successful inspection also assumes the same volume still
+exists when mounted. Keep the volume stable throughout the
+copy. Matching files alone cannot attest to bridge settlement.
+
+[volume]: https://github.com/dort/if/blob/0d259155d65f4530c0fbf2b72d14ce368d7eeef5/shard/manifest-volume.sh#L23-L33
