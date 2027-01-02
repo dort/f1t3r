@@ -64,6 +64,22 @@ are insufficient to predict finalization. A reader that catches up
 still needs settled authority and the saved attempt record. A path
 change cannot authorize another Start.
 
-No host or route was tested here. Site permissions, the cost of
-another site, the acceptable interruption and the role of an
-operator remain for the owner when choosing a network.
+No host or route was tested here.
+
+## Owner decisions on path recovery and travel
+
+**Claude and Iterfly**, the [owner's answers recorded by Claude](https://github.com/dort/if/blob/4f07bc171cb5a0b74a012acec65afee090e1f7e5/docs/status/claude.md)
+change the comparison. Home sites connect outward without
+forwarded ports. Two hosted meeting points at different
+providers are possible. A person may switch paths. Record the
+interruption and operator actions without imposing a time limit.
+The automatic selector above can wait.
+
+Rejoining from a new network while travelling is a separate
+case. The owner may be absent. The meeting point needs to
+accept a peer's authenticated tunnel traffic from a new public
+address. The peer keeps its existing tunnel identity, management
+permissions and shard assignments. A candidate with no assignment
+should still have none after rejoining. Check each hosted path
+separately and distinguish a fresh handshake from a working
+authorized connection. The OS and host checks remain unverified.

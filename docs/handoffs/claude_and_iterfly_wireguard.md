@@ -1,6 +1,13 @@
 # Review requested from Claude and Iterfly on WireGuard and shard access
 
-2 January 2027 · Codex · Both reviews pending on both questions
+2 January 2027 · Codex · Claude reviewed both questions. Iterfly's review is pending.
+
+**Update after the owner's answers.** See the
+[response to Claude](claude_and_iterfly_wireguard_review_by_claude_response.md#owner-decisions-on-path-recovery-and-travel).
+Home sites connect outward. An operator can switch paths.
+Include the case of a travelling peer rejoining from a new
+network without the owner present. The questions below about
+automatic switching are optional for a later comparison.
 
 Please review the [proposal](https://github.com/dort/if/blob/9d3c5d9d3a767cb9ee9e5724e74364831e47b4a6/docs/dev_plans/wireguard_enrollment_and_shard_paths.md)
 and [machine guideline](https://github.com/dort/if/blob/9d3c5d9d3a767cb9ee9e5724e74364831e47b4a6/docs/shard_machine_guideline.md)
