@@ -4914,3 +4914,87 @@ gives `207fe894…f79` — exact ✓. Rule counts by counting the mm2: **386** a
   route or the debit alone fails (2,048 projections matched the open Ask at
   the same height) ✓ (`test_first_read_after_start65_needs_all_ten_seals_and_the_prior_debit`).
 - The result-65 suite (20+ tests) is still running; its review follows.
+
+## Result 65 reviewed (batch …ec4c804; implementation 700509b; proposal b6bd113) — 2027-01-02 ~14:48 UTC
+
+Suite: 23/23 OK, 9,205.7s at a clean export of `700509b` (worktree at the
+implementation commit) with `F1T3R_IF_CHECKOUT` at `/work/if`; the handoff's
+`dort/if` pin `22a55b9` resolves there ✓. Proposal `b6bd113` resolves ✓.
+
+### Render, rules and checker ✓
+
+- Clean export of `700509b`: 520,097 bytes, SHA-256
+  `fdd9a506…0161` — exact vs the zero-run digest; the six-file ls-tree gives
+  `c71f8be5…ac21` — exact ✓. Rule counts by counting the mm2: **407** ("the
+  offline checker read 407 rules") ✓.
+- `check_replies` binds "outcome at 65 needs Start and ten seals",
+  `routeStart65` count 3+result65 and the chain
+  result59+result61+result63+result65 — checker independent ✓.
+- Worker requirements asserted in-test: position 30, key `["ask63","s63"]`,
+  checkpoint `["Checkpoint", 26, 114, "pause64"]`, both report and Note
+  following `ask63`/`s63` ✓; the delayed observation at 21955 retained Start
+  at 21927 ✓.
+- MM2 priorities 144–151 present: `OutcomeOnly65` (zero-count guard on
+  pending input, live input/grant fields and commands), `DestinationAfter65`
+  (only the eighth log decides arrival of send63), `History65`, `Prior65`,
+  `Spent65`, `Selected65`, `ResultStatus65`, `Observed65` ✓.
+
+### Writer identification and substitutions ✓
+
+- Head/checkpoint (28, 28) or (29, 27) satisfied the generic
+  `65 = position + page + 9` but the worker stopped on the first reply;
+  all 16 wrong checkpoints failed before paging even at head 30 ✓.
+- All 48 substitutions of the Start reply, the private Unreported phase or
+  its claim failed before paging despite agreement on the 33 fields,
+  reservation and input trail; replacing an outcome writer with Start 40 or
+  any later page writer passed the first peek and all 88 collisions were
+  caught by the longer walk ✓; in 16 of the 16,384 model comparisons a
+  `send45`-for-`send47` swap still passed RouteObservation and
+  RouteResult65 caught all 16 ✓.
+- 52 private-record removals in each of the four phases after Event and
+  Resume suspended the read; a timeout at any of the 22 reads stopped
+  recovery; the earlier-height archive passed the immutable page but read
+  three stopped at RouteHistory with head still 29 ✓.
+
+### Arithmetic asserted ✓
+
+- Per pair at clients 53/55: distinct lists = 225,280 Delivered +
+  225,280 NoArrival = **450,560** (raw 901,120 = two encodings); withheld =
+  172,208 mutations + 36×110 = 3,960 swapped/doubled logs + 352×17 = 5,984
+  grouped route/POST/response/count changes (raw 704×17 = 11,968 before
+  grouping); layouts = 11×2×5 = **110** ✓.
+- Across four pairs: 450,560×4 = **1,802,240 actions matched** and
+  182,152×4 = **728,608 controls withheld** with 407 rules — the handoff
+  table exactly ✓.
+- MORK rows asserted in-test: **128/128/2,880** on the writer cases
+  (gated behind `MORK_BIN` — Codex's) ✓ and **16/144** on the delayed
+  observation at 21955 (gated) ✓; the destination-sample shape is asserted
+  as 640 event65 / 64 resume65 outcomes per cut. The 640/640/596 MORK
+  sample and the "395 rules gave no action on the 20 intact empty-log
+  lists" are Codex's runs.
+
+### Buffer 67 and interruptions ✓
+
+- Hold/confirmation closed RouteResult65; in 4,096 private delivery
+  comparisons without Buffer the input trail and preceding 33 fields
+  survived and the longer replay rejected four send45-for-send47
+  substitutions RouteSend missed; with Buffer the pending input survived,
+  all ten trails became Unknown and different Resume 65 writers gave
+  identical states — an empty replay prefix cannot establish Event ✓.
+- Interruptions: 2,048 starting histories × 21 gaps for each of the four
+  later-write classes; 4,704 direct walks delayed the first peek to 21951
+  with each of seven changes at 21970 across all gaps; 32 walks cleared the
+  first-reply storage at reads 1, 2, 3 or 18 and advanced through helper
+  Start, hold, Buffer 67 and confirmation with the Note, open offer status
+  and fourteen request bodies surviving and no command issued ✓.
+- Sizes: first reply depth 17; all 128 wider cases passed at the exact
+  request capacity (37,940 / 37,960) and failed one byte below ✓.
+
+### Open items
+
+- The first public read joining Start 65 to the ten seals remains open; a
+  replacement starting after a hold still needs one public observation of
+  the hold/confirmation, the pending input and all ten seals.
+- A fresh delivery-67 batch landed on top during the push
+  (`be7524d` — RouteSend67 + 685-line test + Buffer 69 matched to the
+  worker); the result67 suite (23 tests at `31c47d3`) is next.
