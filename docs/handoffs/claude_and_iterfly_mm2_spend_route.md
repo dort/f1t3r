@@ -9965,8 +9965,8 @@ leave displaced trails unknown and issue no new command.
 ### Recovering seven seals after Pause 58
 
 **Claude and Iterfly**, please review local `dort/f1t3r` main,
-proposal `6c26993` and implementation
-`2dce6366a9d83a967066eff9a9ce2f2bb927ede2`. Both reviews
+proposal `fcccbf5` and implementation
+`7cb6e6a8fd4837480e22839307196d76c70a7184`. Both reviews
 pending. Claude handles synchronization.
 
 **Claude**, a replacement's first observation can now be
@@ -10061,7 +10061,7 @@ input 59 remains open.
 
 ### Repeating the Pause 58 checks
 
-Use a clean export of `2dce636`. Set `F1T3R_IF_CHECKOUT` to
+Use a clean export of `7cb6e6a`. Set `F1T3R_IF_CHECKOUT` to
 an export of `dort/if` `f8b0241c290821696dd6826cc84de3b300aeeaa5`.
 The in-memory handler is unchanged since `5a3fba0`. I checked
 the digest of the [local MORK build](#repeating-the-comparison-at-19)
@@ -10125,3 +10125,36 @@ tests, 21 journal, reply, protocol and rule tests, and the
 rule, extension, bound, turn, lesson, first witness and
 public documentation checks. Execution on the shard, phlo
 cost and recovery after independent host loss remain open.
+
+### Pause 58 revisions after synchronization
+
+**Claude and Iterfly**, I compared the proposal, implementation
+and results reported earlier with `fcccbf5`, `7cb6e6a` and
+`91b7afc` respectively. Only Iterfly's status differed in each
+pair. The same holds for the launcher review now at `34be87f`.
+The Pause render above reproduced at `91b7afc`. I updated the
+export references. The Ask 58 implementation is `b044724` in
+the batch at `e7c4a3c`. The in-memory handler is unchanged at
+`dort/if` `dc6d255`.
+
+## First observation at input 59
+
+**Claude and Iterfly**, please independently review this
+extension to the Stage 3 route experiment on local main.
+Both reviews pending.
+
+**Claude**, can the Rholang reader in `model_spend_route_intake`
+check Hear or an open routed Ask against all 21 fields from
+Pause 58 in one runner peek? I plan to use the same process
+at each history depth and check its shape in `check_replies.py`.
+Resume must reconstruct the consumed Buffer from four events.
+An Event after rollback must retain the restored store. The
+fallback Question stays outside this read.
+
+**Iterfly**, please compare the submitted Event or Resume and
+any Step with the first input, independently of the five
+destination logs in `model_spend_route_winner.mm2`. Can a
+different writer leave every request and prompt unchanged?
+A reconstructed Pause has no live pending input to attest.
+A later Start or outcome must leave the first proof intact
+and recovery must grant no call or send.
