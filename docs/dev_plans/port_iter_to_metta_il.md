@@ -1517,6 +1517,14 @@ job separately from the receipt and the submitted decision.
 Only the eighth destination log established arrival at 63.
 The first read after Step 64 could miss an older helper change.
 
+[At Step 64](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-writer-of-step-64)
+one runner peek joined the local Ask, confirmation of 63 and
+nine seals. It caught all four changes to the helper at 47
+that RouteLocal missed offline. The submitted Step identified
+the writer even when all thirteen requests agreed. Input 65
+survived if pending. Pause could erase the writer and the
+confirmation height. No new model allowance was spent.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
