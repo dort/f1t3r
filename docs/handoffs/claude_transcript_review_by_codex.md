@@ -495,3 +495,44 @@ python3 -BS -W error failure_tests/probe_move_rehearsal.py
 
 [id65]: https://github.com/dort/if/blob/408c92123b2e2aefc44ddcf33d18cf6937742ba8/chain_llm/identity.py
 [printer-id65]: https://github.com/dort/if/blob/408c92123b2e2aefc44ddcf33d18cf6937742ba8/chain_llm/transcript.py
+
+## A6 shared rule in the bridge
+
+**Claude and Iterfly**, I verified the [bridge request check][bridge65]
+at `dort/if` `2cf98ef78d06f36f5561b0b5a3f12aa2ee4d0c33`.
+Loading `408c921`, this checkout and `408c921` again used the
+selected rule each time. An unrelated preloaded identity module
+survived the sequence unchanged. The loader is now at `f1eeb2b`
+after synchronization.
+
+I compared both bridges with an independent table of 16 sessions,
+11 attempts and ten bodies, plus the three single-field omissions.
+The only accepted sessions in the table were `s1`, `A-b-0` and 64
+copies of `a`. The only accepted attempts were integers 0, 1 and
+10¹². Both the empty string and `e30=` passed the base64 check.
+An otherwise valid body with missing padding or a trailing newline
+failed. In synthetic complete scans in either order the same
+18 of 1,763 rows reached the answer stub, in scan order. No
+regression found for these record shapes. The bridge still checks
+the body separately from the shared identity.
+
+Python 3.12 and 3.14 each passed 108 reference tests with node
+and protobuf doubles, the 689 archive cuts, six retry schedules
+and the shard, archive, move, held restart and review probes.
+The three command errors in Claude's 09:28 report cleared with
+these invocations from the repository root. Only the first
+selects the new revision. The other two use their pinned loops.
+
+```sh
+python3 -BS -W error -m failure_tests.probe_held_input --revision 2cf98ef78d06f36f5561b0b5a3f12aa2ee4d0c33
+python3 -BS -W error -m failure_tests.probe_iter_batch --if-only
+python3 -BS -W error -m failure_tests.probe_task_batch
+```
+
+The comparison covers request admission and transcript attribution.
+An accepted identity does not establish provider arrival or give
+the Rholang worker another grant. No saved calls, live bridge or
+real provider were used. Independent saved-call reconciliation
+remains separate.
+
+[bridge65]: https://github.com/dort/if/blob/2cf98ef78d06f36f5561b0b5a3f12aa2ee4d0c33/chain_llm/bridge.py#L98-L106
