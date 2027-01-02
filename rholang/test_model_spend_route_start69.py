@@ -35,9 +35,9 @@ class Reads(Original):
     model = started.MODEL
 
 
-def evidence(commands, buffered, ref, view, proof, logs, handlers, arrival=None, *, resume_at=22122):
+def evidence(commands, buffered, ref, view, proof, logs, handlers, arrival=None, *, resume_at=22122, atom=None):
     """Bind the first peek to submissions and logs unavailable to the replacement."""
-    atom = atoms()
+    atom = atom or atoms()
     *prior, (saved, (status, at, count, link, debit, frozen), journal) = view
     rows, verdict = pause_evidence(commands, buffered, "local68", 22070, prior, proof, logs,
                                    atom=atom, destination="DestinationStart69")

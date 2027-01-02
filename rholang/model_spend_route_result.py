@@ -19,7 +19,7 @@ def result_layer(*, snapshot=False, archive=False, number=None):
         # Each additional Rest contributes four fields before the grant.
         width, bound = {53: (9, "== 24"), 55: (13, "== 25"), 57: (17, "== 26"),
                         59: (21, "== 27"), 61: (25, "== 28"), 63: (29, "== 29"),
-                        65: (33, "== 30"), 67: (37, "== 31")}[number]
+                        65: (33, "== 30"), 67: (37, "== 31"), 69: (41, "== 32")}[number]
         reader, replay = f"routeResult{number}", f"routeStart{number}"
         pattern = "[seal, " + "_, " * (width - 1) + f"[{grant}]]"
         receipt = f"result.slice(0, {width}) ++ [view.nth(0), saved, view.nth(1).nth(1), trail]"

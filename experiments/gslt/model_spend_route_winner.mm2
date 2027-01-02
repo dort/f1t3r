@@ -22,8 +22,16 @@
 ; The handler can see the original POST while the runner still
 ; sees an unreported grant. Check the request independently of
 ; the twelve seals, keeping the observation and its predecessor.
-(exec 4 (, (Claim69 $v Unreported $at 31 $key $journal 31)
-             (SpentOnly69 $v 0 0 0 0)
+(exec 3 (, (Claim69 $v Unreported $at 31 $key $journal 31)
+           (SpentOnly69 $v 0 0 0 0))
+        (, (Read69 $v $at $key $journal Unreported Grant)))
+
+; At head 32 the grant is a private replay. Carry the actual
+; outcome and its writers through the same request checks.
+(exec 3 (, (Head69 $v $at 32 $key $journal $phase 32 32)
+           (OutcomeOnly69 $v $at 0 0 0 $status $writer $late $delivery))
+        (, (Read69 $v $at $key $journal $status (Outcome $phase $status $writer $late $delivery))))
+(exec 4 (, (Read69 $v $at $key $journal $status $kind)
              (Ask69 $v 69 $source $step $cursor $through $context)
              (StartModel69 $v 69 $source $step $version $route $client)
              (ModelStarted69 $v 69 $source $step $start $version $route $client $when)
@@ -31,9 +39,9 @@
              (Debit69 $v $source 1 2 $step $start Empty)
              (Frozen69 $v 69 $source $step $cursor $through $client $start $when $attempt)
              (Prepared69 $v $route $step $attempt $body)
-             (Rebuilt69 $v $at Unreported 69 $key $source $journal $step $start $client $when
+             (Rebuilt69 $v $at $status 69 $key $source $journal $step $start $client $when
                         $through $version $route $context $body 1 2 Unknown Unknown))
-          (, (Spent69 $v $at $key $cursor $source $journal $client $route $step $start $body)))
+          (, (Spent69 $v $kind $at $key $cursor $source $journal $client $route $step $start $body)))
 
 ; Buffer 69 displaces every earlier input trail. Its pending
 ; input must appear in this worker's receipt. Otherwise a later
@@ -70,7 +78,7 @@
            (PeekAfter68 $v $at 68 $job $events)
            (Rest68 $v $at 68 $job $events $pause $writer $confirmed)
            (Resume69 $v $pending $job $events $source $resume $journal)
-           (Spent69 $v $at $key $cursor $source $journal $client $route $step $start $body))
+           (Spent69 $v $kind $at $key $cursor $source $journal $client $route $step $start $body))
         (, (Displaced69 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 $source67 $pending)))
 (exec 6 (, (Displaced69 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 $source67 $pending))
         (, (Displaced67 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 Unknown)))
@@ -2800,16 +2808,16 @@
                      $history $input $route $step $start Paused $pause $local $kind $writer $ask)))
 
 ; The peer stays idle on either side of that POST.
-(exec 158 (, (Spent69 $v $at $key $cursor $source $journal clientA East1 $step $start $body)
+(exec 158 (, (Spent69 $v $kind $at $key $cursor $source $journal clientA East1 $step $start $body)
              (Handler69 $v West1 0 Empty))
-          (, (Selected69 $v $at $key $cursor $source $journal East1 $step $start $body)))
-(exec 158 (, (Spent69 $v $at $key $cursor $source $journal clientB West1 $step $start $body)
+          (, (Selected69 $v $kind $at $key $cursor $source $journal clientA East1 $step $start $body)))
+(exec 158 (, (Spent69 $v $kind $at $key $cursor $source $journal clientB West1 $step $start $body)
              (Handler69 $v East1 0 Empty))
-          (, (Selected69 $v $at $key $cursor $source $journal West1 $step $start $body)))
-(exec 159 (, (Selected69 $v $at $key $cursor $source $journal $route $step $start $body)
+          (, (Selected69 $v $kind $at $key $cursor $source $journal clientB West1 $step $start $body)))
+(exec 159 (, (Selected69 $v Grant $at $key $cursor $source $journal $client $route $step $start $body)
              (Handler69 $v $route 0 Empty))
           (, (ArrivalStatus69 $v $at $key $cursor $source $journal NoArrivalYet $route $step $start)))
-(exec 159 (, (Selected69 $v $at $key $cursor $source $journal $route $step $start $body)
+(exec 159 (, (Selected69 $v Grant $at $key $cursor $source $journal $client $route $step $start $body)
              (Handler69 $v $route 1 Received)
              (Headers69 $v $route $step $headers)
              (Arrival69 $v $route $step $headers $body 200))
@@ -2841,3 +2849,68 @@
                         $history $input $route $step $start Paused $pause $local))
           (, (Action $v $tenth $ninth $eighth $seventh $sixth $fifth $fourth $third $second $first
                      $history $input $route $step $start Paused $pause $local $writer $arrival $route69 $ask $win)))
+
+; RouteResult69. The same hold can straddle the original POST.
+; Only an exact exchange and the corresponding later submission
+; explain a late answer. Neither observation opens another grant.
+(exec 158 (, (Handler69 $v $route 1 Received)
+             (Headers69 $v $route $step $headers)
+             (Exchange69 $v $route $step $headers $body 200 $response))
+          (, (Received69 $v $route $step $body $response)))
+(exec 159 (, (Selected69 $v (Outcome Held Held $report $late Empty) $at $key $cursor $source $journal
+                         $client $route $step $start $body)
+             (ReportModel69 $v $client $step $start $report NoReply)
+             (ModelReport69 $v $report $report NoReply $late)
+             (Reported69 $v $report NoReply $late)
+             (ExpectedLate69 $v $late))
+          (, (Hold69 $v $at $key $cursor $source $journal $client $route $step $start $body $late)))
+(exec 160 (, (Hold69 $v $at $key $cursor $source $journal $client $route $step $start $body Empty)
+             (Handler69 $v $route 0 Empty))
+          (, (ResultStatus69 $v $at $key $cursor $source $journal NoArrivalYet $route $step $start)))
+(exec 160 (, (Hold69 $v $at $key $cursor $source $journal $client $route $step $start $body Empty)
+             (Received69 $v $route $step $body $response)
+             (Unrecorded69 $v $response))
+          (, (ResultStatus69 $v $at $key $cursor $source $journal Arrived $route $step $start)))
+(exec 160 (, (Hold69 $v $at $key $cursor $source $journal $client $route $step $start $body $late)
+             (Received69 $v $route $step $body $response)
+             (LateAnswer69 $v $client $step $start $late $response))
+          (, (ResultStatus69 $v $at $key $cursor $source $journal Late $route $step $start)))
+
+; A Note identifies the response and the offer. A helper claim
+; must also name the submitted Start and the worker's holder.
+(exec 159 (, (Selected69 $v (Outcome $phase $status $note Empty $delivery) $at $key $cursor $source $journal
+                         $client $route $step $start $body)
+             (Received69 $v $route $step $body $response)
+             (AnswerModel69 $v $client $step $start $note $value $response)
+             (ModelNote69 $v $note $value $response $delivery $job)
+             (Answer69 $v $note $value $response $delivery $job))
+          (, (Noted69 $v $at $key $cursor $source $journal $phase $status $route $step $start $delivery $job)))
+(exec 160 (, (Noted69 $v $at $key $cursor $source $journal Offered Offered $route $step $start Empty Empty))
+          (, (ResultStatus69 $v $at $key $cursor $source $journal Offered $route $step $start)))
+(exec 160 (, (Noted69 $v $at $key $cursor $source $journal Helper Started $route $step $start $delivery $job)
+             (Started69 $v $delivery $job))
+          (, (ResultStatus69 $v $at $key $cursor $source $journal Started $route $step $start)))
+
+; All twelve seals belong to the same observation as the live
+; outcome. Only the tenth destination settles arrival of send67.
+(exec 161 (, (CheckedSend67 $v RoutePause68 (Paused $pause $local $at $cursor $pending $job $events 0 0)
+                    $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted)
+             (Expected69 $v $pending $job $events $source $writer $journal Empty)
+             (Key67 $v $step $start $key $key $key)
+             (ResultStatus69 $v $at $key $cursor $source $journal $label $route69 $ask $win))
+          (, (Outcome69 $v (Result69 $writer $label $route69 $ask $win) $ninth $eighth $seventh $sixth $fifth $fourth $third
+                     $history $route $step $start $pause $local $accepted)))
+(exec 162 (, (Outcome69 $v $suffix $ninth $eighth $seventh $sixth $fifth $fourth $third
+                     $history $route $step $start $pause $local $accepted)
+             (DestinationResult69 $v $accepted Empty))
+          (, (After68 $v $suffix NoArrival $ninth $eighth $seventh $sixth $fifth $fourth $third
+                     $history $route $step $start $pause $local)))
+(exec 162 (, (Outcome69 $v $suffix $ninth $eighth $seventh $sixth $fifth $fourth $third
+                     $history $route $step $start $pause $local $accepted)
+             (DestinationResult69 $v $accepted $accepted))
+          (, (After68 $v $suffix Delivered $ninth $eighth $seventh $sixth $fifth $fourth $third
+                     $history $route $step $start $pause $local)))
+(exec 165 (, (History68 $v (Result69 $writer $label $route69 $ask $win) $tenth $ninth $eighth $seventh $sixth $fifth $fourth $third $second $first
+                        $history $input $route $step $start Paused $pause $local))
+          (, (Action $v $tenth $ninth $eighth $seventh $sixth $fifth $fourth $third $second $first
+                     $history $input $route $step $start Paused $pause $local $writer Outcome $label $route69 $ask $win)))

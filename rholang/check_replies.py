@@ -1275,7 +1275,7 @@ def route_result_guards(*, snapshot=False, archive=False, number=None):
     bound = "> 1"
     if number is not None:
         # Independent of the renderer, each consecutive seal adds four fields.
-        head = {53: 24, 55: 25, 57: 26, 59: 27, 61: 28, 63: 29, 65: 30, 67: 31}[number]
+        head = {53: 24, 55: 25, 57: 26, 59: 27, 61: 28, 63: 29, 65: 30, 67: 31, 69: 32}[number]
         bound = f"== {head}"
         prefix = 1 + 4 * (head - 22)
         name, contract, replay = f"RouteResult{number}", f"routeResult{number}", f"routeStart{number}"
@@ -2831,6 +2831,8 @@ class Processes:
                             '[position,previous,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routeReceipt", "routeGrant"):
                             '[position,previous,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
+                        ("routeResult69", "routeStart69"):
+                            '[position,previous,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routeResult67", "routeStart67"):
                             '[position,previous,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routeResult65", "routeStart65"):
@@ -2997,6 +2999,8 @@ class Processes:
         pause68 = "routePause68" in bodies
         input69 = "routeInput69" in bodies
         start69 = "routeStart69" in bodies
+        result69 = "routeResult69" in bodies
+        require(not result69 or start69, "outcome at 69 needs Start and twelve seals")
         require(not start69 or input69, "Start at 69 needs the input and twelve seals")
         require(not input69 or pause68, "input at 69 needs all twelve seals")
         require(not pause68 or ask68, "Pause 68 needs the local Ask and eleven seals")
@@ -3267,7 +3271,7 @@ class Processes:
                     guards += ROUTE_REST_GUARDS
                 if change:
                     outcomes = (result + snapshot + observation + result53 + result55 + result57 +
-                                result59 + result61 + result63 + result65 + result67)
+                                result59 + result61 + result63 + result65 + result67 + result69)
                     pauses = closed + archive + pause52 + pause54 + pause56 + pause58 + pause60 + pause62 + pause64 + pause66 + pause68
                     require(self.tokens.count("routeChange") == 3 + 3 * outcomes + pauses and
                             self.signatures["routeChange"] == self.signatures["spendPast"],
@@ -3612,10 +3616,15 @@ class Processes:
                             "unexpected input and twelve-seal reader")
                     guards += route_intake_guards(pause_number=68)
                 if start69:
-                    require(self.tokens.count("routeStart69") == 3 and
+                    require(self.tokens.count("routeStart69") == 3 + result69 and
                             self.signatures["routeStart69"] == self.signatures["spendPast"],
                             "unexpected reader for Start at 69")
                     guards += route_winner_guards(pause_number=68)
+                if result69:
+                    require(self.tokens.count("routeResult69") == 3 and
+                            self.signatures["routeResult69"] == self.signatures["spendPast"],
+                            "unexpected outcome and twelve-seal reader")
+                    guards += route_result_guards(number=69)
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],
