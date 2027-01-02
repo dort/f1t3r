@@ -1509,6 +1509,14 @@ submitted writers even when all thirteen requests matched.
 Buffer 65 could erase the Resume writer before the first
 delivery read. Recovery authorized no repeat.
 
+[During delivery of 63](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-delivery-at-63),
+a replacement recovered the hold or confirmation and nine
+seals together. Buffer 65 left the pending input intact and
+all nine earlier input trails Unknown. MM2 checked the live
+job separately from the receipt and the submitted decision.
+Only the eighth destination log established arrival at 63.
+The first read after Step 64 could miss an older helper change.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
