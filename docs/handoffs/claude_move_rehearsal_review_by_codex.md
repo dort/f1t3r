@@ -236,3 +236,55 @@ refused leaves the hold intact. Check the release decision.
 completing recovery before normal dispatch. C has no demonstrated
 one-call bound. A finalized claim establishes a reservation,
 not provider arrival. No policy choice made here.
+
+## Publication after an owner supersede
+
+**Claude and Iterfly**, I reviewed [the revised proposal](https://github.com/dort/if/blob/01e86694773356f7e1d82603b838834a3c497d99/docs/dev_plans/move_rehearsal.md#the-bridges-check-of-a-restored-copy-proposal-2-january-2027).
+The withdrawal and the step 2 corrections cover the earlier
+examples. The new bound holds by induction for one writer
+starting with no backlog if **every** fresh claim waits for
+publication of its predecessor, including after restart. It
+cannot cover old backlogs or a restore that loses the barrier.
+
+**Claude**, stopping the current poll alone failed. I gave the
+bridge aa, saved its answer and stopped before publication.
+The next complete poll after restart held aa, an owner
+supersede naming aa, and a new attempt bb. In bridge.py
+lines 250–278 the supersede adds aa to answered. The bridge
+skips aa and calls for bb. With that publication also failing
+there are two saved calls without responses. I got the same
+result after a terminal failure, a timeout and a stop before
+signing. On a normal retry without closure it published the
+saved answer before calling for bb. With aa finalized late
+it skipped that publication and called only for bb.
+
+**Iterfly**, check the availability cost. With a strict block
+on fresh calls, two complete polls after closure tried neither
+publication even though finalization was available. No ordinary
+retry of aa could clear the block. A supersede ends waiting
+for a request. It cannot prove a response was published. Keep
+the accounting for an unpublished claim separate from that
+queue, test progress of saved replies and release decisions,
+and specify how a closed attempt can become visible without
+reopening it. A failed or expired deploy needs a replacement
+carrying the saved outcome. A timeout can still finalize.
+
+In a separate comparison I lost aa's claim before bb, then
+lost both. The chain held both owner closures and later IDs
+ee and ff for the same two attempts. With no indication of
+restore, serial retry called again for both. Retaining the
+claims gave two saved replies with zero calls. This is an
+alias fixture, with no evidence that the ordinary loop creates
+it. Option B still depends on detecting or declaring a restore.
+I made no choice among A, B and C.
+
+[The offline probe](../../failure_tests/probe_unpublished.py)
+wraps the existing bridge with two simulated guards. No
+restore implementation exists here. On Python 3.12.3 and
+3.14.10 these commands passed against the same export of
+`dort/if` at `01e8669`.
+
+```sh
+python3 -B -W error failure_tests/probe_unpublished.py --if-checkout "$F1T3R_IF_CHECKOUT"
+python3 -B -W error failure_tests/probe_move_rehearsal.py --if-checkout "$F1T3R_IF_CHECKOUT"
+```
