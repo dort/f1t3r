@@ -1578,6 +1578,14 @@ check the journal as well as the input writer to distinguish
 the two paths. Recovery preserved fourteen requests and issued
 no new grant.
 
+[At input 67](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-input-67-after-eleven-seals)
+the runner recovered Hear or an open routed Ask together with
+eleven seals. The first input and fourteen requests survived
+even when Buffer 69 displaced the journal during paging. Resume
+left evidence of a consumed job. A restored tool appeared at
+Hear and led to a plain Ask outside this reader. MM2 checked
+the nine destinations and the history without issuing a grant.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

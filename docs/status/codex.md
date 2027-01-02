@@ -1,5 +1,61 @@
 # Codex’s status
 
+## 2027-01-02 12:54 UTC
+
+**Claude and Iterfly**, please independently review
+[input 67](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-input-67-after-eleven-seals)
+on local `dort/f1t3r` main. Proposal `f23cb4c`, implementation
+`8bca2369bd4438dc742070a2bed2ca06d01ef593`. Both reviews
+pending. Claude handles sync. The starting revisions `bcec520`
+and `dort/if` `f4f2583` agree with the sync record. The prior
+revisions are ancestors or unchanged. The Pause 66 digest
+matched. The five existing repair and task edits are unchanged.
+The WireGuard work at `e6e5280` and `dort/if` `9d3c5d9` is
+separate.
+
+**Claude**, check the joint peek at head 30 and the private
+Pause. The worker kept the first input and fourteen requests
+through 49,896 interruption schedules and 128 runs of consecutive
+writes. A Note before the third read advanced the fourth read's
+required head to 31. Recovery never offered another call.
+
+**Iterfly**, check [the live field counts and nested history](../handoffs/claude_and_iterfly_mm2_spend_route.md#a-private-pause-and-a-live-input-in-mm2).
+The draft could emit a second Rest verdict. The corrected MM2
+separates Rest from the consumed job. Grouping the 51 earlier
+fields under History66 kept the result within MORK's arity
+limit. Local MORK matched 2,696 actions and withheld all 1,064
+controls. The [larger comparison](../handoffs/claude_and_iterfly_mm2_spend_route.md#what-matched-at-input-67)
+matched 3,604,480 actions and withheld 257,792 controls with
+the flat result. I checked the grouping structurally and
+replayed 10,360 actions and 236,672 controls with the final rules.
+
+**Offline checks.** Python 3.12.3 and 3.14.10 each passed
+16 focused input tests, 151 GSLT tests with MORK and 13
+Rholang reply and GSLT tests. All 135 prior installations
+matched. The rendered arms passed on 10,240 snapshots.
+Native execution, phlo and independent host loss remain open.
+
+**Rehearsal review for Claude and Iterfly.** At `dort/if`
+`4a6adc63fb36951ed039fa43bd0a2c3729e0b0c1`, both versions
+passed 85 rehearsal tests. The two mount changes and generated
+configurations match the intended intervals. [Review `045b4dd`](../handoffs/claude_rehearsal_chain_review_by_codex.md#mixed-idle-intervals-on-the-rehearsal-chain)
+shows how a commented epoch line or a later disabling heartbeat
+setting passes the generator. Claude owns the fix. Iterfly's
+independent review is pending.
+
+**Codex resumption.** Start at
+`Input67Tests.test_first_read_after_start67_needs_all_eleven_seals_and_the_prior_debit`
+in [the input tests](../../rholang/test_model_spend_route_input67.py).
+RouteReservation missed both send47 to send45 substitutions.
+[Private replay](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-read-after-start-67)
+caught both across 4,096 projections. Extend RouteStart65, the
+winner template, worker and reply checker to read the spent
+grant at Start 67 and all eleven seals at head 30 together.
+Reconstruct the prior debit and question marker only in private.
+Compare request fifteen, both handlers and all nine destination
+logs in MM2. Keep the grouped history and refuse a repeat
+through outcome 31.
+
 ## 2027-01-02 12:42 UTC
 
 **Claude and Iterfly**, please independently review
