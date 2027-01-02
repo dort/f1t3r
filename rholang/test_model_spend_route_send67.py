@@ -33,7 +33,7 @@ def requests(commands, ref):
 
 
 def evidence(commands, resumed, ref, handlers, answer, arrival, target, confirmed, buffered, job, view, proof, logs,
-             *, atom=None):
+             *, atom=None, at_step=False):
     """Check the submitted delivery separately from the tenth destination log."""
     atom = atom or atoms()
     *prior, saved, head, (trail, pending, events) = view
@@ -56,11 +56,12 @@ def evidence(commands, resumed, ref, handlers, answer, arrival, target, confirme
     rows.extend([
         ("HelperStart67", atom(target[2]), atom(["helper", "send67", 22048]), atom([target])),
         ("Decision67", atom([target]), status, atom(phase), atom(submitted), atom(expected), atom(expected_job)),
-        ("Job67", atom(model_flat.pack(job))),
+        # Only a public delivery read supplies a live job. Step has its own peek.
+        *([] if at_step else [("Job67", atom(model_flat.pack(job)))]),
         ("Receipt67", atom(note[4]), atom(delivery), atom(head[4]), atom(pending), atom(events)),
-        ("Recovered67", "RouteSend67", atom(item["delivery_status"]), atom(item["pending_input"]),
-         atom(item["delivery_events"])),
-        ("DestinationSend67", atom([target]), atom(logs[9])),
+        ("Recovered67", "RouteAsk68" if "local" in proof else "RouteSend67", atom(item["delivery_status"]),
+         atom(item["pending_input"]), atom(item["delivery_events"])),
+        ("DestinationAt68" if at_step else "DestinationSend67", atom([target]), atom(logs[9])),
     ])
     history, writer, _, _, route, step, start_id = verdict[9:]
     return rows, ("Delivered" if logs[9] else "NoArrival", *verdict[:9], status, history, writer, route, step, start_id)
@@ -95,6 +96,25 @@ class Send67Fixture(Result67Fixture):
             for before in (held, pending):
                 yield width, (inputs, resumed), before, ref
                 yield width, (inputs, resumed), self.apply(before, "owner", confirm, owner, 22070, "Recorded"), ref
+
+    def check_sample(self, cases, expected):
+        self.assertEqual(Counter(v[0] if v else "withheld" for _, v in cases), expected)
+        check_actions(cases)
+        if os.getenv("MORK_BIN"):
+            counts = Counter()
+            for i in range(0, len(cases), 96):
+                counts.update(compare_actions(Path(os.environ["MORK_BIN"]), "model_spend_route_winner.mm2",
+                                              cases[i:i + 96]))
+            self.assertEqual(counts, expected)
+
+    def observations(self):
+        previous, commands, earlier = next(self.submissions65())
+        for done, client in product(self.delivery65(previous)[2:], (A, B)):
+            pause = self.finish65(done)[1]
+            helper, ref, answer, target = self.helper67(pause, client, int(client == B))
+            handlers, row, _, delivered = self.logs49(routed.ROUTES[client], ref, answer, target)
+            prefix = commands, bool(pause[2]), ref, handlers, answer, row, target
+            yield helper, prefix, (*earlier, delivered)
 
 
 class Send67Tests(Send67Fixture):
@@ -316,25 +336,6 @@ class Send67Tests(Send67Fixture):
         for width, resumed, state, ref in self.wide_deliveries67():
             with self.subTest(width=width, resumed=resumed, job=state[2][:1]):
                 self.check_request_capacity(state, ref, "outcome67")
-
-    def check_sample(self, cases, expected):
-        self.assertEqual(Counter(v[0] if v else "withheld" for _, v in cases), expected)
-        check_actions(cases)
-        if os.getenv("MORK_BIN"):
-            counts = Counter()
-            for i in range(0, len(cases), 96):
-                counts.update(compare_actions(Path(os.environ["MORK_BIN"]), "model_spend_route_winner.mm2",
-                                              cases[i:i + 96]))
-            self.assertEqual(counts, expected)
-
-    def observations(self):
-        previous, commands, earlier = next(self.submissions65())
-        for done, client in product(self.delivery65(previous)[2:], (A, B)):
-            pause = self.finish65(done)[1]
-            helper, ref, answer, target = self.helper67(pause, client, int(client == B))
-            handlers, row, _, delivered = self.logs49(routed.ROUTES[client], ref, answer, target)
-            prefix = commands, bool(pause[2]), ref, handlers, answer, row, target
-            yield helper, prefix, (*earlier, delivered)
 
     def test_tenth_log_is_independent_of_owner_and_nine_earlier_destinations(self):
         cases = []
