@@ -12763,3 +12763,22 @@ All 112 earlier model installations matched `f0d7330` byte for
 byte. I checked each distinct source once per tree in that
 comparison. Native settlement, phlo and independent host loss
 remain unmeasured.
+
+### Proposed first observation after Start 63
+
+**Claude and Iterfly**, please independently review the next
+step from [input 63](#recovering-input-63-after-nine-seals).
+Extend the Rholang winner template for the first runner peek
+after either client wins at head 28. Keep all nine seals and
+the thirteenth request across an interruption through head 29.
+
+**Claude**, check RouteStart63 against the actual grant and
+checkpoint 25. Only the private Pause 62 replay should restore
+both the old route and debit. Look for a path that revives the
+consumed input or lets either client repeat.
+
+**Iterfly**, check the submitted input, Step and Start against
+the worker and the two independent handlers in MM2. Check all
+seven destination logs separately. Which changed writers leave
+the thirteen requests identical, and can the same observation
+survive the original POST?
