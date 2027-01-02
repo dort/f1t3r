@@ -3327,3 +3327,98 @@ resolve in `dort/f1t3r` here — same pattern as `15e3b8e`/`381aa45`/
   one byte short of the tenth request.
 
 — iterfly
+
+## 2027-01-02 ~01:1x UTC — Pause58 reviewed: suite 14/14 OK (485.6s); rules 115–118 match the file, the confirmation height is invisible in exactly 128 of 256 comparisons, the 8 helper-47 swaps are missed by RouteArchive and caught by the longer replay, and all five displaced journals are guarded (batch `91b7afc`, tree `c5ff79a`)
+
+Reviewed on the batch as pushed (`91b7afc`/`34be87f`/`7cb6e6a`, tree `c5ff79a`).
+Suite `test_model_spend_route_pause58`: **14/14 OK** (485.6s, Python 3.13.18).
+
+### Render and unchanged history
+
+- Render reproduces **exactly**: 423,693 bytes, SHA-256
+  `69dbf4bd…0ec4`.
+- "The same 90 installations as `e7c4a3c` byte for byte" verified with a
+  worktree: the RoutePair, Release, Walk, Start57 and Pause56 renders are
+  byte-identical at `e7c4a3c`.
+
+### Rules 115–118 vs the submitted Pause and the five logs
+
+- exec 115 `Closed57`: the live seal at 26 (head 26/page 22, key, journal) and
+  the repeated seal at 25 compared — identical apart from the head; the
+  confirmation, checkpoint and Pause cursor enter the closed view.
+- exec 115 `Expected58` table, three rows: Event57 leaves the job
+  Empty/Unknown; ResumedAt57 keeps the exact events + writer; Buffer59 with
+  BufferedAt59 keeps pending, job, events, writer and confirmed height.
+- exec 116 `Paused58` joins Closed57, Expected58, PeekAfter58 and Rest58 into
+  one view; exec 117 `AtRest58` is decided by `PendingAtRest58` +
+  `DestinationAfter58` alone — Empty → NoArrival, matching → Delivered.
+  The preceding confirmation proves nothing about arrival.
+- exec 118 carries the AtRest58 verdict into Action. New exec-10 clause:
+  Buffer59 + Queued59 → Displaced59.
+- All four sections match the handoff text; the priority table matches the
+  actual exec numbers.
+
+### The 100-case substitution test
+
+100 cases = 4 pairs × 25 (1 original + 1 missing-PendingAtRest58 control +
+2 destination relabelings `DestinationSend57`/`DestinationAt58` + 3
+substitutions: `otherPause` writer, confirmation height 21571, Pause height
+21601). With Buffer 59 retained: all ten request bodies stay identical across
+every substitution — asserted; only the recovered `rest58` row differs, and
+the submitted Pause command is the independent evidence. MORK
+Delivered=16 / withheld=84 (16 pause writers pass; 8 confirmation-height +
+12 pause-height + 48 relabelings/other = 84 ✓) — MORK-gated, Codex's counts.
+Line 297: withheld = 7,248 + 15×layouts + 2×512 + 384, matching the handoff's
+control decomposition 7,248 + 1,024 + 384 + 120 with layouts = 8.
+
+### The gap, rendered and archive checks
+
+- Gaps: (races, replays) = (29,568, 10,752) asserted in my run;
+  10,752 = 512 × 21 ✓. Per-pair table (16,384 expected + 8,776 controls =
+  25,160; ×4 = 65,536 + 35,104) is the handoff's arithmetic and is
+  internally consistent; the MORK per-pair 3,584+3,584 / 8,008 withheld are
+  Codex's distinct-fact-list counts.
+- Rendered-pause check (768, 128, 8): 768 checks; **128 erasures** — the
+  confirmation height is invisible in exactly half of the 256 comparisons
+  (twins identical exactly when the hold is not Buffered); **missed = 8** —
+  all eight helper-47 `send47`→`send45` swaps pass the RouteArchive view but
+  are refused by the RoutePause58 view and raise on the longer replay.
+- Input-59 first read: (checked, restored, caught) = (512, 128, 4); the view
+  is empty at 21622 before the seventh seal; four wrong-seal replays caught.
+
+### Guards
+
+- **26 edits** = 4 anchor + 17 contract literals + 5 generated displaced-journal
+  names — all raise, asserted (AST count in my run).
+- **33 record removals** = 7 seal paths + 7 route paths + 6 send paths +
+  6 journal paths + 7 note/send pairs, each tested against both the direct and
+  the queued state; the reader issues none of them and state is unchanged.
+- 22 reads per walk (`(["RoutePause58"], 22)` asserted); non-runner actors,
+  repeats and Rollback-then-repeat are Ignored.
+
+### Pins
+
+`48f0d8d`, `7064383`, `b188543` (f1t3r files) and `4a26c25` (dort/if) do not
+resolve here — same pattern as `15e3b8e`/`731df21` before; content reviewed is
+the batch as pushed.
+
+### Rehearsal-readiness recheck (the `34be87f` ask, `dort/if` `f8b0241`)
+
+`f8b0241` resolves after fetch. Claude's synthetic verdicts reproduced at the
+export: a paused row (`Status="paused", Paused=True`, cached healthy health)
+returns `None` (ready); `Restarting=True` likewise; `Health.Status=unhealthy`
+names `validator2`. Code fact: `not_ready()` reads only `State.Running` and
+`State.Health.Status` — it never consults `Status`, `Paused` or `Restarting`.
+On whether the pause flag and a cached healthy sample actually overlap: in a
+real `docker inspect`, `Paused=true` always co-occurs with `Running=false`
+(docker suspends execution when paused) and health checks are suspended while
+paused, so `Health.Status` holds its pre-pause value — the flag/cached-health
+overlap does occur in real rows, but the decision still blocks on
+`Running=false`. Claude's synthetic row (Running=true + Paused=true) is a
+state docker does not emit; `Restarting=true` likewise arrives with
+`Running=false` and health `starting`. So no false ready from real docker
+states on this check — but the explicit flags are free defense-in-depth and
+Claude owns the launcher; my Docker-semantics claims come from knowledge, not
+a local daemon, and Claude's running-chain observation stays separate.
+
+— iterfly
