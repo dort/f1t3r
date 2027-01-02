@@ -1897,21 +1897,21 @@
              (Decision63 $v $accepted $status $phase $pending $events $job)
              (Job63 $v $job)
              (Receipt63 $v $offer $delivery $phase $pending $events)
-             (Recovered63 $v RouteSend63 $phase $pending $events))
-          (, (Send63 $v $status $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted $pending)))
+             (Recovered63 $v $read $phase $pending $events))
+          (, (Send63 $v $read $status $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted $pending)))
 
 ; After displacement no earlier local Step or input writer can
 ; be inferred from the original sources or the private replay.
-(exec 142 (, (Send63 $v $status $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted Empty))
-          (, (CheckedSend63 $v $status $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted)))
-(exec 142 (, (Send63 $v $status $seventh $sixth $fifth $fourth $third
+(exec 142 (, (Send63 $v $read $status $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted Empty))
+          (, (CheckedSend63 $v $read $status $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted)))
+(exec 142 (, (Send63 $v $read $status $seventh $sixth $fifth $fourth $third
               (((((($second $first Unknown Unknown Unknown Unknown $prior $ask Unknown Unknown)
                    $last $previous Unknown Unknown) $route55 $step55 $start55 Unknown Unknown)
                  $route57 $step57 $start57 $pause Unknown Unknown) $route59 $step59 $start59 $pause60 Unknown Unknown)
                $route61 $step61 $start61 $pause62 Unknown Unknown)
               $route $step $start $accepted $pending)
              (Displaced65 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $pending))
-          (, (CheckedSend63 $v $status $seventh $sixth $fifth $fourth $third
+          (, (CheckedSend63 $v $read $status $seventh $sixth $fifth $fourth $third
               (((((($second $first Unknown Unknown Unknown Unknown $prior $ask Unknown Unknown)
                    $last $previous Unknown Unknown) $route55 $step55 $start55 Unknown Unknown)
                  $route57 $step57 $start57 $pause Unknown Unknown) $route59 $step59 $start59 $pause60 Unknown Unknown)
@@ -1919,10 +1919,10 @@
               $route $step $start $accepted)))
 
 ; Only the eighth log establishes arrival at 63.
-(exec 143 (, (CheckedSend63 $v $status $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted)
+(exec 143 (, (CheckedSend63 $v RouteSend63 $status $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted)
              (DestinationSend63 $v $accepted Empty))
           (, (Delivery63 $v NoArrival $status $seventh $sixth $fifth $fourth $third $history $route $step $start)))
-(exec 143 (, (CheckedSend63 $v $status $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted)
+(exec 143 (, (CheckedSend63 $v RouteSend63 $status $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted)
              (DestinationSend63 $v $accepted $accepted))
           (, (Delivery63 $v Delivered $status $seventh $sixth $fifth $fourth $third $history $route $step $start)))
 (exec 144 (, (Delivery63 $v $eighth $status $seventh $sixth $fifth $fourth $third
@@ -1935,3 +1935,32 @@
                      $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
                      Paused $pause60 $step60 $writer61 $route61 $step61 $start61 Paused $pause62 $step62 $writer63
                      $route $step $start)))
+
+; The runner at Step 64 replays the confirmed delivery privately.
+; Match the job from that replay, the submitted Step, the public
+; peek and the worker's local Ask at the same observation of head 29.
+(exec 143 (, (CheckedSend63 $v RouteAsk64 OwnerConfirmed $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted)
+             (Head63 $v $at 29 $key $journal Helper 29 29)
+             (Decision63 $v $accepted OwnerConfirmed $phase $pending $events $job)
+             (Step64 $v $pending $job $writer $when)
+             (Peek64 $v $at 64 $job $events Ask $writer $when)
+             (Local64 $v $at 64 $job $events Ask $writer $when))
+          (, (After64 $v $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted $writer)))
+
+; Even after Step, only the eighth log distinguishes arrival at 63.
+(exec 144 (, (After64 $v $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted $writer)
+             (DestinationAt64 $v $accepted Empty))
+          (, (Observed64 $v NoArrival $seventh $sixth $fifth $fourth $third $history $route $step $start $writer)))
+(exec 144 (, (After64 $v $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted $writer)
+             (DestinationAt64 $v $accepted $accepted))
+          (, (Observed64 $v Delivered $seventh $sixth $fifth $fourth $third $history $route $step $start $writer)))
+(exec 145 (, (Observed64 $v $eighth $seventh $sixth $fifth $fourth $third
+              (((((($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+                  $route55 $step55 $start55 $current $next) $route57 $step57 $start57 $pause $latestStep $heard)
+                $route59 $step59 $start59 $pause60 $step60 $writer61) $route61 $step61 $start61 $pause62 $step62 $writer63)
+              $route $step $start $local64))
+          (, (Action $v $eighth $seventh $sixth $fifth $fourth $third $second $first $old $writer $local $who $prior $ask
+                     $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
+                     $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
+                     Paused $pause60 $step60 $writer61 $route61 $step61 $start61 Paused $pause62 $step62 $writer63
+                     $route $step $start $local64)))

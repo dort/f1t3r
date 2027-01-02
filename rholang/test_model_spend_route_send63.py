@@ -32,9 +32,10 @@ def requests(commands, ref):
     return (*earlier_requests(commands[0], commands[2]), ref)
 
 
-def evidence(commands, resumed, ref, handlers, answer, arrival, target, confirmed, buffered, job, view, proof, logs):
+def evidence(commands, resumed, ref, handlers, answer, arrival, target, confirmed, buffered, job, view, proof, logs,
+             *, atom=None, at_step=False):
     """Compare the submitted helper and owner commands against an independent eighth log."""
-    atom = atoms()
+    atom = atom or atoms()
     *prior, saved, head, (trail, pending, events) = view
     status = "OwnerConfirmed" if confirmed else "Held"
     snapshot = [*prior, "Helper", saved, head, trail]
@@ -57,9 +58,9 @@ def evidence(commands, resumed, ref, handlers, answer, arrival, target, confirme
         ("Decision63", atom([target]), status, atom(phase), atom(submitted), atom(expected), atom(expected_job)),
         ("Job63", atom(model_flat.pack(job))),
         ("Receipt63", atom(note[4]), atom(delivery), atom(head[4]), atom(pending), atom(events)),
-        ("Recovered63", "RouteSend63", atom(item["delivery_status"]),
+        ("Recovered63", "RouteAsk64" if "local" in proof else "RouteSend63", atom(item["delivery_status"]),
          atom(item["pending_input"]), atom(item["delivery_events"])),
-        ("DestinationSend63", atom([target]), atom(logs[7])),
+        ("DestinationAt64" if at_step else "DestinationSend63", atom([target]), atom(logs[7])),
     ])
     *writers, _, _, route, step, start_id = verdict[7:]
     return rows, ("Delivered" if logs[7] else "NoArrival", *verdict[:7], status, *writers, route, step, start_id)
@@ -82,6 +83,21 @@ class Send63Fixture(Result63Fixture):
         local = self.apply(state, "agent", ["Step"], writer, 21900, "Ask")
         pause = ["Answer", ["Number", 64], ["Rests"]]
         return local, self.apply(local, "helper", pause, "pause64", 21900, "Pause")
+
+    def wide_deliveries63(self):
+        for width, resumed, asked, won, ref in self.wide_grants63():
+            start_id, note, sender, hold, source, owner = (str(n).zfill(width) for n in range(6, 12))
+            for response in model_body.reports(start_id):
+                answer = ["AnswerModel", *start(asked)[1:], start_id, ["Wants", "open_tasks"], response]
+                offered = self.apply(won, B, answer, note, 21848, "Note")
+                offer = model_flat.pack(offered[2][1])
+                helper = self.apply(offered, "helper", ["Start", offer], sender, 21848, "Started")
+                held = self.apply(helper, "owner", ["Unknown", offer, sender], hold, 21870, "Held")
+                pending = self.apply(held, "agent", ["Buffer", hold, "query-send"], source, 21870, "Buffered")
+                confirm = ["Confirm", hold, [["Accepted", RUN, offer, sender]]]
+                for before in (held, pending):
+                    yield width, resumed, before, ref
+                    yield width, resumed, self.apply(before, "owner", confirm, owner, 21870, "Recorded"), ref
 
 
 class Send63Tests(Send63Fixture):
@@ -590,21 +606,6 @@ class Send63Tests(Send63Fixture):
                     with self.assertRaises(ValueError):
                         send.recover(RUN, reads, [], capacity=CAPACITY)
                     self.assertEqual(reads.commands, [["RouteSend63"]])
-
-    def wide_deliveries63(self):
-        for width, resumed, asked, won, ref in self.wide_grants63():
-            start_id, note, sender, hold, source, owner = (str(n).zfill(width) for n in range(6, 12))
-            for response in model_body.reports(start_id):
-                answer = ["AnswerModel", *start(asked)[1:], start_id, ["Wants", "open_tasks"], response]
-                offered = self.apply(won, B, answer, note, 21848, "Note")
-                offer = model_flat.pack(offered[2][1])
-                helper = self.apply(offered, "helper", ["Start", offer], sender, 21848, "Started")
-                held = self.apply(helper, "owner", ["Unknown", offer, sender], hold, 21870, "Held")
-                pending = self.apply(held, "agent", ["Buffer", hold, "query-send"], source, 21870, "Buffered")
-                confirm = ["Confirm", hold, [["Accepted", RUN, offer, sender]]]
-                for before in (held, pending):
-                    yield width, resumed, before, ref
-                    yield width, resumed, self.apply(before, "owner", confirm, owner, 21870, "Recorded"), ref
 
     def test_wide_delivery_writers_at_exact_request_capacity(self):
         for width, resumed, state, ref in self.wide_deliveries63():
