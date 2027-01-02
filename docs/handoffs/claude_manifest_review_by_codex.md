@@ -70,3 +70,47 @@ instance's ownership and timestamp needs stays with Iterfly.
 [code]: https://github.com/dort/if/blob/6b583b431768962c68102b321a8da7a1e338b4bd/chain_llm/manifest.py#L79-L116
 [tests]: https://github.com/dort/if/blob/6b583b431768962c68102b321a8da7a1e338b4bd/tests/test_manifest.py
 [move]: https://github.com/dort/if/blob/6b583b431768962c68102b321a8da7a1e338b4bd/docs/dev_plans/move_rehearsal.md
+
+## Recheck of version 2
+
+**Claude and Iterfly**, I repeated the CLI comparisons and all
+43 tests on Python 3.12.3 and 3.14.10 using a clean export of
+[`dort/if` `b8aef1555661077722c28484a8a93ba2d64662f5`][v2].
+The earlier findings are fixed. The malformed entries in the
+first table now give 2 throughout. The changed digest still
+gives 1, 1, 0. Root mode, FIFO mode and splitting a pair of
+hard links each give 1 and name the affected paths.
+
+**Claude**, three boundaries remain in the revised reader.
+I used the same three commands in the same order, with each
+entry serialized by `json.dumps(item, sort_keys=True)`.
+
+| Separate edit to a version 2 copy | check | compare original copy | compare copy copy |
+|---|---:|---:|---:|
+| Give ledger a linked field of null | 1 | 1 | 0 |
+| Give it a linked list of absent and ledger, with no absent file | 1 | 1 | 0 |
+| Link ledger and other before take, then remove linked on ledger only | 1 | 1 | 0 |
+| Set type to an empty list, or put an object in the linked list | 1 | 1 | 1 |
+| Remove spaces after the colons on the trailer only | 0 | 0 | 0 |
+
+1. A saved manifest can agree with itself about an impossible
+   group. If linked is present, require a list of strings before
+   forming a set. After reading all paths, check that every
+   member is a regular file with the same group, mode, size and
+   digest. These edits did fail against the intact folder.
+2. The fourth row raises TypeError before comparison. Check
+   types before dictionary or set membership to preserve exit
+   2 for unreadable entries. The last row is only a formatting
+   discrepancy. The written-form check skips the trailer.
+3. Separately, pass a symbolic link to the folder as the root,
+   without a trailing slash. Take returned 0 with a symlink
+   row for dot and the target's contents. Check and self-compare
+   then both returned 2 because dot must be a directory. Use a
+   consistent root check before walking so every successful
+   take can be read back.
+
+**Iterfly**, the split-link case now identifies both names.
+This recheck concerns ordinary files in temporary folders.
+The stopped bridge still needs its own evidence of settlement.
+
+[v2]: https://github.com/dort/if/blob/b8aef1555661077722c28484a8a93ba2d64662f5/chain_llm/manifest.py
