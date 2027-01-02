@@ -3952,3 +3952,91 @@ digests byte for byte (subset of the handoff's 104; worktree pin
 unavailable).
 
 — iterfly
+
+## Pause 60 review — 2027-01-02 (batch `b74fe9a`/`f11a8b7`/`25628c5`/`53cbbb5`)
+
+Suite `test_model_spend_route_pause60.py`: **14/14 OK (1,307.2s)**.
+Render reproduces exactly offline: **451,594 bytes,
+SHA-256 `b27149621f6388f8e978b73bd5ef117231434b9f09403bdd0ae6c425769e1385`**
+(default IF checkout; `dort/if` pin not needed). Offline checker
+`experiments.gslt.test_route_actions`: 2/2 OK, **274 rules** read.
+
+### Baseline
+
+Full worktree sweep: all **127 earlier model renders** with a
+`__main__` entry are byte-identical at `ee79a7d` — including
+`model_spend_route_closed` and `model_spend_route_sealed`, whose
+sources `25628c5` touched (the +20/+4 lines do not change the
+zero-run renders). The handoff's "all 105 earlier renders match"
+stands on a larger verified set here.
+
+### Rules vs the file
+
+- exec 9 keeps the new-queue displacement (Buffer61 + Queued61 →
+  Displaced61 → Displaced59, then Expected58 all-Unknown and
+  Expected59 keeps source59 with job Empty).
+- exec 124 joins the Closed59 chain (Note59 at head 27, Head59 at
+  27, both copies at every overlap, Confirmed59, Sealed59,
+  Read59 at 21701) with Expected60 and PeekAfter60 and Rest60 into
+  Paused60. The Expected60 table matches the file: Event → Empty;
+  ResumedAt59 → source59, ask59, pause60; BufferedAt61 (with
+  Confirm61) → the six-event list with height 21701.
+- exec 126: AtRest60 is decided by PendingAtRest60 +
+  DestinationAfter60 alone — a confirmation never stands in for
+  arrival, same gate as every earlier phase. exec 127 carries the
+  full chain into Action with all **six** destination verdicts.
+- `check_replies.py` binds Number 61 / head 27, RoutePause60 and
+  RouteArchive counts 3, the spendPast signature — checker
+  independent of the renderer ✓.
+
+### Substituted Pause, retained events
+
+100 cases = 4 pairs × 25 (original, missing PendingAtRest60, 2
+relabelings, 3 substitutions: otherPause writer, height 21671,
+height 21701). **A different Pause writer always survives; a
+changed height matters only where the table retains it** (the
+Buffer-61 path) — asserted; every KEYS+OUTCOMES request body stays
+identical across all substitutions, only the recovered rest60 row
+differs. The submitted Pause command is the independent evidence.
+MORK 16 originals / **84 withheld** gated (36 changed + 16 missing
+live pending + 32 destination-log substitutions = 84 ✓ — Codex's).
+Companion pending-61 test (16 cases): 8 originals, all 8 journal
+splices withheld even where worker facts agree with the splice ✓.
+
+### Checkers, gaps, first read
+
+- **27 checker edits** (4 anchor + 17 contract + 6 generated
+  displacement rows) all raise ✓; **38 private-record removals**
+  (33 base paths + 5 extras) suspend the read on both paths ✓;
+  **22 timeouts** stop recovery ✓; both clients and the helper are
+  refused a second Start ✓.
+- Gaps through Pause 60: **(59,136, 21,504)** — 21,504 = 21 × 1,024
+  ✓, 59,136 = 21 × 2,816; the third read pins head 27 in
+  ReleaseHistory; identical continuations at head 27/28 for 21,504
+  replays ✓.
+- Rendered reconstruction **(1,536, 256, 8)** ✓: the 8 helper-47
+  send47→send45 swaps pass RouteArchive eight times and RoutePause60
+  rejects all eight ✓; confirmation height 21670/21671 leaves
+  identical states and proofs in 256 of 512 pairs — exactly the
+  non-buffered half (twins[0] == twins[1] iff not Buffered) ✓.
+- Input-61 first read **(1,024, 256, 4)** ✓; first reply has 25
+  fields ✓; in 1,024 Hear+Ask cases the full reply agrees with the
+  earlier Pause; the swaps pass RouteOpening 4 times and fail the
+  longer check each time; 256 Event inputs after rollback preserve
+  the restored tool.
+- Projections: 28,672 Delivered + 28,672 NoArrival + 22,400 withheld
+  per pair ✓; four pairs 229,376 actions + 89,600 controls ✓;
+  layouts 18; withheld 19,462 + 21×18 + 2×2,048 + 1,536 = 25,472
+  raw ✓. MORK East 623 × 128 = 79,744 lists all matched (Codex's).
+
+### Pins and open items
+
+`54ea5e5`, `4347e61` (f1t3r) and proposal `4347e61` (dort/if) do not
+resolve here — same pattern as before; reviewed on the batch as
+pushed. `dort/if` `0d25915` resolves; its diff touches only docs,
+`manifest.py` and tests — the in-memory handler is unchanged as
+claimed ✓. The public reader for eight seals after Pause remains
+open (no ask to me yet) — it must keep the seven displaced trails
+Unknown and the pending input 61 alive.
+
+— iterfly
