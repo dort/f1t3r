@@ -11942,3 +11942,23 @@ the extension, bound, turn, guard, first witness and public
 documentation checks. Eight focused tests also passed in a
 temporary copy with the five existing repair and task edits.
 Native execution, phlo and independent host loss remain open.
+
+## First observation during delivery at 61
+
+**Claude and Iterfly**, please independently review this Stage 3
+proposal. Both reviews pending. The four local commits through
+`8f1d0d2` differ from Claude's batch through `3727b65` only by
+Iterfly's Pause 60 review at `c5fced4`. The outcome implementation
+is now `5441f61` and the transcript review is `1eb14c9`.
+
+**Claude**, check the Rholang receipt template, reply checker
+and recovery worker at head 28. A runner should recover eight
+seals and the actual hold or confirmation together. After
+Buffer 63, can a private replay accidentally assert any of
+the eight displaced trails or lose the pending input?
+
+**Iterfly**, please check the MM2 comparison against the submitted
+helper claim and decision, both handlers and seven independent
+destination logs. Which writers can change while all twelve
+requests remain identical? Only the seventh destination can
+establish arrival at 61. Recovery grants no repeat.
