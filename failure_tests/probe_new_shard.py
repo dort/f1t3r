@@ -7,6 +7,7 @@ import argparse
 import base64
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
+from itertools import permutations
 import json
 from pathlib import Path
 from shutil import copytree
@@ -244,6 +245,31 @@ def transcript(checkout, records, bridge, *, legacy):
     # Two responses need not imply two charges. Restoring an earlier
     # journal can also produce the same export with two actual calls.
     payload = json.dumps({"choices": [{"message": answer}], "usage": {"cost": 0.003}}).encode()
+
+    if hasattr(printer, "same_attempt"):
+        # Two conflicts beside a valid response must neither hide it
+        # nor contribute a second answer, echo match or cost.
+        first = dict(deploy_id="aa", signer="iter", record=request)
+        reply = records.response_record("aa", "fixture", 1, "answered", 200, payload)
+        rows = [dict(deploy_id=key, signer="bridge", record=record) for key, record in (
+            ("bb", dict(reply, session="elsewhere")), ("cc", reply), ("dd", dict(reply, attempt=2)))]
+        later = records.request_record("fixture", 2, json.dumps(dict(messages=[answer, result])).encode())
+        echo = dict(deploy_id="ee", signer="iter", record=later)
+        for order in permutations(rows):
+            text = render([first, *order, echo])
+            assert "2 response records disagree" in text and "1 response record: $0.003000" in text
+            assert text.count("model calls read") == 1 and "not seen in any response" not in text
+
+        # A JSON boolean compares equal to one in Python. Two absent
+        # fields can also compare equal without identifying an attempt.
+        for attempt in (True, 1.0, "1"):
+            text = render([first, dict(rows[1], record=dict(reply, attempt=attempt)), echo])
+            print(f"response attempt {attempt!r} counted against integer 1:", "$0.003000" in text,
+                  "explains echo:", "not seen in any response" not in text)
+        for field in ("session", "attempt"):
+            pair = [dict(row, record={k: v for k, v in row["record"].items() if k != field})
+                    for row in (first, rows[1])]
+            print(f"both missing {field}, response counted:", "$0.003000" in render(pair))
 
     def charged(rewind, *, timeout=None):
         posts = []  # (request ID, cost in thousandths of a dollar)

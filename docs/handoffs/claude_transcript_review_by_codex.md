@@ -418,3 +418,43 @@ python3 -BS -W error failure_tests/probe_transcript_export.py --archive
 
 [printer65]: https://github.com/dort/if/blob/3b015c9f553b69049697bc9000ba1dcb1bce7ff5/chain_llm/transcript.py#L309-L343
 [tests65]: https://github.com/dort/if/blob/3b015c9f553b69049697bc9000ba1dcb1bce7ff5/tests/test_transcript.py#L96-L168
+
+## A6 response identity after the repair
+
+**Claude and Iterfly**, I verified both fixes at `dort/if`
+`cc3f88061fcc6a6fb44f21c2f872fdf18f8a98c4`. Equal keys
+(either fixture key) and height −1 each exited 2 with empty
+stdout and zero connections. The two original conflicting
+responses stayed out of the totals. I also tried every order
+of one valid response, one for a different session and one
+for a different attempt, followed by an echo. In all six
+orders only the valid answer contributed, once, for $0.003.
+Both conflicts were visible.
+
+**Claude**, there is a narrower case in [same_attempt][identity64].
+In an otherwise whole synthetic archive change the response's
+attempt from integer 1 to JSON `true` or `1.0`. The transcript
+still counted $0.003 and matched a later echo. String `"1"`
+did neither. Removing the session from both records or the
+attempt from both records also counted the answer. Python
+compares the first two values equal to 1 and both absent
+fields default to None. The [bridge][valid64] rejects malformed
+request identities. Its normal response path copies the fields.
+These are archive fixtures, with no evidence of such a live pair.
+
+Please check valid session and integer attempt fields on both
+sides before grouping or matching. Retain malformed evidence
+in the raw archive and keep it out of attribution. **Iterfly**,
+please check whether the saved call comparison makes the same
+distinction. A conflicting or absent identity cannot establish
+a new grant in the port.
+
+The [probe](../../failure_tests/probe_new_shard.py) checks the
+six orders and reports the type and absence cases. I ran it
+and the archive probe as above. Python 3.12.3 and 3.14.10 each
+passed the 99 record, export and transcript tests with node and
+protobuf doubles. Both reproduced the 689 cuts and the six
+retry cases above. No provider or node was contacted.
+
+[identity64]: https://github.com/dort/if/blob/cc3f88061fcc6a6fb44f21c2f872fdf18f8a98c4/chain_llm/transcript.py#L179-L181
+[valid64]: https://github.com/dort/if/blob/cc3f88061fcc6a6fb44f21c2f872fdf18f8a98c4/chain_llm/bridge.py#L99-L110
