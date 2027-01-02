@@ -12,7 +12,7 @@ from pathlib import Path
 from shutil import copytree
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from probe_held_restart import load, modules
 from probe_provider_restart import finalized_successor
@@ -118,15 +118,17 @@ def attempt_identity(records, bridge, root):
 def transcript(checkout, records, *, legacy):
     printer = load("transcript", checkout / "chain_llm/transcript.py")
 
-    def show(*windows, answer=None):
+    def show(*windows, answer=None, second=None):
         attempts = {}
         for index, window in enumerate(windows, 1):
             messages = [dict(role="user", content=x) if isinstance(x, str) else x for x in window]
             request = records.request_record("fixture", index, json.dumps(dict(messages=messages)).encode())
             replies = []
-            if index == 1 and answer:
-                body = json.dumps({"choices": [{"message": answer}]}).encode()
-                replies.append(("response", records.response_record("1", "fixture", 1, "answered", 200, body)))
+            message = {1: answer, 2: second}.get(index)
+            if message:
+                body = json.dumps({"choices": [{"message": message}]}).encode()
+                reply = records.response_record(str(index), "fixture", index, "answered", 200, body)
+                replies.append((f"response{index}", reply))
             attempts[index] = (str(index), request, replies)
         output = StringIO()
         with redirect_stdout(output):
@@ -162,6 +164,51 @@ def transcript(checkout, records, *, legacy):
     text = show(["start"], ["start", answer, result], ["start", answer, result, answer], answer=answer)
     print("equal answers: calls printed (expect 2)", text.count("model calls read"),
           "unmatched (expect True)", "not seen in any response" in text)
+
+    # Iter saves reasoning by default, then drops it from older messages.
+    # Cross the default cleanup bucket at 70 messages without a trim.
+    for field in ("reasoning", "reasoning_content", "reasoning_details"):
+        value = [{"text": "thinking"}] if field == "reasoning_details" else "thinking"
+        original = dict(answer, **{field: value})
+        kept = dict(saved, **{field: value})
+        tail = [f"input {n}" for n in range(66)]
+        before = ["start", kept, result, *tail]
+        after = ["start", saved, result, *tail, "last"]
+        control = show(["start"], before, [*before, "last"], answer=original)
+        text = show(["start"], before, after, answer=original)
+        print(f"cleanup {field}: calls before/after removing the field (expect 1/1)",
+              control.count("model calls read"), text.count("model calls read"),
+              "unmatched (expect False)", "not seen in any response" in text)
+
+    # A synthetic reordering tests ambiguity when one list is a prefix
+    # of the other. Both exact recorded answers are present.
+    other = dict(id="call2", type="function", function=dict(name="other", arguments="{}"))
+    long = dict(answer, tool_calls=[*answer["tool_calls"], other])
+    for first, second in ((answer, long), (long, answer)):
+        text = show(["start"], ["start", "more"], ["start", "more", answer, long],
+                    answer=first, second=second)
+        print("overlapping calls, first response length", len(first["tool_calls"]),
+              "read calls printed (expect 2)", text.count("model calls read"),
+              "unmatched (expect False)", "not seen in any response" in text)
+
+    # Same attempt, identical bytes, two request IDs. Only the first has
+    # a recorded response. The order in an export cannot change its link.
+    request = records.request_record("fixture", 1, b'{"messages":[]}')
+    body = json.dumps({"choices": [{"message": answer}]}).encode()
+    response = records.response_record("aa", "fixture", 1, "answered", 200, body)
+    for order in (("aa", "bb"), ("bb", "aa")):
+        rows = [dict(deploy_id=key, signer="iter", record=request) for key in order]
+        rows.append(dict(deploy_id="cc", signer="bridge", record=response))
+        output = StringIO()
+        with TemporaryDirectory() as root:
+            path = Path(root) / "export.jsonl"
+            path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+            with patch("sys.argv", ["transcript", "--export-file", str(path)]), redirect_stdout(output):
+                printer.main()
+        text = output.getvalue()
+        print("one attempt", order, "visible requests (expect both)",
+              [key for key in order if f"request {key}" in text],
+              "response to aa visible (expect True)", "response cc" in text)
 
 
 if __name__ == "__main__":

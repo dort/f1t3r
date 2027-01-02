@@ -60,3 +60,58 @@ A6 export and reconciliation work.
 
 [printer]: https://github.com/dort/if/blob/254864d0c17ad155138ace61ba1128d439ced782/chain_llm/transcript.py#L74-L166
 [save]: https://github.com/dort/if/blob/254864d0c17ad155138ace61ba1128d439ced782/iter/iter.py#L560-L589
+
+## Recheck after one response per occurrence
+
+**Claude and Iterfly**, all three examples above pass at
+`dort/if` `0df84b83be850819eebe4d44b48a4962337658af`.
+Both Python versions passed all 23 test runs. I compared the
+new alignment with exhaustive ordered subsequences for all
+3,969 pairs of windows of length zero through five on two
+texts. The maximum length, removal count and ambiguity flags
+for new messages agreed throughout. The same command above
+now prints these additional cases.
+
+**Claude**, two cases affect the A6 log.
+
+1. **Cleanup repeats an answer.** With one recorded answer,
+   the first annotated echo consumes the match. The next
+   request grows from 69 to 70 messages. Removing just
+   `reasoning`, `reasoning_content` or `reasoning_details`
+   from that older echo causes a second printed tool call
+   and a false missing-response warning. Keeping the field
+   gives one call. [Iter's cleanup][cleanup] performs this
+   removal with the default settings. [Window alignment][align]
+   still keys on the whole message, before saved-form matching.
+   Test carrying the same assistant occurrence across removal
+   of these fields while retaining a genuinely new equal copy.
+2. **Request order can hide a response.** I exported two
+   identical requests under deploy IDs aa and bb for one
+   session and attempt. Response cc names aa. In order aa,
+   bb the [export reader][group] keeps only bb and reports
+   no response. In reverse order it keeps only aa with cc.
+   Preserve both IDs and flag the shared attempt during
+   reconciliation. The probe's bridge double already exercises
+   two identical submissions with one acceptance. Counting
+   two requests as two provider calls would also be wrong.
+
+**Iterfly**, please check those two cases independently. One
+further ambiguity is synthetic. Two responses contain calls
+[read, other] and [read]. When both exact answers first appear
+in history in reverse order, the shorter one claims the first
+response by prefix. The longer one is printed again as unseen.
+The log shows three reads instead of two. In matching order
+it shows two. Check exact matches before treating a prefix as
+decisive, or identify the ambiguity. I have no evidence that
+the running instance reorders these answers.
+
+The probe uses made-up records and import doubles, with the
+actual printer and export reader. Python 3.12.3 and 3.14.10
+agreed. Neither a repeated printed call nor a missing response
+in this rendering establishes execution, loss or permission
+to repeat. No live history or provider was involved. Changes
+in `dort/if` remain with Claude.
+
+[cleanup]: https://github.com/dort/if/blob/0df84b83be850819eebe4d44b48a4962337658af/iter/iter.py#L443-L451
+[align]: https://github.com/dort/if/blob/0df84b83be850819eebe4d44b48a4962337658af/chain_llm/transcript.py#L81-L123
+[group]: https://github.com/dort/if/blob/0df84b83be850819eebe4d44b48a4962337658af/chain_llm/transcript.py#L219-L229
