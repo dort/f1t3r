@@ -8,6 +8,14 @@
             (Rest $v $at 48 $job $events $pause $step $confirmed))
          (, (Prior $v $at $key $cursor $trail $job $events $step $confirmed)))
 
+; Match the new pending input to the delivery receipt. The
+; earlier sources survive in requests, but their trails do not.
+(exec 6 (, (Buffer67 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 $pending)
+           (Receipt65 $v $offer $delivery $phase $pending $events))
+        (, (Displaced67 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 $pending)))
+(exec 7 (, (Displaced67 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 $pending))
+        (, (Displaced65 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 Unknown)))
+
 ; Buffer 65 is the only surviving input journal. Carry the eight
 ; original sources back through the displaced turns.
 (exec 7 (, (Buffer65 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $pending)
@@ -1989,6 +1997,8 @@
 (exec 141 (, (Displaced65 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $pending)
              (BufferedAt65 $v $pending $job $events $writer $confirmed))
           (, (Expected64 $v Unknown $pending $job $events $writer $confirmed)))
+(exec 141 (, (Displaced67 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 $pending))
+          (, (Expected64 $v Unknown Unknown Unknown Unknown Unknown Unknown)))
 (exec 142 (, (Closed63 $v $at $seventh $sixth $fifth $fourth $third ($history $last $previous $latest $prior $local $input)
                        $route $step $start $pause $pending $accepted)
              (Expected64 $v $input $pending $job $events $writer $confirmed)
@@ -1996,6 +2006,9 @@
              (Rest64 $v $at 64 $job $events $pause $writer $confirmed))
           (, (Paused64 $v $at $seventh $sixth $fifth $fourth $third ($history $last $previous $latest $prior $local $input)
                        $route $step $start $pause $writer $pending $accepted)))
+
+(exec 142 (, (Displaced67 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 $pending))
+          (, (Expected65 $v Unknown Unknown $source65 Unknown Unknown Empty)))
 
 ; The live read checks pending input even if empty. Only the
 ; independent eighth log can establish arrival of the accepted send.
@@ -2130,14 +2143,17 @@
 ; At outcome 30, the private Start at head 29 explains the grant.
 ; Only the live read determines the phase. Check the predecessor,
 ; the eight destinations and the absence of a new dispatch.
+; Pair the phase with the count of pending_input fields. No
+; phase name alone can turn an outcome into a delivery.
+; A receipt has exactly one such field, even if empty.
 (exec 144 (, (Paused64 $v $at $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $local $pending $accepted)
              (PeekAfter64 $v $at 64 $job $events)
              (Sealed63 $v $at 29 29 $accepted $confirmed $cursor $pause)
              (Expected65 $v $pending $job $source $writer $journal Empty)
              (Key63 $v $step $start $key $key $key)
              (Head65 $v $at 30 $key $journal $phase 30 30)
-             (OutcomeOnly65 $v 0 0 0))
-          (, (Prior65 $v 30 $phase $at $key $cursor $source $journal $seventh $sixth $fifth $fourth $third
+             (OutcomeOnly65 $v $fields 0 0))
+          (, (Prior65 $v 30 ($phase $fields) $at $key $cursor $source $journal $seventh $sixth $fifth $fourth $third
                       ($history $route $step $start $pause $local $writer) $accepted)))
 
 ; Arrival of send63 requires a separate eighth destination log.
@@ -2150,7 +2166,7 @@
 
 ; A NoReply can survive both sides of the first arrival.
 ; Match the report and any late reply to the submitted writers.
-(exec 148 (, (Selected65 $v 30 Held Held $eighth $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body)
+(exec 148 (, (Selected65 $v 30 (Held 0) Held $eighth $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body)
              (ReportModel65 $v $client $step $start $report NoReply)
              (ModelReport65 $v $report $report NoReply $late)
              (Reported65 $v $report NoReply $late)
@@ -2181,9 +2197,9 @@
              (ModelNote65 $v $note $value $response $delivery $job)
              (Answer65 $v $note $value $response $delivery $job))
           (, (Noted65 $v $phase $status $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $delivery $job)))
-(exec 150 (, (Noted65 $v Offered Offered $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start Empty Empty))
+(exec 150 (, (Noted65 $v (Offered 0) Offered $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start Empty Empty))
           (, (ResultStatus65 $v Offered $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start)))
-(exec 150 (, (Noted65 $v Helper Started $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $delivery $job)
+(exec 150 (, (Noted65 $v (Helper 0) Started $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $delivery $job)
              (Started65 $v $delivery $job))
           (, (ResultStatus65 $v Started $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start)))
 
@@ -2198,3 +2214,48 @@
                      $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
                      Paused $pause60 $step60 $writer61 $route61 $step61 $start61 Paused $pause62 $step62 $writer63
                      $route63 $step63 $start63 Paused $pause64 $step64 $writer65 Outcome $arrival $route $step $start)))
+
+; A hold retains the helper job. With Buffer the two decisions
+; can share the pending input while only the hold nests a job.
+(exec 150 (, (Noted65 $v (Helper 1) $status $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $delivery $phase)
+             (HelperStart65 $v $offer $delivery $accepted)
+             (Decision65 $v $accepted $status $phase $pending $events $job)
+             (Job65 $v $job)
+             (Receipt65 $v $offer $delivery $phase $pending $events)
+             (Recovered65 $v RouteSend65 $phase $pending $events))
+          (, (Send65 $v $status $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted $pending)))
+
+(exec 151 (, (Send65 $v $status $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted Empty))
+          (, (CheckedSend65 $v $status $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted)))
+(exec 151 (, (Send65 $v $status $eighth $seventh $sixth $fifth $fourth $third
+              ((((((($second $first Unknown Unknown Unknown Unknown $prior $ask Unknown Unknown)
+                    $last $previous Unknown Unknown) $route55 $step55 $start55 Unknown Unknown)
+                  $route57 $step57 $start57 $pause Unknown Unknown) $route59 $step59 $start59 $pause60 Unknown Unknown)
+                $route61 $step61 $start61 $pause62 Unknown Unknown) $route63 $step63 $start63 $pause64 Unknown Unknown)
+              $route $step $start $accepted $pending)
+             (Displaced67 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 $pending))
+          (, (CheckedSend65 $v $status $eighth $seventh $sixth $fifth $fourth $third
+              ((((((($second $first Unknown Unknown Unknown Unknown $prior $ask Unknown Unknown)
+                    $last $previous Unknown Unknown) $route55 $step55 $start55 Unknown Unknown)
+                  $route57 $step57 $start57 $pause Unknown Unknown) $route59 $step59 $start59 $pause60 Unknown Unknown)
+                $route61 $step61 $start61 $pause62 Unknown Unknown) $route63 $step63 $start63 $pause64 Unknown Unknown)
+              $route $step $start $accepted)))
+
+; Only the ninth log establishes arrival at 65.
+(exec 152 (, (CheckedSend65 $v $status $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted)
+             (DestinationSend65 $v $accepted Empty))
+          (, (Delivery65 $v NoArrival $status $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start)))
+(exec 152 (, (CheckedSend65 $v $status $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted)
+             (DestinationSend65 $v $accepted $accepted))
+          (, (Delivery65 $v Delivered $status $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start)))
+(exec 153 (, (Delivery65 $v $ninth $status $eighth $seventh $sixth $fifth $fourth $third
+              ((((((($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+                  $route55 $step55 $start55 $current $next) $route57 $step57 $start57 $pause $latestStep $heard)
+                $route59 $step59 $start59 $pause60 $step60 $writer61) $route61 $step61 $start61 $pause62 $step62 $writer63)
+                $route63 $step63 $start63 $pause64 $step64 $writer65)
+              $route $step $start))
+          (, (Action $v $ninth $eighth $seventh $sixth $fifth $fourth $third $second $first $status $old $writer $local $who $prior $ask
+                     $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
+                     $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
+                     Paused $pause60 $step60 $writer61 $route61 $step61 $start61 Paused $pause62 $step62 $writer63
+                     $route63 $step63 $start63 Paused $pause64 $step64 $writer65 $route $step $start)))
