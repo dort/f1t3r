@@ -16,14 +16,14 @@ def receipt_layer(*, transit=False, archive=False, number=None):
         # the preceding input. The oldest pair remains one nested field.
         groups = (("seal, repeated", "local"), ("older, first", "rest"),
                   ("early, middle", "past"))
-        if number == 61:
-            groups += (("latest54, previous54", "journal54"),)
-        if number in (59, 61):
-            groups += (("latest52, previous52", "journal52"),)
+        # The three names above cover the most recent six steps.
+        # Continue backwards by Pause number down to the fixed pair.
+        for n in range(number - 7, 50, -2):
+            groups += ((f"latest{n}, previous{n}", f"journal{n}"),)
         groups += (("initial, previous50", "journal50"),)
         depth, head, oldest = {53: (2, 24, "early"), 55: (3, 25, "initial"),
                                57: (4, 26, "earliest"), 59: (5, 27, "earliest"),
-                               61: (6, 28, "earliest")}[number]
+                               61: (6, 28, "earliest"), 63: (7, 29, "earliest")}[number]
         turns = groups[:depth]
         pair = (f"{oldest}, oldest", "prior")
         reader, replay, bound = f"routeSend{number}", f"routeStart{number}", f"== {head}"

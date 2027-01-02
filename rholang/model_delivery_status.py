@@ -60,9 +60,10 @@ def snapshot(state, run, target, height):
             return []
         if job == ["Offered", offer] and delivery == []:
             return [*view, ["Offered"]]
-        if len(job) == 3 and job[0] == "Buffered":
-            _, (ref, _, _), job = job
-            if job[:1] != ["Held"] or job[3] != ref:
+        match job:
+            case ["Buffered", [ref, _, _], ["Held", _, _, hold] as held] if ref == hold:
+                job = held
+            case ["Buffered", *_]:
                 return []
         if len(delivery) == 3 and delivery[0] == "helper":
             winner = delivery[1]
