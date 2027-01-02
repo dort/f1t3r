@@ -573,7 +573,7 @@ ROUTE_REST_GUARDS = (
 
 def pause_history_guard(pause_number):
     """Pin each reply arity independently of the renderer and the head calculation."""
-    width = {52: 9, 54: 13, 56: 17, 58: 21, 60: 25, 62: 29}[pause_number]
+    width = {52: 9, 54: 13, 56: 17, 58: 21, 60: 25, 62: 29, 64: 33}[pause_number]
     return "[seal, _, [_, _, events]" + ", _" * (width - 3) + "]"
 
 
@@ -2897,6 +2897,8 @@ class Processes:
         send63 = "routeSend63" in bodies
         ask64 = "routeAsk64" in bodies
         pause64 = "routePause64" in bodies
+        input65 = "routeInput65" in bodies
+        require(not input65 or pause64, "input at 65 needs all ten seals")
         require(not pause64 or ask64, "Pause 64 needs the local Ask and nine seals")
         require(not ask64 or send63, "local Ask at 64 needs the confirmed delivery and nine seals")
         require(not send63 or result63, "delivery at 63 needs the outcome and nine seals")
@@ -3160,7 +3162,7 @@ class Processes:
                             "unexpected reader for a later outcome")
                     guards += ROUTE_CHANGE_GUARDS
                 if route_input:
-                    uses = 3 + grant + intake + opening + input53 + input55 + input57 + input59 + input61 + input63
+                    uses = 3 + grant + intake + opening + input53 + input55 + input57 + input59 + input61 + input63 + input65
                     require(self.tokens.count("routeInput") == uses and
                             self.signatures["routeInput"] == self.signatures["spendPast"],
                             "unexpected input reader")
@@ -3428,10 +3430,15 @@ class Processes:
                             "unexpected local Ask and nine-seal reader")
                     guards += route_following_guards(pause62=True)
                 if pause64:
-                    require(self.tokens.count("routePause64") == 3 and
+                    require(self.tokens.count("routePause64") == 3 + input65 and
                             self.signatures["routePause64"] == self.signatures["spendPast"],
                             "unexpected ten-seal reader")
                     guards += route_closed_guards(pause64=True)
+                if input65:
+                    require(self.tokens.count("routeInput65") == 3 and
+                            self.signatures["routeInput65"] == self.signatures["spendPast"],
+                            "unexpected input and ten-seal reader")
+                    guards += route_intake_guards(pause_number=64)
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],

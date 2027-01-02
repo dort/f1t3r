@@ -18,7 +18,7 @@ def install_intake(source, run, *, archive=False, pause_number=None):
     """Use the same projection with the private Rest reader for each depth."""
     if pause_number is not None:
         head, _ = closed.PAUSES[pause_number]
-        depth = {23: "four", 24: "five", 25: "six", 26: "seven", 27: "eight", 28: "nine"}[head]
+        depth = {23: "four", 24: "five", 25: "six", 26: "seven", 27: "eight", 28: "nine", 29: "ten"}[head]
         name, reader = f"RouteInput{pause_number + 1}", f"routeInput{pause_number + 1}"
         parent, replay = f"RoutePause{pause_number}", f"routePause{pause_number}"
         history = pause_history(head)

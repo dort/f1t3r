@@ -254,10 +254,6 @@ def checked_turns(run, reader, at, views, *, displaced, at_rest):
         else:
             check_input_trail(item, item["buffer"], previous, prior_journal, writers)
         previous, prior_journal = item, journal
-    # Reject a missing or reused writer visible in this one peek before
-    # paging. The final manifest still checks against every earlier page.
-    require(all(isinstance(w, str) and w for w in writers) and len(set(writers)) == len(writers),
-            "missing or repeated writer in sealed turns")
     return first, fields, chunk, writers, turns
 
 
@@ -330,6 +326,10 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
             case _:
                 raise ValueError("missing current input")
 
+    # Include the live input, Step and any rollback in the first peek's
+    # writer check. The final manifest still checks against older pages.
+    require(all(isinstance(w, str) and w for w in writers) and len(set(writers)) == len(writers),
+            "missing or repeated writer in route observation")
     proof = rest.follow(run, batch, heights, capacity, first, fields, view[1], writers, change=None,
                         min_head=minimum, max_head=max_head)
     last = proof["next"]

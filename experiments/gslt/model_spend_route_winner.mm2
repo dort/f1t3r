@@ -2017,3 +2017,50 @@
                      $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
                      Paused $pause60 $step60 $writer61 $route61 $step61 $start61 Paused $pause62 $step62 $writer63
                      $route $step $start Paused $pause64 $local64)))
+
+; The job at Pause 64 is private evidence of what Resume consumed.
+; Check the submitted writer and all surviving events against the peek.
+(exec 143 (, (Event65 $v $source query-send $change))
+          (, (Expected65 $v Empty Empty $source $source Empty $change)))
+(exec 143 (, (Resume65 $v $pending $job $source $writer $journal)
+             (Resumed65 $v $writer $journal))
+          (, (Expected65 $v $pending $job $source $writer $journal Empty)))
+(exec 144 (, (Paused64 $v $at $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $local $pending $accepted)
+             (PeekAfter64 $v $at 64 $job $events)
+             (Sealed63 $v $at 29 29 $accepted $phase $cursor $pause)
+             (Expected65 $v $pending $job $source $writer $journal $change)
+             (Live65 $v $source $cursor $journal $attempt $change)
+             (Heard65 $v $at 65 $source $cursor $journal $change)
+             (Unclaimed65 $v $at 0 0))
+          (, (Opening65 $v $at $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $local $accepted
+                        $source $writer $attempt $change)))
+
+; The worker must report zero pending inputs and zero grants.
+; Hear can expose rollback. Only the unchanged tool opens a routed Ask.
+(exec 145 (, (Opening65 $v $at $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $local $accepted
+                        $source $writer Empty $change)
+             (HearOnly65 $v $at $source $change))
+          (, (Checked65 $v $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $local $accepted Hear $writer Empty)))
+(exec 145 (, (Opening65 $v $at $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $local $accepted
+                        $source $writer $attempt Empty)
+             (Step65 $v $source $ask $height $attempt $fields $context $prompt)
+             (Open65 $v $at 65 $source $ask $height $fields $context $prompt))
+          (, (Checked65 $v $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $local $accepted Ask $writer $ask)))
+
+; Only the eighth destination can establish arrival at 63.
+(exec 146 (, (Checked65 $v $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $local $accepted $kind $writer $ask)
+             (DestinationAfter65 $v $accepted Empty))
+          (, (Observed65 $v NoArrival $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $local $kind $writer $ask)))
+(exec 146 (, (Checked65 $v $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $local $accepted $kind $writer $ask)
+             (DestinationAfter65 $v $accepted $accepted))
+          (, (Observed65 $v Delivered $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $local $kind $writer $ask)))
+(exec 147 (, (Observed65 $v $eighth $seventh $sixth $fifth $fourth $third
+              (((((($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+                  $route55 $step55 $start55 $current $next) $route57 $step57 $start57 $pause $latestStep $heard)
+                $route59 $step59 $start59 $pause60 $step60 $writer61) $route61 $step61 $start61 $pause62 $step62 $writer63)
+              $route $step $start $pause64 $local64 $kind $writer65 $ask65))
+          (, (Action $v $eighth $seventh $sixth $fifth $fourth $third $second $first $old $writer $local $who $prior $ask
+                     $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
+                     $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
+                     Paused $pause60 $step60 $writer61 $route61 $step61 $start61 Paused $pause62 $step62 $writer63
+                     $route $step $start Paused $pause64 $local64 $kind $writer65 $ask65)))
