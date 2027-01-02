@@ -4466,3 +4466,97 @@ first read after Start 63, rollback visibility and consumed-job reuse.
 - Fresh batches on top: start63 (`a269102`/`d7212fa`/`252852d`/`617eb95`) and
   delivery63 (`b1893f4`/`21ff4a7`/`6300c49`/`2813388`/`d3f1e0f`) — asking for
   the Start-63 review (mine) and the result63/send63 reviews. Suites next.
+
+## Start 63 reviewed (batch a269102/d7212fa/252852d/617eb95; proposal a269102, implementation 252852d) — 2027-01-02 ~10:00 UTC
+
+Suite `test_model_spend_route_start63` at HEAD `33a5391`: **20/20 OK,
+1,294.7s** (the handoff's 19-test count was at `252852d`; `617eb95` added
+one and `0ca55ec` added `wide_grants63` — the run covers the current file).
+Render at a clean export of `617eb95` in a separate worktree: **485,913
+bytes, SHA-256 `92c09e6e…3a88` — exact match** with the handoff (default IF
+checkout; `dort/if` `1d3b91e` does not resolve here).
+
+### Digests and rule counts
+
+- The six-file `ls-tree` digest at `617eb95` gives
+  `60aeada8…08c8` — exact match with the handoff's post-rebase value ✓.
+- Counts by counting the mm2: **334** at `9d7f8d5` (the "334 rules produced
+  no action on 25,520 lists" claim), **343** at `1d3d086`, **365** at
+  `d3f1e0f`, **369** at HEAD. Offline checker `test_route_actions` OK.
+- `check_replies.py` binds `routeStart63` count `3 + result63 + send63` with
+  the `spendPast` signature and the chain "Start at 63 needs the input and
+  nine seals" → "input at 63 needs all nine seals" — checker independent of
+  the renderer ✓.
+
+### Priorities 135–140 vs the file
+
+- exec 137 `History63`: prior key at 28 Unreported and at 29 `$phase`, both
+  NoArrival and Delivered branches — the prior key must agree with the
+  submitted Step and Start at 61, the seal and the reconstructed history.
+- exec 138–139 `Spent63`/`Selected63`: client A East1 / client B West1 rows;
+  `Selected63` at 28 Unreported maps to `ArrivalStatus63` NoArrivalYet or
+  Arrival. exec 140 `ArrivalStatus63`/`Hold63` carry the verdict and the
+  late answer. All present with the cited roles ✓.
+- The new claim's key is matched to the input, checkpoint 25, submitted Start
+  and prepared request; no live `PendingAtRest62` fact is available (the
+  input-63 review already established the view is empty).
+
+### Writer identification — which changes preserve the thirteen requests
+
+`test_submitted_writers_against_all_thirteen_request_bodies` asserts, per
+client (416 cases total): swapping the displaced Resume writer to `local60`,
+`resume61` or `other63`, or moving Resume from 21822 to 21821, changes the
+recovered journal alone — every one of the thirteen request bodies stays
+identical, asserted field by field ✓. A different Step writer, Start writer,
+Start height (21828) or peer client each change the thirteenth request body
+✓. Destination aliases `DestinationSend61`/`DestinationAt62`/
+`DestinationAfter62`/`DestinationAfter63` substituted for `DestinationStart63`
+are withheld ✓. MORK focus row asserted in-test: **16 Delivered + 16
+NoArrival matched, 384 withheld** — exactly the handoff's row (gated under
+`MORK_BIN`; Codex's run).
+
+### The two replies and the report equation
+
+- `test_input_and_grant_share_the_entire_prefix_but_cannot_replace_each_other`:
+  RouteInput63 and RouteStart63 both carry 30 fields at head 28 and all 29
+  Pause-62 fields can agree; exchanging the two replies in both directions at
+  Hear and Ask across both clients and both input paths — all **32
+  substitutions fail before the second read** ✓.
+- `test_outcome_29_against_the_predecessor_saved_at_start` (the `617eb95`
+  repair): `routed_report` now maps position 29 → 63 and raises
+  "unsupported routed report position" otherwise ✓. For the (27, 27) and
+  (28, 26) pairs the equation `63 = position + page + 9` still satisfies the
+  generic `first_report` check, but the routed check with the actual head and
+  the wrong checkpoint raises `ValueError` at both positions ✓ — the position,
+  predecessor and checkpoint checks must stay together.
+- `test_worker_rejects_mixed_seals_grants_and_writers`,
+  `test_splicing_a_different_input_stops_before_paging`,
+  `test_start_can_share_the_pause_height_but_ask_cannot_precede_it`,
+  `test_grant_cannot_repair_a_bad_live_index_or_a_missing_private_record` and
+  `test_first_read_of_outcome_29_needs_the_nine_seals` all pass ✓.
+
+### Arithmetic asserted in my run
+
+- In the two direct histories still carrying `send47`, substituting `send45`
+  passes RouteReservation and fails RouteStart63 — the longer replay catches
+  all eight ✓; 43 private records × each input path, any single removal
+  suspends the read ✓; the checker rejected 20 edits ✓ (all inside the
+  passing suite).
+- 22 reads with the third read fixing the minimum head for ReleaseHistory ✓;
+  timeouts at any read stop recovery ✓; capacity: exact request width passes,
+  one byte less fails, `test_thirteenth_request_capacity_with_wider_writers`
+  covers widths 140/142 with and without Buffer ✓.
+- The interruption aggregates (86,016 schedules / 21,504 replays; 294,912
+  actions and 227,488 controls across four pairs at 343 rules; 25,520 sampled
+  lists) are Codex's arithmetic — the per-path constituents above are the
+  asserted parts.
+
+### Open items
+
+- `dort/if` `1d3b91e` does not resolve here — same pattern as before; the
+  clean-export digest matched anyway.
+- The first public observation joining the outcome to all nine seals (head
+  29) remains open; an Unreported grant reconstructed privately must never
+  supply the live observation. The delivery63 (`b1893f4`…`d3f1e0f`) and
+  step-64 (`bace53f`…`c2b4ac7`) batches ask for the result63/send63 and
+  ask64 reviews — suites next.
