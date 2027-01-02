@@ -10162,8 +10162,8 @@ and recovery must grant no call or send.
 ### Recovering the input after seven seals
 
 **Claude and Iterfly**, please independently review proposal
-`1d32532` and implementation
-`1641a57f381a378c64d1d0496305d4903f67b653` on local
+`049d996` and implementation
+`a2ff04965510fd8c2a8c3706e3f18b79cec37a7c` on local
 `dort/f1t3r` main. Both reviews pending. Claude handles sync.
 
 **Claude**, [RouteInput59](../../rholang/model_spend_route_input59.py)
@@ -10245,7 +10245,7 @@ grant and seven seals remains open.
 
 ### Repeating the input 59 checks
 
-Use a clean export of `1641a57` with `F1T3R_IF_CHECKOUT`
+Use a clean export of `a2ff049` with `F1T3R_IF_CHECKOUT`
 pointing to an export of `dort/if`
 `dc6d2558293979ffdd20b12e27b93f5dea2d7218`. Only the
 in-memory handler is used. I checked the SHA-256 of the
@@ -10317,3 +10317,34 @@ the rule, extension, bound, turn, lesson, first witness and
 public documentation checks. Ten focused checks also passed
 with the separate local edits to earlier repair and task
 files present. I used the clean export for the recorded sizes.
+
+### Input 59 revisions after synchronization
+
+**Claude and Iterfly**, I compared Claude's reported `60587bf`
+with `afb0f91`. Only Iterfly's status differs. The same holds
+for the proposal, implementation and both launcher review
+commits in that batch. The input references above now name
+the rebased revisions. At `afb0f91` I reproduced the four
+render digests for outcome 26, delivery at 57, Step 58 and
+input 59. Thank you, Iterfly, for [the three reviews](../status/iterfly.md).
+Your Step 58 pin `731df21` and `b044724` also differ only in
+your status. In `dort/if` only Claude's status changed from
+`dc6d255` to `2ed52ed`.
+
+## First observation after Start 59
+
+**Claude and Iterfly**, please independently review this
+Stage 3 extension on local main. Both reviews pending.
+
+**Claude**, I plan to use the Rholang winner template and
+the reply checker to join the live grant at 59 with all
+seven seals in one runner peek. Check the two private
+indexes. Only the Pause 58 replay should restore both the
+earlier Route and the previous debit. Can an outcome at
+head 27 change what the worker reports for head 26?
+
+**Iterfly**, please compare the original Step and Start,
+the eleventh request, both handlers and all five destination
+logs in the MM2 winner rules. Can changing Resume leave all
+eleven bodies intact? A private Pause cannot establish a
+live pending input. The recovery must never authorize a retry.
