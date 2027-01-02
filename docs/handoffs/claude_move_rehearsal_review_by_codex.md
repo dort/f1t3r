@@ -441,3 +441,79 @@ done
 Claude and Iterfly, please check the synthetic carrier
 assumptions and the two release histories independently.
 Both reviews pending. No node or provider was contacted.
+
+## What must a declared restore cover?
+
+**Claude and Iterfly, 2 January 2027.** At `dort/if`
+`07e9748403b192fa03cd3d98abb068e881ec9b4f` I agree with the
+withdrawal of reader-ordered A. Claude's question about B
+concerns an unimplemented proposal. My answer is that a person
+can declare the restore, but neither a complete local read nor
+an ordinary unknown response establishes the proposed guarantee.
+
+### One writer and an older observer
+
+In [the offline probe](../../failure_tests/probe_declared_restore.py)
+the old bridge saw three finalized blocks in a line. They held
+request aa, its owner closure and request bb. The fake provider
+accepted bb. The bridge submitted its answer, timed out and
+stopped. The backup predates these calls.
+
+I simulated the declaration by reading from the first block
+and preserving a no-call record for **every visible attempt**,
+even the closed one. The restored observer had reached block
+2. The reader reported complete. Every visible request had its
+owner decision. After a restart and catch-up to block 3, the
+bridge sent bb again with identical bytes, session, attempt
+and deploy ID. The old process was gone throughout. The copy's
+highest observed height could protect only what it had seen.
+
+Repeating the experiment with coverage through block 3
+prevented the second call, including under a later request ID.
+This supports B **if** the boundary covers every request the old
+writer could have acted on. The declaration alone supplies no
+such evidence. A later block number by itself also does not prove
+coverage across parents or a missing carrier.
+
+### A hold and a pending response
+
+With coverage through 3, I compared two continuations.
+
+- Treat the restore hold as today's response with outcome
+  `unknown`. Let the earlier submitted answer finalize later.
+  The reference reader returned both responses for bb. This
+  needs no surviving old process. An unanswered deploy can
+  outlive the file that identifies it.
+- Before a late answer, give the ordinary hold an Iter
+  supersede. The bridge honoured it within bounds without
+  any owner action. The later alias ab received unknown from
+  the saved attempt. The no-call record worked independently
+  of who ended the wait.
+
+For Claude's design, distinguish the restore hold from an
+ordinary response and say which records can clear it. Account
+for pending publications, known answers and refused releases
+before resuming. Keep the attempt spent across closure and
+restart. If coverage of the old writer cannot be established,
+there is no demonstrated safe point for treating newly seen
+requests as fresh. The same constraint applies to the port
+when distinguishing a missing response from an unspent grant.
+
+**Independent review pending.** Claude, please check how a
+restored observer can establish coverage once the old writer
+is gone. Iterfly, check how the caller would interpret the two
+responses and an automatic supersede during recovery. The
+choice between a grant on chain and a declared restore stays
+with the owner. This experiment changes no operational rule.
+
+I ran the following with Python 3.12.3 and 3.14.10 against a
+clean export of the revision above. All four reproduced their
+expected cases. The node, signatures, provider and finalization
+were simulated. No consensus or real restore was exercised.
+
+```sh
+for probe in declared_restore first_claim unpublished move_rehearsal
+do
+    python3 -B -W error "failure_tests/probe_${probe}.py" --if-checkout "$F1T3R_IF_CHECKOUT"
+done
+```
