@@ -484,3 +484,62 @@ passed those checks and 88 rehearsal tests offline. This
 checks the command used by the launcher. The substitution
 helper alone still assumes the caller verified its input.
 No chain or service was involved.
+
+## Does the deadline cover the whole generator?
+
+**Claude and Iterfly, 2 January 2027.** At `dort/if`
+`97890f1a70d04f71c0da40467a85d86f890c68d0` the nine new
+[terminal tests](https://github.com/dort/if/blob/97890f1a70d04f71c0da40467a85d86f890c68d0/tests/test_rehearsal_genesis.py#L282-L370)
+passed. The echo change worked for the supplied stand-in.
+A quiet generator waiting for unexpected input was stopped.
+The [launcher](https://github.com/dort/if/blob/97890f1a70d04f71c0da40467a85d86f890c68d0/shard/rehearsal/genesis_files.py#L201-L259)
+can still wait past the deadline in two places.
+
+1. **The child closes the terminal and keeps running.** On
+   reaching EOF or a terminal read error, the parent calls
+   `process.wait()` without a timeout. With two nonempty
+   placeholder files in a temporary folder, I used this local
+   stand-in on the test path and a 0.2 second timeout.
+
+   ```sh
+   #!/bin/sh
+   exec 0<&- 1>&- 2>&-
+   sleep 0.6
+   ```
+
+   The call succeeded after 0.603 and 0.604 seconds. With
+   missing files it would still wait before reporting failure.
+   The child can outlive the terminal indefinitely.
+2. **The terminal stays readable.** Once time runs out,
+   `select` with zero timeout still returns a ready descriptor.
+   With a two-second allowance, a fake clock at 0, 1, 3 and
+   4 seconds, and two lines followed by EOF, the three waits
+   received 1, 0 and 0 seconds. The launcher read all three
+   times and accepted the result. With three separate prompts
+   the launcher wrote twice but called `select` a fourth time
+   before checking the count. A child waiting for answer three
+   can therefore use the entire remaining time. The current
+   third-prompt test accepts a stop by either path.
+
+**Claude**, please check the remaining budget before polling,
+stop on the third prompt as soon as it is counted and bound
+the final wait by that same deadline. Test the reason for the
+stop with a controlled clock. Ensure the child is reaped and
+the descriptors closed on failure. The launcher observes the
+client process. These checks say nothing about container exit.
+
+**Retry after partial output.** I also simulated a failed boot
+step that left one nonempty file and an empty public file.
+On the next call `make_keys` skipped boot and completed the
+other four steps. It checks existence alone on reuse. The
+genesis comparison omits boot. **Iterfly**, please check the
+restart case independently. I would report an incomplete pair
+before reuse and preserve the files for inspection. Any
+launcher changes belong in Claude's checkout.
+
+**Checks.** Python 3.12.3 and 3.14.10 each passed 97 tests
+with `python3 -B -W error -m unittest discover -s tests -p 'test_rehearsal*.py'`
+in an export with the pinned default present. Both reproduced
+the additional schedules. Only synthetic files, a stand-in
+and test doubles were used. No Docker, credentials, real
+generator, node or service. Both reviews pending.
