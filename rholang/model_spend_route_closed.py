@@ -12,9 +12,10 @@ from .protocol import check_receipt, run_id
 
 # The oldest two seals share one nested field. Each later private
 # turn contributes its seal, its predecessor, its journal and trail.
-# The bounds are specific to these four installations.
+# The bounds are specific to the listed installations.
 PAUSES = {52: (23, "routeReservation"), 54: (24, "routeStart53"),
-          56: (25, "routeStart55"), 58: (26, "routeStart57")}
+          56: (25, "routeStart55"), 58: (26, "routeStart57"),
+          60: (27, "routeStart59")}
 
 
 def closed_layer(*, archive=False, number=None):
@@ -24,11 +25,13 @@ def closed_layer(*, archive=False, number=None):
     if number is not None:
         head, replay = PAUSES[number]
         reader, counter = f"routePause{number}", number + 1
-        groups = (("seal, repeated", "local"), ("older, first", "rest"), ("early, middle", "past"),
-                  ("initial, previous50", "journal50"))
+        groups = (("seal, repeated", "local"), ("older, first", "rest"), ("early, middle", "past"))
         turns = groups[:head - 22]
+        for n in range(number - 8, 48, -2):
+            label = "initial" if n == number - 8 else f"first{n}"
+            turns += ((f"{label}, previous{n}", f"journal{n}"),)
         pair = {52: groups[1], 54: ("early, oldest", "journal48"), 56: ("initial, oldest", "journal48"),
-                58: ("first48, oldest", "journal48")}[number]
+                58: ("first48, oldest", "journal48"), 60: ("first48, oldest", "journal48")}[number]
         bound = f'index.nth(0) == {head} and facts.nth(2) == ["At", ["Number", {counter}]]'
         prefix = "".join(f"{seals}, {journal}, _, " for seals, journal in turns)
         pattern = f"[{prefix}[{pair[0]}, {pair[1]}, _], [{grant}]]"
@@ -257,7 +260,7 @@ def check_input_trail(item, trail, previous, journal, writers):
 
 
 def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=None, outcome=None, archive=None,
-            delivery=None, pause52=None, pause54=None, pause56=None, pause58=None, max_head=22):
+            delivery=None, pause52=None, pause54=None, pause56=None, pause58=None, pause60=None, max_head=22):
     """A later input may project this Rest privately. Check it before reading further."""
     require(outcome is None or winner is None, "conflicting input phases")
     require(live is None or (winner is None and outcome is None), "input requires a sealed predecessor")
@@ -279,6 +282,9 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
     if pause58 is not None:
         require(pause56 is not None, "missing Pause 56")
         views.append(pause58)
+    if pause60 is not None:
+        require(pause58 is not None, "missing Pause 58")
+        views.append(pause60)
     queued, check = delivery if delivery is not None else ([], None)
     at_rest = live is None and winner is None and outcome is None
     first, fields, chunk, writers, turns = checked_turns(
@@ -320,7 +326,7 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
         key, phase = {21: ("result", "rest" if at_rest and len(turns) == 1 else "prior_rest"),
                       22: ("outcome", "rest"), 23: ("outcome51", "rest52"),
                       24: ("outcome53", "rest54"), 25: ("outcome55", "rest56"),
-                      26: ("outcome57", "rest58")}[item["position"]]
+                      26: ("outcome57", "rest58"), 27: ("outcome59", "rest60")}[item["position"]]
         proof[key] = last
         proof[phase] = rest_phase(item, journal)
         chunk = rows

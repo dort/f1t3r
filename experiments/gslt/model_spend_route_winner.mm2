@@ -8,10 +8,13 @@
             (Rest $v $at 48 $job $events $pause $step $confirmed))
          (, (Prior $v $at $key $cursor $trail $job $events $step $confirmed)))
 
-; Buffer 61 must match the live receipt. Its six source IDs still
-; have to agree with the sealed requests and the current grant.
+; Match Buffer 61 to the live receipt or the job surviving Pause.
+; Both paths still require the six original request sources.
 (exec 9 (, (Buffer61 $v $source49 $source51 $source53 $source55 $source57 $source59 $pending)
            (Receipt59 $v $offer $delivery $phase $pending $events))
+        (, (Displaced61 $v $source49 $source51 $source53 $source55 $source57 $source59 $pending)))
+(exec 9 (, (Buffer61 $v $source49 $source51 $source53 $source55 $source57 $source59 $pending)
+           (Queued61 $v $pending))
         (, (Displaced61 $v $source49 $source51 $source53 $source55 $source57 $source59 $pending)))
 (exec 10 (, (Displaced61 $v $source49 $source51 $source53 $source55 $source57 $source59 $pending))
          (, (Displaced59 $v $source49 $source51 $source53 $source55 $source57 Unknown)))
@@ -1349,3 +1352,49 @@
           (, (Action $v $sixth $fifth $fourth $third $second $first $old $writer $local $who $prior $ask
                      $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
                      $route57 $step57 $start57 Paused $pause $latestStep $heard $route $step $start $local60)))
+
+; Pause seals the Note at 27. Match its submitted confirmation
+; and Pause, and both copies of the preceding seal at 26.
+(exec 124 (, (Noted59 $v Sealed Archived $fifth $fourth $third $history $route $step $start $delivery $phase)
+             (Head59 $v $at 27 $key $journal Sealed 27 27)
+             (Copies60 $v $at 26 27 $seal $at 26 26 $seal)
+             (Confirmed59 $v $delivery $accepted $phase $cursor $pause)
+             (Sealed59 $v $at 27 27 $accepted $phase $cursor $pause)
+             (Read59 $v $at 27 27 $phase $cursor $pending))
+          (, (Closed59 $v $at $fifth $fourth $third $history $route $step $start $pause $pending $accepted)))
+
+; Event leaves no events for this Step. Resume retains Ask and
+; Pause. Only a new Buffer retains the time of confirmation.
+(exec 124 (, (Event59 $v $input query-send Empty))
+          (, (Expected60 $v $input Empty Empty Empty Unknown Unknown)))
+(exec 124 (, (ResumedAt59 $v $input $events $writer))
+          (, (Expected60 $v $input Empty Empty $events $writer Unknown)))
+(exec 124 (, (Displaced61 $v $source49 $source51 $source53 $source55 $source57 $source59 $pending)
+             (BufferedAt61 $v $pending $job $events $writer $confirmed))
+          (, (Expected60 $v Unknown $pending $job $events $writer $confirmed)))
+(exec 125 (, (Closed59 $v $at $fifth $fourth $third ($history $last $previous $latest $prior $local $input)
+                       $route $step $start $pause $pending $accepted)
+             (Expected60 $v $input $pending $job $events $writer $confirmed)
+             (PeekAfter60 $v $at 60 $job $events)
+             (Rest60 $v $at 60 $job $events $pause $writer $confirmed))
+          (, (Paused60 $v $at $fifth $fourth $third ($history $last $previous $latest $prior $local $input)
+                       $route $step $start $pause $writer $pending $accepted)))
+
+; A private replay cannot establish a live pending input. The
+; sixth destination log alone distinguishes an arrival at 59.
+(exec 126 (, (Paused60 $v $at $fifth $fourth $third $history $route $step $start $pause $writer $pending $accepted)
+             (PendingAtRest60 $v $at $pending)
+             (DestinationAfter60 $v $accepted Empty))
+          (, (AtRest60 $v NoArrival $fifth $fourth $third $history $route $step $start $pause $writer)))
+(exec 126 (, (Paused60 $v $at $fifth $fourth $third $history $route $step $start $pause $writer $pending $accepted)
+             (PendingAtRest60 $v $at $pending)
+             (DestinationAfter60 $v $accepted $accepted))
+          (, (AtRest60 $v Delivered $fifth $fourth $third $history $route $step $start $pause $writer)))
+(exec 127 (, (AtRest60 $v $sixth $fifth $fourth $third
+              (((($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+                $route55 $step55 $start55 $current $next) $route57 $step57 $start57 $pause $latestStep $heard)
+              $route $step $start $pause60 $step60))
+          (, (Action $v $sixth $fifth $fourth $third $second $first $old $writer $local $who $prior $ask
+                     $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
+                     $route57 $step57 $start57 Paused $pause $latestStep $heard $route $step $start
+                     Paused $pause60 $step60)))
