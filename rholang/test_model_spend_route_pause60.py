@@ -26,7 +26,7 @@ class Reads(Original):
 
 
 def evidence(commands, buffered, writer, when, view, proof, logs, *, atom=None,
-             destination="DestinationAfter60"):
+             destination="DestinationAfter60", displaced=False):
     """Compare the submitted Pause and delivery decision with the two readings and six logs."""
     atom = atom or atoms()
 
@@ -40,9 +40,9 @@ def evidence(commands, buffered, writer, when, view, proof, logs, *, atom=None,
     phase = ["OwnerConfirmed", accepted[3], hold, owner]
     snapshot = [*prior, "Sealed", saved, [at, count, slot, [], phase], trail]
     rows, verdict = outcome_evidence(args, resumed, ref, handlers, answer, "Archived", snapshot, proof,
-                                     logs[:5], arrival, atom=atom, displaced=buffered)
+                                     logs[:5], arrival, atom=atom, displaced=buffered or displaced)
     item, rest = proof["outcome59"], proof["rest60"]
-    pending = rest["job"][1] if rest["job"] else []
+    pending = ["Unknown"] if displaced else rest["job"][1] if rest["job"] else []
     _, position, size, _ = ref.cursor
     cursor = ["Checkpoint", position + 1, size + 4, "pause60"]
     rows.extend([
@@ -60,7 +60,9 @@ def evidence(commands, buffered, writer, when, view, proof, logs, *, atom=None,
     if "pending_input" in item:
         rows.append(("PendingAtRest60", str(item["observed"]), atom(item["pending_input"])))
     suffix = [["Ask", writer, 21700], ["Pause", "pause60", 21700]]
-    if buffered:
+    if displaced:
+        writer = "Unknown"
+    elif buffered:
         sources = [r.full[2][1] for r in requests(args, ref)]
         pending = ["held59", "input61", "query-send"]
         expected = [["Buffered", "input61", 21670], ["Recorded", "owner59", when], *suffix]

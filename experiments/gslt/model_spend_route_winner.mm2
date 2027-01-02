@@ -8,6 +8,14 @@
             (Rest $v $at 48 $job $events $pause $step $confirmed))
          (, (Prior $v $at $key $cursor $trail $job $events $step $confirmed)))
 
+; Buffer 63 consumes the whole surviving journal. Keep the seven
+; archived sources and check the pending job against this receipt.
+(exec 8 (, (Buffer63 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $pending)
+           (Receipt61 $v $offer $delivery $phase $pending $events))
+        (, (Displaced63 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $pending)))
+(exec 9 (, (Displaced63 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $pending))
+        (, (Displaced61 $v $source49 $source51 $source53 $source55 $source57 $source59 Unknown)))
+
 ; Match Buffer 61 to the live receipt or the job surviving Pause.
 ; Both paths still require the six original request sources.
 (exec 9 (, (Buffer61 $v $source49 $source51 $source53 $source55 $source57 $source59 $pending)
@@ -1372,6 +1380,8 @@
 (exec 124 (, (Displaced61 $v $source49 $source51 $source53 $source55 $source57 $source59 $pending)
              (BufferedAt61 $v $pending $job $events $writer $confirmed))
           (, (Expected60 $v Unknown $pending $job $events $writer $confirmed)))
+(exec 124 (, (Displaced63 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $pending))
+          (, (Expected60 $v Unknown Unknown Unknown Unknown Unknown Unknown)))
 (exec 125 (, (Closed59 $v $at $fifth $fourth $third ($history $last $previous $latest $prior $local $input)
                        $route $step $start $pause $pending $accepted)
              (Expected60 $v $input $pending $job $events $writer $confirmed)
@@ -1407,6 +1417,8 @@
 (exec 126 (, (Resume61 $v $pending $job $source $writer $journal)
              (Resumed61 $v $writer $journal))
           (, (Expected61 $v $pending $job $source $writer $journal Empty)))
+(exec 126 (, (Displaced63 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $pending))
+          (, (Expected61 $v Unknown Unknown $source61 Unknown Unknown Empty)))
 (exec 127 (, (Paused60 $v $at $fifth $fourth $third $history $route $step $start $pause $local $pending $accepted)
              (PeekAfter60 $v $at 60 $job $events)
              (Sealed59 $v $at 27 27 $accepted $phase $cursor $pause)
@@ -1570,3 +1582,44 @@
                      $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
                      $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
                      Paused $pause60 $step60 $writer61 Outcome $arrival $route $step $start)))
+
+; The submitted Start and decision must name the same accepted
+; offer. Match the actual receipt and the replacement's result.
+(exec 133 (, (Noted61 $v Helper $status $sixth $fifth $fourth $third $history $route $step $start $delivery $phase)
+             (HelperStart61 $v $offer $delivery $accepted)
+             (Decision61 $v $accepted $status $phase $pending $events)
+             (Receipt61 $v $offer $delivery $phase $pending $events)
+             (Recovered61 $v RouteSend61 $phase $pending $events))
+          (, (Send61 $v $status $sixth $fifth $fourth $third $history $route $step $start $accepted $pending)))
+
+; Only the intact history can name a previous Resume. With Buffer
+; 63 the writer of each displaced input and local Step is unknown.
+(exec 134 (, (Send61 $v $status $sixth $fifth $fourth $third $history $route $step $start $accepted Empty))
+          (, (CheckedSend61 $v $status $sixth $fifth $fourth $third $history $route $step $start $accepted)))
+(exec 134 (, (Send61 $v $status $sixth $fifth $fourth $third
+              ((((($second $first Unknown Unknown Unknown Unknown $prior $ask Unknown Unknown)
+                  $last $previous Unknown Unknown) $route55 $step55 $start55 Unknown Unknown)
+                $route57 $step57 $start57 $pause Unknown Unknown) $route59 $step59 $start59 $pause60 Unknown Unknown)
+              $route $step $start $accepted $pending)
+             (Displaced63 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $pending))
+          (, (CheckedSend61 $v $status $sixth $fifth $fourth $third
+              ((((($second $first Unknown Unknown Unknown Unknown $prior $ask Unknown Unknown)
+                  $last $previous Unknown Unknown) $route55 $step55 $start55 Unknown Unknown)
+                $route57 $step57 $start57 $pause Unknown Unknown) $route59 $step59 $start59 $pause60 Unknown Unknown)
+              $route $step $start $accepted)))
+
+; The seventh destination alone establishes arrival at 61.
+(exec 135 (, (CheckedSend61 $v $status $sixth $fifth $fourth $third $history $route $step $start $accepted)
+             (DestinationSend61 $v $accepted Empty))
+          (, (Delivery61 $v NoArrival $status $sixth $fifth $fourth $third $history $route $step $start)))
+(exec 135 (, (CheckedSend61 $v $status $sixth $fifth $fourth $third $history $route $step $start $accepted)
+             (DestinationSend61 $v $accepted $accepted))
+          (, (Delivery61 $v Delivered $status $sixth $fifth $fourth $third $history $route $step $start)))
+(exec 136 (, (Delivery61 $v $seventh $status $sixth $fifth $fourth $third
+              ((((($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+                 $route55 $step55 $start55 $current $next) $route57 $step57 $start57 $pause $latestStep $heard)
+               $route59 $step59 $start59 $pause60 $step60 $writer61) $route $step $start))
+          (, (Action $v $seventh $sixth $fifth $fourth $third $second $first $status $old $writer $local $who $prior $ask
+                     $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
+                     $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
+                     Paused $pause60 $step60 $writer61 $route $step $start)))

@@ -37,13 +37,17 @@ class Reads(Original):
     model = result.MODEL
 
 
-def evidence(commands, buffered, ref, handlers, answer, label, view, proof, logs, arrival):
+def evidence(commands, buffered, ref, handlers, answer, label, view, proof, logs, arrival, *,
+             atom=None, displaced=False):
     """Keep the actual submissions and handler evidence outside the runner read."""
-    atom = atoms()
+    atom = atom or atoms()
     prior = view[:-4]
     rows, verdict = pause_evidence(commands, buffered, "local60", 21670, prior, proof, logs,
-                                   atom=atom, destination=DESTINATIONS[-1])
-    writer, _ = input_rows(rows, atom, buffered, view[-1], ref, [])
+                                   atom=atom, destination=DESTINATIONS[-1], displaced=displaced)
+    if displaced:
+        writer = "Unknown"
+    else:
+        writer, _ = input_rows(rows, atom, buffered, view[-1], ref, [])
     previous, old = commands[2], prior[0][1][3]
     key = [previous.step, previous.grant[0]]
     rows.append(("Key59", *key, atom(key), atom([old[3], old[0]]), atom(proof["outcome59"]["key"])))
@@ -66,6 +70,39 @@ class Result61Fixture(Start61Fixture):
         done = self.apply(held, "owner", confirm, "owner61", 21770, "Recorded")
         recorded = self.apply(queued, "owner", confirm, "owner61", 21770, "Recorded")
         return held, queued, done, recorded
+
+    def compare_at61(self, client53, client55, scenarios, verdict_key, verify):
+        # A new Buffer erases earlier journals. Exercise each surviving
+        # journal in both encodings, with both clients at 57, 59 and 61.
+        prefixes, examples = set(), set()
+
+        def compare(previous, args, logs, client, encoding, seen):
+            source = previous[7][0][1]
+            if (source, encoding) in prefixes:
+                return
+            prefixes.add((source, encoding))
+            before57 = self.histories57(previous, args, logs, client, encoding)
+
+            def extend(histories, advance):
+                for history in histories:
+                    for who in (A, B):
+                        yield from advance(*history, who, encoding)
+
+            before59 = extend(before57, self.histories59)
+            for pause, prior, records in extend(before59, self.histories61):
+                # The journal may still refer to input 43 when all
+                # later inputs were direct. Group by the last Buffer.
+                key = pause[7][0][1], encoding, prior[0][2].client, prior[2].client
+                if key in examples:
+                    continue
+                examples.add(key)
+                for current in (A, B):
+                    yield from scenarios(pause, prior, records, current, encoding, seen)
+
+        result = self.compare_projections(client53, client55, compare, verdict_key,
+                                          histories=self.prior_examples(), verify=verify)
+        self.assertEqual(len(examples), 9 * 2 * 2 * 2)
+        return result
 
 
 class Result61Tests(Result61Fixture):
@@ -193,45 +230,16 @@ class Result61Tests(Result61Fixture):
         self.compare_histories(B, B)
 
     def compare_histories(self, client53, client55):
-        # A new Buffer erases earlier journals. Exercise each surviving
-        # journal in both encodings, with both clients at 57, 59 and 61.
-        prefixes, examples = set(), set()
-
-        def compare(previous, args, logs, client, encoding, seen):
-            source = previous[7][0][1]
-            if (source, encoding) in prefixes:
-                return
-            prefixes.add((source, encoding))
-            before57 = self.histories57(previous, args, logs, client, encoding)
-
-            def extend(histories, advance):
-                for history in histories:
-                    for who in (A, B):
-                        yield from advance(*history, who, encoding)
-
-            before59 = extend(before57, self.histories59)
-            for pause, prior, records in extend(before59, self.histories61):
-                # The journal may still refer to input 43 when all
-                # later inputs were direct. Group by the last Buffer.
-                key = pause[7][0][1], encoding, prior[0][2].client, prior[2].client
-                if key in examples:
-                    continue
-                examples.add(key)
-                for current in (A, B):
-                    yield from self.compare_outcome(pause, prior, records, current, encoding, seen)
-
         def verify(cases):
             counts = Counter(action[0] if action else "withheld" for _, action in cases)
             check_actions(cases)
             self.assertEqual(counts, dict(Delivered=11_520, NoArrival=11_520, withheld=111_796))
 
-        outcomes, layouts, withheld = self.compare_projections(
-            client53, client55, compare, lambda v: (*v[:6], v[-6], v[-4]),
-            histories=self.prior_examples(), verify=verify)
+        outcomes, layouts, withheld = self.compare_at61(
+            client53, client55, self.compare_outcome, lambda v: (*v[:6], v[-6], v[-4]), verify)
         labels = ("NoArrivalYet", "Arrived", "Late", "Offered", "Started")
         cuts = product(*[("Delivered", "NoArrival")] * 6, ("event61", "resume61"), labels)
         self.assertEqual(outcomes, {cut: 16 if cut[6] == "resume61" else 128 for cut in cuts})
-        self.assertEqual(len(examples), 9 * 2 * 2 * 2)
         self.assertEqual(layouts, 9 * 2 * 5)
         # Per layout, omit each premise, edit each argument and swap or double logs.
         # Per grant, swap all five routes and damage four exchanges in three ways.
