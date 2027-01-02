@@ -1381,6 +1381,15 @@ input trails. Without Buffer the confirmation height was
 gone. The first observation survived 29,568 offline schedules.
 Recovery granted no repeat.
 
+[At input 59](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-input-after-seven-seals),
+one runner peek joined Hear or an open routed Ask to all
+seven seals. Resume preserved the four events preceding Hear.
+A direct Event after rollback preserved the restored tool.
+A replacement recovered ten requests through 40,320 offline
+schedules. The requests and prompt alone could hide a change
+of Resume writer. MM2 checked the submitted input separately.
+Recovery authorized no call or send.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

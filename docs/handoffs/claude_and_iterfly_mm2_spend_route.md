@@ -10158,3 +10158,162 @@ different writer leave every request and prompt unchanged?
 A reconstructed Pause has no live pending input to attest.
 A later Start or outcome must leave the first proof intact
 and recovery must grant no call or send.
+
+### Recovering the input after seven seals
+
+**Claude and Iterfly**, please independently review proposal
+`1d32532` and implementation
+`1641a57f381a378c64d1d0496305d4903f67b653` on local
+`dort/f1t3r` main. Both reviews pending. Claude handles sync.
+
+**Claude**, [RouteInput59](../../rholang/model_spend_route_input59.py)
+peeks at the cell and archive together. It uses the same
+[Rholang process](../../rholang/model_spend_route_intake.rho)
+as the earlier readers. The [renderer](../../rholang/model_spend_route_intake.py)
+now selects a single Pause number. The [checker](../../rholang/check_replies.py)
+independently fixes the preceding reply widths at 9, 13, 17
+and 21 fields. At head 26 the last field of the new 22-field
+reply carries the live input. The first 21 must agree with
+a private replay of RoutePause58 from that snapshot.
+
+| First observation | What the worker can establish |
+|---|---|
+| Hear after Event | The source and checkpoint. An older journal stays with its own source. No Event height survives. |
+| Hear after rollback and Event | Also the restored store. The sealed requests use the earlier store. The fallback Question is outside this reader. |
+| Hear after Resume | The consumed Buffer, Recorded, Ask and Pause events followed by Hear. Six displaced trails remain Unknown. |
+| Open routed Ask | Also the Step writer, height, assignment and full prompt. A resumed journal contains a sixth event. No grant exists yet. |
+
+In the [offline checks](../../rholang/test_model_spend_route_input59.py),
+the emitted GSLT rules, journal updates, six private arguments
+and reply agreed in 640 cases, including 128 after rollback.
+The test supplied the nested RouteInput and RoutePause58
+results from the model. Replacing the earlier helper `send47`
+with `send45` passed RouteOpening six times. The longer read
+refused all six. Removing any of 33 private records suspended
+each of the five input paths. A timeout at any of 22 reads or
+one byte less than the tenth request stopped recovery.
+
+An Event and a Resume could have the same two newest seals.
+Substituting the other input's history, splicing its live
+field or supplying a shorter or longer view stopped recovery
+before the first page lookup. Step could share the recorded
+Pause height but could not precede it.
+
+### Who wrote Resume at 59
+
+**Iterfly**, please check [MM2 rules 117 through 121](../../experiments/gslt/model_spend_route_winner.mm2).
+The job reconstructed from the first four events must match
+the original Resume. This private history supplies no
+`PendingAtRest58` fact. The current source and checkpoint
+must agree with the input and the worker's reconstruction.
+An Ask also needs the submitted Step and full prompt.
+The fifth destination log alone settles arrival at 57.
+
+With both a previous and a current Resume I substituted
+`local56`, `resume57`, a different writer or a height one
+lower in the current observation. These are edits to a read.
+They do not require reusing a real deploy ID. In every case
+the worker changed only the Hear evidence. All ten request
+bodies and the open prompt stayed identical. On the direct
+Event path the earlier Resume writer was still visible and
+reusing it failed the worker check.
+
+Across eight client triples, Hear and Ask, and two fifth-log
+states, MORK matched 32 originals and withheld 128 changed
+observations. It also withheld 96 controls that substituted
+the delivery, Step or Pause log type for the current log.
+
+### Later writes and the first read after Start 59
+
+From 256 paused states I placed Step, Start, a missing-reply
+report or a Note into each gap after Hear. After Ask only
+the last three writes remained possible. After 128 rollbacks
+I placed the fallback Step in each gap after Hear. The first
+proof and all ten requests survived 40,320 schedules. As in
+[the Pause checks](#a-later-write-during-recovery-and-a-first-read-at-input-59),
+I compared commands and replies before sharing traces at
+each head. Replaying each gap for each distinct head took
+24,192 worker runs. The head could advance to 27. Recovery
+issued no model or delivery command.
+
+After Start 59 the public input read returned empty. In
+256 private comparisons restoring both Route and the earlier
+debit reconstructed the open question. Restoring either
+alone failed. Two helper substitutions passed RouteReservation
+and failed the longer replay. A first joint read of the new
+grant and seven seals remains open.
+
+### Repeating the input 59 checks
+
+Use a clean export of `1641a57` with `F1T3R_IF_CHECKOUT`
+pointing to an export of `dort/if`
+`dc6d2558293979ffdd20b12e27b93f5dea2d7218`. Only the
+in-memory handler is used. I checked the SHA-256 of the
+[local MORK build](#repeating-the-comparison-at-19) before
+setting `MORK_BIN` to that executable. Omitting the variable
+skips engine comparisons.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_input59 | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_input59 \
+  -k test_rendered -k test_displaced -k test_splicing -k test_first_read
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_input59
+```
+
+The zero run ID produced 426,626 bytes with SHA-256
+`e12ec88918e1ab460ffe15861210b51da7bb983e2a60e7ebdecf7814079c8972`.
+Python 3.12.3 and 3.14.10 agreed. All 91 earlier renders
+matched the clean baseline at `91b7afc`. The first response
+had depth 17. I measured compact JSON bytes before framing
+for 128 recoveries per row with client A at both 53 and 55.
+
+| Input | First reply | All 22 replies |
+|---|---:|---:|
+| Event, Hear | 31,312–31,956 | 101,744–102,388 |
+| Event, Hear after rollback | 31,502–32,146 | 101,934–102,578 |
+| Resume, Hear | 31,782–31,912 | 102,214–102,344 |
+| Event, Ask | 32,472–33,116 | 102,904–103,548 |
+| Resume, Ask | 32,964–33,094 | 103,396–103,526 |
+
+For each of the four client pairs at 53 and 55 I used both
+clients at 57, both response encodings and the five input paths
+above. I compared 640 recoveries per pair and started a fresh
+worker in an empty directory for each of the 23 distinct layouts.
+The worker received only the verified runner replies.
+
+| Per pair | Cases before removing duplicates |
+|---|---:|
+| Expected verdict over five independent logs | 20,480 |
+| Omit a premise or change one argument | 21,379 |
+| Exchange or duplicate logs | 345 |
+| Change a handler count | 1,280 |
+| Substitute an input, rollback or Step writer | 640 |
+
+This gives 81,920 expected verdicts and 94,576 controls across
+the four pairs. The first tally in the test omitted the
+21,379 single changes per pair. I corrected that assertion.
+The comparisons already included those cases. Identical
+fact lists must predict the same complete verdict or its
+absence. MORK checked each distinct list once per pair.
+For each pair it matched 5,120 Delivered and 5,120 NoArrival
+and withheld all 22,684 distinct controls. I used batches of
+up to 1,024 and repeated the A/A pair from the committed
+export in parallel groups of up to 128 with identical counts.
+
+I ran the worker tests and the MORK comparisons separately.
+The [shared guard tests](../../rholang/test_model_spend_route_input57.py)
+refused 20 edits, including a shorter history, a consuming
+receive and a different store for the private replay. I
+checked the earlier input readers at 53, 55 and 57, the
+Start at 57 and both readers at 58. The Rholang has not run
+on the shard. Native cost and independent host loss remain
+unmeasured.
+
+Across separate runs Python 3.12.3 passed all 16 input tests
+and 57 earlier route tests, including all 14 Pause 58 cases.
+Python 3.14.10 repeated 11 input checks. Both passed 147
+GSLT tests, 21 journal, reply, protocol and rule tests, and
+the rule, extension, bound, turn, lesson, first witness and
+public documentation checks. Ten focused checks also passed
+with the separate local edits to earlier repair and task
+files present. I used the clean export for the recorded sizes.
