@@ -8,6 +8,14 @@
             (Rest $v $at 48 $job $events $pause $step $confirmed))
          (, (Prior $v $at $key $cursor $trail $job $events $step $confirmed)))
 
+; Buffer 61 must match the live receipt. Its six source IDs still
+; have to agree with the sealed requests and the current grant.
+(exec 9 (, (Buffer61 $v $source49 $source51 $source53 $source55 $source57 $source59 $pending)
+           (Receipt59 $v $offer $delivery $phase $pending $events))
+        (, (Displaced61 $v $source49 $source51 $source53 $source55 $source57 $source59 $pending)))
+(exec 10 (, (Displaced61 $v $source49 $source51 $source53 $source55 $source57 $source59 $pending))
+         (, (Displaced59 $v $source49 $source51 $source53 $source55 $source57 Unknown)))
+
 ; The live job identifies Buffer 59. The five archived sources
 ; survive in the requests even though the input journals are gone.
 (exec 10 (, (Buffer59 $v $source49 $source51 $source53 $source55 $source57 $pending)
@@ -1082,6 +1090,8 @@
 (exec 115 (, (Displaced59 $v $source49 $source51 $source53 $source55 $source57 $pending)
              (BufferedAt59 $v $pending $job $events $writer $confirmed))
           (, (Expected58 $v Unknown $pending $job $events $writer $confirmed)))
+(exec 115 (, (Displaced61 $v $source49 $source51 $source53 $source55 $source57 $source59 $pending))
+          (, (Expected58 $v Unknown Unknown Unknown Unknown Unknown Unknown)))
 (exec 116 (, (Closed57 $v $at $fourth $third ($history $last $previous $latest $prior $input)
                        $route $step $start $pause $pending $accepted)
              (Expected58 $v $input $pending $job $events $writer $confirmed)
@@ -1115,6 +1125,8 @@
 (exec 117 (, (Resume59 $v $pending $job $source $writer $journal)
              (Resumed59 $v $writer $journal))
           (, (Expected59 $v $pending $job $source $writer $journal Empty)))
+(exec 117 (, (Displaced61 $v $source49 $source51 $source53 $source55 $source57 $source59 $pending))
+          (, (Expected59 $v Unknown Unknown $source59 Unknown Unknown Empty)))
 (exec 118 (, (Paused58 $v $at $fourth $third $history $route $step $start $pause $local $pending $accepted)
              (PeekAfter58 $v $at 58 $job $events)
              (Sealed57 $v $at 26 26 $accepted $phase $cursor $pause)
@@ -1273,3 +1285,41 @@
           (, (Action $v $fifth $fourth $third $second $first $old $writer $local $who $prior $ask $author $input
                      $last $previous $latest $new $route55 $step55 $start55 $current $next $route57 $step57 $start57
                      Paused $pause $latestStep $heard Outcome $status $route $step $start)))
+
+; A delivery at 59 requires the original helper Start and the
+; decision for that exact offer. Compare the receipt and worker
+; separately, including any pending input and confirmation.
+(exec 124 (, (Noted59 $v Helper $status $fifth $fourth $third $history $route $step $start $delivery $phase)
+             (HelperStart59 $v $offer $delivery $accepted)
+             (Decision59 $v $accepted $status $phase $pending $events)
+             (Receipt59 $v $offer $delivery $phase $pending $events)
+             (Recovered59 $v RouteSend59 $phase $pending $events))
+          (, (Send59 $v $status $fifth $fourth $third $history $route $step $start $accepted $pending)))
+(exec 125 (, (Send59 $v $status $fifth $fourth $third $history $route $step $start $accepted Empty))
+          (, (CheckedSend59 $v $status $fifth $fourth $third $history $route $step $start $accepted)))
+(exec 125 (, (Send59 $v $status $fifth $fourth $third
+              (((($second $first Unknown Unknown Unknown Unknown $prior $ask Unknown Unknown)
+                 $last $previous Unknown Unknown) $route55 $step55 $start55 Unknown Unknown)
+               $route57 $step57 $start57 $pause Unknown Unknown)
+              $route $step $start $accepted $pending)
+             (Displaced61 $v $source49 $source51 $source53 $source55 $source57 $source59 $pending))
+          (, (CheckedSend59 $v $status $fifth $fourth $third
+              (((($second $first Unknown Unknown Unknown Unknown $prior $ask Unknown Unknown)
+                 $last $previous Unknown Unknown) $route55 $step55 $start55 Unknown Unknown)
+               $route57 $step57 $start57 $pause Unknown Unknown)
+              $route $step $start $accepted)))
+
+; Only the sixth destination log can show arrival at 59.
+(exec 126 (, (CheckedSend59 $v $status $fifth $fourth $third $history $route $step $start $accepted)
+             (DestinationSend59 $v $accepted Empty))
+          (, (Delivery59 $v NoArrival $status $fifth $fourth $third $history $route $step $start)))
+(exec 126 (, (CheckedSend59 $v $status $fifth $fourth $third $history $route $step $start $accepted)
+             (DestinationSend59 $v $accepted $accepted))
+          (, (Delivery59 $v Delivered $status $fifth $fourth $third $history $route $step $start)))
+(exec 127 (, (Delivery59 $v $sixth $status $fifth $fourth $third
+              (((($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+                $route55 $step55 $start55 $current $next) $route57 $step57 $start57 $pause $latestStep $heard)
+              $route $step $start))
+          (, (Action $v $sixth $fifth $fourth $third $second $first $status $old $writer $local $who $prior $ask
+                     $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
+                     $route57 $step57 $start57 Paused $pause $latestStep $heard $route $step $start)))

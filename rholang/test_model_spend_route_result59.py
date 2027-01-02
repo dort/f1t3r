@@ -35,13 +35,17 @@ class Reads(Original):
     model = result.MODEL
 
 
-def evidence(commands, buffered, ref, handlers, answer, label, view, proof, logs, arrival):
+def evidence(commands, buffered, ref, handlers, answer, label, view, proof, logs, arrival, *,
+             atom=None, displaced=False):
     """Keep the actual submissions and handler evidence outside the runner read."""
-    atom = atoms()
+    atom = atom or atoms()
     prior = view[:-4]
     rows, verdict = pause_evidence(commands, buffered, "local58", 21570, prior, proof, logs,
-                                   atom=atom, destination=DESTINATIONS[-1])
-    writer, _ = input_rows(rows, atom, buffered, view[-1], ref, [])
+                                   atom=atom, destination=DESTINATIONS[-1], displaced=displaced)
+    if displaced:
+        writer = "Unknown"
+    else:
+        writer, _ = input_rows(rows, atom, buffered, view[-1], ref, [])
     previous, old = commands[2], prior[0][1][3]
     key = [previous.step, previous.grant[0]]
     rows.append(("Key57", *key, atom(key), atom([old[3], old[0]]), atom(proof["outcome57"]["key"])))

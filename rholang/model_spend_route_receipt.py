@@ -15,8 +15,12 @@ def receipt_layer(*, transit=False, archive=False, number=None):
         # Each intervening Rest contributes two seals, its journal and
         # the preceding input. The oldest pair remains one nested field.
         groups = (("seal, repeated", "local"), ("older, first", "rest"),
-                  ("early, middle", "past"), ("initial, previous50", "journal50"))
-        depth, head, oldest = {53: (2, 24, "early"), 55: (3, 25, "initial"), 57: (4, 26, "earliest")}[number]
+                  ("early, middle", "past"))
+        if number == 59:
+            groups += (("latest52, previous52", "journal52"),)
+        groups += (("initial, previous50", "journal50"),)
+        depth, head, oldest = {53: (2, 24, "early"), 55: (3, 25, "initial"),
+                               57: (4, 26, "earliest"), 59: (5, 27, "earliest")}[number]
         turns = groups[:depth]
         pair = (f"{oldest}, oldest", "prior")
         reader, replay, bound = f"routeSend{number}", f"routeStart{number}", f"== {head}"

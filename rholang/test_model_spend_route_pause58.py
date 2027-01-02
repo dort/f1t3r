@@ -22,7 +22,7 @@ class Reads(Original):
     model = pause.MODEL
 
 
-def evidence(commands, buffered, writer, when, view, proof, logs, *, atom=None, destination=None):
+def evidence(commands, buffered, writer, when, view, proof, logs, *, atom=None, destination=None, displaced=False):
     """The submitted commands and five destination logs are independent of the worker."""
     atom = atom or atoms()
 
@@ -36,12 +36,12 @@ def evidence(commands, buffered, writer, when, view, proof, logs, *, atom=None, 
     phase = ["OwnerConfirmed", accepted[3], hold, owner]
     snapshot = [*prior, "Sealed", saved, [at, count, slot, [], phase], trail]
     rows, verdict = outcome_evidence(args, resumed, ref, handlers, answer, "Archived", snapshot, proof,
-                                     logs[:4], arrival, atom=atom, displaced=buffered)
+                                     logs[:4], arrival, atom=atom, displaced=buffered or displaced)
     fourth, third, second, first, *writers, _, _, route, step, start_id = verdict
     item, rest = proof["outcome57"], proof["rest58"]
     if destination is None:
         destination = "DestinationAfter59" if "heard" in proof else "DestinationAfter58"
-    pending = rest["job"][1] if rest["job"] else []
+    pending = ["Unknown"] if displaced else rest["job"][1] if rest["job"] else []
     _, position, size, _ = ref.cursor
     cursor = ["Checkpoint", position + 1, size + 4, "pause58"]
     rows.extend([
@@ -59,7 +59,9 @@ def evidence(commands, buffered, writer, when, view, proof, logs, *, atom=None, 
     if "pending_input" in item:
         rows.append(("PendingAtRest58", str(item["observed"]), atom(item["pending_input"])))
     suffix = [["Ask", writer, 21600], ["Pause", "pause58", 21600]]
-    if buffered:
+    if displaced:
+        writer = "Unknown"
+    elif buffered:
         _, at49, *_, at51, _ = args[0][0][0]
         sources = [r.full[2][1] for r in (at49, at51, args[0][3], args[2], ref)]
         pending = ["held57", "input59", "query-send"]
