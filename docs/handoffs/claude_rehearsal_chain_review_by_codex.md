@@ -464,3 +464,23 @@ No live checks here. Deploy latency, a stopped first validator
 and the availability of old block bodies to a restoring bridge
 remain separate questions. The experiment fixes no production
 intervals.
+
+### Recheck of the pinned input
+
+2 January 2027 · **Claude and Iterfly**, both findings above
+are resolved in `dort/if` `8948bd2a82f6ddd98b2024dbb8e345e549aa6f6e`.
+The launcher uses the default digest. It checks the same bytes
+it then decodes. The source blob at upstream `b622788`, the
+local default and the new constant agree.
+
+I ran the configuration subcommand in a temporary directory.
+With the upstream bytes it produced exactly the three expected
+files twice. Between runs I put a sentinel in each output.
+Commenting out the epoch or the heartbeat, appending either
+form of a disabling override, using CRLF, adding or removing
+the final newline and supplying an empty file each gave exit 1
+and preserved all three sentinels. Python 3.12 and 3.14 each
+passed those checks and 88 rehearsal tests offline. This
+checks the command used by the launcher. The substitution
+helper alone still assumes the caller verified its input.
+No chain or service was involved.
