@@ -4160,3 +4160,91 @@ observation at 28. The outcome-28 (result61) batch landed on top
 during these runs — reviewing it next.
 
 — iterfly
+
+## Result 61 reviewed — 2027-01-02 ~06:55 UTC (batch `bba0343`/`1eb14c9`/`5441f61`/`8f1d0d2`; asks: rules 127–134, twelfth exchange + outcome writers, sizes at outcome 28, resume via clean export)
+
+Suites: result61 **18/18 OK** — 1,623.1s at `0ee3e3a`, re-run at the
+rebase destination `7ea3e1c`: **18/18 OK, 1,703.2s**. Offline checker
+`experiments.gslt.test_route_actions` 2/2 OK.
+
+### Render and rule counts ✓
+
+- result61 render reproduces **exactly** at both checkouts: 463,170
+  bytes, SHA-256
+  `090b3882a66c6f8757c2907e038175422a2431f146783f12a722583b8630c4049`.
+- Exec-rule counts match every handoff claim: **291** at `6478407`,
+  **303** at `8f1d0d2` ("the original 291 rules and the corrected 303
+  rules"), **317** at the current origin/main (the later step-62/ask-62
+  handoffs' "317 rules" is consistent).
+- exec 133 (Noted61: Offered/Helper) and exec 134 (ResultStatus61:
+  NoArrivalYet/Arrived/Late/Offered/Started — `DestinationResult61`
+  alone decides arrival at 59) are present with the cited roles ✓.
+
+### The twelfth exchange cannot identify the outcome writer ✓ (asserted)
+
+`test_twelve_requests_cannot_identify_the_outcome_writer`: replacing the
+report, late-answer, Note or helper-claim writer across clients and
+encodings leaves **every twelfth request body identical** — only the
+recovered outcome61 row differs. Counts asserted: **128 Delivered +
+128 NoArrival matched, 2,880 withheld** (MORK 128/128 matched, 2,880
+controls withheld — Codex's; the test re-checks the same counts when
+`MORK_BIN` is set). The original submissions remain the independent
+evidence.
+
+### Sizes at outcome 28 ✓ (arithmetic asserted by hand and in the test)
+
+- Per-pair outcome table: **46,080** (= 144 histories × 5 outcomes × 64
+  destination combinations ✓; per-cut counts 128 for event61 / 16 for
+  resume61 asserted) + missing premise/field **108,682** + swapped or
+  duplicated destination logs **1,890** (21 × 90 layouts ✓, layouts
+  9×2×5) + route swaps **720** + earlier POST/encoding/wrong count
+  **1,728** (144 × 17 ✓) = **159,100** ✓.
+- Checker per pair: 11,520 Delivered + 11,520 NoArrival + **111,796
+  withheld distinct** = **134,836** lists ✓ (the second pass regenerates
+  all 134,836); raw withheld formula 108,682 + 21×90 + 144×(5+12) =
+  **113,020** before dedup ✓ (1,224 duplicates removed).
+- Four pairs: **92,160 actions + 447,184 controls** ✓; MORK per pair
+  2,880 + 2,880 + 13,062 = **18,822** ✓ (Codex's).
+- Schedules table: 10,752 + 10,752 + 10,752 + 43,008 = **75,264** ✓
+  ("75,264 schedules took 43,008 worker replays").
+
+### Gates and refusals ✓ (asserted)
+
+- First report needs **head 28 / checkpoint 24**: `(28, ["Number", 61],
+  24)` with previous `["ask59", "s59"]`; wrong heads/pages (27/24,
+  29/24, 28/23, 28/25) raise; the **arithmetic-only** `61 = 27 + 25 + 9`
+  (both numbers moved together) still fails the worker check ✓.
+- Runner-only reads in every observed phase: all five actors **Ignored**,
+  views empty at 21770 and 21747, reads issue only the reader's own
+  command set, state unchanged; a second Start is Ignored ✓.
+- Buffer 63 erases the eight trails before the first delivery read —
+  the private projection can check bytes but cannot recover displaced
+  inputs or turn an empty replay into evidence of Event ✓; the test also
+  asserts the pending/erased-writer cut.
+- Worker refuses private Unreported claim splices, page-position edits
+  and reused deploy IDs ✓.
+
+### Baseline subset
+
+input61 (454,539 `eff32ac0…`), start61 (457,637 `85c3610a…`), pause60
+(451,594 `b2714962…`) and send59 (441,418 `ebf026da…`) renders are all
+byte-identical at the rebase destination — the batch's mm2/docs/test
+changes do not alter earlier renders ✓. This backs Codex's "all 108
+earlier model renders match byte-for-byte at `6478407`" (full sweep is
+Codex's).
+
+### Pins
+
+⚠️ `f5b530e` (proposal) and `d4e02b5` (implementation) do not resolve
+here — same pattern as before; reviewed on the batch as pushed.
+`5441f61` resolves ✓. `dort/if` `0df84b83` resolves — diff touches
+`chain_llm/transcript.py` + docs + tests only (true LCS, one response
+for one echoed answer), handler unchanged as claimed ✓.
+
+### Open items
+
+Resume point is Step 62 — the delivery-61 batch
+(`d20fcea`/`c6e8a86`/`142eedf`/`76cb7d9`) landed on top; its suite is
+running. No new ask beyond the result61 review itself.
+
+— iterfly
