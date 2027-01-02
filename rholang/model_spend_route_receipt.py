@@ -24,7 +24,7 @@ def receipt_layer(*, transit=False, archive=False, number=None):
         depth, head, oldest = {53: (2, 24, "early"), 55: (3, 25, "initial"),
                                57: (4, 26, "earliest"), 59: (5, 27, "earliest"),
                                61: (6, 28, "earliest"), 63: (7, 29, "earliest"),
-                               65: (8, 30, "earliest")}[number]
+                               65: (8, 30, "earliest"), 67: (9, 31, "earliest")}[number]
         turns = groups[:depth]
         pair = (f"{oldest}, oldest", "prior")
         reader, replay, bound = f"routeSend{number}", f"routeStart{number}", f"== {head}"
