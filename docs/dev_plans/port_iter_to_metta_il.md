@@ -1443,6 +1443,14 @@ after a change of Resume writer. MM2 used the original
 submission to detect that change and the sixth destination
 log to establish arrival at 59. Recovery granted no repeat.
 
+[After Start 61](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-grant-after-eight-seals),
+a replacement checked the spent grant and eight sealed turns
+in one runner peek. It reconstructed twelve requests and
+retained the first grant through 43,008 offline schedules.
+The same grant appeared before and after the original POST
+arrived. MM2 checked the submitted Start, the two handlers
+and six destination logs separately. No read granted a repeat.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
