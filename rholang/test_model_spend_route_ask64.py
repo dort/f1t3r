@@ -24,7 +24,7 @@ class Reads(Original):
     model = ask.MODEL
 
 
-def evidence(submissions, buffered, writer, view, proof, logs):
+def evidence(submissions, buffered, writer, view, proof, logs, *, submitted_at=21900):
     """Keep the submitted Step separate from both the peek and the reconstructed local Ask."""
     atom = atoms()
 
@@ -39,7 +39,7 @@ def evidence(submissions, buffered, writer, view, proof, logs):
     expected = ["Buffered", pending, []] if pending else []
     local = proof["local"]
     rows.extend([
-        ("Step64", atom(pending), atom(expected), writer, "21900"),
+        ("Step64", atom(pending), atom(expected), writer, str(submitted_at)),
         row("Peek64", head[0], number, job, events),
         row("Local64", local["observed"], local["number"], local["job"], local["events"]),
     ])
@@ -489,3 +489,39 @@ class Ask64Tests(Ask64Fixture):
             _, proof = self.walk(step)
             self.assertEqual(proof["local"]["events"][-1], ["Ask", "12".zfill(width), self.observed])
         self.assertEqual(counts, dict.fromkeys(product((140, 142), (False, True), (False, True)), 2))
+
+    def test_delayed_peek_keeps_the_step_height_through_rollback(self):
+        # Step can coincide with confirmation or precede the peek by
+        # one height. After direct input, Pause erases the difference.
+        # Check the earlier observation against the submitted height.
+        cases = []
+        previous, commands, earlier = next(self.submissions61())
+        for done in self.delivery61(previous)[2:]:
+            pause = self.finish61(done)[1]
+            for client in (A, B):
+                helper, ref, answer, target = self.helper63(pause, client)
+                handlers, row, _, delivered = self.logs49(routed.ROUTES[client], ref, answer, target)
+                inputs = commands, bool(pause[2]), ref, handlers, answer, row, target
+                confirmed = self.delivery63(helper)[2]
+                twins = []
+                for when in (21870, 21899):
+                    step = self.apply(confirmed, "agent", ["Step"], "local64", when, "Ask")
+                    rested = self.apply(step, "helper", ["Answer", ["Number", 64], ["Rests"]],
+                                        "pause64", 21921, "Pause")
+                    restored = self.apply(rested, "owner", ["Rollback", rested[1][1]], "roll", 21921, "Restored")
+                    self.assertNotEqual(restored[1], step[1])
+                    self.assertEqual(self.replay_gaps(step, [restored], heads=(29,)), (21, 21))
+                    reads, proof = self.walk(step, later=restored)
+                    local = proof["local"]
+                    self.assertEqual((local["observed"], local["events"][-1]), (21900, ["Ask", "local64", when]))
+                    self.assertEqual(proof["outcome63"]["request_body"], ref.request["payload"].hex())
+                    args = inputs, False, "local64", reads.views[0], proof, earlier + (delivered,)
+                    cases.append(evidence(*args, submitted_at=when))
+                    cases.append((evidence(*args, submitted_at=21900)[0], None))
+                    twins.append(restored)
+                self.assertEqual(twins[0] == twins[1], not pause[2])
+        self.assertEqual(len(cases), 16)
+        check_actions(cases)
+        if os.getenv("MORK_BIN"):
+            counts = compare_actions(Path(os.environ["MORK_BIN"]), "model_spend_route_winner.mm2", cases)
+            self.assertEqual(counts, dict(Delivered=8, withheld=8))
