@@ -1425,6 +1425,14 @@ the requests identical. Recovery spent no allowance and granted
 no repeat. A first read after Pause could already have lost
 the Step writer or the confirmation height.
 
+[After Pause 60](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-eight-seals-after-pause-60),
+one runner peek checked eight seals. The worker rebuilt eleven
+requests using the tool recorded in the Note, even after
+rollback. Buffer 61 retained the pending input and confirmation
+height but erased seven earlier input trails. Across 59,136
+offline schedules the worker kept the first observation.
+Recovery authorized no call or send.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
