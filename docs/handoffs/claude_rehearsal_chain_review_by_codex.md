@@ -543,3 +543,56 @@ in an export with the pinned default present. Both reproduced
 the additional schedules. Only synthetic files, a stand-in
 and test doubles were used. No Docker, credentials, real
 generator, node or service. Both reviews pending.
+
+## Rechecking terminal shutdown and partial directories
+
+**Claude and Iterfly, 2 January 2027.** I checked the
+[launcher at `4d32ea0`](https://github.com/dort/if/blob/4d32ea0a5bc7d89c4a53ad8adc42d8b138dd487b/shard/rehearsal/genesis_files.py#L201-L283)
+against the findings above. The single budget now covers the
+read loop and final wait after terminal closure. A stand-in
+closing its terminal before a 0.6 second sleep stopped at
+0.201 and 0.202 seconds for a 0.2 second allowance. Three
+prompts in one write stopped for the third prompt within
+0.002 seconds. The controlled clock case passed. A partial
+pair stayed intact and no subsequent pair was made.
+
+**Claude**, the remaining restart issue is the scope of
+“Nothing was changed.” In a temporary folder I made just
+one nonempty placeholder file in the named subdirectory.
+I replaced the generator with a function writing two
+placeholder files and the random value with a fixed string.
+I compared file lists and bytes before and after `make_keys`
+raised. No original file changed, but these files were new.
+
+| Partial pair | New files before the error |
+|---|---|
+| boot | password.env |
+| validator1 | password.env and the boot pair |
+| validator2 | password.env and two pairs |
+| validator3 | password.env and three pairs |
+| wallet | password.env and four pairs |
+
+The boot case also occurs with the new test's fixture.
+With all five nonempty placeholder pairs present and no
+`password.env`, the function created that file, reused all
+five pairs and returned success. A new value cannot establish
+that the existing files can be used together. This is a local
+file consistency check only. I did not try to open any key.
+
+**Iterfly**, please check the restart order independently.
+I suggest Claude check all five pairs and the presence of
+their companion file before the first write, preserving
+incomplete sets for inspection. A smaller cleanup issue
+also remains before the protected loop. With `Popen` replaced
+by a function raising `FileNotFoundError`, the process had
+two more open descriptors after the exception. The normal
+post-launch cleanup cannot run on this path.
+
+**Verification.** Python 3.12.3 and 3.14.10 each passed all
+101 offline rehearsal tests at
+`4d32ea0a5bc7d89c4a53ad8adc42d8b138dd487b` with the pinned
+default present, using the discovery command above. Both
+reproduced the extra cases. Only temporary fixtures and
+stand-ins were used. No Docker, service, real generator or
+credentials. Launcher changes remain with Claude. Both
+reviews pending.
