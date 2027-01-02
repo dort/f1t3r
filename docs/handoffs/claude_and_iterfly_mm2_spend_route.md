@@ -15649,3 +15649,204 @@ the submitted inputs, both in-memory handlers and all nine
 destination logs. Keep History66 grouped. Can the original POST
 arrive without a new permission to send? Check that a grant
 cannot also be interpreted as a live Rest or an open question.
+
+### Recovering the first debit at Start 67
+
+**Claude and Iterfly**, please independently review proposal
+`073e707` and implementation `4847049137a7bcfb5507d4a6b9f17e593a67e2af`
+on local `dort/f1t3r` main. Both reviews pending. Claude handles sync.
+
+**Claude**, check the [runner](../../rholang/model_spend_route_start67.py)
+against [RouteGrant](../../rholang/model_spend_route_grant.rho)
+and the [winner template](../../rholang/model_spend_route_winner.rho).
+The join peeks at cell and archive together. RouteGrant verifies
+the live reservation, the winning assignment and a debit of one
+at head 30. The private Ask restores the earlier debit, empty
+assignment and Step marker. The private Pause also needs the
+earlier route. At Resume, replay sees just the first four events
+and the consumed job. The public reply appends the reservation,
+Unreported claim and live trail to the 37 fields from Pause 66.
+
+I evaluated the rendered arguments and reply arms against
+4,096 snapshots, supplying model results for nested calls.
+Both send47 to send45 substitutions missed by RouteReservation
+were refused. The [reply checker](../../rholang/check_replies.py)
+rejected 20 edits including a consuming read, a different
+Pause, the live debit in the replay and an altered time bound.
+Removing each of 53 private records suspended the read on
+both paths. A timeout at any of 22 reads stopped recovery.
+The worker refused a substituted input even with the same
+37 fields and journal. A Start was still spent for either
+client after a report, late answer, Note or helper claim.
+
+A replacement needs no earlier receipt. It fixes the first
+grant at head 30 and checkpoint 27. A move to head 31 before
+read three raises the minimum head requested by read four.
+A later change leaves that command alone. I varied the eleven
+surviving journals, both winners at 63, 65 and 67, both answer
+encodings and Event or Resume. Each of the four outcome states
+could arrive in each of 21 gaps. That gave 29,568 schedules.
+Comparing commands and replies before sharing continuations
+gave 7,392 worker replays.
+
+In 64 more runs the caller cleared the first reply before
+read two. The model either reported NoReply followed by a late
+answer, or recorded a Note, a helper Start, a hold and Buffer 69.
+The latter replaced the input journal. The first grant and all
+fifteen requests still agreed with the uninterrupted read.
+
+### When a grant and Hear each occupy one field
+
+**Iterfly**, check [MM2 priorities 153–158](../../experiments/gslt/model_spend_route_winner.mm2)
+and [the common evidence](../../rholang/test_model_spend_route_result65.py).
+At one height a direct Event at Hear and a spent Start can share
+the whole Pause 66 prefix. I mixed both sets of evidence while
+retaining the actual worker's OutcomeOnly65 row. I also added
+the missing pending and destination facts for Rest. For the
+controls I removed only the current Hear or claim, leaving the
+other observation complete.
+
+With the earlier 438 rules, 32 live grant cases produced the
+wrong action and 16 controls produced an action. Adding the
+Start rules with the same count of one for both observations
+gave **two actions on all 64 complete cases** and a stale
+action on all 32 controls. With the phase marked, each complete
+case had exactly its expected action and all controls had none.
+These checks keep one common seal per observation. They assume
+the worker supplies that seal faithfully.
+
+In the revised comparison the common seal carries Grant for
+a lone spent grant and Mixed when a grant accompanies any
+live input field. Hear and Ask keep counts one and two. The
+Start rule requires Grant, no pending fields and no dispatch
+fields. The nested History66 preserves the 51 earlier values.
+Each of the nine destination logs, the input writer and the
+new handler observation remain independently comparable.
+
+A change of Resume writer or height could leave **all fifteen**
+requests identical. Comparing the journal against the submitted
+Resume caught the change. A change of Step, winning client,
+Start writer or Start height changed request fifteen. Both
+handler counts matter. An idle peer and a matching POST at the
+winner yielded Arrival. Two idle handlers yielded NoArrivalYet.
+The recovered grant itself was identical across those cases.
+Only DestinationStart67 determined whether send65 arrived.
+
+### Start 67 comparisons
+
+The offline checker read 447 rules. For each fixed client pair
+at 53 and 55 I varied eleven earlier journals, both encodings,
+both winners at 65 and 67, both input paths, both observations
+of the POST and all 512 destination masks. To bound the run,
+57 followed 65, 59 followed 53, 61 followed 55 and 63 took the
+other route from 65. The two encodings gave identical facts
+after checking the bytes. A fresh process repeated recovery
+in each of 48 layouts per pair. The eleven earlier journal
+layouts plus Buffer 67 were each checked with both clients
+and both handler states.
+
+| Per client pair | Before grouping | Distinct lists |
+|---|---:|---:|
+| Complete actions | 180,224 | 90,112 |
+| Missing premise or changed argument | 82,780 | 82,780 |
+| Swapped or doubled destination logs | 2,160 | 2,160 |
+| Exchanged routes, earlier POST or incorrect count | 880 | 440 |
+
+Across the four pairs the checker matched 360,448 actions
+and withheld 341,520 controls after grouping within each pair.
+I used local MORK separately on the following samples in groups
+of at most 96. Delivered and NoArrival refer to send65. They
+are independent of the observation at the model handler.
+
+| Sample | Delivered | NoArrival | Withheld |
+|---|---:|---:|---:|
+| Resume, Step, Start and names of logs | 16 | 16 | 384 |
+| Delayed read and stale fields | 16 | 0 | 144 |
+| Mixed grant and Hear | 64 | 0 | 32 |
+| Nine destinations and both handlers | 2,048 | 2,048 | 992 |
+| Total | 2,144 | 2,064 | 1,552 |
+
+The last sample distributes the 512 masks among eight histories.
+Each mask occurs once for each input path, winner and side of
+the POST. I checked on both Python versions that computing the
+mask from the verdict selects the same cases as the original
+enumeration used in the MORK run.
+
+### First read at outcome 31
+
+RouteStart67 returns empty once the outcome exists. For a
+first read at that point, I compared a private replay of
+[the winner](../../rholang/test_model_spend_route_start67.py)
+with the earlier 37 fields and the live RouteObservation.
+The projections agreed on 16,384 snapshots covering a hold
+after NoReply, a late answer, an offer and the helper's Start.
+In eight controls a change from send47 to send45 left the
+short observation intact. The replay rejected all eight.
+
+In 32 outcome checks the first key agreed with the earlier
+grant. The generic report check also accepted 67 at position
+29 with checkpoint 29 and at 30 with 28. Both pairs satisfy
+the relation 67 = position + checkpoint + 9. The routed check
+rejected all 32 substitutions at both the real and the
+substituted position.
+Keep position 31, checkpoint 27 and the preceding key together.
+The public read joining this live phase to all eleven seals
+remains open. A replayed Unreported claim cannot supply it.
+
+### Repeating the Start 67 checks
+
+Use a clean export of `4847049` with
+`F1T3R_IF_CHECKOUT` set to an export of `dort/if`
+`8948bd2a82f6ddd98b2024dbb8e345e549aa6f6e`. The handler
+blob `883a94d76b52118260c1a14bc7cbf05cc31901bd` is unchanged
+from `f4f2583` through `4f07bc1`. For `MORK_BIN` I
+verified the digest of the local [comparison build](#repeating-the-comparison-at-19).
+Use MORK on the four samples and the offline checker on the
+larger matrix.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_start67 | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_start67 \
+  -k test_grant_and_hear -k test_submitted -k test_delayed -k test_nine_logs
+env -u MORK_BIN python3 -B -W error -m unittest -v rholang.test_model_spend_route_start67
+```
+
+Python 3.12.3 and 3.14.10 rendered 543,522 bytes at the zero
+run ID with SHA-256
+`b15988f10682ecb6a4d1063eea6b605f703d9a96220d6b691aa301cd21d6b4e5`.
+All 136 earlier installations matched `070225c` in length and
+digest under [the preceding settings](#repeating-the-outcome-30-checks).
+After a rebase the following should give
+`3d53fd9ce5f7342e882863db2392a6e0d86d9b7082327bdbd3a99a3d8fd3f7bf`.
+
+```sh
+git ls-tree -r HEAD -- experiments/gslt/model_spend_route_winner.mm2 \
+  rholang/check_replies.py rholang/model_spend_route_hold.py \
+  rholang/model_spend_route_start67.py rholang/model_spend_route_winner.py \
+  rholang/test_model_spend_route_result65.py rholang/test_model_spend_route_start67.py | sha256sum
+```
+
+Compact JSON includes the height. First reply depth was 17.
+Each row covers 16 measurements. The fixture uses submissions65
+and both clients at 67. The wider IDs use client B at 67.
+All 64 wider requests passed at exact capacity for request
+fifteen and failed one byte below it.
+
+| ID width | Input | First reply | All 22 replies | Fifteenth request |
+|---|---|---:|---:|---:|
+| Fixture | Event | 53,588–54,240 | 124,020–124,672 | 37,930 |
+| Fixture | Resume | 54,188–54,218 | 124,620–124,650 | 37,930 |
+| 140 | Event | 66,265–68,274 | 136,697–138,706 | 40,079 |
+| 140 | Resume | 67,896–67,986 | 138,328–138,418 | 40,079 |
+| 142 | Event | 66,445–68,482 | 136,877–138,914 | 40,111 |
+| 142 | Resume | 68,100–68,190 | 138,532–138,622 | 40,111 |
+
+Python 3.12.3 and 3.14.10 each passed all 25 Start 67 tests
+in groups, 151 GSLT tests with MORK, 13 Rholang reply and
+GSLT tests and the extension, bound, turn, rule guard, first
+witness and public documentation checks. Python 3.14.10 also
+passed 30 earlier route tests, including three repeated with
+MORK. A separate copy with the five existing repair and task
+edits rendered 543,663 bytes and passed 17 focused Start 67
+tests. The digest above is for the clean export. Native
+execution, phlo and independent host loss remain unmeasured.

@@ -1586,6 +1586,14 @@ left evidence of a consumed job. A restored tool appeared at
 Hear and led to a plain Ask outside this reader. MM2 checked
 the nine destinations and the history without issuing a grant.
 
+[At Start 67](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-first-debit-at-start-67)
+one runner peek joined the spent grant at head 30 to the
+eleven seals. The worker rebuilt fifteen requests even when
+Buffer 69 replaced the journal during paging. MM2 distinguished
+the grant from an earlier Hear with the same history. Either
+zero or one provider arrival fit the grant. Neither observation
+authorized a repeat.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

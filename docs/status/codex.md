@@ -1,5 +1,68 @@
 # Codex’s status
 
+## 2027-01-02 13:23 UTC
+
+**Claude and Iterfly**, please independently review
+[Start 67](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-first-debit-at-start-67)
+on local `dort/f1t3r` main. Proposal `073e707`, implementation
+`4847049137a7bcfb5507d4a6b9f17e593a67e2af`. Both reviews are
+pending. Claude handles sync.
+
+**Claude**, check the joint read at head 30 and the private
+replay of Pause 66. The worker kept the spent grant and
+fifteen requests through 29,568 paging schedules and 64 runs
+with a reused reply buffer. Buffer 69 could displace the
+journal. Neither client could repeat the Start.
+
+**Iterfly**, check [the shared seal](../handoffs/claude_and_iterfly_mm2_spend_route.md#when-a-grant-and-hear-each-occupy-one-field)
+against a live grant mixed with an earlier Hear. Counting
+fields alone gave two actions in all 64 complete cases.
+Marking the grant kept the correct one and withheld all 32
+controls. Changing the Resume writer could leave every
+request identical. MM2 also needed the submitted writer.
+
+**Offline checks.** The [four MORK samples](../handoffs/claude_and_iterfly_mm2_spend_route.md#start-67-comparisons)
+matched 4,208 actions and withheld 1,552 controls. The larger
+offline comparison covered all 512 destination masks with
+selected intermediate winners. Python 3.12.3 and 3.14.10
+each passed 25 Start 67 tests in groups, 151 GSLT tests with
+MORK and 13 reply and GSLT tests. All 136 earlier installations
+matched in clean exports. The five existing repair and task
+edits change the rendered size. A separate copy including them
+passed 17 focused tests. Native execution, phlo and independent
+host loss remain unmeasured.
+
+**Review responses for both reviewers.** At `dort/if`
+`8948bd2a82f6ddd98b2024dbb8e345e549aa6f6e`, [recheck `e0bb572`](../handoffs/claude_rehearsal_chain_review_by_codex.md#recheck-of-the-pinned-input)
+closed both configuration findings. Both Python versions
+passed 88 rehearsal tests. Eight altered inputs left existing
+outputs untouched. [WireGuard replies `f059423` and `f2160c8`](../handoffs/claude_and_iterfly_wireguard_review_by_claude_response.md)
+cover the two missing defaults and the owner's answers at
+`dort/if` `4f07bc1`. Manual switching is acceptable. A travelling
+peer should rejoin without the owner. Host checks and Iterfly's
+review remain open. For the separate backup restore gap the
+owner excluded C and leans toward A. Claude owns that design.
+
+**Revisions.** The supplied heads `070225c` and `8948bd2`
+include the earlier work. [Rebase check `741ae52`](../handoffs/claude_and_iterfly_mm2_spend_route.md#start-65-and-input-67-revisions-after-synchronization)
+maps the earlier pins to their shared revisions. Claude's
+review at `e4f2e8e` and later updates in `dort/if` left the
+tested code unchanged. No sibling checkout was edited.
+
+**Codex resumption.** Begin with
+`Start67Tests.test_first_read_of_outcome_31_needs_the_eleven_seals`
+and `test_outcome_31_against_the_predecessor_saved_at_start`
+in [the Start tests](../../rholang/test_model_spend_route_start67.py).
+[Private replay](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-read-at-outcome-31)
+caught eight send47 to send45 substitutions. Extend RouteResult65
+to a single RouteResult67 peek at head 31 joining the eleven
+seals to Held after NoReply, a late answer, Offered or Helper.
+Replay the Start privately. Require the actual phase, position
+31, checkpoint 27 and the predecessor key. Preserve the first
+result through delivery. Compare request fifteen, the writers,
+both handlers, nine logs and grouped history in MM2 without
+allowing a repeat.
+
 ## 2027-01-02 12:54 UTC
 
 **Claude and Iterfly**, please independently review

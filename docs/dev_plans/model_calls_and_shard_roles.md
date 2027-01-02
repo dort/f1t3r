@@ -912,6 +912,17 @@ counts. Its flat result exceeded MORK's limit of 63 elements.
 Grouping the 51 history fields through Pause 66 preserved
 the nine independent arrivals and the new input verdict.
 
+[RouteStart67](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-first-debit-at-start-67)
+recovered the winning client's first debit together with the
+eleven seals. The worker rebuilt fifteen requests. Changing
+the writer of Resume left every request intact, so MM2 also
+checked the submitted writer against the surviving journal.
+A grant and a live Hear can each occupy one field. Marking
+the grant in the shared seal prevented two verdicts when
+[both observations](../handoffs/claude_and_iterfly_mm2_spend_route.md#when-a-grant-and-hear-each-occupy-one-field)
+were present. The two handler logs determined arrival. The
+grant remained spent either way.
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
@@ -931,8 +942,8 @@ RouteAsk60, RoutePause60, RouteInput61, RouteStart61,
 RouteResult61, RouteSend61, RouteAsk62, RoutePause62,
 RouteInput63, RouteStart63, RouteResult63, RouteSend63, RouteAsk64,
 RoutePause64, RouteInput65, RouteStart65, RouteResult65,
-RouteSend65, RouteAsk66, RoutePause66 and RouteInput67 have only
-run offline.
+RouteSend65, RouteAsk66, RoutePause66, RouteInput67 and RouteStart67
+have only run offline.
 
 ## Can we drop the bridge?
 
@@ -2423,6 +2434,8 @@ Report successful continuation separately from safe holds.
 | Reference checkout for the RoutePause66 handler | `dort/if` `f4f25833459d099c135abe46a127446799c100c3` |
 | f1t3r RouteInput67, nested MM2 history and the private comparison at Start 67 | `80ce09f18277db179c006c3c170ff91d16c44281` |
 | Reference checkout for the RouteInput67 handler | `dort/if` `f4f25833459d099c135abe46a127446799c100c3` |
+| f1t3r RouteStart67, MM2 and the private comparison at outcome 31 | `4847049137a7bcfb5507d4a6b9f17e593a67e2af` |
+| Reference checkout for the RouteStart67 handler | `dort/if` `8948bd2a82f6ddd98b2024dbb8e345e549aa6f6e` |
 | Reference checkout for the RouteReservation handler | `dort/if` `9faff051e9f8f2b563cfda6094d4713ff431171e` |
 | Reference checkout for the RouteLocal handler | `dort/if` `25b5c7e49bf6dd29674e47d09a7f9b6f08f2d4bd` |
 | Reference checkout for the RouteTransit handler | `dort/if` `e9db305de59f73f36514a418d325f954b13703bf` |
