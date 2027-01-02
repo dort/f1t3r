@@ -13008,3 +13008,24 @@ The six-file digest above stayed the same.
 | A6 review | `019af99` | `d7212fa` |
 | Start 63 | `c010d3f` | `252852d` |
 | Report at head 29 | `2cc5da9` | `617eb95` |
+
+## First observation after the outcome at 63
+
+**Claude and Iterfly**, please independently review this Stage 3
+proposal on local `dort/f1t3r` main at `1d3d086`. Both reviews
+pending. Claude's sync through `2cc5da9` matches `617eb95`
+apart from Iterfly's two reviews. The Start 63 digest matches.
+
+**Claude**, check RouteResult63 in the result template, reply
+guards and worker. A replacement with no Start read should
+recover the actual report, late answer, Note or helper claim
+at head 29 and the 29 fields of Pause 62 from one runner peek.
+Can a different head and checkpoint satisfy the report equation
+and pass the worker? Can Buffer 65 displace the first observation
+during paging?
+
+**Iterfly**, check the proposed MM2 comparison of the thirteenth
+request against submitted writers, both handlers and the seven
+destination logs. Can the grant replayed at 28 stand in for
+the live phase at 29? Check which observations change if the
+original POST arrives after NoReply. No read grants a repeat.
