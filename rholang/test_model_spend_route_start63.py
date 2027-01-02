@@ -9,8 +9,9 @@ from tempfile import TemporaryDirectory
 
 from experiments.gslt.check_route_actions import check_actions
 from experiments.gslt.check_row_evidence import compare_actions
-from . import (helpers, model_body, model_encoding_worker, model_flat, model_spend_route as routed,
-               model_spend_route_start63 as started, query_start_worker)
+from . import (helpers, model_body, model_encoding_worker, model_flat, model_release_spend_worker as spend,
+               model_spend_route as routed, model_spend_route_result as result, model_spend_route_start63 as started,
+               query_start_worker)
 from .model_repair_race import CAPACITY
 from .test_activation_race import RUN
 from .test_model_past_repair import issue
@@ -442,6 +443,42 @@ class Start63Tests(Start63Fixture):
                     self.assertEqual(project(changed), [])
                     caught += 1
         self.assertEqual((checked, caught), (4096, 8))
+
+    def test_outcome_29_against_the_predecessor_saved_at_start(self):
+        # This comparison has the Start read. A replacement that arrives
+        # later still needs a single observation of the outcome and seals.
+        for previous in self.examples60()[1:]:
+            helper = self.helper61(previous, B)[0]
+            for done in self.delivery61(helper)[2:]:
+                pause = self.finish61(done)[1]
+                for client in (A, B):
+                    asked = self.after_pause62(pause, client)[1]
+                    won, _, states = self.outcomes63(asked, client)
+                    proof = self.walk(won)[1]
+                    for state in states:
+                        phase, saved, outcome, _ = self.view(state, ["RouteObservation"], 21848)[5:]
+
+                        def check(view, position):
+                            return result.checked_outcome(RUN, "read", 21848, phase, saved, view,
+                                                          proof["outcome61"], [], position=position)[0]
+
+                        item = check(outcome, 29)
+                        self.assertEqual((item["key"], item["head"]), (proof["grant"]["key"], 29))
+                        if phase != "Held":
+                            continue
+                        _, _, head, link, entry = outcome[3]
+                        self.assertEqual((head, link, entry[1][1][2][2][3][1][1]), (29, ["ask61", "s61"], 25))
+                        # Changing both numbers can still satisfy the report
+                        # equation. Check the actual head and prior turn too.
+                        for wrong, page in ((27, 27), (28, 26)):
+                            altered = deepcopy(outcome)
+                            altered[3][2] = wrong
+                            altered[3][4][1][1][2][2][3][1][1] = page
+                            self.assertEqual(spend.first_report(RUN, "read", 21848, wrong, link, altered[3][4]),
+                                             [wrong, "ask63", "s63"])
+                            for position in (29, wrong):
+                                with self.assertRaises(ValueError):
+                                    check(altered, position)
 
     def test_submitted_writers_against_all_thirteen_request_bodies(self):
         cases = []
