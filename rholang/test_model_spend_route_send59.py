@@ -32,9 +32,10 @@ def requests(commands, ref):
     return at49, at51, commands[0][0][3], commands[0][2], commands[2], ref
 
 
-def evidence(commands, resumed, ref, handlers, answer, arrival, target, confirmed, buffered, view, proof, logs):
+def evidence(commands, resumed, ref, handlers, answer, arrival, target, confirmed, buffered, view, proof, logs,
+             *, atom=None, at_step=False):
     """Compare the submitted helper and owner commands against an independent sixth log."""
-    atom = atoms()
+    atom = atom or atoms()
     *prior, saved, head, (trail, pending, events) = view
     status = "OwnerConfirmed" if confirmed else "Held"
     snapshot = [*prior, "Helper", saved, head, trail]
@@ -54,9 +55,9 @@ def evidence(commands, resumed, ref, handlers, answer, arrival, target, confirme
         ("HelperStart59", atom(target[2]), atom(["helper", "send59", 21648]), atom([target])),
         ("Decision59", atom([target]), status, atom(phase), atom(job), atom(expected)),
         ("Receipt59", atom(note[4]), atom(delivery), atom(head[4]), atom(pending), atom(events)),
-        ("Recovered59", "RouteSend59", atom(item["delivery_status"]), atom(item["pending_input"]),
-         atom(item["delivery_events"])),
-        ("DestinationSend59", atom([target]), atom(logs[5])),
+        ("Recovered59", "RouteAsk60" if "local" in proof else "RouteSend59", atom(item["delivery_status"]),
+         atom(item["pending_input"]), atom(item["delivery_events"])),
+        ("DestinationAt60" if at_step else "DestinationSend59", atom([target]), atom(logs[5])),
     ])
     *writers, _, _, route, step, start_id = verdict[5:]
     return rows, ("Delivered" if logs[5] else "NoArrival", *verdict[:5], status, *writers, route, step, start_id)

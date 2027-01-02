@@ -1293,27 +1293,27 @@
              (HelperStart59 $v $offer $delivery $accepted)
              (Decision59 $v $accepted $status $phase $pending $events)
              (Receipt59 $v $offer $delivery $phase $pending $events)
-             (Recovered59 $v RouteSend59 $phase $pending $events))
-          (, (Send59 $v $status $fifth $fourth $third $history $route $step $start $accepted $pending)))
-(exec 125 (, (Send59 $v $status $fifth $fourth $third $history $route $step $start $accepted Empty))
-          (, (CheckedSend59 $v $status $fifth $fourth $third $history $route $step $start $accepted)))
-(exec 125 (, (Send59 $v $status $fifth $fourth $third
+             (Recovered59 $v $read $phase $pending $events))
+          (, (Send59 $v $read $status $fifth $fourth $third $history $route $step $start $accepted $pending)))
+(exec 125 (, (Send59 $v $read $status $fifth $fourth $third $history $route $step $start $accepted Empty))
+          (, (CheckedSend59 $v $read $status $fifth $fourth $third $history $route $step $start $accepted)))
+(exec 125 (, (Send59 $v $read $status $fifth $fourth $third
               (((($second $first Unknown Unknown Unknown Unknown $prior $ask Unknown Unknown)
                  $last $previous Unknown Unknown) $route55 $step55 $start55 Unknown Unknown)
                $route57 $step57 $start57 $pause Unknown Unknown)
               $route $step $start $accepted $pending)
              (Displaced61 $v $source49 $source51 $source53 $source55 $source57 $source59 $pending))
-          (, (CheckedSend59 $v $status $fifth $fourth $third
+          (, (CheckedSend59 $v $read $status $fifth $fourth $third
               (((($second $first Unknown Unknown Unknown Unknown $prior $ask Unknown Unknown)
                  $last $previous Unknown Unknown) $route55 $step55 $start55 Unknown Unknown)
                $route57 $step57 $start57 $pause Unknown Unknown)
               $route $step $start $accepted)))
 
 ; Only the sixth destination log can show arrival at 59.
-(exec 126 (, (CheckedSend59 $v $status $fifth $fourth $third $history $route $step $start $accepted)
+(exec 126 (, (CheckedSend59 $v RouteSend59 $status $fifth $fourth $third $history $route $step $start $accepted)
              (DestinationSend59 $v $accepted Empty))
           (, (Delivery59 $v NoArrival $status $fifth $fourth $third $history $route $step $start)))
-(exec 126 (, (CheckedSend59 $v $status $fifth $fourth $third $history $route $step $start $accepted)
+(exec 126 (, (CheckedSend59 $v RouteSend59 $status $fifth $fourth $third $history $route $step $start $accepted)
              (DestinationSend59 $v $accepted $accepted))
           (, (Delivery59 $v Delivered $status $fifth $fourth $third $history $route $step $start)))
 (exec 127 (, (Delivery59 $v $sixth $status $fifth $fourth $third
@@ -1323,3 +1323,29 @@
           (, (Action $v $sixth $fifth $fourth $third $second $first $status $old $writer $local $who $prior $ask
                      $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
                      $route57 $step57 $start57 Paused $pause $latestStep $heard $route $step $start)))
+
+; A first peek at Step 60 uses delivery 59 privately. Require
+; the submitted Step, the public Ask and the worker to agree on
+; the surviving job, both decision events, the writer and height.
+(exec 126 (, (CheckedSend59 $v RouteAsk60 OwnerConfirmed $fifth $fourth $third $history $route $step $start $accepted)
+             (Head59 $v $at 27 $key $journal Helper 27 27)
+             (Decision59 $v $accepted OwnerConfirmed $phase $pending $events)
+             (Step60 $v $pending $job $writer $when)
+             (Peek60 $v $at 60 $job $events Ask $writer $when)
+             (Local60 $v $at 60 $job $events Ask $writer $when))
+          (, (After60 $v $fifth $fourth $third $history $route $step $start $accepted $writer)))
+
+; Confirmation alone gives no evidence of the sixth arrival.
+(exec 127 (, (After60 $v $fifth $fourth $third $history $route $step $start $accepted $writer)
+             (DestinationAt60 $v $accepted Empty))
+          (, (Observed60 $v NoArrival $fifth $fourth $third $history $route $step $start $writer)))
+(exec 127 (, (After60 $v $fifth $fourth $third $history $route $step $start $accepted $writer)
+             (DestinationAt60 $v $accepted $accepted))
+          (, (Observed60 $v Delivered $fifth $fourth $third $history $route $step $start $writer)))
+(exec 128 (, (Observed60 $v $sixth $fifth $fourth $third
+              (((($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+                $route55 $step55 $start55 $current $next) $route57 $step57 $start57 $pause $latestStep $heard)
+              $route $step $start $local60))
+          (, (Action $v $sixth $fifth $fourth $third $second $first $old $writer $local $who $prior $ask
+                     $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
+                     $route57 $step57 $start57 Paused $pause $latestStep $heard $route $step $start $local60)))

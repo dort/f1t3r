@@ -158,12 +158,12 @@ class Ask58Fixture(Send57Fixture):
         self.assertEqual(depths[0], 17)
         self.assertEqual(proof[key]["request_body"], ref.request["payload"].hex())
 
-    def check_heads(self, state, later):
+    def check_heads(self, state, later, *, head=26):
         for name, path in (
             ("RouteHistory", (2,)), ("ReleaseHistory", (2, 2)), ("RoutePair", (1, 2)),
             ("RoutePair", (2, 0, 2)), ("RoutePair", (2, 1, 2)), ("SpendPrior", (0, 2)), ("SpendPrior", (1, 2)),
         ):
-            for count in (25 if name == "RouteHistory" else 26, 28):
+            for count in (head - 1 if name == "RouteHistory" else head, head + 2):
                 def edit(command, reply):
                     if command[0] == name:
                         replace(reply["details"][1], path, count)
@@ -171,11 +171,11 @@ class Ask58Fixture(Send57Fixture):
                 with self.subTest(name=name, path=path, count=count), self.assertRaises(ValueError):
                     self.walk(state, later=later, edit=edit)
 
-    def check_missing_records(self, command, *states):
+    def check_missing_records(self, command, *states, extra=()):
         paths = [(5, p) for p in range(20, 27)] + [(5, "routes", p) for p in range(20, 27)]
         paths += [(5, "sends", p) for p in range(20, 26)] + [(9, p) for p in range(17, 23)]
         paths += [(8, (f"note{n}", f"send{n}")) for n in range(45, 58, 2)]
-        for state, path in product(states, paths):
+        for state, path in product(states, [*paths, *extra]):
             missing = deepcopy(state)
             data = missing
             for key in path[:-1]:

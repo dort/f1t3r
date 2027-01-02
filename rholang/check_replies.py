@@ -861,10 +861,17 @@ ROUTE_TRACK_FOLLOWING_GUARD = (
 )
 
 
-def route_following_guards(*, local=False, archive=False, pause52=False, pause54=False, pause56=False):
+def route_following_guards(*, local=False, archive=False, pause52=False, pause54=False, pause56=False, pause58=False):
     journal = '[input, _, [first, ["Recorded", owner, confirmed]]]'
     bound = "not (when > height)"
-    if pause56:
+    if pause58:
+        bound += ' and number == ["Number", 60] and index.nth(0) == 27'
+        name, contract, replay = "RouteAsk60", "routeAsk60", "routeSend59"
+        prefix = ("latest, repeated, local, evidence, older, earlier, rest, source, "
+                  "early, middle, past, original, latest52, previous52, journal52, input52, "
+                  "initial, previous50, journal50, input50, prior, grant, head")
+        delivery = prefix + ", " + journal
+    elif pause56:
         bound += ' and number == ["Number", 58] and index.nth(0) == 26'
         name, contract, replay = "RouteAsk58", "routeAsk58", "routeSend57"
         prefix = ("latest, repeated, local, evidence, older, earlier, rest, source, "
@@ -2757,6 +2764,8 @@ class Processes:
         start59 = "routeStart59" in bodies
         result59 = "routeResult59" in bodies
         send59 = "routeSend59" in bodies
+        ask60 = "routeAsk60" in bodies
+        require(not ask60 or send59, "local Ask at 60 needs the confirmed delivery and seven seals")
         require(not send59 or result59, "delivery at 59 needs the outcome and seven seals")
         require(not result59 or start59, "outcome at 59 needs Start and seven seals")
         require(not start59 or input59, "Start at 59 needs the input and seven seals")
@@ -3201,10 +3210,15 @@ class Processes:
                             "unexpected outcome and seven-seal reader")
                     guards += route_result_guards(number=59)
                 if send59:
-                    require(self.tokens.count("routeSend59") == 3 and
+                    require(self.tokens.count("routeSend59") == 3 + ask60 and
                             self.signatures["routeSend59"] == self.signatures["spendPast"],
                             "unexpected delivery and seven-seal reader")
                     guards += route_receipt_guards(pause58=True)
+                if ask60:
+                    require(self.tokens.count("routeAsk60") == 3 and
+                            self.signatures["routeAsk60"] == self.signatures["spendPast"],
+                            "unexpected local Ask and seven-seal reader")
+                    guards += route_following_guards(pause58=True)
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],
