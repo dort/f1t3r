@@ -810,8 +810,16 @@ Start receipt. The runner restored the preceding route and
 debit together only for the private Pause. Changing the
 Resume writer could preserve all thirteen request bodies.
 MM2 checked the original submission, both handlers and seven
-destination logs separately. A first read after outcome 29
-still needs the actual report or Note alongside the seals.
+destination logs separately.
+
+[RouteResult63](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-outcome-29-after-nine-seals)
+checked the actual outcome at head 29 against the grant at
+28 without an earlier Start read. The worker rejected a
+private grant substituted for the outcome even when all 29
+preceding fields agreed. The same NoReply appeared before
+and after the original POST reached the handler. Neither
+observation allowed another call.
+Only the seventh destination log established arrival at 61.
 
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
@@ -830,7 +838,7 @@ RouteResult57, RouteSend57, RouteAsk58, RoutePause58,
 RouteInput59, RouteStart59, RouteResult59, RouteSend59,
 RouteAsk60, RoutePause60, RouteInput61, RouteStart61,
 RouteResult61, RouteSend61, RouteAsk62, RoutePause62,
-RouteInput63 and RouteStart63 have only run offline.
+RouteInput63, RouteStart63 and RouteResult63 have only run offline.
 
 ## Can we drop the bridge?
 
@@ -2298,6 +2306,8 @@ Report successful continuation separately from safe holds.
 | f1t3r RouteStart63, MM2 and the private comparison at outcome 29 | `252852de43d546c37b5ebdb3841c8d92a6bad089` |
 | f1t3r report at position 29 against the predecessor recovered at Start 63 | `617eb956081921ac47906b4f0f113835a919b4c9` |
 | Reference checkout for the RouteStart63 handler | `dort/if` `1d3b91e546bfce4d71eb4cb3ae1858fe9d804175` |
+| f1t3r RouteResult63, MM2 and the private delivery comparison at 63 | `0ca55ec980766b25bb8b801aaada285f3c3b5222` |
+| Reference checkout for the RouteResult63 handler | `dort/if` `0727a609cde1c428baac45c601d3849c6ae6fa24` |
 | Reference checkout for the RouteReservation handler | `dort/if` `9faff051e9f8f2b563cfda6094d4713ff431171e` |
 | Reference checkout for the RouteLocal handler | `dort/if` `25b5c7e49bf6dd29674e47d09a7f9b6f08f2d4bd` |
 | Reference checkout for the RouteTransit handler | `dort/if` `e9db305de59f73f36514a418d325f954b13703bf` |

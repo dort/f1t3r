@@ -1500,6 +1500,15 @@ retained the first observation and thirteen requests through
 handler logs distinguished arrival of the original POST. The
 grant stayed spent in both cases.
 
+[At outcome 29](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-outcome-29-after-nine-seals)
+a replacement recovered the report, late answer, Note or
+helper claim with nine seals in one runner peek. Two other
+head and checkpoint pairs satisfied the report equation.
+The worker rejected both before paging. MM2 checked the
+submitted writers even when all thirteen requests matched.
+Buffer 65 could erase the Resume writer before the first
+delivery read. Recovery authorized no repeat.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
