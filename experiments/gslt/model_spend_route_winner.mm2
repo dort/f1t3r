@@ -1700,3 +1700,47 @@
                      $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
                      $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
                      Paused $pause60 $step60 $writer61 $route $step $start Paused $pause62 $local62)))
+
+; Hear consumes any job at 63. Check the submitted writer and the
+; entire surviving journal without assuming a live pending job at Rest.
+(exec 134 (, (Event63 $v $source query-send $change))
+          (, (Expected63 $v Empty Empty $source $source Empty $change)))
+(exec 134 (, (Resume63 $v $pending $job $source $writer $journal)
+             (Resumed63 $v $writer $journal))
+          (, (Expected63 $v $pending $job $source $writer $journal Empty)))
+(exec 135 (, (Paused62 $v $at $sixth $fifth $fourth $third $history $route $step $start $pause $local $pending $accepted)
+             (PeekAfter62 $v $at 62 $job $events)
+             (Sealed61 $v $at 28 28 $accepted $phase $cursor $pause)
+             (Expected63 $v $pending $job $source $writer $journal $change)
+             (Live63 $v $source $cursor $journal $attempt $change)
+             (Heard63 $v $at 63 $source $cursor $journal $change))
+          (, (Opening63 $v $at $sixth $fifth $fourth $third $history $route $step $start $pause $local $accepted
+                        $source $writer $attempt $change)))
+
+; A rollback can precede Hear. Only an unchanged tool can open
+; this routed question. Match the submitted Step and its prompt.
+(exec 136 (, (Opening63 $v $at $sixth $fifth $fourth $third $history $route $step $start $pause $local $accepted
+                        $source $writer Empty $change)
+             (HearOnly63 $v $at $source $change))
+          (, (Checked63 $v $sixth $fifth $fourth $third $history $route $step $start $pause $local $accepted Hear $writer Empty)))
+(exec 136 (, (Opening63 $v $at $sixth $fifth $fourth $third $history $route $step $start $pause $local $accepted
+                        $source $writer $attempt Empty)
+             (Step63 $v $source $ask $height $attempt $fields $context $prompt)
+             (Open63 $v $at 63 $source $ask $height $fields $context $prompt))
+          (, (Checked63 $v $sixth $fifth $fourth $third $history $route $step $start $pause $local $accepted Ask $writer $ask)))
+
+; Only the seventh log establishes arrival at 61.
+(exec 137 (, (Checked63 $v $sixth $fifth $fourth $third $history $route $step $start $pause $local $accepted $kind $writer $ask)
+             (DestinationAfter63 $v $accepted Empty))
+          (, (Observed63 $v NoArrival $sixth $fifth $fourth $third $history $route $step $start $pause $local $kind $writer $ask)))
+(exec 137 (, (Checked63 $v $sixth $fifth $fourth $third $history $route $step $start $pause $local $accepted $kind $writer $ask)
+             (DestinationAfter63 $v $accepted $accepted))
+          (, (Observed63 $v Delivered $sixth $fifth $fourth $third $history $route $step $start $pause $local $kind $writer $ask)))
+(exec 138 (, (Observed63 $v $seventh $sixth $fifth $fourth $third
+              ((((($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+                 $route55 $step55 $start55 $current $next) $route57 $step57 $start57 $pause $latestStep $heard)
+               $route59 $step59 $start59 $pause60 $step60 $writer61) $route $step $start $pause62 $local62 $kind $writer63 $ask63))
+          (, (Action $v $seventh $sixth $fifth $fourth $third $second $first $old $writer $local $who $prior $ask
+                     $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
+                     $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
+                     Paused $pause60 $step60 $writer61 $route $step $start Paused $pause62 $local62 $kind $writer63 $ask63)))
