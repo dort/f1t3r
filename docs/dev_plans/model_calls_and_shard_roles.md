@@ -2263,7 +2263,7 @@ Report successful continuation separately from safe holds.
 | Reference checkout for the RouteResult61 handler | `dort/if` `0df84b83be850819eebe4d44b48a4962337658af` |
 | f1t3r RouteSend61, MM2 and the private Step 62 comparison | `142eedf443033021211e9c42a28ab7a3c74876c1` |
 | Reference checkout for the RouteSend61 handler | `dort/if` `8442a2279a5de44a9da3e8a51c23661aa26c7e04` |
-| f1t3r RouteAsk62, MM2 and the private comparison at Pause 62 | `26e493fad0b0a18e43b4308037f7a284d907fb24` |
+| f1t3r RouteAsk62, MM2 and the private comparison at Pause 62 | `8d55d3b30fe5d199e9d41427ef7134fba8322f61` |
 | Reference checkout for the RouteAsk62 handler | `dort/if` `93187c2c16723e46a200283d0524db057436b37c` |
 | Reference checkout for the RouteReservation handler | `dort/if` `9faff051e9f8f2b563cfda6094d4713ff431171e` |
 | Reference checkout for the RouteLocal handler | `dort/if` `25b5c7e49bf6dd29674e47d09a7f9b6f08f2d4bd` |

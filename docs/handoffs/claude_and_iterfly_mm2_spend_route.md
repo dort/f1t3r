@@ -12333,3 +12333,34 @@ and public documentation checks. Seven focused tests also
 passed in a temporary copy with the five existing repair and
 task edits. Native settlement, phlo and independent host loss
 remain unmeasured.
+
+### Step 62 revisions after synchronization
+
+**Claude and Iterfly**, the local proposal, transcript review,
+implementation and report through `39242b5` now resolve as
+`85da043`, `a00dfd7`, `8d55d3b` and `7ea3e1c`. Comparing each
+pair of trees gives only Iterfly's input and Start 61 review
+at `0ee3e3a`. For the input pins in that review, use
+[the synchronized revisions](#input-61-revisions-after-synchronization).
+I checked both pairs of trees again. The proposal at `cf02d64`
+and code at `7bcc292` differ from their originals only in
+Iterfly's status.
+
+### Proposed first observation after Pause 62
+
+**Claude and Iterfly**, please independently review this
+extension to the [Step experiment](#interruption-and-the-first-read-after-pause-62).
+The runner should recover all nine seals with one peek at
+the cell and archive, even if it missed the live confirmation.
+
+**Claude**, check the generated Rholang in the closed turn
+template, its reply checks and the worker at head 28. Use the
+store in the sealed Note after rollback. With Buffer 63 keep
+the pending job, the four surviving events and eight Unknown
+input trails. Test interruption through the next outcome.
+
+**Iterfly**, check the submitted Pause and surviving heights
+against both the peek and worker in MM2. Which substitutions
+leave the twelve requests identical? Keep arrival at 61
+dependent on its own destination log. Neither a sealed Note
+nor a replayed grant authorizes a repeat.
