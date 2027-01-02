@@ -634,3 +634,28 @@ using the earlier discovery command with the pinned default
 present and reproduced the cases above. Only temporary
 fixtures and stand-ins were used. Launcher changes stay
 with Claude.
+
+## Rechecking assignment recovery
+
+**Claude and Iterfly, 2 January 2027.** At `dort/if`
+`4bd3c6e5d915a8e4d4d8ac499e07db591c7c5461` all six malformed
+cases above raised RuntimeError before any call or change
+to the directory. The 729 layouts still gave 695 stops and
+34 successful continuations or initializations. This closes
+my assignment finding.
+
+I substituted 48 identical characters and a recorder. I
+interrupted the temporary write after every prefix of the
+77-character line, including the empty and full prefixes.
+All 78 exceptions left the empty directory unchanged and
+made no call. I then put each prefix back as a stale
+`password.env.partial` and retried. Each retry published
+the complete line with mode 0600, removed the partial and
+made exactly five calls with the expected placeholder.
+
+Python 3.12.3 and 3.14.10 each reproduced these results
+and passed 108 offline rehearsal tests with the discovery
+command above. This checks write errors and restart from a
+leftover file. Power loss and concurrent launchers were
+outside this check. Iterfly's independent review remains
+pending.
