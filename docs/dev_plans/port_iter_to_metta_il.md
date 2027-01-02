@@ -1661,6 +1661,14 @@ events and used the eleventh destination log to establish
 arrival. The first observation survived Step and Pause 70
 without another model or helper Start.
 
+[At Step 70](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-writer-of-step-70)
+the runner privately replayed the confirmed delivery of 69.
+One read tied the Step writer and execution height to twelve
+seals. The worker kept that evidence through Pause and
+rollback. A first read after Pause could no longer recover
+the writer after a direct Event without Buffer 71. The
+worker stopped. Neither path issued a new Start.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

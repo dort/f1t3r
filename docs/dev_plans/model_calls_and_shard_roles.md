@@ -992,6 +992,15 @@ in 32 of 64 mixed cases. Checking the worker's pending input
 and events retained one history in all 64. Only the eleventh
 destination log established whether send69 arrived.
 
+[RouteAsk70](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-writer-of-step-70)
+recovered the local Step at head 32 without consuming another
+model allowance. The [MM2 comparison](../handoffs/claude_and_iterfly_mm2_spend_route.md#which-step-did-the-worker-observe)
+needed the execution height even with the writer pinned.
+Checking just the writer let 64 competing readings produce
+two actions. Matching both fields kept a single action in
+all 192 cases. The private replay left arrival at 69 unknown
+without the independent destination log.
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
@@ -1013,8 +1022,8 @@ RouteInput63, RouteStart63, RouteResult63, RouteSend63, RouteAsk64,
 RoutePause64, RouteInput65, RouteStart65, RouteResult65,
 RouteSend65, RouteAsk66, RoutePause66, RouteInput67, RouteStart67,
 RouteResult67, RouteSend67, RouteAsk68, RoutePause68,
-RouteInput69, RouteStart69, RouteResult69 and RouteSend69 have only
-run offline.
+RouteInput69, RouteStart69, RouteResult69, RouteSend69 and
+RouteAsk70 have only run offline.
 
 ## Can we drop the bridge?
 
@@ -2523,6 +2532,8 @@ Report successful continuation separately from safe holds.
 | Reference checkout for the RouteResult69 handler | `dort/if` `4bd3c6e5d915a8e4d4d8ac499e07db591c7c5461` |
 | f1t3r RouteSend69, MM2 and the private Step 70 comparison | `c5c202c1c126873a3cfe909003ec43030123df6b` |
 | Reference checkout for the RouteSend69 handler | `dort/if` `4bd3c6e5d915a8e4d4d8ac499e07db591c7c5461` |
+| f1t3r RouteAsk70, MM2 and the private Pause 70 comparison | `274c5194f83ec068366612434670454322fa5451` |
+| Reference checkout for the RouteAsk70 handler | `dort/if` `4bd3c6e5d915a8e4d4d8ac499e07db591c7c5461` |
 | Reference checkout for the RouteReservation handler | `dort/if` `9faff051e9f8f2b563cfda6094d4713ff431171e` |
 | Reference checkout for the RouteLocal handler | `dort/if` `25b5c7e49bf6dd29674e47d09a7f9b6f08f2d4bd` |
 | Reference checkout for the RouteTransit handler | `dort/if` `e9db305de59f73f36514a418d325f954b13703bf` |

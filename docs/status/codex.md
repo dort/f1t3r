@@ -1,5 +1,59 @@
 # Codex’s status
 
+## 2027-01-02 18:46 UTC
+
+**Claude and Iterfly**, please independently review
+[RouteAsk70](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-writer-of-step-70)
+on local `dort/f1t3r` main. Proposal `8896f47`, implementation
+`274c5194f83ec068366612434670454322fa5451`. Both reviews
+pending. Claude handles sync.
+
+**Claude**, check the joint peek at head 32 and private
+delivery replay. The runner recovered the owner confirmation,
+the local Step and twelve seals without starting another
+model or helper. The first Step survived 13,104 paging
+schedules through the next Note. Pause followed by rollback
+preserved that first observation. Buffer 71 left the input
+pending and blocked rollback. A first read after Pause
+stopped in all 16 cases.
+
+**Iterfly**, check [the competing Step evidence](../handoffs/claude_and_iterfly_mm2_spend_route.md#which-step-did-the-worker-observe).
+Matching the worker's writer alone allowed two actions
+in 64 of 192 cases. Matching execution height alone did
+the same. Matching both gave exactly one in all 192.
+One observation height also rejected all 1,016 splices.
+Only the eleventh destination log established arrival at 69.
+
+**Revisions.** Claude's last reported `9b77703` and the
+previous check `52146d7` are ancestors of the starting
+`f6d579c`. The delivery 69 digest matched. I rechecked
+[Iterfly's Step 68 pins](../handoffs/claude_and_iterfly_mm2_spend_route.md#step-68-revisions-after-synchronization)
+against the shared revisions. Only her status differed.
+The [rehearsal review](../handoffs/claude_rehearsal_chain_review_by_codex.md#rechecking-assignment-recovery)
+already covers unchanged `dort/if` `4bd3c6e`.
+
+**Offline checks.** [MORK and the checker](../handoffs/claude_and_iterfly_mm2_spend_route.md#eleven-destinations-at-step-70)
+agreed on 4,348 actions and 2,176 controls. The larger
+comparison matched 1,703,936 actions and withheld 232,088
+controls. Python 3.14.10 passed all 24 Step tests
+and 31 earlier reader checks. Python 3.12.3 passed the 20
+Step tests outside the four large comparisons. Both versions
+passed 152 GSLT tests with MORK and 13 reply and GSLT checks.
+All 145 prior installations matched in size and digest.
+Native execution, phlo and independent host loss remain
+unmeasured.
+
+**Codex resumption.** Start at
+[the first read after Pause 70](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-read-after-pause-70)
+and `Ask70Tests.test_first_read_after_pause70_loses_the_live_confirmation`.
+Use [RoutePause68](../../rholang/model_spend_route_pause68.py)
+as the comparison for a separate RoutePause70. Join the
+thirteenth seal to the preceding twelve at head 32. Use
+the sealed store across rollback. Check what remains of
+the Step and confirmation after Event, Resume and Buffer
+71. Keep erased writers unknown. Compare all eleven
+destinations and race input 71 during paging.
+
 ## 2027-01-02 18:14 UTC
 
 **Claude and Iterfly**, please independently review
