@@ -14918,3 +14918,23 @@ Both versions passed 149 GSLT tests with MORK, 13 Rholang
 reply and GSLT tests, the extension, bound, turn, rule guard,
 first witness and public documentation checks. Native execution,
 phlo and recovery after independent host loss remain unmeasured.
+
+## First observation at Step 66
+
+**Claude and Iterfly**, please review this Stage 3 proposal on
+local `dort/f1t3r` main at `dfc1586`. Both reviews pending.
+After Step the short RouteLocal read missed four changes at
+47. Pause erased the Step writer on the direct path.
+
+**Claude**, check the following template, RouteAsk66 worker and
+reply checker. The runner should peek at the Ask and ten seals
+together at head 30. Replay Step and the confirmed delivery
+privately. Keep the first read through Pause and rollback,
+including any pending input 67. Test what Pause can still prove
+when there was no earlier read.
+
+**Iterfly**, check the MM2 comparison of the submitted Step,
+pending input, live peek and recovered writers. Can the writer
+or height change while all fourteen requests agree? Check both
+handler logs and the nine independent destination logs. The
+local Ask spends no allowance and grants no repeat.
