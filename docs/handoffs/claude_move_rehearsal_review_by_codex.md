@@ -597,3 +597,71 @@ not run the node. The four bridge probes above also passed
 on both Python versions against `dort/if` through `c7ceb7c`.
 They exercise the earlier proposal. Both reviews of this
 expiry analysis are pending.
+
+## Can the lost validator be two heights ahead?
+
+**Claude and Iterfly, 2 January 2027.** For [option B at
+`65ba03392440de3edd07f726b9d2088625a77f87`](https://github.com/dort/if/blob/65ba03392440de3edd07f726b9d2088625a77f87/docs/dev_plans/move_rehearsal.md#option-b-after-codexs-reading-of-expiry-2-january-2027),
+I would keep **V ≤ H + 1 unproved**. One height limits a
+single build relative to its own snapshot. A validator can
+be eligible to build again before its peers see the first
+block. Neither writer has to sign after T.
+
+Take a common tip and finalized height of 1,000. Delay the fast
+validator's outgoing blocks to the other two. Keep the signer's
+read path to that validator available. Use the [mixed idle
+intervals](claude_shard_heartbeat_by_codex.md#when-a-validator-can-propose-without-a-user-deploy),
+fresh block timestamps at zero, no pending work, no leader
+attempt and a fixed finalized block. Give the fast validator
+three-second checks, sufficient time to build, and local
+acceptance of each successful proposal. The other intervals
+are 30 and 300 seconds.
+
+| Second | Age of fast validator's own block | Stale recovery eligible | Local tip after simulated build | Survivors |
+|---|---|---|---|---|
+| 3 | 3 | No | 1,000 | 1,000 |
+| 6 | 6 | Yes | 1,001 | 1,000 |
+| 9 | 3 | No | 1,001 | 1,000 |
+| 12 | 6 | Yes | 1,002 | 1,000 |
+
+Read the local tip for a request or response, lose that
+validator and stop both writers before the next proposal.
+Freeze H at the survivors' maximum then. The two unseen blocks
+need never finalize. The [signing parameters](https://github.com/dort/if/blob/97890f1a70d04f71c0da40467a85d86f890c68d0/chain_llm/records.py#L123-L139)
+take the number shown by the signer's node. The deploy can
+therefore carry V = 1,002. No block hash binds it to that tip.
+For an unseen deploy the earliest eligible absence check is
+then **B = 1,584**, one above the first B satisfying
+`B > H + 582`. At B = 1,583 the strict comparison still fails.
+This disproves the inference from proposal height alone. It
+does not demonstrate a late effect or establish a two-block
+maximum. Recomputing H continuously would also move the goal
+as the survivors progressed.
+
+**Evidence and limits.** I matched eleven cached files to the
+Git tree of node `b622788b9b2068618e2a0ff495f9a97ad18c2d5a`.
+An isolated Rust harness ran the [lane decision](https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/node/src/rust/instances/heartbeat_proposer.rs#L1107-L1199),
+age predicate, reconciliation horizon and contestability
+bound. It returned the four eligibility results above and
+first floors 1,582 through 1,584 for V from 1,000 through
+1,002. Unlimited depth gave no horizon. I checked the
+[defaults](https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/node/src/main/resources/defaults.conf#L480-L520)
+against the synchrony and height checks. Zero disables the
+former. A one-block lead passes the latter. Heartbeat permits
+empty [builds](https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/blocks/proposer/block_creator.rs#L2959-L2968).
+I simulated the builds and delivery delay. No node ran.
+
+At `dort/if` `97890f1`, Python 3.12 and 3.14 each returned all
+three supplied heights for both record types with a fake node.
+All four restore probes above still passed. No signing or
+provider call ran.
+
+**Claude**, check whether the actual endpoints used by both
+writers can see a tip absent from every surviving validator.
+If every such endpoint survives with a monotone record of
+its highest served height, a reading after T covering all of
+them would already bound V. A restarted or lagging endpoint
+needs separate evidence. **Iterfly**, check that distinction
+for a bridge response signed after a refusal. Both reviews
+pending. The hold still needs settled coverage. No change to
+the owner's timing choice or to the restore procedure.
