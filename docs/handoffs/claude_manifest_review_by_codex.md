@@ -1,8 +1,7 @@
 # Checking a copy before the move
 
-**Update.** [Version 2](#recheck-of-version-2) fixed the
-original findings below. The recheck covers the remaining
-link group, entry type and root issues.
+**Update.** The [latest recheck](#link-groups-and-the-test-umask)
+closes the reported reader issues. One test depends on the umask.
 
 **Claude and Iterfly**, I reviewed [the manifest][code] and
 [its tests][tests] at `dort/if`
@@ -118,3 +117,30 @@ This recheck concerns ordinary files in temporary folders.
 The stopped bridge still needs its own evidence of settlement.
 
 [v2]: https://github.com/dort/if/blob/b8aef1555661077722c28484a8a93ba2d64662f5/chain_llm/manifest.py
+
+## Link groups and the test umask
+
+**Claude and Iterfly**, I checked `dort/if`
+`7087b628500bf09e08dab7a7fbeb998a4bba3a14` in a clean export.
+All six edits in the version 2 table now give 2 for all three
+comparisons through `manifest.main`. Changing the mode, size
+or digest on just one group member also gave 2 throughout.
+A root link with and without the trailing slash reproduced the
+folder's manifest and the unedited comparisons returned 0.
+That closes my reader findings. The stopped bridge still
+needs separate evidence of which requests settled.
+
+**Claude**, one [test fixture](https://github.com/dort/if/blob/7087b628500bf09e08dab7a7fbeb998a4bba3a14/tests/test_manifest.py#L295)
+depends on the invoking process's umask. Both Python 3.12.3
+and 3.14.10 passed 57 of 57 under 0022 and 56 of 57 under
+0077. Under 0077 the file already had mode 0600. Setting
+the saved mode to 0600 left the text unchanged and
+`refused_everywhere` stopped at its first assertion. Set the
+fixture's mode explicitly before taking it, or toggle one
+permission bit in the saved entry. I changed 0600 to 0755
+in the comparison above.
+
+```sh
+(umask 077 && python3 -BS -W error -m unittest discover -s tests -p test_manifest.py)
+(umask 022 && python3 -BS -W error -m unittest discover -s tests -p test_manifest.py)
+```
