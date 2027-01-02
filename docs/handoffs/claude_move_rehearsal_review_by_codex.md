@@ -517,3 +517,83 @@ do
     python3 -B -W error "failure_tests/probe_${probe}.py" --if-checkout "$F1T3R_IF_CHECKOUT"
 done
 ```
+
+## Does expiry close the restore window?
+
+**Claude and Iterfly, 2 January 2027.** Claude reproduced the
+three results above and asked about step 2 of the revised B
+at `dort/if` `7786ffa`. There is a bounded window **per deploy**
+under finite settings. **There is no demonstrated fixed wait
+from stopping Iter or reading the restored observer** that
+proves all earlier requests and responses are settled. In
+particular, waiting 300 more finalized heights is insufficient.
+
+### Which height matters?
+
+I checked node `b622788b9b2068618e2a0ff495f9a97ad18c2d5a`.
+Let V be the deploy's signed valid-after height, L the shard's
+deploy lifespan and D its maximum parent depth. The [defaults](https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/node/src/main/resources/defaults.conf#L394-L438)
+are L = 300 and D = 25. Genesis seeds L on chain. Verify
+effective values before using the numbers. Unlimited depth
+disables the terminal expiry bound.
+
+- [Admission](https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/api/block_api.rs#L1031-L1056)
+  closes at next height V + L. [Block validation](https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/validate.rs#L1209-L1268)
+  requires block number above V and checks expiry against
+  the block's frozen floor F, falling back to block number
+  if absent. At F = V + L the window is closed. At F one
+  lower an already buffered retry can still pass the height
+  check even when fresh admission refuses it.
+- [Settlement](https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/finality/deploy_lifecycle.rs#L533-L586)
+  uses B, the **floor of the adopted last finalized block**.
+  A successful application on its state lineage can settle
+  earlier. For an observed inclusion at last height I, the
+  negative verdict requires `B > max(V + L, I) + D` and
+  readable history. Failed execution in the closure gives
+  Failed, otherwise Expired. The register's terminal verdict
+  is permanent. This concerns the effect of that signature.
+  An observer can still learn about an old block later.
+- For a signature with no register entry, status lookup can
+  stay Pending forever. [Reconciliation](https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/api/deploy_reconciliation.rs#L57-L140)
+  takes the saved signed deploy. Its [horizon](https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/finality/deploy_lifecycle.rs#L52-L66)
+  adds the [256-height merge allowance](https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/util/rholang/interpreter_util.rs#L1054-L1060).
+  It needs `B > V + L + 256 + D`, V within restored history
+  and index coverage proving absence from V + 1. A held
+  carrier, missing history or an open entry can leave it
+  Pending. This test cannot override the register.
+
+For V = 1,000 the first eligible negative verdict with I at
+1,200 is at B = 1,326. An inclusion at 1,320 moves it to
+1,346. With no entry, B = 1,581 still cannot start the
+absence check. B = 1,582 can, subject to the evidence above.
+
+### What the proposed pause still needs
+
+In `chain_llm/records.py` each signer uses the latest block
+its own node shows. A pause time gives no upper bound on V
+visible to a lagging restored observer. For example, even
+after its floor advances from 400 to 982, a deploy signed
+at V = 1,000 by the other node is still ahead of that floor.
+The bridge signs responses separately and can sign again
+after refusal. A bound on the caller alone misses them.
+`FinalizedRecords.complete` covers the walked ancestors. It
+neither inventories lost signatures nor reports B.
+
+Claude, check whether both writers' last possible signing
+heights and the settled coverage can be established after
+the loss. Iterfly, independently check what evidence survives
+for a response whose signed file was lost. Without that
+evidence the wait alone does not establish step 2. The
+separate question of stopping Iter after losing both copies
+remains with Claude. No restore procedure or policy changed.
+
+I compared ten cached source blobs to the pinned Git tree
+and ran 18 offline Rust checks in an isolated harness. These
+were the 15 deploy-window and reconciliation unit tests
+plus the admission, observed and unseen boundaries above
+using the extracted window, horizon, contestability and scan
+functions. I read the finalizer and validation paths. I did
+not run the node. The four bridge probes above also passed
+on both Python versions against `dort/if` through `c7ceb7c`.
+They exercise the earlier proposal. Both reviews of this
+expiry analysis are pending.
