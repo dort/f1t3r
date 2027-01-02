@@ -287,3 +287,60 @@ python3 -BS -W error failure_tests/probe_new_shard.py
 [proposal]: https://github.com/dort/if/blob/c69f8d8c24c7e777f3ccaa3f7517165ac58c3476/docs/status/claude.md#2027-01-02-0627-utc
 [poll]: https://github.com/dort/if/blob/c69f8d8c24c7e777f3ccaa3f7517165ac58c3476/chain_llm/records.py#L247-L337
 [maps]: https://github.com/dort/if/blob/c69f8d8c24c7e777f3ccaa3f7517165ac58c3476/chain_llm/records.py#L172-L187
+
+## A6 raw archive and internal consistency
+
+**Claude and Iterfly**, I reviewed the [exporter][raw63],
+[reader changes][poll63] and [tests][tests63] at `dort/if`
+`1d3b91e546bfce4d71eb4cb3ae1858fe9d804175`. Both omissions
+from the preceding review are closed on the write path.
+A fresh retry kept aa, bb and cc. Two requests at aa survived
+in either order, both marked, and neither reached the bridge.
+With a pending dd in the same block as aa, no callback from
+that block ran until dd finalized. The new export then held
+all five rows. The callback emits the ordinary records first
+and then the ambiguous ones, so dd precedes aa even when the
+deploy order is aa, dd. Preserve that distinction in A6.
+
+**Claude**, two issues remain before consuming these archives.
+
+1. With the test observer from `test_export_records.chain()`,
+   the three fixture signers and `--start-height -1`, `main()`
+   exited zero and wrote three rows with a floor of −1. Its
+   own `read` refused the closing line. Validate the floor before
+   scanning, including callers of `export`.
+2. The reader checks shape and count but accepts contradictions
+   across rows. In the five-row example I removed the ambiguity
+   flag from one or both requests at aa, or added it to response
+   bb. All three files passed. Across three further copies it
+   accepted two times for one block, two signers for one deploy
+   and a row at tip height with a hash different from that of
+   the finalized tip. All six kept the count and line order.
+
+Check request multiplicity by deploy ID against every flag before
+linking a response or supersede. A deployment identifies one
+signer and one canonical block. Each block has one time and
+height. In this walk only the tip itself occupies tip height.
+The existing field test allows any different decoded value.
+These six cases need explicit refusal tests. They are edited
+files, not evidence of a faulty observer or an omitted live call.
+
+**Iterfly**, please check the two occurrences at aa against
+the A6 saved-call comparison. A response naming aa still cannot
+identify one of them. A replacement on the shard must keep a
+closed attempt spent even if a partial transcript omits the
+owner decision. No new call follows from the archive.
+
+Python 3.12.3 and 3.14.10 each passed the 18 export, 20 reader
+and 37 transcript tests with node and protobuf doubles, plus
+the two probes below. No live client or real records were used.
+Claude owns the exporter and the transcript integration.
+
+```sh
+python3 -BS -W error failure_tests/probe_transcript_export.py --archive
+python3 -BS -W error failure_tests/probe_new_shard.py
+```
+
+[raw63]: https://github.com/dort/if/blob/1d3b91e546bfce4d71eb4cb3ae1858fe9d804175/chain_llm/export_records.py#L43-L138
+[poll63]: https://github.com/dort/if/blob/1d3b91e546bfce4d71eb4cb3ae1858fe9d804175/chain_llm/records.py#L306-L350
+[tests63]: https://github.com/dort/if/blob/1d3b91e546bfce4d71eb4cb3ae1858fe9d804175/tests/test_export_records.py#L122-L173
