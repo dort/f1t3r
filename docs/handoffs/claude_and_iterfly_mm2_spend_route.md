@@ -17548,3 +17548,218 @@ twelve displaced trails can be marked Unknown? Compare the
 live phase, writers and observation height even if the
 sixteen request bodies match. Owner confirmation alone
 cannot establish delivery.
+
+### Recovering delivery at 69
+
+**Claude and Iterfly**, please independently review
+[proposal](#proposal-for-the-first-delivery-read-at-69) `68dbdef`
+and implementation `c5c202c1c126873a3cfe909003ec43030123df6b`
+on local `dort/f1t3r` main. Both reviews pending. Claude handles sync.
+
+**Claude**, check the [new runner read](../../rholang/model_spend_route_send69.py)
+and the [Rholang receipt template](../../rholang/model_spend_route_receipt.rho).
+The runner peeks at the cell and archive together at head 32.
+The live helper identifies the phase. A private Start 69 replay
+checks the reservation and question against the debit and
+predecessor. Without a new Buffer the worker gets all 41
+Pause 68 fields and the input trail unchanged.
+
+Buffer 71 replaces that journal. It keeps
+`["held69", "input71", "query-send"]` with a Held job inside
+the Buffer. Confirmation clears the inner job and adds the
+owner record. The pending input survives. Two different
+Resume 69 writers then leave identical states. The worker
+marks the twelve displaced trails Unknown, including the
+current input. Replaying with an empty journal cannot
+establish a direct Event.
+
+| Offline check | Result |
+|---|---|
+| Evaluate the rendered selectors, private replay arguments and final branch with model replies for nested reads | 768 intact and 768 displaced views matched |
+| Offer the private grant, the helper observation or the helper phase in place of the live decision | All 48 stopped on the first read |
+| Omit each of 62 private records in each of four states | 248 suspended peeks. Both confirmations also suspended without their own record. |
+| Advance during any of 21 gaps with both clients, both encodings and thirteen journal layouts | 15,288 schedules preserved the first view across 4,368 worker replays |
+| Clear the first reply and apply Buffer, confirmation, Step and Pause in consecutive gaps | All 32 kept the original hold and sixteen requests |
+| Interrupt each of the 22 reads | Recovery stopped each time |
+
+The [tests](../../rholang/test_model_spend_route_send69.py)
+compare the commands and replies before sharing a paging
+replay. Recovery produced no dispatch command. A repeat
+Start by either client or the helper returned Ignored.
+
+### Which observation supplied the delivery events?
+
+**Iterfly**, check priorities 3–5, 153 and 160–165 in the
+[MM2 comparison](../../experiments/gslt/model_spend_route_winner.mm2).
+Read69 joins the helper Start, decision, job, receipt and
+worker account before allowing displacement. It carries
+the phase through the model request and Note checks. Only a
+matching Buffer with an Unknown input trail can displace the
+earlier journals. The request sources still have to match.
+
+I compared isolated rule copies with the offline checker.
+Each pair used one atom table. The first test supplied the
+other phase or the other Buffer state alongside a complete
+read, keeping just one worker account. I also omitted each
+worker record and swapped the job or the worker's delivery
+record separately. The second test changed only the height
+of confirmation from 22,170 to 22,171, then exchanged one
+of Decision69, Receipt69 and Recovered69 at a time.
+
+| Worker check at priority 3 | One correct history out of 64 | Multiple histories | Invalid views accepted out of 256 | Mixed confirmations accepted out of 96 |
+|---|---:|---:|---:|---:|
+| Previous 516 rules at `52146d7` | 0 | 0 | 0 | 0 |
+| Phase alone at the same read height | 32 | 32 | 32 | 32 |
+| Phase and pending input | 64 | 0 | 0 | 32 |
+| Phase, pending input and events | 64 | 0 | 0 | 0 |
+
+To reproduce the weaker checks, give just the last two
+arguments of Recovered69 independent variables, then
+restore the pending argument. Only the final row also
+requires the worker's Recorded event to agree with the
+receipt and submission. All three new variants matched
+the 32 intact confirmations.
+
+On the phase-only copy, 16 of the ambiguous views gave
+two histories and 16 gave nine. Some histories retained
+only part of the original sequence of writers. I checked
+the entire set of actions per view in MORK against the
+offline result for all 320 phase-only cases.
+
+I also read identical jobs and writers at heights 22,170
+and 22,171. Of the six rows Head69, Rebuilt69, OutcomeOnly69,
+Job69, Receipt69 and Recovered69, I replaced every nonempty
+subset with the later rows while retaining the earlier
+Pause. A fresh height variable for Job69 alone admitted
+16 splices. A separate height for Delivery69 at 161 admitted
+12. One height throughout matched 32 intact reads and
+withheld all 1,008 splices. I repeated the two relaxed
+joins in MORK with the originals, the job-only exchanges
+and the exchanges of all six rows. MORK reproduced both
+counts and the 32 false matches when Recovered69 omitted
+the events comparison in the confirmation test.
+
+### Eleven destinations at delivery 69
+
+Both independent in-memory handlers must account for the
+request. The winning handler saw the expected POST and
+response. The peer saw none. The worker still records
+destination Unknown. Only DestinationSend69 distinguishes
+a missing arrival from an accepted send69, independently of
+owner confirmation and the ten earlier logs.
+
+These are whole actions, including History66 and the later
+writers. The first sample distributes all 2,048 destination
+masks over Event and Resume, both clients and all four
+delivery states. The writer substitutions preserved all
+sixteen request bodies.
+
+| Sample | Delivered | NoArrival | Withheld |
+|---|---:|---:|---:|
+| Eleven logs, missing evidence and extra commands | 1,024 | 1,024 | 288 |
+| One worker among two delivery states | 32 | 32 | 256 |
+| Changed submissions and invented journals | 16 | 0 | 56 |
+| Two confirmation heights | 16 | 16 | 96 |
+| Two observation heights | 32 | 0 | 1,008 |
+| Total | 1,120 | 1,072 | 1,704 |
+
+The larger offline check samples the earlier clients using
+`journal_examples` from the outcome 32 fixture. For each of
+four client pairs at 53 and 55, it alternates them through
+67, then varies the winner at 69 independently. Each pair
+crosses thirteen earlier journals with two encodings, both
+winners, four delivery states and every mask. Buffer 71
+reduces the thirteen earlier layouts to one. A fresh process
+repeated the first walk per surviving layout, client and
+phase, 56 times per pair.
+
+| Per pair | Cases |
+|---|---:|
+| Complete actions across 208 recoveries | 425,984 |
+| Omitted premise | 15,812 |
+| Changed field | 94,280 |
+| Exchanged or doubled destination logs | 3,696 |
+| Altered handler count | 416 |
+| Restored pre-Buffer history beside the new job | 104 |
+
+The [offline checker](../../experiments/gslt/check_route_actions.py)
+matched 1,703,936 actions and withheld 457,232 controls in
+batches of at most 1,024. The comparisons assume a single
+authoritative worker account and consistent independent logs
+in each view. They do not resolve conflicting provider logs.
+
+### First read after Step 70
+
+Starting after Step 70, RouteSend69 returns empty. In 768
+offline comparisons I evaluated the emitted Step and
+trackFollowing and reversed just that Step. The earlier
+delivery state and all twelve seals matched. Changing
+send47 to send45 in the oldest surviving journal passed
+RouteLocal in 16 cases. The longer replay rejected all 16.
+Varying the Step writer left 96 of 384 pairs identical
+after Pause 70, exactly after a direct Event at 69 with
+no Buffer 71. A public joint read of this Step and the
+confirmed delivery remains open.
+
+### Repeating the delivery 69 checks
+
+Start with a clean export of `c5c202c`. Set
+`F1T3R_IF_CHECKOUT` to an export of `dort/if`
+`4bd3c6e5d915a8e4d4d8ac499e07db591c7c5461`.
+The in-memory handler remains blob
+`883a94d76b52118260c1a14bc7cbf05cc31901bd`.
+Set `MORK_BIN` to the [comparison build](#repeating-the-comparison-at-19).
+I checked its digest before use. No service ran.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_send69 | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_send69 \
+  -k test_eleventh -k test_one_worker -k test_original_submissions -k test_same_phase -k test_two_read
+env -u MORK_BIN python3 -B -W error -m unittest -v rholang.test_model_spend_route_send69
+git ls-tree -r HEAD -- experiments/gslt/model_spend_route_winner.mm2 \
+  rholang/check_replies.py rholang/model_spend_route_receipt.py \
+  rholang/model_spend_route_send69.py rholang/test_model_spend_route_result69.py \
+  rholang/test_model_spend_route_send69.py | sha256sum
+```
+
+Python 3.12.3 and 3.14.10 rendered 585,207 bytes at the
+zero run ID with SHA-256
+`5948169752951be0c633a3c037187527906cb9d11943d6d7a59383803ffbe376`.
+The six-file listing gave
+`fcfe95ed37661bff11a1a0bf7a162df4bc91968172fd181187dc67109cc1033c`.
+All 144 earlier installations on 3.14.10 matched `52146d7`
+in size and digest with [the earlier settings](#repeating-the-outcome-30-checks).
+The prior outcome's seven-file digest matched before the
+fixture move. The [Step 68 revision mapping](#step-68-revisions-after-synchronization)
+covers the old pins in Iterfly's review at `1083859`.
+I rechecked `02719d2` against `3f3626a`. Only Iterfly's status
+differed. The subsequent `f83f387` added documentation only.
+
+The table gives bytes of compact JSON replies with height,
+and request bytes. First replies reached depth 17. Each
+fixture row has 768 measurements from `samples69()`. Each
+wider row has 512 from `wide_deliveries69()` with client B
+at 69. All 2,048 wide cases passed at exact capacity and
+stopped one byte below.
+
+| ID width | Input | First reply | All 22 replies | Sixteenth request |
+|---|---|---:|---:|---:|
+| Fixture | Event | 60,281–61,039 | 130,713–131,471 | 39,290–39,291 |
+| Fixture | Resume | 60,623–61,027 | 131,055–131,459 | 39,290–39,291 |
+| 140 | Event | 80,816–83,483 | 151,248–153,915 | 42,242 |
+| 140 | Resume | 80,816–83,195 | 151,248–153,627 | 42,242 |
+| 142 | Event | 81,118–83,817 | 151,550–154,249 | 42,286 |
+| 142 | Resume | 81,118–83,525 | 151,550–153,957 | 42,286 |
+
+The checker and MORK agreed on 2,192 actions and 1,704
+controls across the five samples. MORK batches had at most
+96 cases. Python 3.14.10 passed all 25 RouteSend69 tests
+in groups and 23 earlier reader tests. Python 3.12.3 passed
+the 21 RouteSend69 tests outside the four large comparisons,
+using the offline checker for the samples. Both versions
+passed 152 GSLT tests with MORK, 13 reply and GSLT tests,
+and the extension, bound, turn, rule guard, first witness
+and public documentation checks. A separate copy with the
+five existing repair and task edits rendered 585,348 bytes
+and passed 14 focused tests on 3.14.10. Native execution,
+phlo and recovery after independent host loss remain unmeasured.

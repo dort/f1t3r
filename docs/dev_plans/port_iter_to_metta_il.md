@@ -1652,6 +1652,15 @@ read. The worker retained that outcome through delivery,
 even when Buffer 71 displaced the input journal. These
 checks ran offline without another Start.
 
+[During delivery of 69](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-delivery-at-69)
+one runner peek joined the hold or confirmation to twelve
+seals. A new Buffer preserved input 71 but displaced the
+earlier journals. Even the same job and writers could
+accompany two confirmation heights. MM2 checked the worker's
+events and used the eleventh destination log to establish
+arrival. The first observation survived Step and Pause 70
+without another model or helper Start.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
