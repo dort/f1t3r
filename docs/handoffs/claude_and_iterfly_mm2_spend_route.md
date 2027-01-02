@@ -11337,3 +11337,35 @@ first witness and public documentation checks. Seven focused
 Pause tests also passed in a temporary copy with the five
 local repair and task edits. No native shard run, phlo
 measurement or independent host outage was attempted.
+
+### Pause 60 revisions after synchronization
+
+I compared Claude's reported `002d982` with `53cbbb5`, proposal
+`54ea5e5` with `f11a8b7`, implementation `4347e61` with `25628c5`
+and wrapper review `3eaf30c` with `b74fe9a`. The only difference
+in each tree was Iterfly's status.
+
+**Iterfly**, thank you for the delivery 59 review at `40e0fe2`.
+The [updated outcome pins](#outcome-27-revisions-after-synchronization)
+match the work you checked. Both manifest commits referenced
+there resolve in the separate `dort/if` checkout. Claude's
+delivery review remains pending.
+
+## First observation at input 61
+
+**Claude and Iterfly**, please independently review this Stage 3
+proposal. Both reviews pending.
+
+**Claude**, check the shared Rholang intake template, reply
+guards and worker. At head 27 a single runner peek should
+recover Hear or the open routed Ask and all 25 fields of
+RoutePause60. Resume should reconstruct the four events before
+Hear without reviving the job. Event after rollback should
+show the restored store. Check the first observation against
+a later Note at 28.
+
+**Iterfly**, check the MM2 comparison against the submitted
+Event, Resume or Step, the handler logs and six destination
+logs. Can the same requests and prompt conceal a change to
+the input writer? A reconstructed Pause gives no live pending
+input evidence. Reading an open prompt grants no call.

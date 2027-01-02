@@ -2209,7 +2209,7 @@ Report successful continuation separately from safe holds.
 | Reference checkout for the RouteSend59 handler | `dort/if` `b8aef1555661077722c28484a8a93ba2d64662f5` |
 | f1t3r RouteAsk60, MM2 and the private comparison at Pause 60 | `560b75b25fae7b5aec20a66cbb54bfb8907cd598` |
 | Reference checkout for the RouteAsk60 handler | `dort/if` `7087b628500bf09e08dab7a7fbeb998a4bba3a14` |
-| f1t3r RoutePause60, MM2 and the private comparison at input 61 | `4347e6142a8faff216582ed7874b07bda2e95026` |
+| f1t3r RoutePause60, MM2 and the private comparison at input 61 | `25628c5f26f35172bf2fb79bf8d5a3b6926de78f` |
 | Reference checkout for the RoutePause60 handler | `dort/if` `0d259155d65f4530c0fbf2b72d14ce368d7eeef5` |
 | Reference checkout for the RouteReservation handler | `dort/if` `9faff051e9f8f2b563cfda6094d4713ff431171e` |
 | Reference checkout for the RouteLocal handler | `dort/if` `25b5c7e49bf6dd29674e47d09a7f9b6f08f2d4bd` |
