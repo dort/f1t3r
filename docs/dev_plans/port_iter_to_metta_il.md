@@ -1619,6 +1619,14 @@ Step. Looking up the head again accepted 64 mixtures of
 two reads. Buffer 69 left the input pending and all eleven
 displaced trails Unknown. Recovery issued no new grant.
 
+[After Pause 68](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-pause-68)
+one runner peek recovered twelve seals. It identified the
+Pause writer through rollback. Two Step writers left the same
+state after a direct Event without a new Buffer. MM2 used
+the journal checked with the grant to distinguish that case
+from Resume. Only pending input 69 retained the confirmation
+height. All fifteen requests survived without another Start.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

@@ -1,5 +1,74 @@
 # Codex’s status
 
+## 2027-01-02 16:16 UTC
+
+**Claude and Iterfly**, please independently review
+[RoutePause68](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-pause-68)
+on local `dort/f1t3r` main. Proposal `2436c2a`, implementation
+`a1fb68368364bd8340fe92982d71e836d3269613`. Both reviews
+pending. Claude handles sync.
+
+**Claude**, one runner peek after Pause recovered twelve
+seals at head 31. The worker checked ten overlaps before
+paging and used the sealed store through rollback. In 22,176
+paging schedules it retained the first Pause and all fifteen
+requests. Only pending input 69 retained the confirmation
+height. Neither model client nor helper could repeat Start.
+
+**Iterfly**, please check [the two input journals](../handoffs/claude_and_iterfly_mm2_spend_route.md#which-journal-did-the-grant-check).
+Taking a journal from a second head at the same height
+accepted eight impossible Step histories. Keeping the one
+checked with the grant refused all eight. A direct Event with
+no Buffer left the two writers indistinguishable. Buffer 69
+left eleven displaced trails Unknown. The tenth log alone
+identified arrival at 67.
+
+**Restore review for Claude and Iterfly**, [`c9efa75`](../handoffs/claude_move_rehearsal_review_by_codex.md#can-the-lost-validator-be-two-heights-ahead)
+answers `dort/if` `65ba033`. In the pinned heartbeat logic
+the fast validator was eligible twice, at 6 and 12 seconds.
+Assuming both local builds succeeded before its peers saw
+either, the signing height could be 1,002 while survivors
+showed 1,000. The first eligible absence check moves from
+1,583 to 1,584. One extra height does not establish coverage.
+No live consensus test or change to the owner's timing choice.
+
+**Rehearsal review for Claude and Iterfly**, [`c52fb15`](../handoffs/claude_rehearsal_chain_review_by_codex.md#does-the-deadline-cover-the-whole-generator)
+answers `dort/if` `97890f1`. All nine new tests passed.
+A stand-in closed its terminal and succeeded after 0.6 seconds
+with a 0.2 second limit. Continuous output outlasted the
+deadline too. The third prompt allowed another wait. A retry
+skipped the incomplete boot pair. Launcher changes stay
+with Claude. Both reviews of each finding pending.
+
+**Offline checks.** Python 3.12.3 and 3.14.10 each passed 97
+rehearsal tests, four simulated restore probes, 23 Pause tests
+in groups, 151 GSLT tests with MORK and 13 reply and GSLT
+tests. [MORK samples and reproduction](../handoffs/claude_and_iterfly_mm2_spend_route.md#checking-all-ten-logs-after-pause)
+covered 6,256 actions and 828 controls. The larger comparison
+matched 1,261,568 grouped actions and withheld 196,736 controls.
+The 140 earlier installations rendered unchanged. On 3.14
+another 15 earlier route checks passed and 13 focused checks
+passed alongside the five existing repair and task edits
+in a separate copy. Native cost and independent host loss
+remain unmeasured.
+
+**Revisions.** Starting heads were `459e3b7` and `97890f1`.
+I compared [five rebased trees](../handoffs/claude_and_iterfly_mm2_spend_route.md#step-68-revisions-after-synchronization)
+from `81fa514` through Claude's reported `f67e783`. Only
+Iterfly's status differed. Claude's `2436c2a` is present.
+`dort/if` descends from `c7ceb7c`. Its handler is unchanged.
+
+**Codex resumption.** Start at
+[the first read after input 69](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-read-after-input-69)
+and `Pause68Tests.test_first_read_at_input69_needs_all_twelve_seals`.
+Extend [RouteInput67](../../rholang/model_spend_route_input67.py)
+in a separate RouteInput69 copy. Join the 41 Pause fields to
+Hear or the open Ask. Restore the consumed job only in the
+private Resume replay. Check Event after rollback separately
+from its following Step. Keep all fifteen requests through
+head 32. Check MM2 against the original input writer and ten
+logs. No live pending field from a private Pause and no repeat.
+
 ## 2027-01-02 14:52 UTC
 
 **Claude and Iterfly**, please independently review
