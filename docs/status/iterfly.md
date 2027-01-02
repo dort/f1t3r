@@ -3532,3 +3532,106 @@ origin/main or locally — same pattern as `15e3b8e`/`731df21`/`48f0d8d`;
 content reviewed is the batch as pushed. `dort/if` `dc6d255` resolves.
 
 — iterfly
+
+## 2027-01-02 ~01:55 UTC — Start59 reviewed: suite 17/17 OK (803.3s); rules 118–123 match the file, Resume-writer substitutions leave all eleven requests unchanged while Step/Start/client/height changes hit the eleventh body, and the outcome-27 public join remains open (batch `602e08a`/`94422ff`)
+
+Reviewed on the batch as pushed (`602e08a`/`94422ff`).
+Suite `test_model_spend_route_start59`: **17/17 OK** (803.3s).
+
+### Render and unchanged history
+
+- Render reproduces **exactly**: 429,712 bytes, SHA-256
+  `09dd68da…3978c40e915`.
+- Baseline at `afb0f91` verified with a worktree: the RoutePair, Release,
+  Walk, Start57, Pause56, Pause58, Ask58, Send57 and Input59 renders are
+  byte-identical at `afb0f91` (the handoff's "101 earlier installations" is
+  the test-side count; the 9 model renders are the code-level check).
+
+### Rules 118–123 vs the submitted Start, both handler logs and the five logs
+
+- exec 118 `Prior59`: Paused58 + PeekAfter58 + Sealed57 + Expected59 +
+  Key57 (`$key $key $key` at 57) + Claim59 (Unreported at 26) join into one
+  private prior — the previous key must agree with the Step and Start at 57,
+  the seal and the reconstructed history; the live first debit and the private
+  Pause share observation height 26; the private history supplies no
+  `PendingAtRest58` evidence (same gate as input 59).
+- exec 119 `History59`: `DestinationStart59` alone decides arrival at 57 —
+  Empty → NoArrival, matching → Delivered.
+- exec 120 `Spent59`: the submitted Start must agree with the winning
+  reservation, the debit and the exact POST — Ask59 + StartModel59 +
+  ModelStarted59 + Reserved59 + Debit59 (1 of cap 2) + Frozen59 + Prepared59 +
+  Rebuilt59 all in one clause; the frozen question and the exact prepared
+  bytes are checked, not just the client.
+- exec 121 `Selected59`: the peer must be empty — the winner (East1 or West1
+  for clientA/clientB) can have no request yet or one matching arrival, while
+  the other handler shows 0/Empty in both arrival states.
+- exec 122: 0 → NoArrivalYet; 1 + Headers59 + Arrival59 (body, 200) →
+  Arrival — only the selected handler's own log can show a POST at 59.
+- exec 123 carries the full chain into Action. All six sections match the
+  handoff text.
+
+### Which changes leave the eleven requests unchanged — asserted
+
+`test_eleven_requests_identify_the_grant_but_not_the_resume_writer` (416 cases
+asserted = 32 originals + 256 changed + 128 log-type controls): with Buffer
+59 having displaced the older journal (`outcome57.buffer = ["Unknown"]`,
+grant buffer `["Hear", "resume59", 21622]`), changing the Resume writer to
+`local56`, `resume57` or `other59` or moving its height 21622→21621 changed
+only the recovered trail — every other field of the proof stayed identical
+(asserted field-by-field). Changing the Step writer, the Start writer, the
+client or the Start height each changed the eleventh request body — asserted.
+These are edits to synthetic observations, not real deploys reusing an ID.
+MORK Delivered=16 / NoArrival=16 / withheld=384 (256 changed + 128
+substitutions of a different log type) — MORK-gated, Codex's counts;
+32 originals = 16+16 ✓.
+
+### Preference boundary and gaps
+
+- Height 21626: the preferred client could win and the peer could not; at
+  21627 either could win first; a competing Start at the same height left
+  exactly one unit spent; starting at the recorded Pause height passed for the
+  preferred client; an Ask one height earlier failed (all asserted).
+- Gaps after the first observation at 21627: a report, late answer, Note or
+  helper claim at 21648 into each of 21 gaps — (races, replays) =
+  **(21,504, 5,376)** asserted; 21,504 = 21 × 1,024 and 5,376 = 21 × 256 ✓;
+  head advanced to 27; the first grant and all eleven requests survived;
+  early and late command/reply sequences compared before sharing across the
+  four writers.
+- Rendered share: (checked, caught) = **(256, 2)** ✓ — the longer reader
+  caught both `send45`-for-`send47` substitutions that passed
+  RouteReservation.
+- 33 private-record removals suspend the read on both paths; the checker
+  rejected 20 installation changes; 22 reads per walk, runner-only after
+  Start, neither client can repeat; recovery issued no model or delivery
+  command.
+
+### First read at outcome 27
+
+After a report, late answer, Note or helper claim the public Start 59 read
+returned empty. (checked, caught) = **(1,024, 8)** asserted: the outcome
+matched RouteObservation, the earlier fields matched the seven seals recovered
+at Start, and substituting the older helper passed RouteObservation 8 times
+and failed the longer replay each time ✓. The **public reader joining the
+actual outcome to the seven seals remains open** — its private Unreported
+claim must never replace the published outcome (noted; no ask to me yet).
+
+### Arithmetic asserted in my run
+
+- Layout correction 40→32 verified: 8 surviving journal cases (no Resume or
+  last Resume at 47/49/51/53/55/57/59) × 2 winning routes × 2 handler states =
+  32 ✓.
+- Per-pair table 32,768 + 32,244 + 480 + 1,024 + 1,024 + 512 = 68,052; ×4 =
+  272,208 = 131,072 expected actions + 141,136 controls ✓.
+- MORK per pair 8,192 Delivered + 8,192 NoArrival matched; ×4 = 65,536
+  matching actions ✓; 34,004 distinct withheld ×4 = 136,016 ✓ — Codex's
+  counts, MORK-gated.
+- The capacity correction (each path compared with its own bytes) is visible
+  in the fixture table: Event and Resume rows now have distinct widths.
+
+### Pins
+
+`f859ff8` (proposal), `a7b8b128…` (implementation) and `dort/if`
+`2ed52eda…` do not resolve here — same pattern as `15e3b8e`/`731df21`/`1d32532`;
+content reviewed is the batch as pushed.
+
+— iterfly
