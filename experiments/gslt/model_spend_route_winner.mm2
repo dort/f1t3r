@@ -2148,8 +2148,8 @@
 ; the eight destinations and the absence of a new dispatch.
 ; Keep the phase, pending_input count and live field count together.
 ; A receipt or live Rest has one pending_input, even when empty.
-; Private replay for input 67 has none. Count heard, asked and grant
-; separately from pending_input. Unclaimed67 excludes any grant.
+; Private replay for input 67 has none. Count heard and asked separately
+; from pending_input. Distinguish a grant from either input phase.
 (exec 144 (, (Paused64 $v $at $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $local $pending $accepted)
              (PeekAfter64 $v $at 64 $job $events)
              (Sealed63 $v $at 29 29 $accepted $confirmed $cursor $pause)
@@ -2405,3 +2405,69 @@
                      Paused $pause60 $step60 $writer61 $route61 $step61 $start61 Paused $pause62 $step62 $writer63
                      $route63 $step63 $start63 Paused $pause64 $step64 $writer65 $route $step $start Paused $pause66 $local66)
                      $kind $writer67 $ask67)))
+
+; Start 67 uses the same observation for the spent grant and
+; private Pause. A Grant and a Hear both have one live field.
+; Carry the phase from OutcomeOnly65 so only one action can match.
+(exec 153 (, (Paused66 $v $at 0 Grant $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $local $pending $accepted)
+             (PeekAfter66 $v $at 66 $job $events)
+             (Sealed65 $v $at 30 30 $accepted $phase $cursor $pause)
+             (Expected67 $v $pending $job $source $writer $journal Empty)
+             (Key65 $v $step $start $key $key $key)
+             (Claim67 $v Unreported $at 30 $key $journal 30)
+             (SpentOnly67 $v 0 0 0 0))
+          (, (Prior67 $v 30 Unreported $at $key $cursor $source $journal $eighth $seventh $sixth $fifth $fourth $third
+                      ($history $route $step $start $pause $local $writer) $accepted)))
+
+; Arrival of send65 requires a separate ninth destination log.
+(exec 154 (, (Prior67 $v 30 Unreported $at $key $cursor $source $journal $eighth $seventh $sixth $fifth $fourth $third $history $accepted)
+             (DestinationStart67 $v $accepted Empty))
+          (, (History67 $v 30 Unreported $at $key $cursor $source $journal NoArrival $eighth $seventh $sixth $fifth $fourth $third $history)))
+(exec 154 (, (Prior67 $v 30 Unreported $at $key $cursor $source $journal $eighth $seventh $sixth $fifth $fourth $third $history $accepted)
+             (DestinationStart67 $v $accepted $accepted))
+          (, (History67 $v 30 Unreported $at $key $cursor $source $journal Delivered $eighth $seventh $sixth $fifth $fourth $third $history)))
+
+; Match request fifteen against the submitted Step, Start,
+; reservation, first debit and independent preparation.
+(exec 155 (, (History67 $v $position $phase $at $key $cursor $source $journal $ninth $eighth $seventh $sixth $fifth $fourth $third $history)
+             (Ask67 $v 67 $source $step $cursor $through $context)
+             (StartModel67 $v 67 $source $step $version $route $client)
+             (ModelStarted67 $v 67 $source $step $start $version $route $client $when)
+             (Reserved67 $v 67 $source $step $start $version $route $client $when)
+             (Debit67 $v $source 1 2 $step $start Empty)
+             (Frozen67 $v 67 $source $step $cursor $through $client $start $when $attempt)
+             (Prepared67 $v $route $step $attempt $body)
+             (Rebuilt67 $v $at $status 67 $key $source $journal $step $start $client $when
+                        $through $version $route $context $body 1 2 Unknown Unknown))
+          (, (Spent67 $v $position $phase $status $ninth $eighth $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body)))
+
+; A spent grant survives either cut around the original POST.
+; Check the idle peer separately before interpreting the winning log.
+(exec 156 (, (Spent67 $v $position $phase $status $ninth $eighth $seventh $sixth $fifth $fourth $third $history clientA East1 $step $start $body)
+             (Handler67 $v West1 0 Empty))
+          (, (Selected67 $v $position $phase $status $ninth $eighth $seventh $sixth $fifth $fourth $third $history clientA East1 $step $start $body)))
+(exec 156 (, (Spent67 $v $position $phase $status $ninth $eighth $seventh $sixth $fifth $fourth $third $history clientB West1 $step $start $body)
+             (Handler67 $v East1 0 Empty))
+          (, (Selected67 $v $position $phase $status $ninth $eighth $seventh $sixth $fifth $fourth $third $history clientB West1 $step $start $body)))
+(exec 157 (, (Selected67 $v 30 Unreported Unreported $ninth $eighth $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body)
+             (Handler67 $v $route 0 Empty))
+          (, (ArrivalStatus67 $v NoArrivalYet $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start)))
+(exec 157 (, (Selected67 $v 30 Unreported Unreported $ninth $eighth $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body)
+             (Handler67 $v $route 1 Received)
+             (Headers67 $v $route $step $headers)
+             (Arrival67 $v $route $step $headers $body 200))
+          (, (ArrivalStatus67 $v Arrival $ninth $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start)))
+(exec 158 (, (ArrivalStatus67 $v $arrival $ninth $eighth $seventh $sixth $fifth $fourth $third
+              (((((((($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+                  $route55 $step55 $start55 $current $next) $route57 $step57 $start57 $pause $latestStep $heard)
+                $route59 $step59 $start59 $pause60 $step60 $writer61) $route61 $step61 $start61 $pause62 $step62 $writer63)
+                $route63 $step63 $start63 $pause64 $step64 $writer65)
+               $route $step $start $pause66 $local66 $writer67)
+              $route67 $step67 $start67))
+          (, (Action $v $ninth $eighth $seventh $sixth $fifth $fourth $third $second $first
+                     (History66 $old $writer $local $who $prior $ask
+                     $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
+                     $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
+                     Paused $pause60 $step60 $writer61 $route61 $step61 $start61 Paused $pause62 $step62 $writer63
+                     $route63 $step63 $start63 Paused $pause64 $step64 $writer65 $route $step $start Paused $pause66 $local66)
+                     $writer67 $arrival $route67 $step67 $start67)))

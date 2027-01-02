@@ -53,9 +53,12 @@ def evidence(commands, buffered, ref, handlers, answer, label, view, proof, logs
     rows.append(("Key63", *key, atom(key), atom([old[3], old[0]]), atom(proof["outcome63"]["key"])))
     # A historical read has no live grant or dispatch authority.
     pending = sum("pending_input" in proof[key] for key in (*KEYS, *OUTCOMES))
-    stale = sum(key in proof for key in ("heard", "asked", "grant"))
+    # A lone Hear and a spent grant each occupy one field. Keep them
+    # distinct through the seal even if both sets of evidence are present.
+    inputs = sum(key in proof for key in ("heard", "asked"))
+    live = str(inputs) if "grant" not in proof else ("Mixed" if inputs else "Grant")
     actions = {"command", "relay", "offer"} & proof["outcome65"].keys()
-    rows.append(("OutcomeOnly65", str(pending), str(stale), str(len(actions))))
+    rows.append(("OutcomeOnly65", str(pending), live, str(len(actions))))
     route = outcome_rows(rows, atom, ref, handlers, answer, label, view, proof["outcome65"], arrival,
                          number=65, reported_at=21948, answered_at=21948, started_at=21948)
     return rows, (*verdict, writer, "Outcome", label, route, ref.step, ref.grant[0])
