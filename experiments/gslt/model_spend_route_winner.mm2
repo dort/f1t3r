@@ -9,9 +9,12 @@
          (, (Prior $v $at $key $cursor $trail $job $events $step $confirmed)))
 
 ; Buffer 63 consumes the whole surviving journal. Keep the seven
-; archived sources and check the pending job against this receipt.
+; archived sources and check the receipt or the surviving job.
 (exec 8 (, (Buffer63 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $pending)
            (Receipt61 $v $offer $delivery $phase $pending $events))
+        (, (Displaced63 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $pending)))
+(exec 8 (, (Buffer63 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $pending)
+           (Queued63 $v $pending))
         (, (Displaced63 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $pending)))
 (exec 9 (, (Displaced63 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $pending))
         (, (Displaced61 $v $source49 $source51 $source53 $source55 $source57 $source59 Unknown)))
@@ -1650,3 +1653,50 @@
                      $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
                      $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
                      Paused $pause60 $step60 $writer61 $route $step $start $local62)))
+
+; Pause 62 closes the ninth seal. Compare the two observations
+; of position 27, the submitted confirmation and Pause, the new
+; seal at 28 and the worker's reconstruction at the peek height.
+(exec 133 (, (Noted61 $v Sealed Archived $sixth $fifth $fourth $third $history $route $step $start $delivery $phase)
+             (Head61 $v $at 28 $key $journal Sealed 28 28)
+             (Copies62 $v $at 27 28 $seal $at 27 27 $seal)
+             (Confirmed61 $v $delivery $accepted $phase $cursor $pause)
+             (Sealed61 $v $at 28 28 $accepted $phase $cursor $pause)
+             (Read61 $v $at 28 28 $phase $cursor $pending))
+          (, (Closed61 $v $at $sixth $fifth $fourth $third $history $route $step $start $pause $pending $accepted)))
+
+; Event leaves no local writer. Resume retains Ask and Pause.
+; Only the pending job at 63 retains the confirmation height.
+(exec 133 (, (Event61 $v $input query-send Empty))
+          (, (Expected62 $v $input Empty Empty Empty Unknown Unknown)))
+(exec 133 (, (ResumedAt61 $v $input $events $writer))
+          (, (Expected62 $v $input Empty Empty $events $writer Unknown)))
+(exec 133 (, (Displaced63 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $pending)
+             (BufferedAt63 $v $pending $job $events $writer $confirmed))
+          (, (Expected62 $v Unknown $pending $job $events $writer $confirmed)))
+(exec 134 (, (Closed61 $v $at $sixth $fifth $fourth $third ($history $last $previous $latest $prior $local $input)
+                       $route $step $start $pause $pending $accepted)
+             (Expected62 $v $input $pending $job $events $writer $confirmed)
+             (PeekAfter62 $v $at 62 $job $events)
+             (Rest62 $v $at 62 $job $events $pause $writer $confirmed))
+          (, (Paused62 $v $at $sixth $fifth $fourth $third ($history $last $previous $latest $prior $local $input)
+                       $route $step $start $pause $writer $pending $accepted)))
+
+; A live pending-input check and an independent seventh log
+; are both required. Confirmation alone cannot prove arrival.
+(exec 135 (, (Paused62 $v $at $sixth $fifth $fourth $third $history $route $step $start $pause $writer $pending $accepted)
+             (PendingAtRest62 $v $at $pending)
+             (DestinationAfter62 $v $accepted Empty))
+          (, (AtRest62 $v NoArrival $sixth $fifth $fourth $third $history $route $step $start $pause $writer)))
+(exec 135 (, (Paused62 $v $at $sixth $fifth $fourth $third $history $route $step $start $pause $writer $pending $accepted)
+             (PendingAtRest62 $v $at $pending)
+             (DestinationAfter62 $v $accepted $accepted))
+          (, (AtRest62 $v Delivered $sixth $fifth $fourth $third $history $route $step $start $pause $writer)))
+(exec 136 (, (AtRest62 $v $seventh $sixth $fifth $fourth $third
+              ((((($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+                 $route55 $step55 $start55 $current $next) $route57 $step57 $start57 $pause $latestStep $heard)
+               $route59 $step59 $start59 $pause60 $step60 $writer61) $route $step $start $pause62 $local62))
+          (, (Action $v $seventh $sixth $fifth $fourth $third $second $first $old $writer $local $who $prior $ask
+                     $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
+                     $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
+                     Paused $pause60 $step60 $writer61 $route $step $start Paused $pause62 $local62)))
