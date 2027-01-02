@@ -947,10 +947,20 @@ ROUTE_TRACK_FOLLOWING_GUARD = (
 
 
 def route_following_guards(*, local=False, archive=False, pause52=False, pause54=False, pause56=False,
-                           pause58=False, pause60=False, pause62=False, pause64=False, pause66=False):
+                           pause58=False, pause60=False, pause62=False, pause64=False, pause66=False, pause68=False):
     journal = '[input, _, [first, ["Recorded", owner, confirmed]]]'
     bound = "not (when > height)"
-    if pause66:
+    if pause68:
+        bound += ' and number == ["Number", 70] and index.nth(0) == 32'
+        name, contract, replay = "RouteAsk70", "routeAsk70", "routeSend69"
+        prefix = ("latest, repeated, local, evidence, older, earlier, rest, source, "
+                  "early, middle, past, original, latest62, previous62, journal62, input62, "
+                  "latest60, previous60, journal60, input60, latest58, previous58, journal58, input58, "
+                  "latest56, previous56, journal56, input56, latest54, previous54, journal54, input54, "
+                  "latest52, previous52, journal52, input52, initial, previous50, journal50, input50, "
+                  "prior, grant, head")
+        delivery = prefix + ", " + journal
+    elif pause66:
         bound += ' and number == ["Number", 68] and index.nth(0) == 31'
         name, contract, replay = "RouteAsk68", "routeAsk68", "routeSend67"
         prefix = ("latest, repeated, local, evidence, older, earlier, rest, source, "
@@ -3004,6 +3014,8 @@ class Processes:
         start69 = "routeStart69" in bodies
         result69 = "routeResult69" in bodies
         send69 = "routeSend69" in bodies
+        ask70 = "routeAsk70" in bodies
+        require(not ask70 or send69, "local Ask at 70 needs the confirmed delivery and twelve seals")
         require(not send69 or result69, "delivery at 69 needs the outcome and twelve seals")
         require(not result69 or start69, "outcome at 69 needs Start and twelve seals")
         require(not start69 or input69, "Start at 69 needs the input and twelve seals")
@@ -3631,10 +3643,15 @@ class Processes:
                             "unexpected outcome and twelve-seal reader")
                     guards += route_result_guards(number=69)
                 if send69:
-                    require(self.tokens.count("routeSend69") == 3 and
+                    require(self.tokens.count("routeSend69") == 3 + ask70 and
                             self.signatures["routeSend69"] == self.signatures["spendPast"],
                             "unexpected delivery and twelve-seal reader")
                     guards += route_receipt_guards(pause68=True)
+                if ask70:
+                    require(self.tokens.count("routeAsk70") == 3 and
+                            self.signatures["routeAsk70"] == self.signatures["spendPast"],
+                            "unexpected local Ask and twelve-seal reader")
+                    guards += route_following_guards(pause68=True)
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],

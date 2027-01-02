@@ -30,7 +30,7 @@ def requests(commands, ref):
 
 
 def evidence(commands, resumed, ref, handlers, answer, arrival, target, confirmed, buffered, job, view, proof, logs,
-             *, atom=None, confirmed_at=22170):
+             *, atom=None, confirmed_at=22170, at_step=False):
     """Check the submitted delivery separately from the eleventh destination log."""
     atom = atom or atoms()
     *prior, saved, head, (trail, pending, events) = view
@@ -53,11 +53,12 @@ def evidence(commands, resumed, ref, handlers, answer, arrival, target, confirme
     rows.extend([
         ("HelperStart69", atom(target[2]), atom(["helper", "send69", 22148]), atom([target])),
         ("Decision69", atom([target]), status, atom(phase), atom(submitted), atom(expected), atom(expected_job)),
-        ("Job69", str(head[0]), atom(model_flat.pack(job))),
+        # Only a public delivery read supplies a live job. Step has its own peek.
+        *([] if at_step else [("Job69", str(head[0]), atom(model_flat.pack(job)))]),
         ("Receipt69", str(head[0]), atom(note[4]), atom(delivery), atom(head[4]), atom(pending), atom(events)),
-        ("Recovered69", str(item["observed"]), atom(item["delivery_status"]),
+        ("RecoveredAt70" if "local" in proof else "Recovered69", str(item["observed"]), atom(item["delivery_status"]),
          atom(item["pending_input"]), atom(item["delivery_events"])),
-        ("DestinationSend69", atom([target]), atom(logs[10])),
+        ("DestinationAt70" if at_step else "DestinationSend69", atom([target]), atom(logs[10])),
     ])
     # Keep the preceding ten destinations, the whole Pause 68 history
     # and the input writer. Replace just the live outcome marker.

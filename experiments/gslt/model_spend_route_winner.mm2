@@ -43,7 +43,27 @@
            (Receipt69 $v $at $offer $delivery $phase $pending $events)
            (Recovered69 $v $at $phase $pending $events))
         (, (Read69 $v $at $key $journal $status
-                   (Outcome (Receipt $accepted $pending $phase) $status $note Empty $delivery))))
+                   (Outcome (Receipt (Public $accepted) $pending $phase) $status $note Empty $delivery))))
+
+; Step 70 privately replays confirmation. The live job comes from
+; the Step peek. Require the worker's own observation of that Step,
+; even if a competing writer has the same job and model history.
+(exec 3 (, (Head69 $v $at 32 $key $journal Helper 32 32)
+           (OutcomeOnly69 $v $at 1 0 0 OwnerConfirmed $note Empty $delivery)
+           (HelperStart69 $v $offer $delivery $accepted)
+           (Decision69 $v $accepted OwnerConfirmed $phase $pending $events $job)
+           (Receipt69 $v $at $offer $delivery $phase $pending $events)
+           (RecoveredAt70 $v $at $phase $pending $events)
+           (Step70 $v $pending $job $writer $when)
+           (Peek70 $v $at 70 $job $events Ask $writer $when)
+           (Local70 $v $at 70 $job $events Ask $writer $when))
+        (, (Read69 $v $at $key $journal OwnerConfirmed
+                   (Outcome (Receipt (AtStep $writer $when $accepted) $pending $phase)
+                            OwnerConfirmed $note Empty $delivery))))
+
+; Keep the origin of the receipt through displacement, the Note,
+; and all twelve seals. Only the destination appropriate to that
+; observation may supply the final verdict.
 (exec 4 (, (Buffer71 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 $source67 $source69 $pending)
            (Read69 $v $at $key Unknown $status
                    (Outcome (Receipt $accepted $pending $phase) $status $note Empty $delivery)))
@@ -2962,15 +2982,28 @@
                      $history $route $step $start $pause $local $accepted)))
 
 ; The eleventh log alone establishes whether send69 arrived.
-(exec 165 (, (History68 $v (Send69 $writer $status $route69 $ask $win $target)
+(exec 165 (, (History68 $v (Send69 $writer $status $route69 $ask $win (Public $target))
                         $tenth $ninth $eighth $seventh $sixth $fifth $fourth $third $second $first
                         $history $input $route $step $start Paused $pause $local)
              (DestinationSend69 $v $target Empty))
           (, (Action $v NoArrival $tenth $ninth $eighth $seventh $sixth $fifth $fourth $third $second $first
                      $status $history $input $route $step $start Paused $pause $local $writer $route69 $ask $win)))
-(exec 165 (, (History68 $v (Send69 $writer $status $route69 $ask $win $target)
+(exec 165 (, (History68 $v (Send69 $writer $status $route69 $ask $win (Public $target))
                         $tenth $ninth $eighth $seventh $sixth $fifth $fourth $third $second $first
                         $history $input $route $step $start Paused $pause $local)
              (DestinationSend69 $v $target $target))
           (, (Action $v Delivered $tenth $ninth $eighth $seventh $sixth $fifth $fourth $third $second $first
                      $status $history $input $route $step $start Paused $pause $local $writer $route69 $ask $win)))
+
+(exec 165 (, (History68 $v (Send69 $writer OwnerConfirmed $route69 $ask $win (AtStep $author $when $target))
+                        $tenth $ninth $eighth $seventh $sixth $fifth $fourth $third $second $first
+                        $history $input $route $step $start Paused $pause $local)
+             (DestinationAt70 $v $target Empty))
+          (, (Action $v NoArrival $tenth $ninth $eighth $seventh $sixth $fifth $fourth $third $second $first
+                     (AtStep $author $when) $history $input $route $step $start Paused $pause $local $writer $route69 $ask $win)))
+(exec 165 (, (History68 $v (Send69 $writer OwnerConfirmed $route69 $ask $win (AtStep $author $when $target))
+                        $tenth $ninth $eighth $seventh $sixth $fifth $fourth $third $second $first
+                        $history $input $route $step $start Paused $pause $local)
+             (DestinationAt70 $v $target $target))
+          (, (Action $v Delivered $tenth $ninth $eighth $seventh $sixth $fifth $fourth $third $second $first
+                     (AtStep $author $when) $history $input $route $step $start Paused $pause $local $writer $route69 $ask $win)))
