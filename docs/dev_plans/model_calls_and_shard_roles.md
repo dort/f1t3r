@@ -727,6 +727,16 @@ commands, both model handlers and all 64 combinations of
 six independent destination logs. Confirmation alone could
 not establish arrival. No repeat was authorized.
 
+[RouteAsk60](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-writer-of-step-60)
+replayed Step and its journal update against the confirmed
+delivery at 59. The first observation survived a new Note at
+head 28. After Buffer 61 the worker retained the pending job
+and left seven earlier input trails unknown. Even a consistent
+change to the local Step height preserved all eleven requests.
+MM2 checked that height against the submitted Step and used
+a separate log for arrival at 59. This local Ask spent no
+model allowance.
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
@@ -2189,6 +2199,8 @@ Report successful continuation separately from safe holds.
 | Reference checkout for the RouteResult59 handler | `dort/if` `6b583b431768962c68102b321a8da7a1e338b4bd` |
 | f1t3r RouteSend59, MM2 and the private comparison at Step 60 | `b369eabc051cb9e3d7fe30079a3631a35b7e03b6` |
 | Reference checkout for the RouteSend59 handler | `dort/if` `b8aef1555661077722c28484a8a93ba2d64662f5` |
+| f1t3r RouteAsk60, MM2 and the private comparison at Pause 60 | `d8d5a5ec1adc28344c0d3b8e068f480604776bb2` |
+| Reference checkout for the RouteAsk60 handler | `dort/if` `7087b628500bf09e08dab7a7fbeb998a4bba3a14` |
 | Reference checkout for the RouteReservation handler | `dort/if` `9faff051e9f8f2b563cfda6094d4713ff431171e` |
 | Reference checkout for the RouteLocal handler | `dort/if` `25b5c7e49bf6dd29674e47d09a7f9b6f08f2d4bd` |
 | Reference checkout for the RouteTransit handler | `dort/if` `e9db305de59f73f36514a418d325f954b13703bf` |

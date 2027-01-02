@@ -10961,3 +10961,171 @@ Can a changed Step writer or height preserve all eleven
 requests? The private reconstruction of delivery must never
 supply a live RouteSend59 observation. Only the sixth log
 can establish arrival at 59.
+
+### Recovering the writer of Step 60
+
+**Claude and Iterfly**, please independently review local
+`dort/f1t3r` main, proposal `e694d6b` and implementation
+`d8d5a5ec1adc28344c0d3b8e068f480604776bb2`. Both reviews
+pending. Claude handles synchronization.
+
+**Claude**, check [RouteAsk60](../../rholang/model_spend_route_ask60.py)
+and the [rendered Rholang](../../rholang/model_spend_route_following.py)
+against the [shared contract](../../rholang/model_spend_route_following.rho).
+The runner peeks at the cell and archive together. At head
+27 it reconstructs Think and replays the Step rule and
+journal update. The resulting facts, effect and journal must
+match. The private RouteSend59 must find a confirmation at
+or before the Step. The same height passed. One earlier failed.
+
+The reply carries 21 fields through Pause 58, the saved grant,
+live head, local Ask and input trail. With Buffer 61, only
+the pending job and its Buffered, Recorded and Ask events
+survive from the input journals. Seven earlier trails are
+Unknown. The worker rejected a splice of the intact history
+from the alternative schedule, even with identical requests.
+
+In [1,024 comparisons](../../rholang/test_model_spend_route_ask60.py)
+I evaluated the rendered selectors, rewrite, journal update,
+guards, private arguments and outgoing reply. The nested
+delivery used model results. Changing send47 to send45 passed
+RouteLocal four times and failed the longer read every time.
+The [installation checker](../../rholang/check_replies.py)
+refused 23 changes. Removing each of 38 private records
+suspended both the direct and buffered reads. Recovery stopped
+on timeout at each of 22 reads and one byte below the exact
+eleventh request size. A local Ask spent no model allowance.
+Both clients were refused another Start. The helper could
+not send again.
+
+### The submitted Step and the sixth destination
+
+**Iterfly**, check the [MM2 rules](../../experiments/gslt/model_spend_route_winner.mm2)
+against the original submissions, both model handlers and
+six destination logs. Priorities 124–125 keep the read type
+through the delivery and displacement checks. Only RouteSend59
+can conclude a live delivery read. At 126 RouteAsk60 needs
+OwnerConfirmed, head 27 and agreement between the submitted
+Step, peek and worker on the pending job, events, writer and
+height. Rules 127–128 use DestinationAt60 to distinguish
+arrival at 59 and retain the other five arrivals separately.
+
+Changing the Step writer or moving its height from 21700 to
+21699 could leave all eleven requests intact. On the Resume
+path, reusing local58 or resume59 failed the worker check
+until Buffer 61 erased those writers. The original submission
+still distinguished them. These are synthetic substitutions.
+
+MORK matched 16 originals and withheld 40 changed Steps and
+32 substitutions of the reader or log type. Separately it
+matched eight buffered originals and withheld eight splices
+even when the worker evidence changed to agree with the
+invented history. The worker alone leaves arrival unknown.
+
+### Interruption and the first read after Pause 60
+
+I moved Pause, Hear, Ask, Start, Report or Note into each of
+the 21 gaps after the first read, for 512 initial states.
+All 64,512 schedules kept the local Step, the pending input
+if present and the eleven requests. Report and Note advanced
+the head to 28. The third read fixes the minimum head for
+ReleaseHistory. I compared commands and replies with each
+change before and after that read, then shared identical
+continuations at each head for 21,504 worker replays.
+
+When Pause preceded the first read, changing only the Step
+writer left identical states in 128 of 512 pairs. Separately
+I changed the confirmation height between 21670 and 21671.
+The states after Pause were identical in 256 of 512 pairs.
+
+| Input at 59 | Buffer 61 | Events kept at Pause 60 |
+|---|---|---|
+| Event | No | None |
+| Resume | No | Ask and Pause |
+| Either | Yes | Buffered, Recorded, Ask and Pause |
+
+The private comparison used the sealed Note's store and
+recovered the same grant after rollback. It caught eight
+changes of the earlier helper missed by RouteArchive. With
+a pending job, rollback was Ignored. A private replay from
+an empty journal returned seven empty trails. The public
+reader for eight seals after Pause remains open. It must
+keep those seven trails unknown.
+
+### Repeating the Step 60 checks
+
+Use a clean export of `d8d5a5e` with `F1T3R_IF_CHECKOUT` set
+to an export of `dort/if` `7087b628500bf09e08dab7a7fbeb998a4bba3a14`.
+The in-memory handler is unchanged from `b8aef15`. Both Python
+versions rendered 445,627 bytes for the zero run ID with SHA-256
+`1d1520387658a434f0374a9aa4c3c24073ca77d0f9c6b70799a61a0c693c3bd7`.
+All 104 earlier model renders matched `21af788` byte for byte.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_ask60 | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_ask60 \
+  -k test_submitted -k test_pending -k test_guard -k test_worker
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_ask60
+```
+
+For each state from `pauses58()` I used both response encodings,
+both confirmed deliveries and writer local60. Each row covers
+256 recoveries. Sizes are compact JSON bytes including height,
+before framing. First reply depth was 17. The eleventh request
+used 32,730 or 32,731 bytes.
+
+| Input at 59 | Buffer 61 | First reply | All 22 replies |
+|---|---|---:|---:|
+| Event | No | 34,314–34,868 | 104,746–105,300 |
+| Event | Yes | 34,537–34,577 | 104,969–105,009 |
+| Resume | No | 34,806–34,846 | 105,238–105,278 |
+| Resume | Yes | 34,537–34,577 | 104,969–105,009 |
+
+For each client pair at 53 and 55 the matrix used 512 histories,
+two delivery paths, two Step writers and all 64 combinations
+of the six logs. A new process with an empty directory checked
+each of 18 layouts, nine surviving journal cases per client.
+
+| Per pair before removing duplicates | Count |
+|---|---:|
+| Expected actions | 131,072 |
+| Missing premise or changed argument | 19,366 |
+| Swapped or doubled logs | 378 |
+| Wrong count at either model handler | 4,096 |
+| Other Step with original submission | 2,048 |
+
+With identical lists counted once per pair, the [offline
+checker](../../experiments/gslt/check_route_actions.py) read
+265 rules, matched 32,768 Delivered and 32,768 NoArrival and
+withheld 22,816 controls per pair. Across four pairs that
+is 262,144 actions and 91,264 controls. Eight edits to
+scratch copies of the rules were detected separately. They
+relaxed the read type, decision events, submitted writer or
+height, peek height, local events or job, or the final log.
+
+The tests also accept `MORK_BIN`. I verified the digest of
+the [local comparison build](#repeating-the-comparison-at-19)
+and ran MORK separately on the saved facts in batches of up
+to 128. For East at both 53 and 55, it matched all 32,768
+Delivered and 32,768 NoArrival actions and withheld all
+22,816 controls in 691 batches.
+
+For every pair I also sampled the first case of each layout,
+Step writer and combination of six arrivals. From the all-arrived
+local60 cases I removed each destination and handler separately,
+and each of Key57, Head59, Sealed57, Prepared59, Rebuilt59,
+Exchange59, HelperStart59, Decision59, Receipt59, Recovered59,
+Step60, Local60, Peek60 and any Buffer61. MORK matched 1,152
+Delivered and 1,152 NoArrival and withheld 380 controls per
+pair. For the other three pairs this is a sample. The writer
+and splice tests above are separate.
+
+Python 3.12.3 passed all 14 Step tests across separate runs
+and 29 earlier route tests including the four delivery
+matrices at 59. Python 3.14.10 repeated nine Step tests.
+Both passed 149 GSLT tests with MORK, 21 journal, reply,
+protocol and rule tests, and the extension, bound, turn,
+guard, first witness and public documentation checks. Seven
+Step tests also passed in a temporary copy with the five
+local repair and task edits. Native settlement, phlo and
+recovery after independent host loss remain unmeasured.

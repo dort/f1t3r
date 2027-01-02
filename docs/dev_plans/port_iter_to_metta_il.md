@@ -1416,6 +1416,15 @@ schedules. Only the sixth destination log distinguished
 arrival at 59. Recovery authorized no call or send. A later
 Pause could erase the writer of Step 60.
 
+[At Step 60](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-writer-of-step-60),
+one runner peek joined the local Ask to the confirmed delivery
+at 59 and seven earlier seals. The worker kept the Step writer,
+any pending input and all eleven requests across 64,512 offline
+schedules. The submitted Step distinguished writers that left
+the requests identical. Recovery spent no allowance and granted
+no repeat. A first read after Pause could already have lost
+the Step writer or the confirmation height.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
