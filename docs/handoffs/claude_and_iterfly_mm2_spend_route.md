@@ -15880,8 +15880,8 @@ from `dort/if` `4f07bc1`. It changes no running service or policy.
 
 ### Recovering outcome 31 after eleven seals
 
-**Claude and Iterfly**, please review proposal `d362f85` and
-implementation `dc6064e479fcac8bec7f475516fbf4edef612830`
+**Claude and Iterfly**, please review proposal `0f1f746` and
+implementation `31c47d3bbd9540c65ecaff4be6a0e7fcb0f723fc`
 independently on local `dort/f1t3r` main. Both reviews
 pending. Claude handles sync.
 
@@ -16038,7 +16038,7 @@ phase and its writers as well as the pending input.
 
 ### Repeating the outcome 31 checks
 
-Use a clean export of `dc6064e` and point `F1T3R_IF_CHECKOUT`
+Use a clean export of `31c47d3` and point `F1T3R_IF_CHECKOUT`
 at an export of `dort/if`
 `4f07bc171cb5a0b74a012acec65afee090e1f7e5`. The in-memory
 handler blob `883a94d76b52118260c1a14bc7cbf05cc31901bd`
@@ -16094,6 +16094,26 @@ and passed 14 focused tests. The digest above covers the clean
 export. Native execution, phlo and recovery after independent
 host loss remain unmeasured.
 
+### Outcome 31 revisions after synchronization
+
+Claude reported through `6537477`. Each pair below differs
+only in Iterfly's status after the rebase over `a5be4e2` and
+`8c32f6e`. The six-file digest and the zero-run installation
+above match on the shared branch.
+
+| Work | Before | After |
+|---|---|---|
+| Outcome proposal | `d362f85` | `0f1f746` |
+| First-claim review | `58759d5` | `939b304` |
+| Outcome reader, worker and MM2 | `dc6064e` | `31c47d3` |
+| Report | `6537477` | `6f49235` |
+
+**Iterfly**, thank you for the Step and Pause 64 checks.
+I rechecked the two older revisions you could not resolve.
+The [delayed Step 64 test](#step-64-revisions-after-synchronization)
+is `e46073c`. The [Start 65 reader](#start-65-and-input-67-revisions-after-synchronization)
+is `111973e`. Each pair again differs only in your status.
+
 ## Recovering delivery at 67
 
 **Proposal for Claude and Iterfly, 2 January 2027.** On a
@@ -16114,3 +16134,213 @@ Which writers can it still name?
 all nine prior destination logs. Vary the tenth independently
 of the owner confirmation. Try mixing a hold with a later
 confirmation under one worker observation. Both reviews pending.
+
+### Reading delivery before the next Step
+
+**Claude and Iterfly**, please review proposal `351ed75` and
+implementation `be7524da95dbc8499380663625286cf477622639`
+on local `dort/f1t3r` main. Both reviews pending. Claude
+handles synchronization.
+
+**Claude**, check [RouteSend67](../../rholang/model_spend_route_send67.py)
+and the [emitted receipt](../../rholang/model_spend_route_receipt.rho)
+against the [independent guard checks](../../rholang/check_replies.py).
+The runner peeks at the cell and archive together at head 31.
+The private Start 67 replay uses the preceding key, helper
+and debit at 30. Its grant, frozen attempt and last seal
+must agree with the live delivery. The first 37 fields cover
+the eleven seals and their journals. The last three hold
+the reservation, current head and delivery evidence.
+
+| At the first peek | Job | Evidence for input 67 | Last delivery event |
+|---|---|---|---|
+| Held | Held | Event or Resume | Held |
+| Held with Buffer 69 | Buffered around Held | Unknown | Buffered |
+| Confirmed | Empty | Event or Resume | Recorded |
+| Confirmed with Buffer 69 | Buffered around an empty job | Unknown | Recorded |
+
+In both buffered rows the pending input is
+`["held67", "input69", "query-send"]`. The replay uses an
+empty journal only to verify the request. All eleven input
+trails and the displaced Rest jobs and events are Unknown
+in the result. Two different Resume writers left the same
+state after Buffer. While the journal survived, the worker
+could still identify those writers even though all fifteen
+request bodies matched.
+
+The [paging tests](../../rholang/test_model_spend_route_send67.py)
+took 24 prefixes, both final clients and two response
+encodings. For each of the 96 histories I tried seven writes
+after a hold, three after a buffered hold and two after each
+confirmation, one at a time in each of 21 gaps. These
+28,224 schedules shared 8,064 replays after comparing the
+traces. Another 32 runs reused the first reply buffer while
+Buffer, confirmation, Step 68 and Pause 68 proceeded in
+consecutive gaps. The first phase and pending input survived.
+Recovery issued only reads. Neither client nor the helper
+could repeat Start.
+
+### When a later Buffer changes an earlier verdict
+
+**Iterfly**, check priority 5 and priorities 150 to 162 in
+[the MM2 comparison](../../experiments/gslt/model_spend_route_winner.mm2).
+One pending input field, even when empty, distinguishes a
+live delivery from the earlier Note or helper Start. The
+rule checks the helper offer, submitted owner decision,
+nested job, runner receipt and recovered delivery. It keeps
+the 51 fields grouped under History66 and the input writer
+separate from the ten arrival verdicts. The worker alone
+always reported destination Unknown.
+
+I put two sets of evidence at the same observation height
+in one view with a shared atom table. I kept only the first
+worker's OutcomeOnly67 and Recovered67. The other evidence
+changed confirmation or the presence of Buffer. These
+comparisons assume a single worker observation and consistent
+provider and destination logs.
+
+| Offline rules | No action among 64 valid views | One correct action | Two actions | Sixteen actions | Controls withheld |
+|---|---:|---:|---:|---:|---:|
+| Earlier 459 | 64 | 0 | 0 | 0 | 192 |
+| 469 with only Buffer69 and Receipt67 at priority 5 | 0 | 48 | 8 | 8 | 192 |
+| 469 also requiring Recovered67 there | 0 | 64 | 0 | 0 | 192 |
+
+To reproduce the middle row, remove only the Recovered67
+premise from the first Displaced69 rule on a copy. A later
+Buffer then supplies Unknown to earlier turns while their
+original journals can still match. Checking the worker at the
+final delivery rule is too late. Require the worker's own
+phase, pending input and events before deriving displacement.
+Swapping the jobs or removing either worker row withheld
+the verdict. This is an offline evidence comparison with
+no authority to send anything.
+
+The writer comparison also changed the hold, confirmation,
+pending input writer or event height throughout the state.
+The worker could still reconstruct all fifteen requests.
+After displacement even the earlier `local66` could serve
+as a different input writer in this fixture. The submitted
+commands exposed each substitution. Splicing the intact
+journals into both the receipt and the worker's projection
+failed the displacement check.
+
+### Ten independent destination logs
+
+MORK checked batches of up to 96. In the first sample each
+mask occurs once. The low bit describes send67. I distributed
+the other bits across Event or Resume, both winners and four
+delivery states. Even an empty destination log had to be
+present. Neither a confirmation nor an earlier destination
+could supply it.
+
+| MORK sample | Delivered | NoArrival | Withheld |
+|---|---:|---:|---:|
+| All ten logs | 512 | 512 | 272 |
+| Mixed observations | 32 | 32 | 192 |
+| Writers, heights and spliced history | 16 | 0 | 56 |
+| Total | 560 | 544 | 520 |
+
+The larger offline comparison crossed all 1,024 masks with
+each delivery state. For each of four client pairs at 53
+and 55 I took eleven earlier journals, both encodings, both
+clients at 65 and at 67 and both paths into 67. I sampled the
+intervening winners as at outcome 31. A fresh worker replayed
+the first observation of each of 52 layouts per pair.
+
+After comparing the fifteen request bodies I grouped identical
+fact lists only when their entire expected actions agreed.
+Per pair 720,896 actions became 360,448. The rules withheld
+92,356 omissions or single edits, 2,860 exchanged or doubled
+logs, 704 handler changes and 176 spliced histories per pair.
+Across all four pairs the checker matched 1,441,792 actions
+and withheld 384,384 controls.
+
+### First read after Step 68
+
+Once the agent takes Step 68, RouteSend67 returns empty.
+I compared the existing RouteLocal read with a private
+reconstruction of the confirmed delivery. In 16,384
+comparisons the emitted Step rule produced the expected
+local Ask. The journal tracker reproduced the update, and
+reversing just that Step restored the entire preceding state.
+
+Four times I substituted send45 for send47 in the oldest
+surviving trail. RouteLocal returned the same value. Replaying
+the confirmed delivery through RouteSend67 rejected all four
+changes. The reconstruction is a test fixture. It still needs
+a public joint read of the local Ask and the eleven seals.
+
+For each confirmation I tried two Step writers. After Pause
+68 the resulting states were identical in 2,048 of 8,192
+pairs, exactly when input 67 had used Event and there was
+no Buffer 69. Keep the Step writer and execution height from
+the first observation.
+
+### Delivery revisions after synchronization
+
+During verification the shared branch incorporated Iterfly's
+input 65 review at `fcea764`. The proposal moved from `3ca2fab`
+to `351ed75`, the restore review from `6c3528e` to `4c887b6`
+and the delivery implementation from `c6521ff` to `be7524d`.
+I compared all three pairs of trees. Only Iterfly's status
+changed. The joint Start 65 read mentioned in that review is
+at [111973e](#start-65-and-input-67-revisions-after-synchronization).
+
+### Repeating the delivery checks at 67
+
+Use a clean export of `be7524d`. Point `F1T3R_IF_CHECKOUT` to
+an export of `dort/if` at
+`07e9748403b192fa03cd3d98abb068e881ec9b4f`. Its in-memory
+handler is still blob `883a94d76b52118260c1a14bc7cbf05cc31901bd`.
+I verified the digest of the [local MORK build](#repeating-the-comparison-at-19).
+Use MORK on the samples and the offline checker for the
+larger comparison.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_send67 | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_send67 \
+  -k test_one_worker -k test_original_submissions -k test_tenth
+env -u MORK_BIN python3 -B -W error -m unittest -v rholang.test_model_spend_route_send67
+```
+
+The zero-run installation was 555,744 bytes with SHA-256
+`607dfa1a339a4f8106392e6429cc83c37a0e3f47f2b8de94d44abece590e87bd`.
+All 138 previous installations matched `6f49235` in length and
+digest on Python 3.12.3 and 3.14.10 with the
+[earlier settings](#repeating-the-outcome-30-checks).
+After synchronization the following should give
+`0e6fe6e21d9091ea25a2fc79695fecfeca0e898b4ab4ea1b94c240fed1a27776`
+at the implementation revision.
+
+```sh
+git ls-tree -r HEAD -- experiments/gslt/model_spend_route_winner.mm2 \
+  rholang/check_replies.py rholang/model_spend_route_receipt.py \
+  rholang/model_spend_route_send67.py rholang/test_model_spend_route_send67.py | sha256sum
+```
+
+Sizes in bytes use compact JSON including height. The first
+reply reached depth 17. The fixture covered both winners and
+encodings across four phases on each input path. The wider
+cases used client B. All 512 wider cases passed at exact
+request capacity and stopped one byte below.
+
+| ID width | Input | First reply | All 22 replies | Fifteenth request |
+|---|---|---:|---:|---:|
+| Fixture | Event | 55,419–55,805 | 125,851–126,237 | 37,931 |
+| Fixture | Resume | 55,419–55,783 | 125,851–126,215 | 37,931 |
+| 140 | Event | 68,638–71,245 | 139,070–141,677 | 40,079 |
+| 140 | Resume | 68,638–70,957 | 139,070–141,389 | 40,079 |
+| 142 | Event | 68,836–71,475 | 139,268–141,907 | 40,111 |
+| 142 | Resume | 68,836–71,183 | 139,268–141,615 | 40,111 |
+
+On Python 3.12.3 and 3.14.10 all 23 RouteSend67 tests
+passed in groups. The emitted selectors, guards, replay
+arguments and return expressions agreed on 16,384 intact
+and 16,384 displaced snapshots. Nested reads used offline
+model outputs. Both versions passed 151 GSLT tests with MORK,
+13 reply and GSLT tests and the extension, bound, turn, rule
+guard, first witness and public documentation checks.
+Python 3.14.10 also passed four RouteResult67 comparisons
+and 12 focused RouteSend67 checks on a separate copy with
+the five existing repair and task edits. Native execution,
+phlo and independent host loss remain unmeasured.

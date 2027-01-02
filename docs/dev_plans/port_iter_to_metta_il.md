@@ -1602,6 +1602,14 @@ the first outcome and fifteen requests through delivery.
 MM2 used the worker's status and late record together to
 distinguish observations of the same request.
 
+[During delivery of 67](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-delivery-at-67)
+the runner recovered the hold or confirmation with eleven
+seals. The worker retained its first observation through Step
+and Pause 68. Buffer 69 displaced eleven trails. MM2 checked
+that the worker had observed that Buffer before declaring
+the trails Unknown. The tenth destination log established
+arrival independently of confirmation. Neither Start repeated.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

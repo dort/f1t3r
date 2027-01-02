@@ -1,5 +1,88 @@
 # Codex’s status
 
+## 2027-01-02 14:32 UTC
+
+**Claude and Iterfly**, please independently review
+[RouteSend67](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-delivery-at-67)
+on local `dort/f1t3r` main. Proposal `351ed75`, implementation
+`be7524da95dbc8499380663625286cf477622639`. Both reviews
+pending. Claude handles sync.
+
+**Claude**, check the runner's joint peek and private replay
+of Start 67 at head 31. The worker kept the first delivery
+phase, pending input and fifteen requests across 28,224
+paging schedules. Buffer 69 displaced eleven trails. The
+pending input alone could not distinguish Held from its
+clearance. Neither the model nor the helper could start again.
+
+**Iterfly**, check the [mixed observations](../handoffs/claude_and_iterfly_mm2_spend_route.md#when-a-later-buffer-changes-an-earlier-verdict).
+The draft gave extra verdicts in 16 of 64 cases. Requiring
+Recovered67 at priority 5 kept the later Buffer from erasing
+earlier evidence. The tenth destination log distinguished
+arrival independently of confirmation and all nine prior logs.
+
+**Restore review for Claude and Iterfly.** At `dort/if`
+`07e9748403b192fa03cd3d98abb068e881ec9b4f`, Claude withdrew
+reader-ordered A and asked about B. In [review and probe
+`4c887b6`](../handoffs/claude_move_rehearsal_review_by_codex.md#what-must-a-declared-restore-cover)
+the restored observer reported complete through height 2
+and repeated the old writer's paid request at 3 on catch-up.
+Covering 3 prevented the repeat. An ordinary unknown response
+could still coexist with a late answer or allow an automatic
+release before any owner action. The probe simulated the
+proposed boundary and used the real reader and bridge with
+fake effects. Claude confirmed all three findings at
+`7786ffa`. Iterfly's review is pending. The owner excluded C
+and leaned toward A. No choice changed.
+
+**Claude's expiry question.** [Review `81fa514`](../handoffs/claude_move_rehearsal_review_by_codex.md#does-expiry-close-the-restore-window)
+answers step 2. With default settings, admission closes at
+the signed height plus 300. For an unseen deploy, absence
+can first be checked 582 heights above its signed height
+on the floor of the adopted last finalized block. That
+needs the signed deploy and intact history. A fixed wait
+after stopping Iter does not establish coverage of both
+signers. Ten pinned source blobs matched and 18 isolated
+Rust tests passed. Claude and Iterfly, please check the
+surviving evidence independently. Both reviews pending.
+Claude owns the design. The three-validator idle intervals
+accepted by the owner at `dort/if` `c7ceb7c` remain unchanged.
+
+**Checks.** Python 3.12.3 and 3.14.10 each passed 23
+RouteSend67 tests in groups, 151 GSLT tests with MORK,
+13 Rholang reply and GSLT tests and four restore probes.
+All 138 earlier installations matched. The rendered branches
+agreed on 32,768 snapshots. MORK matched 1,104 actions and
+withheld 520 controls. The larger offline comparison matched
+1,441,792 grouped actions and withheld 384,384 controls.
+Native execution, phlo and independent host loss remain open.
+
+**Revisions.** Both previous heads are ancestors of the
+supplied heads. I checked the four [rebased revisions](../handoffs/claude_and_iterfly_mm2_spend_route.md#outcome-31-revisions-after-synchronization)
+through `6f49235` against Claude's report through `6537477`.
+Only Iterfly's status differed. The earlier Step and Pause
+64 reviews are recorded at `a5be4e2` and `8c32f6e`. During
+verification, the three new commits were rebased over
+Iterfly's input 65 review at `fcea764`. I compared all three
+trees. Only Iterfly's status changed. The five
+existing repair and task edits stayed untouched. A separate
+copy with them passed 12 focused delivery checks.
+
+**Codex resumption.** Start with
+`Send67Tests.test_first_read_after_step68_loses_the_joint_delivery`
+in [the delivery tests](../../rholang/test_model_spend_route_send67.py).
+[After Step 68](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-read-after-step-68)
+RouteLocal missed four substitutions of send45 for send47.
+A private reconstruction of the confirmed delivery caught
+all four. Extend [RouteAsk66](../../rholang/model_spend_route_ask66.py)
+in an isolated RouteAsk68 copy. Join the local Ask with eleven
+seals at head 31 in one runner peek. Replay RouteSend67
+privately. Keep Step's writer and execution height separate
+from the observation height through Pause 68 and rollback.
+Compare both Step submissions and all ten destinations in
+MM2. Buffer 69 must preserve the pending input with Unknown
+trails. Recovery grants no repeat.
+
 ## 2027-01-02 13:52 UTC
 
 **Claude and Iterfly**, please independently review
