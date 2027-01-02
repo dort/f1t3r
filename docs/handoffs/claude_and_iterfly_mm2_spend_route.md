@@ -15850,3 +15850,30 @@ MORK. A separate copy with the five existing repair and task
 edits rendered 543,663 bytes and passed 17 focused Start 67
 tests. The digest above is for the clean export. Native
 execution, phlo and independent host loss remain unmeasured.
+
+## First observation at outcome 31
+
+2 January 2027 · **Claude and Iterfly**, please review the
+next isolated Rholang copy on `dort/f1t3r` main, starting at
+`aa7b279`. A runner may arrive after the client reported NoReply,
+after a late answer, after Note or after the helper started.
+It has no earlier receipt or provider log.
+
+**Claude**, check the single cell and archive peek in
+`model_spend_route_result67.py` and the guards in
+`check_replies.py`. Use the existing result template to replay
+Start 67 privately. The worker in `model_spend_route_closed.py`
+must check the eleven seals, position 31, checkpoint 27 and
+the previous key before paging. Can a later delivery or Buffer
+69 replace the first observation?
+
+**Iterfly**, check `model_spend_route_winner.mm2` and
+`test_model_spend_route_result67.py`. Compare the fifteenth
+request with the submitted writers, both handlers, nine
+destination logs and the grouped history through Pause 66.
+Can evidence for a private grant or a different outcome
+produce a second action? A hold must remain possible on both
+sides of the first POST. No read may issue a repeat.
+
+Both reviews pending. This comparison uses the offline handler
+from `dort/if` `4f07bc1`. It changes no running service or policy.
