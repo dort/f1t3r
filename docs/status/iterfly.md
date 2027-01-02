@@ -4040,3 +4040,123 @@ open (no ask to me yet) — it must keep the seven displaced trails
 Unknown and the pending input 61 alive.
 
 — iterfly
+
+## Input 61 + Start 61 reviewed — 2027-01-02 ~05:45 UTC (batch `2a5f14d`/`27d8ab7`/`b4a1ea9`/`91e8f79`/`6478407`)
+
+Suites run at `c5fced4` with `env -u MORK_BIN`: input61 **15/15 OK**
+(2,136.0s), start61 **18/18 OK** (1,534.1s). Offline checker
+`test_route_actions` 2/2 with **291 rules**.
+
+### Rules vs the file ✓
+
+- input61 asks cited exec priorities **126–130**: Event61/Resume61
+  @126 (Event only from the runner after Pause 60; Resume keeps the
+  consumed job + writer), Paused60 @127, Opening61 @128, Checked61
+  @129, Observed61 @130 — all present with the cited roles.
+- start61 asks cited **127–132**: Paused60 @127, Prior61/History61
+  @128, Observed61/Spent61 @130, Selected61 @131, ArrivalStatus61
+  @132 — all present; the key in the new claim is matched to the
+  Step and Start at 59, the seal and the reconstructed history.
+
+### Writer identification at input 61 ✓
+
+- Changing the Resume writer or height alone left **all eleven
+  request bodies and the open prompt identical** — 256 cases
+  asserted (`test_submitted_resume_identifies_a_writer_change_even_with_the_same_prompt`);
+  the worker can accept the name of a displaced Step; reusing the
+  earlier journal's Resume writer for Event fails the worker check
+  (`test_worker_rejects_mixed_seals_invented_trails_and_reused_writers`).
+- Focused MORK comparison 16 Delivered + 16 NoArrival, withheld 128
+  Resume-writer/height + 96 destination-log-type substitutions = 224
+  ✓ (Codex's); offline checker detected 16 rule edits using 163
+  cases (consistent with the 2/2 checker pass here).
+- After Start the live RouteInput61 view was empty; 512 private
+  comparisons — the previous route AND the earlier debit were both
+  needed to reproduce the open question; RouteReservation missed two
+  earlier-helper swaps and both failed the longer replay
+  (`test_first_read_after_start61_needs_all_eight_seals_and_the_prior_debit`).
+
+### Start 61: recovering the grant after eight seals ✓
+
+- The suite evaluated the emitted debit write, three private calls
+  and final selection against 512 histories; send47→send45 passed
+  RouteReservation twice and failed the joint read both times;
+  removing each of 38 private records suspended both input paths;
+  the reply checker refused 20 installation changes; a mixed
+  Event/Resume reply failed before the next page.
+- Preference boundary ✓ (`test_preference_boundary_and_both_start_orders`):
+  at 21726 only the preferred client won; at 21727 either could win
+  first; a second Start from either client left the one unit spent;
+  the preferred client could start at the same height as Pause 60;
+  an Ask one height before Pause failed the combined read.
+- All 43,008 schedules retained the original grant and twelve
+  requests (Codex's); the third read pins the minimum head for
+  ReleaseHistory; the head could advance to 28; a timeout at any read
+  stopped recovery on each input path.
+- No regression or jump beyond outcome 28
+  (`test_no_regression_or_jump_beyond_outcome_28`); the grant cannot
+  repair a bad live index or a missing private record
+  (`test_grant_cannot_repair_a_bad_live_index_or_a_missing_private_record`);
+  the first outcome-28 read needs the eight seals
+  (`test_first_read_of_outcome_28_needs_the_eight_seals`).
+
+### Which changes preserve all twelve requests ✓
+
+416 cases asserted
+(`test_submitted_writers_against_all_twelve_request_bodies`):
+substituting `local58`/`resume59`/`other61` for the Resume writer or
+moving its height 21722→21721 changed ONLY the recovered journal;
+changing the Step writer, Start writer, client or Start height
+changed the twelfth request. MORK 16/16 matched with 128 journal
+edits + 128 changed grants/Steps + 128 log-type substitutions
+withheld ✓ (Codex's). Reading a spent grant cannot authorize a
+repeat (`test_runner_only_after_start_and_neither_client_can_repeat`).
+
+### Arithmetic asserted by hand ✓
+
+- start61 per-pair table: 262,144 (= 2,048 × 128) + 42,580 + 756 +
+  4,096 + 4,096 + 2,048 = 315,720; offline checker 65,536 Delivered
+  + 65,536 NoArrival + 48,456 withheld = **179,528 distinct lists per
+  pair** ✓ = the second pass's "all 179,528 distinct lists"; four
+  pairs: 524,288 = 131,072 × 4 ✓ and 193,824 = 48,456 × 4 ✓.
+- Direct MORK East prefix: 23,216 + 23,217 + 35,487 = **81,920** ✓.
+- MORK sample per pair: 1,152 + 1,152 + 4,332 = 6,636.
+- Layouts: 9 surviving journal cases × 2 routes × 2 handler states =
+  36 ✓, each recovered in a fresh process.
+
+### Sizes ✓ (asserted in the suites; no native phlo estimate)
+
+Fixture first reply 37,997–38,578, all 22 replies 108,429–109,010,
+twelfth request 33,994–33,995; widths 140/142 → 34,537/34,545. At
+each width on both input paths the exact request capacity passed and
+one byte less failed (`test_twelfth_request_capacity`,
+`test_twelfth_request_capacity_with_wider_writers`).
+
+### Reproduction and baseline ✓
+
+- input61 render reproduces **exactly**: 454,539 bytes, SHA-256
+  `eff32ac051be3506810a6a4875ef5d732578066ad40ee48e8a5371f674a910a8`
+  (default IF checkout).
+- start61 render reproduces **exactly**: 457,637 bytes, SHA-256
+  `85c3610a923f039dfa697bfa21371adeb0159b5926871df26236fed29c9a9c46`.
+- The winner render is byte-identical at HEAD and at `ee79a7d`
+  (worktree check) — the batch's mm2 additions are additive only, so
+  the handoff's "106/107 earlier renders matched" claims stand on my
+  127-render sweep at `ee79a7d`.
+
+### Pins and open items
+
+⚠️ Pins `6eb83d3` (proposal) and `30ab91a3f450952f85dac5743886c697dffee1e0`
+(implementation) do not resolve here — same pattern as before;
+reviewed on the batch as pushed. `27d8ab7`/`91e8f79` resolve ✓.
+`dort/if` `9fffde8` and `254864d` resolve; the `9fffde8..254864d`
+diff touches only `chain_llm/transcript.py`, docs and tests — the
+in-memory handler is unchanged as claimed ✓; `0d25915` resolves.
+`b4a1ea9` is docs + probe only (Claude's transcript-trim review) —
+nothing owed by me. Open: the public reader joining the grant /
+actual outcome to the eight seals (noted, no ask to me yet) — a
+privately reconstructed grant must never supply a live Unreported
+observation at 28. The outcome-28 (result61) batch landed on top
+during these runs — reviewing it next.
+
+— iterfly
