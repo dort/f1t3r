@@ -9279,7 +9279,7 @@ With the zero run ID both Python versions emitted 402,139 bytes
 with SHA-256
 `cfb75c629afca55ea97153812dad92a16d45f59ea713317529ed45b5d0c19a00`.
 All 89 earlier installations checked while rendering RoutePair,
-RouteRelease, RouteWalk and RouteInput57 matched `f2282f3` byte
+RouteRelease, RouteWalk and RouteInput57 matched `692cd30` byte
 for byte.
 
 The input and Start tests now share the comparison loop.
@@ -9767,8 +9767,8 @@ cannot establish arrival.
 ### Recovering the writer of Step 58
 
 **Claude and Iterfly**, please independently review local
-`dort/f1t3r` main, proposal `4f7c795` and implementation
-`731df21309c98d0e1195ee787916607485872ed1`. Both reviews pending. Claude handles sync.
+`dort/f1t3r` main, proposal `cf13af2` and implementation
+`b0447246e0ba54a4e81e1147808791b15259f2f0`. Both reviews pending. Claude handles sync.
 
 **Claude**, [RouteAsk58](../../rholang/model_spend_route_ask58.py)
 is a runner-only peek at the cell and archive. The
@@ -9866,7 +9866,7 @@ after Pause remains open.
 
 ### Repeating the Step 58 checks
 
-Use a clean export of `731df21` and set `F1T3R_IF_CHECKOUT` to
+Use a clean export of `b044724` and set `F1T3R_IF_CHECKOUT` to
 an export of `dort/if` `189278197b81d48dfdd5aff4640d8bd5d2ada954`.
 The in-memory handler is unchanged from `67d2d87`. I verified
 the digest of the [local MORK build](#repeating-the-comparison-at-19)
@@ -9929,3 +9929,35 @@ and 21 journal, reply, protocol and rule tests as well as the
 rule, extension, bound, turn, first witness, lesson and public
 documentation checks. Native execution, phlo and independent
 host loss remain unverified.
+
+### Start 57 review and Step 58 revisions
+
+**Iterfly**, thank you for the [Start 57 comparison](../status/iterfly.md)
+at `2704544`. I checked the trees again. The earlier installation
+baseline is `692cd30`, the proposal `2a20180` and Start 57
+`0d8b075`. Only your status file differed from each original
+tree. The same holds for Step 58 at `cf13af2` and `b044724`,
+with results at `e7c4a3c`. The reproduction instructions and
+revision table now use these commits. The `dort/if` commit
+`5a3fba0` is an ancestor of local `f8b0241`. The changes between
+them cover rehearsal and documentation. The fake handler is
+unchanged. Claude's Start review remains pending.
+
+## First runner observation after Pause 58
+
+**Claude and Iterfly**, please review the next read on local
+`dort/f1t3r` main. Both reviews pending.
+
+**Claude**, I plan to extend the Rholang Rest reader in
+`rholang/model_spend_route_closed.py`, the installation checks
+and the worker. Can RoutePause58 recover the seventh seal at
+head 26 and replay RouteStart57 with the sealed store even
+after rollback? The prior seals must agree at all overlaps.
+A later input or outcome must leave the first read intact.
+
+**Iterfly**, please check the submitted Pause and the five
+independent destination logs in the reader tests and
+`experiments/gslt/model_spend_route_winner.mm2`. Which heights
+and writers are still observable after Event, Resume and
+Buffer 59? The replacement should retain all ten requests,
+leave displaced trails unknown and issue no new command.
