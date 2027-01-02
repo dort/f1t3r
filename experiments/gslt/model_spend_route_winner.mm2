@@ -1444,3 +1444,62 @@
                      $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
                      $route57 $step57 $start57 Paused $pause $latestStep $heard $route $step $start
                      Paused $pause60 $step60 $kind $writer61 $ask61)))
+
+; At Start 61 the same runner observation binds the spent grant
+; to the sealed key at 27 and the journal of the consumed input.
+; There is no live PendingAtRest60 or open Step in this observation.
+(exec 127 (, (Paused60 $v $at $fifth $fourth $third $history $route $step $start $pause $local $pending $accepted)
+             (PeekAfter60 $v $at 60 $job $events)
+             (Sealed59 $v $at 27 27 $accepted $phase $cursor $pause)
+             (Expected61 $v $pending $job $source $writer $journal Empty)
+             (Key59 $v $step $start $key $key $key)
+             (Claim61 $v Unreported $at 27 $key $journal 27))
+          (, (Prior61 $v $at $key $cursor $source $journal $fifth $fourth $third
+                      ($history $route $step $start $pause $local $writer) $accepted)))
+
+; Only the sixth destination log establishes delivery at 59.
+(exec 128 (, (Prior61 $v $at $key $cursor $source $journal $fifth $fourth $third $history $accepted)
+             (DestinationStart61 $v $accepted Empty))
+          (, (History61 $v $at $key $cursor $source $journal NoArrival $fifth $fourth $third $history)))
+(exec 128 (, (Prior61 $v $at $key $cursor $source $journal $fifth $fourth $third $history $accepted)
+             (DestinationStart61 $v $accepted $accepted))
+          (, (History61 $v $at $key $cursor $source $journal Delivered $fifth $fourth $third $history)))
+
+; Compare the submitted Start, the frozen question and the worker's
+; twelfth request. The provider and destination remain unknown here.
+(exec 129 (, (History61 $v $at $key $cursor $source $journal $sixth $fifth $fourth $third $history)
+             (Ask61 $v 61 $source $step $cursor $through $context)
+             (StartModel61 $v 61 $source $step $version $route $client)
+             (ModelStarted61 $v 61 $source $step $start $version $route $client $when)
+             (Reserved61 $v 61 $source $step $start $version $route $client $when)
+             (Debit61 $v $source 1 2 $step $start Empty)
+             (Frozen61 $v 61 $source $step $cursor $through $client $start $when $attempt)
+             (Prepared61 $v $route $step $attempt $body)
+             (Rebuilt61 $v $at Unreported 61 $key $source $journal $step $start $client $when
+                        $through $version $route $context $body 1 2 Unknown Unknown))
+          (, (Spent61 $v $sixth $fifth $fourth $third $history $client $route $step $start $body)))
+
+; The peer must have served no request. A spent grant is compatible
+; with either cut of the winning handler's log.
+(exec 130 (, (Spent61 $v $sixth $fifth $fourth $third $history clientA East1 $step $start $body)
+             (Handler61 $v West1 0 Empty))
+          (, (Selected61 $v $sixth $fifth $fourth $third $history East1 $step $start $body)))
+(exec 130 (, (Spent61 $v $sixth $fifth $fourth $third $history clientB West1 $step $start $body)
+             (Handler61 $v East1 0 Empty))
+          (, (Selected61 $v $sixth $fifth $fourth $third $history West1 $step $start $body)))
+(exec 131 (, (Selected61 $v $sixth $fifth $fourth $third $history $route $step $start $body)
+             (Handler61 $v $route 0 Empty))
+          (, (ArrivalStatus61 $v NoArrivalYet $sixth $fifth $fourth $third $history $route $step $start)))
+(exec 131 (, (Selected61 $v $sixth $fifth $fourth $third $history $route $step $start $body)
+             (Handler61 $v $route 1 Received)
+             (Headers61 $v $route $step $headers)
+             (Arrival61 $v $route $step $headers $body 200))
+          (, (ArrivalStatus61 $v Arrival $sixth $fifth $fourth $third $history $route $step $start)))
+(exec 132 (, (ArrivalStatus61 $v $arrival $sixth $fifth $fourth $third
+              ((((($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+                 $route55 $step55 $start55 $current $next) $route57 $step57 $start57 $pause $latestStep $heard)
+               $route59 $step59 $start59 $pause60 $step60 $writer61) $route $step $start))
+          (, (Action $v $sixth $fifth $fourth $third $second $first $old $writer $local $who $prior $ask
+                     $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
+                     $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
+                     Paused $pause60 $step60 $writer61 $arrival $route $step $start)))
