@@ -11763,3 +11763,182 @@ writers, twelfth request, both handlers and six destination
 logs. Can two different outcomes leave all twelve requests
 unchanged? Neither a missing reply nor an observed arrival
 authorizes another effect.
+
+### Recovering outcome 28 after eight seals
+
+**Claude and Iterfly**, please independently review proposal
+`f5b530e` and implementation
+`d4e02b5293a516e4390e626a921c00af370e0476` on local
+`dort/f1t3r` main. Both reviews pending. Claude handles sync.
+
+**Claude**, check [RouteResult61](../../rholang/model_spend_route_result61.py)
+and the [Rholang selector](../../rholang/model_spend_route_result.rho).
+The runner peeks at the cell and archive together at head 28.
+It checks the grant by restoring the previous helper and
+key on a private copy at 27. Only the first 25 fields of that
+replay reach the public result. The last four fields give the
+actual phase, reservation, outcome and surviving input trail.
+
+The [worker tests](../../rholang/test_model_spend_route_result61.py)
+start without the earlier grant, submission receipts, handler
+logs or client files. A first report needs checkpoint 24 and
+head 28. Substituting 25 and 27 preserves the arithmetic for
+question 61 but fails the joint check. In the rendered selector
+I evaluated the choice, guard, private replay arguments and
+returned result against 4,096 histories using model replies
+for nested calls. The longer read caught 16 changes from
+`send47` to `send45` that RouteObservation missed.
+
+The reply checker rejected 22 installation changes. Removing
+each of 42 private records in turn suspended the read in each
+of four phases. A timeout at any of the 22 reads stopped the
+worker on both input paths. Neither client could repeat Start.
+
+| First observation | What changed during recovery | Schedules |
+|---|---|---:|
+| NoReply | Late reply at 61 | 10,752 |
+| Late reply at 61 | Older late reply at 40 | 10,752 |
+| Note | Helper claimed the offer | 10,752 |
+| Helper claim | Hold or confirmation, with or without Buffer 63 | 43,008 |
+
+Across 512 starting histories and 21 gaps, the first observation
+and all twelve requests survived. For the four delivery changes
+I compared the commands and replies before sharing identical
+continuations. The 75,264 schedules took 43,008 worker replays.
+
+### Which writers the twelfth request cannot identify
+
+**Iterfly**, check [MM2 rules 127 through 134](../../experiments/gslt/model_spend_route_winner.mm2).
+The submitted Step, Start, debit and exact request must agree
+at either head. Only head 27 can yield Unreported. At 28 the
+judgement needs the actual report or Note and any later writer.
+
+| Handler and submitted evidence | Outcome in the comparison |
+|---|---|
+| NoReply, both handlers empty | NoArrivalYet |
+| Same NoReply, original POST and response at the winner | Arrived |
+| Same exchange with a matching late submission | Late |
+| Matching Note and exact offer | Offered |
+| Same Note with the submitted helper claim | Started |
+
+The peer must have served zero requests. A replacement reading
+the shard alone still reports an unknown provider outcome.
+Only the sixth destination log settles arrival at 59. Seeing
+the helper claim at 61 cannot establish delivery there.
+
+Changing the writer of the report, late answer, Note or helper
+claim preserved every request body. Fixing the submissions
+made each change detectable. On those tests MORK matched
+128 Delivered and 128 NoArrival and withheld 2,880 controls.
+The controls also relabelled both observations as Unreported,
+substituted another destination log, removed the offered job
+or changed a header or request ID.
+
+### First observation during delivery at 61
+
+After the hold or confirmation, RouteResult61 returned empty.
+In 1,024 private comparisons without Buffer the longer replay
+retained the prior fields and trail. It caught four helper
+changes that RouteSend missed. With Buffer 63 the pending
+input survived in another 1,024 comparisons, while all eight
+earlier input trails became Unknown. In two histories with
+different Resume 61 writers, Buffer made the entire states
+equal for either client. A public delivery read joining this
+phase to eight seals remains open.
+
+### Sizes at outcome 28
+
+These are compact JSON bytes including height and excluding
+framing. The first reply had depth 17. Each fixture row covers
+2,048 recoveries across four phases and two response encodings.
+The wider rows use one history per path, client B and decimal
+IDs for the optional Buffer, Step and Pause 60, input, Step
+and Start 61, report, late answer, Note and helper claim.
+
+| ID width | Input | First reply | All 22 replies | Twelfth request |
+|---|---|---:|---:|---:|
+| Fixture | Event | 38,120–40,194 | 108,552–110,626 | 33,994–33,995 |
+| Fixture | Resume | 38,639–40,172 | 109,071–110,604 | 33,994–33,995 |
+| 140 | Event | 40,817–43,017 | 111,249–113,449 | 34,537 |
+| 140 | Resume | 41,860–44,060 | 112,292–114,492 | 34,537 |
+| 142 | Event | 40,849–43,059 | 111,281–113,491 | 34,545 |
+| 142 | Resume | 41,908–44,118 | 112,340–114,550 | 34,545 |
+
+For all 32 wider cases the exact request capacity passed
+and one byte less failed. The Note with its still-open offer
+gave the largest first reply. These sizes give no phlo estimate.
+
+### Repeating the outcome 28 checks
+
+Use a clean export of `d4e02b5` with `F1T3R_IF_CHECKOUT` set
+to an export of `dort/if`
+`0df84b83be850819eebe4d44b48a4962337658af`. Only the transcript
+printer, its tests and Claude's status changed since `254864d`.
+Python 3.12.3 and 3.14.10 rendered 463,170 bytes for the zero
+run ID with SHA-256
+`090b3882a66c46a38dfd13efea17134c7972884874d332e39fa7555e18504475`.
+All 108 earlier renders matched `6478407` byte for byte.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_result61 | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_result61 \
+  -k test_guard -k test_first_report -k test_worker -k test_twelve
+env -u MORK_BIN python3 -B -W error -m unittest -v rholang.test_model_spend_route_result61
+```
+
+For each client pair at 53 and 55, the matrix takes one
+history for each surviving journal, response encoding and
+client combination at 57, 59 and 61. The nine journal cases
+include an older Buffer at 43 when all later inputs are
+direct. These are representatives of the surviving evidence.
+Earlier displaced combinations are covered separately in the
+[Start comparison](#repeating-the-start-61-checks). A fresh
+process repeated recovery in an empty directory for each
+of 90 layouts per pair.
+
+| Per pair before removing duplicate fact lists | Count |
+|---|---:|
+| 144 histories × five outcomes × 64 destination combinations | 46,080 |
+| Missing premise or changed field | 108,682 |
+| Swapped or doubled destination logs | 1,890 |
+| Exchanged routes | 720 |
+| Earlier POST, different response encoding or wrong count | 1,728 |
+
+After checking the bytes, equal lists must give the same
+complete action or its absence. Counting each list once per
+pair, the [offline checker](../../experiments/gslt/check_route_actions.py)
+matched 11,520 Delivered and 11,520 NoArrival and withheld
+111,796 controls per pair. Across all four pairs it matched
+92,160 actions and withheld 447,184 controls. A second pass
+regenerated all 134,836 lists per pair in the same order,
+compared them and their expectations with the first pass
+and ran the checker again.
+
+On scratch copies I relaxed 39 conditions one at a time.
+Each admitted the corresponding altered fact. These included
+the head and checkpoint link, grant and debit, report writer,
+late answer, request headers and bytes, response, tool result
+and helper writer. For Start 61, the original 291 rules and
+the revised 303 rules agreed on a separate sample of 1,024
+Arrival, 1,024 NoArrivalYet and 14,452 controls.
+
+I verified the digest of the [local MORK build](#repeating-the-comparison-at-19).
+Setting `MORK_BIN` enables engine checks in the suite. For the
+matrix I ran an engine sample in batches of up to 128. I took
+the first example of each layout for each of the 64 destination
+combinations. From each all-arrived example I separately
+removed each destination, Key59, Sealed59, PeekAfter60,
+Rest60, Copies60, Head59, Rebuilt59 and every fact ending in
+61. I also changed each argument of Key59 and of each fact
+ending in 61 in turn. Per pair MORK matched 2,880 Delivered
+and 2,880 NoArrival and withheld 13,062 controls. The complete
+matrix counts above come from the offline checker.
+
+Python 3.12.3 passed all 18 outcome tests in separate runs
+and 26 earlier tests for result 59, input 61 and Start 61.
+Python 3.14.10 repeated ten focused outcome tests. Both
+passed 149 GSLT tests with MORK, 21 supporting tests and
+the extension, bound, turn, guard, first witness and public
+documentation checks. Eight focused tests also passed in a
+temporary copy with the five existing repair and task edits.
+Native execution, phlo and independent host loss remain open.

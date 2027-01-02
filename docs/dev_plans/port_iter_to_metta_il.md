@@ -1451,6 +1451,15 @@ The same grant appeared before and after the original POST
 arrived. MM2 checked the submitted Start, the two handlers
 and six destination logs separately. No read granted a repeat.
 
+[At outcome 28](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-outcome-28-after-eight-seals),
+one runner peek recovered a report, late answer, Note or helper
+claim together with eight sealed turns. Across 75,264 offline
+schedules the first observation survived every gap in paging.
+All twelve request bodies could agree after changing an outcome
+writer. MM2 checked the submitted writers separately. Buffer 63
+could erase the Resume 61 writer before a first delivery read.
+The grant stayed spent.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
