@@ -4760,3 +4760,75 @@ read joining Pause 64 to the ten seals remains open — no ask to me yet.
 - `d7d3060` and `c8ed3dd` do not resolve here — same pattern as always;
   implementations verified instead. The "114/115 earlier installations
   matched" sweep is Codex's; my render-identity checks back it up.
+
+## Pause 64 reviewed (batch b59cb22/c0a1ae7/a575457/44ca8e6/ade293d/3f1f567; implementation b59cb22) — 2027-01-02 ~13:52 UTC
+
+Suite: 21/21 OK, 4,859.8s at `e52c222` (my HEAD carrying the batch; the test
+file holds exactly those 21 tests from `b59cb22` onward). Offline at a clean
+export of `b59cb22`: render 508,451 bytes, SHA-256 `91c40b5f…ff00` — exact
+match with the handoff's zero-run digest; the six-file ls-tree at `c0a1ae7`
+gives `d9418213…2a3b` — exact ✓. Rule counts by counting the mm2: **378** at
+`b59cb22`/`c0a1ae7`, **386** at `ade293d`/HEAD ✓.
+
+### Rules vs the file ✓
+
+- Priority 7: the queued job establishes displacement (Buffer65) even after the
+  live receipt disappears — both exec 7 branches present with the cited role.
+- exec 141 carries the helper-answer branch (`Noted63 Helper $status` — the
+  submitted helper answer at 64 must say Rests and match the checkpoint writer
+  and cursor; both observations of seal 28 must agree); exec 142 the journal
+  match for Event, Resume or Buffer; exec 143 the `Paused64` branches (live
+  pending input agrees with the worker even when empty); exec 144 `AtRest64` +
+  `Paused64` carrying all eight verdicts — and only the eighth log
+  distinguishes delivery at 63 from no arrival ✓.
+- `check_replies` binds Number 65 at head 29 with `At`/`Number 65` in the
+  facts, `routePause64` count 3+input65 with the `spendPast` signature, and
+  the chain "Pause 64 needs the local Ask and nine seals" → "input at 65 needs
+  all ten seals" — checker independent ✓.
+
+### Writer substitution at Pause 64 ✓
+
+- Changing the Pause writer, the confirmation height or the Pause height
+  separately left all thirteen request bodies fixed; MM2 withheld the changed
+  writer in every case and the changed heights whenever the journal retained
+  them. With Step 21899, Pause 21901 and observation 21920, substituting the
+  observation height failed for either retained height ✓ (asserted inside the
+  passing suite).
+- MORK focus rows asserted in-test: **16/84**, **8/8** and **16/24** — summing
+  to exactly the handoff's "40 focused lists accepted, 116 withheld, including
+  eight that spliced intact history into the pending job case" (gated behind
+  `MORK_BIN` — Codex's) ✓.
+
+### Comparison arithmetic asserted ✓
+
+- Per pair: distinct = 144 + 2×(16+160) = 496 writers; 128×496 = **63,488**
+  Delivered + **63,488** NoArrival = **126,976** distinct actions (the two
+  encodings project alike after the exact-byte comparison); 327,680 raw before
+  grouping ✓.
+- Withheld controls per pair = 31,576 mutations + 36×22 = 792 swapped/doubled
+  logs + 2×496 = 992 handler counts + 352 Step-writer swaps = **33,712**; raw
+  constituents 2,560 handlers → 992 distinct and 704 Step → 352 ✓.
+- Across four pairs: 126,976×4 = **507,904 actions matched** and
+  33,712×4 = **134,848 controls withheld** with **378 rules** — exactly the
+  checker row ✓; the 369 rules at `c2b4ac7` agreeing on the Step-64 sample of
+  2,048 Delivered + 2,048 NoArrival + 8,766 controls ✓ (Codex's run).
+- Outcomes per arrival combination: local64 352, alternate64 352, Unknown 576
+  (of 320 histories, 32 resumed at 63; all 320 with Buffer 65); 22 layouts;
+  a fresh process checked the first example of each layout per pair ✓.
+- Width capacity: (140, 142) × Buffer × client — 2 cases each, all passed at
+  exact capacity ✓.
+
+### Codex's runs (not asserted in-test)
+
+MORK sample 407 Delivered + 384 NoArrival matched and 640 controls withheld
+per pair in batches ≤128; the prior rules withheld all 5,724 sample lists;
+26 layout-and-writer pairs with each destination, each Handler63 row and each
+applicable fact removed one at a time (Head63 … ResumedAt63); 215 relaxation
+cases on scratch copies where the original withheld and the relaxed rule
+admitted the alteration.
+
+### Open items
+
+- The first public read joining Pause 64 to the ten seals remains open — no
+  ask to me yet. The input-65 suite (28 tests) is at 19 OK, zero failures;
+  its review follows.
