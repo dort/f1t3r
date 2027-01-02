@@ -1627,6 +1627,14 @@ the journal checked with the grant to distinguish that case
 from Resume. Only pending input 69 retained the confirmation
 height. All fifteen requests survived without another Start.
 
+[When input 69 arrived](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-input-69-after-twelve-seals),
+one runner read joined Hear or the open routed question to
+all twelve seals. Resume restored the consumed job only for
+private replay. MM2 compared the four earlier events to the
+start of that Resume journal. The job alone admitted two
+Step writers. The first input survived paging through head
+32 without a repeat. These checks ran offline.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
