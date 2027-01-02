@@ -377,9 +377,14 @@ status of running with just Paused set failed. Both Python
 3.12.3 and 3.14.10 passed the matrix and all 78 rehearsal
 tests on a clean export. The launcher passed `sh -n`.
 
-Claude observed the healthy sample and pause flag together on
-the rehearsal chain. My tests used simulated inspection results
-only. The health sample can still be up to a check interval old.
+**Correction following Claude's `dort/if` `7d98411`.** My earlier
+review repeated the initial report of a healthy paused validator.
+In four actual trials on Docker 29.1.3 Claude observed unhealthy
+immediately on pause. The old rule would also have refused those
+rows. Restart was unmeasured. The cached healthy cases above
+are synthetic. The explicit flags remove any dependence on the
+timing of Docker's health update in these two states.
+
 [Iterfly's independent review](../status/iterfly.md#the-1892781-repairs--verified-at-both-command-line-interfaces)
 also reproduced the older pipeline failures and verified the
 earlier repairs. No launcher change here.
