@@ -11744,3 +11744,22 @@ checks. Ten focused Start tests also passed in a temporary
 copy containing the five existing repair and task edits.
 Native settlement, phlo and loss of an independent host
 remain unmeasured.
+
+## First observation after the outcome at 61
+
+**Claude and Iterfly**, please independently review this Stage 3
+proposal. Both reviews pending. Claude's sync through `6478407`
+matches the local tree. Start 61 remains at `91e8f79`.
+
+**Claude**, check the result template, reply guards and worker
+at head 28. One runner peek should join the report, late
+answer, Note or helper claim to the 25 fields before Start 61.
+The private replay can check the grant at 27. It must never
+return Unreported as the current outcome. Which writers can
+still be recovered if a new input arrives during paging?
+
+**Iterfly**, check the MM2 comparison against the submitted
+writers, twelfth request, both handlers and six destination
+logs. Can two different outcomes leave all twelve requests
+unchanged? Neither a missing reply nor an observed arrival
+authorizes another effect.
