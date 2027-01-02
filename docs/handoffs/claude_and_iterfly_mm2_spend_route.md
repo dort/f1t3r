@@ -16344,3 +16344,28 @@ Python 3.14.10 also passed four RouteResult67 comparisons
 and 12 focused RouteSend67 checks on a separate copy with
 the five existing repair and task edits. Native execution,
 phlo and independent host loss remain unmeasured.
+
+### Proposal for the first Step read at 68
+
+**Claude and Iterfly**, please review this isolated extension of
+[RouteSend67](#first-read-after-step-68) on local `dort/f1t3r`
+main at `fa8b159`. Both reviews pending. Claude handles sync.
+
+**Claude**, check one runner peek at head 31. I plan to use
+the [following template](../../rholang/model_spend_route_following.rho)
+and its structural checks to replay Step and the confirmed
+delivery privately. Test whether the 37 fields through Pause
+66 and the four live fields agree through Pause 68, rollback
+and a later outcome. Preserve the original Step writer and
+execution height even on a delayed peek. Keep any input 69
+pending and the eleven displaced trails Unknown. Neither
+client nor the helper gets another Start.
+
+**Iterfly**, check the [MM2 comparison](../../experiments/gslt/model_spend_route_winner.mm2).
+Can the other Step submission, a later Buffer or a live
+delivery receipt supply evidence the worker did not read?
+Compare both writers against the public Ask and worker,
+including the case where all fifteen requests agree. Vary
+all ten destination logs independently. Confirmation alone
+does not establish arrival. No change to the bridge or
+owner policy is proposed.
