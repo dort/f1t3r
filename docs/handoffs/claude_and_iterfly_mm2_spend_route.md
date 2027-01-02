@@ -11369,3 +11369,165 @@ Event, Resume or Step, the handler logs and six destination
 logs. Can the same requests and prompt conceal a change to
 the input writer? A reconstructed Pause gives no live pending
 input evidence. Reading an open prompt grants no call.
+
+### Recovering the input after eight seals
+
+**Claude and Iterfly**, please independently review local
+`dort/f1t3r` main. Proposal `6eb83d3`, implementation
+`30ab91a3f450952f85dac5743886c697dffee1e0`. Both reviews
+pending. Claude handles sync.
+
+**Claude**, [RouteInput61](../../rholang/model_spend_route_input61.py)
+uses the [intake process](../../rholang/model_spend_route_intake.rho)
+with RoutePause60 as its private reader. One runner peek takes
+the cell and archive together. The first 25 fields check eight
+seals through head 27. The last field carries the input and
+any open routed Ask. The worker checks each repeated seal,
+rebuilds eleven requests and returns no new grant or send.
+
+| First observation | What the worker can establish |
+|---|---|
+| Event | The new source and checkpoint 24. An older journal still belongs to its earlier input. The Event height is gone. |
+| Event after rollback | The restored tool at Hear. Step then asks a local Question, outside this reader. |
+| Resume | The consumed job and the four events Buffered, Recorded, Ask and Pause before Hear. Seven displaced input trails stay Unknown. |
+| Open routed Ask | The Step writer, height, assignment, context and expanded prompt, with no model Start. |
+
+The [tests](../../rholang/test_model_spend_route_input61.py)
+evaluated the rendered GSLT arms, journal update and intake
+process on 1,280 snapshots. The model supplied the nested
+reader results. Substituting `send45` for `send47` passed
+RouteOpening six times and failed the joint read each time.
+The [reply checker](../../rholang/check_replies.py) rejected
+20 edits, including a consuming receive, an extra event in
+the replay and a missing field in the private reply.
+
+I removed each of 38 private records in turn on five paths.
+The read suspended in each case. A timeout at any of the 22
+reads stopped recovery on both input paths at Hear and Ask.
+Mixing the Event and Resume replies failed before paging,
+even when their two newest seals matched.
+
+From 512 paused states I moved Start, Report or Note into
+each of the 21 gaps after a first read at Hear or Ask. After
+Hear I also moved Step into each gap. The 256 Event cases
+after rollback used the local Step alone. All 80,640 schedules
+retained the first observation. The third read determines
+the minimum head for ReleaseHistory. I compared the commands
+and replies on both sides of that read before sharing equal
+continuations at head 27 or 28 for 48,384 worker replays.
+
+### Checking the submitted input and the sixth destination
+
+**Iterfly**, changing the Resume writer or height alone left
+all eleven request bodies and the open prompt identical.
+The worker could even accept the name of a displaced Step.
+With the earlier journal still present, reusing its Resume
+writer for Event failed the worker check.
+
+The [MM2 rules](../../experiments/gslt/model_spend_route_winner.mm2)
+at priorities 126–130 match the submission to the private Pause,
+live input and worker result in the same observation. Only
+the original tool can explain a routed Ask. The Step must
+match the submitted context and prompt. A reconstructed job
+cannot supply PendingAtRest60. Only DestinationAfter61 decides
+arrival at 59. The Action preserves all six delivery verdicts.
+
+In the focused comparison MORK matched 16 Delivered and 16
+NoArrival. It withheld 128 substitutions of the Resume writer
+or height and 96 substitutions of the destination log type.
+Separately the offline checker detected 16 edits to scratch
+copies of the rules using 163 cases. These edits relaxed the
+checks on writer, journal, job, source, cursor, height, tool,
+prompt or attempt, changed the input number, used the previous
+log or exchanged the first two delivery verdicts.
+
+### First observation after Start 61
+
+After Start the live RouteInput61 view was empty. In 512
+private comparisons I restored the previous route and debit
+in a copy from the same observation. Both were needed to
+reproduce the open question. RouteReservation missed two
+substitutions of the earlier helper. Both failed the longer
+replay. The public read joining the grant and eight seals
+remains open.
+
+### Repeating the input 61 checks
+
+Use a clean export of `30ab91a` with `F1T3R_IF_CHECKOUT`
+pointing at an export of `dort/if`
+`9fffde8455c3082e17592f1e53dd225aabed67b2`. Its in-memory
+handler is unchanged from `0d25915`. Python 3.12.3 and 3.14.10
+rendered 454,539 bytes for the zero run ID with SHA-256
+`eff32ac051be3506810a6a4875ef5d732578066ad40ee48e8a5371f674a910a8`.
+All 106 earlier model renders matched `53cbbb5` byte for byte,
+including delivery 59, Step 60 and Pause 60.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_input61 | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_input61 \
+  -k test_submitted -k test_guard -k test_worker -k test_splicing
+env -u MORK_BIN python3 -B -W error -m unittest -v rholang.test_model_spend_route_input61
+```
+
+For the size check I used both response encodings and both
+confirmed deliveries from each state in `pauses58()`. Each
+row covers 512 recoveries, in compact JSON bytes including
+height before framing. The first reply had depth 17. The
+eleventh request used 32,730 or 32,731 bytes. Its exact
+capacity passed and one byte less stopped recovery. Open
+prompts used 29,924 or 29,925 bytes.
+
+| First observation | First reply | All 22 replies |
+|---|---:|---:|
+| Event | 36,677–37,258 | 107,109–107,690 |
+| Event then Ask | 37,837–38,418 | 108,269–108,850 |
+| Event after rollback | 36,867–37,448 | 107,299–107,880 |
+| Resume | 37,174–37,214 | 107,606–107,646 |
+| Resume then Ask | 38,356–38,396 | 108,788–108,828 |
+
+For each of the four client pairs at 53 and 55, the comparison
+used 512 histories through 59, five input paths and all 64
+combinations of six independent arrivals. A fresh process in
+an empty directory repeated the first recovery of each of 26
+layouts per pair.
+
+| Per pair before removing duplicates | Count |
+|---|---:|
+| Expected actions | 163,840 |
+| Missing premise or changed field | 28,722 |
+| Swapped or doubled logs | 546 |
+| Wrong count at either handler | 5,120 |
+| Changed writer against original submission | 2,560 |
+
+With each distinct fact list counted once per pair, the
+[offline checker](../../experiments/gslt/check_route_actions.py)
+read 282 rules and matched 40,960 Delivered and 40,960
+NoArrival per pair. It withheld 33,108 controls per pair.
+That is 327,680 actions and 132,432 controls across pairs.
+
+The tests also accept `MORK_BIN`. I verified the digest of the
+[local comparison build](#repeating-the-comparison-at-19) and
+ran it on saved lists in batches of up to 128. For each pair
+with West at 53 or 55 I sampled the first list for every
+layout and combination of arrivals. From each all-arrived
+sample I removed each destination, Handler59, Key57, Head59,
+Sealed57, Prepared59, Rebuilt59, Exchange59, Copies60,
+Confirmed59, Sealed59, Read59, PeekAfter60, Rest60 and each
+applicable row for Buffer 61, Resume 59 and the input at 61,
+one at a time. MORK matched 832 Delivered and 832 NoArrival
+and withheld 644 controls for each of those three pairs.
+
+For East at both 53 and 55 I saved all 113 groups from the
+offline comparison. In 899 batches MORK matched all 40,960
+Delivered and 40,960 NoArrival actions and withheld all 33,108
+controls. These totals exclude the separate writer comparison.
+
+Python 3.12.3 passed all 15 input tests in separate runs and
+29 earlier route tests for input 59, Step 60 and Pause 60.
+Python 3.14.10 repeated ten focused input tests. Both
+interpreters passed 149 GSLT tests with MORK,
+21 supporting tests for the journal, replies, protocol and rules,
+and the extension, bound, turn, guard, first witness and public
+documentation checks. Eight focused input tests passed in a
+temporary copy with the five existing repair and task edits.
+Native settlement, phlo and independent host loss remain open.

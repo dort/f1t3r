@@ -1433,6 +1433,16 @@ height but erased seven earlier input trails. Across 59,136
 offline schedules the worker kept the first observation.
 Recovery authorized no call or send.
 
+[At input 61](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-input-after-eight-seals),
+one runner peek joined Hear or an open routed Ask to eight
+seals. Resume identified the consumed job and the four events
+before Hear. Event after rollback retained the restored tool.
+The first observation survived 80,640 offline schedules.
+Even all eleven requests and the open prompt could agree
+after a change of Resume writer. MM2 used the original
+submission to detect that change and the sixth destination
+log to establish arrival at 59. Recovery granted no repeat.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
