@@ -1454,20 +1454,38 @@
              (Expected61 $v $pending $job $source $writer $journal Empty)
              (Key59 $v $step $start $key $key $key)
              (Claim61 $v Unreported $at 27 $key $journal 27))
-          (, (Prior61 $v $at $key $cursor $source $journal $fifth $fourth $third
+          (, (Prior61 $v 27 Unreported $at $key $cursor $source $journal $fifth $fourth $third
+                      ($history $route $step $start $pause $local $writer) $accepted)))
+
+; The grant checked privately at 27 cannot replace the actual
+; phase or the worker's position and head at 28.
+(exec 127 (, (Paused60 $v $at $fifth $fourth $third $history $route $step $start $pause $local $pending $accepted)
+             (PeekAfter60 $v $at 60 $job $events)
+             (Sealed59 $v $at 27 27 $accepted $confirmed $cursor $pause)
+             (Expected61 $v $pending $job $source $writer $journal Empty)
+             (Key59 $v $step $start $key $key $key)
+             (Head61 $v $at 28 $key $journal $phase 28 28))
+          (, (Prior61 $v 28 $phase $at $key $cursor $source $journal $fifth $fourth $third
                       ($history $route $step $start $pause $local $writer) $accepted)))
 
 ; Only the sixth destination log establishes delivery at 59.
-(exec 128 (, (Prior61 $v $at $key $cursor $source $journal $fifth $fourth $third $history $accepted)
+(exec 128 (, (Prior61 $v 27 Unreported $at $key $cursor $source $journal $fifth $fourth $third $history $accepted)
              (DestinationStart61 $v $accepted Empty))
-          (, (History61 $v $at $key $cursor $source $journal NoArrival $fifth $fourth $third $history)))
-(exec 128 (, (Prior61 $v $at $key $cursor $source $journal $fifth $fourth $third $history $accepted)
+          (, (History61 $v 27 Unreported $at $key $cursor $source $journal NoArrival $fifth $fourth $third $history)))
+(exec 128 (, (Prior61 $v 27 Unreported $at $key $cursor $source $journal $fifth $fourth $third $history $accepted)
              (DestinationStart61 $v $accepted $accepted))
-          (, (History61 $v $at $key $cursor $source $journal Delivered $fifth $fourth $third $history)))
+          (, (History61 $v 27 Unreported $at $key $cursor $source $journal Delivered $fifth $fourth $third $history)))
+
+(exec 128 (, (Prior61 $v 28 $phase $at $key $cursor $source $journal $fifth $fourth $third $history $accepted)
+             (DestinationResult61 $v $accepted Empty))
+          (, (History61 $v 28 $phase $at $key $cursor $source $journal NoArrival $fifth $fourth $third $history)))
+(exec 128 (, (Prior61 $v 28 $phase $at $key $cursor $source $journal $fifth $fourth $third $history $accepted)
+             (DestinationResult61 $v $accepted $accepted))
+          (, (History61 $v 28 $phase $at $key $cursor $source $journal Delivered $fifth $fourth $third $history)))
 
 ; Compare the submitted Start, the frozen question and the worker's
 ; twelfth request. The provider and destination remain unknown here.
-(exec 129 (, (History61 $v $at $key $cursor $source $journal $sixth $fifth $fourth $third $history)
+(exec 129 (, (History61 $v $position $phase $at $key $cursor $source $journal $sixth $fifth $fourth $third $history)
              (Ask61 $v 61 $source $step $cursor $through $context)
              (StartModel61 $v 61 $source $step $version $route $client)
              (ModelStarted61 $v 61 $source $step $start $version $route $client $when)
@@ -1475,22 +1493,22 @@
              (Debit61 $v $source 1 2 $step $start Empty)
              (Frozen61 $v 61 $source $step $cursor $through $client $start $when $attempt)
              (Prepared61 $v $route $step $attempt $body)
-             (Rebuilt61 $v $at Unreported 61 $key $source $journal $step $start $client $when
+             (Rebuilt61 $v $at $status 61 $key $source $journal $step $start $client $when
                         $through $version $route $context $body 1 2 Unknown Unknown))
-          (, (Spent61 $v $sixth $fifth $fourth $third $history $client $route $step $start $body)))
+          (, (Spent61 $v $position $phase $status $sixth $fifth $fourth $third $history $client $route $step $start $body)))
 
 ; The peer must have served no request. A spent grant is compatible
 ; with either cut of the winning handler's log.
-(exec 130 (, (Spent61 $v $sixth $fifth $fourth $third $history clientA East1 $step $start $body)
+(exec 130 (, (Spent61 $v $position $phase $status $sixth $fifth $fourth $third $history clientA East1 $step $start $body)
              (Handler61 $v West1 0 Empty))
-          (, (Selected61 $v $sixth $fifth $fourth $third $history East1 $step $start $body)))
-(exec 130 (, (Spent61 $v $sixth $fifth $fourth $third $history clientB West1 $step $start $body)
+          (, (Selected61 $v $position $phase $status $sixth $fifth $fourth $third $history clientA East1 $step $start $body)))
+(exec 130 (, (Spent61 $v $position $phase $status $sixth $fifth $fourth $third $history clientB West1 $step $start $body)
              (Handler61 $v East1 0 Empty))
-          (, (Selected61 $v $sixth $fifth $fourth $third $history West1 $step $start $body)))
-(exec 131 (, (Selected61 $v $sixth $fifth $fourth $third $history $route $step $start $body)
+          (, (Selected61 $v $position $phase $status $sixth $fifth $fourth $third $history clientB West1 $step $start $body)))
+(exec 131 (, (Selected61 $v 27 Unreported Unreported $sixth $fifth $fourth $third $history $client $route $step $start $body)
              (Handler61 $v $route 0 Empty))
           (, (ArrivalStatus61 $v NoArrivalYet $sixth $fifth $fourth $third $history $route $step $start)))
-(exec 131 (, (Selected61 $v $sixth $fifth $fourth $third $history $route $step $start $body)
+(exec 131 (, (Selected61 $v 27 Unreported Unreported $sixth $fifth $fourth $third $history $client $route $step $start $body)
              (Handler61 $v $route 1 Received)
              (Headers61 $v $route $step $headers)
              (Arrival61 $v $route $step $headers $body 200))
@@ -1503,3 +1521,52 @@
                      $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
                      $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
                      Paused $pause60 $step60 $writer61 $arrival $route $step $start)))
+
+; Outcome 28 requires its own report or Note. A replayed grant at
+; position 27 cannot stand in for either. Match both writers and
+; keep the response bytes separate from the resulting tool value.
+(exec 131 (, (Selected61 $v 28 Held Held $sixth $fifth $fourth $third $history $client $route $step $start $body)
+            (ReportModel61 $v $client $step $start $report NoReply)
+            (ModelReport61 $v $report $report NoReply $late)
+            (Reported61 $v $report NoReply $late)
+            (ExpectedLate61 $v $late))
+         (, (Hold61 $v $sixth $fifth $fourth $third $history $client $route $step $start $body $late)))
+(exec 132 (, (Hold61 $v $sixth $fifth $fourth $third $history $client $route $step $start $body Empty)
+            (Handler61 $v $route 0 Empty))
+         (, (ResultStatus61 $v NoArrivalYet $sixth $fifth $fourth $third $history $route $step $start)))
+
+; Count the original request even if the client has already
+; reported NoReply. Check its headers against the prepared POST.
+(exec 130 (, (Handler61 $v $route 1 Received)
+            (Headers61 $v $route $step $headers)
+            (Exchange61 $v $route $step $headers $body 200 $response))
+         (, (Received61 $v $route $step $body $response)))
+(exec 132 (, (Hold61 $v $sixth $fifth $fourth $third $history $client $route $step $start $body Empty)
+            (Received61 $v $route $step $body $response)
+            (Unrecorded61 $v $response))
+         (, (ResultStatus61 $v Arrived $sixth $fifth $fourth $third $history $route $step $start)))
+(exec 132 (, (Hold61 $v $sixth $fifth $fourth $third $history $client $route $step $start $body $late)
+            (Received61 $v $route $step $body $response)
+            (LateAnswer61 $v $client $step $start $late $response))
+         (, (ResultStatus61 $v Late $sixth $fifth $fourth $third $history $route $step $start)))
+
+(exec 132 (, (Selected61 $v 28 $phase $status $sixth $fifth $fourth $third $history $client $route $step $start $body)
+            (Received61 $v $route $step $body $response)
+            (AnswerModel61 $v $client $step $start $note $value $response)
+            (ModelNote61 $v $note $value $response $delivery $job)
+            (Answer61 $v $note $value $response $delivery $job))
+         (, (Noted61 $v $phase $status $sixth $fifth $fourth $third $history $route $step $start $delivery $job)))
+(exec 133 (, (Noted61 $v Offered Offered $sixth $fifth $fourth $third $history $route $step $start Empty Empty))
+         (, (ResultStatus61 $v Offered $sixth $fifth $fourth $third $history $route $step $start)))
+(exec 133 (, (Noted61 $v Helper Started $sixth $fifth $fourth $third $history $route $step $start $delivery $job)
+            (Started61 $v $delivery $job))
+         (, (ResultStatus61 $v Started $sixth $fifth $fourth $third $history $route $step $start)))
+
+(exec 134 (, (ResultStatus61 $v $arrival $sixth $fifth $fourth $third
+              ((((($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+                 $route55 $step55 $start55 $current $next) $route57 $step57 $start57 $pause $latestStep $heard)
+               $route59 $step59 $start59 $pause60 $step60 $writer61) $route $step $start))
+          (, (Action $v $sixth $fifth $fourth $third $second $first $old $writer $local $who $prior $ask
+                     $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
+                     $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
+                     Paused $pause60 $step60 $writer61 Outcome $arrival $route $step $start)))

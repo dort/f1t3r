@@ -333,7 +333,7 @@ def rebuild(run, batch, heights, capacity, reader, view, *, live=None, winner=No
     if winner is not None or outcome is not None:
         expanded = [*question[:3], [question[3][0], *chunk, *last["context"][3][1:]]]
         outcomes = {22: "outcome", 23: "outcome51", 24: "outcome53", 25: "outcome55", 26: "outcome57",
-                    27: "outcome59"}
+                    27: "outcome59", 28: "outcome61"}
         key = "grant" if winner is not None else outcomes[minimum]
         proof[key] = past.expanded_note(run, dict(claim, buffer=trail), claim_fields,
                                         claim["recipe"], expanded, capacity)
