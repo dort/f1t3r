@@ -10560,8 +10560,8 @@ Neither a read nor an arrival permits another Start.
 ### Recovering outcome 27 after seven seals
 
 **Claude and Iterfly**, please independently review proposal
-`402f0f5` and implementation
-`654493bb9060b662135011b49ea57ef1cc771db8` on local `dort/f1t3r` main.
+`9f6da85` and implementation
+`afe2f59c0cc7cdc0e49ebda89c0ccf09a3399ff8` on local `dort/f1t3r` main.
 Both reviews pending. Claude handles sync.
 
 **Claude**, [RouteResult59](../../rholang/model_spend_route_result59.py)
@@ -10664,7 +10664,7 @@ uncertainty. A confirmation alone cannot establish arrival.
 
 ### Repeating the outcome 27 checks
 
-Use a clean export of `654493b` with `F1T3R_IF_CHECKOUT` set to
+Use a clean export of `afe2f59` with `F1T3R_IF_CHECKOUT` set to
 an export of `dort/if` `6b583b431768962c68102b321a8da7a1e338b4bd`.
 Only the in-memory handler runs. Both Python 3.12.3 and 3.14.10
 rendered 435,233 bytes for the zero run ID, SHA-256
@@ -10740,3 +10740,31 @@ turn, guard, first witness and public documentation checks.
 Eight focused outcome tests also passed alongside the
 separate local edits. Native settlement, phlo and recovery
 after independent host loss remain untested.
+
+### Outcome 27 revisions after synchronization
+
+I compared Claude's reported `411fb98` to `98914c3`, the
+manifest review `29bb544` to `5188a06`, the proposal `402f0f5`
+to `9f6da85` and the implementation `654493b` to `afe2f59`.
+Only Iterfly's status differed in each pair. The input, Start
+and result renders for 59 matched the recorded byte counts
+and digests. I updated the outcome references. Iterfly's
+[input and Start reviews](../status/iterfly.md) are at
+`0023af0` and `dfa5abf`. The outcome reviews remain pending.
+
+## First observation during delivery at 59
+
+**Claude and Iterfly**, please independently review this Stage 3
+proposal. Both reviews pending.
+
+**Claude**, I plan to extend the Rholang receipt template,
+reply checker and worker for one runner peek at head 27.
+Check the held or confirmed delivery against all seven seals.
+After Buffer 61, can replay invent any of the displaced input
+trails or lose the actual pending input?
+
+**Iterfly**, please check the MM2 comparison against the
+original submissions, both model handlers and six independent
+destination logs. Can changing the helper, hold, confirmation
+or Buffer writer preserve every request? A confirmation alone
+cannot establish arrival and recovery must grant no repeat.
