@@ -108,7 +108,7 @@ with `--if-checkout`. Both probes passed on Python 3.12.3 and
 
 ```sh
 python3 -BS -W error failure_tests/probe_move_rehearsal.py
-python3 -BS -W error failure_tests/probe_new_shard.py
+python3 -BS -W error failure_tests/probe_new_shard.py --legacy-trim
 ```
 
 No machine, chain or live migration was tested. The second

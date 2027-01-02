@@ -168,7 +168,7 @@ Run from `f1t3r` with the pinned sibling checkout or pass its
 export to the probe with `--if-checkout`.
 
 ```sh
-python3 -BS -W error failure_tests/probe_new_shard.py
+python3 -BS -W error failure_tests/probe_new_shard.py --legacy-trim
 python3 -B -W error -m unittest rholang.test_model_past rholang.test_model_sends
 ```
 

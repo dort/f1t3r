@@ -1,7 +1,7 @@
-"""Check move hazards and attempt identity against dort/if 8b72666 with synthetic records.
+"""Check move hazards and attempt identity against dort/if with synthetic records.
 
-Use only local doubles for the observer, signing and the provider. Passing
-reproduces the old behaviour, including the loss under a copied cursor.
+Use only local doubles for the observer, signing and the provider. The cursor
+checks reproduce the old loss. Use --legacy-trim before dort/if 254864d.
 """
 import argparse
 import base64
@@ -115,23 +115,61 @@ def attempt_identity(records, bridge, root):
     assert accepted[0][-1] == accepted[1][-1]
 
 
-def transcript(checkout, records):
+def transcript(checkout, records, *, legacy):
     printer = load("transcript", checkout / "chain_llm/transcript.py")
-    attempts = {}
-    for index, window in enumerate((["first", "retained"], ["retained", "last"]), 1):
-        messages = [dict(role="user", content=text) for text in window]
-        request = records.request_record("fixture", index, json.dumps(dict(messages=messages)).encode())
-        attempts[index] = (str(index), request, [])
-    output = StringIO()
-    with redirect_stdout(output):
-        printer.print_session("fixture", attempts, SimpleNamespace(full=True, system=True, reasoning=True))
-    assert output.getvalue().count("to the model: retained") == 2
+
+    def show(*windows, answer=None):
+        attempts = {}
+        for index, window in enumerate(windows, 1):
+            messages = [dict(role="user", content=x) if isinstance(x, str) else x for x in window]
+            request = records.request_record("fixture", index, json.dumps(dict(messages=messages)).encode())
+            replies = []
+            if index == 1 and answer:
+                body = json.dumps({"choices": [{"message": answer}]}).encode()
+                replies.append(("response", records.response_record("1", "fixture", 1, "answered", 200, body)))
+            attempts[index] = (str(index), request, replies)
+        output = StringIO()
+        with redirect_stdout(output):
+            printer.print_session("fixture", attempts, SimpleNamespace(full=True, system=True, reasoning=False))
+        return output.getvalue()
+
+    text = show(["first", "retained"], ["retained", "last"])
+    copies = text.count("to the model: retained")
+    assert copies == (2 if legacy else 1)
+    print(f"retained across trim: {copies}")
+    if legacy:
+        return
+
+    assert "1 earlier message is no longer" in text
+    # Drop A, rewrite C to D and append E. B and the final A survive in order.
+    text = show("ABCA", "BDAE")
+    print("trim and rewrite: copies of B (expect 1)", text.count("to the model: B"),
+          "correct removal count (expect 2)", "2 earlier messages are no longer" in text)
+
+    # iter.py annotates the model text before saving the answer with its tool calls.
+    answer = dict(role="assistant", content="reading", tool_calls=[
+        dict(id="call1", type="function", function=dict(name="read", arguments="{}"))])
+    result = dict(role="tool", tool_call_id="call1", content="done")
+    saved = dict(answer, content=answer["content"] +
+                 "\n[NOT DELIVERED TO ANY CHANNEL. IF THIS WAS INTENDED AS COMMUNICATION, USE send.]")
+    plain = show(["start"], ["start", answer, result], answer=answer)
+    assert plain.count("model calls read") == 1 and "not seen in any response" not in plain
+    text = show(["start"], ["start", saved, result], answer=answer)
+    print("annotated echo: calls printed (expect 1)", text.count("model calls read"),
+          "unmatched (expect False)", "not seen in any response" in text)
+
+    # One recorded answer can account for at most one of two identical occurrences.
+    text = show(["start"], ["start", answer, result], ["start", answer, result, answer], answer=answer)
+    print("equal answers: calls printed (expect 2)", text.count("model calls read"),
+          "unmatched (expect True)", "not seen in any response" in text)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--if-checkout", type=Path, default=Path(__file__).resolve().parents[2] / "if")
-    checkout = parser.parse_args().if_checkout.resolve()
+    parser.add_argument("--legacy-trim", action="store_true", help="expect the old common-prefix printer")
+    args = parser.parse_args()
+    checkout = args.if_checkout.resolve()
     records, bridge = modules(checkout)
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
@@ -145,5 +183,4 @@ if __name__ == "__main__":
         print("one acceptance with saved answer, two after restoring the earlier copy")
         attempt_identity(records, bridge, root)
         print("one digest across two attempts, one acceptance each, changed bytes on reuse rejected")
-    transcript(checkout, records)
-    print("one retained input printed twice across a trim")
+    transcript(checkout, records, legacy=args.legacy_trim)
