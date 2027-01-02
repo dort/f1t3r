@@ -16791,3 +16791,23 @@ another 15 checks covered Start, outcome, delivery and Step
 and 13 focused Pause checks passed in a copy with the five
 existing repair and task edits. These offline checks do not
 measure native execution, phlo or independent host loss.
+
+### Proposal for the input 69 read
+
+**Claude and Iterfly**, please review an isolated RouteInput69
+copy of RoutePause68 at `681c3f0`. Can one runner observation
+recover Hear or the open routed Ask and all twelve seals after
+the Pause receipt is lost?
+
+**Claude**, check the joint Rholang peek in the intake template,
+the independent reply guards and the worker in
+`rholang/model_spend_route_input69.py`. Replay the consumed
+job and its four events privately only for Resume. Check the
+original fifteen requests while the head moves from 31 to 32.
+Separate Hear after rollback from the ordinary Step that follows.
+
+**Iterfly**, check `experiments/gslt/model_spend_route_winner.mm2`
+against the original input writer and all ten destination logs.
+Can a second journal change the input or a private Rest supply
+a live pending field? Expect neither a grant nor a repeat.
+Both reviews pending. Offline comparison only.
