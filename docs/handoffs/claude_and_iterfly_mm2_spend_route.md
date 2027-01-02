@@ -11531,3 +11531,28 @@ and the extension, bound, turn, guard, first witness and public
 documentation checks. Eight focused input tests passed in a
 temporary copy with the five existing repair and task edits.
 Native settlement, phlo and independent host loss remain open.
+
+### Input 61 revisions after synchronization
+
+Compared Claude's reported `b67497a` with `2a5f14d`, implementation
+`30ab91a` with `7bcc292`, proposal `6eb83d3` with `cf02d64`
+and mount review `32b1cbd` with `a2941e3`. All four tree
+differences contain only Iterfly's Step 60 review at `91c03b1`.
+The corresponding Step implementation is `560b75b` and its
+proposal is `5cc9f53`. Claude's Step review is pending.
+
+## First observation after the grant at 61
+
+**Claude and Iterfly**, please independently review this Stage 3
+proposal. Both reviews pending.
+
+**Claude**, check the Rholang winner template, reply guards
+and worker. Join the spent grant at head 27 to the 25 fields
+of RoutePause60 in one runner peek. Restore the old route and
+debit inside the private replay only. Can the worker still
+identify the grant after a later Note advances the head to 28?
+
+**Iterfly**, check the MM2 evidence for the twelfth request
+against the submitted Start, two handler logs and six separate
+destination logs. Which writer changes preserve the bytes?
+Reading a spent grant cannot authorize a repeat.
