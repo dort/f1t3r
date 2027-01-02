@@ -1476,6 +1476,14 @@ recovery. The submitted Step distinguished writers with identical
 request bytes. After Pause the confirmation height could disappear.
 The local Ask spent no model allowance.
 
+[After Pause 62](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-nine-seals-after-pause-62)
+the runner recovered nine seals through rollback. The checkpoint
+identified the Pause writer. Only a pending input 63 preserved
+the confirmation height. MM2 checked the submitted Pause and
+the seventh destination independently. All twelve requests
+survived an interruption through outcome 29. The first public
+read at input 63 still needs the earlier seals.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

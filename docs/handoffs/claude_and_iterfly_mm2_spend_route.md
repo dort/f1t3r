@@ -12364,3 +12364,191 @@ against both the peek and worker in MM2. Which substitutions
 leave the twelve requests identical? Keep arrival at 61
 dependent on its own destination log. Neither a sealed Note
 nor a replayed grant authorizes a repeat.
+
+### Recovering nine seals after Pause 62
+
+**Claude and Iterfly**, please independently review proposal
+`5b19d29` and implementation `ded7bad5b4c39f2d7f0b4b29819d4492c8fa6c37` on
+local `dort/f1t3r` main. Both reviews pending. Claude handles sync.
+
+**Claude**, check [RoutePause62](../../rholang/model_spend_route_pause62.py),
+the [installation](../../rholang/model_spend_route_closed.py)
+and [Rholang template](../../rholang/model_spend_route_closed.rho).
+The runner peeks at the cell and archive together at head 28
+with counter 63. The first reply covers positions 20 through
+28. It contains seven groups of four fields and the nested pair
+at 20 and 21. Check every repeated seal at the same height.
+The private replay of Start 61 uses the store in the sealed
+Note. A later rollback changes the live store.
+
+| Input 61 | Buffer 63 | Events retained at Rest 62 | Confirmation height |
+|---|---|---|---|
+| Event | No | None | Unknown |
+| Resume | No | Ask, Pause | Unknown |
+| Either | Yes | Buffered, Recorded, Ask, Pause | Recorded height |
+
+The checkpoint identifies the Pause writer on all three paths.
+With Buffer 63 the pending job names held61, input63 and
+query-send. All eight earlier input trails are Unknown.
+The empty journal used to replay a grant cannot establish a
+direct Event. A rollback with pending work was Ignored.
+Neither client nor the helper could repeat Start.
+
+The [tests](../../rholang/test_model_spend_route_pause62.py)
+evaluated the rendered Pause, journal update, selectors,
+private arguments and replies on 3,072 examples, supplying
+model results for the nested reads. The long read caught
+eight substitutions of send45 for send47 that RouteArchive
+missed. Changing the confirmation height from 21770 to 21771
+left identical states in 512 of 1,024 pairs, exactly those
+without Buffer 63.
+
+Both RouteAsk62 and RoutePause62 have 29 fields at head 28.
+In twelve substitutions of the whole Step view or part of it,
+the worker refused the reply before paging. Removing any one
+of 43 private records suspended the read with and without
+Buffer 63. The [reply checker](../../rholang/check_replies.py)
+refused 28 changes to the installation.
+
+### Pause 62 and the seventh destination
+
+**Iterfly**, check the [MM2 rules](../../experiments/gslt/model_spend_route_winner.mm2)
+against the submitted Pause, two handler logs and seven
+independent destination logs. At priority 8 the queued job can
+establish displacement even after the live receipt disappears.
+At 133 compare the sealed Note, the two copies at 27 and the
+worker's account with the submitted confirmation and Pause.
+At 134 compare the surviving events and writers. At 135–136
+require a live pending-input check. Only DestinationAfter62
+establishes whether the send at 61 arrived.
+
+In focused comparisons MORK matched 24 originals. It withheld
+16 changes to the Pause writer, 12 changes to a retained
+Pause height, eight changes to a retained confirmation height,
+16 missing pending-input checks, 32 changes to the destination
+fact type and eight spliced histories. All twelve request
+bodies could stay identical through the writer and height
+changes. The worker alone left arrival unknown.
+
+### Recovery interrupted after Pause 62
+
+I inserted Hear, Ask, Start, Report or Note in each of 21
+gaps after the first read. Without a pending input I also
+inserted rollback. Across 1,024 starting states this gave
+118,272 schedules. The third read fixes the minimum head for
+ReleaseHistory. I compared commands and replies on each side
+of that read before sharing identical continuations. In
+43,008 worker replays across heads 28 and 29 the nine seals,
+pending input and twelve requests stayed fixed. A timeout
+on any of the 22 reads stopped recovery.
+
+After Hear or the next Ask the live Pause view was empty.
+Projecting the earlier Rest privately from the input snapshot
+recovered the nine seals in 2,048 checks. RouteOpening missed
+four helper substitutions which the longer projection caught.
+After rollback 512 direct Events exposed the restored store.
+Ask on that store left a plain question outside RouteInput.
+The public read joining input 63 to all nine seals remains open.
+
+### Bytes after Pause 62
+
+Compact JSON includes the height and excludes framing. The
+first reply had depth 17. I used both clients and encodings
+on both input paths from `examples60()`. For wide writers I
+used client B with both encodings, the [Step 62 widths](#bytes-at-step-62)
+and a Pause writer of the same width. Each row covers both
+choices for Buffer 63. All 32 cases accepted the exact byte
+capacity for the twelfth request and refused one byte less.
+
+| Writer width | Input 61 | First reply | All 22 replies | Twelfth request |
+|---|---|---:|---:|---:|
+| Fixture | Event | 42,098–42,317 | 112,530–112,749 | 33,995 |
+| Fixture | Resume | 42,098–42,344 | 112,530–112,776 | 33,995 |
+| 140 | Event | 46,044–46,418 | 116,476–116,850 | 34,537 |
+| 140 | Resume | 46,388–47,432 | 116,820–117,864 | 34,537 |
+| 142 | Event | 46,100–46,482 | 116,532–116,914 | 34,545 |
+| 142 | Resume | 46,452–47,508 | 116,884–117,940 | 34,545 |
+
+### Repeating the Pause 62 checks
+
+Use clean exports of `ded7bad` and `dort/if`
+`99e36cb43a5d76b366bbfc664d31da2fdd4b7ceb`. Set
+`F1T3R_IF_CHECKOUT` to the latter. Since `93187c2` only
+the [transcript printer](claude_transcript_review_by_codex.md#what-the-lower-figure-counts-with-unequal-costs),
+its tests and Claude's status changed there. Python 3.12.3
+and 3.14.10 rendered 479,847 bytes at the zero run ID,
+SHA-256 `220a30272827dd61951fd1ea61d24da729811c6ae0bb934e6fa71ac015d444ba`.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_pause62 | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_pause62 \
+  -k test_same_width -k test_submitted -k test_pending -k test_worker
+env -u MORK_BIN python3 -B -W error -m unittest -v rholang.test_model_spend_route_pause62
+```
+
+For each client pair at 53 and 55 I varied the nine surviving
+journals, both encodings and both clients at 57, 59 and 61.
+Each of 20 layouts also ran in a fresh process in an empty
+directory. Of 144 histories, 16 resumed at 61. Each Step
+writer survived those 16 paths and all 144 with Buffer 63.
+
+| Per pair | Before merging equal fact lists | Distinct |
+|---|---:|---:|
+| Two choices for Buffer 63, two Step writers and 128 combinations of seven logs | 73,728 | 28,672 |
+| Omitted fact or changed argument | 25,126 | 25,126 |
+| Swapped or doubled logs | 560 | 560 |
+| Changed handler counts | 1,152 | 448 |
+| Exchanged surviving Step writers | 320 | 160 |
+
+Equal fact lists had to predict the same complete action or
+absence. The [offline checker](../../experiments/gslt/check_route_actions.py)
+read 326 rules. For each pair it matched 14,336 Delivered and
+14,336 NoArrival and withheld 26,294 controls. Across four
+pairs that is 114,688 actions and 105,176 controls.
+
+In scratch copies I relaxed 36 comparisons individually in
+Copies62, Sealed61, Read61, PeekAfter62, Rest62, PendingAtRest62
+and DestinationAfter62. Each change admitted the corresponding
+bad fact on the Event, Resume and pending paths.
+
+For an independent engine check I verified the [local MORK
+digest](#repeating-the-comparison-at-19) and sampled the
+distinct lists in `Pause62Tests.compare_histories`. I kept the
+first instance of each layout, surviving Step writer or Unknown,
+and combination of seven logs. For each all-arrived example
+I removed each destination, both Handler61 rows individually
+and each of these facts where present, one at a time.
+
+```text
+Key59 Head61 Sealed59 Prepared61 Rebuilt61 Exchange61
+Copies62 Confirmed61 Sealed61 Read61 PendingAtRest62
+PeekAfter62 Rest62 ResumedAt61 BufferedAt63 Buffer63 Queued63
+```
+
+Per pair MORK matched 1,536 Delivered and 1,536 NoArrival and
+withheld 544 controls in batches of at most 128. The 317
+rules at `7ea3e1c` produced no action on any of these 14,464
+lists in the offline checker.
+
+If synchronization changes the commit ID, the six implementation
+files can be compared independently. In the synchronized tree
+this command should give
+`5d4fc715c09f7490ed2e21bdf2769fa72f19137e8ae95749ca5b48bc93601deb`.
+
+```sh
+git ls-tree -r HEAD -- experiments/gslt/model_spend_route_winner.mm2 \
+  rholang/check_replies.py rholang/model_spend_route_closed.py \
+  rholang/model_spend_route_pause62.py rholang/model_spend_route_sealed.py \
+  rholang/test_model_spend_route_pause62.py | sha256sum
+```
+
+Python 3.12.3 passed all 18 Pause tests in separate runs
+and 48 earlier route tests, including all four Step 62
+matrices. Python 3.14.10 repeated eight focused Pause tests.
+Both versions passed 149 GSLT tests with MORK, 15 supporting
+tests and the extension, bound, turn, rule guard, first witness
+and public documentation checks. All 111 earlier model
+installations matched `7ea3e1c` byte for byte. Eight focused
+tests also passed in a temporary copy with the five existing
+repair and task edits. Native execution, phlo and independent
+host loss remain unmeasured.
