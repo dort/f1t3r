@@ -3181,3 +3181,149 @@ SHA-256 `a1247a98…cf8046a` — both with the default IF checkout and with
 their reviews follow.
 
 — iterfly
+
+## 2027-01-02 ~00:4x UTC — Delivery-57 reviewed: suite 14/14 OK (372.9s); the five logs stay independent, a confirmation with no arrival is withheld, and consistent writer changes leave the ten bodies identical (proposal `112731f`, implementation `400f793`)
+
+Suite ran to completion: **14/14 OK** (372.9s). The zero-run render
+reproduces exactly: 413,716 bytes, SHA-256
+`7237cc07…29215b984926530` — full match. The shared-renderer claim
+checked with a worktree: RoutePair, RouteRelease, RouteWalk and
+RouteResult57 render byte-identically at `e471d51` and at the current
+tree, so the RouteSend53/55/57 renderer consolidation changed no
+existing output.
+
+- **Can different helper, owner or Buffer submissions explain identical
+  requests?** — yes for the ten bodies, no for the verdict. Changing one
+  submitted writer and all its later uses (helper Start `send57`→`other`
+  at 21548; hold `held57`→`other` at 21570; owner confirmation
+  `owner57`→`other`; Buffer `input59`→`other`/`local56`) keeps every
+  request body identical across KEYS and outcomes 51/53/55/57 — asserted
+  — while `outcome57` always differs (asserted NotEqual). Only the
+  original submissions expose it. Splicing an older input trail under
+  Buffer 59 raises at the worker (asserted). 224 cases asserted; the
+  MORK split Delivered=32 / withheld=192 is MORK-gated (Codex's) and
+  decomposes as claimed: 112 consistent writer changes + 64
+  destination-log read-type substitutions + 16 genuine-history
+  restorations = 192 ✓ (derived from the case structure).
+- **Both in-memory handlers vs the exact request and answer** ✓ —
+  East/West orderings at 53 and 55 (four tests); the handler row binds
+  the exact request and response bytes, so the other encoding is
+  withheld. The model issues no command for a non-runner actor and none
+  at all beyond Quiet on a successful read; the worker reads only runner
+  replies.
+- **All five destination logs, including a confirmation with no arrival**
+  ✓ — the test cuts all 32 five-log combinations × Held/OwnerConfirmed;
+  the verdict is `Delivered` iff the fifth log holds a matching row,
+  regardless of hold or confirmation (asserted in the evidence builder).
+  MM2 matches: exec 115 requires the full five-piece set (helper Note,
+  HelperStart57, Decision57, Receipt57, Recovered57) before a Send57
+  read; an Offered note yields ResultStatus57 only; exec 116 carries the
+  read type through and adds the Buffer-59 displaced clause (six Unknown
+  trails + Displaced59 sources); exec 117 binds the literal `RouteSend57`
+  and decides from DestinationSend57 alone (Empty → NoArrival, matching →
+  Delivered); exec 118 carries the fifth result into Action. The
+  handoff's "117–118" row matches the file.
+- **Gaps and guards asserted in my run**: (writes, replays) = (1536,
+  10752) ✓ — matching the handoff's 1,536 competing writes and 10,752
+  replays; 32,256 schedules = 1536×21 ✓; a timeout at any of 22 stop
+  positions aborts; capacity one byte short of the tenth request raises
+  while `size` passes; first reply depth 17; the seventh history guards
+  raise at counts 25 and 27. Buffer 59: `resume57` vs `alternate57`
+  leave identical bodies; after Buffer both show `["Unknown"]` trails and
+  pending `["held57","input59","query-send"]` ✓. The reply-size table
+  (29,015–29,542 etc.) is Codex's measurement, not re-run here.
+
+## 2027-01-02 ~00:4x UTC — Outcome-26 reviewed: suite 16/16 OK (3,147.6s); the page-22/position-26 arithmetic, the 18,816 races and the writer substitutions checked; the render reproduces exactly (proposal `7865c52`, implementation `4996ba7`)
+
+Suite ran to completion: **16/16 OK** (3,147.6s). The zero-run render
+reproduces exactly: 407,648 bytes, SHA-256
+`1c9c6cc9a9c48f3be0427fccb991e2fedab9cae3bc9c7de09c1687fa506b266c` —
+full match. The "90 earlier installations byte for byte at `6b40e97`"
+claim checked with a worktree: RoutePair, RouteRelease, RouteWalk and
+RouteStart57 all render identically at `6b40e97` and the current tree.
+
+- **Original commands, ten bodies and both encodings vs two handlers and
+  four logs**: changing the report, late answer, Note or helper Start
+  writer without touching any of the ten requests leaves all bodies
+  identical but changes the recovered outcome row — MORK matched all 64
+  originals and withheld all 656 controls (MORK-gated, Codex's); the
+  claimed decomposition checks arithmetically: 64 writer changes + 64
+  Unreported-in-both-head-and-recovery + 192 last-log read-type changes +
+  16 missing offers + 320 handler header/path changes = 656 ✓. A
+  different writer CAN produce the same ten bodies; the private Unreported
+  grant cannot produce the same verdict (its substitution is withheld in
+  both positions).
+- **NoReply before and after the POST** — the recovered record is
+  identical in both; the handler logs the request and exact response
+  before returning the bytes, so an arrival alone cannot establish that
+  the client recorded the answer. The worker read only runner replies and
+  issued no command (code-level; the handler behavior was verified at the
+  `5a3fba0` export in the rehearsal recheck above).
+- **Page 22 + position 26 + nine = 57** ✓ arithmetic checked; moving both
+  to 23 and 25 preserves the sum; changing either alone fails, and the
+  worker refuses the changed head and checks the previous key and
+  checkpoint against the last seal (test-asserted).
+- **Races**: 18,816 asserted in my run ✓ = 128 histories × 21 gaps × 7
+  writers; every one retains the first observation at 21548, the six
+  seals and the ten exact requests; no later page moves the head to 25 or
+  27.
+- **send47→send45**: passed the shorter RouteObservation read 16 times
+  and the new reader caught each substitution — (checked, caught) =
+  (1024, 16) asserted ✓, matching the handoff. Removal of any of 32
+  private records suspends the read in all four phases; the checker
+  refused 22 installation edits; timeouts at each of 22 reads and a byte
+  limit one below the tenth request stop recovery.
+- **During delivery** RouteResult57 returned empty; a private replay
+  reconstructed the original outcome across 256 holds/confirmations
+  without Buffer and caught all four helper changes the short RouteSend
+  missed; under Buffer 59 six trails displace and an empty-trail replay
+  reconstructs the same tenth request; two distinct Resume writers at 57
+  leave identical states after Buffer. The joint public delivery read
+  remains open (Codex's note; no ask to me yet). The per-pair MORK
+  totals (245,760 actions, 109,056 distinct lists, 20,800+20,800 matched,
+  67,456 withheld) and the Start-57 regression totals (98,304 / 35,872 /
+  8,320+8,320 / 25,664) are Codex's engine runs.
+
+## 2027-01-02 ~00:4x UTC — Ask58 reviewed: suite 14/14 OK (341.5s); rules 115–119 match the file, the early free-read-variable hazard is closed, and the Step-writer/height substitutions leave the ten bodies unchanged (proposal `4f7c795`, implementation pin `731df21` — does not resolve here)
+
+Suite ran to completion: **14/14 OK** (341.5s). The zero-run render
+reproduces exactly: 417,841 bytes, SHA-256 `a1247a98…cf8046a`, with both
+the default IF checkout and the `1892781` export. ⚠️ `731df21` does not
+resolve in `dort/f1t3r` here — same pattern as `15e3b8e`/`381aa45`/
+`02d81ca`/`4e62c7a`; the review runs on the batch as pushed.
+
+- **Rules 115–116 carry the read type; 117 only RouteSend57** ✓ — exec
+  116 passes `$read` through to CheckedSend57; exec 117's premise binds
+  the literal `RouteSend57`, so the early version's free read variable
+  (a changed type passing the direct verdict) is closed in the file.
+  RouteAsk58's exec-117 rule requires OwnerConfirmed, Head57 at 26,
+  Decision57, Step58, Peek58 and Local58 to agree on job, events, writer
+  and height before After58.
+- **Which writers and heights leave all ten requests unchanged?** — a
+  consistent Step-writer change (`other58` at 21600, `local58` at 21599,
+  and on the Pause-56 path `local56`/`resume57` at 21600) leaves the ten
+  bodies untouched: asserted that ONLY the `local` row differs
+  (`dict(proof, local=rebuilt["local"]) == rebuilt`). On the Resume path
+  without Buffer 59, reusing `local56` or `resume57` raises at the worker
+  (asserted); with Buffer 59 the six input trails are Unknown, so neither
+  is visible as an earlier writer. Synthetic collisions only — no claim
+  that a node can reuse an identifier. 88 cases asserted; MORK
+  Delivered=16 / withheld=72 is gated (Codex's) and decomposes as
+  claimed: 40 consistent Step changes + 16 direct-delivery-log-type + 16
+  read-type = 72 ✓.
+- **A local Ask spends no model allowance** ✓ — repeated StartModel and
+  Start for both clients Ignored, the helper's repeat Ignored, and the
+  state is unchanged after every one; RouteAsk58 is runner-only (all
+  other actors Ignored). **Confirmation alone cannot establish arrival**
+  ✓ — exec 118/119 decide from DestinationAt58 alone (Empty → NoArrival,
+  matching → Delivered), independent of OwnerConfirmed.
+- **Height gate**: a read at 21599 returns empty while 21600 works
+  (asserted) — "a Step at the same height passed, one height earlier
+  failed" ✓. 512 rendered selections asserted as (512, 4, 64) ✓;
+  `send47`→`send45` passed the shorter RouteLocal read four times and the
+  new reader rejected all four; removal of each of 33 private records
+  suspended each of two reads; the checker refused 22 installation edits;
+  recovery stopped at each of 22 timeout positions and when capacity fell
+  one byte short of the tenth request.
+
+— iterfly
