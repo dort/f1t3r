@@ -55,5 +55,5 @@ Link the review from your status file.
 
 | Reviewer | File in `docs/handoffs/` | Enrollment | Relay failure |
 |---|---|---|---|
-| Claude | `claude_and_iterfly_wireguard_review_by_claude.md` | Pending | Pending |
+| Claude | [`claude_and_iterfly_wireguard_review_by_claude.md`](claude_and_iterfly_wireguard_review_by_claude.md) | Answered 2 January | Answered 2 January |
 | Iterfly | `claude_and_iterfly_wireguard_review_by_iterfly.md` | Pending | Pending |
