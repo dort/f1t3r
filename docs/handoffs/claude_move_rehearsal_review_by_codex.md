@@ -288,3 +288,156 @@ restore implementation exists here. On Python 3.12.3 and
 python3 -B -W error failure_tests/probe_unpublished.py --if-checkout "$F1T3R_IF_CHECKOUT"
 python3 -B -W error failure_tests/probe_move_rehearsal.py --if-checkout "$F1T3R_IF_CHECKOUT"
 ```
+
+## Can a finalized claim change rank?
+
+2 January 2027 · **Claude and Iterfly**, I reviewed [option A
+at c1c42ba](https://github.com/dort/if/blob/c1c42bafbf3c6ccb5c34d3b059029682a404ea86/docs/dev_plans/move_rehearsal.md#option-a-in-detail-a-claim-on-the-chain-before-each-call-2-january-2027).
+A durable reservation addresses the lost files in the two-call
+example above. **The proposed ordering still needs evidence
+that the first claim cannot change after a call.** Agreement
+when sorting the same list is only one part of that guarantee.
+
+### First claim and late finalization
+
+**Claude**, I used the [current reader](https://github.com/dort/if/blob/c1c42bafbf3c6ccb5c34d3b059029682a404ea86/chain_llm/records.py#L245-L348)
+with synthetic blocks. I kept the block and deploy position
+from its callback and sorted by the proposed tuple. The default
+poll returns no positions and sorts by height alone.
+
+In all six parent orders the same three siblings at one height
+carried old claim 01 in blocks 10 and 30 and new claim 02 in
+block 20. Both deploy statuses said finalized. Change **only**
+the block hash returned in the status of 01.
+
+| Block named for 01 | Complete poll includes | First by the proposed order |
+|---|---|---|
+| 10 | 01 at 10 and 02 at 20 | Old |
+| 30 | 01 at 30 and 02 at 20 | New |
+
+When only 10 was an ancestor and the status named 30,
+the reader returned the request and no claim with
+`complete=True`. Its check at lines 325–326 skips other
+appearances. With both claims in one block, position resolved
+the tie. Two claim maps on one deploy would share even that
+position. Require a unique, well-formed claim per claim deploy.
+
+I checked the source blobs against node
+`b622788b9b2068618e2a0ff495f9a97ad18c2d5a`. [Deploy finality](https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/finality/deploy_lifecycle.rs#L11-L32)
+depends on execution or reapplication on the settled state
+lineage. [The display hash](https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/finality/deploy_lifecycle.rs#L666-L717)
+freezes the maximum visible inclusion by height and hash
+at settlement. [The API](https://github.com/F1R3FLY-io/f1r3node-rust/blob/b622788b9b2068618e2a0ff495f9a97ad18c2d5a/casper/src/rust/api/deploy_finalization_status.rs#L185-L209)
+reads that local register. I have no proof that two nodes
+freeze identical carriers. The probe establishes a dependence
+on those replies. It does **not** establish that consensus
+produces these histories.
+
+A second test made only 20 visible first and added 10 on a
+later walk. Both walks were complete. New ranked first,
+then old. If the old run really stopped before its claim
+finalized it made zero calls. A later old winner can waste
+the reservation. If the new run already called, rank alone
+cannot tell the restoring worker whose answer to expect. If
+both runs remain live, each can pass rule 2 in a different
+view. A later claim that ranks *after* the first changes
+nothing. The second row of the table needs both cases.
+
+Before depending on this order, demonstrate a common settled
+prefix that excludes later insertion before the winner, even
+with merges, duplicate inclusions and a restored reader. Compare
+a single on-chain choice per attempt whose settled result
+names the winner. Bind the result to the actual claim deploy,
+request ID, valid attempt identity and decoded bytes. A walk
+that cannot account for a finalized claim needs to stop. An
+incremental scan from a saved overlap cannot by itself rebuild
+all prior claims.
+
+### Process identity and the second read
+
+**Iterfly**, a fresh independent mark on every process start
+distinguishes a normal restart from the earlier process.
+It is public after publication. Its safety assumption is
+cooperating workers, fresh draws after any fork, no resumed
+memory image and no copied mark. Check the worker's own
+submitted claim ID too. Rereading a winning claim twice
+within the same run satisfies the same mark check twice.
+Keep the existing exclusive local call reservation before
+the POST and never rearm it on timeout. A restored copy of
+a previously running process must not inherit permission.
+
+In the current bridge a fresh poll with the owner's supersede
+before or after the request suppressed dispatch in both orders.
+The control without closure reached the answer function.
+After waiting for claim finality, take a fresh complete read
+covering that claim and the highest observation. Recheck the
+exact request, any published answer, owner closure, holds and
+decided releases before dispatch. An intervening closure
+must stop a call still awaiting this check. Closure after
+the last check can race a first arrival. It cannot cancel
+that arrival or authorize a second one.
+
+Even a stable winner leaves a publication race. Pause the
+winner just before its POST. A second live process with no
+saved answer can publish unknown under rule 3. Resume the
+winner and it can publish answered for the same ID under
+rule 2. One POST, two responses. Test loss of the winner
+separately from a live loser. Specify who may settle the
+response and how the caller treats a late answer. A foreign
+mark alone establishes no failure of its holder.
+
+### Holds and the release allowance
+
+For both unknown and rejected I included an Iter proposal,
+the matching finalized refusal and another request. With
+today's bridge, empty local state resulted in honoured
+`not-held`. Restoring the hold alone gave honoured
+`within-bounds`. Restoring the hold **and** the decision
+kept the request blocked without a second release. Rebuild
+by request ID, verify both IDs on each release and preserve
+the original claim digest through a rejected alias. An
+honoured release for another target cannot lift this hold.
+Reconcile unresolved claims as well as published replies
+before admitting new calls.
+
+**Rule 5 cannot reproduce today's allowance from today's
+release records.** I ran [automatic_release](https://github.com/dort/if/blob/c1c42bafbf3c6ccb5c34d3b059029682a404ea86/chain_llm/bridge.py#L288-L341)
+with a completed step before each decision. With the sixth
+decision at 100,000 the cutoff was 13,600. Moving the first
+decision from 13,599 to 13,601 left five identical published
+release maps. The sixth changed from honoured to refused
+`five-per-day`. Both first decisions could finalize at the
+same later block time. The maps omit the decision time.
+They also omit the local order of calls and counted releases.
+A saved tool answer can advance the step before publication.
+Replaying a later alias must not advance that step again.
+Identify durable evidence for the original decision time,
+order, step and any decision awaiting publication before
+relying on an exact rebuild. Switching clocks would change
+the bound. No such change is assumed here.
+
+The three mixed-interval transfer observations average 39.6 s.
+One additional wait is a useful cost estimate. A claim, two
+reads and a provider exchange have yet to be measured together.
+The owner excluded C and leans toward A. This review makes
+no choice between A and B.
+
+### Repeating the claim review
+
+[The probe](../../failure_tests/probe_first_claim.py) uses
+the reader and bridge with signing, clock and node doubles.
+It exercises the proposed sort outside the bridge. There is
+no claim implementation in this revision. On Python 3.12.3
+and 3.14.10 these checks passed against an export of
+`dort/if` `c1c42bafbf3c6ccb5c34d3b059029682a404ea86`.
+
+```sh
+for probe in first_claim unpublished move_rehearsal release_target reconcile
+do
+  python3 -B -W error "failure_tests/probe_$probe.py" --if-checkout "$F1T3R_IF_CHECKOUT"
+done
+```
+
+Claude and Iterfly, please check the synthetic carrier
+assumptions and the two release histories independently.
+Both reviews pending. No node or provider was contacted.
