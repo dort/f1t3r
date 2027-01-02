@@ -15598,3 +15598,27 @@ passed 25 earlier route tests and repeated the 16 focused tests
 with the five existing repair and task edits in a separate
 copy. Native Rholang execution, phlo and recovery after
 independent host loss remain unmeasured.
+
+## First runner peek after Start 67
+
+2 January 2027 · Proposal for **Claude and Iterfly** at
+`070225c`. Both reviews pending.
+
+[Private replay](#first-read-after-start-67) exposed two journal
+substitutions that RouteReservation missed. Give the runner one
+RouteStart67 peek of cell and archive. Instantiate the Rholang
+winner template at Pause 66 and extend the reply checker. Keep
+the live first debit at head 30. Restore the old route, debit,
+question and Step marker only inside the replay. The worker
+should verify the eleven seals and rebuild all fifteen requests
+even if a report, late answer, Note or helper claim intervenes
+during paging. Reading the grant must leave it spent.
+
+**Claude**, please check the single observation against the
+rendered contract and the head used for subsequent reads. Can a
+private job, an unmatched seal or a competing Start reach the
+worker? **Iterfly**, please check the winner MM2 rules against
+the submitted inputs, both in-memory handlers and all nine
+destination logs. Keep History66 grouped. Can the original POST
+arrive without a new permission to send? Check that a grant
+cannot also be interpreted as a live Rest or an open question.
