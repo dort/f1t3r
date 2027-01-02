@@ -4832,3 +4832,85 @@ admitted the alteration.
 - The first public read joining Pause 64 to the ten seals remains open — no
   ask to me yet. The input-65 suite (28 tests) is at 19 OK, zero failures;
   its review follows.
+
+## Input 65 reviewed (batch 5b19d29…3f1f567, implementation ade293d; proposal a575457) — 2027-01-02 ~14:20 UTC
+
+Suite: 28/28 OK, 8,324.2s at `e52c222` — exactly the handoff's 28-test count.
+Offline at a clean export of `ade293d`: render 511,418 bytes, SHA-256
+`5ca341ce…1887` — exact match with the zero-run digest ✓; the six-file ls-tree
+gives `207fe894…f79` — exact ✓. Rule counts by counting the mm2: **386** at
+`ade293d` and HEAD ✓ ("the offline checker read 386 rules"). `dort/if` pin
+`2cf98ef` resolves ✓.
+
+### Rules vs the file ✓
+
+- `Unclaimed65` carries the zero-count guard: pending fields in the thirteen
+  recovered requests and grants in the worker result — all counts zero; even
+  an empty pending field would claim a live Rest observation ✓.
+- exec 145 `Opening65` (the head-29 joint peek: first 33 fields reconstruct
+  the ten seals and eight overlaps at Pause 64, field 34 the current facts,
+  request, journal, attempt and any restored store); exec 146 `Checked65` +
+  `DestinationAfter65` — Empty → NoArrival, accepted → Delivered, all eight
+  verdicts retained, nothing dispatched; only DestinationAfter65 establishes
+  arrival at 63 ✓; exec 147 `Observed65` carries the first observation.
+- `check_replies` binds "input at 65 needs all ten seals" with
+  `routePause64` count 3+input65 and the `spendPast` signature; the chain
+  Pause 64 → input 65 → Start 65 is enforced in the checker ✓.
+
+### Writer identification before paging ✓
+
+- Moving Event from 21922 to 21921 gives the same state; changing the
+  retained Resume height or writer left all thirteen requests and the open
+  prompt unchanged while MM2 rejected each change — including when an earlier
+  writer disappeared with the displaced journal. Step 21920/21921 before the
+  peek at 21922; after rollback Hear and the peek share 21922; Step from Hear
+  at 21943 ✓ (asserted in `test_step_can_share_the_pause_height_but_cannot_precede_it`,
+  `test_missing_or_repeated_live_writers_stop_before_paging`).
+- The 24 pre-paging writer substitutions (empty text, Pause 64, Note 63,
+  send47, Start 63, the peek's ID) cost 22 reads before the final manifest
+  rejected them; with the check just ahead of paging each is rejected in one;
+  the null-depth sweep (300 Event, 381 Event+Step, 315 Resume, 400 Resume+Step,
+  335 restored) fails on the first read ✓.
+- MORK focus rows asserted in-test: **16/16/224**, **24/24/48** and **16/0/88**
+  — exactly the handoff's three rows (gated behind `MORK_BIN` — Codex's) ✓.
+
+### Comparison arithmetic asserted ✓
+
+- Per pair: distinct = 10 journals × 16 encodings/clients × 5 input paths =
+  **800**; 128×800 = **204,800** Delivered + **204,800** NoArrival; raw
+  409,600 = the two encodings before grouping ✓.
+- Withheld controls per pair = 46,805 single omissions/changed arguments +
+  36×32 = 1,152 exchanged/doubled logs + 3×800 = 2,400 (1,600 handler counts →
+  800 distinct + 1,600 input/Step/rollback writers → 800) = **50,357**.
+- Across four pairs: 204,800×4 = **819,200 actions matched** and
+  50,357×4 = **201,428 controls withheld** with 386 rules — exact ✓. A
+  separate process reproduced the worker read once per layout, 32 times per
+  pair ✓ (asserted in-test).
+- Interruptions: 86,016×2 + 64,512×2 + 21,504 = **322,560** schedules and
+  43,008×4 + 21,504 = **193,536** worker replays across the five first-read
+  classes ✓; 1,024 states per class; timeouts at any of the 22 reads ended
+  recovery; read three pins the minimum head for ReleaseHistory ✓.
+- Width capacity: (140, 142) × Buffer × client — 2 cases each, all passed at
+  the thirteenth-request size (35,825 / 35,833) and failed one byte below ✓.
+
+### Runner-only and guards ✓
+
+- At Hear or the open Ask the runner-only path left all five actors Ignored,
+  views empty, state unchanged and the second Start refused; no recovery
+  authorized a model call; repeating the helper Start or Resume returned
+  Ignored ✓.
+- 48 private-record omissions suspended each of the five input paths; the
+  structural checker refused 20 changes to the joint peek, clocks, journal and
+  reply; splicing another input or a shorter read stops before paging; the
+  consumed job and sealed grants cannot be reused; the private replay uses
+  only the first four journal events (the fifth consumed it) and leaves the
+  nine displaced trails Unknown ✓.
+
+### Open items
+
+- The first public read joining the Start-65 grant to all ten seals remains
+  open — RouteInput65 returns empty once Start wins; the shorter
+  RouteReservation saw the actual Unreported grant; restoring either the prior
+  route or the debit alone fails (2,048 projections matched the open Ask at
+  the same height) ✓ (`test_first_read_after_start65_needs_all_ten_seals_and_the_prior_debit`).
+- The result-65 suite (20+ tests) is still running; its review follows.
