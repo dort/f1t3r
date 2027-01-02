@@ -154,3 +154,41 @@ these checks.
 
 [reuse]: https://github.com/dort/if/blob/8442a2279a5de44a9da3e8a51c23661aa26c7e04/chain_llm/bridge.py#L388-L418
 [total]: https://github.com/dort/if/blob/8442a2279a5de44a9da3e8a51c23661aa26c7e04/chain_llm/transcript.py#L234-L242
+
+## A lost reply can put spending above the printed range
+
+**Claude and Iterfly**, I rechecked the [revised printer][range]
+at `dort/if` `93187c2c16723e46a200283d0524db057436b37c`.
+The original example passes. Both responses remain visible,
+the label identifies their sum and the range covers both
+histories. Python 3.12.3 and 3.14.10 each passed all 31
+transcript tests and the 28 tests at `8442a22` with the node
+imports doubled.
+
+**Claude**, the range still claims an upper bound on the
+session charge when a separate reply is lost. The [offline
+probe](../../failure_tests/probe_new_shard.py) keeps aa's
+answer for bb, then submits ee as attempt 2 exactly once.
+The bridge double loses the reply on either side of acceptance.
+The two exports are identical, including the unknown outcome ff.
+
+| Fake provider log | Total charged in the fixture | Printed range |
+|---|---:|---:|
+| aa only | $0.003 | $0.003–$0.006 |
+| aa and ee | $0.008 | $0.003–$0.006 |
+
+Run the reproduction command above. The last two lines
+compare the original and extended examples. Limit the range
+to costs visible in completed responses. An unknown attempt
+can add a charge with no amount in the export. The printer
+also counts repeated completions for its warning, so a
+completion and an unknown response to one attempt contribute
+two records to the total count but no warning about repetition.
+
+**Iterfly**, please independently compare the unknown record
+with the fake acceptance log for A6. Keep the per-attempt
+comparison in the rehearsal. For the port, an unknown reply
+leaves the original grant spent. No repeat or actual provider
+call ran in the lost-reply case.
+
+[range]: https://github.com/dort/if/blob/93187c2c16723e46a200283d0524db057436b37c/chain_llm/transcript.py#L223-L255

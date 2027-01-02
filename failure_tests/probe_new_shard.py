@@ -220,12 +220,18 @@ def transcript(checkout, records, bridge, *, legacy):
     # journal can also produce the same export with two actual calls.
     payload = json.dumps({"choices": [{"message": answer}], "usage": {"cost": 0.003}}).encode()
 
-    def charged(rewind):
-        posts = []
+    def charged(rewind, *, timeout=None):
+        posts = []  # (request ID, cost in thousandths of a dollar)
         rows = []
 
         def accept(path, digest, writer, session, attempt, body):
-            posts.append(writer)
+            if attempt == 2:
+                if timeout == "after":
+                    posts.append((writer, 5))
+                saved = dict(json.loads(path.read_text()), state="unknown")
+                path.write_text(json.dumps(saved))
+                return saved
+            posts.append((writer, 3))
             saved = dict(json.loads(path.read_text()), state="answered", status=200,
                          response=base64.b64encode(payload).decode())
             path.write_text(json.dumps(saved))
@@ -243,13 +249,33 @@ def transcript(checkout, records, bridge, *, legacy):
                 response, _ = worker.response_for(writer, request)
                 rows.append(dict(deploy_id=writer, signer="iter", record=request))
                 rows.append(dict(deploy_id=reply, signer="bridge", record=response))
+            if timeout:
+                # Either side of acceptance can lose the reply. No repeat.
+                later = records.request_record("fixture", 2, b'{"messages":[]}')
+                response, _ = worker.response_for("ee", later)
+                assert response["outcome"] == "unknown"
+                rows.append(dict(deploy_id="ee", signer="iter", record=later))
+                rows.append(dict(deploy_id="ff", signer="bridge", record=response))
         return posts, rows
 
     cached, rows = charged(False)
     repeated, restored = charged(True)
-    assert cached == ["aa"] and repeated == ["aa", "bb"] and rows == restored
+    assert cached == [("aa", 3)] and repeated == [("aa", 3), ("bb", 3)] and rows == restored
     print("identical export with one or two acceptances ($0.003 or $0.006):",
           render(rows).splitlines()[-1])
+
+    # The fake provider charges $0.005 for accepting ee. Even when
+    # the first answer was reused, the second attempt can put the
+    # total above the sum of all costs visible in this session.
+    before, lost = charged(False, timeout="before")
+    after, served = charged(False, timeout="after")
+    assert before == cached and after == [*cached, ("ee", 5)] and lost == served
+    text = render(lost)
+    assert "outcome unknown" in text
+    totals = [sum(cost for _, cost in log) for log in (before, after)]
+    assert totals == [3, 8]
+    print(f"same export including unknown attempt 2 (${totals[0] / 1000:.3f} or ${totals[1] / 1000:.3f}):",
+          text.splitlines()[-1])
 
 
 if __name__ == "__main__":
