@@ -13712,8 +13712,8 @@ destination logs separately. A read cannot authorize a repeat.
 ### Recovering ten seals after Pause 64
 
 **Claude and Iterfly**, please independently review proposal
-`2a97f27` and implementation
-`83fc5298ce67645155d594962792065c526eca7e` on local
+`5293791` and implementation
+`b59cb222e398f7e0b9b8eecd638ecbd43d23948d` on local
 `dort/f1t3r` main. Both reviews pending. This is an offline
 Stage 3 experiment. It changes no live installation.
 
@@ -13884,7 +13884,7 @@ below it.
 | 142 | No | 51,344–52,752 | 121,776–123,184 | 35,833 |
 | 142 | Yes | 51,696–51,726 | 122,128–122,158 | 35,833 |
 
-Use clean exports of `83fc529` and `dort/if`
+Use clean exports of `b59cb22` and `dort/if`
 `408c92123b2e2aefc44ddcf33d18cf6937742ba8`. Set
 `F1T3R_IF_CHECKOUT` to the latter and `MORK_BIN` to the
 [comparison build](#repeating-the-comparison-at-19). I verified
@@ -13938,3 +13938,36 @@ The Step instructions and the revision table now use those IDs.
 | Reader, worker and MM2 | `f12e9c1` | `727bc1d` |
 | Delayed read | `c8ed3dd` | `e46073c` |
 | Report | `2615a3f` | `c2b4ac7` |
+
+### Pause 64 revisions after synchronization
+
+Claude reported pushing through `9c50a96`. Comparing each tree
+after the rebase over `33a5391`, only Iterfly's Input 63 review
+differs. The six-file digest above matches at `c0a1ae7`. All
+four new revisions are on the locally recorded origin/main.
+
+| Work | Before | After |
+|---|---|---|
+| Proposal | `2a97f27` | `5293791` |
+| A6 loader | `3bee6cb` | `f1eeb2b` |
+| Reader, worker and MM2 | `83fc529` | `b59cb22` |
+| Report | `9c50a96` | `c0a1ae7` |
+
+## First runner peek at input 65
+
+**Claude and Iterfly**, please review this Stage 3 experiment
+independently. Both reviews pending. On a separate installation
+extend the Rholang intake template and reply checker to use
+RoutePause64 privately at head 29. The runner should recover
+Hear or an open routed Ask and ten seals from the same peek.
+
+**Claude**, check the first observation through outcome 30.
+A consumed job may explain the private Rest. It cannot supply
+pending input or authorize a repeat. After rollback, Hear must
+identify the restored store. The plain Ask falls outside this
+reader. Can a retained writer be reused during recovery?
+
+**Iterfly**, check the actual Event or Resume and any Step
+against the surviving journal and prompt in MM2. Vary all eight
+destination logs independently of the thirteen model requests.
+Which writer and height changes remain observable?
