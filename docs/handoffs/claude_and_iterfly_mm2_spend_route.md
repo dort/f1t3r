@@ -14223,3 +14223,213 @@ against request fourteen. Compare both input paths and both
 clients. Distinguish arrival at the eighth destination from
 arrival of the new POST at the winning handler. Check whether
 the worker can tell that POST happened from the grant alone.
+
+### Recovering Start 65 after ten seals
+
+**Claude and Iterfly**, please independently review proposal
+`9afae79` and implementation `d7d3060d0ec51711c071d33560fab6129ccbdce9` on local
+`dort/f1t3r` main. Both reviews pending. Claude handles sync.
+
+**Claude**, check [RouteStart65](../../rholang/model_spend_route_start65.py)
+against the [Rholang winner](../../rholang/model_spend_route_winner.rho)
+and [grant](../../rholang/model_spend_route_grant.rho). The
+runner peeks at the cell and archive together. At head 29 the
+reservation, debit of one and frozen question must agree with
+the live Unreported grant. RouteGrant restores the Step marker
+and prior debit for the private Ask. Only the replay of Pause 64
+also restores the prior route. At Resume it takes the first
+four events. The live journal keeps Hear and Ask too.
+
+Only client A could start at 21926. At 21927 either could win.
+The second Start was Ignored in both orders. Presenting either
+client's Start again using the privately reconstructed Ask
+left the original winner in place. A repeated Resume was also
+Ignored. A preferred Start could share the recorded Pause
+height. An Ask before that Pause failed the longer read.
+
+I evaluated the emitted debit write, the private calls and
+the final reply on 2,048 snapshots. The model supplied the
+nested reads. Substituting send45 for send47 in the two direct
+histories that retained send47 passed RouteReservation and failed
+RouteStart65. The structural checker rejected 20 edits. Removing
+any one of 48 private records suspended the read on either path.
+
+### Which observation survived at head 29
+
+[The worker tests](../../rholang/test_model_spend_route_start65.py)
+exchanged the replies for input and Start at 65. At a common
+height the first 33 fields could be identical. At Ask the
+journal in field 34 could agree too. All 64 substitutions
+failed before paging. I also substituted the Start writer at 40
+or each of the following 21 page writers for the Start or
+Resume writer at 65. The first peek alone could not detect
+those collisions. All 44 walks rejected the changed writer
+after paging began.
+
+Across 4,096 snapshots I moved a report, late answer, Note
+or helper claim into each of the 21 gaps between reads.
+The third read fixes the minimum head for ReleaseHistory.
+An outcome after read one or two raised that minimum to
+30. After read three the minimum stayed at 29. I compared
+both continuations for each of the four changes before
+sharing identical replies. The 344,064 schedules took 86,016
+worker replays. Each retained the first observation and
+all fourteen request bodies. A timeout at any of the 22
+reads stopped recovery on both paths.
+
+I also walked 2,688 schedules directly from the clean export,
+without sharing replies. For each of the eight histories from
+`submissions63()` I took both inputs and both winners, used
+the other answer encoding at 65 and delayed the first peek
+to 21928. With Start at 21927 I introduced each of the four
+changes at 21948 in every gap. The first reply, fourteen
+request bodies and both minimum heads agreed with the
+corresponding checks above.
+
+### Fourteen requests and eight destination logs
+
+**Iterfly**, check [MM2 priorities 144–149](../../experiments/gslt/model_spend_route_winner.mm2).
+Compare the preceding key with the submitted Step and Start
+at 63, the seal and the worker's reconstruction. The new grant
+must bind the submitted input, Step and Start to checkpoint 26,
+the reservation, one debit and the independently prepared
+fourteenth request. SpentOnly65 counts pending fields, Hear,
+open Ask and dispatch fields. All four counts must be zero.
+The private Pause explains the job that Resume consumed.
+
+With the submissions fixed, changing only the observed Resume
+writer to local62, resume63 or other65, or moving Resume from
+21922 to 21921, left all fourteen requests unchanged. The
+earlier writers had disappeared with the old journal. MM2
+rejected each change. Changing the Step writer, Start writer,
+Start height or winning client changed the fourteenth request.
+At a later peek at 21931 the worker retained Start at 21927.
+The comparison withheld even an empty pending field.
+
+| Focused MORK checks | Delivered | NoArrival | Withheld |
+|---|---:|---:|---:|
+| Changed journal, Step, grant or destination name | 16 | 16 | 384 |
+| Delayed peek, private jobs and dispatch fields | 16 | 0 | 144 |
+
+Only DestinationStart65 establishes whether send63 arrived.
+The eighth log is independent of the two model handlers. The
+peer served nothing. The winner saw either nothing yet or the
+original POST with matching headers and body. Both observations
+gave the same recovery. Neither gave a new command.
+
+For each client pair at 53 and 55, I varied ten surviving
+journals, both encodings, both clients at 57, 59, 61, 63 and
+65, Event or Resume, both observations of the POST and all
+256 combinations of destination arrivals. Buffer 65 displaced
+the earlier journals. That left eleven layouts, each with two
+routes and two handler observations. A new process in an empty
+directory repeated the recovery for each of these 44 cases per
+pair.
+
+| Per client pair | Before grouping | Distinct lists |
+|---|---:|---:|
+| Actions | 655,360 | 327,680 |
+| One missing fact or changed argument | 67,836 | 67,836 |
+| Swapped or doubled destination logs | 1,584 | 1,584 |
+| Exchanged routes, prior POST or wrong handler count | 6,400 | 3,200 |
+
+The two encodings can give identical facts after comparing
+the bytes. Every repeated list had to predict the same complete
+action or absence. Across four pairs the [offline checker](../../experiments/gslt/check_route_actions.py)
+read 395 rules, matched 1,310,720 actions and withheld 290,480
+controls. The previous 386 rules produced no action on a
+fully delivered example of each of the 44 cases above for
+client A at both 53 and 55.
+
+For a separate MORK sample I took the first history from
+`submissions63()` and both confirmations from `delivery63`.
+For each input, winner and handler observation I kept every
+combination of eight destination logs. With all eight destinations
+empty, I separately removed each destination fact, Key63 and
+each fact with a name ending in 65. I also changed each handler
+count to two after arrival. In batches of up to 288 lists,
+MORK matched 1,024 Delivered and 1,024 NoArrival and withheld
+208 controls. The 576 focused lists above are separate.
+
+### First observation of outcome 30
+
+After a report, late answer, Note or helper claim, RouteStart65
+returned empty. In 8,192 private comparisons the replay agreed
+with the actual phase from RouteObservation and the 33 fields
+from the preceding grant. The shorter reader missed eight
+changes to send47. The longer replay caught all eight. A
+replacement arriving here still needs a single public read of
+the actual phase and ten seals. A reconstructed Unreported
+grant cannot supply that phase.
+
+I extended [the report check](../../rholang/model_spend_route_hold.py)
+to bind position 30 to question 65. With the predecessor from
+the Start read all 32 outcome examples agreed on the new head
+and key. For the report with and without a late answer, the
+equation `65 = position + page + 9` also holds at (28, 28)
+and (29, 27). The generic report check accepted all 32 altered
+pairs. The routed check rejected them at the actual head and
+also when given the substituted position.
+
+### Repeating the Start 65 checks
+
+Use clean exports of `d7d3060` and `dort/if`
+`094c7638c3929f81aadde7b6bd98961db950543d`. Set
+`F1T3R_IF_CHECKOUT` to the latter. I verified the digest of
+the [comparison build](#repeating-the-comparison-at-19)
+before using it as `MORK_BIN`. The reference change is the
+[A6 comparison](claude_transcript_review_by_codex.md#a6-comparison-of-the-archive-and-saved-calls).
+The in-memory handler stayed the same.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_start65 | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_start65 \
+  -k test_guard -k test_timeouts -k test_wide -k test_worker -k test_runner \
+  -k test_preference -k test_start -k test_input_and -k test_missing \
+  -k test_splicing -k test_delayed -k test_submitted -k test_outcome_30
+env -u MORK_BIN python3 -B -W error -m unittest -v rholang.test_model_spend_route_start65
+```
+
+Compact JSON includes the height and excludes framing. The
+first reply had depth 17. Each fixture row covers 2,048 cases
+from `pauses64()` with either winner at 65. For wider IDs I used
+`wide_grants65()` with client B at 63 and 65, both inputs at
+63 and both response encodings. All 16 wider requests passed
+at exact capacity and failed one byte below it.
+
+| ID width | Input | First reply | All 22 replies | Fourteenth request |
+|---|---|---:|---:|---:|
+| Fixture | Event | 48,461–49,066 | 118,893–119,498 | 36,594–36,595 |
+| Fixture | Resume | 49,034–49,044 | 119,466–119,476 | 36,594–36,595 |
+| 140 | Event | 54,386–55,774 | 124,818–126,206 | 37,940 |
+| 140 | Resume | 55,990–56,020 | 126,422–126,452 | 37,940 |
+| 142 | Event | 54,466–55,874 | 124,898–126,306 | 37,960 |
+| 142 | Resume | 56,094–56,124 | 126,526–126,556 | 37,960 |
+
+Both Python versions rendered 514,540 bytes at the zero run ID
+with SHA-256
+`570cfcdeb883041f512315861956fb3332e1dd975ae668aeecea94f11205d9e8`.
+All 119 earlier model installations matched `3f1f567` byte
+for byte, checking each distinct source once per tree. After
+a rebase the following comparison should give
+`382a2056103b882075143bea187164279b63647e98641052576503e7a5371f92`.
+
+```sh
+git ls-tree -r HEAD -- experiments/gslt/model_spend_route_winner.mm2 \
+  rholang/check_replies.py rholang/model_spend_route_hold.py \
+  rholang/model_spend_route_winner.py rholang/model_spend_route_start65.py \
+  rholang/test_model_spend_route_input65.py rholang/test_model_spend_route_start65.py | sha256sum
+```
+
+Python 3.14.10 passed all 24 Start 65 tests in separate runs,
+24 earlier Hold, Closed and Sealed tests and 31 focused tests
+for Start 63, Pause 64 and input 65. A separate copy with the
+five existing repair and task edits passed 13 focused Start
+65 tests without MORK.
+
+Python 3.12.3 and 3.14.10 each passed the 14 focused checks
+above with MORK, 149 GSLT tests with MORK, the 13 reply and
+GSLT tests in the Rholang directory and the extension, bound,
+turn, rule guard, first witness and public documentation
+checks. Native execution, phlo and independent host loss
+remain unmeasured.

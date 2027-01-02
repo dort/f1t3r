@@ -1541,6 +1541,14 @@ After rollback, Hear showed the restored store. Step on that
 store opened a plain question outside this reader. MM2 checked
 the original input and any routed Step against the first peek.
 
+[After Start 65](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-start-65-after-ten-seals)
+the runner recovered ten seals and the spent grant at head
+29 together. A replacement reconstructed fourteen requests.
+Only the handler logs distinguished arrival of the last POST.
+The original grant stayed spent in both cases. A first read
+after outcome 30 still needs to join the actual phase to all
+ten seals. The private replay alone cannot establish that phase.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
