@@ -77,6 +77,31 @@ class Start63Fixture(Input63Fixture):
         for done in self.delivery61(helper)[2:]:
             yield self.finish61(done)[1], commands, (*logs, logs61)
 
+    def wide_grants63(self):
+        # Exercise the actual writes. Padding an already reconstructed
+        # request would miss the journal and the frozen assignment.
+        _, _, prior = self.examples60()
+        helper, _, _, target = self.helper61(prior, B)
+        held = self.delivery61(helper)[0]
+        for width, buffered in product((140, 142), (False, True)):
+            def writer(n):
+                return str(n).zfill(width)
+
+            before = self.apply(held, "agent", ["Buffer", "held61", "query-send"], writer(1),
+                                21770, "Buffered") if buffered else held
+            done = self.apply(before, "owner", ["Confirm", "held61", [target]], "owner61", 21770, "Recorded")
+            local = self.apply(done, "agent", ["Step"], writer(2), 21800, "Ask")
+            pause = self.apply(local, "helper", ["Answer", ["Number", 62], ["Rests"]], writer(3), 21800, "Pause")
+            command = ["Resume", pause[2][1]] if buffered else ["Event", ["Number", 63], pause[1][1], "query-send"]
+            heard = self.apply(pause, "agent", command, writer(4), 21822, "Hear")
+            asked = self.apply(heard, "agent", ["Step"], writer(5), 21822, "Ask")
+            ref = self.written(asked, writer(5), 21822, 21822)
+            won = self.apply(asked, B, tagged(start(asked), routed.ROUTES[B]), writer(6), 21827, "ModelStarted")
+            assignment = [A, 21826, [B, writer(6), 21827]]
+            ref.request = model_encoding_worker.reconstruct(
+                RUN, linked(["AwaitAnswer", ["Number", 63], ref.full]), assignment, ref.fields[3])
+            yield width, buffered, asked, won, ref
+
 
 class Start63Tests(Start63Fixture):
     def test_first_grant_survives_each_gap_through_outcome_29(self):
@@ -107,28 +132,7 @@ class Start63Tests(Start63Fixture):
             self.check_timeouts(won)
 
     def test_thirteenth_request_capacity_with_wider_writers(self):
-        # Exercise the actual writes. Padding an already reconstructed
-        # request would miss the journal and the frozen assignment.
-        _, _, prior = self.examples60()
-        helper, _, _, target = self.helper61(prior, B)
-        held = self.delivery61(helper)[0]
-        for width, buffered in product((140, 142), (False, True)):
-            def writer(n):
-                return str(n).zfill(width)
-
-            before = self.apply(held, "agent", ["Buffer", "held61", "query-send"], writer(1),
-                                21770, "Buffered") if buffered else held
-            done = self.apply(before, "owner", ["Confirm", "held61", [target]], "owner61", 21770, "Recorded")
-            local = self.apply(done, "agent", ["Step"], writer(2), 21800, "Ask")
-            pause = self.apply(local, "helper", ["Answer", ["Number", 62], ["Rests"]], writer(3), 21800, "Pause")
-            command = ["Resume", pause[2][1]] if buffered else ["Event", ["Number", 63], pause[1][1], "query-send"]
-            heard = self.apply(pause, "agent", command, writer(4), 21822, "Hear")
-            asked = self.apply(heard, "agent", ["Step"], writer(5), 21822, "Ask")
-            ref = self.written(asked, writer(5), 21822, 21822)
-            won = self.apply(asked, B, tagged(start(asked), routed.ROUTES[B]), writer(6), 21827, "ModelStarted")
-            assignment = [A, 21826, [B, writer(6), 21827]]
-            ref.request = model_encoding_worker.reconstruct(
-                RUN, linked(["AwaitAnswer", ["Number", 63], ref.full]), assignment, ref.fields[3])
+        for width, buffered, _, won, ref in self.wide_grants63():
             with self.subTest(width=width, buffered=buffered):
                 self.check_request_capacity(won, ref, "grant")
 

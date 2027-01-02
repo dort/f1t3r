@@ -1165,7 +1165,7 @@ def route_result_guards(*, snapshot=False, archive=False, number=None):
     bound = "> 1"
     if number is not None:
         # Independent of the renderer, each consecutive seal adds four fields.
-        head = {53: 24, 55: 25, 57: 26, 59: 27, 61: 28}[number]
+        head = {53: 24, 55: 25, 57: 26, 59: 27, 61: 28, 63: 29}[number]
         bound = f"== {head}"
         prefix = 1 + 4 * (head - 22)
         name, contract, replay = f"RouteResult{number}", f"routeResult{number}", f"routeStart{number}"
@@ -2701,6 +2701,8 @@ class Processes:
                             '[position,previous,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routeReceipt", "routeGrant"):
                             '[position,previous,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
+                        ("routeResult63", "routeStart63"):
+                            '[position,previous,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routeResult61", "routeStart61"):
                             '[position,previous,index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("routeResult59", "routeStart59"):
@@ -2843,6 +2845,8 @@ class Processes:
         pause62 = "routePause62" in bodies
         input63 = "routeInput63" in bodies
         start63 = "routeStart63" in bodies
+        result63 = "routeResult63" in bodies
+        require(not result63 or start63, "outcome at 63 needs Start and nine seals")
         require(not start63 or input63, "Start at 63 needs the input and nine seals")
         require(not input63 or pause62, "input at 63 needs all nine seals")
         require(not pause62 or ask62, "Pause 62 needs the local Ask and eight seals")
@@ -3094,7 +3098,8 @@ class Processes:
                             "unexpected reader at Rest")
                     guards += ROUTE_REST_GUARDS
                 if change:
-                    outcomes = result + snapshot + observation + result53 + result55 + result57 + result59 + result61
+                    outcomes = (result + snapshot + observation + result53 + result55 + result57 +
+                                result59 + result61 + result63)
                     pauses = closed + archive + pause52 + pause54 + pause56 + pause58 + pause60 + pause62
                     require(self.tokens.count("routeChange") == 3 + 3 * outcomes + pauses and
                             self.signatures["routeChange"] == self.signatures["spendPast"],
@@ -3349,10 +3354,15 @@ class Processes:
                             "unexpected input and nine-seal reader")
                     guards += route_intake_guards(pause_number=62)
                 if start63:
-                    require(self.tokens.count("routeStart63") == 3 and
+                    require(self.tokens.count("routeStart63") == 3 + result63 and
                             self.signatures["routeStart63"] == self.signatures["spendPast"],
                             "unexpected grant and nine-seal reader")
                     guards += route_winner_guards(pause_number=62)
+                if result63:
+                    require(self.tokens.count("routeResult63") == 3 and
+                            self.signatures["routeResult63"] == self.signatures["spendPast"],
+                            "unexpected outcome and nine-seal reader")
+                    guards += route_result_guards(number=63)
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],

@@ -1757,6 +1757,17 @@
           (, (Prior63 $v 28 Unreported $at $key $cursor $source $journal $sixth $fifth $fourth $third
                       ($history $route $step $start $pause $local $writer) $accepted)))
 
+; Match the worker and actual outcome at 29. The helper in the
+; private seal at 28 belongs to the previous turn.
+(exec 135 (, (Paused62 $v $at $sixth $fifth $fourth $third $history $route $step $start $pause $local $pending $accepted)
+             (PeekAfter62 $v $at 62 $job $events)
+             (Sealed61 $v $at 28 28 $accepted $confirmed $cursor $pause)
+             (Expected63 $v $pending $job $source $writer $journal Empty)
+             (Key61 $v $step $start $key $key $key)
+             (Head63 $v $at 29 $key $journal $phase 29 29))
+          (, (Prior63 $v 29 $phase $at $key $cursor $source $journal $sixth $fifth $fourth $third
+                      ($history $route $step $start $pause $local $writer) $accepted)))
+
 ; A confirmation in the seal cannot substitute for destination 61.
 (exec 136 (, (Prior63 $v 28 Unreported $at $key $cursor $source $journal $sixth $fifth $fourth $third $history $accepted)
              (DestinationStart63 $v $accepted Empty))
@@ -1764,6 +1775,13 @@
 (exec 136 (, (Prior63 $v 28 Unreported $at $key $cursor $source $journal $sixth $fifth $fourth $third $history $accepted)
              (DestinationStart63 $v $accepted $accepted))
           (, (History63 $v 28 Unreported $at $key $cursor $source $journal Delivered $sixth $fifth $fourth $third $history)))
+
+(exec 136 (, (Prior63 $v 29 $phase $at $key $cursor $source $journal $sixth $fifth $fourth $third $history $accepted)
+             (DestinationResult63 $v $accepted Empty))
+          (, (History63 $v 29 $phase $at $key $cursor $source $journal NoArrival $sixth $fifth $fourth $third $history)))
+(exec 136 (, (Prior63 $v 29 $phase $at $key $cursor $source $journal $sixth $fifth $fourth $third $history $accepted)
+             (DestinationResult63 $v $accepted $accepted))
+          (, (History63 $v 29 $phase $at $key $cursor $source $journal Delivered $sixth $fifth $fourth $third $history)))
 
 ; Match the thirteenth request against its independent preparation.
 (exec 137 (, (History63 $v $position $phase $at $key $cursor $source $journal $seventh $sixth $fifth $fourth $third $history)
@@ -1804,3 +1822,54 @@
                      $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
                      Paused $pause60 $step60 $writer61 $route61 $step61 $start61 Paused $pause62 $step62 $writer63
                      $arrival $route $step $start)))
+
+; Outcome 29 requires its own report or Note. A replayed grant at
+; position 28 cannot stand in for either. Match both writers and
+; keep the response bytes separate from the resulting tool value.
+(exec 139 (, (Selected63 $v 29 Held Held $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body)
+             (ReportModel63 $v $client $step $start $report NoReply)
+             (ModelReport63 $v $report $report NoReply $late)
+             (Reported63 $v $report NoReply $late)
+             (ExpectedLate63 $v $late))
+          (, (Hold63 $v $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body $late)))
+(exec 140 (, (Hold63 $v $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body Empty)
+             (Handler63 $v $route 0 Empty))
+          (, (ResultStatus63 $v NoArrivalYet $seventh $sixth $fifth $fourth $third $history $route $step $start)))
+
+; Count the original request even if the client has already
+; reported NoReply. Check its headers against the prepared POST.
+(exec 138 (, (Handler63 $v $route 1 Received)
+             (Headers63 $v $route $step $headers)
+             (Exchange63 $v $route $step $headers $body 200 $response))
+          (, (Received63 $v $route $step $body $response)))
+(exec 140 (, (Hold63 $v $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body Empty)
+             (Received63 $v $route $step $body $response)
+             (Unrecorded63 $v $response))
+          (, (ResultStatus63 $v Arrived $seventh $sixth $fifth $fourth $third $history $route $step $start)))
+(exec 140 (, (Hold63 $v $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body $late)
+             (Received63 $v $route $step $body $response)
+             (LateAnswer63 $v $client $step $start $late $response))
+          (, (ResultStatus63 $v Late $seventh $sixth $fifth $fourth $third $history $route $step $start)))
+
+(exec 140 (, (Selected63 $v 29 $phase $status $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body)
+             (Received63 $v $route $step $body $response)
+             (AnswerModel63 $v $client $step $start $note $value $response)
+             (ModelNote63 $v $note $value $response $delivery $job)
+             (Answer63 $v $note $value $response $delivery $job))
+          (, (Noted63 $v $phase $status $seventh $sixth $fifth $fourth $third $history $route $step $start $delivery $job)))
+(exec 141 (, (Noted63 $v Offered Offered $seventh $sixth $fifth $fourth $third $history $route $step $start Empty Empty))
+          (, (ResultStatus63 $v Offered $seventh $sixth $fifth $fourth $third $history $route $step $start)))
+(exec 141 (, (Noted63 $v Helper Started $seventh $sixth $fifth $fourth $third $history $route $step $start $delivery $job)
+             (Started63 $v $delivery $job))
+          (, (ResultStatus63 $v Started $seventh $sixth $fifth $fourth $third $history $route $step $start)))
+
+(exec 142 (, (ResultStatus63 $v $arrival $seventh $sixth $fifth $fourth $third
+              (((((($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+                  $route55 $step55 $start55 $current $next) $route57 $step57 $start57 $pause $latestStep $heard)
+                $route59 $step59 $start59 $pause60 $step60 $writer61) $route61 $step61 $start61 $pause62 $step62 $writer63)
+              $route $step $start))
+          (, (Action $v $seventh $sixth $fifth $fourth $third $second $first $old $writer $local $who $prior $ask
+                     $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
+                     $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
+                     Paused $pause60 $step60 $writer61 $route61 $step61 $start61 Paused $pause62 $step62 $writer63
+                     Outcome $arrival $route $step $start)))
