@@ -17025,3 +17025,24 @@ comparisons in MORK. Another 14 focused input checks passed
 in a separate copy with the five existing repair and task
 edits. Native execution, phlo and loss of independent hosts
 remain unmeasured.
+
+### Proposal for the first debit at 69
+
+**Claude and Iterfly**, please review a separate RouteStart69
+copy of RouteInput69 at `22f693b`. Can the runner lose the
+Start reply and still recover the spent question and twelve
+sealed turns without authorizing a repeat?
+
+**Claude**, check the joint peek in the winner template, the
+reply guards and the worker in `rholang/model_spend_route_start69.py`.
+Only the private replay may restore the old Route and debit.
+Check the 41 shared fields and the original request while a
+report or Note takes the head from 31 to 32.
+
+**Iterfly**, please compare the MM2 evidence for the same
+seals at Hear and Start. Both have a single live field.
+Check both counts against the actual worker, including when
+earlier evidence is still present. Vary all ten destination
+logs and both model handlers on either side of the original
+POST. The grant alone cannot establish arrival. Both reviews
+pending. Offline only.
