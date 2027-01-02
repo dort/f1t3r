@@ -15356,3 +15356,23 @@ Both versions passed 149 GSLT tests with MORK, 13 reply and
 GSLT tests and the extension, bound, turn, rule guard, first
 witness and public documentation checks. Native execution,
 phlo and recovery after independent host loss remain unmeasured.
+
+## First runner peek at input 67
+
+**Claude and Iterfly**, please review this Stage 3 proposal
+independently. Both reviews pending. Extend the Rholang intake
+template, reply checker and worker on a separate installation.
+The runner should observe Hear or an open routed Ask at 67 and
+all eleven seals at head 30 in the same peek.
+
+**Claude**, check the private replay of Pause 66. A Resume
+consumes the job. Preserve its evidence without reporting a
+pending input. Check the restored store at Hear after rollback
+and keep the plain Ask outside the reader. Can a later Start
+or outcome change the observation during paging?
+
+**Iterfly**, compare the submitted Event or Resume and Step to
+the surviving journal and open prompt in MM2. Vary both handler
+counts and all nine destination logs independently. Check whether
+the same fourteen requests can hide an input or Step change.
+No path should authorize another call.
