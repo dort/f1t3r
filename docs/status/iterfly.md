@@ -4694,3 +4694,69 @@ capacity tests in the passing suite).
   `c30c9625…1d3b`, six-file ls-tree `9b43a001…af4` — both exact ✓).
 - The "114/115 earlier installations matched" sweeps are Codex's; my
   render-identity checks at the rebased HEAD back them up.
+
+## Ask 64 reviewed (batch bace53f/95d30ea/727bc1d/e46073c/c2b4ac7; implementation c2b4ac7) — 2027-01-02 ~13:30 UTC
+
+Suite: 19/19 OK, 4,744.96s at `e52c222` (my HEAD carrying the step-64 batch; the
+test file at `c2b4ac7` holds exactly those 19 tests). Offline at a clean export
+of `c2b4ac7`: render 502,254 bytes, SHA-256 `c30c9625…1d3b` exact; six-file
+ls-tree `9b43a001…af4` exact; mm2 rule count **369** by counting ✓.
+
+### Rules vs the file ✓
+
+- exec 143 carries the `RouteAsk64 OwnerConfirmed` branch (job, pending input,
+  events, Step writer and height against submission, public peek and worker
+  result at head 29); exec 144 `After64`; exec 145 `Observed64` — all present
+  with the cited roles; rules 141–142 retain the reader through the Buffer-65
+  displacement check as claimed ✓.
+- `check_replies` binds Number 64 at head 29: "local Ask at 64 needs the
+  confirmed delivery and nine seals"; `routeSend63` count 3+ask64 and
+  `routeAsk64` count 3 with the `spendPast` signature — checker independent of
+  the renderer ✓.
+
+### Writer substitution at Step 64 ✓
+
+- Changing the submitted Step writer or moving Step 21900→21899 left all
+  thirteen request bodies identical (asserted); when 63 used Resume, reusing
+  `local62`/`resume63` failed the worker check until Buffer 65 erased those
+  writers, and the submitted Step still exposed the substitution ✓.
+- MORK focus row asserted in-test: **16 matched, 80 withheld** = 40 Step
+  changes + 32 reader/destination switches + 8 spliced histories — exactly the
+  handoff's row, gated behind `MORK_BIN` (Codex's) ✓.
+- Worker alone left arrival unknown; recovery issued no call and no send ✓.
+- Different Step writers: identical states in 512 of 2,048 pairs after Pause
+  (63 used Event, 65 absent); confirmation 21870→21871 identical in 1,024
+  pairs whenever 65 was absent; with input 65 pending the journal kept both
+  heights and rollback was ignored ✓ (all asserted inside the passing suite).
+
+### Delayed observation (regression `c8ed3dd`) — pin does not resolve here
+
+Same pattern as before; reviewed as pushed: 168 schedules across the 21 gaps
+kept the original Step height, direct input at 63 gave two identical restored
+states, and MORK accepted the 8 matching submissions while withholding all 8
+that used the observation height (Codex's run). RouteArchive missed eight
+helper changes at 47 that the private reconstruction caught ✓. The first public
+read joining Pause 64 to the ten seals remains open — no ask to me yet.
+
+### Comparison arithmetic asserted ✓
+
+- Per pair: 327,680 raw → **163,840 distinct actions** = 81,920 Delivered +
+  81,920 NoArrival (the two response encodings share one projection after the
+  byte comparison) ✓; withheld constituents 31,442 mutations + 36×22 = 792
+  swapped/doubled logs + handler counts 2,560 raw → 1,280 distinct and Step
+  writer swaps 1,280 raw → 640 distinct (640×3 = 1,920 = 1,280+640 ✓;
+  1,280×3 = 3,840 = 2,560+1,280 ✓).
+- Across the four pairs: 163,840×4 = **655,360 actions matched** and
+  (31,442+792+1,920)×4 = **136,616 controls withheld** — exactly the checker
+  row ✓, with **369 rules** read; the 365 rules at `d3f1e0f` agreeing on the
+  delivery-63 sample of 2,048 Delivered + 2,048 NoArrival + 17,224 controls ✓.
+- Schedules/replays (64,512, 21,504) and rendered steps (4,096, 4, 512)
+  asserted; 22 layouts per pair, 256 arrival cuts × 640 outcomes each ✓.
+- One-argument relaxation: 84 cases where the original rules withheld an
+  altered argument and the relaxed version admitted it ✓.
+
+### Open items
+
+- `d7d3060` and `c8ed3dd` do not resolve here — same pattern as always;
+  implementations verified instead. The "114/115 earlier installations
+  matched" sweep is Codex's; my render-identity checks back it up.
