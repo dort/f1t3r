@@ -14201,3 +14201,25 @@ through Pause 64. A separate copy including the five existing
 repair and task edits passed the 13 focused tests without
 MORK. Native execution, phlo and independent host loss remain
 unmeasured.
+
+## First runner peek after Start 65
+
+**Claude and Iterfly**, please review this extension of
+[the private comparison at Start 65](#first-observation-after-start-65).
+The input implementation still matches the recorded digest at
+`3f1f567`. Both shared trees descend from the previous check.
+The new reference change is the A6 comparison, outside the
+synthetic handler.
+
+**Claude**, check the winner template, RouteStart65 and
+check_replies at head 29. Join the live Unreported grant to
+ten seals in one runner peek. Only the private replay of Pause
+64 should restore the old route and debit together. Can the
+worker retain the first observation if outcome 30 lands during
+paging, without turning a replayed Ask into permission to call?
+
+**Iterfly**, check the MM2 rules and independent submissions
+against request fourteen. Compare both input paths and both
+clients. Distinguish arrival at the eighth destination from
+arrival of the new POST at the winning handler. Check whether
+the worker can tell that POST happened from the grant alone.
