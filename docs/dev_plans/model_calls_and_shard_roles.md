@@ -772,6 +772,15 @@ the submitted writers and six independent destination logs.
 The worker retained the observed outcome even if a new Buffer
 erased its input trail during recovery. No read granted a repeat.
 
+[RouteSend61](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-delivery-at-61)
+checked the helper claim against the current hold or confirmation
+and any pending input. Two histories with different Resume 61
+writers became identical after Buffer 63. The replacement kept
+the pending input and marked all eight earlier trails Unknown.
+The submitted decision distinguished writers that left all
+twelve requests unchanged. Only the seventh destination log
+could establish arrival at 61.
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
@@ -787,8 +796,8 @@ RoutePause54, RouteInput55, RouteStart55, RouteResult55,
 RouteSend55, RouteAsk56, RoutePause56, RouteInput57, RouteStart57,
 RouteResult57, RouteSend57, RouteAsk58, RoutePause58,
 RouteInput59, RouteStart59, RouteResult59, RouteSend59,
-RouteAsk60, RoutePause60, RouteInput61, RouteStart61 and
-RouteResult61 have only run offline.
+RouteAsk60, RoutePause60, RouteInput61, RouteStart61,
+RouteResult61 and RouteSend61 have only run offline.
 
 ## Can we drop the bridge?
 
@@ -2243,8 +2252,10 @@ Report successful continuation separately from safe holds.
 | Reference checkout for the RouteInput61 handler | `dort/if` `9fffde8455c3082e17592f1e53dd225aabed67b2` |
 | f1t3r RouteStart61, MM2 and the private comparison at outcome 28 | `91e8f797ccee8a98a7df05b28e828fe05d944aed` |
 | Reference checkout for the RouteStart61 handler | `dort/if` `254864d0c17ad155138ace61ba1128d439ced782` |
-| f1t3r RouteResult61, MM2 and the private delivery comparison at 61 | `d4e02b5293a516e4390e626a921c00af370e0476` |
+| f1t3r RouteResult61, MM2 and the private delivery comparison at 61 | `5441f614904f754b1183609291d6b6ca70882d80` |
 | Reference checkout for the RouteResult61 handler | `dort/if` `0df84b83be850819eebe4d44b48a4962337658af` |
+| f1t3r RouteSend61, MM2 and the private Step 62 comparison | `142eedf443033021211e9c42a28ab7a3c74876c1` |
+| Reference checkout for the RouteSend61 handler | `dort/if` `8442a2279a5de44a9da3e8a51c23661aa26c7e04` |
 | Reference checkout for the RouteReservation handler | `dort/if` `9faff051e9f8f2b563cfda6094d4713ff431171e` |
 | Reference checkout for the RouteLocal handler | `dort/if` `25b5c7e49bf6dd29674e47d09a7f9b6f08f2d4bd` |
 | Reference checkout for the RouteTransit handler | `dort/if` `e9db305de59f73f36514a418d325f954b13703bf` |

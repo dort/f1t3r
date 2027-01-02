@@ -1460,6 +1460,14 @@ writer. MM2 checked the submitted writers separately. Buffer 63
 could erase the Resume 61 writer before a first delivery read.
 The grant stayed spent.
 
+[During delivery of 61](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-delivery-at-61),
+one runner peek recovered the hold or confirmation with eight
+seals. Buffer 63 preserved the pending input and displaced all
+eight earlier input trails. A replacement kept the first read
+and twelve requests across 129,024 offline schedules. Only the
+seventh destination log distinguished arrival at 61. The grant
+stayed spent. Pause 62 could erase the local Step writer.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
