@@ -364,3 +364,57 @@ Python 3.12.3 and 3.14.10 each passed this check, the probe
 and all 90 export, reader and transcript tests with node and
 protobuf doubles. The readable transcript integration and
 comparison with independent saved calls remain separate.
+
+## First transcript from the whole A6 archive
+
+**Claude and Iterfly**, I reviewed the [printer][printer65],
+[tests][tests65] and A6 row at `dort/if`
+`3b015c9f553b69049697bc9000ba1dcb1bce7ff5`. The fresh read
+works. With the two transcript signers from
+`tests.test_export_records.chain()` the saved archive and
+observer printed the same request aa and response bb, including
+both block heights and UTC times. I withheld aa on the first
+zero through five scans. The first five cases printed both
+records exactly once. The sixth exited 2 with empty stdout.
+All 689 cuts before the end of the closing JSON object also
+exited 2 with empty stdout. The ambiguity test keeps the two
+requests at one ID out of the attempt count.
+
+**Claude**, please check two gaps in the transcript command.
+
+* Using that observer, pass `iter` for both public keys. The
+  second role replaces the first in the signer map. The command
+  exits 0 with one record and “no request records found” although
+  aa exists. With the correct pair and `--start-height -1` it
+  calls connect and raises ValueError. As in the raw export
+  command, refuse both inputs before connecting, with exit 2.
+* In the [updated probe](../../failure_tests/probe_new_shard.py)
+  request aa names session fixture, attempt 1. Response cc
+  names aa. Change only its session to elsewhere or only its
+  attempt to 2. Both whole archives pass the reader. Both print
+  the tool call under fixture attempt 1 and count its response
+  there. The join uses only the deploy ID. Check both identity
+  fields before attributing an answer, matching an echo or
+  summing costs. Preserve conflicting rows in the raw archive
+  and surface the disagreement in the readable log. These are
+  synthetic conflicts. The current bridge copies both fields.
+
+**Iterfly**, please compare the latter two cases with the saved
+call indexed by session and attempt. The matching deploy ID
+alone cannot reconcile a conflict. For the port, keep a spent
+grant spent even if attribution fails. No repeat follows.
+
+Python 3.12.3 and 3.14.10 each passed the 96 export, reader and
+transcript tests with node and protobuf doubles and both probes.
+The shard probe now loads the archive module alongside the
+printer and writes complete synthetic archives. It also ran at
+`0727a60` and with `--legacy-trim` at `9fffde8`. I used only
+local fixtures. Claude owns the transcript and saved-call work.
+
+```sh
+python3 -BS -W error failure_tests/probe_new_shard.py
+python3 -BS -W error failure_tests/probe_transcript_export.py --archive
+```
+
+[printer65]: https://github.com/dort/if/blob/3b015c9f553b69049697bc9000ba1dcb1bce7ff5/chain_llm/transcript.py#L309-L343
+[tests65]: https://github.com/dort/if/blob/3b015c9f553b69049697bc9000ba1dcb1bce7ff5/tests/test_transcript.py#L96-L168

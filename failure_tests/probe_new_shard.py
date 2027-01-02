@@ -10,7 +10,9 @@ from io import StringIO
 import json
 from pathlib import Path
 from shutil import copytree
+import sys
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from probe_held_restart import load, modules
@@ -115,15 +117,26 @@ def attempt_identity(records, bridge, root):
 
 
 def transcript(checkout, records, bridge, *, legacy):
-    printer = load("transcript", checkout / "chain_llm/transcript.py")
+    # Load the reader from the same revision as the printer. Older
+    # printers used bare rows, including the first trim comparison.
+    path = checkout / "chain_llm/export_records.py"
+    package = SimpleNamespace(records=records)
+    if path.is_file():
+        package.export_records = load("export_records", path)
+    with patch.dict(sys.modules, {"chain_llm": package}):
+        printer = load("transcript", checkout / "chain_llm/transcript.py")
 
     def render(rows):
-        # Exercise the export reader too. The internal shape of an attempt
-        # changed when the reader began keeping multiple request IDs.
+        if hasattr(printer, "export_records"):
+            rows = [dict(row, block=f"{n:064x}", height=n, time=n * 1000)
+                    for n, row in enumerate(rows, 1)]
+            rows.append(dict(export=package.export_records.VERSION, records=len(rows), from_height=1,
+                             tip_height=len(rows) + 1, tip_block="ff" * 32,
+                             signers={"iter-key": "iter", "bridge-key": "bridge"}))
         output = StringIO()
         with TemporaryDirectory() as root:
             path = Path(root) / "export.jsonl"
-            path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+            path.write_text("".join(json.dumps(row, sort_keys=True) + "\n" for row in rows))
             args = ["transcript", "--export-file", str(path), "--full", "--system"]
             with patch("sys.argv", args), redirect_stdout(output):
                 printer.main()
@@ -215,6 +228,18 @@ def transcript(checkout, records, bridge, *, legacy):
             assert [section[:2] for section in sections if "response cc" in section] == ["aa"]
             assert text.count("[no response record]") == 1
             assert "1 attempt in this session, 2 request records" in text
+        if hasattr(printer, "export_records"):
+            assert "3 records from block 1 to the last finalized block 4" in text
+            assert "response cc · block 3 · 1970-01-01 00:00:03 UTC" in text
+
+    if hasattr(printer, "export_records"):
+        # A complete archive can carry a response naming the right
+        # deploy but a different attempt. Check attribution separately.
+        for field, changed in (("session", "elsewhere"), ("attempt", 2)):
+            text = render([dict(deploy_id="aa", signer="iter", record=request),
+                           dict(deploy_id="cc", signer="bridge", record=dict(response, **{field: changed}))])
+            print(f"mismatched {field} attributed to fixture attempt 1:",
+                  "model calls read" in text and "cost reported in its 1 response record" in text)
 
     # Two responses need not imply two charges. Restoring an earlier
     # journal can also produce the same export with two actual calls.
