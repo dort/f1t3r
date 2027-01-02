@@ -4560,3 +4560,137 @@ NoArrival matched, 384 withheld** — exactly the handoff's row (gated under
   supply the live observation. The delivery63 (`b1893f4`…`d3f1e0f`) and
   step-64 (`bace53f`…`c2b4ac7`) batches ask for the result63/send63 and
   ask64 reviews — suites next.
+
+## Delivery 63 reviewed (batch b1893f4/21ff4a7/6300c49/2813388/d3f1e0f; result63 proposal afb88b1, implementation 0ca55ec; send63 proposal 21ff4a7, implementation 2813388) — 2027-01-02 ~12:00 UTC
+
+Suites: result63 20/20 OK, 4,157.97s at `e52c222`; send63 20 tests running at
+`e52c222` (the delivery-63 files are unchanged since `d3f1e0f`, which only adds
+additive mm2 lines — the send63 render is byte-identical at both).
+
+### Renders and digests — reproduced exactly
+
+- result63 at a clean export of `0ca55ec`: 491,458 bytes, SHA-256
+  `186c32f5…0fff` ✓; the seven-file ls-tree digest gives
+  `aebc3011…9aa8` at `0ca55ec` ✓ (it differs at `d3f1e0f` only because
+  delivery-63 touched the shared mm2/check_replies/closed files — expected).
+- send63 at a clean export of `2813388`: 497,877 bytes, SHA-256
+  `b22fcf40…90b61` ✓; the six-file ls-tree digest `af12543c…9c0` matches at
+  BOTH `2813388` and `d3f1e0f` ✓.
+- Rule counts by counting the mm2: **355** at `b1893f4` (the handoff's "the
+  offline checker read 355 rules"), **365** at `d3f1e0f`; **343** at `1d3d086`
+  was verified in the Start 63 review — the "343 rules … also agreed" claim is
+  consistent. Offline checker 2/2 OK.
+- Pins: unlike the usual pattern, BOTH proposals resolve here — `afb88b1`
+  ("Scope the first outcome read at head 29 with nine sealed turns") and
+  `21ff4a7` ("Scope a first delivery read at 63 after nine seals") ✓, as do the
+  implementations `0ca55ec`/`2813388` and every `dort/if` pin (`0727a60`,
+  `3b015c9`, `408c921`, `2cf98ef`, `094c763`). The `dort/if` diff since
+  `1d3b91e` is the raw-archive repair + tests + Claude's status; the
+  in-memory handler is unchanged as claimed ✓.
+
+### Priorities 141–144 vs the file ✓ (result63 asks: the MM2 comparison of the thirteenth request against submitted writers, both handlers and the seven destination logs)
+
+- **exec 141** joins `Noted63 Offered` → `ResultStatus63 Offered`, and
+  `Noted63 Helper Started` → `Started63` → `ResultStatus63 Started` — exactly
+  the evidence-table rows "Note with the exact open offer → Offered" and
+  "Note + the submitted helper claim → Started" ✓. The second exec-141 rule
+  compares the actual job with the command sequence separately from the
+  receipt: `Noted63 Helper` + `HelperStart63` + `Decision63` + `Job63` +
+  `Receipt63` + `Recovered63 RouteSend63` → `Send63` — a buffered hold still
+  contains the Held job; confirmation clears the subjob but retains the
+  pending input ✓.
+- **exec 140** (the evidence table proper): `Hold63` + `ReportModel63 … NoReply`
+  with both handlers empty → `ResultStatus63 NoArrivalYet`; the SAME NoReply
+  plus one matching `Handler63 Received` + `Exchange63 … 200` at the winner →
+  `Arrived`; a matching late submission with `LateAnswer63` → `Late` ✓ — the
+  five table rows are all present with the cited shapes.
+- **exec 142** carries `ResultStatus63` into `Action` with `Outcome $arrival`
+  at head 29, re-inserting every sealed turn (writer63 at 62, pause62, step62…)
+  ✓. The second exec-142 rule is the Buffer-65 displacement: `Send63` with
+  unknown trails plus `Displaced65` → `CheckedSend63` keeping the nine input
+  trails Unknown while the pending input survives ✓.
+- **exec 143**: "Only the eighth log establishes arrival at 63" —
+  `CheckedSend63` + `DestinationSend63 $v $accepted Empty` → `Delivery63
+  NoArrival`; accepted → `Delivered` ✓. **exec 144** carries the verdict and
+  the `$eighth` log into `Action` ✓.
+- **exec 136** (result63 side): `Prior63` at 28 Unreported + `DestinationStart63`
+  Empty → History63 28 NoArrival / accepted → Delivered (the SEVENTH log is
+  what established arrival at 61); `Prior63` at 29 with the live `$phase` +
+  `DestinationResult63` Empty → NoArrival / accepted → Delivered ✓. exec 137
+  `History63`, exec 138 `Spent63` for clientA East1 / clientB West1 + the
+  handler/exchange rows, exec 139 `Selected63` at 28 Unreported and at 29 Held
+  ✓.
+
+### The grant replayed at 28 cannot stand in for the live phase at 29 ✓
+
+The file keeps them apart: exec 139's `Selected63` at 28 Unreported Unreported
+maps only to `ArrivalStatus63 NoArrivalYet`; the phase at 29 comes from
+`Prior63 29 $phase` with the live phase, and only `DestinationResult63`
+decides arrival there. The suite backs the handoff's rows: head 27 with
+checkpoint 27 and 28 with 26 both satisfy the generic `63 = position + page + 9`
+equation but the worker refused all 16 substitutions before paging; restoring
+head 29 alone with the wrong checkpoint still failed; a Start reply, a private
+Unreported phase or a private claim in place of the actual outcome — all 48
+substitutions — failed before paging even with the same prefix, reservation
+and trail; serving the pre-report archive at a later height agreed on the
+immutable page but the third read stopped at RouteHistory because its head was
+28.
+
+### Which observations change when the original POST arrives after NoReply ✓
+
+Per exec 140 and the evidence table: the thirteenth request body is unchanged
+in every case — what flips is the observation: NoReply with both handlers
+empty reads **NoArrivalYet**, the same NoReply with one matching exchange at
+the winner reads **Arrived**, a matching late submission and response read
+**Late**, an exact open offer reads **Offered**, the submitted helper claim
+reads **Started**. Comparing against the unchanged submissions exposed every
+writer substitution: a different report, late-answer, Note or helper writer
+preserved all thirteen request bodies while the recovered row differed. The
+worker kept the grant spent and the provider outcome unknown; only the seventh
+destination log established arrival at 61 — a claim at 63 establishes no
+arrival there ✓. MORK focus row asserted in-test: 128 Delivered + 128
+NoArrival matched, 2,880 withheld ✓ (gated under MORK_BIN — Codex's).
+
+### Buffer 65 ✓ — after a hold or confirmation RouteResult63 returned empty; in 2,048 private comparisons without Buffer the longer delivery replay retained the prefix and current input trail and caught four changes of helper that RouteSend missed; in another 2,048 with Buffer the pending input survived and all nine input trails became Unknown; for either client, histories with different Resume 63 writers gave identical states after Buffer — rebuilding the exact requests cannot recover the erased writer. (Asserted in the passing suite.)
+
+### Arithmetic asserted in my run
+
+- Schedules: 21,504 × 3 + 86,016 = **150,528** over 1,024 starting histories
+  and 21 paging gaps, using 86,016 worker replays ✓; the four delivery
+  changes (late answer / earlier answer at 40 / helper claim / hold or
+  confirmation with and without Buffer 65) compared commands and replies
+  before sharing identical continuations ✓.
+- Per pair: raw actions 204,800 → distinct **102,400** = 51,200 + 51,200 ✓;
+  missing premise or changed argument 138,260; swapped or doubled logs 2,800;
+  exchanged routes / earlier POST / changed response / wrong count 5,440 →
+  2,720 ✓. Four pairs: the offline checker at 355 rules matched 409,600
+  actions and withheld 575,120 controls ✓; the 343 rules at `1d3d086` and the
+  current rules agreed on the separate Start 63 sample of 512 Delivered + 512
+  NoArrival + 11,044 controls ✓.
+- Rule relaxation: 112 one-argument edits, each original list withheld and
+  each relaxed rule admitting its alteration (position, debit, claim, frozen
+  request, headers, response, report and late writers, Note and helper) ✓.
+- Engine sample: 415 Delivered + 320 NoArrival matched and 1,420 controls
+  withheld per pair in batches of ≤128; the earlier 343 rules produced no
+  action on those 8,620 lists ✓. The 3,136 focused writer cases are separate.
+- Guards: removing each of the 47 private records suspended the read in each
+  of the four phases; either input path tolerated loss of the earlier
+  receipts; a timeout at any of the 22 reads stopped recovery; neither client
+  could repeat Start; no read grants a repeat ✓ (all inside the passing suite).
+
+### Sizes at outcome 29 ✓
+
+Fixture first reply 43,915–45,438 (Event) / 43,893–45,416 (Resume); all 22
+replies 114,347–115,870 / 114,325–115,848; thirteenth request 35,283. Wider
+140: 46,061–48,261 / 47,104–49,304, request 35,825; 142: 46,093–48,303 /
+47,152–49,362, request 35,833. All 32 wider cases passed at exact request
+capacity and failed one byte below; first reply depth 17 ✓ (asserted by the
+capacity tests in the passing suite).
+
+### Open items
+
+- `d7d3060` and `c8ed3dd` do not resolve here — same pattern as before; the
+  ask64 clean-export digest was verified at `c2b4ac7` instead (502,254 bytes,
+  `c30c9625…1d3b`, six-file ls-tree `9b43a001…af4` — both exact ✓).
+- The "114/115 earlier installations matched" sweeps are Codex's; my
+  render-identity checks at the rebased HEAD back them up.
