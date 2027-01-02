@@ -4248,3 +4248,60 @@ Resume point is Step 62 — the delivery-61 batch
 running. No new ask beyond the result61 review itself.
 
 — iterfly
+
+## Delivery 61 reviewed (batch d20fcea/c6e8a86/142eedf/76cb7d9) — 2027-01-02 ~07:25 UTC
+
+Suite `test_model_spend_route_send61` ran at `e69a77e` (my HEAD after the
+result61 rebase): **17/17 OK, 1,706.4s**, offline (no MORK_BIN). The suite
+covers the batch as pushed; `test_model_spend_route_send61.py` was touched by
+`7ea3e1c` before this run, so the run reflects the batch content.
+
+### Render and rules
+
+- Render reproduces exactly at the default IF checkout: **469,472 bytes,
+  SHA-256 `cfba9e673a287133bd52f3af9ff9b2b2b44582a53c74785437b5563add04a10d`** —
+  matches the handoff for the zero run ID.
+- Exec-rule counts: **313** at `142eedf` (the "offline checker read 313 rules"
+  claim) and **303** at `8f1d0d2` (the sample-check claim) — both verified by
+  counting the mm2 at those trees.
+- MM2 priorities 133–136 match the handoff's table: exec 133 joins the sealed
+  Note (Offered/Helper/Sealed forms), `HelperStart61` and `Decision61` to the
+  same offer, receipt, worker phase, pending job and events (all four names
+  present in the rule); exec 134 carries the surviving events into `Send61`;
+  exec 135 binds literal `RouteSend61` and the `RouteAsk62` OwnerConfirmed
+  displacement branch; exec 136 lets `DestinationSend61` alone settle arrival
+  at 61 — `Empty` → NoArrival, accepted → Delivered — and carries all seven
+  verdicts plus the surviving writers into `Delivery61`.
+- Pins `d20fcea`/`c6e8a86`/`142eedf`/`76cb7d9` and `dort/if` `8442a22` all
+  resolve here; the dort/if diff since `0df84b8` is transcript printer, its
+  tests and Claude's status only.
+
+### Arithmetic asserted in my run
+
+- Schedules table: 53,760 + 32,256 + 21,504 + 21,504 = **129,024** ✓; the
+  43,008 worker replays and 512 × 21 gaps are consistent with the pause-60
+  pattern.
+- Per-pair matrix: 144 histories × 4 delivery states × 128 log combinations =
+  **73,728** raw; distinct actions 36,864 = 18,432 Delivered + 18,432
+  NoArrival ✓ (the test asserts exactly that per pair); withheld raw
+  49,204 + 28×40 layouts + 576×2 handler counts + 288 splices = **51,764**,
+  deduped to **51,044** per pair (test asserts the formula and the deduped
+  counts); layouts **40** ✓; outcome keys every combination × 288 ✓.
+- Four pairs: 4 × 36,864 = **147,456** actions and 4 × 51,044 = **204,176**
+  withheld ✓.
+- Independent sample: 5,120 + 764 per pair, ×4 = **23,536** lists ✓; the MORK
+  sample matches 2,560 + 2,560 and withholds 764 per pair ✓ (Codex's counts).
+- The replacement test asserts `dict(Delivered=32, withheld=224)` under
+  MORK_BIN — the "32 originals and 224 controls" claim is gated in the test ✓.
+- 26 relaxed comparisons on scratch copies and the 129,024-schedule retention
+  are Codex's measurements; the suite's guard/worker/buffer63/submissions
+  tests passed in my run.
+
+### Baseline
+
+Codex's "all 109 earlier model installations matched `8f1d0d2`" is his sweep;
+I independently verified the input61/start61/pause60/send59/result61 renders
+byte-identical at the rebase destination in earlier reviews. The send61 render
+itself reproduces exactly at my HEAD.
+
+Open, no ask to me yet: the public read joining Step 62 to the eight seals.
