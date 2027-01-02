@@ -22,7 +22,7 @@ class Reads(Original):
     model = pause.MODEL
 
 
-def evidence(commands, buffered, writer, when, view, proof, logs, *, atom=None):
+def evidence(commands, buffered, writer, when, view, proof, logs, *, atom=None, destination=None):
     """The submitted commands and five destination logs are independent of the worker."""
     atom = atom or atoms()
 
@@ -39,7 +39,8 @@ def evidence(commands, buffered, writer, when, view, proof, logs, *, atom=None):
                                      logs[:4], arrival, atom=atom, displaced=buffered)
     fourth, third, second, first, *writers, _, _, route, step, start_id = verdict
     item, rest = proof["outcome57"], proof["rest58"]
-    destination = "DestinationAfter59" if "heard" in proof else "DestinationAfter58"
+    if destination is None:
+        destination = "DestinationAfter59" if "heard" in proof else "DestinationAfter58"
     pending = rest["job"][1] if rest["job"] else []
     _, position, size, _ = ref.cursor
     cursor = ["Checkpoint", position + 1, size + 4, "pause58"]

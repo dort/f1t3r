@@ -8,24 +8,20 @@ from .probe import require
 from .protocol import run_id
 
 
-def install_winner(source, run, *, archive=False, pause52=False, pause54=False, pause56=False):
+def install_winner(source, run, *, archive=False, pause_number=None):
     """Keep the live grant check identical at each depth of the private Rest."""
-    if pause56:
-        name, reader, parent, replay = "RouteStart57", "routeStart57", "RouteInput57", "routePause56"
-        history = "[seal, _, [_, _, events]" + ", _" * 14 + "]"
-    elif pause54:
-        name, reader, parent, replay = "RouteStart55", "routeStart55", "RouteInput55", "routePause54"
-        history = "[seal, _, [_, _, events], _, _, _, _, _, _, _, _, _, _]"
-    elif pause52:
-        name, reader, parent, replay = "RouteStart53", "routeStart53", "RouteInput53", "routePause52"
-        history = "[seal, _, [_, _, events], _, _, _, _, _, _]"
+    if pause_number is not None:
+        head, _ = closed.PAUSES[pause_number]
+        name, reader = f"RouteStart{pause_number + 1}", f"routeStart{pause_number + 1}"
+        parent, replay = f"RouteInput{pause_number + 1}", f"routePause{pause_number}"
+        history = intake.pause_history(head)
     elif archive:
         name, reader, parent, replay = "RouteReservation", "routeReservation", "RouteOpening", "routeArchive"
         history = "[seal, _, [_, _, events], _, _]"
     else:
         name, reader, parent, replay = "RouteWinner", "routeWinner", "RouteIntake", "routeClosed"
         history = "[seal, _, [_, _, events], _]"
-    result = ("prior ++ [[saved, view.nth(1), trail]]" if archive or pause52 or pause54 or pause56 else
+    result = ("prior ++ [[saved, view.nth(1), trail]]" if archive or pause_number is not None else
               "[saved, view.nth(1), trail, prior]")
     route = last_batch.reader_route(
         run, name, f'["{name}"]',
@@ -60,8 +56,7 @@ class RouteWinner(intake.RouteIntake):
             return None
         return "RouteWinner", state, ["Quiet"], [deploy, view]
 
-    def route_winner(self, state, run, height, deploy, preferred, *, archive=False,
-                     pause52=False, pause54=False, pause56=False):
+    def route_winner(self, state, run, height, deploy, preferred, *, archive=False, pause_number=None):
         live = self.route_grant(state, run, height, deploy, preferred)
         if not live:
             return live
@@ -74,17 +69,20 @@ class RouteWinner(intake.RouteIntake):
         prior_index = [*index[:2], dict(index[2], Route=old), spent]
         copy = [*state[:4], prior_index, *state[5:]]
         # The private Rest checks the preceding winner one level down.
-        if pause56:
-            replay, pause = self.replay_start55, 56
-        elif pause54:
-            replay, pause = self.replay_start53, 54
-        elif pause52:
-            replay, pause = self.replay_reservation, 52
+        if pause_number == 58:
+            replay = self.replay_start57
+        elif pause_number == 56:
+            replay = self.replay_start55
+        elif pause_number == 54:
+            replay = self.replay_start53
+        elif pause_number == 52:
+            replay = self.replay_reservation
         else:
+            require(pause_number is None, "unknown private Pause")
             replay = self.route_winner if archive else None
-            pause = None
         prior = self.prior_rest(copy, run, height, deploy, preferred, ["At", number],
-                                fields[1] - model_clients.WINDOW, trail, seal, winner=replay, pause_number=pause)
+                                fields[1] - model_clients.WINDOW, trail, seal, winner=replay,
+                                pause_number=pause_number)
         if not prior:
             return prior
         return [*prior, [saved, claim, trail]] if replay else [saved, claim, trail, prior]

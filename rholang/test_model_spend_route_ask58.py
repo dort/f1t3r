@@ -131,6 +131,11 @@ class Ask58Fixture(Send57Fixture):
 
     def check_timeouts_and_capacity(self, samples=None):
         ref, direct, queued = self.samples() if samples is None else samples
+        self.check_timeouts(queued)
+        for state in (direct, queued):
+            self.check_request_capacity(state, ref, "outcome57")
+
+    def check_timeouts(self, queued):
         for stop in range(22):
             reads = self.pages(queued, self.observed)
 
@@ -142,15 +147,16 @@ class Ask58Fixture(Send57Fixture):
             with self.assertRaises(TimeoutError):
                 self.recovery(RUN, batch, [], capacity=CAPACITY)
             self.assertEqual(len(reads.commands), stop)
+
+    def check_request_capacity(self, state, ref, key):
         size = len(ref.request["payload"])
-        for state in (direct, queued):
-            for limit in (True, size - 1):
-                with self.assertRaises(ValueError):
-                    self.walk(state, capacity=limit)
-            depths = []
-            _, proof = self.walk(state, capacity=size, edit=lambda _, reply: depths.append(levels(reply)))
-            self.assertEqual(depths[0], 17)
-            self.assertEqual(proof["outcome57"]["request_body"], ref.request["payload"].hex())
+        for limit in (True, size - 1):
+            with self.assertRaises(ValueError):
+                self.walk(state, capacity=limit)
+        depths = []
+        _, proof = self.walk(state, capacity=size, edit=lambda _, reply: depths.append(levels(reply)))
+        self.assertEqual(depths[0], 17)
+        self.assertEqual(proof[key]["request_body"], ref.request["payload"].hex())
 
     def check_heads(self, state, later):
         for name, path in (

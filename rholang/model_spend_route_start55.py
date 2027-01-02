@@ -8,14 +8,14 @@ from .protocol import run_id
 
 class RouteStart55(intake.RouteInput55):
     def install(self, run, keys, *, preferred):
-        return winner.install_winner(super().install(run, keys, preferred=preferred), run, pause54=True)
+        return winner.install_winner(super().install(run, keys, preferred=preferred), run, pause_number=54)
 
     def transition(self, state, actor, signal, deploy, *, run, height, preferred):
         if signal != ["RouteStart55"]:
             return super().transition(state, actor, signal, deploy, run=run, height=height, preferred=preferred)
         if actor != "runner":
             return "Ignored", state, ["Quiet"], []
-        view = self.route_winner(state, run, height, deploy, preferred, pause54=True)
+        view = self.route_winner(state, run, height, deploy, preferred, pause_number=54)
         if view is None:
             return None
         return "RouteStart55", state, ["Quiet"], [deploy, view]

@@ -25,7 +25,7 @@ class RouteResult57(started.RouteStart57):
 
     def replay_start57(self, state, run, height, deploy, preferred):
         """Pass the private grant to RouteResult with its checked Pause 56 prefix."""
-        replay = self.route_winner(state, run, height, deploy, preferred, pause56=True)
+        replay = self.route_winner(state, run, height, deploy, preferred, pause_number=56)
         return [*replay[-1], replay[:-1]] if replay else replay
 
 

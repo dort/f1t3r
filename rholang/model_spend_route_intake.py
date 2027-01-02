@@ -7,6 +7,13 @@ from .probe import require
 from .protocol import run_id
 
 
+def pause_history(head):
+    """Both input and grant projections match the same private Pause reply."""
+    # Four fields per turn after the oldest pair, which occupies one field.
+    width = 4 * (head - 21) + 1
+    return "[seal, _, [_, _, events]" + ", _" * (width - 3) + "]"
+
+
 def install_intake(source, run, *, archive=False, pause_number=None):
     """Use the same projection with the private Rest reader for each depth."""
     if pause_number is not None:
@@ -14,9 +21,7 @@ def install_intake(source, run, *, archive=False, pause_number=None):
         depth = {23: "four", 24: "five", 25: "six", 26: "seven"}[head]
         name, reader = f"RouteInput{pause_number + 1}", f"routeInput{pause_number + 1}"
         parent, replay = f"RoutePause{pause_number}", f"routePause{pause_number}"
-        # Four fields per turn after the oldest pair, which occupies one field.
-        width = 4 * (head - 21) + 1
-        history = "[seal, _, [_, _, events]" + ", _" * (width - 3) + "]"
+        history = pause_history(head)
     elif archive:
         name, reader, parent, replay = "RouteOpening", "routeOpening", "RouteArchive", "routeArchive"
         depth, history = "three", "[seal, _, [_, _, events], _, _]"

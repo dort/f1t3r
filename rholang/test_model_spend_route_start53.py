@@ -399,7 +399,7 @@ class Start53Tests(Start53Fixture):
         # Model-only comparison. RouteResult restores the preceding
         # helper for replay. Only the actual outcome may leave the reader.
         def prior(*args):
-            view = self.model.route_winner(*args, pause52=True)
+            view = self.model.route_winner(*args, pause_number=52)
             return [*view[9], view[:9]] if view else view
 
         def project(state):

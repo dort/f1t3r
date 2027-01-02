@@ -1149,3 +1149,59 @@
           (, (Action $v $fifth $fourth $third $second $first $old $writer $local $who $prior $ask $author $input
                      $last $previous $latest $new $route55 $step55 $start55 $current $next $route $step $start
                      Paused $pause $latestStep $kind $heard $opened)))
+
+; The live first debit and the private Pause share one observation
+; height. Link the current source and trail to the consumed job. Only
+; the destination log for this read settles the fifth delivery.
+(exec 118 (, (Paused58 $v $at $fourth $third $history $route $step $start $pause $local $pending $accepted)
+             (PeekAfter58 $v $at 58 $job $events)
+             (Sealed57 $v $at 26 26 $accepted $phase $cursor $pause)
+             (Expected59 $v $pending $job $source $writer $journal Empty)
+             (Key57 $v $step $start $key $key $key)
+             (Claim59 $v Unreported $at 26 $key $journal 26))
+          (, (Prior59 $v $at $key $cursor $source $journal $fourth $third
+                      ($history $route $step $start $pause $local $writer) $accepted)))
+(exec 119 (, (Prior59 $v $at $key $cursor $source $journal $fourth $third $history $accepted)
+             (DestinationStart59 $v $accepted Empty))
+          (, (History59 $v $at $key $cursor $source $journal NoArrival $fourth $third $history)))
+(exec 119 (, (Prior59 $v $at $key $cursor $source $journal $fourth $third $history $accepted)
+             (DestinationStart59 $v $accepted $accepted))
+          (, (History59 $v $at $key $cursor $source $journal Delivered $fourth $third $history)))
+
+; Match the submitted Start to the winning reservation, the debit
+; and the exact POST reconstructed from the sealed history.
+(exec 120 (, (History59 $v $at $key $cursor $source $journal $fifth $fourth $third $history)
+             (Ask59 $v 59 $source $step $cursor $through $context)
+             (StartModel59 $v 59 $source $step $version $route $client)
+             (ModelStarted59 $v 59 $source $step $start $version $route $client $when)
+             (Reserved59 $v 59 $source $step $start $version $route $client $when)
+             (Debit59 $v $source 1 2 $step $start Empty)
+             (Frozen59 $v 59 $source $step $cursor $through $client $start $when $attempt)
+             (Prepared59 $v $route $step $attempt $body)
+             (Rebuilt59 $v $at Unreported 59 $key $source $journal $step $start $client $when
+                        $through $version $route $context $body 1 2 Unknown Unknown))
+          (, (Spent59 $v $fifth $fourth $third $history $client $route $step $start $body)))
+
+; The peer must be empty. The winner can have no request yet or
+; one matching arrival, even when the runner sees the same grant.
+(exec 121 (, (Spent59 $v $fifth $fourth $third $history clientA East1 $step $start $body)
+             (Handler59 $v West1 0 Empty))
+          (, (Selected59 $v $fifth $fourth $third $history East1 $step $start $body)))
+(exec 121 (, (Spent59 $v $fifth $fourth $third $history clientB West1 $step $start $body)
+             (Handler59 $v East1 0 Empty))
+          (, (Selected59 $v $fifth $fourth $third $history West1 $step $start $body)))
+(exec 122 (, (Selected59 $v $fifth $fourth $third $history $route $step $start $body)
+             (Handler59 $v $route 0 Empty))
+          (, (ArrivalStatus59 $v NoArrivalYet $fifth $fourth $third $history $route $step $start)))
+(exec 122 (, (Selected59 $v $fifth $fourth $third $history $route $step $start $body)
+             (Handler59 $v $route 1 Received)
+             (Headers59 $v $route $step $headers)
+             (Arrival59 $v $route $step $headers $body 200))
+          (, (ArrivalStatus59 $v Arrival $fifth $fourth $third $history $route $step $start)))
+(exec 123 (, (ArrivalStatus59 $v $arrival $fifth $fourth $third
+              (((($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+                $route55 $step55 $start55 $current $next) $route57 $step57 $start57 $pause $latestStep $heard)
+              $route $step $start))
+          (, (Action $v $fifth $fourth $third $second $first $old $writer $local $who $prior $ask $author $input
+                     $last $previous $latest $new $route55 $step55 $start55 $current $next $route57 $step57 $start57
+                     Paused $pause $latestStep $heard $arrival $route $step $start)))

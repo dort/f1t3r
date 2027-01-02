@@ -271,7 +271,7 @@ class Start55Tests(Start55Fixture):
         # A private comparison only. Keep the actual outcome in the
         # result even when replaying an Unreported grant under it.
         def prior(*args):
-            view = self.model.route_winner(*args, pause54=True)
+            view = self.model.route_winner(*args, pause_number=54)
             return [*view[13], view[:13]] if view else view
 
         def project(state):

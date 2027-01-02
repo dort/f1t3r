@@ -30,6 +30,22 @@ class Reads(Original):
     model = started.MODEL
 
 
+def handler_rows(rows, atom, ref, handlers, arrival, *, number):
+    """Bind both independent counts and any POST to the prepared request."""
+    route = ref.command[4][2]
+    for target, handler in handlers.items():
+        status = "Received" if arrival and target == route else "Empty"
+        rows.append((f"Handler{number}", target, str(handler.served), status))
+    if arrival:
+        headers = [arrival[k] for k in ("session", "attempt", "path", "has_authorization")]
+        rows.extend([
+            (f"Headers{number}", route, ref.request["request_id"],
+             atom([ref.request["run"], str(ref.request["attempt"]), "/chat/completions", False])),
+            (f"Arrival{number}", route, arrival["request_deploy_id"], atom(headers),
+             atom(base64.b64decode(arrival["body"], validate=True).hex()), str(arrival["status"])),
+        ])
+
+
 def evidence(commands, buffered, ref, view, proof, logs, handlers, arrival=None):
     """Compare the original commands and independent logs with one verified recovery."""
     atom = atoms()
@@ -44,16 +60,7 @@ def evidence(commands, buffered, ref, view, proof, logs, handlers, arrival=None)
     ])
     rows.extend((name + "57", *values) for name, *values in grant_rows(ref, atom, saved, debit, frozen, item))
     route = ref.command[4][2]
-    for target, handler in handlers.items():
-        rows.append(("Handler57", target, str(handler.served), "Received" if arrival and target == route else "Empty"))
-    if arrival:
-        headers = [arrival[k] for k in ("session", "attempt", "path", "has_authorization")]
-        rows.extend([
-            ("Headers57", route, ref.request["request_id"],
-             atom([ref.request["run"], str(ref.request["attempt"]), "/chat/completions", False])),
-            ("Arrival57", route, arrival["request_deploy_id"], atom(headers),
-             atom(base64.b64decode(arrival["body"], validate=True).hex()), str(arrival["status"])),
-        ])
+    handler_rows(rows, atom, ref, handlers, arrival, number=57)
     return rows, (*verdict, writer, "Arrival" if arrival else "NoArrivalYet", route, ref.step, ref.grant[0])
 
 
@@ -88,6 +95,120 @@ class Start57Fixture(Input57Fixture):
         commands = args, bool(previous[2]), ref, handlers, answer, row, target
         for done in self.delivery55(helper)[2:]:
             yield self.finish55(done)[1], commands, (*logs, logs55)
+
+
+    def check_rendered_start(self, number, at, paused_at, pauses, advance):
+        # Evaluate the emitted writes and private calls against the three
+        # actual snapshots. Supply model results for nested observations.
+        tracker = Trackers(self.source)
+        current, prior_name, step = f"routeStart{number}", f"routePause{number - 1}", f"ask{number}"
+
+        def locate(contract, *tokens):
+            begin, = (i + 1 for i, token in enumerate(tracker.tokens)
+                      if token == "contract" and tracker.tokens[i + 1] == contract)
+            end = tracker.tokens.index("contract", begin)
+            tracker.pos, = (i for i in range(begin, end) if tracker.tokens[i:i + len(tokens)] == list(tokens))
+
+        def arguments(contract, name, target):
+            locate(contract, name, "!", "(")
+            tracker.pos += 3
+            terms = []
+            for _ in range(6):
+                terms.append(tracker.expression(","))
+                tracker.take(",")
+            self.assertEqual(tracker.until((")",)), target)
+            return terms
+
+        locate("reserveModel", "archive", "!", "(", "[")
+        tracker.pos += 3
+        debit = tracker.expression(")")
+        opening = arguments("routeGrant", "routeInput", "*replay")
+        live = arguments(current, "routeGrant", "*live")
+        locate(current, "match", "view", "{")
+        tracker.pos += 3
+        pattern = tracker.expression("=>")
+        locate(current, "if", "(", "trail")
+        history = tracker.action("history")
+        resting = arguments(current, prior_name, "*found")
+        locate(current, "match", "prior", "{")
+        branch = tracker.action()
+
+        def snapshot(state):
+            facts, store, job, decisions, index, _, marker, journal, *_ = state
+            return model_flat.pack([facts, store, job, [decisions, journal, marker], index, at])
+
+        checked = caught = 0
+        for client, pause in pauses:
+            _, asked, won, *_ = advance(pause, client)
+            facts, store, job, journal, index, height = snapshot(won)
+            view = self.view(won, ["RouteGrant"], height)
+            prior = self.view(pause, [f"RoutePause{number - 1}"], height)
+            env = dict(view=view, prior=prior, facts=facts, store=store, job=job, journal=journal,
+                       index=index, height=height)
+            self.assertEqual([read(term, env) for term in live], snapshot(won))
+            self.assertTrue(bind(pattern, view, env))
+
+            # The new source has its own allowance. RouteGrant restores
+            # the previous debit and Step marker but still sees the live
+            # Route. Only the private Pause needs the earlier Route as well.
+            original = snapshot(asked)
+            source = job[1][1]
+            self.assertNotEqual(original[4][3][0], source)
+            self.assertEqual(read(debit, dict(index=original[4], details=view[0], input=source, ask=step,
+                                              spent=0, summary=[])), index)
+            original[4][2]["Route"] = view[0]
+            self.assertEqual([read(term, dict(env, step=step, input=source, recipe=job[5]))
+                              for term in opening], original)
+            env["before"] = tracker.evaluate(history, env)
+            self.assertEqual([read(term, env) for term in resting], snapshot(pause))
+            self.assertEqual(index, snapshot(won)[4])
+            expected = self.view(won, [f"RouteStart{number}"], height)
+            self.assertEqual(expected, [*prior, view[:3]])
+            self.assertEqual(tracker.evaluate(branch, env), expected)
+            self.assertEqual(tracker.evaluate(branch, dict(env, prior=prior[:-1])), [])
+            different = deepcopy(prior)
+            different[0][0][0][3] = "wrong"
+            self.assertEqual(tracker.evaluate(branch, dict(env, prior=different)), [])
+            if prior[2][2]:
+                through = paused_at + model_clients.WINDOW
+                self.assertEqual(tracker.evaluate(branch, dict(env, through=through)), expected)
+                self.assertEqual(tracker.evaluate(branch, dict(env, through=through - 1)), [])
+            checked += 1
+
+            if not pause[2] and pause[7] and pause[7][2][1] == "send47":
+                short = self.view(won, ["RouteReservation"], height)
+                changed = deepcopy(won)
+                changed[7][2][1] = "send45"
+                self.assertTrue(short)
+                self.assertEqual(self.view(changed, ["RouteReservation"], height), short)
+                self.assertEqual(self.view(changed, [f"RouteStart{number}"], height), [])
+                with self.assertRaises(ValueError):
+                    self.walk(changed)
+                caught += 1
+        return checked, caught
+
+    def check_start_guards(self, number):
+        check_replies.check(self.source.replace('reply!({"run":', 'reply!({"height": height, "run":'))
+        for anchor, edits in (
+            (f'["RouteStart{number}"]]', (
+                ('actor == "runner"', 'actor == "helper"'), ("@journal <<-", "@journal <-"),
+                ("@index <<-", "@index <-"), ("height, *result", "0, *result"))),
+            (f"contract routeStart{number}(", (
+                ("routeGrant!(", "routeReservation!("), ("journal, index, height", "journal, index, 0"),
+                ("index.nth(2).contains(saved.nth(0))", "false"), ("[], journal.nth(1)", "[], []"),
+                ("slice(0, 4)", "slice(0, 5)"), (f"routePause{number - 1}!(", f"routePause{number - 3}!("),
+                ("store, before.nth(0)", "[], before.nth(0)"), ("before.nth(0)", "[]"),
+                ("[seal, _, [_, _, events], _", "[seal, _, [_, _, events]"), ("before.nth(1)", "[]"),
+                ('.set("Route", old)', ""),
+                ("old), spent", "old), index.nth(3)"), ("seal != view.nth(3)", "false"),
+                ("through - 4", "height"), ("prior ++", "[] ++"), ("view.nth(1), trail", "view.nth(1), []"))),
+        ):
+            offset = self.source.index(anchor)
+            for old, new in edits:
+                changed = self.source[:offset] + self.source[offset:].replace(old, new, 1)
+                self.assertNotEqual(changed, self.source)
+                with self.subTest(old=old), self.assertRaises(ValueError):
+                    check_replies.check(changed)
 
 
 class Start57Tests(Start57Fixture):
@@ -228,99 +349,14 @@ class Start57Tests(Start57Fixture):
             yield [(*r[:2], "2", r[3]) if r[:2] == ("Handler57", route) else r for r in rows], None
 
     def test_rendered_debit_open_question_and_private_pause(self):
-        # Evaluate the emitted writes and private calls against the three
-        # actual snapshots. Supply model results for nested observations.
-        tracker = Trackers(self.source)
-
-        def locate(contract, *tokens):
-            begin, = (i + 1 for i, token in enumerate(tracker.tokens)
-                      if token == "contract" and tracker.tokens[i + 1] == contract)
-            end = tracker.tokens.index("contract", begin)
-            tracker.pos, = (i for i in range(begin, end) if tracker.tokens[i:i + len(tokens)] == list(tokens))
-
-        def arguments(contract, name, target):
-            locate(contract, name, "!", "(")
-            tracker.pos += 3
-            terms = []
-            for _ in range(6):
-                terms.append(tracker.expression(","))
-                tracker.take(",")
-            self.assertEqual(tracker.until((")",)), target)
-            return terms
-
-        locate("reserveModel", "archive", "!", "(", "[")
-        tracker.pos += 3
-        debit = tracker.expression(")")
-        opening = arguments("routeGrant", "routeInput", "*replay")
-        live = arguments("routeStart57", "routeGrant", "*live")
-        locate("routeStart57", "match", "view", "{")
-        tracker.pos += 3
-        pattern = tracker.expression("=>")
-        locate("routeStart57", "if", "(", "trail")
-        history = tracker.action("history")
-        resting = arguments("routeStart57", "routePause56", "*found")
-        locate("routeStart57", "match", "prior", "{")
-        branch = tracker.action()
-
-        def snapshot(state):
-            facts, store, job, decisions, index, _, marker, journal, *_ = state
-            return model_flat.pack([facts, store, job, [decisions, journal, marker], index, 21527])
-
-        checked = caught = 0
-        for client, pause in self.pauses56():
-            _, asked, won, *_ = self.after_pause56(pause, client)
-            facts, store, job, journal, index, height = snapshot(won)
-            view = self.view(won, ["RouteGrant"], height)
-            prior = self.view(pause, ["RoutePause56"], height)
-            env = dict(view=view, prior=prior, facts=facts, store=store, job=job, journal=journal,
-                       index=index, height=height)
-            self.assertEqual([read(term, env) for term in live], snapshot(won))
-            self.assertTrue(bind(pattern, view, env))
-
-            # The new source has its own allowance. RouteGrant restores
-            # the previous debit and Step marker but still sees the live
-            # Route. Only RoutePause56 needs the earlier Route as well.
-            original = snapshot(asked)
-            source = job[1][1]
-            self.assertNotEqual(original[4][3][0], source)
-            self.assertEqual(read(debit, dict(index=original[4], details=view[0], input=source, ask="ask57",
-                                              spent=0, summary=[])), index)
-            original[4][2]["Route"] = view[0]
-            self.assertEqual([read(term, dict(env, step="ask57", input=source, recipe=job[5]))
-                              for term in opening], original)
-            env["before"] = tracker.evaluate(history, env)
-            self.assertEqual([read(term, env) for term in resting], snapshot(pause))
-            self.assertEqual(index, snapshot(won)[4])
-            expected = self.view(won, ["RouteStart57"], height)
-            self.assertEqual(expected, [*prior, view[:3]])
-            self.assertEqual(tracker.evaluate(branch, env), expected)
-            self.assertEqual(tracker.evaluate(branch, dict(env, prior=prior[:-1])), [])
-            different = deepcopy(prior)
-            different[0][0][0][3] = "wrong"
-            self.assertEqual(tracker.evaluate(branch, dict(env, prior=different)), [])
-            if prior[2][2]:
-                through = 21500 + model_clients.WINDOW
-                self.assertEqual(tracker.evaluate(branch, dict(env, through=through)), expected)
-                self.assertEqual(tracker.evaluate(branch, dict(env, through=through - 1)), [])
-            checked += 1
-
-            if not pause[2] and pause[7] and pause[7][2][1] == "send47":
-                short = self.view(won, ["RouteReservation"], height)
-                changed = deepcopy(won)
-                changed[7][2][1] = "send45"
-                self.assertTrue(short)
-                self.assertEqual(self.view(changed, ["RouteReservation"], height), short)
-                self.assertEqual(self.view(changed, ["RouteStart57"], height), [])
-                with self.assertRaises(ValueError):
-                    self.walk(changed)
-                caught += 1
-        self.assertEqual((checked, caught), (128, 2))
+        counts = self.check_rendered_start(57, 21527, 21500, self.pauses56(), self.after_pause56)
+        self.assertEqual(counts, (128, 2))
 
     def test_first_read_of_outcome_26_needs_the_six_seals(self):
         # Exercise the next private boundary without exposing a public
         # outcome reader. The stored outcome must replace Unreported.
         def prior(*args):
-            view = self.model.route_winner(*args, pause56=True)
+            view = self.model.route_winner(*args, pause_number=56)
             return [*view[17], view[:17]] if view else view
 
         def project(state):
@@ -544,21 +580,4 @@ class Start57Tests(Start57Fixture):
                 self.walk(won, edit=collide)
 
     def test_guard_the_single_peek_and_private_index(self):
-        check_replies.check(self.source.replace('reply!({"run":', 'reply!({"height": height, "run":'))
-        for anchor, edits in (
-            ('["RouteStart57"]]', (('actor == "runner"', 'actor == "helper"'), ("@journal <<-", "@journal <-"),
-                                   ("@index <<-", "@index <-"), ("height, *result", "0, *result"))),
-            ("contract routeStart57(", (
-                ("routeGrant!(", "routeReservation!("), ("journal, index, height", "journal, index, 0"),
-                ("index.nth(2).contains(saved.nth(0))", "false"), ("[], journal.nth(1)", "[], []"),
-                ("slice(0, 4)", "slice(0, 5)"), ("routePause56!(", "routePause54!("),
-                ("before.nth(0)", "[]"), ("before.nth(1)", "[]"), ('.set("Route", old)', ""),
-                ("old), spent", "old), index.nth(3)"), ("seal != view.nth(3)", "false"),
-                ("through - 4", "height"), ("prior ++", "[] ++"), ("view.nth(1), trail", "view.nth(1), []"))),
-        ):
-            offset = self.source.index(anchor)
-            for old, new in edits:
-                changed = self.source[:offset] + self.source[offset:].replace(old, new, 1)
-                self.assertNotEqual(changed, self.source)
-                with self.subTest(old=old), self.assertRaises(ValueError):
-                    check_replies.check(changed)
+        self.check_start_guards(57)
