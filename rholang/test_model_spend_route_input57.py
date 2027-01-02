@@ -103,7 +103,7 @@ class Input57Fixture(Pause56Fixture):
         helper = self.helper55(previous, B)[0]
         return [self.finish55(done)[1] for done in self.delivery55(helper)[2:]]
 
-    def compare_projections(self, previous, client, scenarios, key, *, histories=None):
+    def compare_projections(self, previous, client, scenarios, key, *, histories=None, verify=None):
         # Interning hides payload differences once the exact byte comparisons
         # have passed. Run every recovery, but send each distinct fact vector
         # to MORK once. Equal vectors must predict the same complete verdict.
@@ -134,6 +134,8 @@ class Input57Fixture(Pause56Fixture):
             if pending:
                 counts.update(compare_actions(Path(mork), "model_spend_route_winner.mm2", pending))
             self.assertEqual(counts, Counter(v[0] if v else "withheld" for v in projections.values()))
+        if verify is not None:
+            verify(projections.items())
         return outcomes, len(seen), withheld
 
     def check_rendered_input(self, number, at, paused_at, pauses, advance, restore):
