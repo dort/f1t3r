@@ -2126,3 +2126,75 @@
                      $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
                      Paused $pause60 $step60 $writer61 $route61 $step61 $start61 Paused $pause62 $step62 $writer63
                      $route63 $step63 $start63 Paused $pause64 $step64 $writer65 $arrival $route $step $start)))
+
+; At outcome 30, the private Start at head 29 explains the grant.
+; Only the live read determines the phase. Check the predecessor,
+; the eight destinations and the absence of a new dispatch.
+(exec 144 (, (Paused64 $v $at $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $local $pending $accepted)
+             (PeekAfter64 $v $at 64 $job $events)
+             (Sealed63 $v $at 29 29 $accepted $confirmed $cursor $pause)
+             (Expected65 $v $pending $job $source $writer $journal Empty)
+             (Key63 $v $step $start $key $key $key)
+             (Head65 $v $at 30 $key $journal $phase 30 30)
+             (OutcomeOnly65 $v 0 0 0))
+          (, (Prior65 $v 30 $phase $at $key $cursor $source $journal $seventh $sixth $fifth $fourth $third
+                      ($history $route $step $start $pause $local $writer) $accepted)))
+
+; Arrival of send63 requires a separate eighth destination log.
+(exec 145 (, (Prior65 $v 30 $phase $at $key $cursor $source $journal $seventh $sixth $fifth $fourth $third $history $accepted)
+             (DestinationResult65 $v $accepted Empty))
+          (, (History65 $v 30 $phase $at $key $cursor $source $journal NoArrival $seventh $sixth $fifth $fourth $third $history)))
+(exec 145 (, (Prior65 $v 30 $phase $at $key $cursor $source $journal $seventh $sixth $fifth $fourth $third $history $accepted)
+             (DestinationResult65 $v $accepted $accepted))
+          (, (History65 $v 30 $phase $at $key $cursor $source $journal Delivered $seventh $sixth $fifth $fourth $third $history)))
+
+; A NoReply can survive both sides of the first arrival.
+; Match the report and any late reply to the submitted writers.
+(exec 148 (, (Selected65 $v 30 Held Held $eighth $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body)
+             (ReportModel65 $v $client $step $start $report NoReply)
+             (ModelReport65 $v $report $report NoReply $late)
+             (Reported65 $v $report NoReply $late)
+             (ExpectedLate65 $v $late))
+          (, (Hold65 $v $eighth $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body $late)))
+(exec 149 (, (Hold65 $v $eighth $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body Empty)
+             (Handler65 $v $route 0 Empty))
+          (, (ResultStatus65 $v NoArrivalYet $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start)))
+
+; Count the original request even if the client has already
+; reported NoReply. Check its headers against the prepared POST.
+(exec 147 (, (Handler65 $v $route 1 Received)
+             (Headers65 $v $route $step $headers)
+             (Exchange65 $v $route $step $headers $body 200 $response))
+          (, (Received65 $v $route $step $body $response)))
+(exec 149 (, (Hold65 $v $eighth $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body Empty)
+             (Received65 $v $route $step $body $response)
+             (Unrecorded65 $v $response))
+          (, (ResultStatus65 $v Arrived $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start)))
+(exec 149 (, (Hold65 $v $eighth $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body $late)
+             (Received65 $v $route $step $body $response)
+             (LateAnswer65 $v $client $step $start $late $response))
+          (, (ResultStatus65 $v Late $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start)))
+
+(exec 149 (, (Selected65 $v 30 $phase $status $eighth $seventh $sixth $fifth $fourth $third $history $client $route $step $start $body)
+             (Received65 $v $route $step $body $response)
+             (AnswerModel65 $v $client $step $start $note $value $response)
+             (ModelNote65 $v $note $value $response $delivery $job)
+             (Answer65 $v $note $value $response $delivery $job))
+          (, (Noted65 $v $phase $status $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $delivery $job)))
+(exec 150 (, (Noted65 $v Offered Offered $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start Empty Empty))
+          (, (ResultStatus65 $v Offered $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start)))
+(exec 150 (, (Noted65 $v Helper Started $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $delivery $job)
+             (Started65 $v $delivery $job))
+          (, (ResultStatus65 $v Started $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start)))
+
+(exec 151 (, (ResultStatus65 $v $arrival $eighth $seventh $sixth $fifth $fourth $third
+              ((((((($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+                  $route55 $step55 $start55 $current $next) $route57 $step57 $start57 $pause $latestStep $heard)
+                $route59 $step59 $start59 $pause60 $step60 $writer61) $route61 $step61 $start61 $pause62 $step62 $writer63)
+                $route63 $step63 $start63 $pause64 $step64 $writer65)
+              $route $step $start))
+          (, (Action $v $eighth $seventh $sixth $fifth $fourth $third $second $first $old $writer $local $who $prior $ask
+                     $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
+                     $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
+                     Paused $pause60 $step60 $writer61 $route61 $step61 $start61 Paused $pause62 $step62 $writer63
+                     $route63 $step63 $start63 Paused $pause64 $step64 $writer65 Outcome $arrival $route $step $start)))
