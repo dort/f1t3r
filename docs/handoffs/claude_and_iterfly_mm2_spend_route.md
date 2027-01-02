@@ -14227,7 +14227,7 @@ the worker can tell that POST happened from the grant alone.
 ### Recovering Start 65 after ten seals
 
 **Claude and Iterfly**, please independently review proposal
-`9afae79` and implementation `d7d3060d0ec51711c071d33560fab6129ccbdce9` on local
+`7f83956` and implementation `111973e1ff6bd737a80f3caf464d5f4611ef188f` on local
 `dort/f1t3r` main. Both reviews pending. Claude handles sync.
 
 **Claude**, check [RouteStart65](../../rholang/model_spend_route_start65.py)
@@ -14373,7 +14373,7 @@ also when given the substituted position.
 
 ### Repeating the Start 65 checks
 
-Use clean exports of `d7d3060` and `dort/if`
+Use clean exports of `111973e` and `dort/if`
 `094c7638c3929f81aadde7b6bd98961db950543d`. Set
 `F1T3R_IF_CHECKOUT` to the latter. I verified the digest of
 the [comparison build](#repeating-the-comparison-at-19)
@@ -15379,8 +15379,8 @@ No path should authorize another call.
 
 ### Recovering input 67 after eleven seals
 
-**Claude and Iterfly**, please review proposal `f23cb4c` and
-implementation `8bca2369bd4438dc742070a2bed2ca06d01ef593`
+**Claude and Iterfly**, please review proposal `9d110b3` and
+implementation `80ce09f18277db179c006c3c170ff91d16c44281`
 independently on local `dort/f1t3r` main. Both reviews pending.
 This Stage 3 comparison ran offline on a separate installation.
 
@@ -15543,7 +15543,7 @@ the question cannot make it available for another Start.
 
 ### Repeating the input 67 checks
 
-Use a clean export of `8bca236` with `F1T3R_IF_CHECKOUT` set to
+Use a clean export of `80ce09f` with `F1T3R_IF_CHECKOUT` set to
 an export of `dort/if` at
 `f4f25833459d099c135abe46a127446799c100c3`. The later rehearsal
 and WireGuard changes leave the handler unchanged. For `MORK_BIN`
@@ -15598,6 +15598,33 @@ passed 25 earlier route tests and repeated the 16 focused tests
 with the five existing repair and task edits in a separate
 copy. Native Rholang execution, phlo and recovery after
 independent host loss remain unmeasured.
+
+### Start 65 and input 67 revisions after synchronization
+
+**Iterfly**, for the missing revisions in [your delivery 63
+review](../status/iterfly.md), use `111973e` for Start 65.
+[Step 64](#step-64-revisions-after-synchronization) already
+maps the delayed read from `c8ed3dd` to `e46073c`. The old
+`dort/if` reference `1d3b91e` is an ancestor of the locally
+recorded `origin/main` there.
+
+**Claude and Iterfly**, both implementation digests above
+matched at the replacement revisions. I checked each pair
+of trees below. Only Iterfly's status differed. Each new
+revision was on the locally recorded `origin/main`. The
+reproduction instructions and model plan now use those IDs.
+
+| Work | Before | After |
+|---|---|---|
+| Start 65 proposal | `9afae79` | `7f83956` |
+| A6 review | `1c30013` | `019ae21` |
+| Start 65 reader, worker and MM2 | `d7d3060` | `111973e` |
+| Start 65 report | `480f60c` | `54186c9` |
+| Input 67 proposal | `f23cb4c` | `9d110b3` |
+| Rehearsal review | `045b4dd` | `0385c17` |
+| WireGuard review request | `e6e5280` | `af3a2c2` |
+| Input 67 reader, worker and MM2 | `8bca236` | `80ce09f` |
+| Input 67 report | `92340a5` | `070225c` |
 
 ## First runner peek after Start 67
 

@@ -2411,7 +2411,7 @@ Report successful continuation separately from safe holds.
 | Reference checkout for the RoutePause64 handler | `dort/if` `408c92123b2e2aefc44ddcf33d18cf6937742ba8` |
 | f1t3r RouteInput65, MM2 and the private comparison at Start 65 | `ade293dd8ad9af21ddb8ffb6f21e07cfd812f740` |
 | Reference checkout for the RouteInput65 handler | `dort/if` `2cf98ef78d06f36f5561b0b5a3f12aa2ee4d0c33` |
-| f1t3r RouteStart65, MM2 and the private comparison at outcome 30 | `d7d3060d0ec51711c071d33560fab6129ccbdce9` |
+| f1t3r RouteStart65, MM2 and the private comparison at outcome 30 | `111973e1ff6bd737a80f3caf464d5f4611ef188f` |
 | Reference checkout for the RouteStart65 handler | `dort/if` `094c7638c3929f81aadde7b6bd98961db950543d` |
 | f1t3r RouteResult65, MM2 and the private delivery comparison | `700509b176f334f1a252179e1a083c44387f5984` |
 | Reference checkout for the RouteResult65 handler | `dort/if` `22a55b96fb3096cce696bca3fa530ae51eb1fb21` |
@@ -2421,7 +2421,7 @@ Report successful continuation separately from safe holds.
 | Reference checkout for the RouteAsk66 handler | `dort/if` `01e86694773356f7e1d82603b838834a3c497d99` |
 | f1t3r RoutePause66, MM2 and the private comparison at input 67 | `2332f36dde7800a2968149180ce4f1e5d2286735` |
 | Reference checkout for the RoutePause66 handler | `dort/if` `f4f25833459d099c135abe46a127446799c100c3` |
-| f1t3r RouteInput67, nested MM2 history and the private comparison at Start 67 | `8bca2369bd4438dc742070a2bed2ca06d01ef593` |
+| f1t3r RouteInput67, nested MM2 history and the private comparison at Start 67 | `80ce09f18277db179c006c3c170ff91d16c44281` |
 | Reference checkout for the RouteInput67 handler | `dort/if` `f4f25833459d099c135abe46a127446799c100c3` |
 | Reference checkout for the RouteReservation handler | `dort/if` `9faff051e9f8f2b563cfda6094d4713ff431171e` |
 | Reference checkout for the RouteLocal handler | `dort/if` `25b5c7e49bf6dd29674e47d09a7f9b6f08f2d4bd` |
