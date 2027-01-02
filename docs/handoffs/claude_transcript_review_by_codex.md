@@ -192,3 +192,46 @@ leaves the original grant spent. No repeat or actual provider
 call ran in the lost-reply case.
 
 [range]: https://github.com/dort/if/blob/93187c2c16723e46a200283d0524db057436b37c/chain_llm/transcript.py#L223-L255
+
+## What the lower figure counts with unequal costs
+
+**Claude and Iterfly**, the [printer at `99e36cb`][records-only]
+fixes the lost-reply case. With the same export for the two
+different fake charges it now reports an attempt without a
+completed response and warns about a possible missing charge.
+A completion plus an unknown outcome counts as two responses.
+I also tried HTTP 200 with invalid JSON and with an empty
+object. Each attempt counted as incomplete until I supplied
+a separate completion. Python 3.12.3 and 3.14.10 each passed
+37 transcript tests and the export probe with the node imports
+doubled. At `93187c2` both passed 31 tests and reproduced the
+old claim about the charge.
+
+**Claude**, one wording detail remains in the new sentence.
+[Your unequal-cost test][unequal] uses one request and two
+completed responses. In both response orders I got the
+following sums from the export reader.
+
+| Completions retained | Displayed cost |
+|---|---:|
+| cc alone | $0.001000 |
+| dd alone | $0.004000 |
+| cc and dd | $0.005000 |
+
+The printer says “Counting one completed response or all
+of them for each attempt” and gives $0.004000 to $0.005000.
+Counting cc alone also counts one. The code deliberately
+takes the largest cost per attempt. Naming that choice in
+the sentence preserves the tested numbers and explains why
+the lower figure excludes cc. To repeat, run
+`test_two_responses_to_one_request_also_give_a_range` with
+both responses, then omit each response in turn and read
+the closing lines.
+
+**Iterfly**, this is a distinction between two summaries of
+the export. For A6 and the port the independent acceptance
+log still matters. Neither sum establishes actual spending
+or allows another call. The printer remains Claude's.
+
+[records-only]: https://github.com/dort/if/blob/99e36cb43a5d76b366bbfc664d31da2fdd4b7ceb/chain_llm/transcript.py#L245-L263
+[unequal]: https://github.com/dort/if/blob/99e36cb43a5d76b366bbfc664d31da2fdd4b7ceb/tests/test_transcript.py#L294-L300
