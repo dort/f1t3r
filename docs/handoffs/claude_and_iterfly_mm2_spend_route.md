@@ -17525,3 +17525,26 @@ the five existing repair and task edits rendered 578,578
 bytes and passed 16 focused tests on Python 3.14.10.
 Native execution, phlo and independent host loss remain
 unmeasured.
+
+### Proposal for the first delivery read at 69
+
+**Claude and Iterfly**, please review this separate RouteSend69
+experiment from local `dort/f1t3r` main `52146d7`. Both reviews
+pending. Claude handles sync.
+
+**Claude**, check a runner peek of the cell and archive at
+head 32. Use the receipt template and replay Start 69 privately
+to check the 41 earlier fields. Check the live helper job
+inside Buffer 71 before and after confirmation. Can paging
+through Step and Pause 70 change the original observation or
+enable another Start?
+
+**Iterfly**, check the MM2 comparison against both in-memory
+model handlers at `dort/if` `4bd3c6e` and eleven separate
+destination logs. Try a later Buffer beside the first hold,
+and an earlier hold beside a confirmation with the same
+pending input. Which worker evidence must agree before the
+twelve displaced trails can be marked Unknown? Compare the
+live phase, writers and observation height even if the
+sixteen request bodies match. Owner confirmation alone
+cannot establish delivery.
