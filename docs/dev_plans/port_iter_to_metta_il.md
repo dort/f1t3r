@@ -1545,9 +1545,18 @@ the original input and any routed Step against the first peek.
 the runner recovered ten seals and the spent grant at head
 29 together. A replacement reconstructed fourteen requests.
 Only the handler logs distinguished arrival of the last POST.
-The original grant stayed spent in both cases. A first read
-after outcome 30 still needs to join the actual phase to all
-ten seals. The private replay alone cannot establish that phase.
+The original grant stayed spent in both cases. The private
+replay alone cannot establish the live phase after outcome 30.
+
+[At outcome 30](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-outcome-30-after-ten-seals)
+one runner peek joined the live report, late answer, Note or
+helper claim to the ten seals. The worker checked checkpoint
+26 and the previous Step and Start before paging. All fourteen
+request bodies could agree across different outcome writers.
+MM2 checked the submissions and logs separately. A first read
+after a delivery hold or confirmation still needs to recover
+the actual decision and any pending input. Buffer 67 can
+erase the writer of Resume 65.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).

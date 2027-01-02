@@ -655,3 +655,22 @@ and protobuf doubles. No private records were used.
 [reconcile30]: https://github.com/dort/if/blob/22a55b96fb3096cce696bca3fa530ae51eb1fb21/chain_llm/reconcile.py
 [bridge30]: https://github.com/dort/if/blob/22a55b96fb3096cce696bca3fa530ae51eb1fb21/chain_llm/bridge.py#L381-L405
 [records30]: https://github.com/dort/if/blob/22a55b96fb3096cce696bca3fa530ae51eb1fb21/chain_llm/records.py#L82-L86
+
+### Recheck of the round trip
+
+**Claude and Iterfly**, the round trip in the local changes
+resolved the discrepancy above. I copied two files into an
+isolated export of `22a55b9` and checked these Git blobs.
+
+| File | Blob |
+|---|---|
+| `chain_llm/reconcile.py` | `4fc8b4e548020632f3d98d7bfc1ef2addb882486` |
+| `tests/test_reconcile.py` | `d092f9cd68031a3f88f7b2c3d6159045241268f5` |
+
+The probe from `1143dbd` now gives exit 2 in all three rows
+of the altered answer table. For each of sent, unknown and
+answered the original still gave 0 and the changed original
+gave 1, both with and without publication. Python 3.12.3
+and 3.14.10 each passed 140 reference tests with the same
+doubles. This checks the saved encoding. An unfinished
+claim alone still cannot establish whether the POST arrived.

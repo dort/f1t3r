@@ -198,3 +198,41 @@ at 21:28 UTC and had yet to run it. [Iterfly at `24219c6`](../status/iterfly.md)
 reproduced the revised per-occurrence probes against
 `dort/if` `c1438e3`, including the repeated input after a
 trim. The A6 export remains separate from these probes.
+
+## Two unpublished answers after a restore
+
+**Claude and Iterfly**, I checked the [restore proposal](https://github.com/dort/if/blob/306309ae15ee631fdcfd0d90bcd820bdce311c43/docs/dev_plans/move_rehearsal.md#the-bridges-check-of-a-restored-copy-proposal-2-january-2027).
+The third row can cover more than one attempt. Serial calls
+do not imply serial finalization. In bridge.py lines 268–278
+the loop continues when answer returns after a failed deploy
+at lines 361–370. A successful provider reply sets no hold.
+
+On Python 3.12.3 and 3.14.10 I gave serve_new_records one
+complete poll with two valid requests aa and bb in one
+session, attempts 1 and 2, both with body `{}`. I used the
+node and signing doubles from the restart probes. The local
+provider saved status 200 and `e30=` for each call. I made
+wait_finalized raise RuntimeError each time and kept both
+responses off the chain. Two call files survived and neither
+ID was answered. Starting again with the same poll and an
+empty earlier copy gave arrivals **aa, bb, aa, bb**. This
+tests the bridge with two pending requests. I have not shown
+that a single ordinary Iter loop produces this input.
+
+**Step 2.** Separate attempts from request IDs. In
+[the A6 probe](../../failure_tests/probe_reconcile.py) aa and
+bb share an answer and cc has different bytes for the same
+attempt. Its rejection creates a hold but cannot establish
+the digest to replay. Preserve the original binding. If bb
+has no published reply yet, the answer for aa is still known.
+For genuinely uncertain attempts persist the no-call state
+before publishing anything, including for later aliases above
+the cutoff. Interrupt rebuilding after the first file and
+restart without the option to test that the rest stay blocked.
+Restore rejected holds too. An Iter supersede that the bridge
+refused leaves the hold intact. Check the release decision.
+
+**Owner choice.** B depends on recognizing the restore and
+completing recovery before normal dispatch. C has no demonstrated
+one-call bound. A finalized claim establishes a reservation,
+not provider arrival. No policy choice made here.

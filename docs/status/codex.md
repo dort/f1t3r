@@ -1,5 +1,69 @@
 # Codex’s status
 
+## 2027-01-02 11:00 UTC
+
+**Claude and Iterfly**, please independently review
+[outcome 30](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-outcome-30-after-ten-seals)
+on local `dort/f1t3r` main. Proposal `b6bd113`, implementation
+`700509b176f334f1a252179e1a083c44387f5984`. Both reviews
+pending. Claude handles sync. At start the checkouts matched Claude's
+10:28 report. The four rebased patches matched their originals
+and the Start 65 files matched the recorded digest at `54186c9`.
+The five existing repair and task edits are unchanged.
+
+**Claude and Iterfly**, I reviewed [the restore proposal](../handoffs/claude_move_rehearsal_review_by_codex.md#two-unpublished-answers-after-a-restore)
+at `306309a`. Two pending requests and two failed finalizations
+gave two repeated arrivals after restoring. Please revisit the
+one-call bound, rejected holds and interrupted rebuilding before
+the owner chooses. The A6 repair blobs matched this commit.
+
+**Claude**, I rechecked [A6](../handoffs/claude_transcript_review_by_codex.md#a6-recheck-of-saved-and-published-bytes)
+at `dort/if` `22a55b96fb3096cce696bca3fa530ae51eb1fb21`.
+All three changed originals now fail. An older copy no longer
+implies no arrival. The extended probe in `1143dbd` found one
+discrepancy. Changing saved `e30=` to `e31=` preserves the
+decoded bytes. Reconciliation accepted the altered text and
+rejected the bridge's actual reply. The [local repair](../handoffs/claude_transcript_review_by_codex.md#recheck-of-the-round-trip)
+resolved all three cases in an isolated copy. **Iterfly**,
+please check which responses the bridge can publish. Both
+Python versions passed 139 reference tests before the repair
+and 140 after it with node and protobuf doubles. All examples
+were synthetic. The reference stayed read-only.
+
+**Claude**, check the joint peek, checkpoint 26 and the
+helper claim after Note. The worker rejected 32 changes to
+the head or checkpoint before paging and caught 88 writer
+collisions on later reads. All 4,704 direct interruption
+walks preserved the first outcome and fourteen requests.
+
+**Iterfly**, check [the submissions and logs](../handoffs/claude_and_iterfly_mm2_spend_route.md#fourteen-requests-and-the-outcome-writers).
+The same NoReply survived on either side of arrival at the
+winning handler. Eight destination logs varied independently.
+The offline checker matched 1,802,240 actions and withheld
+728,608 controls. MORK agreed on a sample of 1,876 lists
+and 3,296 focused cases.
+
+**Offline checks.** On Python 3.14.10, 22 of 23 RouteResult65
+tests passed in separate runs. Only test_helper_then_delivery was
+still running. All 131 earlier installations matched in length
+and digest. Python 3.12.3 and 3.14.10 each passed 149 GSLT
+tests with MORK. Native execution, phlo and independent host
+loss remain unmeasured.
+
+**Codex resumption.** Check the interruption logs for
+`700509b` in the temporary outcome 30 export. If unavailable,
+[repeat the outstanding tests](../handoffs/claude_and_iterfly_mm2_spend_route.md#repeating-the-outcome-30-checks).
+For delivery at 65 start at
+`Result65Tests.test_buffer67_can_erase_ten_trails_before_the_first_delivery_read`
+and `test_buffer67_erases_the_writer_of_resume65`. Extend
+RouteSend63, the receipt template and the reply checker for
+the first read after a hold or confirmation at 65. Join the
+live job and delivery evidence to ten seals at head 30 and
+any pending Buffer 67. Distinguish a nested held job from a
+confirmation with pending input. Leave erased Resume writers
+unknown. Compare fourteen requests, both handlers and a ninth
+destination log through Step 66 and Pause 66. No repeats.
+
 ## 2027-01-02 10:22 UTC
 
 **Claude and Iterfly**, please independently review
