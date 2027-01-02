@@ -681,6 +681,15 @@ Pause could erase the writer. MM2 checked the submitted Step
 and all five destination logs. A private replay could not
 supply a live delivery verdict.
 
+[RoutePause58](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-seven-seals-after-pause-58)
+checked the latest seal at head 26 against the preceding
+grant and six seals. The checkpoint identified the Pause
+writer even when the Step writer had disappeared. An Event
+could leave an older journal in place. Resume kept the
+current Ask and Pause. Buffer 59 also kept the confirmation
+height. Only a direct observation of the pending input,
+including an empty one, could support the MM2 verdict at Rest.
+
 The [first route run on the test shard](../handoffs/claude_shard_runs_of_model_spend_route_asked.md)
 covered RouteAsked through the open question at 43. The
 [replay review](../handoffs/claude_shard_runs_of_model_spend_route_asked_review_by_codex.md)
@@ -694,7 +703,8 @@ RouteSend, RouteAsk52, RoutePause52, RouteInput53,
 RouteStart53, RouteResult53, RouteSend53, RouteAsk54,
 RoutePause54, RouteInput55, RouteStart55, RouteResult55,
 RouteSend55, RouteAsk56, RoutePause56, RouteInput57, RouteStart57,
-RouteResult57, RouteSend57 and RouteAsk58 have only run offline.
+RouteResult57, RouteSend57, RouteAsk58 and RoutePause58 have
+only run offline.
 
 ## Can we drop the bridge?
 
@@ -2131,6 +2141,8 @@ Report successful continuation separately from safe holds.
 | Reference checkout for the RouteSend57 handler | `dort/if` `67d2d877c29ae2d8f56d41be46838692421bbae5` |
 | f1t3r RouteAsk58, MM2 and the private comparison at Pause 58 | `b0447246e0ba54a4e81e1147808791b15259f2f0` |
 | Reference checkout for the RouteAsk58 handler | `dort/if` `189278197b81d48dfdd5aff4640d8bd5d2ada954` |
+| f1t3r RoutePause58, MM2 and the private comparison at input 59 | `2dce6366a9d83a967066eff9a9ce2f2bb927ede2` |
+| Reference checkout for the RoutePause58 handler | `dort/if` `f8b0241c290821696dd6826cc84de3b300aeeaa5` |
 | Reference checkout for the RouteReservation handler | `dort/if` `9faff051e9f8f2b563cfda6094d4713ff431171e` |
 | Reference checkout for the RouteLocal handler | `dort/if` `25b5c7e49bf6dd29674e47d09a7f9b6f08f2d4bd` |
 | Reference checkout for the RouteTransit handler | `dort/if` `e9db305de59f73f36514a418d325f954b13703bf` |

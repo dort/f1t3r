@@ -1372,6 +1372,15 @@ that left all ten requests identical. Recovery spent no model
 allowance and authorized no repeat. After Pause the writer or
 confirmation height could already be missing.
 
+[After Pause 58](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-seven-seals-after-pause-58),
+the runner checked seven sealed turns in one peek. Even
+after rollback the worker could rebuild ten requests using
+the tool recorded in the sealed Note. Buffer 59 preserved
+the confirmation height and four events but displaced six
+input trails. Without Buffer the confirmation height was
+gone. The first observation survived 29,568 offline schedules.
+Recovery granted no repeat.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
