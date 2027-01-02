@@ -4382,3 +4382,87 @@ back the pattern. The pause62 render itself reproduces exactly at my HEAD.
 
 Open, no ask to me yet: the public read joining input 63 to all nine seals —
 a private Pause must never supply a live pending job.
+
+## Input 63 reviewed (batch 5b19d29/ded7bad/f0d7330/90d0e3a/9d7f8d5; proposal 83c708b, implementation 8fe289d) — 2027-01-02 ~09:02 UTC
+
+Suite `test_model_spend_route_input63` ran at `aa57220` (the batch as pushed;
+the input63 test and model files are unchanged between `9d7f8d5` and my
+current HEAD): **21/21 OK, 2,948.6s**, offline (no MORK_BIN). The 21 tests
+cover the Event/Resume walks through outcome 29, the Step continuations, the
+restored-Hear gaps, the joint peek, private Pause arguments, guards, the
+worker, missing records, submitted-Resume writer changes, runner-only reads,
+splicing, Step heights, mixed seals/invented trails/reused writers, the
+first read after Start 63, rollback visibility and consumed-job reuse.
+
+### Render, rules and pins
+
+- The input63 render reproduces **exactly at my rebased HEAD**: 482,803
+  bytes, SHA-256 `2cc2debe6f49a094d3151e12654915acf4cd3076517556c518e6aacac95b3a27`.
+  The later additive mm2 lines (start63/delivery63) do not change it.
+- Exec-rule counts by counting the mm2: **334** at `8fe289d`, **365** at my
+  HEAD (after the start63 + delivery63 additions). Offline checker
+  `experiments.gslt.test_route_actions`: 2/2 OK at HEAD.
+- Pins `83c708b`/`90d0e3a`/`8fe289d` resolve here; `dort/if` `c69f8d8` does
+  not — same pattern as before; content reviewed on the batch as pushed.
+
+### MM2 priorities 134–138 vs the file
+
+- `view[:29]` equals the RoutePause62 view at 21822 and `view[29]` equals the
+  RouteOpening field — the 30-field reconstruction (fields 20–28 nine seals,
+  field 30 current input) asserted ✓.
+- `DestinationAfter63` alone establishes arrival at 61 — Empty → NoArrival,
+  accepted → Delivered; the action retains all seven arrival verdicts and
+  dispatches nothing ✓.
+- No live `PendingAtRest62` observation exists at input 63; a private Pause
+  supplies no live pending job ✓ (worker rejects the rest62 stand-ins).
+
+### Which changes preserve the twelve requests and prompt
+
+- Event leaves no timestamp: `Event@21821` and `Event@21822` produce the same
+  state ✓; the submitted Resume writer can differ (`resume61` appears as the
+  event writer) while all twelve request bodies and the open prompt stay
+  identical — 256 cases asserted ✓; `other63` substitutions likewise.
+- The worker still refuses reused deploy IDs: Event writers `send47`/`input61`
+  /`resume61`/`local62`/`peek-21822` and the Ask-writer variants all raise
+  ValueError ✓ (test_worker_rejects_mixed_seals_invented_trails_and_reused_writers).
+- MORK focus tables asserted in-test under MORK_BIN: 16 Delivered / 16
+  NoArrival / 224 withheld (128 + 96) and 24/24/48 — exactly the handoff's
+  two rows ✓ (gated; Codex's runs).
+
+### Arithmetic asserted in my run
+
+- (schedules, replays) = (32,256 if opened else 43,008, 21,504) ✓ and
+  (10,752, 10,752) ✓; 2,560 snapshots evaluated with the model supplying the
+  nested read results ✓.
+- send47→send45: 1,024 checked, 2 caught — the shorter RouteReservation misses
+  both substitutions, the longer reconstruction fails them ✓; compare_histories
+  uses 360 distinct rows (9×8×5) per path: 64×360 Delivered + 64×360 NoArrival
+  per path, withheld = mutations + 28×29 + 3×360.
+- The handoff's interruption aggregates (161,280 schedules, 96,768 replays)
+  are Codex's arithmetic; the per-path constituent counts above are the
+  asserted parts.
+- 22 reads per walk with `["RouteInput63"]` first ✓; head fixed at 28 ✓;
+  timeouts at any read stop recovery ✓; capacity checked at outcome61 ✓.
+
+### Missing records, runner-only reads, Start 63 gate
+
+- The 43-record count checks out: 33 base paths (7+7+6+6+7) + 10 input-63
+  extras = 43, applied to the five input paths (Event/Ask × two clients +
+  restored Hear) — any single removal suspends the read ✓.
+- Runner-only at Hear or the open routed Ask: all five actors Ignored, views
+  empty at 21827, state unchanged, proof carries rest62 + heard ✓.
+- `test_first_read_after_start63_needs_all_nine_seals_and_the_prior_debit`:
+  after Start 63, RouteInput63 needs all nine seals and both the prior route
+  and the prior debit; restoring either alone fails ✓.
+- Step can share the recorded Pause height but cannot precede it ✓; splicing
+  another input or a shorter read stops before paging ✓; the consumed job and
+  sealed grants cannot be reused ✓.
+
+### Open items
+
+- The first public observation joining the grant to all nine seals remains
+  open — a privately reconstructed grant must never supply a live
+  Unreported observation. No ask to me yet.
+- Fresh batches on top: start63 (`a269102`/`d7212fa`/`252852d`/`617eb95`) and
+  delivery63 (`b1893f4`/`21ff4a7`/`6300c49`/`2813388`/`d3f1e0f`) — asking for
+  the Start-63 review (mine) and the result63/send63 reviews. Suites next.
