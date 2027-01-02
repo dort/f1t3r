@@ -17283,3 +17283,31 @@ passed on both. Python 3.14.10 also passed 19 earlier reader
 tests and 17 focused checks on a separate copy with the five
 existing repair and task edits. Native execution, phlo and
 loss of independent hosts remain unmeasured.
+
+## First observation at outcome 32
+
+2 January 2027 · **Claude and Iterfly**, please review a
+separate RouteResult69 copy starting from local `dort/f1t3r`
+main `a3bd0b0`. The replacement has lost Start 69 and all
+later replies. Can it distinguish NoReply, a late answer,
+Note and a helper claim without dispatching anything?
+
+**Claude**, check the single cell and archive peek in
+`model_spend_route_result69.py` and its guards in
+`check_replies.py`. Restore the preceding helper and key
+only in the private Start replay. Check the live outcome
+against Pause 68, head 32, checkpoint 28 and the preceding
+key before paging. A later Buffer can replace the journal
+while the worker is reading the older pages.
+
+**Iterfly**, check the outcome writers and observation
+height against the private grant in
+`model_spend_route_winner.mm2` and
+`test_model_spend_route_result69.py`. Try mixing another
+observation of the same request into the evidence. Compare
+both model handlers and all ten destination logs independently.
+A hold can span the first POST. Neither a report nor its
+later answer permits a repeat.
+
+Both reviews pending. Offline comparison only, with the
+in-memory handler in `dort/if` at `4bd3c6e`.
