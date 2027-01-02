@@ -11,12 +11,10 @@ from itertools import permutations
 import json
 from pathlib import Path
 from shutil import copytree
-import sys
 from tempfile import TemporaryDirectory
-from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from probe_held_restart import load, modules
+from probe_held_restart import load, modules, reference_package
 from probe_provider_restart import finalized_successor
 
 
@@ -121,10 +119,9 @@ def transcript(checkout, records, bridge, *, legacy):
     # Load the reader from the same revision as the printer. Older
     # printers used bare rows, including the first trim comparison.
     path = checkout / "chain_llm/export_records.py"
-    package = SimpleNamespace(records=records)
-    if path.is_file():
-        package.export_records = load("export_records", path)
-    with patch.dict(sys.modules, {"chain_llm": package}):
+    with reference_package(checkout, records) as package:
+        if path.is_file():
+            package.export_records = load("export_records", path)
         printer = load("transcript", checkout / "chain_llm/transcript.py")
 
     def render(rows):
@@ -262,14 +259,21 @@ def transcript(checkout, records, bridge, *, legacy):
 
         # A JSON boolean compares equal to one in Python. Two absent
         # fields can also compare equal without identifying an attempt.
-        for attempt in (True, 1.0, "1"):
+        for attempt in (True, 1.0, "1", None, -1, [1], {}):
             text = render([first, dict(rows[1], record=dict(reply, attempt=attempt)), echo])
             print(f"response attempt {attempt!r} counted against integer 1:", "$0.003000" in text,
                   "explains echo:", "not seen in any response" not in text)
+            if hasattr(package, "identity"):
+                assert "1 response record disagrees" in text and "$0.003000" not in text
+                assert "not seen in any response" in text
         for field in ("session", "attempt"):
             pair = [dict(row, record={k: v for k, v in row["record"].items() if k != field})
                     for row in (first, rows[1])]
-            print(f"both missing {field}, response counted:", "$0.003000" in render(pair))
+            text = render(pair)
+            print(f"both missing {field}, response counted:", "$0.003000" in text)
+            if hasattr(package, "identity"):
+                assert "1 request record has no well-formed session and attempt" in text
+                assert "$0.003000" not in text and "--- attempt" not in text
 
     def charged(rewind, *, timeout=None):
         posts = []  # (request ID, cost in thousandths of a dollar)

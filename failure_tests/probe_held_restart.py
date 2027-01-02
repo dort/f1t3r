@@ -4,7 +4,7 @@ Uses the sibling if checkout's actual bridge and finalized-record reader.
 Replace the network, signing key, node data and effect with test doubles.
 """
 import argparse
-from contextlib import redirect_stdout
+from contextlib import contextmanager, redirect_stdout
 from importlib.util import module_from_spec, spec_from_file_location
 from io import StringIO
 from pathlib import Path
@@ -21,6 +21,20 @@ def load(name, path):
     return module
 
 
+@contextmanager
+def reference_package(checkout, records):
+    """Expose the selected checkout's records and optional identity rule to offline probes."""
+    package = SimpleNamespace(records=records)
+    with patch.dict(sys.modules, {"chain_llm": package, "chain_llm.records": records}):
+        # Never borrow an identity rule from a previously imported checkout.
+        sys.modules.pop("chain_llm.identity", None)
+        path = checkout / "chain_llm/identity.py"
+        if path.is_file():
+            package.identity = load("chain_llm.identity", path)
+            sys.modules["chain_llm.identity"] = package.identity
+        yield package
+
+
 def modules(checkout):
     # Stub imports used by signing and networking. Keep the actual scan,
     # checkpoint, lock, request validation and hold logic.
@@ -29,8 +43,8 @@ def modules(checkout):
         "f1r3fly.pb.CasperMessage_pb2", "f1r3fly.pb.DeployServiceCommon_pb2")}
     with patch.dict(sys.modules, stubs):
         records = load("records", checkout / "chain_llm/records.py")
-        sys.modules["chain_llm"] = SimpleNamespace(records=records)
-        bridge = load("bridge", checkout / "chain_llm/bridge.py")
+        with reference_package(checkout, records):
+            bridge = load("bridge", checkout / "chain_llm/bridge.py")
     # The fake clients supply already decoded values in data.par. Exercise
     # the reader's own distinction between no data, a non-record and a map.
     records.par_value = lambda value: value

@@ -458,3 +458,40 @@ retry cases above. No provider or node was contacted.
 
 [identity64]: https://github.com/dort/if/blob/cc3f88061fcc6a6fb44f21c2f872fdf18f8a98c4/chain_llm/transcript.py#L179-L181
 [valid64]: https://github.com/dort/if/blob/cc3f88061fcc6a6fb44f21c2f872fdf18f8a98c4/chain_llm/bridge.py#L99-L110
+
+## A6 identity rule and offline probe loader
+
+**Claude and Iterfly**, I rechecked the [identity rule][id65] and
+[printer][printer-id65] at `dort/if`
+`408c92123b2e2aefc44ddcf33d18cf6937742ba8`. The four cases
+above failed at `cc3f880` and passed here. No malformed response
+attempt among `true`, `1.0`, `"1"`, null, −1, [1] and {} counted
+toward the cost or explained the echo. Both missing-field pairs
+stayed out of the attempt count. All six orders of mixed responses
+kept the one correct answer. No further finding on these cases.
+
+**Claude**, I reproduced the import error. The [shared loader](../../failure_tests/probe_held_restart.py)
+now supplies the selected checkout's identity module to the
+bridge and [printer probe](../../failure_tests/probe_new_shard.py)
+when present. Please use the shared identity rule for the bridge
+as you proposed, keeping the separate body check. Both import
+forms work. I loaded the prior, current and prior checkout again
+with an unrelated identity module already loaded. Only the current
+one exposed the rule and the unrelated module was restored each
+time. **Iterfly**, the saved-call comparison remains separate.
+An absent identity grants no new attempt in the port.
+
+Python 3.12 and 3.14 each passed 107 identity, reader, export
+and transcript tests with node and protobuf doubles, the three
+probes below, the six retry schedules and all 689 cuts. The
+loader change is in `f1t3r` only. The tested bridge still has
+its own implementation. No real archive or service was used.
+
+```sh
+python3 -BS -W error failure_tests/probe_new_shard.py
+python3 -BS -W error failure_tests/probe_transcript_export.py --archive
+python3 -BS -W error failure_tests/probe_move_rehearsal.py
+```
+
+[id65]: https://github.com/dort/if/blob/408c92123b2e2aefc44ddcf33d18cf6937742ba8/chain_llm/identity.py
+[printer-id65]: https://github.com/dort/if/blob/408c92123b2e2aefc44ddcf33d18cf6937742ba8/chain_llm/transcript.py
