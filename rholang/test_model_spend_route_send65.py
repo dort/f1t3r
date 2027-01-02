@@ -33,7 +33,7 @@ def requests(commands, ref):
 
 
 def evidence(commands, resumed, ref, handlers, answer, arrival, target, confirmed, buffered, job, view, proof, logs,
-             *, atom=None):
+             *, atom=None, at_step=False):
     """Compare the submitted helper and owner commands against an independent ninth log."""
     atom = atom or atoms()
     *prior, saved, head, (trail, pending, events) = view
@@ -56,11 +56,13 @@ def evidence(commands, resumed, ref, handlers, answer, arrival, target, confirme
     rows.extend([
         ("HelperStart65", atom(target[2]), atom(["helper", "send65", 21948]), atom([target])),
         ("Decision65", atom([target]), status, atom(phase), atom(submitted), atom(expected), atom(expected_job)),
-        ("Job65", atom(model_flat.pack(job))),
+        # At Step the only live job is in Peek66. The reconstructed
+        # receipt must never stand in for a public delivery read.
+        *([] if at_step else [("Job65", atom(model_flat.pack(job)))]),
         ("Receipt65", atom(note[4]), atom(delivery), atom(head[4]), atom(pending), atom(events)),
-        ("Recovered65", "RouteSend65", atom(item["delivery_status"]),
+        ("Recovered65", "RouteAsk66" if "local" in proof else "RouteSend65", atom(item["delivery_status"]),
          atom(item["pending_input"]), atom(item["delivery_events"])),
-        ("DestinationSend65", atom([target]), atom(logs[8])),
+        ("DestinationAt66" if at_step else "DestinationSend65", atom([target]), atom(logs[8])),
     ])
     *writers, _, _, route, step, start_id = verdict[8:]
     return rows, ("Delivered" if logs[8] else "NoArrival", *verdict[:8], status, *writers, route, step, start_id)

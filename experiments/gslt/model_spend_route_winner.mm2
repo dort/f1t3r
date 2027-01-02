@@ -2223,18 +2223,33 @@
              (Job65 $v $job)
              (Receipt65 $v $offer $delivery $phase $pending $events)
              (Recovered65 $v RouteSend65 $phase $pending $events))
-          (, (Send65 $v $status $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted $pending)))
+          (, (Send65 $v RouteSend65 $status $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted $pending)))
 
-(exec 151 (, (Send65 $v $status $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted Empty))
-          (, (CheckedSend65 $v $status $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted)))
-(exec 151 (, (Send65 $v $status $eighth $seventh $sixth $fifth $fourth $third
+; At Step 66 the public peek and the recovered Ask must match the
+; submitted writer, height, confirmed events and any pending input.
+; There is no live Job65 observation in this branch.
+(exec 150 (, (Noted65 $v (Helper 1) OwnerConfirmed $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $delivery $phase)
+             (Head65 $v $at 30 $key $journal Helper 30 30)
+             (HelperStart65 $v $offer $delivery $accepted)
+             (Decision65 $v $accepted OwnerConfirmed $phase $pending $events $job)
+             (Receipt65 $v $offer $delivery $phase $pending $events)
+             (Recovered65 $v RouteAsk66 $phase $pending $events)
+             (Step66 $v $pending $job $writer $when)
+             (Peek66 $v $at 66 $job $events Ask $writer $when)
+             (Local66 $v $at 66 $job $events Ask $writer $when))
+          (, (Send65 $v (AtStep $writer) OwnerConfirmed $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted $pending)))
+
+; Both readers must account for the journals displaced by Buffer 67.
+(exec 151 (, (Send65 $v $reader $status $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted Empty))
+          (, (CheckedSend65 $v $reader $status $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted)))
+(exec 151 (, (Send65 $v $reader $status $eighth $seventh $sixth $fifth $fourth $third
               ((((((($second $first Unknown Unknown Unknown Unknown $prior $ask Unknown Unknown)
                     $last $previous Unknown Unknown) $route55 $step55 $start55 Unknown Unknown)
                   $route57 $step57 $start57 $pause Unknown Unknown) $route59 $step59 $start59 $pause60 Unknown Unknown)
                 $route61 $step61 $start61 $pause62 Unknown Unknown) $route63 $step63 $start63 $pause64 Unknown Unknown)
               $route $step $start $accepted $pending)
              (Displaced67 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $source65 $pending))
-          (, (CheckedSend65 $v $status $eighth $seventh $sixth $fifth $fourth $third
+          (, (CheckedSend65 $v $reader $status $eighth $seventh $sixth $fifth $fourth $third
               ((((((($second $first Unknown Unknown Unknown Unknown $prior $ask Unknown Unknown)
                     $last $previous Unknown Unknown) $route55 $step55 $start55 Unknown Unknown)
                   $route57 $step57 $start57 $pause Unknown Unknown) $route59 $step59 $start59 $pause60 Unknown Unknown)
@@ -2242,10 +2257,10 @@
               $route $step $start $accepted)))
 
 ; Only the ninth log establishes arrival at 65.
-(exec 152 (, (CheckedSend65 $v $status $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted)
+(exec 152 (, (CheckedSend65 $v RouteSend65 $status $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted)
              (DestinationSend65 $v $accepted Empty))
           (, (Delivery65 $v NoArrival $status $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start)))
-(exec 152 (, (CheckedSend65 $v $status $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted)
+(exec 152 (, (CheckedSend65 $v RouteSend65 $status $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted)
              (DestinationSend65 $v $accepted $accepted))
           (, (Delivery65 $v Delivered $status $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start)))
 (exec 153 (, (Delivery65 $v $ninth $status $eighth $seventh $sixth $fifth $fourth $third
@@ -2259,3 +2274,23 @@
                      $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
                      Paused $pause60 $step60 $writer61 $route61 $step61 $start61 Paused $pause62 $step62 $writer63
                      $route63 $step63 $start63 Paused $pause64 $step64 $writer65 $route $step $start)))
+
+; Confirmation authorizes the Step. Only an independent destination
+; log settles whether send65 arrived.
+(exec 152 (, (CheckedSend65 $v (AtStep $writer) OwnerConfirmed $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted)
+             (DestinationAt66 $v $accepted Empty))
+          (, (Observed66 $v NoArrival $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $writer)))
+(exec 152 (, (CheckedSend65 $v (AtStep $writer) OwnerConfirmed $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $accepted)
+             (DestinationAt66 $v $accepted $accepted))
+          (, (Observed66 $v Delivered $eighth $seventh $sixth $fifth $fourth $third $history $route $step $start $writer)))
+(exec 153 (, (Observed66 $v $ninth $eighth $seventh $sixth $fifth $fourth $third
+              ((((((($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+                  $route55 $step55 $start55 $current $next) $route57 $step57 $start57 $pause $latestStep $heard)
+                $route59 $step59 $start59 $pause60 $step60 $writer61) $route61 $step61 $start61 $pause62 $step62 $writer63)
+                $route63 $step63 $start63 $pause64 $step64 $writer65)
+              $route $step $start $local66))
+          (, (Action $v $ninth $eighth $seventh $sixth $fifth $fourth $third $second $first $old $writer $local $who $prior $ask
+                     $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
+                     $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
+                     Paused $pause60 $step60 $writer61 $route61 $step61 $start61 Paused $pause62 $step62 $writer63
+                     $route63 $step63 $start63 Paused $pause64 $step64 $writer65 $route $step $start $local66)))

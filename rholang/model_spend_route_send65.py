@@ -34,13 +34,19 @@ def recover(run, batch, heights, *, capacity):
     reader, view = audit.checked_read(run, model_past.verified_reader(batch, heights), ["RouteSend65"])
     match view:
         case [*prior, saved, head, [trail, list(queued), events]] if len(prior) == 33:
-            return closed.rebuild(run, batch, heights, capacity, reader, prior[32], archive=prior[28:32],
-                                  pause52=prior[24:28], pause54=prior[20:24], pause56=prior[16:20],
-                                  pause58=prior[12:16], pause60=prior[8:12], pause62=prior[4:8],
-                                  pause64=prior[:4], outcome=("Helper", saved, head, trail), max_head=30,
-                                  delivery=(queued, receipt.delivery_check(queued, events)))
+            return rebuild(run, batch, heights, capacity, reader, prior, saved, head, trail,
+                           delivery=(queued, receipt.delivery_check(queued, events)), max_head=30)
         case _:
             raise ValueError("missing delivery for question 65")
+
+
+def rebuild(run, batch, heights, capacity, reader, prior, saved, head, trail, *, delivery, max_head):
+    """Both the receipt and the following Step carry the same ten seals."""
+    return closed.rebuild(run, batch, heights, capacity, reader, prior[32], archive=prior[28:32],
+                          pause52=prior[24:28], pause54=prior[20:24], pause56=prior[16:20],
+                          pause58=prior[12:16], pause60=prior[8:12], pause62=prior[4:8],
+                          pause64=prior[:4], outcome=("Helper", saved, head, trail), max_head=max_head,
+                          delivery=delivery)
 
 
 if __name__ == "__main__":

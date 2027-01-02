@@ -20,7 +20,8 @@ def following_layer(*, local=False, archive=False, number=None):
         for n in range(number - 8, 50, -2):
             turns += (f"latest{n}, previous{n}, journal{n}, input{n}",)
         turns += ("initial, previous50, journal50, input50",)
-        depth, head = {54: (2, 24), 56: (3, 25), 58: (4, 26), 60: (5, 27), 62: (6, 28), 64: (7, 29)}[number]
+        depth, head = {54: (2, 24), 56: (3, 25), 58: (4, 26), 60: (5, 27), 62: (6, 28),
+                       64: (7, 29), 66: (8, 30)}[number]
         bound += f' and number == ["Number", {number}] and index.nth(0) == {head}'
         reader, replay = f"routeAsk{number}", f"routeSend{number - 1}"
         prefix = ", ".join((*turns[:depth], "prior, grant, head"))
@@ -88,7 +89,7 @@ class RouteFollowing(receipt.RouteReceipt):
 
     def route_following(self, state, run, height, deploy, preferred, *,
                         winner=None, archive=False, pause52=False, pause54=False, pause56=False, pause58=False,
-                        pause60=False, pause62=False):
+                        pause60=False, pause62=False, pause64=False):
         facts, store, job = state[:3]
         match facts:
             case ["State", ["NoTurn"], _, ["Past", rows], ["Model", number]]:
@@ -110,6 +111,8 @@ class RouteFollowing(receipt.RouteReceipt):
         replay = super().transition(copy, "agent", ["Step"], step, run=run, height=at, preferred=preferred)
         if at > height or replay != ("Ask", state, ["AskModel", number, ["Context", store, [], rows]], []):
             return []
+        if pause64 and (model_flat.pack(number) != ["Number", 66] or state[4][0] != 30):
+            return []
         if pause62 and (model_flat.pack(number) != ["Number", 64] or state[4][0] != 29):
             return []
         if pause60 and (model_flat.pack(number) != ["Number", 62] or state[4][0] != 28):
@@ -126,7 +129,7 @@ class RouteFollowing(receipt.RouteReceipt):
             return []
         # Each numbered reader has already checked its head. The
         # receipt must keep the entire prefix even after Buffer.
-        history = archive or pause52 or pause54 or pause56 or pause58 or pause60 or pause62
+        history = archive or pause52 or pause54 or pause56 or pause58 or pause60 or pause62 or pause64
         view = self.route_receipt(copy, run, height, deploy, preferred, winner=winner, archive=history)
         if not view:
             return view
