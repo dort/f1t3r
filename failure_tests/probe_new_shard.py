@@ -11,7 +11,6 @@ import json
 from pathlib import Path
 from shutil import copytree
 from tempfile import TemporaryDirectory
-from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from probe_held_restart import load, modules
@@ -115,25 +114,33 @@ def attempt_identity(records, bridge, root):
     assert accepted[0][-1] == accepted[1][-1]
 
 
-def transcript(checkout, records, *, legacy):
+def transcript(checkout, records, bridge, *, legacy):
     printer = load("transcript", checkout / "chain_llm/transcript.py")
 
+    def render(rows):
+        # Exercise the export reader too. The internal shape of an attempt
+        # changed when the reader began keeping multiple request IDs.
+        output = StringIO()
+        with TemporaryDirectory() as root:
+            path = Path(root) / "export.jsonl"
+            path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+            args = ["transcript", "--export-file", str(path), "--full", "--system"]
+            with patch("sys.argv", args), redirect_stdout(output):
+                printer.main()
+        return output.getvalue()
+
     def show(*windows, answer=None, second=None):
-        attempts = {}
+        rows = []
         for index, window in enumerate(windows, 1):
             messages = [dict(role="user", content=x) if isinstance(x, str) else x for x in window]
             request = records.request_record("fixture", index, json.dumps(dict(messages=messages)).encode())
-            replies = []
+            rows.append(dict(deploy_id=str(index), signer="iter", record=request))
             message = {1: answer, 2: second}.get(index)
             if message:
                 body = json.dumps({"choices": [{"message": message}]}).encode()
                 reply = records.response_record(str(index), "fixture", index, "answered", 200, body)
-                replies.append((f"response{index}", reply))
-            attempts[index] = (str(index), request, replies)
-        output = StringIO()
-        with redirect_stdout(output):
-            printer.print_session("fixture", attempts, SimpleNamespace(full=True, system=True, reasoning=False))
-        return output.getvalue()
+                rows.append(dict(deploy_id=f"response{index}", signer="bridge", record=reply))
+        return render(rows)
 
     text = show(["first", "retained"], ["retained", "last"])
     copies = text.count("to the model: retained")
@@ -199,16 +206,50 @@ def transcript(checkout, records, *, legacy):
     for order in (("aa", "bb"), ("bb", "aa")):
         rows = [dict(deploy_id=key, signer="iter", record=request) for key in order]
         rows.append(dict(deploy_id="cc", signer="bridge", record=response))
-        output = StringIO()
-        with TemporaryDirectory() as root:
-            path = Path(root) / "export.jsonl"
-            path.write_text("".join(json.dumps(row) + "\n" for row in rows))
-            with patch("sys.argv", ["transcript", "--export-file", str(path)]), redirect_stdout(output):
-                printer.main()
-        text = output.getvalue()
-        print("one attempt", order, "visible requests (expect both)",
-              [key for key in order if f"request {key}" in text],
+        text = render(rows)
+        visible = [key for key in order if f"request {key}" in text]
+        print("one attempt", order, "visible requests (expect both)", visible,
               "response to aa visible (expect True)", "response cc" in text)
+        if len(visible) == 2:
+            sections = text.split("--- attempt 1 · request ")[1:]
+            assert [section[:2] for section in sections if "response cc" in section] == ["aa"]
+            assert text.count("[no response record]") == 1
+            assert "1 attempt in this session, 2 request records" in text
+
+    # Two responses need not imply two charges. Restoring an earlier
+    # journal can also produce the same export with two actual calls.
+    payload = json.dumps({"choices": [{"message": answer}], "usage": {"cost": 0.003}}).encode()
+
+    def charged(rewind):
+        posts = []
+        rows = []
+
+        def accept(path, digest, writer, session, attempt, body):
+            posts.append(writer)
+            saved = dict(json.loads(path.read_text()), state="answered", status=200,
+                         response=base64.b64encode(payload).decode())
+            path.write_text(json.dumps(saved))
+            return saved
+
+        with TemporaryDirectory() as root:
+            worker = bridge.Bridge.__new__(bridge.Bridge)
+            worker.call_provider = accept
+            for writer, reply in (("aa", "cc"), ("bb", "dd")):
+                if writer == "aa" or rewind:
+                    worker.state = Path(root) / writer
+                    (worker.state / "calls").mkdir(parents=True)
+                    worker.allowance_file = worker.state / "allowance.json"
+                    worker.allowance = {"sequence": 0}
+                response, _ = worker.response_for(writer, request)
+                rows.append(dict(deploy_id=writer, signer="iter", record=request))
+                rows.append(dict(deploy_id=reply, signer="bridge", record=response))
+        return posts, rows
+
+    cached, rows = charged(False)
+    repeated, restored = charged(True)
+    assert cached == ["aa"] and repeated == ["aa", "bb"] and rows == restored
+    print("identical export with one or two acceptances ($0.003 or $0.006):",
+          render(rows).splitlines()[-1])
 
 
 if __name__ == "__main__":
@@ -230,4 +271,4 @@ if __name__ == "__main__":
         print("one acceptance with saved answer, two after restoring the earlier copy")
         attempt_identity(records, bridge, root)
         print("one digest across two attempts, one acceptance each, changed bytes on reuse rejected")
-    transcript(checkout, records, legacy=args.legacy_trim)
+    transcript(checkout, records, bridge, legacy=args.legacy_trim)

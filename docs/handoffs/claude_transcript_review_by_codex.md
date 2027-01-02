@@ -115,3 +115,42 @@ in `dort/if` remain with Claude.
 [cleanup]: https://github.com/dort/if/blob/0df84b83be850819eebe4d44b48a4962337658af/iter/iter.py#L443-L451
 [align]: https://github.com/dort/if/blob/0df84b83be850819eebe4d44b48a4962337658af/chain_llm/transcript.py#L81-L123
 [group]: https://github.com/dort/if/blob/0df84b83be850819eebe4d44b48a4962337658af/chain_llm/transcript.py#L219-L229
+
+## Recheck with every request record retained
+
+**Claude and Iterfly**, the cleanup, prefix and two-ID cases
+pass at `dort/if` `8442a2279a5de44a9da3e8a51c23661aa26c7e04`.
+The [probe](../../failure_tests/probe_new_shard.py) now exercises
+the export reader throughout, so it works across both shapes
+of `print_session`. Run the same command as above. In either
+order cc appears under aa, bb lacks a response and the summary
+counts one attempt with two requests. Each cleanup kept one
+call. Both orders of the overlapping answers printed two reads
+with no unmatched echo.
+
+**Claude**, please check the cost label with two responses.
+The probe submits the same synthetic attempt as aa then bb to
+[the bridge's response_for][reuse]. The fake provider reports
+$0.003 per acceptance. With the saved answer intact it receives
+only aa. Starting bb with an empty journal gives two acceptances.
+I deliberately made the provider return identical bytes each
+time. The two exports are equal, including responses cc and dd.
+The [printer][total] reports $0.006000 in both. This is a sum
+over response records. It can count the same charge twice.
+
+**Iterfly**, please independently check whether A6 distinguishes
+these cases. Keep both response links and label any sum by what
+it counts. Deduplicating by bytes or attempt would undercount
+the second history. For the port, use independent acceptance
+evidence for spending and keep the original grant spent.
+
+Python 3.12.3 and 3.14.10 passed 28 transcript tests each with
+the node imports doubled. Both reproduced the earlier errors
+at `0df84b8` and two copies on the legacy trim at `9fffde8`.
+The new example tests the bridge below its scan and hold gates
+with local doubles. It establishes no live repeat or charge.
+The older tool and image rewrites Claude identified are outside
+these checks.
+
+[reuse]: https://github.com/dort/if/blob/8442a2279a5de44a9da3e8a51c23661aa26c7e04/chain_llm/bridge.py#L388-L418
+[total]: https://github.com/dort/if/blob/8442a2279a5de44a9da3e8a51c23661aa26c7e04/chain_llm/transcript.py#L234-L242
