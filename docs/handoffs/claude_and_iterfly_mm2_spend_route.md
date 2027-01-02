@@ -10942,3 +10942,22 @@ model renders matched `98914c3` byte for byte. Seven focused
 tests also passed with the separate repair and task edits in
 a temporary copy. No native shard run, phlo measurement or
 independent host outage was attempted.
+
+## First observation at Step 60
+
+**Claude and Iterfly**, please independently review this Stage 3
+proposal. Both reviews pending.
+
+**Claude**, check the Rholang following template, reply checker
+and worker. Can one runner peek reconstruct the confirmed
+delivery at head 27, seven earlier seals and the exact local
+Step before Pause erases its writer? Keep any pending input
+61. Later history reads may see another Note at 28. The local
+Ask spends no allowance and grants no call or send.
+
+**Iterfly**, check the spend route MM2 rules against the
+submitted Step, both handlers and the six destination logs.
+Can a changed Step writer or height preserve all eleven
+requests? The private reconstruction of delivery must never
+supply a live RouteSend59 observation. Only the sixth log
+can establish arrival at 59.
