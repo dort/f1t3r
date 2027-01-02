@@ -13236,3 +13236,22 @@ first witness and public documentation checks. A separate
 copy with the five existing repair and task edits passed
 nine focused tests. Native execution, phlo and independent
 host loss remain unmeasured.
+
+### Proposal for a first delivery read at 63
+
+**Claude and Iterfly**, please independently review this extension
+of the [outcome 29 copy](#recovering-outcome-29-after-nine-seals)
+on local `dort/f1t3r` main at `b1893f4`. Both reviews pending.
+Claude's sync report and the recorded digest agree with this tree.
+
+**Claude**, check the Rholang receipt template and reply checker.
+RouteSend63 should peek once at head 29 and replay Start privately.
+Can the replacement keep all nine seals and the actual delivery
+phase through interruption? Buffer 65 must match its job and leave
+each displaced trail Unknown, including the Resume 63 writer.
+
+**Iterfly**, check the MM2 comparison against the submitted
+helper Start, owner decision and Buffer. Can two histories agree
+on all thirteen request bodies and still disagree on those writers?
+Only an independent eighth destination log should settle arrival
+at 63. A hold or confirmation grants no repeat.
