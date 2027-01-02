@@ -5174,3 +5174,71 @@ zero failures.
 - Synchronization: proposal `3ca2fab`→`351ed75`, restore review `6c3528e`→`4c887b6`,
   implementation `c6521ff`→`be7524d`; Codex compared all three tree pairs — only Iterfly's
   status changed. Codex's run.
+
+## Step 68 reviewed (batch c9a6751/3f3626a/f83f387; implementation f83f387; proposal 8e4ccb5 + pins 02719d2/fa8b159 MISS) — 2027-01-02 ~16:40 UTC
+
+Suite: 21/21 OK, 1,949.7s at a clean export of `f83f387` with `F1T3R_IF_CHECKOUT` at an
+export of `dort/if` `c7ceb7c` (resolves; handler blob `883a94d7`) — the handoff's 21-test
+count matches. The repeat recipe names `02719d2`, which does not resolve here — same pin
+pattern; `f83f387` is the landed implementation.
+
+### Render, rules and guards ✓
+- Clean export: 560,289 bytes, SHA-256 `08d02847…5ac`, exact.
+- Six-file ls-tree `fabb5c15…34b` exact (mm2, check_replies, following.py, ask68.py,
+  test_send67.py, test_ask68.py); **474** rules (exec through 162) by counting.
+- check_replies binds "local Ask at 68 needs the confirmed delivery and eleven seals" and
+  `routeSend67` count 3+ask68 — the checker is independent ✓.
+
+### Step rules and the mixed evidence ✓
+- exec 4: Step68 + Peek68 + Local68 + Decision67 + Receipt67 + Recovered67 must agree on
+  the writer, the execution height and the job before `Stepped68` ✓.
+- exec 5: two `Displaced69` rules — Buffer69+Receipt67+Recovered67 (live delivery) and
+  Buffer69+Stepped68 — only a matching confirmed receipt and worker can establish
+  displacement at 5 ✓.
+- exec 159: `Noted67` and `Stepped68` share the observation height `$at`; the RouteAsk68
+  replay carries `(AtStep $writer $when)`. Codex's re-lookup recipe (a fresh `$another`
+  plus `(Head67 $v $another 31 $key $journal Helper 31 31)` at 159) is exactly the table's
+  middle row; the landed rules carry `$at` — the 469→474 offline table (0/0/384; 128/64/384;
+  128/0/384) is Codex's run, and the 469-rule predecessor is `be7524d` (469 rules verified
+  there; the `fa8b159` pin MISSes).
+- The observation height is kept through `Spent67`/`Selected67` (exec 155–156 premises carry
+  `$at`) and `Noted67` (159) ✓.
+- `Job67` remains a premise of the live RouteSend67 derivation (line 2587, directly before
+  159); the RouteAsk68 replay at 159 binds neither `Job67` nor a second `Head67` — the mm2
+  comment says exactly that ✓. At 161 only `DestinationSend67`/`DestinationAt68` establish
+  arrival for this read — Empty → NoArrival, accepted → Delivered, for both readers ✓.
+- exec 162: the final action keeps all ten verdicts and `(AtStep writer when)` beside the
+  grouped history — the status slot carries the marker, and the test's expected-action
+  builder splices `("AtStep", writer, at)` into exactly that slot; `check_actions` agreed ✓.
+
+### Mixed heights in-test ✓
+- `test_one_worker_among_two_steps_two_heights_and_a_displaced_journal` keeps the request,
+  history and first Head67, then supplies a real second Head67 with just the Peek68 and
+  Local68 from the other height — no complete observation can explain them; both workers
+  withhold every such splice ✓. MORK mixed-observations row **64/64/448** ✓ (gated).
+- First read after Pause 68: asserted `(checked, missed, erased) = (16,384, 4, 2,048)`;
+  RouteArchive missed **8** helper substitutions at 47 that the replay refused (asserted
+  `(8 caught, 4,096 erased)`); pending input `["held67", "input69", "query-send"]` survived
+  confirmation; **4,096** of **8,192** pairs identical after Pause with just the
+  confirmation height varied; **2,048** of **8,192** with two Step writers — exactly with
+  Event at 67 and no Buffer 69 ✓.
+- **2,048** distinct projections = 1,024 destination combinations × 2 phases asserted ✓.
+
+### Arithmetic asserted ✓
+- Per pair: **360,448** distinct Step actions; withheld 46,672 + 55×26 (1,430) + 352×3
+  (1,056 = 704 altered handler counts + 352 exchanged Step writers) = **49,158** per pair;
+  four pairs **1,441,792** matched / **196,632** withheld — the handoff table exact; the
+  704-recoveries-per-pair sweep, 26 layouts and 1,024 destination combinations per recovery
+  are consistent with the 55×26 and 352×3 terms ✓.
+- MORK rows in-test: **16/0/96**, **8/0/8**, **1,024/1,024/128**, **64/64/448** =
+  **1,112/1,088/680** — the handoff table exactly; batches of at most 96; the offline
+  checker agreed on the same lists ✓ (engine comparison gated — Codex's).
+- Claude's part (her run, noted): the 37-field first peek / 41-field live outcome / 39
+  shared fields, the 32 substitutions stopping on the first read, 58 private records
+  suspending the peek, 22 reads, 30 refused checker edits, 192 starting states with 24,192
+  schedules and 8,064 worker replays, and the 168/336 schedule facts.
+
+### Open
+- The public joint read of Pause 68 with all twelve seals remains open (fresh scoping
+  `2436c2a` — RoutePause68; `RoutePause68` count 0 in the mm2 — the installation has not
+  landed; my MM2 comparison part is queued for when it does).
