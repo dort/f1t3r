@@ -5105,3 +5105,72 @@ The handoff's "all 22 RouteResult67 tests" count matches my run.
   `c7ceb7c` resolves after fetch; implementation pins `02719d2`/
   `8e4ccb5`/`fa8b159` MISS — same pattern), then pause 66, input 67,
   delivery 65, ask 66 and the WireGuard design review.
+
+## Delivery 67 reviewed (batch d75cbbd/71301f4; implementation be7524d; proposal 351ed75) — 2027-01-02 ~16:40 UTC
+
+Suite: 23/23 OK, 2,488.9s at a clean export of `be7524d` with `F1T3R_IF_CHECKOUT` at an
+export of `dort/if` `07e9748` — the handoff's "all 23 RouteSend67 tests" count matches;
+zero failures.
+
+### Render, rules and guards ✓
+- Clean export: 555,744 bytes, SHA-256 `607dfa1a…87bd`, exact vs the zero-run digest.
+- Five-file ls-tree `0e6fe6e2…7776` exact (mm2, check_replies, receipt.py, send67.py,
+  test_send67.py); **469** rules by counting.
+- `dort/if` `07e9748` resolves; the in-memory handler is still blob `883a94d7`.
+- check_replies binds "delivery at 67 needs the outcome and eleven seals", `routeStart67`
+  count 3+send67 and the `routeSend67` chain send53…send67 — the checker is independent ✓.
+
+### Priority 5 and 150–162 vs the file ✓
+- exec 5 `Displaced69` requires Buffer69 + Receipt67 + **Recovered67** — the landed rule is
+  the table's "469 also requiring Recovered67 there" row (0/64/0/0/192); removing only the
+  Recovered67 premise from that first rule reproduces the middle row (0/48/8/8/192) —
+  exactly the given recipe.
+- exec 150/152: once displaced, Expected66/Expected67 go Unknown while the request sources
+  survive — a later Buffer supplies Unknown to earlier turns whose original journals can
+  still match; the nine prior sources ($source49…$source65) are preserved and exec 6
+  Unknowns only the 67 trail ✓.
+- exec 159 requires the helper offer, submitted owner decision, nested job (`Job67`),
+  runner receipt and recovered delivery — the worker's own phase, pending input and events
+  before deriving displacement; checking the worker at the final delivery rule is too late.
+- exec 161: only `DestinationSend67` decides arrival — Empty → NoArrival, accepted →
+  Delivered; the tenth log varies independently of the owner confirmation ✓.
+- exec 162 keeps the ten verdicts beside the grouped 51-field History66 — the test asserts
+  the final action carries a 52-element History66 group (name + 51 fields) with the input
+  writer separate ✓.
+- The earlier 459-rule tree (`31c47d3`, verified in the Result-67 review) is the "no action
+  among 64 valid views" predecessor; the 459/469 offline table is Codex's run and the
+  premise structure above matches its recipe.
+
+### Worker, paging and the first read after Step 68 ✓
+- Worker requirements in-test: route position and head **31** (`(route, 31, 31, 2)`
+  asserted); destination **Unknown**, spent **1** for the private replay.
+- Paging asserts `(count×2016, 2016)` per path group — the handoff's **28,224** schedules
+  sharing **8,064** replays = 14×2,016 / 4×2,016; 24 prefixes, both clients and both
+  response encodings; 32 runs reused the first reply buffer while Buffer, confirmation,
+  Step 68 and Pause 68 proceeded in consecutive gaps.
+- Asserted `(checked, missed, erased) = (16,384, 4, 2,048)`: the emitted Step rule produced
+  the expected local Ask in **16,384** comparisons and reversing just that Step restored
+  the entire preceding state; send45-for-send47 in the oldest surviving trail — RouteLocal
+  returned the same value (**4** missed) while RouteSend67 rejected all **4**; after Pause
+  68, **2,048** of **8,192** pairs identical — exactly when input 67 used Event and there
+  was no Buffer 69.
+
+### Arithmetic asserted ✓
+- Per pair: 180,224 Delivered + 180,224 NoArrival = **360,448** distinct; raw **720,896**
+  = 352 × 2,048 cuts (2^10 masks × 2 phases) = two encodings.
+- Withheld per pair = 92,356 omissions/single edits + 55×52 (2,860 exchanged/doubled logs)
+  + 352×2 (704 handler changes) + 176 spliced histories = **96,096**; four pairs
+  **1,441,792** matched / **384,384** withheld — the handoff table exact.
+- MORK rows in-test: **512/512/272** (withheld 16×17), **32/32/192**, **16/0/56** =
+  **560/544/520** — the handoff table exactly; the offline checker agreed on the same
+  lists in-test; the engine comparison is gated (Codex's run).
+
+### Sizes (Codex's measurements; capacity boundary covered in-test)
+- Fixture: first reply 55,419–55,805 (Event) / 55,419–55,783 (Resume); all 22 replies
+  125,851–126,237; fifteenth request 37,931; width 140/142 → 40,079/40,111; all 512
+  wider cases passed at exact request capacity and stopped one byte below; first reply
+  reached depth 17. `test_timeouts_heads_and_fifteenth_request_capacity` covers the
+  boundary; the byte ranges are not re-derived here.
+- Synchronization: proposal `3ca2fab`→`351ed75`, restore review `6c3528e`→`4c887b6`,
+  implementation `c6521ff`→`be7524d`; Codex compared all three tree pairs — only Iterfly's
+  status changed. Codex's run.
