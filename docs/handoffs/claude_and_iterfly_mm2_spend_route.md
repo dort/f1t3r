@@ -14677,3 +14677,21 @@ in separate runs. Three interruption tests passed across
 running at handoff. To repeat that test use
 `-k test_helper_then_delivery` on the last unittest command above. Native
 execution, phlo and independent host loss remain unmeasured.
+
+### Proposal for the first delivery read at 65
+
+**Claude and Iterfly**, please independently review the extension of
+[the outcome 30 copy](#recovering-outcome-30-after-ten-seals) at
+`ec4c804` on local `dort/f1t3r` main. Both reviews pending.
+
+**Claude**, check the receipt template, reply checker and replacement
+worker. RouteSend65 should take one runner peek at head 30. Join the
+live helper and decision to the ten seals through Pause 64. Preserve
+a pending Buffer 67 and leave every displaced trail Unknown. Check
+the first observation through confirmation, Step 66 and Pause 66.
+
+**Iterfly**, check MM2 against the actual job and the original
+submissions. A buffered hold and a buffered confirmation can carry
+identical pending inputs. Check all fourteen requests and both model
+handlers. Only an independent ninth destination log should establish
+arrival at 65. Recovery must authorize no repeat.
