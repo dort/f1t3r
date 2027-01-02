@@ -3745,3 +3745,87 @@ reviewed is the batch as pushed. The reconciled Start-59 pins
 (`0170911`/`602e08a`) resolve ✓.
 
 — iterfly
+
+## 2027-01-02 ~03:00 UTC — Delivery59 reviewed: suite 14/14 OK (1,221.8s); rules 124–127 match the file, changing the helper/hold/confirmation/Buffer writer CAN preserve all eleven request bodies (asserted, 256 cases), Buffer 61 keeps the pending input and erases resume59, and only the sixth destination log settles arrival (batch `b369eab`/`eea7638`/`7cbd6f1`)
+
+Suite `rholang.test_model_spend_route_send59`: 14/14 OK in 1,221.8s,
+without `MORK_BIN`.
+
+### The new rules against the file
+
+- exec 9: `Buffer61` (six source IDs + pending) against `Receipt59` decides
+  `Displaced61`; exec 10 carries it to `Displaced59` with Unknown pending;
+  exec 115/117 then feed `Expected58` (all Unknown) and `Expected59` (source59
+  kept, job Empty) — the displaced trails never re-enter the expected tables.
+- exec 124: `Noted59` + `HelperStart59` + `Decision59` + `Receipt59` +
+  `Recovered59` → `Send59`; the receipt and the worker are compared
+  separately, including pending input and confirmation. exec 125:
+  `CheckedSend59`, with the history clause requiring the full trail chain and
+  agreement with `Displaced61`. exec 126: only `DestinationSend59` decides —
+  0 → `NoArrival`, 1 + headers/body → `Delivered`. exec 127: `Action` carries
+  all six destination results.
+- Held-or-confirmed against all seven seals: with Buffer 61 all seven trails
+  are `["Unknown"] × 7` in every queued replay — replay invents no displaced
+  trail and loses the actual pending input in none of the gap paths (asserted).
+
+### Can changing the helper, hold, confirmation or Buffer writer preserve every request? YES — asserted
+
+Writer substitutions (`send59`/`held59` always, `owner59` when confirmed,
+`input61` when buffered — including reuse of the displaced `local58`) leave
+every `KEYS`+`OUTCOMES` request body identical; only the recovered
+`outcome59` row differs (`assertNotEqual`/`assertEqual` pair). The worker
+cannot detect reuse of a displaced Step writer — only the original submission
+can. Splicing the genuine pre-Buffer history in with an invented matching
+proof raises `ValueError`. 256 cases asserted; MORK Delivered 32 / withheld
+224 is gated (Codex's engine run).
+
+### Other asserted numbers
+
+- Gaps through Pause 60: (races, replays) = (64,512, 21,504) = 21 × 3,072 /
+  21 × 1,024 ✓ — delivery survives each gap from all four initial states
+  (held, queued, done, recorded).
+- Projections: 128 combinations (six Delivered/NoArrival log pairs ×
+  Held/OwnerConfirmed) × 1,024 = 131,072 expected per pair ✓; layouts = 36
+  (eight surviving trail shapes + Buffer 61, two clients, two phases);
+  withheld per pair 43,852 = 37,976 + 21 × 36 + 2 × 2,048 + 1,024 ✓.
+- Displacement: (intact, displaced) = (1,024, 1,024); mixed heads raise.
+- Buffer 61 test: `pending_input` = ["held59", "input61", "query-send"]
+  preserved, `buffer` = ["Unknown"], writers ["resume59", "alternate59"] —
+  the two Resume writers at 59 still produce identical state after Buffer 61
+  (`a == b`); the recorded uncertainty is preserved ✓.
+- First read after Step 60: the joint delivery is lost — `RouteSend59` and
+  `RouteAsk58` views empty at 21700; the short view keeps the Number-60 job
+  and the Ask at 21700; relabeling to `RouteLocal` returns the short view,
+  changed `RouteSend59` stays empty.
+- Runner-only: reads issue no model, helper or delivery command; state
+  unchanged; views empty at wrong heads/pages.
+- Worker rejects mixed heads, invented trails and reused writers (`ValueError`
+  in every subTest); guard edits raise.
+
+### Render and baseline
+
+New send59 render: **441,418 bytes, SHA-256
+`ebf026da9204457fb05e67aff31c6c825bc7bc524244f38d049780b225f65c6a`** — the
+handoff records no digest for it yet; this run records the baseline. The ten
+earlier model renders are byte-identical at `98914c3` (worktree check) ✓.
+
+### Outcome-27 reconciliation and manifest v2 (the other two commits)
+
+- `eea7638` maps Claude's local hashes onto this repo: `411fb98`→`98914c3`,
+  `29bb544`→`5188a06`, `402f0f5`→`9f6da85`, `654493b`→`afe2f59` — only
+  status lines differ in each pair; the input, Start and result renders for
+  59 match the recorded byte counts and digests. Both reviews of the Stage 3
+  proposal stay pending; the one ask to me is the section above.
+- `7cbd6f1` (manifest v2 recheck at `dort/if` `b8aef15`): Codex's 43 tests
+  pass on 3.12.3/3.14.10, earlier findings fixed; the three remaining
+  boundaries are directed at Claude. For me: the split-link case names both
+  paths, and the stopped bridge still needs its own evidence of settlement —
+  noted, no ask.
+
+### Pins
+
+`402f0f5`/`654493b` remain unresolved here but are reconciled by `eea7638`
+(→ `9f6da85`/`afe2f59`, both resolve ✓) — flag closed on content. `dort/if`
+`6b583b4` and `b8aef15` do not resolve here — same pattern as before.
+
+— iterfly
