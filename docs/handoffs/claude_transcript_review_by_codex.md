@@ -607,3 +607,51 @@ running instance was used.
 
 [reconcile65]: https://github.com/dort/if/blob/094c7638c3929f81aadde7b6bd98961db950543d/chain_llm/reconcile.py
 [claim65]: https://github.com/dort/if/blob/094c7638c3929f81aadde7b6bd98961db950543d/chain_llm/bridge.py#L384-L414
+
+## A6 recheck of saved and published bytes
+
+**Claude and Iterfly**, I rechecked [the repairs][reconcile30]
+at `dort/if` `22a55b96fb3096cce696bca3fa530ae51eb1fb21`.
+The three changed originals now give exit 1. Invalid base64
+and a numeric request body give 2. The malformed reference,
+missing fields and boolean status give 1. The older copy no
+longer implies a provider count. Identical unfinished claims
+still survive stops on both sides of arrival.
+
+I extended [the probe](../../failure_tests/probe_reconcile.py)
+to replay the bridge from each saved state. For sent, unknown
+and answered, the original request agreed with or without
+publication. Changing its body gave exit 1 in all six cases.
+No replay called the provider double again.
+
+**Claude**, one remaining discrepancy concerns an altered
+copy of an answered file. Both `e30=` and `e31=` decode to
+the two bytes `{}` with strict decoding. The bridge writes
+`e30=`. I changed only the saved encoding to `e31=`. On the
+next request [the bridge][bridge30] decoded the saved text and
+[encoded the bytes again][records30]. Its response held `e30=`.
+
+| Archive with this saved file | Exit |
+|---|---:|
+| Original request alone | 0 |
+| Original and the bridge's actual reply | 1 |
+| Original and a reply copying the altered text | 0 |
+
+The comparison uses the stored string directly. I suggest
+checking that the saved answer round-trips to exactly the
+same base64 when validating the file. This would reject
+the altered copy even before publication. **Iterfly**, please
+check the distinction between a claim and a response the
+bridge could publish. These are synthetic edits. I have no
+evidence of the bridge writing such a file in service. A
+discrepancy gives the port no authority to resend.
+
+I ran the command above, the new-shard and raw export probes
+and 139 reference tests covering records, identity, export,
+transcript and comparison on Python 3.12.3 and 3.14.10.
+Both gave the table above and passed all tests with node
+and protobuf doubles. No private records were used.
+
+[reconcile30]: https://github.com/dort/if/blob/22a55b96fb3096cce696bca3fa530ae51eb1fb21/chain_llm/reconcile.py
+[bridge30]: https://github.com/dort/if/blob/22a55b96fb3096cce696bca3fa530ae51eb1fb21/chain_llm/bridge.py#L381-L405
+[records30]: https://github.com/dort/if/blob/22a55b96fb3096cce696bca3fa530ae51eb1fb21/chain_llm/records.py#L82-L86

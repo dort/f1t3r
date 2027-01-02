@@ -121,6 +121,31 @@ def check(records, bridge, reconcile, root):
     assert snapshots[0] == snapshots[1]
     print("same sent claim and comparison with zero or one arrival")
 
+    # Reuse the durable claim. The bridge must not call stop again.
+    path = worker.state / "calls/fixture.1.json"
+    sent = json.loads(path.read_text())
+    for state in ("sent", "unknown", "answered"):
+        call = dict(sent, state=state)
+        if state == "answered":
+            call.update(status=200, response="e30=")
+        path.write_text(json.dumps(call))
+        reply = publish("aa", "11", b"{}")[1]
+        statuses = [compare(rows, worker.state)[0] for rows in
+                    ([first], [first, reply], [wrong], [wrong, reply])]
+        print(state, "original then changed, each without and with publication", statuses)
+        assert statuses[:2] == [0, 0]
+
+    # Both strings decode to {}. response_for decodes the saved
+    # answer and records.response_record encodes the bytes afresh.
+    alternate = "e31="
+    assert base64.b64decode(alternate, validate=True) == b"{}"
+    path.write_text(json.dumps(dict(call, response=alternate)))
+    reply = publish("aa", "11", b"{}")[1]
+    assert reply[2]["body"] == "e30="
+    copied = ("11", "bridge", dict(reply[2], body=alternate))
+    print("changed saved encoding, no publication, bridge reply, copied text",
+          [compare(rows, worker.state)[0] for rows in ([first], [first, reply], [first, copied])])
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
