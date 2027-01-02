@@ -86,6 +86,19 @@ class Input65Fixture(Pause64Fixture):
         event = ["Event", ["Number", 65], writer, "query-send"]
         return self.apply(restored, "agent", event, "event65", 21922, "Hear"), model_flat.pack(restored[1])
 
+    def wide_inputs65(self):
+        for width, resumed, done, ref in self.wide_deliveries63():
+            if done[2] and (done[2][0] == "Held" or done[2][2]):
+                continue
+            local, pause, writer, step = (str(n).zfill(width) for n in range(12, 16))
+            before = self.apply(done, "agent", ["Step"], local, 21900, "Ask")
+            rested = self.apply(before, "helper", ["Answer", ["Number", 64], ["Rests"]], pause, 21900, "Pause")
+            command = (["Resume", rested[2][1]] if rested[2] else
+                       ["Event", ["Number", 65], rested[1][1], "query-send"])
+            heard = self.apply(rested, "agent", command, writer, 21921, "Hear")
+            asked = self.apply(heard, "agent", ["Step"], step, 21922, "Ask")
+            yield width, resumed, bool(rested[2]), ref, heard, asked
+
 
 class Input65Tests(Input65Fixture):
     def test_event_after_east_through_outcome_30(self):
@@ -584,19 +597,6 @@ class Input65Tests(Input65Fixture):
 
             with self.subTest(path=path, value=value), self.assertRaises(ValueError):
                 self.walk(state, edit=edit)
-
-    def wide_inputs65(self):
-        for width, resumed, done, ref in self.wide_deliveries63():
-            if done[2] and (done[2][0] == "Held" or done[2][2]):
-                continue
-            local, pause, writer, step = (str(n).zfill(width) for n in range(12, 16))
-            before = self.apply(done, "agent", ["Step"], local, 21900, "Ask")
-            rested = self.apply(before, "helper", ["Answer", ["Number", 64], ["Rests"]], pause, 21900, "Pause")
-            command = (["Resume", rested[2][1]] if rested[2] else
-                       ["Event", ["Number", 65], rested[1][1], "query-send"])
-            heard = self.apply(rested, "agent", command, writer, 21921, "Hear")
-            asked = self.apply(heard, "agent", ["Step"], step, 21922, "Ask")
-            yield width, resumed, bool(rested[2]), ref, heard, asked
 
     def test_wide_input_and_step_at_exact_request_capacity(self):
         counts = Counter()

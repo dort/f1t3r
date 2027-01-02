@@ -69,7 +69,9 @@ class RouteWinner(intake.RouteIntake):
         prior_index = [*index[:2], dict(index[2], Route=old), spent]
         copy = [*state[:4], prior_index, *state[5:]]
         # The private Rest checks the preceding winner one level down.
-        if pause_number == 62:
+        if pause_number == 64:
+            replay = self.replay_start63
+        elif pause_number == 62:
             replay = self.replay_start61
         elif pause_number == 60:
             replay = self.replay_start59

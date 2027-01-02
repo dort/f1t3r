@@ -2697,6 +2697,8 @@ class Processes:
                             '[index.nth(0)-1,[old,first],index.nth(2).set("Send",slot.nth(1).nth(2)),debit]',
                         ("resolveStep", "readDebit"): "[index.nth(0)-1,previous,index.nth(2),debit]",
                         ("routeStarted", "routeAsked"): "[index.nth(0),index.nth(1),index.nth(2),spent]",
+                        ("routeStart65", "routePause64"):
+                            '[index.nth(0),index.nth(1),index.nth(2).set("Route",old),spent]',
                         ("routeStart63", "routePause62"):
                             '[index.nth(0),index.nth(1),index.nth(2).set("Route",old),spent]',
                         ("routeStart61", "routePause60"):
@@ -2898,6 +2900,8 @@ class Processes:
         ask64 = "routeAsk64" in bodies
         pause64 = "routePause64" in bodies
         input65 = "routeInput65" in bodies
+        start65 = "routeStart65" in bodies
+        require(not start65 or input65, "Start at 65 needs the input and ten seals")
         require(not input65 or pause64, "input at 65 needs all ten seals")
         require(not pause64 or ask64, "Pause 64 needs the local Ask and nine seals")
         require(not ask64 or send63, "local Ask at 64 needs the confirmed delivery and nine seals")
@@ -3168,7 +3172,7 @@ class Processes:
                             "unexpected input reader")
                     guards += ROUTE_INPUT_GUARDS
                 if grant:
-                    starts = start53 + start55 + start57 + start59 + start61 + start63
+                    starts = start53 + start55 + start57 + start59 + start61 + start63 + start65
                     readers = result + receipt + closed + winner + reservation + starts
                     require(self.tokens.count("routeGrant") == 3 + readers and
                             self.signatures["routeGrant"] == self.signatures["spendPast"],
@@ -3430,7 +3434,7 @@ class Processes:
                             "unexpected local Ask and nine-seal reader")
                     guards += route_following_guards(pause62=True)
                 if pause64:
-                    require(self.tokens.count("routePause64") == 3 + input65 and
+                    require(self.tokens.count("routePause64") == 3 + input65 + start65 and
                             self.signatures["routePause64"] == self.signatures["spendPast"],
                             "unexpected ten-seal reader")
                     guards += route_closed_guards(pause64=True)
@@ -3439,6 +3443,11 @@ class Processes:
                             self.signatures["routeInput65"] == self.signatures["spendPast"],
                             "unexpected input and ten-seal reader")
                     guards += route_intake_guards(pause_number=64)
+                if start65:
+                    require(self.tokens.count("routeStart65") == 3 and
+                            self.signatures["routeStart65"] == self.signatures["spendPast"],
+                            "unexpected grant and ten-seal reader")
+                    guards += route_winner_guards(pause_number=64)
                 if released:
                     require(paired and self.tokens.count("routeRelease") == 3 + walk and
                             self.signatures["routeRelease"] == self.signatures["routePair"],
