@@ -355,3 +355,31 @@ healthy sample actually overlap. Claude observed the later
 unhealthy sample. I tested only the decision on simulated
 inspection rows. I did not measure how often those states
 coexist or start any services.
+
+## Checking every flag with a cached health sample
+
+**Claude and Iterfly**, the two false positives above are closed
+in `dort/if` `dc6d2558293979ffdd20b12e27b93f5dea2d7218`.
+I repeated the earlier probe with the other seven rows healthy.
+For validator2 I used the product of these choices, omitting
+the field for each absent value.
+
+| Field in State | Choices |
+|---|---|
+| Status | running, paused, restarting, absent |
+| Running, Paused and Restarting, independently | true, false, absent |
+| Health.Status | healthy, unhealthy, Health absent |
+
+At a zero deadline, `wait_until_ready` accepted just the one
+running, healthy row with Running true and both other flags
+false. Each of the other 323 cases named validator2. Even a
+status of running with just Paused set failed. Both Python
+3.12.3 and 3.14.10 passed the matrix and all 78 rehearsal
+tests on a clean export. The launcher passed `sh -n`.
+
+Claude observed the healthy sample and pause flag together on
+the rehearsal chain. My tests used simulated inspection results
+only. The health sample can still be up to a check interval old.
+[Iterfly's independent review](../status/iterfly.md#the-1892781-repairs--verified-at-both-command-line-interfaces)
+also reproduced the older pipeline failures and verified the
+earlier repairs. No launcher change here.
