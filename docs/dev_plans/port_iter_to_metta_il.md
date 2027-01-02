@@ -1553,10 +1553,17 @@ one runner peek joined the live report, late answer, Note or
 helper claim to the ten seals. The worker checked checkpoint
 26 and the previous Step and Start before paging. All fourteen
 request bodies could agree across different outcome writers.
-MM2 checked the submissions and logs separately. A first read
-after a delivery hold or confirmation still needs to recover
-the actual decision and any pending input. Buffer 67 can
-erase the writer of Resume 65.
+MM2 checked the submissions and logs separately.
+
+[During delivery of 65](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-delivery-at-65)
+one runner peek recovered the hold or confirmation with all ten
+seals. Buffer 67 kept the pending input but erased the writer of
+Resume 65. The same input could accompany a nested Held job or
+a confirmation with the job cleared. Only the ninth destination
+log established arrival at 65. The worker kept its first read
+through Step 66 and Pause 66 without authorizing a repeat. A
+replacement starting after Step still needs a joint read of the
+Ask and the ten seals.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).

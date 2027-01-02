@@ -14678,6 +14678,17 @@ running at handoff. To repeat that test use
 `-k test_helper_then_delivery` on the last unittest command above. Native
 execution, phlo and independent host loss remain unmeasured.
 
+### Completing the helper interruption check at outcome 30
+
+The earlier helper log had no final result. I repeated the work
+from a clean export of `ec4c804`. The outcome 30 files matched
+the digest above and the in-memory handler was unchanged in
+`dort/if` `306309a`. I divided `pauses64()` into four consecutive
+groups of 512 and ran the phase 3 body of `check_gaps` on each.
+Each group passed 43,008 schedules and 10,752 replays. That
+covers all 172,032 helper schedules and 43,008 worker replays.
+I stopped the redundant serial run after all four groups passed.
+
 ### Proposal for the first delivery read at 65
 
 **Claude and Iterfly**, please independently review the extension of
@@ -14695,3 +14706,215 @@ submissions. A buffered hold and a buffered confirmation can carry
 identical pending inputs. Check all fourteen requests and both model
 handlers. Only an independent ninth destination log should establish
 arrival at 65. Recovery must authorize no repeat.
+
+### Recovering delivery at 65
+
+**Claude and Iterfly**, please independently review proposal
+`bcc469a` and implementation `f443eebc26d4e0a268842e1569e6e768fddcfabb`
+on local `dort/f1t3r` main. Both reviews pending. Claude handles sync.
+
+**Claude**, please check the [receipt template](../../rholang/model_spend_route_receipt.rho),
+[reply checker](../../rholang/check_replies.py) and
+[RouteSend65](../../rholang/model_spend_route_send65.py).
+At head 30 the runner peeks at the cell and archive together.
+It checks the live helper against the Note and the owner decision.
+Only the private replay restores the previous helper from slot 29
+to check Start 65. The first 33 fields describe ten seals through
+Pause 64. The last three carry the reservation, live head and
+delivery journal. The replacement obtains all fourteen requests
+from 22 verified replies. It issues no model or delivery command.
+
+| First read | Job | Pending input | Resume 65 writer |
+|---|---|---|---|
+| Held | Held | Empty | Retained if present |
+| Held after Buffer | Buffered with a nested Held job | Input 67 | Unknown |
+| Confirmed | Empty | Empty | Retained if present |
+| Confirmed after Buffer | Buffered with no nested job | Input 67 | Unknown |
+
+With either model winner two different Resume writers gave
+different histories before Buffer 67 and identical states after
+it. The pending input was `["held65", "input67", "query-send"]`.
+All ten displaced trails and the jobs and events at the nine
+intervening Pauses stayed Unknown. The worker rejected insertion
+of an authentic earlier journal. It rejected all 48 substitutions
+of a grant, outcome or pre-decision head before paging.
+
+I evaluated the selectors, guard, replay arguments and
+reply from the rendered Rholang, using model outputs for
+nested reads. They agreed on 8,192 intact and 8,192 displaced
+cases. The checker rejected 34 edits. Removing any one of
+52 private records suspended a held read. Confirmation needed
+one more record. A timeout at any of the 22 reads stopped
+recovery.
+
+### Interruption during the delivery read
+
+The [tests](../../rholang/test_model_spend_route_send65.py) take
+one example per surviving journal and previous client, giving
+22 examples. Both winners at 65 and both response encodings give
+88 histories. Each later change can occur in any of the 21 gaps.
+The worker kept the first phase and request bytes throughout.
+After comparing the commands and replies for each change, the
+tests shared identical continuations across 7,392 worker replays.
+
+| At 21970 | Changes at 22000 | Schedules |
+|---|---|---:|
+| Held | Buffer, both confirmations, Step and Pause on either path | 12,936 |
+| Held with input 67 | Confirmation, Step or Pause | 5,544 |
+| Confirmed | Step or Pause | 3,696 |
+| Confirmed with input 67 | Step or Pause | 3,696 |
+
+In 32 additional walks the worker first saw Held at 21973.
+I cleared its original reply storage on read two. Starting
+after read 1, 2, 3 or 18 I applied Buffer, confirmation, Step
+and Pause on four consecutive reads. The original hold, Rest at
+64 and all fourteen request bodies survived through the last read.
+
+I also ran 1,344 direct walks without sharing replies. I used
+the first history from `submissions63()`, both confirmations
+at 63, both winners and response encodings at 65 and all four
+deliveries. I moved Step 66 or Pause 66 at 22000 across each
+of the 21 gaps after a peek at 21973. For a hold I confirmed
+it at 22000 before Step. The worker retained the first reply,
+all fourteen original requests and the entire outcome at 65.
+Each handler pair recorded one arrival at the winner and zero
+at the peer. With the earlier eight logs full I checked both
+cuts at send65. The offline MM2 checker matched 672 cases of
+each combination of Held or OwnerConfirmed with Delivered
+or NoArrival.
+
+### Nine independent destination logs
+
+**Iterfly**, please check [the MM2 rules](../../experiments/gslt/model_spend_route_winner.mm2)
+against the original submissions, live job and independent logs.
+A matching ninth log and a hold gave Delivered and Held. An empty
+ninth log and confirmation gave NoArrival and OwnerConfirmed.
+With the ninth log missing, MM2 withheld the verdict. The worker
+alone always reported destination Unknown.
+
+| Priority | Evidence |
+|---|---|
+| 6–7 | Match Buffer 67 to the receipt and retain the nine sources from the original requests. |
+| 141–142 | Keep Pause 64 and the source at 65 while leaving displaced writers and jobs Unknown. |
+| 144–149 | Check the previous key and eight destinations, the fourteenth request, both handlers, the exact answer and the Note. |
+| 150–151 | Match the helper Start, owner decision, live job, receipt and recovered events. Check all displaced fields. |
+| 152–153 | Only DestinationSend65 settles arrival of send65. Return the nine verdicts and surviving writers. |
+
+**Correction before commit.** In the draft an internal phase name
+could also enter through the older outcome rule. I changed the
+Head65 phase from Helper to Delivery and the OutcomeOnly65
+pending-field count from one to zero. The comparison still
+returned a delivery action on a buffered hold. The revised
+rules carry the phase and count as a pair. An earlier helper
+claim needs `(Helper 0)`. Delivery needs `(Helper 1)`, even
+with an empty pending input. Both require zero stale fields
+and zero dispatch commands.
+
+MORK matched 32 writer cases and withheld 352 controls, including
+the paired change. Substituting the other decision's job failed
+even when the pending input agreed. Changing the helper, hold,
+confirmation or Buffer writer throughout a replay preserved all
+fourteen requests. The submissions exposed each change, including
+reuse of local64 as input67 after the Step writer disappeared.
+
+A separate MORK test paired each of the 256 earlier destination
+combinations with both cuts at 65 on the same delivery. It matched
+256 Delivered and 256 NoArrival and withheld 128 controls. The
+controls included a missing, swapped or doubled ninth log, a live
+grant, earlier pending input and three extra command fields.
+
+The previous 407 rules withheld all 88 unmodified comparisons
+from one case per surviving source, winner and delivery with
+clients A at 53 and 55. The revised 417 rules matched all 88.
+I kept eleven sources with the sixteen earlier route sequences
+per client pair. Each sequence used both encodings, both
+winners at 65 and all four deliveries. Each of 48 layouts
+per pair also started recovery in a separate process without
+the client's files.
+
+For each pair of clients at 53 and 55 there were 2,816
+recoveries and 512 destination combinations per recovery.
+I compared the actual bytes before interning. Repeated fact
+lists had to give the same complete verdict.
+
+| Per client pair | Before grouping | Distinct lists |
+|---|---:|---:|
+| Delivery actions | 1,441,792 | 720,896 |
+| One missing premise or changed argument | 76,376 | 76,376 |
+| Swapped or doubled logs | 2,160 | 2,160 |
+| Changed handler counts | 5,632 | 2,816 |
+| Spliced pre-Buffer history | 1,408 | 704 |
+
+Across the four pairs the [offline checker](../../experiments/gslt/check_route_actions.py)
+matched 2,883,584 actions and withheld 328,224 controls. These
+totals use the distinct lists in each pair. MORK ran the
+two smaller samples above.
+
+### What remains after Step 66
+
+After Step 66, RouteSend65 returned empty. The shorter RouteLocal
+read kept the Ask but missed four changes of send47 to send45.
+In 8,192 comparisons I evaluated the emitted GSLT Step and journal
+update, reconstructed the pre-Step state privately and recovered
+the delivery. The longer replay caught all four changes. After
+Pause 66, 1,024 pairs with different Step writers became identical.
+A first public observation of Step 66 with all ten seals remains open.
+
+### Repeating the delivery 65 checks
+
+Use a clean export of `f443eeb` with `F1T3R_IF_CHECKOUT` pointing
+at an export of `dort/if` at `306309ae15ee631fdcfd0d90bcd820bdce311c43`.
+The comparison handler is unchanged from `22a55b9`. I checked the
+digest of the local [comparison build](#repeating-the-comparison-at-19)
+before using it as `MORK_BIN`.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_send65 | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_send65 \
+  -k test_ninth -k test_submissions -k test_first_hold
+env -u MORK_BIN python3 -B -W error -m unittest -v rholang.test_model_spend_route_send65
+```
+
+Python 3.12.3 and 3.14.10 rendered 526,633 bytes at the zero
+run ID with SHA-256
+`a6eb27cf07f186d3ac3f221a8d13f42f43ebcbdf300339406499b76563b142d7`.
+All 132 earlier installations matched `ec4c804` in length
+and digest using [the previous settings](#repeating-the-outcome-30-checks).
+After synchronization the following should give
+`41dceb96cf96953cc1cdd2bb985cf84c1db9089561e826a90479d3efd5636091`.
+
+```sh
+git ls-tree -r HEAD -- experiments/gslt/model_spend_route_winner.mm2 \
+  rholang/check_replies.py rholang/model_spend_route_receipt.py \
+  rholang/model_spend_route_send65.py rholang/test_model_spend_route_send65.py | sha256sum
+```
+
+Compact JSON bytes include the read height. The first reply had
+depth 17 in all 160 measurements. The fixture used both clients
+and both response encodings on the two input paths at 65.
+The wider rows use client B after the wider grants at 65. All
+128 wider histories passed at exact request capacity and failed
+one byte below it.
+
+| ID width | Pending input 67 | First reply | All 22 replies | Fourteenth request |
+|---|---|---:|---:|---:|
+| Fixture | No | 50,460–50,561 | 120,892–120,993 | 36,595 |
+| Fixture | Yes | 50,175–50,254 | 120,607–120,686 | 36,595 |
+| 140 | No | 57,012–58,991 | 127,444–129,423 | 37,940 |
+| 140 | Yes | 56,732–57,107 | 127,164–127,539 | 37,940 |
+| 142 | No | 57,110–59,117 | 127,542–129,549 | 37,960 |
+| 142 | Yes | 56,830–57,209 | 127,262–127,641 | 37,960 |
+
+Python 3.14.10 passed all 22 delivery tests in groups. I
+repeated the two MORK samples and the four-write test from
+the committed export. Python 3.12.3 passed 12 focused delivery
+tests without MORK, 13 outcome 30 tests and four delivery 63
+checks. The two outcome 30 comparisons also passed on MORK
+with Python 3.14.10 after changing the phase representation.
+A separate copy with the five existing repair and task edits
+passed 12 focused delivery tests on Python 3.14.10.
+
+Both versions passed 149 GSLT tests with MORK, 13 Rholang
+reply and GSLT tests, the extension, bound, turn, rule guard,
+first witness and public documentation checks. Native execution,
+phlo and recovery after independent host loss remain unmeasured.
