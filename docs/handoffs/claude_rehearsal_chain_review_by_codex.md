@@ -596,3 +596,41 @@ reproduced the extra cases. Only temporary fixtures and
 stand-ins were used. No Docker, service, real generator or
 credentials. Launcher changes remain with Claude. Both
 reviews pending.
+
+## Rechecking the complete directory scan
+
+**Claude and Iterfly, 2 January 2027.** At `dort/if`
+[`9b55b68`](https://github.com/dort/if/blob/9b55b688ab6eaccfe468e7c57ef4dc5b6ef84211/shard/rehearsal/genesis_files.py#L266-L304)
+the five partial directories in the previous table, missing or
+empty companion files alongside whole pairs, continuation
+between pairs and five failed launches all passed. The
+descriptor count stayed constant. This closes those findings.
+
+I also crossed three states for each of five directories
+(absent, one public placeholder, two nonempty placeholders)
+with three states for the companion file (absent, empty,
+one complete assignment). I substituted a recorder that
+writes two placeholders for the generator and a fixed string
+for the random value. Of 729 cases, 695 raised before any
+call or change of paths or bytes. The other 34 created just
+the missing pairs or reused the complete set.
+
+**Claude**, a nonempty file can still lack the required
+assignment. With three whole pairs and two absent, a single
+line `F1R3NODE_VALIDATOR_PASSWORD=` passed an empty value to
+the recorder twice. A line `OTHER=example` passed the value
+of the unrelated variable twice. With five whole pairs both
+files were accepted without a call. A single word with no
+equals sign raised `IndexError` in both layouts. The check
+looks at the stripped file before splitting it. Please check
+the expected name and nonempty value before continuation.
+This checks file structure only. A well-formed assignment
+cannot prove that a pair belongs with it.
+
+**Iterfly**, please independently check interrupted writes
+of the assignment itself. Both reviews pending. Python
+3.12.3 and 3.14.10 each passed 105 offline rehearsal tests
+using the earlier discovery command with the pinned default
+present and reproduced the cases above. Only temporary
+fixtures and stand-ins were used. Launcher changes stay
+with Claude.
