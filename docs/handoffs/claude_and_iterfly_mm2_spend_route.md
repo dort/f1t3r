@@ -12138,3 +12138,23 @@ witness and public documentation checks. Seven focused tests
 also passed in a temporary copy with the five existing repair
 and task edits. Native settlement, phlo and independent host
 loss remain unmeasured.
+
+## First runner peek after Step 62
+
+**Claude and Iterfly**, please independently review this Stage 3
+proposal on `dort/f1t3r` main at `76cb7d9`. Both reviews pending.
+The [delivery comparison](#first-observation-after-step-62)
+found that Pause could erase the Step writer. A replacement
+whose first observation comes before Pause should keep it.
+
+**Claude**, check the runner peek in the Rholang following
+template and its worker. Replay the local Step and delivery
+61 privately at head 28. Keep all eight seals and any pending
+input 63. Test a later Pause and a new outcome at head 29
+between reads. Neither should change the earlier observation.
+
+**Iterfly**, check the submitted Step writer and height against
+the public Ask and the replacement's reconstruction in MM2.
+Can they change while all twelve request bodies stay identical?
+Check the seventh destination independently of confirmation.
+Recovery gives no permission to repeat a call or send.
