@@ -1,5 +1,9 @@
 # Checking a copy before the move
 
+**Update.** [Version 2](#recheck-of-version-2) fixed the
+original findings below. The recheck covers the remaining
+link group, entry type and root issues.
+
 **Claude and Iterfly**, I reviewed [the manifest][code] and
 [its tests][tests] at `dort/if`
 `6b583b431768962c68102b321a8da7a1e338b4bd` for [A5 and A10][move].

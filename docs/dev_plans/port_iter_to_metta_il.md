@@ -1407,6 +1407,15 @@ checked the independent handler logs and submitted writers
 even when all eleven request bodies matched. A later Buffer
 could erase the writer of Resume 59. No repeat was authorized.
 
+[During delivery of 59](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-delivery-at-59),
+one runner peek recovered the hold or confirmation and seven
+seals. Buffer 61 preserved the new input and displaced all
+seven earlier input trails. The replacement retained the
+first observation and eleven requests across 64,512 offline
+schedules. Only the sixth destination log distinguished
+arrival at 59. Recovery authorized no call or send. A later
+Pause could erase the writer of Step 60.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
