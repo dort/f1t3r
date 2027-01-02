@@ -10348,3 +10348,182 @@ the eleventh request, both handlers and all five destination
 logs in the MM2 winner rules. Can changing Resume leave all
 eleven bodies intact? A private Pause cannot establish a
 live pending input. The recovery must never authorize a retry.
+
+### Recovering the grant after seven seals
+
+**Claude and Iterfly**, please independently review proposal
+`f859ff8` and implementation
+`a7b8b1286068ee0748801e1955004aa35ba9b1a8` on local
+`dort/f1t3r` main. Both reviews pending. Claude handles sync.
+
+**A spent unit leaves arrival unknown.** The replacement
+reconstructed the same eleven requests before and after the
+original POST reached the in-memory handler. Its only inputs
+were verified runner replies. It could issue no model call
+or delivery. An unresolved attempt stays spent.
+
+**Claude**, please check [RouteStart59](../../rholang/model_spend_route_start59.py)
+against the [Rholang winner process](../../rholang/model_spend_route_winner.rho).
+The runner peeks at the cell and archive together. The last
+field of the reply carries the reservation, Unreported
+claim and input trail. The first 21 fields must match a
+private replay of Pause 58. The two private calls use
+different copies of the index.
+
+| Private call | Restored for this read | Still visible |
+|---|---|---|
+| RouteInput inside RouteGrant | Open question, Step marker and debit before Start | Winning Route |
+| RoutePause58 inside RouteStart59 | Rest, preceding journal, earlier Route and previous debit | Store, head 26, previous key and observation height |
+
+A direct Event preserves the older journal. After Resume,
+the first four events reconstruct the consumed job. The
+worker checks the new debit against checkpoint 23 and the
+previous key. It checks five overlapping seals before
+paging. The [renderer](../../rholang/model_spend_route_winner.py)
+now takes one Pause number and shares its history pattern
+with the input reader. The [reply checker](../../rholang/check_replies.py)
+pins the four possible widths independently.
+
+In the [offline tests](../../rholang/test_model_spend_route_start59.py),
+the emitted archive write, three calls and final selection
+agreed with all 256 histories. The nested read results came
+from the model. The longer reader caught both substitutions
+of `send45` for `send47` that passed RouteReservation.
+Removing any of 33 private records suspended the read on
+both paths. The checker rejected 20 installation changes.
+
+At height 21626 the preferred client could win and the peer
+could not. At 21627 either could win first. A competing Start
+at the same height left exactly one unit spent. Starting at
+the recorded Pause height also passed for the preferred
+client. An Ask one height earlier failed.
+
+After the first observation at 21627, I placed a report,
+late answer, Note or helper claim at 21648 into each of 21
+gaps. The head advanced to 27. All 21,504 schedules retained
+the first grant and all eleven requests. The test compared
+the early and late command and reply sequences before sharing
+them across the four writers, then replayed 5,376 walks.
+
+### Which changes leave the eleven requests unchanged
+
+**Iterfly**, please check [MM2 rules 118 through 123](../../experiments/gslt/model_spend_route_winner.mm2).
+The previous key must agree with the Step and Start at 57,
+the seal and the reconstructed history. The submitted input,
+Step and Start at 59 must agree with the assignment, route,
+debit, frozen question and exact prepared POST. Only the
+fifth destination log establishes arrival at 57. Only the
+selected model handler can show a POST at 59. The peer
+must have served zero requests.
+
+After Buffer 59 displaced the older journal, changing the
+Resume writer to `local56`, `resume57` or `other59`, or
+moving its height from 21622 to 21621, changed only the
+recovered trail. These were edits to synthetic observations.
+Changing the Step writer, Start writer, client or Start
+height changed the eleventh request. With the submissions
+held fixed, MORK matched all 32 originals and withheld
+all 256 changed observations and 128 substitutions of a
+different log type. A private Pause supplied no
+`PendingAtRest58` evidence.
+
+### How much a replacement read at Start 59
+
+I measured compact JSON bytes including height, before
+transport framing. Each row covers 128 histories. The
+first reply had depth 17. I compared the eleventh request
+with an independent expansion from the original question.
+
+| ID width | Input | First reply | All 22 replies | Eleventh request |
+|---|---|---:|---:|---:|
+| Fixture | Event | 32,812–33,336 | 103,244–103,768 | 32,730–32,731 |
+| Fixture | Resume | 33,304–33,314 | 103,736–103,746 | 32,730–32,731 |
+| 140 | Event | 34,423–35,213 | 107,585–108,375 | 33,272–33,273 |
+| 140 | Resume | 36,246–36,256 | 109,408–109,418 | 33,272–33,273 |
+| 142 | Event | 34,447–35,241 | 107,651–108,445 | 33,280–33,281 |
+| 142 | Resume | 36,290–36,300 | 109,494–109,504 | 33,280–33,281 |
+
+For the wider runs I used distinct decimal IDs for Buffer
+59 when present, local Step and Pause 58, Event or Resume,
+Ask and Start 59 and the reads. Earlier IDs and the owner
+confirmation stayed short. Each wider request fit at its
+exact byte count. The first capacity test mistakenly compared
+the direct Event request with the Resume request. I corrected
+it to use each path's own bytes. On both fixture paths a
+timeout at any read or a limit one byte short stopped recovery.
+
+### What a first read at outcome 27 must preserve
+
+After a report, late answer, Note or helper claim the public
+Start 59 read returned empty. In 1,024 private comparisons
+the outcome matched RouteObservation and the earlier fields
+matched the seven seals recovered at Start. Substituting the
+older helper passed RouteObservation eight times and failed
+the longer replay each time. A public reader joining the
+actual outcome to the seven seals remains open. Its private
+Unreported claim must never replace the published outcome.
+
+### Repeating the Start 59 checks
+
+Use a clean export of `a7b8b12`. Set `F1T3R_IF_CHECKOUT` to
+an export of `dort/if` at
+`2ed52eda514046e7c309a1783b69d506e118fa88`. The tests use
+only the in-memory handler. I checked the digest of the
+[local MORK build](#repeating-the-comparison-at-19) before
+setting `MORK_BIN`. Omitting that variable skips engine checks.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_start59 | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_start59 \
+  -k test_rendered -k test_preference -k test_eleven_requests -k test_first_read
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_start59
+```
+
+With the zero run ID Python 3.12.3 and 3.14.10 both emitted
+429,712 bytes with SHA-256
+`09dd68daf3c31b5a1297005d2d6d56a79cf439ec88c7290e618cc3978c40e915`.
+
+For each client pair at 53 and 55 the test used both clients
+at 57 and 59. It compared eleven requests per grant, the
+same recovery before and after arrival, and 32 combinations
+of independent destination logs. A fresh process recovered
+each layout in an empty directory. I initially expected 40
+layouts per pair. I checked the emitted facts and corrected
+the assertion to 32. There are eight surviving journal cases
+(no Resume or the last Resume at 47, 49, 51, 53, 55, 57 or
+59), two winning routes and two handler states.
+
+| Cases per pair before removing duplicates | Count |
+|---|---:|
+| Expected actions for 512 grants | 32,768 |
+| Missing fact or changed argument | 32,244 |
+| Exchanged or duplicated destination logs | 480 |
+| Swapped routes including handler counts | 1,024 |
+| Changed handler count | 1,024 |
+| Older request substituted in the arrival row | 512 |
+
+Across all four pairs this gives 131,072 expected actions
+and 141,136 controls. After the byte comparisons, the
+test assigns symbols to the values. Identical lists of
+facts must predict the same complete action or its absence.
+I saved the distinct lists per pair for a separate engine
+run and reproduced them and their expected outputs byte
+for byte on a second walk.
+
+In groups of up to 128, MORK matched 8,192 Delivered and
+8,192 NoArrival per pair and withheld all 34,004 distinct
+controls per pair. Across the four runs that is 65,536
+matching actions and 136,016 controls. The same list can
+occur in more than one pair. I also repeated a subset
+in groups of 1,024.
+
+Across separate runs Python 3.12.3 passed all 17 Start 59
+tests and 48 earlier route checks. Python 3.14.10 repeated
+12 Start checks. Nine focused tests also passed with the
+separate local repair and task edits present. All 101 earlier
+model installations I rendered matched the clean baseline
+at `afb0f91` byte for byte. Both interpreters passed 147 GSLT
+tests, 21 journal, reply, protocol and rule tests and the
+rule, extension, bound, turn, lesson, first witness and
+public documentation checks. Native execution, phlo cost
+and recovery after independent host loss remain untested.

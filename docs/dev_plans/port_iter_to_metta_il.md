@@ -1390,6 +1390,14 @@ schedules. The requests and prompt alone could hide a change
 of Resume writer. MM2 checked the submitted input separately.
 Recovery authorized no call or send.
 
+[After Start 59](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-grant-after-seven-seals),
+one runner peek checked the grant against seven sealed turns.
+The worker reconstructed eleven requests and retained the
+first grant through 21,504 offline schedules. Both before and
+after the original POST arrived, it recovered the same spent
+unit. Only the independent handler log showed the difference.
+Recovery granted no repeat.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
