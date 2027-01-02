@@ -1398,3 +1398,49 @@
                      $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
                      $route57 $step57 $start57 Paused $pause $latestStep $heard $route $step $start
                      Paused $pause60 $step60)))
+
+; Hear consumed the job. Match Resume to the submitted writer and
+; journal, or Event to its submitted source and possible rollback.
+; Neither supplies a live PendingAtRest60 observation.
+(exec 126 (, (Event61 $v $source query-send $change))
+          (, (Expected61 $v Empty Empty $source $source Empty $change)))
+(exec 126 (, (Resume61 $v $pending $job $source $writer $journal)
+             (Resumed61 $v $writer $journal))
+          (, (Expected61 $v $pending $job $source $writer $journal Empty)))
+(exec 127 (, (Paused60 $v $at $fifth $fourth $third $history $route $step $start $pause $local $pending $accepted)
+             (PeekAfter60 $v $at 60 $job $events)
+             (Sealed59 $v $at 27 27 $accepted $phase $cursor $pause)
+             (Expected61 $v $pending $job $source $writer $journal $change)
+             (Live61 $v $source $cursor $journal $attempt $change)
+             (Heard61 $v $at 61 $source $cursor $journal $change))
+          (, (Opening61 $v $at $fifth $fourth $third $history $route $step $start $pause $local $accepted
+                        $source $writer $attempt $change)))
+
+; A restored tool can receive an Event. Only the original can
+; explain a routed Ask with the submitted Step and full prompt.
+(exec 128 (, (Opening61 $v $at $fifth $fourth $third $history $route $step $start $pause $local $accepted
+                        $source $writer Empty $change)
+             (HearOnly61 $v $at $source $change))
+          (, (Checked61 $v $fifth $fourth $third $history $route $step $start $pause $local $accepted Hear $writer Empty)))
+(exec 128 (, (Opening61 $v $at $fifth $fourth $third $history $route $step $start $pause $local $accepted
+                        $source $writer $attempt Empty)
+             (Step61 $v $source $ask $height $attempt $fields $context $prompt)
+             (Open61 $v $at 61 $source $ask $height $fields $context $prompt))
+          (, (Checked61 $v $fifth $fourth $third $history $route $step $start $pause $local $accepted Ask $writer $ask)))
+
+; The sixth destination log settles arrival at 59 independently
+; of the confirmed send and the five earlier arrivals.
+(exec 129 (, (Checked61 $v $fifth $fourth $third $history $route $step $start $pause $local $accepted $kind $writer $ask)
+             (DestinationAfter61 $v $accepted Empty))
+          (, (Observed61 $v NoArrival $fifth $fourth $third $history $route $step $start $pause $local $kind $writer $ask)))
+(exec 129 (, (Checked61 $v $fifth $fourth $third $history $route $step $start $pause $local $accepted $kind $writer $ask)
+             (DestinationAfter61 $v $accepted $accepted))
+          (, (Observed61 $v Delivered $fifth $fourth $third $history $route $step $start $pause $local $kind $writer $ask)))
+(exec 130 (, (Observed61 $v $sixth $fifth $fourth $third
+              (((($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+                $route55 $step55 $start55 $current $next) $route57 $step57 $start57 $pause $latestStep $heard)
+              $route $step $start $pause60 $step60 $kind $writer61 $ask61))
+          (, (Action $v $sixth $fifth $fourth $third $second $first $old $writer $local $who $prior $ask
+                     $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
+                     $route57 $step57 $start57 Paused $pause $latestStep $heard $route $step $start
+                     Paused $pause60 $step60 $kind $writer61 $ask61)))

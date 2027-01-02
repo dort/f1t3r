@@ -25,9 +25,10 @@ class Reads(Original):
     model = pause.MODEL
 
 
-def evidence(commands, buffered, writer, when, view, proof, logs):
+def evidence(commands, buffered, writer, when, view, proof, logs, *, atom=None,
+             destination="DestinationAfter60"):
     """Compare the submitted Pause and delivery decision with the two readings and six logs."""
-    atom = atoms()
+    atom = atom or atoms()
 
     def copy(seal):
         page, (at, pos, count, saved, slot) = seal
@@ -54,7 +55,7 @@ def evidence(commands, buffered, writer, when, view, proof, logs):
         ("PeekAfter60", str(at), str(number), atom(job), atom(events)),
         ("Rest60", str(rest["observed"]), str(rest["number"]), atom(rest["job"]), atom(rest["events"]),
          rest["pause"], rest["step"] or "Unknown", atom(rest["confirmed"])),
-        ("DestinationAfter60", atom([target]), atom(logs[5])),
+        (destination, atom([target]), atom(logs[5])),
     ])
     if "pending_input" in item:
         rows.append(("PendingAtRest60", str(item["observed"]), atom(item["pending_input"])))
@@ -93,6 +94,17 @@ class Pause60Fixture(Ask60Fixture):
             for done in self.delivery59(helper)[2:]:
                 yield client, self.finish59(done)[1]
 
+    def submissions59(self):
+        prefix = next(self.histories55(A, next(self.histories51())))
+        earlier = next(self.histories57(*prefix, B, 0))
+        for client, encoding in product((A, B), (0, 1)):
+            for previous, commands, logs in self.histories59(*earlier, B, encoding):
+                helper, ref, answer, target = self.helper59(previous, client, encoding)
+                handlers, row, _, delivered = self.logs49(routed.ROUTES[client], ref, answer, target)
+                submissions = commands, bool(previous[2]), ref, handlers, answer, row, target
+                full = tuple(pair[1] for pair in logs) + (delivered,)
+                yield helper, submissions, full
+
 
 class Pause60Tests(Pause60Fixture):
     def test_first_observation_survives_every_gap_through_outcome_28_or_rollback(self):
@@ -126,17 +138,6 @@ class Pause60Tests(Pause60Fixture):
             self.check_timeouts(state)
             self.check_request_capacity(state, ref, "outcome59")
             self.check_heads(state, self.after_pause60(state, B)[-1], head=27)
-
-    def submissions59(self):
-        prefix = next(self.histories55(A, next(self.histories51())))
-        earlier = next(self.histories57(*prefix, B, 0))
-        for client, encoding in product((A, B), (0, 1)):
-            for previous, commands, logs in self.histories59(*earlier, B, encoding):
-                helper, ref, answer, target = self.helper59(previous, client, encoding)
-                handlers, row, _, delivered = self.logs49(routed.ROUTES[client], ref, answer, target)
-                submissions = commands, bool(previous[2]), ref, handlers, answer, row, target
-                full = tuple(pair[1] for pair in logs) + (delivered,)
-                yield helper, submissions, full
 
     def test_submitted_pause_and_visible_heights_against_the_same_eleven_requests(self):
         cases = []
