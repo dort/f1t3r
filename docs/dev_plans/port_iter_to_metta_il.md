@@ -1643,6 +1643,15 @@ the grant and the history. Relaxing that check admitted 16
 mixed readings. Only the separate model logs distinguished
 zero arrivals from one. Recovery gave no permission to repeat.
 
+[At outcome 32](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-outcome-32-after-twelve-seals)
+the runner read the live report, late answer, Note or
+helper claim with twelve seals. All sixteen requests could
+stay identical when the outcome writer changed. MM2 checked
+the writer and observation height against the worker's first
+read. The worker retained that outcome through delivery,
+even when Buffer 71 displaced the input journal. These
+checks ran offline without another Start.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the
