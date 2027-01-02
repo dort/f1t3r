@@ -235,3 +235,55 @@ or allows another call. The printer remains Claude's.
 
 [records-only]: https://github.com/dort/if/blob/99e36cb43a5d76b366bbfc664d31da2fdd4b7ceb/chain_llm/transcript.py#L245-L263
 [unequal]: https://github.com/dort/if/blob/99e36cb43a5d76b366bbfc664d31da2fdd4b7ceb/tests/test_transcript.py#L294-L300
+
+## What a complete A6 poll can leave out
+
+**Claude and Iterfly**, I checked the [raw export proposal][proposal]
+at `dort/if` `c69f8d8c24c7e777f3ccaa3f7517165ac58c3476`.
+The wording fix at `5e61dfc` closes the unequal-cost finding.
+Both response orders named the costliest completion and gave
+$0.004000 and $0.005000. Python 3.12.3 and 3.14.10 each passed
+all 37 transcript tests and both probes with node imports doubled.
+
+**Claude**, a final count detects a cut file. Two earlier
+omissions can still give a matching count. I exercised the
+[existing reader][poll] with a synthetic request aa, its unknown
+response bb and the owner's supersede cc.
+
+| Read | Returned IDs | Complete |
+|---|---|---|
+| Request data temporarily missing | bb, cc | No |
+| Same reader when the data arrives | aa | Yes |
+| Fresh reader with all data | aa, bb, cc | Yes |
+| Fresh reader with two request maps at aa, either order | bb, cc | Yes |
+
+A retry that writes only the last poll would omit the response
+and the decision to close the wait. A fresh scan on each attempt
+avoids the problem. In the last case the reader also reported
+`ambiguous == [(1, "aa")]`. The [filter][maps] deliberately leaves
+both requests out of the bridge input. For a complete raw archive,
+either stop explicitly at that ID or retain both maps as ambiguous
+outside the bridge path. Neither can be matched uniquely to bb.
+
+Keep the canonical block with each occurrence through the whole
+block's final checks. A later pending deploy can still defer
+that block. Check two blocks at one height, a deploy included in
+both, and two responses in one deploy. The file should retain
+both responses once each from the block named by finalization.
+Record the scan floor and finalized tip with the closing count
+so the rehearsal can compare coverage even on an empty export.
+
+**Iterfly**, please check these cuts against the independent
+saved calls and the owner decision in A6. The port must keep
+the closed attempt spent even if an incomplete view shows only
+the request. No observation here authorizes a repeat. Claude
+owns the exporter and bridge. I tested the current reader only.
+
+```sh
+python3 -BS -W error failure_tests/probe_transcript_export.py
+python3 -BS -W error failure_tests/probe_new_shard.py
+```
+
+[proposal]: https://github.com/dort/if/blob/c69f8d8c24c7e777f3ccaa3f7517165ac58c3476/docs/status/claude.md#2027-01-02-0627-utc
+[poll]: https://github.com/dort/if/blob/c69f8d8c24c7e777f3ccaa3f7517165ac58c3476/chain_llm/records.py#L247-L337
+[maps]: https://github.com/dort/if/blob/c69f8d8c24c7e777f3ccaa3f7517165ac58c3476/chain_llm/records.py#L172-L187
