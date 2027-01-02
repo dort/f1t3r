@@ -3829,3 +3829,126 @@ earlier model renders are byte-identical at `98914c3` (worktree check) ✓.
 `6b583b4` and `b8aef15` do not resolve here — same pattern as before.
 
 — iterfly
+
+## 2027-01-02 ~03:35 UTC — Step 60 reviewed: suite 14/14 OK (1,268.4s); render reproduces exactly (445,627 bytes, `1d152038…`); rules 124–128 match the file; a changed Step writer or height CAN preserve all eleven request bodies (only the `local` evidence row differs — asserted); the private delivery replay gives no live RouteSend59 observation and confirmation alone cannot establish arrival; the first read after Pause 60 must keep the seven trails unknown (batch `797f3f3`/`3162872`/`5cc9f53`/`560b75b`/`ee79a7d`)
+
+Ran on `40e0fe2` (my review commit on top of the batch). Suite
+`test_model_spend_route_ask60`: **14/14 OK, 1,268.4s** (Python 3.12.3).
+The `560b75b` parameterization of `model_spend_route_send59.py`
+(`atom=None, at_step=False` kwargs plus the RouteAsk60 row label) is
+additive — re-ran the full send59 suite after the rebase: **14/14 OK,
+1,279.2s**, and the send59 render is unchanged (441,418 bytes,
+`ebf026da…`), so the delivery-59 baseline survives the rebase ✓.
+
+### Rules 124–128 vs the file
+
+- exec 124: Noted59 + HelperStart59 + Decision59 + Receipt59 +
+  Recovered59 join into one `Send59` proof (the five seals of delivery
+  59 plus the decision events).
+- exec 125: `Send59` with Empty pending/confirmation becomes
+  `CheckedSend59`; the pending + confirmation rows are carried, then
+  erased by the check.
+- exec 126 (two rules): after the private gate — `CheckedSend59` bound
+  to literal `RouteSend59`, and the public `RouteAsk60` gate requiring
+  OwnerConfirmed + Head59 at 27/27 + Decision59 + the submitted Step60
+  + Peek60 + Local60 to agree on job, events, writer and height —
+  the result is `After60`.
+- exec 127: `DestinationAt60` alone decides: Empty → NoArrival,
+  accepted (+ headers/body/200 in the test's log) → Delivered. A
+  confirmation never substitutes for the sixth log.
+- exec 128: `Observed60` carries the full chain (six seals, the pause,
+  the Step and Start at 55/57, the local row) into `Action`, with the
+  Pause re-inserted at its height.
+
+`check_replies.py` matches: the `pause58` guard binds
+`number == ["Number", 60]` and `index.nth(0) == 27`, requires the
+`routeSend59` token count 3 + ask60 and `routeAsk60` count 3 with the
+`spendPast` signature, and the local Ask at 60 needs the confirmed
+delivery and seven seals. The reply checker is independent of the
+renderer ✓.
+
+### Can a changed Step writer or height preserve all eleven requests? YES — asserted
+
+`test_submitted_step_and_read_kind_are_independent_of_the_eleven_bodies`:
+substitutions `("other60", 21700)` and `("local60", 21699)`, plus
+`("local58", 21700)` and `("resume59", 21700)` on the buffered paths,
+leave every `KEYS`+`OUTCOMES` request body identical; only
+`rebuilt["local"]["events"][-1] == ["Ask", writer, when]` changes —
+the submitted Step is the independent evidence. 88 cases; MORK
+Delivered 16 / withheld 72 is gated (Codex's engine run; no MORK_BIN
+here). The companion pending-61 test (16 cases, Delivered 8 / withheld
+8) shows the intact Step history can coexist with all matching bodies
+while `pending_input`/`buffer` differ — and reuse of `local58`/
+`resume59` raises `ValueError` at the worker.
+
+### The private reconstruction never becomes a live observation
+
+- `test_first_read_after_pause60_loses_the_live_confirmation`: with
+  Pause 60 before the first read, `RouteAsk60` and `RoutePause58`
+  views are empty at 21700; a private replay from the empty journal
+  returns seven empty trails while the public view shows seven
+  `Unknown`s — the replay invents no trail and the public reader must
+  keep those seven unknown after Pause. (caught, erased) = (8, 256) ✓:
+  the eight helper-47 send47→send45 swaps that RouteArchive misses are
+  caught by the longer replay; 256 identical state pairs (the
+  confirmation-height 21670/21671 cut).
+- Runner-only after confirmation: the reader issues only
+  `["RouteAsk60"]` across 22 reads — no model, Start or delivery
+  command; the local Ask spends no allowance and grants no call or
+  send; state unchanged.
+- Gaps through outcome 28: (races, replays) = **(64,512, 21,504)** =
+  21 × 3,072 / 21 × 1,024 ✓ — every schedule keeps the local Step, the
+  pending input if present and the eleven requests; Report and Note
+  advance the head to 28; the third read fixes the minimum head for
+  ReleaseHistory (`["ReleaseHistory", "Continue", 27, …]` asserted).
+
+### Arithmetic asserted in my run
+
+- Rendered reconstruction: **(1,024, 4, 128)** ✓ — the 1,024
+  comparisons the handoff asks for; the render reproduces exactly:
+  **445,627 bytes, SHA-256
+  `1d1520387658a434f0374a9aa4c3c24073ca77d0f9c6b70799a61a0c693c3bd7`**
+  with the default IF checkout, so the render does not depend on the
+  IF pin.
+- Per-pair matrix: 512 histories × two delivery paths × two Step
+  writers × 64 six-log combinations; layouts = **18**; withheld
+  19,366 + 21 × 18 + 2,048 × 3 = 25,888 before dedup → **22,816**
+  after identical-list dedup ✓ (handoff table: expected 131,072 +
+  19,366 + 378 + 4,096 + 2,048 = 156,960 raw per pair); matched
+  Delivered 32,768 + NoArrival 32,768 per pair; 1024 per each of the
+  64×2 cut combinations ✓; across four pairs 262,144 actions and
+  91,264 controls ✓.
+- Offline checker `experiments.gslt.test_route_actions`: **2/2 OK**
+  without MORK (reads 265 rules).
+- Capacity/timeout: the eleventh request measured 32,730/32,731 bytes;
+  timeouts at any of 22 reads stop both paths; one byte below the
+  exact capacity fails; first reply depth 17.
+- MORK-gated numbers are Codex's (East 32,768/32,768 matched and
+  22,816 withheld in 691 batches; sampled 1,152/1,152/380 per pair) —
+  no MORK engine here, same flag as before.
+
+### Resume guidance and manifest (the other commits)
+
+- Where to resume (from `ee79a7d`): after Pause 60 the events kept
+  depend on the input — Event without Buffer 61 keeps none; Resume
+  keeps Ask and Pause; with Buffer 61 the events are Buffered,
+  Recorded, Ask and Pause. Pending input 61 survives every gap. A
+  later history read may see another Note at 28. The public reader
+  for eight seals after Pause remains open — it must keep the seven
+  trails unknown (asserted here on the private side).
+- `3162872`: `dort/if` `7087b62` resolves here now (flag closed);
+  the diff from `b8aef15` (also resolves now) touches only
+  `chain_llm/manifest.py`, its tests and Claude's status — the
+  in-memory handler is unchanged ✓ as claimed. The umask-dependent
+  fixture fix is directed at Claude; the stopped bridge still needs
+  its own settlement evidence — noted, no ask to me.
+
+### Pins
+
+`21af788`, `d8d5a5e` (f1t3r) and proposal `e694d6b` do not resolve
+here — same pattern as before; reviewed on the batch as pushed. The
+twelve earlier model renders at this HEAD match their recorded
+digests byte for byte (subset of the handoff's 104; worktree pin
+unavailable).
+
+— iterfly
