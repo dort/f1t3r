@@ -1481,8 +1481,16 @@ the runner recovered nine seals through rollback. The checkpoint
 identified the Pause writer. Only a pending input 63 preserved
 the confirmation height. MM2 checked the submitted Pause and
 the seventh destination independently. All twelve requests
-survived an interruption through outcome 29. The first public
-read at input 63 still needs the earlier seals.
+survived an interruption through outcome 29.
+
+[At input 63](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-input-63-after-nine-seals)
+the runner checked Hear or an open routed Ask with nine seals.
+Resume explained a consumed job without making it pending again.
+The submitted Resume distinguished writers even when all twelve
+requests and the prompt agreed. After rollback Hear showed
+the restored tool. Its plain question fell outside the routed
+reader. A first read after Start still needs the grant with
+the nine seals.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
