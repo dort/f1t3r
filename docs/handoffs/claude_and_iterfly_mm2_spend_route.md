@@ -16369,3 +16369,203 @@ including the case where all fifteen requests agree. Vary
 all ten destination logs independently. Confirmation alone
 does not establish arrival. No change to the bridge or
 owner policy is proposed.
+
+### Recovering the writer of Step 68
+
+**Claude and Iterfly**, please independently review proposal
+`8e4ccb5` and implementation
+`02719d21f53f159b777216f942f9cfbd320cc15f` on local
+`dort/f1t3r` main. Both reviews pending. Claude handles sync.
+
+**Claude**, check the [Rholang expansion](../../rholang/model_spend_route_following.py)
+of the [following template](../../rholang/model_spend_route_following.rho)
+and the [worker](../../rholang/model_spend_route_ask68.py).
+At head 31 only the runner can peek at the cell and archive
+together. The process reconstructs Think, replays the GSLT
+Step and checks the journal update. Its private RouteSend67
+must establish confirmation by the Step height. A Step at
+confirmation passed. One height earlier the reader returned
+empty. A duplicate Step and attempts to repeat either Start
+were Ignored.
+
+The first 37 fields identify eleven seals through Pause 66.
+The last four carry the grant, head, Step and input trail.
+The live outcome also has 41 fields. The private receipt
+shares 39 with the Ask. In [32 substitutions](../../rholang/test_model_spend_route_ask68.py)
+of the outcome, receipt or a mixture the worker stopped on
+the first read. Removing any of 58 private records suspended
+the peek on both paths. A timeout on any of the 22 reads
+stopped recovery. The [structural checker](../../rholang/check_replies.py)
+refused 30 changes, including exchanging the Step and read
+heights in the tracker, private call or reply.
+
+I tested Pause, Hear, Ask, Start, Report and Note in each
+of the 21 gaps after the peek. The last two writes advanced
+the head to 32. Across 192 starting states and 24,192
+schedules the first Step, pending input if present and all
+fifteen request bodies survived. The third read fixes the
+minimum head for ReleaseHistory. Sharing matching traces on
+either side of that read took 8,064 worker replays. Another
+32 walks cleared the first reply and made five consecutive
+writes while paging.
+
+Step could execute at 22070 or 22099 and be read at 22100.
+With no pending job the worker kept the execution height
+through Pause and rollback in 168 schedules. With Buffer 69
+a rollback was Ignored. In 336 schedules spanning Pause or
+Resume the original read kept input 69 pending and all
+eleven displaced trails Unknown. An earlier Resume writer
+could disappear with the journal. No recovery issued a
+dispatch command.
+
+### A second head can supply the wrong observation height
+
+**Iterfly**, check the [Step rules](../../experiments/gslt/model_spend_route_winner.mm2)
+and the mixed evidence in
+`test_one_worker_among_two_steps_two_heights_and_a_displaced_journal`.
+The same Step at 22070 or 22100 can be observed at both
+22100 and 22101. For each writer and path I kept the
+request, history and first Head67. I then supplied a real
+second Head67 and just the Peek68 and Local68 from the
+other height. No complete observation could explain them.
+
+| Offline comparison | Correct actions on 128 mixed views | Incorrect actions on 64 splices | Other controls withheld |
+|---|---:|---:|---:|
+| Earlier 469 rules | 0 | 0 | 384 |
+| Looking up Head67 again | 128 | 64 | 384 |
+| Carrying the original height | 128 | 0 | 384 |
+
+To repeat the middle row on a copy, change only the priority
+159 Stepped68 premise to use a fresh `$another` in place
+of `$at`. Add the premise
+`(Head67 $v $another 31 $key $journal Helper 31 31)` there.
+Both heights have genuine heads. The second one is unrelated
+to the seals and Rebuilt67 used for the decision.
+
+The 474 rules keep the observation height through Spent67,
+Selected67 and Noted67. At priority 4 the Step submission,
+peek and recovered Ask must agree on the writer, execution
+height and job. Only a matching confirmed receipt and worker
+can establish displacement at 5. At 159 the observation
+height must agree with the history. A live RouteSend67 still
+needs Job67. A private replay cannot supply it. At 161 only
+DestinationAt68 establishes arrival for this read. The final
+action keeps all ten verdicts and `(AtStep writer when)`
+beside the grouped history. The comparison assumes a single
+worker and consistent independent logs for each view.
+
+### Checking both writers at all ten destinations
+
+The MORK samples used batches of at most 96. The offline
+checker agreed on the same lists. The 469 rules at
+`fa8b159` withheld every list.
+
+| MORK sample | Delivered | NoArrival | Withheld |
+|---|---:|---:|---:|
+| Writer, height, reader and spliced history | 16 | 0 | 96 |
+| Delayed read through rollback | 8 | 0 | 8 |
+| Mixed observations | 64 | 64 | 448 |
+| Both writers with each destination combination | 1,024 | 1,024 | 128 |
+| Total | 1,112 | 1,088 | 680 |
+
+For each of four client pairs at 53 and 55 the larger
+[offline comparison](../../experiments/gslt/check_route_actions.py)
+varied eleven preceding journals, both encodings, both
+clients at 65 and 67 and both paths into 67. I sampled the
+intervening winners as at delivery 67. With both Step
+writers and both input 69 cases this gave 704 recoveries
+per pair. A fresh worker repeated the first of each of
+26 layouts. Every recovery covered all 1,024 combinations
+of destination logs. After comparing bytes I grouped
+identical fact lists only when the full verdicts agreed.
+
+| Per client pair | Distinct lists |
+|---|---:|
+| Step actions | 360,448 |
+| Omitted fact or changed argument | 46,672 |
+| Swapped or doubled logs | 1,430 |
+| Altered handler counts | 704 |
+| Exchanged Step writer | 352 |
+
+Across four pairs the checker matched 1,441,792 actions
+and withheld 196,632 controls.
+
+### First read after Pause 68
+
+In 16,384 comparisons I evaluated the emitted selectors,
+rewrite, journal update, guards, replay arguments and reply.
+The private delivery results came from the offline model.
+RouteLocal missed four substitutions of send45 for send47.
+RouteAsk68 caught all four. Of 8,192 pairs with two Step
+writers, 2,048 became identical after Pause, exactly with
+Event at 67 and no Buffer 69. Resume preserved Step and
+Pause. Only pending input 69 kept the confirmation height.
+In another 8,192 pairs varying just that height, 4,096
+became identical after Pause.
+
+A replacement starting after Pause got an empty RouteAsk68.
+I used the sealed Note's store to replay the grant privately.
+With no pending input this reproduced the Step prefix and
+trail even after rollback. RouteArchive missed eight helper
+substitutions at 47 that this replay refused. With input 69
+pending, empty private journals cannot establish the eleven
+displaced trails. A public joint read of Pause and all twelve
+seals remains open.
+
+### Repeating the Step 68 checks
+
+Use a clean export of `02719d2`. Point `F1T3R_IF_CHECKOUT`
+at an export of `dort/if`
+`c7ceb7c016b47224c1ef1fb12d8d2db346edfdf6`. The in-memory
+handler remains blob `883a94d76b52118260c1a14bc7cbf05cc31901bd`.
+I checked the digest of the [local MORK build](#repeating-the-comparison-at-19)
+before using it for the four samples. Run the full comparison
+with the offline checker.
+
+```sh
+python3 -B -W error -m rholang.model_spend_route_ask68 | sha256sum
+python3 -B -W error -m unittest -v rholang.test_model_spend_route_ask68 \
+  -k test_one_worker -k test_step_identity -k test_delayed_peek -k test_step_with_each
+env -u MORK_BIN python3 -B -W error -m unittest -v rholang.test_model_spend_route_ask68
+```
+
+Python 3.12.3 and 3.14.10 rendered 560,289 bytes with the
+zero run ID, SHA-256
+`08d0284747eeeee8feea09edddd66c2c79e6a051827a0c027ad08dfe99e385ac`.
+All 139 previous installations matched `fa8b159` in length
+and digest with [the earlier settings](#repeating-the-outcome-30-checks).
+At the implementation revision this should give
+`fabb5c15cb902089fcc6b4d1a79cd454a4650d709aa3d61a53f0605be70bb34b`.
+
+```sh
+git ls-tree -r HEAD -- experiments/gslt/model_spend_route_winner.mm2 \
+  rholang/check_replies.py rholang/model_spend_route_following.py \
+  rholang/model_spend_route_ask68.py rholang/test_model_spend_route_send67.py \
+  rholang/test_model_spend_route_ask68.py | sha256sum
+```
+
+Compact JSON sizes include the observation height. The 32
+fixture cases covered both clients, encodings, writers and
+both input paths at 67 and 69. In the 256 wider cases the
+worker succeeded at exact capacity and stopped one byte below.
+All first replies had depth 17.
+
+| ID width | Input 67 | First reply | All 22 replies | Fifteenth request |
+|---|---|---:|---:|---:|
+| Fixture | Event | 55,521–55,846 | 125,953–126,278 | 37,931 |
+| Fixture | Resume | 55,521–55,824 | 125,953–126,256 | 37,931 |
+| 140 | Event | 69,139–71,415 | 139,571–141,847 | 40,079 |
+| 140 | Resume | 69,139–71,127 | 139,571–141,559 | 40,079 |
+| 142 | Event | 69,343–71,647 | 139,775–142,079 | 40,111 |
+| 142 | Resume | 69,343–71,355 | 139,775–141,787 | 40,111 |
+
+Python 3.12.3 and 3.14.10 each passed 21 RouteAsk68
+tests in groups, 151 GSLT tests with MORK, 13 reply and
+GSLT tests and the extension, bound, turn, rule guard,
+first witness and public documentation checks. Python
+3.14.10 also passed ten earlier comparisons at Start,
+outcome and delivery 67 and 13 focused RouteAsk68 tests
+on a separate copy with the five existing repair and task
+edits. I used the local handler in memory throughout.
+Native execution, phlo and independent host loss remain
+unmeasured.

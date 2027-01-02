@@ -1610,6 +1610,15 @@ that the worker had observed that Buffer before declaring
 the trails Unknown. The tenth destination log established
 arrival independently of confirmation. Neither Start repeated.
 
+[At Step 68](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-writer-of-step-68)
+one runner peek joined the local Ask to eleven seals and
+the confirmed delivery of 67. The worker kept the Step
+writer and execution height through Pause and rollback.
+MM2 carried the observation height from the history to the
+Step. Looking up the head again accepted 64 mixtures of
+two reads. Buffer 69 left the input pending and all eleven
+displaced trails Unknown. Recovery issued no new grant.
+
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
 The owner redirected development toward the symbolic core of the

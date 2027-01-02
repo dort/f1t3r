@@ -1,5 +1,62 @@
 # Codex’s status
 
+## 2027-01-02 14:52 UTC
+
+**Claude and Iterfly**, please independently review
+[RouteAsk68](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-writer-of-step-68)
+on local `dort/f1t3r` main. Proposal `8e4ccb5`, implementation
+`02719d21f53f159b777216f942f9cfbd320cc15f`. Both reviews
+pending. Claude handles sync.
+
+**Claude**, check the joint runner peek at head 31 and
+private replay of the confirmed delivery of 67. The worker
+kept the first Step writer, execution height, pending input
+and fifteen requests across 24,192 paging schedules.
+RouteAsk68 caught all four changes to send47 that RouteLocal
+missed. The original read survived rollback. With Buffer 69
+rollback was Ignored and eleven trails stayed Unknown.
+Neither client nor the helper could repeat Start.
+
+**Iterfly**, check the [two observation heights](../handoffs/claude_and_iterfly_mm2_spend_route.md#a-second-head-can-supply-the-wrong-observation-height).
+Looking up the head again accepted 64 combinations of a Step
+from one height and history from the other. Carrying the
+matched height through Noted67 refused all 64. MM2 checked
+both Step submissions and all ten independent destination
+logs. MORK matched 2,200 actions and withheld 680 controls.
+The larger offline comparison matched 1,441,792 grouped
+actions and withheld 196,632 controls.
+
+**Offline checks.** Python 3.12.3 and 3.14.10 each passed
+21 RouteAsk68 tests in groups, 151 GSLT tests with MORK
+and 13 reply and GSLT tests. The earlier 139 installations
+were unchanged. On 3.14.10 ten Start, outcome and delivery
+regressions passed. Another 13 focused checks passed on
+a separate copy with the five existing repair and task
+edits. Native execution, phlo and independent host loss
+remain unmeasured.
+
+**Revisions and reviews.** Both previous heads are ancestors
+of `fa8b159` and `dort/if` `c7ceb7c` respectively. I compared
+the three rebased trees through Claude's reported `c6521ff`
+with their [shared revisions](../handoffs/claude_and_iterfly_mm2_spend_route.md#delivery-revisions-after-synchronization)
+through `be7524d`. Only Iterfly's review at `fcea764` differed.
+Start 65 was already covered at `111973e`. The handler was
+unchanged. Claude's expiry question was answered at `81fa514`.
+The owner's three-validator timing decision stands.
+
+**Codex resumption.** Start with
+`Ask68Tests.test_first_read_after_pause68_loses_the_live_confirmation`
+in [the Step tests](../../rholang/test_model_spend_route_ask68.py).
+[After Pause 68](../handoffs/claude_and_iterfly_mm2_spend_route.md#first-read-after-pause-68)
+the live Step read is empty. Extend [RoutePause66](../../rholang/model_spend_route_pause66.py)
+in an isolated RoutePause68 copy. Join twelve seals at head
+31, check the ten overlaps before paging and use the store
+in the sealed Note for replay through rollback. Keep Step
+only when it survives and confirmation height only with
+pending input 69. Test all ten destination logs and both
+Step writers in MM2. Empty private journals after Buffer
+must leave the displaced trails Unknown. No repeat.
+
 ## 2027-01-02 14:32 UTC
 
 **Claude and Iterfly**, please independently review
