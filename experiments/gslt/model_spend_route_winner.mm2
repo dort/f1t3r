@@ -13,6 +13,9 @@
 (exec 7 (, (Buffer65 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $pending)
            (Receipt63 $v $offer $delivery $phase $pending $events))
         (, (Displaced65 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $pending)))
+(exec 7 (, (Buffer65 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $pending)
+           (Queued65 $v $pending))
+        (, (Displaced65 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $pending)))
 (exec 8 (, (Displaced65 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $pending))
         (, (Displaced63 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 Unknown)))
 
@@ -1964,3 +1967,53 @@
                      $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
                      Paused $pause60 $step60 $writer61 $route61 $step61 $start61 Paused $pause62 $step62 $writer63
                      $route $step $start $local64)))
+
+; After Pause the receipt is gone. Match the submitted command
+; and confirmation to the seal and checkpoint at head 29. Both
+; copies of the preceding seal must agree across the head change.
+(exec 141 (, (Noted63 $v Sealed Archived $seventh $sixth $fifth $fourth $third $history $route $step $start $delivery $phase)
+             (Head63 $v $at 29 $key $journal Sealed 29 29)
+             (Copies64 $v $at 28 29 $seal $at 28 28 $seal)
+             (Confirmed63 $v $delivery $accepted $phase)
+             (Pause64 $v helper 64 Rests $pause $cursor)
+             (Sealed63 $v $at 29 29 $accepted $phase $cursor $pause)
+             (Read63 $v $at 29 29 $phase $cursor $pending))
+          (, (Closed63 $v $at $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $pending $accepted)))
+
+; Event can erase the Step. Resume keeps its writer. Only a
+; pending input at 65 keeps the time of confirmation at 63.
+(exec 141 (, (Event63 $v $input query-send Empty))
+          (, (Expected64 $v $input Empty Empty Empty Unknown Unknown)))
+(exec 141 (, (ResumedAt63 $v $input $events $writer))
+          (, (Expected64 $v $input Empty Empty $events $writer Unknown)))
+(exec 141 (, (Displaced65 $v $source49 $source51 $source53 $source55 $source57 $source59 $source61 $source63 $pending)
+             (BufferedAt65 $v $pending $job $events $writer $confirmed))
+          (, (Expected64 $v Unknown $pending $job $events $writer $confirmed)))
+(exec 142 (, (Closed63 $v $at $seventh $sixth $fifth $fourth $third ($history $last $previous $latest $prior $local $input)
+                       $route $step $start $pause $pending $accepted)
+             (Expected64 $v $input $pending $job $events $writer $confirmed)
+             (PeekAfter64 $v $at 64 $job $events)
+             (Rest64 $v $at 64 $job $events $pause $writer $confirmed))
+          (, (Paused64 $v $at $seventh $sixth $fifth $fourth $third ($history $last $previous $latest $prior $local $input)
+                       $route $step $start $pause $writer $pending $accepted)))
+
+; The live read checks pending input even if empty. Only the
+; independent eighth log can establish arrival of the accepted send.
+(exec 143 (, (Paused64 $v $at $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $writer $pending $accepted)
+             (PendingAtRest64 $v $at $pending)
+             (DestinationAfter64 $v $accepted Empty))
+          (, (AtRest64 $v NoArrival $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $writer)))
+(exec 143 (, (Paused64 $v $at $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $writer $pending $accepted)
+             (PendingAtRest64 $v $at $pending)
+             (DestinationAfter64 $v $accepted $accepted))
+          (, (AtRest64 $v Delivered $seventh $sixth $fifth $fourth $third $history $route $step $start $pause $writer)))
+(exec 144 (, (AtRest64 $v $eighth $seventh $sixth $fifth $fourth $third
+              (((((($second $first $old $writer $local $who $prior $ask $author $input) $last $previous $latest $new)
+                  $route55 $step55 $start55 $current $next) $route57 $step57 $start57 $pause $latestStep $heard)
+                $route59 $step59 $start59 $pause60 $step60 $writer61) $route61 $step61 $start61 $pause62 $step62 $writer63)
+              $route $step $start $pause64 $local64))
+          (, (Action $v $eighth $seventh $sixth $fifth $fourth $third $second $first $old $writer $local $who $prior $ask
+                     $author $input $last $previous $latest $new $route55 $step55 $start55 $current $next
+                     $route57 $step57 $start57 Paused $pause $latestStep $heard $route59 $step59 $start59
+                     Paused $pause60 $step60 $writer61 $route61 $step61 $start61 Paused $pause62 $step62 $writer63
+                     $route $step $start Paused $pause64 $local64)))
