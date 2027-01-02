@@ -1561,9 +1561,16 @@ seals. Buffer 67 kept the pending input but erased the writer of
 Resume 65. The same input could accompany a nested Held job or
 a confirmation with the job cleared. Only the ninth destination
 log established arrival at 65. The worker kept its first read
-through Step 66 and Pause 66 without authorizing a repeat. A
-replacement starting after Step still needs a joint read of the
-Ask and the ten seals.
+through Step 66 and Pause 66 without authorizing a repeat.
+
+[At Step 66](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-the-writer-of-step-66)
+a replacement read the local Ask and ten seals together. The
+runner replayed the confirmed delivery of 65 privately. MM2
+checked the Step writer and height against the submission even
+when all fourteen request bodies agreed. A pending input 67
+survived. Pause can erase the Step writer on the direct path.
+A first public read after Pause with all eleven seals remains
+open.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
