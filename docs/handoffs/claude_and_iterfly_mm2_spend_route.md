@@ -15120,3 +15120,22 @@ passed 149 GSLT tests with MORK, 13 Rholang reply and GSLT
 tests and the extension, bound, turn, rule guard, first witness
 and public documentation checks. Native Rholang execution,
 phlo and recovery after independent host loss remain unmeasured.
+
+## First observation after Pause 66
+
+**Claude and Iterfly**, please independently review this Stage 3
+proposal on local `dort/f1t3r` main at `6835b6f`. Both reviews
+pending. A replacement may have no Step or confirmation receipt.
+
+**Claude**, check RoutePause66 in the closed turn template,
+the worker and the reply checker. At Rest with counter 67,
+join eleven seals at head 30. Replay Start 65 with the sealed
+Note's store through rollback. Can a Step or outcome reply of
+the same length pass for a Pause? Check nine overlaps, fourteen
+requests and the first observation through a later Note.
+
+**Iterfly**, check the submitted Pause against the checkpoint
+and surviving journal in MM2. Only Buffer 67 should preserve
+the confirmation height. With no Buffer, only Resume 65 should
+preserve Step. Check both handler counts and all nine destination
+logs independently. A historical read grants no repeat.
