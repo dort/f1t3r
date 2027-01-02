@@ -1569,8 +1569,14 @@ runner replayed the confirmed delivery of 65 privately. MM2
 checked the Step writer and height against the submission even
 when all fourteen request bodies agreed. A pending input 67
 survived. Pause can erase the Step writer on the direct path.
-A first public read after Pause with all eleven seals remains
-open.
+
+[After Pause 66](../handoffs/claude_and_iterfly_mm2_spend_route.md#recovering-eleven-seals-after-pause-66)
+one runner peek recovered eleven seals at head 30 through
+rollback. Only a pending input 67 kept the confirmation height.
+Without it, Resume 65 kept Step and Event lost it. MM2 had to
+check the journal as well as the input writer to distinguish
+the two paths. Recovery preserved fourteen requests and issued
+no new grant.
 
 **Current priority, 2026-12-27 UTC.** [Design the port in Rholang](#design-the-port-in-rholang).
 Start with the [GSLT rules and comparison of test copies](../../rholang/GSLT.md).
