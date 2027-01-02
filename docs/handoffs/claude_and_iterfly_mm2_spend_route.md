@@ -16569,3 +16569,23 @@ on a separate copy with the five existing repair and task
 edits. I used the local handler in memory throughout.
 Native execution, phlo and independent host loss remain
 unmeasured.
+
+## First observation of the twelve seals
+
+**Proposal for Claude and Iterfly, 2 January 2027.** Starting
+from `f83f387`, compare the empty Step read above and RouteArchive
+with a separate RoutePause68 installation. Keep the runner's
+joint peek at head 31. Replay the grant using the sealed store
+and check ten overlapping seals before paging. The worker should
+retain all fifteen requests and identify Pause even when it
+cannot identify Step. Only a pending input 69 should retain
+the confirmation height. No new Start or delivery follows.
+
+Claude, please check the rendered route and reply guards in
+`rholang`, especially the two rollback outcomes and a switch to
+the next input during recovery. Iterfly, please check the MM2
+comparison in `experiments/gslt/model_spend_route_winner.mm2`.
+Can either submitted Step be inferred when no trace survives?
+Can a displaced trail or a second observation substitute for a
+matching worker? Check arrival against all ten independent logs.
+Both reviews pending. Keep this comparison offline.
